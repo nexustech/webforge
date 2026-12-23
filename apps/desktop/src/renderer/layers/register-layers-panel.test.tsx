@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { isMac } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import {
   type CollectionId,
   copiedNodeId,
@@ -18,10 +19,9 @@ import { currentPage } from "../editor/editor-session.js";
 import { copyLayer } from "../editor/layers.js";
 import { selectedIds } from "../editor/selection.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
-import { createCommandRegistry } from "../shell/commands.js";
-import { createPanelRegistry, panelsInSlot } from "../shell/panels.js";
+import { panelsInSlot } from "../shell/panels.js";
 import { insertBlog } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { dragRow } from "../testing/row-drag.js";
 import { registerLayersPanel } from "./register-layers-panel.js";
 
@@ -29,9 +29,8 @@ afterEach(cleanup);
 
 function setUp(site: SiteDoc = starterSite(), pageId?: PageId) {
   const session = sessionWith(site, pageId);
-  const panels = createPanelRegistry();
-  const commands = createCommandRegistry();
-  const remove = registerLayersPanel(panels, session);
+  const { panels, commands, preferences, canvas } = registriesForTest();
+  const remove = registerLayersPanel(panels, session, { preferences, canvas });
   const panel = panels.list()[0];
   if (panel === undefined) throw new Error("not registered");
   const Layers = panel.component;
@@ -148,7 +147,13 @@ describe("registerLayersPanel", () => {
     const { session, commands } = setUp();
     const run = vi.fn();
     commands.register({ id: "edit.duplicate", label: "Duplicate", run });
-    commands.register({ id: "edit.delete", label: "Delete", enabled: false, run: vi.fn() });
+    commands.register({
+      id: "edit.delete",
+      label: "Delete",
+      enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
+      run: vi.fn(),
+    });
 
     act(() => session.select("heading-1"));
     const toolbar = () => within(screen.getByRole("toolbar", { name: "Layer actions" }));
@@ -160,11 +165,11 @@ describe("registerLayersPanel", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     expect(run).toHaveBeenCalledOnce();
-    expect((screen.getByRole("button", { name: "Delete" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Delete" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
-    expect((screen.getByRole("button", { name: "Move up" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Move up" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
 
     act(() => session.history.undo());

@@ -15,7 +15,8 @@ import {
   ToggleGroupItem,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
-import { plural, reason, t } from "@webforge/i18n";
+import { formatFacts, plural, reason, t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import { DEFAULT_THEME, SITE_NAME_MAX } from "@webforge/model";
 import { TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateId } from "@webforge/templates";
 import { FileIcon } from "lucide-react";
@@ -192,10 +193,7 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                   <Select
                     id={sortId}
                     className="w-auto"
-                    options={SORTS.map((each) => ({
-                      value: each,
-                      label: t(`newSite.sort.${each}`),
-                    }))}
+                    options={optionsOf("newSite.sort.", SORTS)}
                     value={sort}
                     onChange={(event) =>
                       setSort(SORTS.find((each) => each === event.target.value) ?? "name")
@@ -215,7 +213,10 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                       onChoose={() => choose(template)}
                       preview={<TemplatePreview template={template} />}
                       title={templateName(template.id)}
-                      subtitle={`${t(`template.category.${template.category}`)} · ${plural("newSite.pages", template.pages)}`}
+                      subtitle={formatFacts([
+                        t(`template.category.${template.category}`),
+                        plural("newSite.pages", template.pages),
+                      ])}
                       details={() => setDetails(template)}
                     />
                   ))}

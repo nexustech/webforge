@@ -25,7 +25,7 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import {
-  CATALOGUE,
+  type Catalogue,
   type CatalogueComponent,
   type CatalogueField,
   fieldValueSchema,
@@ -36,7 +36,7 @@ import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { offLimits } from "./catalogue.js";
 import { type Location, locate, nodesAt, type Placed, pagesShowing } from "./locations.js";
-import { type Failure, fail, type Plan } from "./plan.js";
+import { type Failure, invalid, notFound, type Plan, type Refused, refused } from "./plan.js";
 
 // What the commands share (#986, out of `commands.ts`): looking a component up in the catalogue,
 // checking values and placements, new ids, and the questions a change asks (D7, S18).
@@ -48,25 +48,26 @@ export function isContent(field: CatalogueField): boolean {
 }
 
 /**
- * The component of `type`, or why there's none an AI app may use. For a type there isn't, `goes`
- * lists the types that would do (AIB-1).
+ * The component of `type` in `catalogue` (the site's, #2158), or why there's none an AI app may
+ * use. For a type there isn't, `goes` lists the types that would do (AIB-1).
  */
 export function componentOf(
+  catalogue: Catalogue,
   type: string,
   goes?: () => readonly string[],
 ): CatalogueComponent | Failure {
-  const component = Object.hasOwn(CATALOGUE, type) ? CATALOGUE[type] : undefined;
+  const component = Object.hasOwn(catalogue, type) ? catalogue[type] : undefined;
   if (component === undefined) {
     const valid = goes?.() ?? [];
-    return fail(
-      "invalid",
+    return invalid(
       valid.length === 0
         ? `There is no component "${type}". The components query lists them.`
-        : `There is no component "${type}". These go there: ${valid.join(", ")}.`,
+        : // pieces: an answer to an AI app, in English
+          `There is no component "${type}". These go there: ${valid.join(", ")}.`,
     );
   }
   if (offLimits(component)) {
-    return fail("refused", `AI apps can't add or edit ${component.label}.`);
+    return refused(`AI apps can't add or edit ${component.label}.`);
   }
   return component;
 }
@@ -75,13 +76,12 @@ export function componentOf(
  * Why AI apps can't move or remove `node`: it, or something in its slots at any depth, is a
  * component they keep away from (S19). `undefined` when they can.
  */
-export function untouchable(node: NodeDoc): Failure | undefined {
+export function untouchable(catalogue: Catalogue, node: NodeDoc): Failure | undefined {
   const pending: NodeDoc[] = [node];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const component = CATALOGUE[next.type];
+    const component = catalogue[next.type];
     if (component !== undefined && offLimits(component)) {
-      return fail(
-        "refused",
+      return refused(
         next === node
           ? `AI apps can't move or remove ${component.label}.`
           : `AI apps can't move or remove this: it holds ${component.label}.`,
@@ -94,21 +94,21 @@ export function untouchable(node: NodeDoc): Failure | undefined {
 
 /**
  * `values` checked against `component`'s fields: each a field it has, not a slot or Custom Code,
- * of the field's kind. A message says which is wrong.
+ * of the field's kind. A failure says which is wrong.
  */
 function checkedValues(
   component: CatalogueComponent,
   values: Readonly<Record<string, unknown>>,
-): string | undefined {
+): Failure | undefined {
   for (const [name, value] of Object.entries(values)) {
     // Its own fields only: `constructor` or `toString` would reach Object's (5.6).
     const field = Object.hasOwn(component.fields, name) ? component.fields[name] : undefined;
     if (field === undefined || field.kind === "slot" || field.kind === "code") {
-      return `${component.label} has no field "${name}" an AI app can set.`;
+      return invalid(`${component.label} has no field "${name}" an AI app can set.`);
     }
     const checked = fieldValueSchema(field).safeParse(value, APP_PARSE);
     if (!checked.success) {
-      return `"${name}" isn't a valid ${field.kind}: ${z.prettifyError(checked.error)}`;
+      return invalid(`"${name}" isn't a valid ${field.kind}: ${z.prettifyError(checked.error)}`);
     }
   }
   return undefined;
@@ -116,15 +116,17 @@ function checkedValues(
 
 /**
  * The first page or file in Media that `value` names (a link, an image, a list's items, a value
- * per device) and `site` doesn't have, as a message.
+ * per device) and `site` doesn't have, as a failure.
  */
-function missingReference(site: SiteDoc, value: unknown): string | undefined {
+function missingReference(site: SiteDoc, value: unknown): Failure | undefined {
   if (typeof value === "string") {
     // Rich text's links to the site's pages and documents (`webforge:page/…`, `webforge:file/…`).
     const page = richTextPageLinks(value).find(({ pageId }) => site.pages[pageId] === undefined);
-    if (page !== undefined) return `There is no page "${page.pageId}".`;
+    if (page !== undefined) return notFound(`There is no page "${page.pageId}".`);
     const file = richTextFileLinks(value).find(({ mediaId }) => site.media[mediaId] === undefined);
-    return file === undefined ? undefined : `There is no file "${file.mediaId}" in Media.`;
+    return file === undefined
+      ? undefined
+      : notFound(`There is no file "${file.mediaId}" in Media.`);
   }
   if (Array.isArray(value)) {
     for (const item of value) {
@@ -136,14 +138,14 @@ function missingReference(site: SiteDoc, value: unknown): string | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const named = value as Record<string, unknown>;
   if (typeof named.mediaId === "string" && mediaItem(site.media, named.mediaId) === undefined) {
-    return `There is no file "${named.mediaId}" in Media.`;
+    return notFound(`There is no file "${named.mediaId}" in Media.`);
   }
   if (
     named.kind === "page" &&
     typeof named.pageId === "string" &&
     !isPageIn(site.pages, named.pageId)
   ) {
-    return `There is no page "${named.pageId}".`;
+    return notFound(`There is no page "${named.pageId}".`);
   }
   return missingReference(site, Object.values(named));
 }
@@ -158,8 +160,8 @@ export function storedValues(
   component: CatalogueComponent,
   values: Readonly<Record<string, unknown>>,
 ): { readonly values: Record<string, unknown> } | Failure {
-  const invalid = checkedValues(component, values);
-  if (invalid !== undefined) return fail("invalid", invalid);
+  const wrong = checkedValues(component, values);
+  if (wrong !== undefined) return wrong;
   const stored = Object.fromEntries(
     Object.entries(values).map(([name, value]) => [
       name,
@@ -172,39 +174,40 @@ export function storedValues(
     missingReference(site, stored) ??
     missingPage(site, component, stored) ??
     missingOwnColour(site, component, stored);
-  return missing === undefined ? { values: stored } : fail("not-found", missing);
+  return missing ?? { values: stored };
 }
 
 /**
- * The first page a pages field in `values` names that the site doesn't have (HF-8), as a message:
+ * The first page a pages field in `values` names that the site doesn't have (HF-8), as a failure:
  * Menu links would leave it out or add it to no effect.
  */
 function missingPage(
   site: SiteDoc,
   component: CatalogueComponent,
   values: Readonly<Record<string, unknown>>,
-): string | undefined {
+): Failure | undefined {
   for (const [name, value] of Object.entries(values)) {
     if (component.fields[name]?.kind !== "pages" || !Array.isArray(value)) continue;
     const gone = value.find((id) => typeof id !== "string" || !isPageIn(site.pages, id));
-    if (gone !== undefined) return `There is no page "${String(gone)}".`;
+    if (gone !== undefined) return notFound(`There is no page "${String(gone)}".`);
     // A Blog's posts are left out of the pages it offers (HF-8): the Blog's own page is one.
     const post = value.find((id) => pageEntryOf(site.pages, String(id))?.collection !== undefined);
-    if (post !== undefined) return `"${String(post)}" is a post of a Blog: Menu links lists pages.`;
+    if (post !== undefined)
+      return notFound(`"${String(post)}" is a post of a Blog: Menu links lists pages.`);
   }
   return undefined;
 }
 
 /**
  * The first of the person's own colours (TC-1a, #1217) a colour field in `values` names that the
- * site's theme doesn't have, as a message: it would draw nothing. Colour fields only, one value or
+ * site's theme doesn't have, as a failure: it would draw nothing. Colour fields only, one value or
  * one per device; a text that reads `own-sky` is only text.
  */
 function missingOwnColour(
   site: SiteDoc,
   component: CatalogueComponent,
   values: Readonly<Record<string, unknown>>,
-): string | undefined {
+): Failure | undefined {
   const ids = new Set((site.theme.ownColors ?? []).map(({ id }) => id));
   for (const [name, value] of Object.entries(values)) {
     if (component.fields[name]?.kind !== "color") continue;
@@ -212,43 +215,67 @@ function missingOwnColour(
     for (const ref of each) {
       const parsed = typeof ref === "string" ? parseColorRef(ref) : undefined;
       if (parsed !== undefined && "own" in parsed.base && !ids.has(parsed.base.own)) {
-        return `The theme has no colour "${parsed.base.own}" of its own: the theme query lists them.`;
+        return notFound(
+          `The theme has no colour "${parsed.base.own}" of its own: the theme query lists them.`,
+        );
       }
     }
   }
   return undefined;
 }
 
-/** Which catalogue fields hold colours: a `color` field, or a list item's (#1308). */
-const isCatalogueColorField = colorFieldsIn(CATALOGUE);
+/** Which of a catalogue's fields hold colours: a `color` field, or a list item's (#1308). */
+const colorFields = new WeakMap<Catalogue, ReturnType<typeof colorFieldsIn>>();
+
+/** {@link colorFields}' answer for `catalogue`, worked out once for each. */
+function colorFieldsOf(catalogue: Catalogue): ReturnType<typeof colorFieldsIn> {
+  const known = colorFields.get(catalogue);
+  if (known !== undefined) return known;
+  const made = colorFieldsIn(catalogue);
+  colorFields.set(catalogue, made);
+  return made;
+}
 
 /**
  * The first of the person's own colours (TC-1a) that `next`, the theme a change sets, leaves out
- * while the site still uses it, as a message; undefined if none. Its uses are counted with `next`
+ * while the site still uses it, as a failure; undefined if none. Its uses are counted with `next`
  * in place, its looks included, as the site will be: a look the change moves off the colour isn't
  * one, and a look it moves onto it is. Dropping it would leave each use drawing nothing (#1308):
  * Theme Studio's Delete asks what its uses become instead.
  */
-export function droppedOwnColourInUse(site: SiteDoc, next: ThemeTokens): string | undefined {
+export function droppedOwnColourInUse(
+  catalogue: Catalogue,
+  site: SiteDoc,
+  next: ThemeTokens,
+): Refused | undefined {
   const ids = new Set((next.ownColors ?? []).map(({ id }) => id));
   const changed = { ...site, theme: next };
   for (const { id, name } of site.theme.ownColors ?? []) {
     if (ids.has(id)) continue;
-    const uses = countOwnColorUses(changed, id, isCatalogueColorField);
+    const uses = countOwnColorUses(changed, id, colorFieldsOf(catalogue));
     if (uses > 0) {
-      return (
+      return refused(
         `The theme's colour "${name}" (${id}) is used ${uses === 1 ? "once" : `${uses} times`}: ` +
-        "change those fields to another colour first, or ask the person to delete it in Theme " +
-        "Studio, which asks what its uses become."
+          "change those fields to another colour first, or ask the person to delete it in Theme " +
+          "Studio, which asks what its uses become.",
       );
     }
   }
   return undefined;
 }
 
-/** A component's fields in the catalogue, for `@webforge/model`'s {@link slotFieldsOf}. */
-export const catalogueFields: FieldKindsOf = (type) =>
-  Object.hasOwn(CATALOGUE, type) ? CATALOGUE[type]?.fields : undefined;
+/** Each catalogue's {@link catalogueFields}, made once: a page tree asks for it at every node. */
+const fieldsOfCatalogue = new WeakMap<Catalogue, FieldKindsOf>();
+
+/** A component's fields in `catalogue`, for `@webforge/model`'s {@link slotFieldsOf}. */
+export function catalogueFields(catalogue: Catalogue): FieldKindsOf {
+  const known = fieldsOfCatalogue.get(catalogue);
+  if (known !== undefined) return known;
+  const made: FieldKindsOf = (type) =>
+    Object.hasOwn(catalogue, type) ? catalogue[type]?.fields : undefined;
+  fieldsOfCatalogue.set(catalogue, made);
+  return made;
+}
 
 /** `node` and everything in its slots, with new ids: a component's defaults keep theirs. */
 export function withNewIds(node: NodeDoc): NodeDoc {
@@ -268,45 +295,50 @@ export function withNewIds(node: NodeDoc): NodeDoc {
  * holds one of (the Footer's one Menu links).
  */
 export function canGo(
+  catalogue: Catalogue,
   type: string,
   location: Location,
   parent: NodeDoc | null,
   slot: string | null,
   moving?: string,
   within?: { readonly nodes: readonly NodeDoc[]; readonly node: NodeDoc },
-): string | undefined {
-  const component = CATALOGUE[type];
+): Failure | undefined {
+  const component = catalogue[type];
   const place = component?.place ?? "element";
   if (parent === null || slot === null) {
     if (location.kind === "page" && place === "section") return undefined;
-    return location.kind === "page"
-      ? `Only sections go at the top of a page; put ${component?.label ?? type} in a section.`
-      : "Elements go in a section's slot here, not at the top.";
+    return refused(
+      location.kind === "page"
+        ? `Only sections go at the top of a page; put ${component?.label ?? type} in a section.`
+        : "Elements go in a section's slot here, not at the top.",
+    );
   }
-  const field = CATALOGUE[parent.type]?.fields[slot];
-  if (field?.kind !== "slot") return `${parent.type} has no slot "${slot}".`;
+  const field = catalogue[parent.type]?.fields[slot];
+  if (field?.kind !== "slot") return refused(`${parent.type} has no slot "${slot}".`);
   const allowed =
     field.allow !== undefined ? field.allow.includes(type) : (field.accepts ?? "element") === place;
-  if (!allowed) return `${component?.label ?? type} can't go in ${parent.type}'s ${slot}.`;
+  if (!allowed) return refused(`${component?.label ?? type} can't go in ${parent.type}'s ${slot}.`);
   // A slot that holds something other than a list of elements (a file the editor didn't write can
   // store one: a node's props are loose) is left as it is, and nothing goes in it.
   const held = parent.props[slot];
   if (
     held !== undefined &&
-    !slotFieldsOf(parent, catalogueFields).some(([name]) => name === slot)
+    !slotFieldsOf(parent, catalogueFields(catalogue)).some(([name]) => name === slot)
   ) {
-    return `${parent.type}'s ${slot} holds something other than elements, so nothing can go in it.`;
+    return refused(
+      `${parent.type}'s ${slot} holds something other than elements, so nothing can go in it.`,
+    );
   }
   // A slot that takes so many (a Columns' four columns) takes no more, as the editor refuses; a
   // node reordered within it adds none.
   const others = nodesIn(held).filter((node) => node.props.id !== moving);
   if (field.max !== undefined && others.length >= field.max) {
-    return `${parent.type}'s ${slot} takes ${field.max} at most.`;
+    return refused(`${parent.type}'s ${slot} takes ${field.max} at most.`);
   }
   // One of a kind where it's held once at most (the Footer's one Menu links), as the editor.
   if (within === undefined) return undefined;
   const second = secondOfOne(
-    catalogueFields,
+    catalogueFields(catalogue),
     within.nodes,
     String(parent.props.id),
     within.node,
@@ -314,14 +346,16 @@ export function canGo(
   );
   return second === undefined
     ? undefined
-    : `There's a ${CATALOGUE[second]?.label ?? second} there already, and it takes one at most.`;
+    : refused(
+        `There's a ${catalogue[second]?.label ?? second} there already, and it takes one at most.`,
+      );
 }
 
 /** The node `nodeId` at `location` in `site`, or why it isn't there. */
 export function find(site: SiteDoc, location: Location, nodeId: string): Placed | Failure {
   const nodes = nodesAt(site, location);
-  if (nodes === undefined) return fail("not-found", "That page or shared section isn't there.");
-  return locate(nodes, nodeId) ?? fail("not-found", `There is no element "${nodeId}" there.`);
+  if (nodes === undefined) return notFound("That page or shared section isn't there.");
+  return locate(nodes, nodeId) ?? notFound(`There is no element "${nodeId}" there.`);
 }
 
 /** The confirmation a change at `location` needs, if it shows on more than one page (D7). */
@@ -611,7 +645,7 @@ export function confirmationFor(
 export function pageOf(site: SiteDoc, pageId: string): PageEntry | Failure {
   return (
     pageEntryOf(site.pages, pageId) ??
-    fail("not-found", `There is no page "${pageId}". The outline lists them.`)
+    notFound(`There is no page "${pageId}". The outline lists them.`)
   );
 }
 
@@ -634,13 +668,16 @@ export const pageId = pageIdSchema.describe("A page's id, as the outline gives i
  * which is left as it is.
  */
 export function childrenOf(
+  catalogue: Catalogue,
   nodes: NodeDoc[],
   parentId: string,
   slot: string,
 ): NodeDoc[] | undefined {
   const parent = locate(nodes, parentId)?.node;
   if (parent === undefined) return undefined;
-  const list = slotFieldsOf(parent, catalogueFields).find(([name]) => name === slot)?.[1];
+  const list = slotFieldsOf(parent, catalogueFields(catalogue)).find(
+    ([name]) => name === slot,
+  )?.[1];
   if (list !== undefined) return list;
   if (parent.props[slot] !== undefined) return undefined;
   const made: NodeDoc[] = [];

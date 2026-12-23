@@ -10,7 +10,8 @@ import {
   sectionOverlay,
 } from "./background.js";
 import { siteLibrary } from "./catalogue/index.js";
-import { EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "./library.js";
+import { fieldsHiddenBy } from "./component-def.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 

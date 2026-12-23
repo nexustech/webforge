@@ -1,16 +1,12 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Locator, Page } from "@playwright/test";
-import { ANIMATED_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { ANIMATED_SITE } from "./sites/animated.js";
+import { expect, openSite, test } from "./test.js";
 
 // The theme's Animations (5.44, MO-1) on an exported site, opened from disk: the fixture's home page
 // with no entrance of its own anywhere, the theme on Lively and its "Fresh every day" Section set to
 // None. The page's other own sections follow the theme, never what a section holds (its FAQ, inside
 // the first Section); the first in view never hides, and nothing moves for a visitor who prefers
 // reduced motion.
-
-const url = (page: string) => pathToFileURL(join(ANIMATED_SITE_DIR, page)).href;
 
 /** The page's own section (not one inside another) holding the heading `name`. */
 const pageSection = (page: Page, name: string) =>
@@ -26,7 +22,7 @@ test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => 
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     const hero = page.locator(".site-hero");
 
     await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
@@ -39,7 +35,7 @@ test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => 
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     const order = pageSection(page, "Order a cake");
     const fresh = pageSection(page, "Fresh every day");
 
@@ -61,7 +57,7 @@ test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => 
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     const intro = pageSection(page, "Our bakery");
 
     await expect(intro).toHaveAttribute("data-wf-entrance", "slideUp");
@@ -72,7 +68,7 @@ test.describe("entrance animations: the theme's Animations (5.44, MO-1)", () => 
   test("shows everything at once for a visitor who prefers reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
 
     await expect(page.locator("html")).not.toHaveAttribute("data-wf-animate");
     expect(await opacity(pageSection(page, "Order a cake"))).toBe("1");
@@ -94,7 +90,7 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     const section = features(page);
     await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
     // Waiting with its section: hidden until it shows.
@@ -128,7 +124,7 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
 
   test("brings Pricing's plans in the same way, as they always looked", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     const pricing = pageSection(page, "Prices");
     await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
     expect(await opacities(pricing, ".site-pricing-plan")).toEqual(["0", "0", "0"]);
@@ -144,7 +140,7 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
     // Below the page, so neither is shown: a Section that moves in, with a section that doesn't
     // inside it, and one that moves in too.
@@ -166,7 +162,7 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
   test("hides no card in a section in view as the page opens", async ({ page }) => {
     // Tall enough for every section to be in view at once.
     await page.setViewportSize({ width: 1280, height: 12_000 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     const section = features(page);
 
     await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
@@ -177,7 +173,7 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
   test("hides no card for a visitor who prefers reduced motion, or in print", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
     expect(await opacities(features(page), ".wf-card")).toEqual(Array(7).fill("1"));
 
     // Printed, with the page marked: on paper, every card shows.
@@ -194,7 +190,7 @@ test.describe("staggered cards without the script (5.45)", () => {
 
   test("hides no card when the page runs no script", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto(url("index.html"));
+    await openSite(page, ANIMATED_SITE, "index.html");
 
     await expect(page.locator("html")).not.toHaveAttribute("data-wf-animate");
     expect(

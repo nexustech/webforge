@@ -1925,11 +1925,11 @@ describe("childrenOf (#1991)", () => {
 
   it("gives a slot's list as stored, and makes one where the slot has none", () => {
     const held: NodeDoc[] = [{ type: "Heading", props: { id: "h" } }];
-    expect(childrenOf(sectionWith(held), "s", "content")).toBe(held);
+    expect(childrenOf(CATALOGUE, sectionWith(held), "s", "content")).toBe(held);
     const empty: NodeDoc[] = [];
-    expect(childrenOf(sectionWith(empty), "s", "content")).toBe(empty);
+    expect(childrenOf(CATALOGUE, sectionWith(empty), "s", "content")).toBe(empty);
     const none = sectionWith();
-    const made = childrenOf(none, "s", "content");
+    const made = childrenOf(CATALOGUE, none, "s", "content");
     expect(made).toEqual([]);
     expect(none[0]?.props.content).toBe(made);
   });
@@ -1937,9 +1937,9 @@ describe("childrenOf (#1991)", () => {
   it("leaves a slot that holds something other than nodes as it is", () => {
     const mixed = [{ type: "Heading", props: { id: "h" } }, "x"];
     const nodes = sectionWith(mixed);
-    expect(childrenOf(nodes, "s", "content")).toBeUndefined();
+    expect(childrenOf(CATALOGUE, nodes, "s", "content")).toBeUndefined();
     expect(nodes[0]?.props.content).toBe(mixed);
-    expect(childrenOf(nodes, "gone", "content")).toBeUndefined();
+    expect(childrenOf(CATALOGUE, nodes, "gone", "content")).toBeUndefined();
   });
 });
 
@@ -1986,5 +1986,280 @@ describe("a slot that holds something other than elements (#1991)", () => {
       { type: "Heading", props: { id: "heading", text: "Welcome" } },
     ]);
     expect(content(history).find((node) => node.props.id === "odd")?.props.content).toBe("x");
+  });
+});
+
+describe("what an app reads when nothing changes (#1990)", () => {
+  // Pinned before #1990 moved every check to one failure shape: these answers stay word for word.
+  it("answers a query that finds nothing, or refuses, as it always has", () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const header = { kind: "layout", part: "header" } as const;
+
+    expect({
+      noPage: api.query("pageTree", { location: { kind: "page", pageId: "page-gone" } }),
+      noShared: api.query("pageTree", { location: { kind: "shared", sharedSectionId: "gone" } }),
+      noElement: api.query("fields", { location: header, nodeId: "gone" }),
+      noElementOnPage: api.query("fields", { location: home(history), nodeId: "gone" }),
+      noComponent: api.query("components", { type: "Nope" }).status,
+      noComponentWords: (
+        api.query("components", { type: "Nope" }) as { message: string }
+      ).message.split(".")[0],
+      notTokens: api.query("checkThemeTokens", { tokens: { radius: "round" } }),
+    }).toMatchInlineSnapshot(`
+      {
+        "noComponent": "invalid",
+        "noComponentWords": "There is no component "Nope"",
+        "noElement": {
+          "message": "That page, element or shared section isn't there.",
+          "status": "not-found",
+        },
+        "noElementOnPage": {
+          "message": "That page, element or shared section isn't there.",
+          "status": "not-found",
+        },
+        "noPage": {
+          "message": "That page, element or shared section isn't there.",
+          "status": "not-found",
+        },
+        "noShared": {
+          "message": "That page, element or shared section isn't there.",
+          "status": "not-found",
+        },
+        "notTokens": {
+          "message": "✖ Invalid input: expected object, received string
+        → at radius",
+          "status": "invalid",
+        },
+      }
+    `);
+  });
+
+  it("refuses each check's input with the words it always has", async () => {
+    const { history, host } = setup(true, (doc) => {
+      const footer = doc.layout.footer[0];
+      if (footer !== undefined) {
+        footer.props.columns = [
+          {
+            type: "FooterColumn",
+            props: { id: "links", content: [{ type: "MenuLinks", props: { id: "menu" } }] },
+          },
+        ];
+      }
+      doc.pages[doc.homePageId]?.doc.content.push({
+        type: "Section",
+        props: {
+          id: "coded",
+          content: [{ type: "CustomCode", props: { id: "code", html: "<p>Hi</p>" } }],
+        },
+      });
+    });
+    const api = createCommandApi(host);
+    const location = home(history);
+    const footer = { kind: "layout", part: "footer" } as const;
+    const edit = (values: object, at: object = location, nodeId = "heading") =>
+      api.run("updateFields", { location: at, nodeId, values }, app);
+    const add = (input: object) =>
+      api.run(
+        "addNode",
+        { location, type: "Heading", parentId: "section", slot: "content", ...input },
+        app,
+      );
+
+    const sky = { id: "csky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } };
+    await api.run("setThemeTokens", { tokens: { ownColors: [sky] } }, app);
+    await edit({ lookColor: "own-csky" });
+
+    expect({
+      // checkedValues
+      noField: await edit({ nope: 1 }),
+      wrongKind: await edit({ text: 5 }),
+      // missingReference
+      noLinkedPage: await add({
+        type: "Text",
+        values: { text: '<a href="webforge:page/page-gone">Gone</a>' },
+      }),
+      noMedia: await edit({ image: { mediaId: "media-gone" } }, location, "hero"),
+      // missingPage
+      noMenuPage: await edit({ add: ["page-gone"] }, footer, "menu"),
+      // missingOwnColour
+      noOwnColour: await edit({ lookColor: "own-moss" }),
+      // droppedOwnColourInUse
+      droppedColour: await api.run("setThemeTokens", { tokens: { ownColors: [] } }, app),
+      // canGo
+      elementAtTop: await add({ parentId: null, slot: null }),
+      sectionInHeader: await api.run(
+        "addNode",
+        {
+          location: { kind: "layout", part: "header" },
+          type: "Section",
+          parentId: null,
+          slot: null,
+        },
+        app,
+      ),
+      noSlot: await add({ slot: "nope" }),
+      wrongSlot: await add({ type: "Section" }),
+      // untouchable
+      customCode: await api.run("removeNode", { location, nodeId: "code" }, app),
+      // find
+      noNode: await edit({ text: "Hi" }, location, "gone"),
+      // notAPicture
+      notAPicture: await api.run("updateSettings", { general: { logo: "media-gone" } }, app),
+    }).toMatchInlineSnapshot(`
+      {
+        "customCode": {
+          "message": "AI apps can't move or remove Custom Code.",
+          "status": "refused",
+        },
+        "droppedColour": {
+          "message": "The theme's colour "Sky" (csky) is used once: change those fields to another colour first, or ask the person to delete it in Theme Studio, which asks what its uses become.",
+          "status": "refused",
+        },
+        "elementAtTop": {
+          "message": "Only sections go at the top of a page; put Heading in a section.",
+          "status": "refused",
+        },
+        "noField": {
+          "message": "Heading has no field "nope" an AI app can set.",
+          "status": "invalid",
+        },
+        "noLinkedPage": {
+          "message": "There is no page "page-gone".",
+          "status": "not-found",
+        },
+        "noMedia": {
+          "message": "There is no file "media-gone" in Media.",
+          "status": "not-found",
+        },
+        "noMenuPage": {
+          "message": "There is no page "page-gone".",
+          "status": "not-found",
+        },
+        "noNode": {
+          "message": "There is no element "gone" there.",
+          "status": "not-found",
+        },
+        "noOwnColour": {
+          "message": "The theme has no colour "moss" of its own: the theme query lists them.",
+          "status": "not-found",
+        },
+        "noSlot": {
+          "message": "Section has no slot "nope".",
+          "status": "refused",
+        },
+        "notAPicture": {
+          "message": "general.logo: "media-gone" isn't a picture in Media. Media has no pictures: ask the person to add one with requestMedia.",
+          "status": "invalid",
+        },
+        "sectionInHeader": {
+          "message": "Elements go in a section's slot here, not at the top.",
+          "status": "refused",
+        },
+        "wrongKind": {
+          "message": ""text" isn't a valid text: ✖ Invalid input: expected string, received number",
+          "status": "invalid",
+        },
+        "wrongSlot": {
+          "message": "Section can't go in Section's content.",
+          "status": "refused",
+        },
+      }
+    `);
+  });
+});
+
+describe("what each command names for the assistant's Show (#1990)", () => {
+  it("names a page, and the element on it, only for a change to one page", async () => {
+    const { history, host } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const location = home(history);
+    const pageId = location.pageId;
+    const shared = { kind: "shared", sharedSectionId: HOURS } as const;
+    const header = { kind: "layout", part: "header" } as const;
+    const aboutId = about(history.document.getState()).id;
+
+    const run = (name: string, input: object) => api.run(name, input, app);
+    const answers = {
+      moved: await run("moveNode", {
+        location,
+        nodeId: "hero",
+        parentId: null,
+        slot: null,
+        index: 0,
+      }),
+      fields: await run("updateFields", { location, nodeId: "heading", values: { text: "Hi" } }),
+      inShared: await run("editText", {
+        location: shared,
+        nodeId: "hours-title",
+        field: "text",
+        text: "Our hours",
+      }),
+      inHeader: await run("updateFields", {
+        location: header,
+        nodeId: "header",
+        values: { siteName: "Rosa's" },
+      }),
+      renamed: await run("renamePage", { pageId: aboutId, title: "Our story" }),
+      movedPage: await run("movePage", { pageId: aboutId, direction: "up" }),
+      pageSet: await run("updatePageSettings", { pageId: aboutId, description: "Who we are" }),
+      theme: await run("setThemeTokens", { tokens: { animations: "lively" } }),
+      settings: await run("updateSettings", { general: { name: "Rosa's" } }),
+      plan: await run("plan", {
+        title: "Tidy up",
+        commands: [
+          {
+            name: "editText",
+            input: { location, nodeId: "heading", field: "text", text: "Hi" },
+          },
+        ],
+      }),
+      removedPage: await run("removePage", { pageId: aboutId }),
+    };
+
+    const statuses = Object.entries(answers).map(([name, { status }]) => [name, status]);
+    expect(Object.fromEntries(statuses)).toEqual(
+      Object.fromEntries(statuses.map(([name]) => [name, "done"])),
+    );
+    expect(answers.moved).toMatchObject({ target: { pageId, nodeId: "hero" } });
+    expect(answers.fields).toMatchObject({ target: { pageId, nodeId: "heading" } });
+    for (const page of [answers.renamed, answers.movedPage, answers.pageSet]) {
+      expect(page).toMatchObject({ target: { pageId: aboutId } });
+      expect(page).not.toHaveProperty("target.nodeId");
+    }
+    for (const none of [
+      answers.inShared,
+      answers.inHeader,
+      answers.theme,
+      answers.settings,
+      answers.plan,
+      answers.removedPage,
+    ]) {
+      expect(none).not.toHaveProperty("target");
+    }
+  });
+});
+
+describe("a location finds its own kind of place only (#1990)", () => {
+  it("doesn't take a page's id for the Header, or a shared section's for a page", async () => {
+    const { history, host, confirm } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const pageId = history.document.getState().homePageId;
+
+    for (const location of [
+      { kind: "page", pageId: "header" },
+      { kind: "page", pageId: "footer" },
+      { kind: "page", pageId: HOURS },
+      { kind: "shared", sharedSectionId: pageId },
+      { kind: "shared", sharedSectionId: "header" },
+    ]) {
+      expect(api.query("pageTree", { location }).status, JSON.stringify(location)).toBe(
+        "not-found",
+      );
+      const edit = { location, nodeId: "header", values: { siteName: "Taken" } };
+      expect((await api.run("updateFields", edit, app)).status).toBe("not-found");
+    }
+    expect(confirm).not.toHaveBeenCalled();
+    expect(history.state.getState().entries).toEqual([]);
   });
 });

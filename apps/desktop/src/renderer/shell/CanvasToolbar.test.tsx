@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import type { CanvasSize } from "@webforge/engine";
 import type { PageId } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
@@ -11,17 +12,17 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type CanvasPreferences, DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { createPreviewStore } from "../editor/edit-previews.js";
 import { currentPage, type EditorSession } from "../editor/editor-session.js";
-import { headerToolbar } from "../editor/HeaderToolbar.js";
-import { HEADING_LEVELS, headingToolbar } from "../editor/HeadingToolbar.js";
 import { CanvasTop } from "../testing/canvas-top.test-helper.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
+import { headerToolbar } from "../toolbars/HeaderToolbar.js";
+import { HEADING_LEVELS, headingToolbar } from "../toolbars/HeadingToolbar.js";
 import { CanvasToolbar } from "./CanvasToolbar.js";
 import { viewportFor, widthOf } from "./canvas-size.js";
 import { type CanvasZoom, connectCanvasView, createCanvasView } from "./canvas-view.js";
 import { ContextualToolbarsProvider } from "./contextual-toolbar-context.js";
 import { type ContextualToolbarRegistry, createContextualToolbars } from "./contextual-toolbars.js";
 import { openedDialog } from "./opened-dialog.test-helper.js";
-import { createPreferencesStore } from "./preferences-store.js";
 
 afterEach(cleanup);
 
@@ -147,11 +148,11 @@ describe("zoom and size readout", () => {
     // Fit at 200%, the largest: only zooming out is left.
     setUp("desktop", { width: 320, height: 640, zoom: 2 });
 
-    expect((screen.getByRole("button", { name: "Zoom In" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Zoom In" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
-    expect((screen.getByRole("button", { name: "Zoom Out" }) as HTMLButtonElement).disabled).toBe(
-      false,
+    expect(screen.getByRole("button", { name: "Zoom Out" }).getAttribute("aria-disabled")).toBe(
+      "false",
     );
   });
 
@@ -407,8 +408,8 @@ describe("View menu and devices (F-ED-25)", () => {
     cleanup();
 
     setUp(950);
-    expect((screen.getByRole("button", { name: "Rotate" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Rotate" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
   });
 
@@ -456,6 +457,29 @@ describe("View menu and devices (F-ED-25)", () => {
   });
 });
 
+describe("the devices menu while it fades out after closing (#2397, #689)", () => {
+  const { fadeIn } = menusFadeOut("dropdown-menu-content");
+  const user = () => userEvent.setup({ delay: null });
+
+  it("opens Add Device at once when the menu is opened again, and closes the menu", async () => {
+    setUp();
+    const devices = screen.getByRole("button", { name: "Devices" });
+    await user().click(devices);
+    await fadeIn();
+    await user().click(screen.getByRole("menuitem", { name: "Add Device…" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user().click(devices);
+
+    const dialog = await screen.findByRole("dialog", { name: "Add a Device" });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // Not left open behind the dialog, to take the focus back as the dialog closes.
+    expect(
+      document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]'),
+    ).toBeNull();
+  });
+});
+
 describe("a narrow toolbar (#1008)", () => {
   const user = () => userEvent.setup({ delay: null });
 
@@ -477,9 +501,12 @@ describe("a narrow toolbar (#1008)", () => {
         Reflect.deleteProperty(HTMLElement.prototype, key);
       });
     }
+    // The toolbar's resizes, as the window's would reach it: through its ResizeObserver.
+    const observers = fakeResizeObservers();
     return (next: number) => {
       measures.clientWidth = next;
       measures.scrollWidth = Math.max(next, content);
+      observers.resize(screen.getByRole("toolbar", { name: "Canvas", hidden: true }));
     };
   }
 
@@ -588,7 +615,7 @@ function host(
 ) {
   render(
     <ContextualToolbarsProvider registry={toolbars}>
-      <CanvasTop session={session} view={view} preferences={createPreferencesStore()} />
+      <CanvasTop session={session} view={view} preferences={preferencesForTest()} />
     </ContextualToolbarsProvider>,
   );
   return toolbars;
@@ -680,7 +707,7 @@ describe("Heading level toolbar (SP-4)", () => {
     const session = sessionWith();
     const toolbars = createContextualToolbars();
     toolbars.register(headingToolbar({ session, flush: vi.fn() }));
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     preferences.changeMode("content");
     render(
       <ContextualToolbarsProvider registry={toolbars}>
@@ -733,7 +760,7 @@ describe("Show mobile menu (UX-26)", () => {
     const previews = createPreviewStore();
     const toolbars = createContextualToolbars();
     toolbars.register(headerToolbar({ session, previews }));
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     preferences.changeMode(mode);
     render(
       <ContextualToolbarsProvider registry={toolbars}>

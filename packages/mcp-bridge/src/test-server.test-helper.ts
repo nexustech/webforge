@@ -10,17 +10,19 @@ import {
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import { PROOF_PATH, proofFor } from "./proof.js";
 
-export const KEY = "k".repeat(43);
+/** The test server's `instructions`, which the bridge relays to the app whole. */
+export const TEST_INSTRUCTIONS = "Design: choose well among the themes.\n- One strong colour.";
+
 export const PROOF = "p".repeat(43);
 export const APP = "6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11";
 export const MESSAGES = {
   unreachable: "Webforge isn't answering.",
   notWebforge: "Something else answers at Webforge's address.",
-  keyRefused: "Webforge didn't take the key.",
+  notPaired: "Webforge doesn't have this app. Add it again in AI apps.",
   failed: "Webforge couldn't answer.",
 };
 
-/** A request the test server got: its path, and whether it carried a key. */
+/** A request the test server got: its path, and its `Authorization` header, which none should have. */
 type Seen = { readonly path: string; readonly authorization: string | undefined };
 
 /** How the test server answers a challenge. */
@@ -32,9 +34,11 @@ export type ProofMode =
   /** As Webforge at another port would, a squatter passing the challenge on to it. */
   | "other-port"
   /** Rightly, then closing the connection. */
-  | "close";
+  | "close"
+  /** As Webforge does for an app it doesn't have: 404, not paired (#2651). */
+  | "not-paired";
 
-/** A server that answers as Webforge's does: the proof, then MCP with a key. */
+/** A server that answers as Webforge's does: the proof, then MCP, with no key (AIA-19). */
 export async function startTestServer(mode: ProofMode = "right") {
   const seen: Seen[] = [];
   const sessions = new Map<string, StreamableHTTPServerTransport>();
@@ -48,7 +52,11 @@ export async function startTestServer(mode: ProofMode = "right") {
     });
 
   const mcpServer = () => {
-    const server = new Server({ name: "test", version: "1.0.0" }, { capabilities: { tools: {} } });
+    // With instructions, as Webforge's server gives AI apps the design guidance (DG-1, 5.49).
+    const server = new Server(
+      { name: "test", version: "1.0.0" },
+      { capabilities: { tools: {} }, instructions: TEST_INSTRUCTIONS },
+    );
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: [{ name: "echo", description: "Echoes", inputSchema: { type: "object" } }],
     }));
@@ -64,6 +72,16 @@ export async function startTestServer(mode: ProofMode = "right") {
     seen.push({ path, authorization: req.headers.authorization });
     const body = await read(req);
     if (path === PROOF_PATH) {
+      if (mode === "not-paired") {
+        res.writeHead(404, { "content-type": "application/json" }).end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: null,
+            error: { code: -32001, message: "Not paired" },
+          }),
+        );
+        return;
+      }
       const { nonce } = JSON.parse(body) as { nonce: string };
       const host = `127.0.0.1:${port}`;
       const proof =
@@ -75,10 +93,6 @@ export async function startTestServer(mode: ProofMode = "right") {
         ...(mode === "close" ? { connection: "close" } : {}),
       });
       res.end(JSON.stringify({ proof }));
-      return;
-    }
-    if (req.headers.authorization !== `Bearer ${KEY}`) {
-      res.writeHead(401).end();
       return;
     }
     const json: unknown = JSON.parse(body);

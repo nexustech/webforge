@@ -11,16 +11,25 @@ import type { StudioState } from "./studio/studio-state.js";
 import { ThemePanel } from "./ThemePanel.js";
 import type { ThemeSiteWide } from "./theme-edits.js";
 
+/** What the Theme tab asks with, opens, lists and reads, as the window gives them. */
+export type ThemePanelDeps = {
+  readonly siteWide: ThemeSiteWide;
+  readonly studio: StoreApi<StudioState>;
+  readonly ownThemes: OwnThemes;
+  /** The computer's fonts for the font picker: the preload API's (#668). */
+  readonly fonts: () => FontsApi;
+  readonly preferences: PreferencesStore;
+};
+
 /** The Theme tab's id, which Site › Show Theme Tab shows. */
 export const THEME_PANEL_ID = "theme";
 
 /**
  * Adds the Theme tab to the right column, after Site (2.3a, ADR 0008), in Simple and Advanced
- * mode. Another theme is asked about first with `siteWide` (D7), if given. With
- * `studio`, the tab has a button that opens Theme Studio (2.3b), which the window draws. With
- * `ownThemes`, it lists My themes first and keeps built-in themes read-only (2.23). With
- * `preferences`, it shows codes and a size for each text style in Advanced mode only (LF-16);
- * without, as in Simple mode.
+ * mode. Another theme is asked about first with `siteWide` (D7). The tab has a button that opens
+ * `studio`, Theme Studio (2.3b), which the window draws. It lists `ownThemes`, My themes, first and
+ * keeps built-in themes read-only (2.23). It shows codes and a size for each text style in
+ * Advanced mode only, as `preferences` say (LF-16).
  *
  * A request to show it can name what to reveal (CT-3, the Edit panel's provenance): a field of the
  * tab, which it scrolls to and focuses, or `look:‹type›`, a kind's look, which Theme Studio's
@@ -29,11 +38,7 @@ export const THEME_PANEL_ID = "theme";
 export function registerThemePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  siteWide?: ThemeSiteWide,
-  studio?: StoreApi<StudioState>,
-  ownThemes?: OwnThemes,
-  fonts?: () => FontsApi,
-  preferences?: PreferencesStore,
+  { siteWide, studio, ownThemes, fonts, preferences }: ThemePanelDeps,
 ): () => void {
   // The field to reveal once the tab is drawn: it may be hidden when it is asked for.
   const reveal = createStore<{ readonly field?: string | undefined }>()(() => ({}));
@@ -43,12 +48,17 @@ export function registerThemePanel(
       const kind = target.slice(LOOK.length);
       // A change in Components is written as its field is left, and Theme Studio writes a run
       // still open as it closes (M1): nothing waits, so the kind shows at once.
-      studio?.setState({ open: true, section: "components", kind });
+      studio.setState({ open: true, section: "components", kind });
     } else {
       reveal.setState({ field: target });
     }
   });
-  function Theme({ advanced = false }: { readonly advanced?: boolean }) {
+  /** The tab in the mode the preferences say, Simple or Advanced, as it changes. */
+  function Theme() {
+    const advanced = usePreferences(
+      preferences,
+      (state) => state.preferences.editorLevel === "advanced",
+    );
     return (
       <ThemePanel
         session={session}
@@ -61,17 +71,12 @@ export function registerThemePanel(
       />
     );
   }
-  /** The tab in the mode `store` says, Simple or Advanced, as it changes. */
-  function ThemeInMode({ store }: { readonly store: PreferencesStore }) {
-    const advanced = usePreferences(store, (state) => state.preferences.editorLevel === "advanced");
-    return <Theme advanced={advanced} />;
-  }
   const remove = panels.register({
     id: THEME_PANEL_ID,
     slot: "right.bottom",
     title: t("theme.panelTitle"),
     icon: PaletteIcon,
-    component: preferences === undefined ? Theme : () => <ThemeInMode store={preferences} />,
+    component: Theme,
   });
   return disposers(remove, stop).dispose;
 }

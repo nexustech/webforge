@@ -1,5 +1,13 @@
 import type { components } from "./en/components/index.js";
-import { type MessageKey, type ParamsArg, t } from "./translate.js";
+import type { en } from "./en.js";
+import {
+  type MessageKey,
+  type ParamsArg,
+  type PluralKey,
+  type PluralParamsIn,
+  plural,
+  t,
+} from "./translate.js";
 
 /**
  * Every message that says why a control is off, in a menu, the command box or a disabled
@@ -20,7 +28,7 @@ export const DISABLED_REASON_KEYS = [
   "command.openRecent.isOpen",
   "canvasToolbar.addDevice.full",
   "listToolbar.noItem",
-  "canvas.rename.many",
+  "canvas.rename.several",
   "canvas.rename.inLayers",
   "canvas.rename.inDesign",
   "canvas.rename.inCopy",
@@ -33,8 +41,10 @@ export const DISABLED_REASON_KEYS = [
   "style.command.inShared",
   "style.command.inSharedPart",
   "style.command.inParent",
+  "style.command.none",
   "edit.copyStyle.inParent",
   "edit.copyStyle.contentMode",
+  "edit.copyStyle.none",
   "canvas.sharedSection.selectOne",
   "canvas.saveSharedSection.select",
   "canvas.saveSharedSection.none",
@@ -75,7 +85,8 @@ export const DISABLED_REASON_KEYS = [
   "newSite.create.noName",
   "form.held.noName",
   "form.held.nameTaken",
-  "form.held.tooLong",
+  "form.held.tooLong.one",
+  "form.held.tooLong.other",
   "canvasToolbar.addDevice.held.size",
   "canvasToolbar.width.held",
   "link.held.page",
@@ -88,6 +99,55 @@ export const DISABLED_REASON_KEYS = [
   "link.held.other",
   "theme.components.none",
   "versionHistory.savingFirst.reason",
+  "ui.picker.choose.none",
+  "assistant.replying.reason",
+  "assistant.answering.reason",
+  "assistant.send.empty",
+  "assistant.held.applying.reason",
+  "ai.away.undoing",
+  "editPanel.list.first",
+  "editPanel.list.last",
+  "columnsToolbar.removeColumn.fewest",
+  "columnsToolbar.addColumn.most",
+  "footerToolbar.removeColumn.none",
+  "footerToolbar.addColumn.most",
+  "fonts.choose.downloading",
+  "editPanel.classes.browse.reading",
+  "colour.addConfirm.adding",
+  "publish.destinations.testing.reason",
+  "publish.run.signInFirst",
+  "publish.run.passwordChanged",
+  "publish.run.noNetlifySite",
+  "publish.netlify.signingIn",
+  "command.zoomIn.most",
+  "command.zoomOut.most",
+  "canvasToolbar.rotate.noDevice",
+  "theme.studio.own.add.full",
+  "style.applying",
+  "versionHistory.busy",
+  "field.listStyle.unavailable",
+  "field.planBadge.unavailable",
+  "field.hoverTiming.unavailable",
+  "site.settings.readableByAi.off",
+  "pageSettings.homeFile",
+  "pageSettings.notFoundFile",
+  "shell.disabled.several",
+  "shell.disabled.noSite",
+  "shell.disabled.noPanels",
+  "command.savePage.saving",
+  "command.interfaceZoomIn.most",
+  "command.interfaceZoomOut.most",
+  "site.code.open.advanced",
+  "site.close.closing",
+  "site.keptCopy.saving",
+  "site.zip.saving",
+  "command.noRecent.reason",
+  "command.clearRecent.pinnedOnly",
+  "editPanel.resetField.same",
+  "editPanel.resetToLook.same",
+  "help.forElement.none",
+  "shell.disabled.notOnPage",
+  "site.media.adding.busy",
 ] as const satisfies readonly (MessageKey | keyof typeof components)[];
 
 /**
@@ -105,6 +165,23 @@ export const REASONS_WITHOUT_ACTION = [
   "theme.components.none",
   "versionHistory.savingFirst.reason",
   "help.report.clearNothing",
+  "editPanel.list.first",
+  "editPanel.list.last",
+  "columnsToolbar.removeColumn.fewest",
+  "columnsToolbar.addColumn.most",
+  "footerToolbar.removeColumn.none",
+  "footerToolbar.addColumn.most",
+  "command.zoomIn.most",
+  "command.zoomOut.most",
+  "pageSettings.homeFile",
+  "pageSettings.notFoundFile",
+  "shell.disabled.noPanels",
+  "command.interfaceZoomIn.most",
+  "command.interfaceZoomOut.most",
+  "command.noRecent.reason",
+  "help.forElement.none",
+  "editPanel.resetField.same",
+  "editPanel.resetToLook.same",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
 
 /**
@@ -112,7 +189,8 @@ export const REASONS_WITHOUT_ACTION = [
  * export (#1797). Each reads as a disabled control's reason does, "why: what to do" ("Nothing
  * copied yet: copy a section or element first."), or the why alone where there's nothing to do
  * ({@link REFUSALS_WITHOUT_ACTION}), and `reasons.test.ts` holds it to the form. Shown in a notice,
- * not on a control, so they're made with `t`, not {@link reason}. A new refusal is added here.
+ * not on a control, so they're made with {@link refusal} (#2033), not {@link reason}. A new refusal
+ * is added here.
  */
 export const REFUSAL_KEYS = [
   "site.clipboard.nothing",
@@ -211,4 +289,72 @@ export function reason<K extends DisabledReasonKey>(
   ...params: ParamsArg<K>
 ): DisabledReasonText {
   return asDisabledReason(t(key, ...params));
+}
+
+/** A plural whose every form is one of `Listed`: a reason's, or a refusal's. */
+type PluralListedKey<Listed extends string> = {
+  [B in PluralKey]: `${B}.one` | `${B}.other` extends Listed ? B : never;
+}[PluralKey];
+
+/** A plural whose every form is a listed reason: what {@link pluralReason} takes. */
+export type PluralReasonKey = PluralListedKey<DisabledReasonKey>;
+
+/**
+ * {@link reason} for a count (B10, #1754): `base.one` or `base.other`, as {@link plural} picks
+ * them, both of them listed reasons.
+ *
+ * @example pluralReason("form.held.tooLong", 40, { label: "Name" })
+ */
+export function pluralReason<B extends PluralReasonKey>(
+  base: B,
+  count: number,
+  ...params: PluralParamsIn<typeof en, B>
+): DisabledReasonText {
+  return asDisabledReason(plural(base, count, ...params));
+}
+
+/** A key of {@link REFUSAL_KEYS}: what {@link refusal} takes. */
+export type RefusalKey = (typeof REFUSAL_KEYS)[number];
+
+declare const refusalBrand: unique symbol;
+
+/**
+ * Why something someone tried didn't happen, as a notice says it (UR-11, #2033). Only
+ * {@link refusal} makes one, from a listed key, so what carries nothing but refusals (a bulk
+ * action's `refused`, Site Check's gate) takes this, and a refusal worded outside the list, which
+ * `reasons.test.ts` holds to the form, doesn't compile there. A notice (`notify`, a toast) carries
+ * other words too, so it takes a `string`, which this is.
+ */
+export type RefusalText = string & { readonly [refusalBrand]: "RefusalText" };
+
+/** The text of a listed refusal as a {@link RefusalText}: the one place that says it is one. */
+function asRefusal(text: string): RefusalText {
+  return text as RefusalText;
+}
+
+/**
+ * Why something tried didn't happen (UR-11, #2033): the message for `key`, one of
+ * {@link REFUSAL_KEYS}, with its `{placeholder}`s filled in as {@link t} fills them.
+ *
+ * @example refusal("site.clipboard.nothing") // "Nothing copied yet: copy a section or element first."
+ */
+export function refusal<K extends RefusalKey>(key: K, ...params: ParamsArg<K>): RefusalText {
+  return asRefusal(t(key, ...params));
+}
+
+/** A plural whose every form is a listed refusal: what {@link pluralRefusal} takes. */
+export type PluralRefusalKey = PluralListedKey<RefusalKey>;
+
+/**
+ * {@link refusal} for a count: `base.one` or `base.other`, as {@link plural} picks them, both of
+ * them listed refusals.
+ *
+ * @example pluralRefusal("siteCheck.exportBlocked", 2)
+ */
+export function pluralRefusal<B extends PluralRefusalKey>(
+  base: B,
+  count: number,
+  ...params: PluralParamsIn<typeof en, B>
+): RefusalText {
+  return asRefusal(plural(base, count, ...params));
 }

@@ -50,8 +50,9 @@ desktop.ini
 # Claude Code: shared commands and settings are committed; per-person files are not.
 .claude/settings.local.json
 .claude/launch.json
+.claude/worktrees/
 # Each theme preset's stylesheet and fonts, for the site components' theme stories (2.13).
 packages/site-components/.storybook/themes/
 
-# The benchmarks write their results here (bench/, 5.1).
+# The benchmarks write their results here (bench/, 5.1). Their bundles go in bench/dist/ (#2226).
 bench/results/

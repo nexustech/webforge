@@ -94,6 +94,8 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
       commands.add(handler);
       return () => commands.delete(handler);
     },
+    // No rich text is ever held back here.
+    whenTextSent: (action) => action(),
     setViewport: vi.fn(),
     onViewportChange: views.add,
     setZoom: vi.fn(),
@@ -111,7 +113,6 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
     setDarkGrounds: vi.fn(),
     setItem: vi.fn(),
     setPosts: vi.fn(),
-    staticPage: vi.fn(() => undefined),
     perform: vi.fn(() => true),
     onAddRequest: adds.add,
     onFieldDrag: drags.add,
@@ -150,4 +151,4 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
   };
 }
 
-export { scaledTestTimeout } from "./timeouts.js";
+export { scaledTestTimeout } from "@webforge/test-run";

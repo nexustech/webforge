@@ -1,6 +1,7 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from "electron";
 import { type HelpTarget, helpEvents } from "../shared/ipc/help.js";
 import { createSecureWebPreferences, hardenWebContents, isAppUrl } from "./security.js";
+import { sendEvent } from "./send-event.js";
 
 /** The parts of a `BrowserWindow` the Help window uses; a fake in tests. */
 export type HelpBrowserWindow = Pick<
@@ -143,7 +144,7 @@ export function createHelpWindows(options: HelpWindowOptions): HelpWindows {
           .loadURL(helpPageAddress(options.pageUrl, target, options.theme()))
           .catch(options.onLoadFailed);
       } else {
-        open.webContents.send(helpEvents.show.channel, target);
+        sendEvent(open, helpEvents.show, target);
       }
       if (open.isMinimized()) open.restore();
       open.show();
@@ -153,7 +154,7 @@ export function createHelpWindows(options: HelpWindowOptions): HelpWindows {
       const open = isOpen();
       if (open === undefined) return;
       open.setBackgroundColor(options.background(theme));
-      open.webContents.send(helpEvents.theme.channel, theme);
+      sendEvent(open, helpEvents.theme, theme);
     },
     close() {
       isOpen()?.close();

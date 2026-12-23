@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ImageMeta, MediaId, MediaMeta } from "@webforge/model";
-import { userEvent, within } from "storybook/test";
-import { sessionWith } from "../testing/fixtures.js";
+import { StoryToaster } from "@webforge/editor-ui/stories";
+import type { ImageMeta, MediaId, MediaMeta, SharedSectionId } from "@webforge/model";
+import { screen, userEvent, within } from "storybook/test";
+import type { ChooseProgress } from "../../shared/ipc/media.js";
+import { askFirstForTest, sessionWith } from "../testing/fixtures.js";
+import { storyPreloadApi } from "../testing/story-preload.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
 
@@ -55,16 +58,40 @@ function sessionWithMedia(items: readonly MediaMeta[]) {
 
 const noImport = async () => ({ status: "canceled" }) as const;
 
+/** Nothing imported: a drop finds no files, and Media's dialog has nothing chosen. */
+const noImports = {
+  import: noImport,
+  importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }) as const,
+  choose: noImport,
+};
+
+/**
+ * Media's dialog with five files chosen, two of them in (#2748): the import never ends, so the
+ * story holds the moment its notice counts them.
+ */
+const addingFive = {
+  choose: (_sessionId: string, operationId: string) => {
+    queueMicrotask(() => {
+      for (const listener of listening) listener(operationId, { done: 2, total: 5 });
+    });
+    return new Promise<never>(() => undefined);
+  },
+  onChooseProgress: (listener: (operationId: string, progress: ChooseProgress) => void) => {
+    listening.add(listener);
+    return () => {
+      listening.delete(listener);
+    };
+  },
+};
+const listening = new Set<(operationId: string, progress: ChooseProgress) => void>();
+
 const meta = {
   title: "Panels/Media",
   component: MediaPanel,
   args: {
     session: sessionWithMedia(ITEMS),
-    media: {
-      import: noImport,
-      importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }),
-      choose: noImport,
-    },
+    askFirst: askFirstForTest(),
+    media: storyPreloadApi({ media: noImports }).media,
     notify: () => undefined,
     imageUrl: placeholder,
   },
@@ -97,6 +124,17 @@ export const ImageChosen: Story = {
   },
 };
 
+/** Chooses Shop front.jpg and asks to delete it. */
+const deleteShopFront = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const item = [...canvasElement.querySelectorAll("li button")].find((button) =>
+    button.textContent?.includes("Shop front.jpg"),
+  );
+  if (!(item instanceof HTMLButtonElement)) throw new Error("No Shop front.jpg in the list");
+  item.click();
+  await userEvent.click(await within(canvasElement).findByRole("button", { name: "Delete" }));
+  await within(canvasElement.ownerDocument.body).findByRole("alertdialog");
+};
+
 /**
  * Deleting an image a page uses asks first, saying where. Undo brings it back for every place, so
  * its button is the ordinary primary, not red (#1445).
@@ -114,13 +152,67 @@ export const DeletingOneInUse: Story = {
       return session;
     })(),
   },
+  play: deleteShopFront,
+};
+
+/**
+ * Deleting an image only shared sections use, none of them on a page yet (F-ED-23): the question
+ * names them as a list, joined as the language joins one (#1754).
+ */
+export const DeletingOneInSharedSections: Story = {
+  args: {
+    session: (() => {
+      const session = sessionWithMedia(ITEMS);
+      session.edit("insert", "Added shared sections", (draft) => {
+        for (const [id, name] of [
+          ["offer", "Weekly offer"],
+          ["hours", "Opening hours"],
+          ["visit", "Visit us"],
+        ] as const) {
+          draft.sharedSections[id as SharedSectionId] = {
+            id: id as SharedSectionId,
+            name,
+            section: {
+              type: "Hero",
+              props: { id: `hero-${id}`, title: name, image: { mediaId: "a1" as MediaId } },
+            },
+          };
+        }
+      });
+      return session;
+    })(),
+  },
+  play: deleteShopFront,
+};
+
+/**
+ * Files chosen with *Add Images or Files…* coming in (#2748): after the editor's one delay the
+ * notice counts them, with Cancel, and *Add Images or Files…* and *Replace…* are off until they're
+ * in, saying why, as its tooltip shows. `StoryToaster` mounts the `Toaster` as `App.tsx` does.
+ */
+export const Adding: Story = {
+  tags: ["short-window"],
+  args: {
+    session: sessionWithMedia(ITEMS),
+    media: storyPreloadApi({ media: { ...noImports, ...addingFive } }).media,
+  },
+  render: (args, { globals }) => (
+    <>
+      <div className="h-[460px] w-60 border border-border-strong bg-panel">
+        <MediaPanel {...args} />
+      </div>
+      <StoryToaster globals={globals} />
+    </>
+  ),
   play: async ({ canvasElement }) => {
-    const item = [...canvasElement.querySelectorAll("li button")].find((button) =>
-      button.textContent?.includes("Shop front.jpg"),
-    );
-    if (!(item instanceof HTMLButtonElement)) throw new Error("No Shop front.jpg in the list");
-    item.click();
-    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Delete" }));
-    await within(canvasElement.ownerDocument.body).findByRole("alertdialog");
+    const panel = within(canvasElement);
+    await userEvent.click(await panel.findByRole("button", { name: "Shop front.jpg" }));
+    const add = panel.getByRole("button", { name: "Add Images or Files…" });
+    await userEvent.click(add);
+    await screen.findByText("2 of 5 added", {}, { timeout: 5_000 });
+    // Pointed at, it says what it does, then why it's off.
+    await userEvent.hover(add);
+    // Its text is twice in the page: shown, and for a screen reader.
+    await screen.findAllByText(/Adding to Media: wait for it to finish/, {}, { timeout: 5_000 });
   },
 };

@@ -2,6 +2,8 @@
 
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { MenuPoint } from "@webforge/editor-ui";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
@@ -14,7 +16,7 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { CanvasElementMenu, type CanvasElementMenuProps } from "./CanvasElementMenu.js";
-import { ELEMENT_MENU_COMMANDS, ElementMenu } from "./ElementMenu.js";
+import { ElementMenu } from "./ElementMenu.js";
 
 afterEach(cleanup);
 
@@ -23,36 +25,41 @@ function registry(shared: { save: boolean; detach: boolean }) {
   const commands = createCommandRegistry();
   const run = vi.fn();
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.duplicate,
+    id: COMMAND_IDS.duplicate,
     label: "Duplicate",
     run: () => run("duplicate"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.saveShared,
+    id: COMMAND_IDS.saveSharedSection,
     label: "Save as Shared Section…",
-    enabled: shared.save,
+    ...(shared.save
+      ? {}
+      : { enabled: false, disabledReason: reason("canvas.saveSharedSection.none") }),
     run: () => run("save"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.detachShared,
+    id: COMMAND_IDS.detachSharedSection,
     label: "Detach from Shared Section",
-    enabled: shared.detach,
+    ...(shared.detach
+      ? {}
+      : { enabled: false, disabledReason: reason("canvas.sharedSection.selectCopy") }),
     run: () => run("detach"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.selectSimilar,
+    id: COMMAND_IDS.selectSimilar,
     label: "Select Similar",
     run: () => run("similar"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.selectParent,
+    id: COMMAND_IDS.selectParent,
     label: "Select Parent",
     run: () => run("parent"),
   });
   commands.register({
-    id: ELEMENT_MENU_COMMANDS.remove,
+    id: COMMAND_IDS.delete,
     label: "Delete",
     enabled: false,
+    disabledReason: reason("shell.disabled.noSelection"),
     run: () => run("delete"),
   });
   return { commands, run };
@@ -80,7 +87,7 @@ describe("ElementMenu (1.35)", () => {
       ["Save as Shared Section…", false],
       ["Select Similar", false],
       ["Select ParentCtrl+↑", false],
-      ["DeleteDelete", true],
+      ["DeleteNothing selected: select an element first.Delete", true],
     ]);
     await userEvent.click(menu().getByRole("menuitem", { name: /Duplicate/ }));
     expect(run).toHaveBeenCalledWith("duplicate");
@@ -135,18 +142,20 @@ describe("ElementMenu (1.35)", () => {
     );
 
     expect(items()).toEqual([
-      ["Rename", true],
+      // Off, saying why: with no layer, the element isn't on the page (#2251).
+      ["RenameNot on this page: select an element on the page first.", true],
       ["DuplicateCtrl+D", false],
       ["Detach from Shared Section", false],
       ["Select Similar", false],
       ["Select ParentCtrl+↑", false],
-      ["DeleteDelete", true],
+      ["DeleteNothing selected: select an element first.Delete", true],
     ]);
   });
 
   it("says why Rename and a command are off, under each and to a screen reader (#1677)", () => {
     const { commands } = registry({ save: false, detach: false });
-    commands.update(ELEMENT_MENU_COMMANDS.remove, {
+    commands.update(COMMAND_IDS.delete, {
+      enabled: false,
       disabledReason: reason("shell.disabled.noSelection"),
     });
     render(
@@ -184,11 +193,11 @@ describe("ElementMenu (1.35)", () => {
   it("offers Cut, Copy, Paste and Paste as Linked Copy with their keys (F-ED-23, F-ED-27)", async () => {
     const { commands } = registry({ save: true, detach: false });
     const pasteLinked = vi.fn();
-    commands.register({ id: ELEMENT_MENU_COMMANDS.cut, label: "Cut", run: vi.fn() });
-    commands.register({ id: ELEMENT_MENU_COMMANDS.copy, label: "Copy", run: vi.fn() });
-    commands.register({ id: ELEMENT_MENU_COMMANDS.paste, label: "Paste", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.cut, label: "Cut", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copy, label: "Copy", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.paste, label: "Paste", run: vi.fn() });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.pasteLinked,
+      id: COMMAND_IDS.pasteLinked,
       label: "Paste as Linked Copy",
       run: pasteLinked,
     });
@@ -208,13 +217,38 @@ describe("ElementMenu (1.35)", () => {
     expect(pasteLinked).toHaveBeenCalledOnce();
   });
 
+  it("shows a reason shared by items in a row once, under the last, as Content mode's lock (UR-13, #2251)", () => {
+    const { commands } = registry({ save: true, detach: false });
+    const locked = reason("shell.disabled.layoutLocked");
+    commands.register({ id: COMMAND_IDS.copy, label: "Copy", run: vi.fn() });
+    for (const [id, label] of [
+      [COMMAND_IDS.paste, "Paste"],
+      [COMMAND_IDS.pasteLinked, "Paste as Linked Copy"],
+    ] as const) {
+      commands.register({ id, label, enabled: false, disabledReason: locked, run: vi.fn() });
+    }
+    render(
+      <CommandRegistryProvider registry={commands}>
+        <ElementMenu at={{ x: 0, y: 0 }} onClose={vi.fn()} onRename={vi.fn()} />
+      </CommandRegistryProvider>,
+    );
+
+    const paste = menu().getByRole("menuitem", { name: /^Paste(?! as)/ });
+    const linked = menu().getByRole("menuitem", { name: /^Paste as Linked Copy/ });
+    // Both off, each described by the reason; it's on screen under Paste as Linked Copy only.
+    expect([describedText(paste), describedText(linked)]).toEqual([locked, locked]);
+    expect(paste.textContent).not.toContain(locked);
+    expect(linked.textContent).toContain(locked);
+  });
+
   it("offers Copy Style and Paste Style once they are registered (1.37)", () => {
     const { commands } = registry({ save: true, detach: false });
-    commands.register({ id: "edit.copyStyle", label: "Copy Style", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copyStyle, label: "Copy Style", run: vi.fn() });
     commands.register({
-      id: "edit.pasteStyle",
+      id: COMMAND_IDS.pasteStyle,
       label: "Paste Style (onto Another Heading)",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
     render(
@@ -225,7 +259,10 @@ describe("ElementMenu (1.35)", () => {
 
     expect(items().slice(5, 7)).toEqual([
       ["Copy StyleCtrl+Alt+C", false],
-      ["Paste Style (onto Another Heading)Ctrl+Alt+V", true],
+      [
+        "Paste Style (onto Another Heading)Nothing selected: select an element first.Ctrl+Alt+V",
+        true,
+      ],
     ]);
   });
 
@@ -255,11 +292,11 @@ describe("ElementMenu (1.35)", () => {
     const { commands } = registry({ save: true, detach: false });
     const style = vi.fn();
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.styleThis,
+      id: COMMAND_IDS.styleThis,
       label: "Style This Button…",
       run: style,
     });
-    commands.register({ id: "edit.copyStyle", label: "Copy Style", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copyStyle, label: "Copy Style", run: vi.fn() });
     function Host() {
       const [open, setOpen] = useState(true);
       return (
@@ -288,11 +325,12 @@ describe("ElementMenu (1.35)", () => {
     const { commands } = registry({ save: true, detach: false });
     const note = vi.fn();
     const resolve = vi.fn();
-    commands.register({ id: ELEMENT_MENU_COMMANDS.note, label: "Edit Note…", run: note });
+    commands.register({ id: COMMAND_IDS.note, label: "Edit Note…", run: note });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.resolveNote,
+      id: COMMAND_IDS.resolveNote,
       label: "Resolve Note",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: resolve,
     });
     function Host() {
@@ -313,7 +351,7 @@ describe("ElementMenu (1.35)", () => {
 
     expect(items().map(([label]) => label)).toContain("Edit Note…");
     expect(menu().queryByRole("menuitem", { name: "Resolve Note" })).toBeNull();
-    act(() => commands.update(ELEMENT_MENU_COMMANDS.resolveNote, { enabled: true }));
+    act(() => commands.update(COMMAND_IDS.resolveNote, { enabled: true }));
     expect(menu().getByRole("menuitem", { name: "Resolve Note" })).toBeTruthy();
     await userEvent.click(menu().getByRole("menuitem", { name: "Edit Note…" }));
     await waitFor(() => expect(note).toHaveBeenCalledOnce());
@@ -323,14 +361,14 @@ describe("ElementMenu (1.35)", () => {
   it("offers Apply Look to Every… after them, on this page and on the site (2.27)", async () => {
     const { commands } = registry({ save: true, detach: false });
     const onSite = vi.fn();
-    commands.register({ id: "edit.copyStyle", label: "Copy Style", run: vi.fn() });
+    commands.register({ id: COMMAND_IDS.copyStyle, label: "Copy Style", run: vi.fn() });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.applyLookOnPage,
+      id: COMMAND_IDS.applyLookOnPage,
       label: "Apply Look to Every Button on This Page",
       run: vi.fn(),
     });
     commands.register({
-      id: ELEMENT_MENU_COMMANDS.applyLookOnSite,
+      id: COMMAND_IDS.applyLookOnSite,
       label: "Apply Look to Every Button on the Site",
       run: onSite,
     });
@@ -355,6 +393,38 @@ function RenamingMenu(props: Omit<CanvasElementMenuProps, "renaming" | "onRenami
   const [renaming, setRenaming] = useState<Layer | null>(null);
   return <CanvasElementMenu {...props} renaming={renaming} onRenamingChange={setRenaming} />;
 }
+
+describe("ElementMenu while it fades out after closing (#2397, #689)", () => {
+  const { fadeIn } = menusFadeOut("dropdown-menu-content");
+
+  it("opens Rename at once when it opens again at a new point during the fade", async () => {
+    const { commands, run } = registry({ save: true, detach: false });
+    const rename = vi.fn();
+    let rightClick: (at: MenuPoint) => void = () => undefined;
+    function Host() {
+      const [at, setAt] = useState<MenuPoint | null>({ x: 0, y: 0 });
+      rightClick = setAt;
+      return <ElementMenu at={at} onClose={() => setAt(null)} onRename={rename} />;
+    }
+    render(
+      <CommandRegistryProvider registry={commands}>
+        <Host />
+      </CommandRegistryProvider>,
+    );
+    await fadeIn();
+    await userEvent.click(menu().getByRole("menuitem", { name: "Rename" }));
+    expect(rename).not.toHaveBeenCalled();
+
+    // Each right-click is a new point.
+    await act(async () => rightClick({ x: 40, y: 60 }));
+
+    expect(rename).toHaveBeenCalledOnce();
+    // The menu opened again still runs what is chosen in it.
+    await fadeIn();
+    await userEvent.click(menu().getByRole("menuitem", { name: /Duplicate/ }));
+    expect(run).toHaveBeenCalledExactlyOnceWith("duplicate");
+  });
+});
 
 describe("CanvasElementMenu (1.35)", () => {
   function setUp() {

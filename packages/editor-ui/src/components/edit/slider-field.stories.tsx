@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { expect, userEvent, within } from "storybook/test";
 import type { EditPanelField } from "./edit-panel-types.js";
 import { FieldStory, fieldStoryFrame } from "./field-story.js";
@@ -43,7 +44,11 @@ export const Focused: Story = {
 };
 
 /** Can't be changed now: shown greyed out, and Tab skips it. */
-export const Disabled: Story = { args: { field: { ...field, disabled: true } } };
+export const Disabled: Story = {
+  args: {
+    field: { ...field, disabled: true, disabledReason: reason("shell.disabled.layoutLocked") },
+  },
+};
 
 /** Its value isn't acceptable: the message below it, which the control is described by. */
 export const WithError: Story = {

@@ -1,24 +1,31 @@
+import { canvasChannels } from "../shared/ipc/canvas.js";
+import { clipboardChannels } from "../shared/ipc/clipboard.js";
+import { fontsChannels } from "../shared/ipc/fonts.js";
+import { helpChannels } from "../shared/ipc/help.js";
+import { mcpChannels } from "../shared/ipc/mcp.js";
+import { netlifyChannels } from "../shared/ipc/netlify.js";
+import { postsChannels } from "../shared/ipc/posts.js";
+import { prefsChannels } from "../shared/ipc/prefs.js";
+import { templatesChannels } from "../shared/ipc/templates.js";
+import { themesChannels } from "../shared/ipc/themes.js";
+import { trustChannels } from "../shared/ipc/trust.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
 import { aiApi } from "./api/ai.js";
 import { appApi } from "./api/app.js";
 import { assistantApi } from "./api/assistant.js";
-import { createCall, type Invoke, type Subscribe } from "./api/call.js";
-import { canvasApi } from "./api/canvas.js";
-import { clipboardApi } from "./api/clipboard.js";
-import { fontsApi } from "./api/fonts.js";
-import { helpApi } from "./api/help.js";
-import { mcpApi } from "./api/mcp.js";
+import {
+  callsOf,
+  createCallEntry,
+  createListen,
+  type Invoke,
+  logDroppedEvent,
+  type Subscribe,
+} from "./api/call.js";
 import { mediaApi, type PathOfFile } from "./api/media.js";
-import { netlifyApi } from "./api/netlify.js";
-import { postsApi } from "./api/posts.js";
-import { prefsApi } from "./api/prefs.js";
 import { previewApi } from "./api/preview.js";
 import { projectApi } from "./api/project.js";
 import { publishApi } from "./api/publish.js";
 import { siteApi } from "./api/site.js";
-import { templatesApi } from "./api/templates.js";
-import { themesApi } from "./api/themes.js";
-import { trustApi } from "./api/trust.js";
 import { updatesApi } from "./api/updates.js";
 import { versionsApi } from "./api/versions.js";
 
@@ -34,28 +41,30 @@ export function createWebforgeApi(
   subscribe: Subscribe,
   pathOf: PathOfFile = () => "",
 ): WebforgeApi {
-  const call = createCall(invoke);
+  const callEntry = createCallEntry(invoke);
+  // An event that fails its schema goes into the failure log by its channel (#1986).
+  const listen = createListen(subscribe, logDroppedEvent(callEntry));
   return {
-    ai: aiApi(call, subscribe),
-    app: appApi(call, subscribe),
-    canvas: canvasApi(call),
-    clipboard: clipboardApi(call),
-    fonts: fontsApi(call),
-    media: mediaApi(call, pathOf),
-    prefs: prefsApi(call),
-    project: projectApi(call, subscribe),
-    site: siteApi(call, subscribe),
-    templates: templatesApi(call),
-    themes: themesApi(call),
-    preview: previewApi(call, subscribe),
-    publish: publishApi(call, subscribe),
-    trust: trustApi(call),
-    versions: versionsApi(call, subscribe),
-    mcp: mcpApi(call),
-    help: helpApi(call),
-    netlify: netlifyApi(call),
-    updates: updatesApi(call, subscribe),
-    posts: postsApi(call),
-    assistant: assistantApi(call, subscribe),
+    ai: aiApi(callEntry, listen),
+    app: appApi(callEntry, listen),
+    canvas: callsOf(callEntry, canvasChannels),
+    clipboard: callsOf(callEntry, clipboardChannels),
+    fonts: callsOf(callEntry, fontsChannels),
+    media: mediaApi(callEntry, listen, pathOf),
+    prefs: callsOf(callEntry, prefsChannels),
+    project: projectApi(callEntry, listen),
+    site: siteApi(callEntry, listen),
+    templates: callsOf(callEntry, templatesChannels),
+    themes: callsOf(callEntry, themesChannels),
+    preview: previewApi(callEntry, listen),
+    publish: publishApi(callEntry, listen),
+    trust: callsOf(callEntry, trustChannels),
+    versions: versionsApi(callEntry, listen),
+    mcp: callsOf(callEntry, mcpChannels),
+    help: callsOf(callEntry, helpChannels),
+    netlify: callsOf(callEntry, netlifyChannels),
+    updates: updatesApi(callEntry, listen),
+    posts: callsOf(callEntry, postsChannels),
+    assistant: assistantApi(callEntry, listen),
   };
 }

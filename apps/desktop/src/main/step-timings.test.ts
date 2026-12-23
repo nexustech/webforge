@@ -27,6 +27,7 @@ describe("the opening's step times (#1560)", () => {
       expect(timings.timeStep("save the site", () => 7)).toBe(7);
       await expect(timings.timeStepLater("open the session", async () => 8)).resolves.toBe(8);
       timings.markStep("a frame finished loading");
+      timings.recordSteps([{ step: "save the site", ms: 4, at: 1_000 }]);
 
       expect(timings.recordedSteps()).toEqual([]);
       expect("webforgeStepTimings" in globalThis).toBe(false);
@@ -87,5 +88,20 @@ describe("the opening's step times (#1560)", () => {
     for (let index = 0; index < 600; index++) timings.markStep("a frame finished loading");
 
     expect(timings.recordedSteps()).toHaveLength(500);
+  });
+
+  it("records the storage writer's steps as it timed them, ended when it says (#2614)", async () => {
+    const timings = await loaded("1");
+
+    timings.timeStep("make the file", () => undefined);
+    timings.recordSteps([
+      { step: "store the images", ms: 12.34, at: 1_000 },
+      { step: "save the site", ms: 5, at: 1_005 },
+    ]);
+
+    expect(timings.recordedSteps().slice(1)).toEqual([
+      { step: "store the images", ms: 12.3, at: 1_000 },
+      { step: "save the site", ms: 5, at: 1_005 },
+    ]);
   });
 });

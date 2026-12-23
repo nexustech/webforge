@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
-import { OPEN_WAIT } from "../app/budget.js";
+import { OPEN_WAIT, reportOverBudget } from "../app/budget.js";
+import { editor } from "../app/editor.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 
 // The version saved before an opening's first change that asks nothing (4.6, #1949), architecture
@@ -54,10 +55,7 @@ test(`an opening's first theme change, made once its version is saved (§10, ${B
     app = await launchDesktopApp({ args: [sitePath] });
     const page = await app.firstWindow();
     await waitForCanvas(page);
-    await page
-      .getByRole("region", { name: "Right panels" })
-      .getByRole("tab", { name: "Theme", exact: true })
-      .click();
+    await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Theme: Light" })).toBeVisible();
     // The Brand colour, typed in the picker and chosen with Done: timed from Done to the theme
     // being the person's own.
@@ -90,8 +88,8 @@ test(`an opening's first theme change, made once its version is saved (§10, ${B
     times,
   );
   if (result.medianMs >= BUDGET_MS) {
-    const description = `An opening's first theme change took ${result.medianMs} ms (median of ${OPENINGS}) to be made, waiting for its version; §10's budget is ${BUDGET_MS} ms`;
-    test.info().annotations.push({ type: "over budget", description });
-    console.log(`Over budget: ${description}`);
+    reportOverBudget(
+      `An opening's first theme change took ${result.medianMs} ms (median of ${OPENINGS}) to be made, waiting for its version; §10's budget is ${BUDGET_MS} ms`,
+    );
   }
 });

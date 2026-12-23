@@ -1,5 +1,5 @@
 import { Button, WithTooltip } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, pluralRefusal, t } from "@webforge/i18n";
 import { useId } from "react";
 import type { ReplyUndo } from "./reply-undo.js";
 
@@ -74,7 +74,7 @@ export function ReviewCard({
         {steps.map((step, index) => {
           const label = step.label.replace(LABEL_PREFIX, "");
           return (
-            // Two steps can share an entry, merged into one Undo History step.
+            // biome-ignore lint/suspicious/noArrayIndexKey: two steps can share an entry, merged into one Undo History step; the list is fixed for the turn, a row is text or one button with no input or value of its own, and its key carries the entry.
             <li key={`${index}:${step.entryId}`}>
               {step.target === undefined ? (
                 <span className="px-1">{label}</span>
@@ -101,10 +101,11 @@ export function ReviewCard({
       {refused.length === 0 ? null : (
         <div>
           <p className="m-0 text-muted-foreground">
-            {plural("assistant.review.refused", refused.length)}
+            {pluralRefusal("assistant.review.refused", refused.length)}
           </p>
           <ul className="m-0 list-none p-0 text-muted-foreground">
             {refused.map((change, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: two refused changes can read the same; the list is fixed for the turn, and a row is text alone, with no input, focus or value of its own.
               <li key={`${index}:${change.label}`} className="px-1">
                 {change.label.replace(LABEL_PREFIX, "")}
               </li>

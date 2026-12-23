@@ -14,14 +14,17 @@
       // The export worker is a second main-process input in electron.vite.config.ts, and the Help
       // window (5.4b) a second preload and renderer page.
       "entry": ["src/worker/export-worker.ts", "src/preload/help.ts", "src/renderer/help/main.tsx"],
-      // Imported by @webforge/storage and @webforge/publish, which are bundled from source. Listed
-      // as dependencies so electron-vite keeps them external and electron-builder packages them
-      // (ADR 0003; ssh2, ADR 0006).
-      "ignoreDependencies": ["better-sqlite3", "ssh2"],
+      // Imported by @webforge/publish, which is bundled from source. Listed as a dependency so
+      // electron-vite keeps it external and electron-builder packages it (ADR 0006). better-sqlite3
+      // is listed for the same reason, as @webforge/storage imports it (ADR 0003); the app's own
+      // code no longer imports it, its tests reading files through @webforge/storage/testing
+      // (#2614).
+      "ignoreDependencies": ["ssh2", "better-sqlite3"],
       // A system tool on macOS and Linux: a test makes a named pipe with it (R13b).
       "ignoreBinaries": ["mkfifo"]
     },
     "packages/publish": {
+      "includeEntryExports": true,
       // A system tool: the FTPS tests make their certificate with it, and skip without it (0.3).
       "ignoreBinaries": ["openssl"]
     },
@@ -31,17 +34,38 @@
       // The configs name their CI reporters by path (stall-watch.reporter.ts, #2043).
       "entry": ["export/*.setup.ts", "perf/*.perf.ts", "*.reporter.ts"]
     },
-    "packages/*": {},
+    // Each subpath tools/package.json exports (./lib/*, ./scaffold/*, ./ui-strings/* and the rest)
+    // is an entry, and so is each script in src/. Without this, an export left behind there when a
+    // check, a script or a scaffold changes would go unseen (#2646, #2686). knip adds a file a
+    // package.json script or a workflow runs as an entry whose exports it never checks, even when
+    // it is a subpath too (./e2e-groups, ./ci-of). Listing src/*.ts clears that, as an entry named
+    // here is checked. It matches the top-level *.test.ts files too, on purpose: a test that
+    // exports a helper only it uses fails the gate like any other entry.
+    // knip never reports an entry as unused, so it no longer reports a script nothing runs:
+    // tools/src/scripts-reached.test.ts does.
+    "tools": { "includeEntryExports": true, "entry": ["src/*.ts"] },
+    "bench": {
+      // Imported by @webforge/storage, which the bundles inline; kept external, since it finds its
+      // native file from its own path, so bench/dist/ resolves it from here (#2226).
+      "ignoreDependencies": ["better-sqlite3"]
+    },
+    // An export a package's entry (its index or a subpath) offers must be imported by another file
+    // (#1994): what nothing else imports stays inside, or goes. knip takes a package's own entry in
+    // this list in place of this one, not as well, so each of those sets it too.
+    "packages/*": { "includeEntryExports": true },
     "packages/storage": {
+      "includeEntryExports": true,
       // Run by hand to write a format's .wforge fixture (see the script's header).
       "entry": ["test/support/make-v*-fixture.ts", "test/support/make-settings-fixture.ts"]
     },
     "packages/site-components": {
+      "includeEntryExports": true,
       // The Storybook's stylesheets import them (`@import "tailwindcss"`, `@plugin "daisyui"`):
       // .storybook/theme-gallery.ts writes one per theme preset, ignored by git (2.16).
       "ignoreDependencies": ["daisyui", "tailwindcss"]
     },
     "packages/pipeline": {
+      "includeEntryExports": true,
       // The font catalogue's packages (2.2): their files are read by path, never imported
       // (src/node-resources.ts, and the desktop build's copy into out/fonts).
       "ignoreDependencies": ["@fontsource/.+", "@fontsource-variable/.+"]

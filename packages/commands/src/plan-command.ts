@@ -1,37 +1,14 @@
-import { plural, t } from "@webforge/i18n";
+import { formatList, plural, t } from "@webforge/i18n";
 import { type PageId, type SiteDoc, shortened } from "@webforge/model";
 import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
 import { z } from "zod";
-import { APP_PARSE } from "./app-errors.js";
-import {
-  type ClearedAlt,
-  type Failure,
-  fail,
-  failed,
-  type Plan,
-  type PlanContext,
-  type PlanSummary,
-  UNPUBLISHED,
-} from "./plan.js";
+import { type CommandDef, defineCommand } from "./define.js";
+import { type ClearedAlt, type Failure, fail, failed, invalid, type PlanSummary } from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
 
 /** The longest plan: a whole site's build, with room to spare. */
 const MOST_COMMANDS = 200;
-
-/** A command as a plan holds it: its name and its input, as the command itself takes it. */
-type Step = { readonly name: string; readonly input: unknown };
-
-/** A command a plan can hold: what `COMMANDS` has for each, but `plan`. */
-type Command = {
-  readonly input: z.ZodType;
-  readonly plan: (site: SiteDoc, input: never, context?: PlanContext) => Plan | Failure;
-  /**
-   * What its planned change adds to the plan's summary, typed by its input (#981): one without it
-   * can't be a step, so a new command is named in a plan's question from the start.
-   */
-  readonly summarize: (summary: PlanSummary, site: SiteDoc, input: never) => void;
-};
 
 /** A page of the site document. */
 type Page = SiteDoc["pages"][PageId];
@@ -94,16 +71,16 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
       .slice(0, MOST_LISTED)
       .map((name) => t("history.namedItem", { name: shortTitle(name) }));
     const more = all.length - shown.length;
-    return more > 0
-      ? `${shown.join(", ")} ${t("ai.plan.more", { count: more })}`
-      : shown.join(", ");
+    return formatList(shown, { more });
   };
   const changes: string[] = [];
   if (summary.pagesAdded.length > 0) {
-    changes.push(t("ai.plan.pagesAdded", { pages: list(summary.pagesAdded) }));
+    const pages = list(summary.pagesAdded);
+    changes.push(plural("ai.plan.pagesAdded", summary.pagesAdded.length, { pages }));
   }
   if (summary.pagesRemoved.length > 0) {
-    changes.push(t("ai.plan.pagesRemoved", { pages: list(summary.pagesRemoved) }));
+    const pages = list(summary.pagesRemoved);
+    changes.push(plural("ai.plan.pagesRemoved", summary.pagesRemoved.length, { pages }));
   }
   for (const { from, to } of summary.pagesRenamed.slice(0, MOST_LISTED)) {
     changes.push(t("ai.plan.pageRenamed", { from: shortTitle(from), to: shortTitle(to) }));
@@ -112,7 +89,8 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
     changes.push(plural("ai.plan.moreRenamed", summary.pagesRenamed.length - MOST_LISTED));
   }
   if (summary.pagesMoved.size > 0) {
-    changes.push(t("ai.plan.pagesMoved", { pages: list(summary.pagesMoved) }));
+    const pages = list(summary.pagesMoved);
+    changes.push(plural("ai.plan.pagesMoved", summary.pagesMoved.size, { pages }));
   }
   if (summary.pagesSet.size > 0) {
     changes.push(t("ai.plan.pageSettings", { pages: list(summary.pagesSet) }));
@@ -151,9 +129,10 @@ function described(summary: PlanSummary, switches: readonly string[]): string {
  * limits; main saves a version before it (S20). Content mode refuses it if any command in it is
  * refused there.
  */
-export function planCommand(commands: Readonly<Record<string, Command>>) {
-  const names = Object.keys(commands) as [string, ...string[]];
-  return {
+export function planCommand(commands: Readonly<Record<string, CommandDef>>): CommandDef {
+  const names = Object.keys(commands);
+  return defineCommand({
+    // pieces: a tool's description for an AI app, in English
     description: `Runs a titled list of commands as one change: one question for the person, with a summary of everything it does, then one undo step named after the title ("Build the Rapidfix site"), a version saved before it. Every command is checked first, each against the site as the ones before it leave it; if any fails, nothing changes and the answer says which. Use it for a build of more than a few edits. Each command takes what it takes on its own (${names.join(", ")}); a plan holds no plan. New ids from addPage and addNode aren't known before it runs: add a page and fill it in two plans. If the person hasn't answered within about 25 seconds, it answers waiting with a changeId: ask changeStatus with it a little later, rather than sending the plan again.`,
     /**
      * No version of its own before it (S26, AIB-6 amended): a plan always asks, and the person's
@@ -167,11 +146,9 @@ export function planCommand(commands: Readonly<Record<string, Command>>) {
         .min(1)
         .max(MOST_COMMANDS),
     }),
-    plan(
-      site: SiteDoc,
-      input: { title: string; commands: readonly Step[] },
-      context: PlanContext = UNPUBLISHED,
-    ): Plan | Failure {
+    /** A plan holds no plan, so it's never a step to summarize. */
+    summarize() {},
+    plan(site, input, context) {
       // Each command against the site as the ones before it leave it: immer's copies share what a
       // step leaves alone, as the history's do, so a long build isn't the whole site copied per step.
       let working: SiteDoc = site;
@@ -197,17 +174,16 @@ export function planCommand(commands: Readonly<Record<string, Command>>) {
       const pictures: ConfirmPicture[] = [];
       for (const [at, step] of input.commands.entries()) {
         const command = commands[step.name];
-        if (command === undefined) return fail("invalid", `There is no command "${step.name}".`);
-        const where = `Command ${at + 1} (${step.name})`;
-        const parsed = command.input.safeParse(step.input, APP_PARSE);
-        if (!parsed.success) {
-          return fail("invalid", `${where}: ${z.prettifyError(parsed.error)} Nothing changed.`);
-        }
-        const planned = command.plan(working, parsed.data as never, context);
-        if (failed(planned)) {
-          return fail(planned.status, `${where}: ${planned.message} Nothing changed.`);
-        }
-        command.summarize(summary, working, parsed.data as never);
+        if (command === undefined) return invalid(`There is no command "${step.name}".`);
+        /** Its failure, as the plan's: which command, and that nothing changed. */
+        const stepFailed = ({ status, message }: Failure) =>
+          fail(status, `Command ${at + 1} (${step.name}): ${message} Nothing changed.`);
+        // Checked once, its defaults filled in once, for its plan and its summary alike (#1990).
+        const checked = command.check(step.input);
+        if (failed(checked)) return stepFailed(checked);
+        const planned = command.plan(working, checked, context);
+        if (failed(planned)) return stepFailed(planned);
+        command.summarize(summary, working, checked);
         const asked = planned.confirm?.("{app}");
         if (asked !== undefined) {
           const ask = [asked.action, asked.description].filter(Boolean).join(" ");
@@ -257,5 +233,5 @@ export function planCommand(commands: Readonly<Record<string, Command>>) {
         },
       };
     },
-  };
+  });
 }

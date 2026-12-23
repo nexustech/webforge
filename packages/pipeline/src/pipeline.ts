@@ -1,23 +1,24 @@
 import type { SiteSnapshot } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
-import {
-  type BuildCaches,
-  type BuildEvent,
-  type BuildMode,
-  type BuiltSite,
-  buildEvents,
-  type OutputOptions,
-} from "./build.js";
 import { createStyleCompiler } from "./css.js";
 import { createMemoryImageCache } from "./memory-image-cache.js";
 import type { PipelineResources } from "./resources.js";
+import { buildEvents } from "./site-build/run.js";
+import type {
+  BuildCaches,
+  BuildEvent,
+  BuildMode,
+  BuiltSite,
+  OutputOptions,
+  PictureOnly,
+} from "./site-build/types.js";
 import type { RunsCode } from "./site-code.js";
 
 /** What a pipeline's build goes through: the stages of {@link BuildEvent}, then the site. */
 export type PipelineEvent = BuildEvent | { readonly stage: "done"; readonly site: BuiltSite };
 
 /** How one build of a {@link Pipeline} runs. */
-export type PipelineBuildOptions = {
+type PipelineBuildOptions = {
   readonly mode: BuildMode;
   /** Stops the build before its next image or page; it then throws a `cancelled` `BuildError`. */
   readonly signal?: AbortSignal | undefined;
@@ -32,6 +33,8 @@ export type PipelineBuildOptions = {
    * context's `onNetlify`). Any other build leaves them unable to send.
    */
   readonly host?: "netlify" | undefined;
+  /** A preview's build for a picture of one page only (#2129): see `PictureOnly`. */
+  readonly pictureOnly?: PictureOnly | undefined;
 };
 
 /** Builds one open site, as often as asked, keeping between builds what it can (3.1). */
@@ -69,7 +72,7 @@ export function createPipeline(library: ComponentLibrary, options: PipelineOptio
   const images = createMemoryImageCache(options.imageCacheBytes ?? IMAGE_CACHE_BYTES);
   let caches: BuildCaches | undefined;
   return {
-    async *build(snapshot, resources, { mode, signal, output, year, runsCode, host }) {
+    async *build(snapshot, resources, { mode, signal, output, year, runsCode, host, pictureOnly }) {
       caches ??= {
         styles: createStyleCompiler(resources),
         pages: { preview: new Map(), export: new Map() },
@@ -79,7 +82,7 @@ export function createPipeline(library: ComponentLibrary, options: PipelineOptio
         snapshot,
         library,
         { ...resources, imageCache: resources.imageCache ?? images },
-        { mode, signal, output, caches, year, runsCode, host },
+        { mode, signal, output, caches, year, runsCode, host, pictureOnly },
       );
       yield { stage: "done", site };
     },

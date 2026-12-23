@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantModel } from "../../shared/ipc/assistant.js";
+import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { openRouterModels, preselected, serverModels } from "./models.js";
 
 /** A model as OpenRouter lists it, at `prompt` and `completion` dollars per token. */
@@ -56,7 +57,7 @@ const answering = (response: () => Response) =>
 
 describe("the assistant's model list (6.9a, ADR 0026 §2)", () => {
   it("offers OpenRouter's tool models with a ZDR endpoint that calls tools, cheapest first", async () => {
-    expect(await openRouterModels(openRouter(), false)).toEqual({
+    expect(await openRouterModels(openRouter(), OPENROUTER_BASE_URL, false)).toEqual({
       status: "ok",
       models: [
         {
@@ -68,6 +69,8 @@ describe("the assistant's model list (6.9a, ADR 0026 §2)", () => {
           // product/14's typical reply: 80k tokens in at $3/M, 3k out at $15/M.
           perReplyUsd: 0.285,
           pricey: false,
+          // Kept for a cut call's estimate (#2670).
+          pricesUsd: { prompt: 0.000_003, completion: 0.000_015 },
         },
         {
           id: "acme/big",
@@ -78,13 +81,14 @@ describe("the assistant's model list (6.9a, ADR 0026 §2)", () => {
           // 80k at $10/M and 3k at $30/M: over $0.50, so it asks before it's chosen.
           perReplyUsd: 0.89,
           pricey: true,
+          pricesUsd: { prompt: 0.000_01, completion: 0.000_03 },
         },
       ],
     });
   });
 
   it("with Advanced's setting, offers the others too, marked as not ZDR", async () => {
-    const models = await openRouterModels(openRouter(), true);
+    const models = await openRouterModels(openRouter(), OPENROUTER_BASE_URL, true);
     if (models.status !== "ok") throw new Error(models.status);
     expect(models.models.map((model) => [model.id, model.zdr])).toEqual([
       ["acme/no-tools", false],
@@ -101,13 +105,21 @@ describe("the assistant's model list (6.9a, ADR 0026 §2)", () => {
     const offline = vi.fn(async () => {
       throw new TypeError("fetch failed");
     }) as unknown as typeof fetch;
-    expect(await openRouterModels(offline, false)).toEqual({ status: "offline" });
+    expect(await openRouterModels(offline, OPENROUTER_BASE_URL, false)).toEqual({
+      status: "offline",
+    });
     const unauthorized = answering(() => new Response("", { status: 401 }));
-    expect(await openRouterModels(unauthorized, false)).toEqual({ status: "unauthorized" });
+    expect(await openRouterModels(unauthorized, OPENROUTER_BASE_URL, false)).toEqual({
+      status: "unauthorized",
+    });
     const down = answering(() => new Response("", { status: 503 }));
-    expect(await openRouterModels(down, false)).toEqual({ status: "provider-error" });
+    expect(await openRouterModels(down, OPENROUTER_BASE_URL, false)).toEqual({
+      status: "provider-error",
+    });
     const garbled = answering(() => Response.json({ models: [] }));
-    expect(await openRouterModels(garbled, false)).toEqual({ status: "provider-error" });
+    expect(await openRouterModels(garbled, OPENROUTER_BASE_URL, false)).toEqual({
+      status: "provider-error",
+    });
   });
 
   it("lists a local or named server's models, unpriced, with its key when it has one", async () => {
@@ -153,7 +165,7 @@ describe("the assistant's model list (6.9a, ADR 0026 §2)", () => {
   });
 
   it("preselects the first tested model, and nothing while none is tested", async () => {
-    const models = await openRouterModels(openRouter(), false);
+    const models = await openRouterModels(openRouter(), OPENROUTER_BASE_URL, false);
     if (models.status !== "ok") throw new Error(models.status);
     // Nothing is tested until 6.9b's trials with the loop.
     expect(preselected(models.models)).toBeNull();

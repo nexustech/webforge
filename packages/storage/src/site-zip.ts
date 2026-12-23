@@ -71,9 +71,15 @@ const STORED = /^(?:media|files)\//;
  * - `not-a-site-zip`: not a ZIP, or a ZIP without a site's manifest.
  * - `damaged`: a site's ZIP with a missing or changed file, or a site or version that isn't one.
  * - `newer-format`: made by a newer app.
+ * - `older-format`: a site from a prerelease before this build's floor (5.53), which 0.6.0 opens.
  * - `too-large`: more than a ZIP holds.
  */
-export type SiteZipErrorCode = "not-a-site-zip" | "damaged" | "newer-format" | "too-large";
+export type SiteZipErrorCode =
+  | "not-a-site-zip"
+  | "damaged"
+  | "newer-format"
+  | "older-format"
+  | "too-large";
 
 /** A ZIP that can't be read as a site, or a site that can't be written as one. */
 export class SiteZipError extends WebforgeError<SiteZipErrorCode> {
@@ -202,8 +208,32 @@ function siteFrom(raw: unknown, what: string): SiteDoc {
     if (error instanceof SiteFormatError && error.code === "newer-format") {
       throw new SiteZipError("newer-format", `${what} comes from a newer app`, { cause: error });
     }
+    if (error instanceof SiteFormatError && error.code === "older-format") {
+      throw new SiteZipError("older-format", `${what} comes from an early prerelease`, {
+        cause: error,
+      });
+    }
     throw new SiteZipError("damaged", `${what} is not a site`, { cause: error });
   }
+}
+
+/**
+ * `items` with the site each holds, read by `read`, leaving out those from before this build's
+ * floor (5.53): a version saved by a prerelease that this app can no longer open, nor restore from
+ * the ZIP. Any other version that isn't a site still fails the whole ZIP.
+ */
+function readableVersions<T>(
+  items: readonly T[],
+  read: (item: T) => SiteDoc,
+): { readonly item: T; readonly site: SiteDoc }[] {
+  return items.flatMap((item) => {
+    try {
+      return [{ item, site: read(item) }];
+    } catch (error) {
+      if (error instanceof SiteZipError && error.code === "older-format") return [];
+      throw error;
+    }
+  });
 }
 
 /**
@@ -212,10 +242,9 @@ function siteFrom(raw: unknown, what: string): SiteDoc {
  */
 export function siteZipEntries(store: ProjectStore): Map<string, Uint8Array> {
   const site = siteFrom(siteFromDocuments(store.readDocuments()), "The site");
-  const versions = store.listVersions().map((version) => ({
-    version,
-    site: siteFrom(siteFromDocuments(store.readVersion(version.id) ?? []), "A version"),
-  }));
+  const versions = readableVersions(store.listVersions(), (version) =>
+    siteFrom(siteFromDocuments(store.readVersion(version.id) ?? []), "A version"),
+  ).map(({ item, site: versionSite }) => ({ version: item, site: versionSite }));
   const { media, files } = packageBlobs(store, [site, ...versions.map((each) => each.site)]);
 
   const entries = new Map<string, Uint8Array>([[SITE_ENTRY, jsonEntry(site)]]);
@@ -403,14 +432,16 @@ export function readSiteZip(data: Uint8Array): SiteZip {
   };
 
   const site = siteAt(SITE_ENTRY, "The site");
-  const versions = manifest.versions.map(({ path, kind, reason, id, name, ...version }) => ({
+  const versions = readableVersions(manifest.versions, ({ path, name }) =>
+    siteAt(path, `Version "${name}"`),
+  ).map(({ item: { path: _, kind, reason, id, name, ...version }, site: versionSite }) => ({
     version: {
       ...version,
       id: listedId(id),
       name: listedName(name),
       reason: reason ?? reasonOfKind(kind),
     },
-    site: siteAt(path, `Version "${name}"`),
+    site: versionSite,
   }));
   return {
     name: manifest.name,

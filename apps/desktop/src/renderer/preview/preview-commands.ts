@@ -1,4 +1,5 @@
-import { plural, t } from "@webforge/i18n";
+import { toast } from "@webforge/editor-ui";
+import { plural, reason, t } from "@webforge/i18n";
 import { type PageId, pagePath, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import type { StoreApi } from "zustand/vanilla";
@@ -9,13 +10,16 @@ import type {
   PreviewPage,
   SavePageResult,
 } from "../../shared/ipc/preview.js";
+import type { SiteContent } from "../../shared/ipc/site.js";
+import { callMain } from "../call-main.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { createGenerations } from "../editor/generations.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PhoneState } from "./PhonePreviewDialog.js";
 
 /** At most one change of the site sent in this long: the first at once, the last at its end. */
@@ -30,21 +34,18 @@ type LeftOut = { readonly description: string; readonly show: () => void };
 /** What the preview commands work on and with. */
 export type PreviewCommandsDeps = {
   readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select">;
-  readonly library: ComponentLibrary;
+  /** The site's components, as the session has them when a preview is drawn (#2158). */
+  readonly library: () => ComponentLibrary;
   readonly api: PreviewApi;
   /** The opening of the site this page was loaded for, sent with the site (R6, #663). */
   readonly sessionId: () => string;
   /** The phone dialog's state: the Preview on Phone command opens it. */
   readonly phone: StoreApi<PhoneState>;
-  /** Tells the person something went wrong. */
-  readonly notify: (message: string) => void;
   /**
    * Tells the person something worked: the preview opened in their browser (#1009), with what it
    * leaves out of the page, if anything (#1512).
    */
   readonly tell: (message: string, leftOut?: LeftOut) => void;
-  /** Tells the person a page was saved, with more on what was (5.22). */
-  readonly saved: (message: string, description: string) => void;
   /** The width of the device the canvas shows, in CSS pixels: a page is saved at it (5.22). */
   readonly width: () => number;
   /**
@@ -63,6 +64,18 @@ export type PreviewCommandsDeps = {
 export function previewPageOf(site: SiteDoc, pageId: PageId): PreviewPage {
   const page = site.pages[pageId];
   return page === undefined ? "index.html" : `${pagePath(page, site.homePageId)}.html`;
+}
+
+/**
+ * What main builds and draws page `pageId` of `site` from, as it is published (#2129): a version's
+ * picture, a version previewed, and a site's picture in the Recent list.
+ */
+export function contentToDraw(
+  site: SiteDoc,
+  library: ComponentLibrary,
+  pageId: PageId,
+): { readonly content: SiteContent; readonly page: PreviewPage } {
+  return { content: siteContentFor(site, library), page: previewPageOf(site, pageId) };
 }
 
 /**
@@ -109,8 +122,7 @@ export function registerPreviewCommands(
   registry: CommandRegistry,
   deps: PreviewCommandsDeps,
 ): () => void {
-  const { session, library, api, sessionId, phone, notify, tell, confirmCode, onCodeTrusted } =
-    deps;
+  const { session, library, api, sessionId, phone, tell, confirmCode, onCodeTrusted } = deps;
   /** Runs `start` once code to trust is confirmed (#649); `notStarted` when it's declined. */
   const afterCode = (start: () => void, notStarted?: () => void) => {
     confirmCode(site())
@@ -126,7 +138,7 @@ export function registerPreviewCommands(
   const site = () => session.history.document.getState();
   // Draft pages too (G37, #864), out of the menu: a draft is checked in a browser before it's
   // published, and the menu is as it will be.
-  const content = () => siteContentFor(site(), library, { drafts: true });
+  const content = () => siteContentFor(site(), library(), { drafts: true });
   const page = () => previewPageOf(site(), session.ui.getState().pageId);
   /** What page `pageId` leaves out (#1512), as the preview opened at it: nothing, if it has none. */
   const leftOutOf = (pageId: PageId): LeftOut | undefined => {
@@ -143,6 +155,18 @@ export function registerPreviewCommands(
   };
 
   let following: (() => void) | undefined;
+
+  // Each run of Preview on Phone… sets its dialog until the dialog closes or the command runs again
+  // (#2581): a run the person closed on, or one a later run overtook, shows nothing in the opening
+  // after. It's closed in two places (the window's dialogs, and its own), so its change to closed
+  // ends the run here.
+  const phoneRuns = createGenerations(phone);
+  // The latest run, for the phone's commands: a run closed on still gives them its address (main
+  // listens either way), but not one a later run overtook, or one that answers once removed.
+  let latestRun = 0;
+  const stopEndingRuns = phone.subscribe((now, before) => {
+    if (now.status === "closed" && before.status !== "closed") phoneRuns.end();
+  });
 
   // Stop Phone Preview (3.2): registered while a phone can open the preview, so the title bar
   // shows it is on, and in the File menu; it stops only the phone's listener. Show Phone Preview…
@@ -162,13 +186,15 @@ export function registerPreviewCommands(
         label: t("command.stopPhonePreview"),
         menu: "file",
         run: () => {
-          api
-            .stopPhone()
-            .then(() => {
-              phoneOff();
-              if (phone.getState().status === "ready") phone.setState({ status: "closed" }, true);
-            })
-            .catch((error: unknown) => reportFailure("preview.stopPhone", error));
+          // Said and logged (#2611): the phone's commands stay, so Stop can be tried again (#2596).
+          void callMain(() => api.stopPhone(), {
+            context: "preview.stopPhone",
+            failed: t("preview.phone.stopFailed"),
+          }).then((stopped) => {
+            if (stopped === undefined) return;
+            phoneOff();
+            if (phone.getState().status === "ready") phone.setState({ status: "closed" }, true);
+          });
         },
       }),
       registry.register({
@@ -186,16 +212,19 @@ export function registerPreviewCommands(
   const stopPhoneStopped = api.onPhoneStopped(() => {
     phoneOff();
     if (phone.getState().status === "ready") phone.setState({ status: "closed" }, true);
-    notify(t("preview.phone.stopped"));
+    // Said, not logged: main stopping it isn't a failure.
+    toast.error(t("preview.phone.stopped"));
   });
+  /** Tells an AI app waiting for the preview's address that no open follows (logged only). */
+  const cancelNext = () =>
+    void callMain(() => api.cancelNext(sessionId()), { context: "preview.cancel" });
   const follow = () => {
     if (following !== undefined) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let changedSince = false;
     const send = () => {
-      api
-        .update(sessionId(), content())
-        .catch((error: unknown) => reportFailure("preview.update", error));
+      // Logged only: the next change sends the site again, and nobody is waiting on this one.
+      void callMain(() => api.update(sessionId(), content()), { context: "preview.update" });
       timer = setTimeout(() => {
         timer = undefined;
         if (changedSince) {
@@ -213,7 +242,8 @@ export function registerPreviewCommands(
     const stopTrusted = onCodeTrusted(changed);
     const stopPage = session.ui.subscribe((ui, before) => {
       if (ui.pageId === before.pageId) return;
-      api.show(page()).catch((error: unknown) => reportFailure("preview.show", error));
+      // Logged only: the preview stays open at the page it shows, and the person can go on.
+      void callMain(() => api.show(page()), { context: "preview.show" });
     });
     following = () => {
       stopSite();
@@ -230,25 +260,29 @@ export function registerPreviewCommands(
    */
   const savePage = (kind: PageFileKind) => {
     const ids = [COMMAND_IDS.savePageImage, COMMAND_IDS.savePagePdf];
-    for (const id of ids) registry.update(id, { enabled: false });
+    for (const id of ids) {
+      registry.update(id, availability(reason("command.savePage.saving")));
+    }
     // A Desktop as wide as a very wide screen is drawn at the widest device a canvas offers.
     const width = Math.min(DEVICE_SIZE.max, Math.max(DEVICE_SIZE.min, Math.round(deps.width())));
     const { pageId } = session.ui.getState();
-    api
-      .savePage(sessionId(), content(), {
-        page: page(),
-        name: site().pages[pageId]?.title ?? "",
-        width,
-        kind,
-      })
+    void callMain(
+      () =>
+        api.savePage(sessionId(), content(), {
+          page: page(),
+          name: site().pages[pageId]?.title ?? "",
+          width,
+          kind,
+        }),
+      { context: "preview.savePage", failed: t("preview.save.drawFailed") },
+    )
       .then((result) => {
+        if (result === undefined) return;
         const words = savedWords(result, width, kind);
-        if (typeof words !== "string") deps.saved(...words);
-        else if (words !== "") notify(words);
-      })
-      .catch((error: unknown) => {
-        reportFailure("preview.savePage", error);
-        notify(t("preview.save.drawFailed"));
+        if (typeof words !== "string") {
+          const [message, description] = words;
+          toast.success(message, { description });
+        } else if (words !== "") toast.error(words);
       })
       .finally(() => {
         for (const id of ids) registry.update(id, { enabled: true });
@@ -273,34 +307,31 @@ export function registerPreviewCommands(
       label: t("command.preview"),
       menu: "file",
       run: () =>
-        afterCode(
-          () => {
-            follow();
-            const shown = session.ui.getState().pageId;
-            api
-              .open(sessionId(), content(), page())
-              .then((opened) => {
-                // The browser may open behind the window: the app says it did (#1009), and what
-                // the page leaves out, which the preview doesn't show (#1512).
-                if (opened !== "opened") {
-                  notify(t("preview.failed"));
-                  return;
-                }
-                const leftOut = leftOutOf(shown);
-                if (leftOut === undefined) tell(t("preview.opened"));
-                else tell(t("preview.opened"), leftOut);
-              })
-              .catch((error: unknown) => {
-                reportFailure("preview.open", error);
-                notify(t("preview.failed"));
-              });
-            // Declined: no open follows, and an AI app waiting for its address hears so at once.
-          },
-          () =>
-            void api
-              .cancelNext(sessionId())
-              .catch((error: unknown) => reportFailure("preview.cancel", error)),
-        ),
+        afterCode(() => {
+          follow();
+          const shown = session.ui.getState().pageId;
+          const failed = t("preview.failed");
+          void callMain(() => api.open(sessionId(), content(), page()), {
+            context: "preview.open",
+            failed,
+          }).then((opened) => {
+            // A failed call has been said; an AI app waiting for the address hears none follows.
+            if (opened === undefined) {
+              cancelNext();
+              return;
+            }
+            if (opened !== "opened") {
+              toast.error(failed);
+              return;
+            }
+            // The browser may open behind the window: the app says it did (#1009), and what the
+            // page leaves out, which the preview doesn't show (#1512).
+            const leftOut = leftOutOf(shown);
+            if (leftOut === undefined) tell(t("preview.opened"));
+            else tell(t("preview.opened"), leftOut);
+          });
+          // Declined: no open follows, and an AI app waiting for its address hears so at once.
+        }, cancelNext),
     }),
     registry.register({
       id: COMMAND_IDS.previewOnPhone,
@@ -309,26 +340,31 @@ export function registerPreviewCommands(
       run: () =>
         afterCode(() => {
           follow();
-          phone.setState({ status: "starting" }, true);
-          api
-            .phone(sessionId(), content(), page())
-            .then((address) => {
-              // A phone can open it now, dialog open or not: the title bar says so until it stops.
-              if (address.status === "ready") phoneOn(address);
-              // Closed while it started: it stays closed.
-              if (phone.getState().status === "starting") phone.setState(address, true);
-            })
-            .catch((error: unknown) => {
-              reportFailure("preview.phone", error);
-              if (phone.getState().status === "starting") {
-                phone.setState({ status: "failed" }, true);
-              }
-            });
+          phoneRuns.end();
+          const set = phoneRuns.setter();
+          const run = ++latestRun;
+          set.replace({ status: "starting" });
+          // Logged only: the phone's dialog shows that it failed.
+          void callMain(() => api.phone(sessionId(), content(), page()), {
+            context: "preview.phone",
+          }).then((address) => {
+            if (address === undefined) {
+              set.replace({ status: "failed" });
+              return;
+            }
+            // A phone can open it now, dialog open or not: the title bar says so until it stops.
+            if (address.status === "ready" && run === latestRun) phoneOn(address);
+            // Closed while it started, or run again: what it answered shows in no other opening.
+            set.replace(address);
+          });
         }),
     }),
   );
   return () => {
     removers.dispose();
+    stopEndingRuns();
+    phoneRuns.end();
+    latestRun += 1;
     stopPhoneStopped();
     phoneOff();
     following?.();

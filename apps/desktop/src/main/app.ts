@@ -4,15 +4,14 @@ import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
 import { updatesEvents } from "../shared/ipc/updates.js";
 import { updateChannelFor } from "../shared/update-channel.js";
 import { aiFeatures } from "./ai-features.js";
-import { appCallsFeature } from "./app-calls.js";
-import type { AppFeature } from "./app-feature.js";
+import { appFeatures } from "./app-features.js";
 import { AppLifecycle, handleQuitting } from "./app-lifecycle.js";
 import { type AppElectron, type AppParts, testDialogAnswer } from "./app-parts.js";
 import { appPageUrl } from "./app-scheme.js";
 import { claimInstance, helpWindowsFor, prepareRenderers, prepareSession } from "./app-setup.js";
 import { createBackupSchedule } from "./backup-schedule.js";
 import { createBackups, createKeptCopies } from "./backups.js";
-import { canvasStylesFeature, createCanvasStyles } from "./canvas-css.js";
+import { createCanvasStyles } from "./canvas-css.js";
 import { captureWindows } from "./capture-windows.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
@@ -22,28 +21,23 @@ import { createFlushOnClose } from "./flush-on-close.js";
 import { createHandOff, handOffWindow } from "./hand-off.js";
 import { logFailure } from "./log.js";
 import { createMainWindows } from "./main-window.js";
-import { mediaFeature } from "./media-feature.js";
 import { createMyThemes } from "./my-themes.js";
-import { openPreferencesStore, registerPreferencesHandlers } from "./preferences.js";
+import { openPreferencesStore } from "./preferences.js";
 import { ProjectSession } from "./project-session.js";
-import { createRecentSites, recentSitesFeature } from "./recent-sites.js";
+import { createRecentSites } from "./recent-sites.js";
 import { openOrRecover } from "./recovery.js";
-import { createSecretClipboard, electronSecretClipboard } from "./secret-clipboard.js";
 import { isAppUrl } from "./security.js";
-import { siteCallsFeature } from "./site-calls.js";
-import { siteFontsOf } from "./site-fonts.js";
-import { siteOutput } from "./site-output.js";
-import { findProjectArgument } from "./site-paths.js";
-import { createSitePicture } from "./site-picture.js";
-import { createSiteSwitch } from "./site-switch.js";
+import { sendEvent } from "./send-event.js";
+import { siteFontsOf } from "./site/site-fonts.js";
+import { siteOutput } from "./site/site-output.js";
+import { findProjectArgument } from "./site/site-paths.js";
+import { createSitePicture } from "./site/site-picture.js";
+import { createSiteSwitch } from "./site/site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
 import { createStorageWriter } from "./storage-writer.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
-import { myThemesFeature } from "./themes-ipc.js";
-import { codeTrustFeature } from "./trust-ipc.js";
 import { updatesSupported } from "./updates.js";
 import { createUpdates } from "./updates-ipc.js";
-import { usageFeatureFor } from "./usage-feature.js";
 
 // The app's wiring (R13c): Electron comes in as a parameter, so app.test.ts runs all of it against
 // a fake one, and the E2E tests against the real one. The logic lives in the modules it wires.
@@ -117,18 +111,32 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     },
   );
 
+  // Pictures of the open site for the Recent list (#1175), drawn off screen as a version's are
+  // (#2129): `output` is made below, before any site can be left.
+  const sitePicture = createSitePicture({
+    pictureOf: (sessionId, site, page, signal) => output.pictureOf(sessionId, site, page, signal),
+    isCurrent: (sessionId) => projectSession.site(sessionId).staleReason() === undefined,
+  });
+  // Saves the renderer's last changes before its window closes (P2).
+  const flushOnClose = createFlushOnClose({
+    // The flush has just run; take the site's picture for the Recent list before the window goes.
+    beforeClose: () => siteSwitch.leaveSite(),
+    onClosed: () => {
+      if (lifecycle.quitting) app.quit();
+    },
+  });
   // Before another site replaces the open one: save it, and take its picture for Recent.
   /** The renderer saves its last changes (`app:flush`). */
   const requestFlush = async () => {
     const window = lifecycle.mainWindow();
-    if (window !== undefined) await lifecycle.flushOnClose?.requestFlush(window);
+    if (window !== undefined) await flushOnClose.requestFlush(window);
   };
   const siteSwitch = createSiteSwitch({
     currentPath: () => projectSession.currentPath(),
     requestFlush,
-    capture: async () => lifecycle.sitePicture?.capture(lifecycle.mainWindow()),
+    capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
-    tellWindow: (channel) => lifecycle.mainWindow()?.webContents.send(channel),
+    tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
   });
   const openSite = (path: string) =>
     openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
@@ -149,7 +157,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     testAnswer: testDialogAnswer,
   });
 
-  const fonts = siteFontsOf(app, electron.net);
+  const fonts = siteFontsOf({ app, net: electron.net });
 
   // Copied elements, their images' bytes kept in the user's data while copied (1.25, R13d).
   const elementClipboard = createElementClipboard(
@@ -163,18 +171,13 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     preload: preloadScript,
     appUrl,
     helpWindows,
-    installFlush: (window) => lifecycle.flushOnClose?.install(window),
+    installFlush: (window) => flushOnClose.install(window),
     // Something copied in another app replaces the copied elements: their images go (R13d).
     onFocus: () => void elementClipboard.forgetIfReplaced(),
     // The computer's light or dark setting, for a person who follows it (#1169).
     computerDark: () => electron.nativeTheme.shouldUseDarkColors,
     onComputerThemeChange: (listener) => electron.nativeTheme.on("updated", listener),
   });
-  // An AI app's key, copied out of clipboard history and cleared in a minute (4.9).
-  const secretClipboard = createSecretClipboard(
-    electronSecretClipboard(electron, process.platform),
-  );
-
   // The templates New Site offers (2.14a), outside app.asar.
   const templates = createTemplatesFeature(
     app.isPackaged
@@ -211,8 +214,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     supported: updatesSupported(app.isPackaged, process.platform),
     load: parts.updater,
     channel: () => updateChannelFor(lifecycle.preferences?.get().updateChannel, app.getVersion()),
-    onStatus: (status) =>
-      lifecycle.mainWindow()?.webContents.send(updatesEvents.status.channel, status),
+    onStatus: (status) => sendEvent(lifecycle.mainWindow(), updatesEvents.status, status),
     quitting: () => lifecycle.quitting,
   });
   // Version History (4.6), AI apps (4.8, 4.9) and the assistant (6.9a), on AI apps' tools.
@@ -235,75 +237,41 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     shell: () => electron.shell,
     electron: () => electron,
   });
-  /**
-   * The app's features (A12): each is told as sites open, are saved and close (a hand-off's
-   * included), registered once Electron is ready, and given its last work before Webforge exits.
-   */
-  const features: readonly AppFeature[] = [
-    // Rolling backups of the open site: as it opens, then every 30 minutes it was edited.
-    { site: backupSchedule },
-    recentSitesFeature(recentSites, projectSession),
-    myThemesFeature(myThemes),
+  // The app's features (A12), in their order (`app-features.ts`, #2365).
+  const features = appFeatures({
+    electron,
+    parts,
+    devServerUrl,
+    lifecycle,
+    primaryInstance,
+    mainWindows,
+    sitePicture,
+    flushOnClose,
+    projectSession,
+    backups,
+    backupSchedule,
+    keptCopies,
+    recentSites,
+    myThemes,
+    codeTrust,
     fonts,
     templates,
-    output.export,
-    output.preview,
-    codeTrustFeature(codeTrust, projectSession),
-    output.destinations,
-    output.publish,
-    // Media's images and imports (1.16).
-    mediaFeature({
-      startWorker: () => forkWorker("Webforge thumbnails"),
-      session: projectSession,
-      dialogs: dialogs.media,
-      protocol: () => session.defaultSession.protocol,
-      whenFree: () => output.export.runner.whenIdle(),
-    }),
-    canvasStylesFeature(canvasStyles, () => projectSession.current() !== null),
-    // Webforge's own updates (0.5a): their state for the window. Quitting installs one, last.
+    output,
+    canvasStyles,
     updates,
-    ai.versions,
-    ai.aiApps,
-    ai.assistant,
-    // Its name and version, the macOS menu bar, spell check, failures, guides, Help and licences.
-    appCallsFeature({
-      app,
-      menu: Menu,
-      focusedWindow: () => BrowserWindow.getFocusedWindow(),
-      session: () => session.defaultSession,
-      shell: () => electron.shell,
-      platform: process.platform,
-      development: devServerUrl !== undefined,
-      helpWindows,
-      mainWindow: () => lifecycle.mainWindow(),
-      crashReports,
-      reportDialogs: dialogs.report,
-    }),
-    // Opening and closing sites, the Recent list, copy and paste, bundled files, imported posts.
-    siteCallsFeature({
-      session: projectSession,
-      dialogs: dialogs.project,
-      options: {
-        recovery: { backups, dialogs: parts.recoveryDialogs },
-        recent: recentSites,
-        ...siteSwitch.switches,
-        template: templates.template,
-        flush: requestFlush,
-        keptCopies,
-      },
-      net: electron.net,
-      packaged: app.isPackaged,
-      clipboard: elementClipboard,
-      writeText: (text) => electron.clipboard.writeText(text),
-      copySecret: (secret) => secretClipboard.copy(secret),
-      choosePostFiles: dialogs.posts.choosePostFiles,
-    }),
-    output.publishCalls,
-    output.netlify,
-    usageFeatureFor(electron, crashReports, dialogs, lifecycle),
-  ];
-  for (const feature of features) {
+    ai,
+    dialogs,
+    siteSwitch,
+    helpWindows,
+    crashReports,
+    elementClipboard,
+    forkWorker,
+    requestFlush,
+  });
+  // Each hears of sites, and of the editor's page, in the features' order (#2682).
+  for (const { feature } of features) {
     if (feature.site !== undefined) projectSession.listen(feature.site);
+    if (feature.page !== undefined) mainWindows.listen(feature.page);
   }
 
   async function start(): Promise<void> {
@@ -317,25 +285,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
       rendererDir,
       fonts,
     });
+    // Read before any feature is registered: the preferences' own feature registers from them.
     const preferences = await openPreferencesStore(
       join(app.getPath("userData"), "preferences.json"),
     );
     lifecycle.preferences = preferences;
-    const followWindows = mainWindows.follow(preferences.get());
-    registerPreferencesHandlers(ipcMain, isTrustedSender, preferences, (next) => {
-      // The person chose an update channel in Settings (5.2).
-      updates.service()?.setChannel(updateChannelFor(next.updateChannel, app.getVersion()));
-      followWindows(next);
-    });
-    lifecycle.sitePicture = createSitePicture(ipcMain, isTrustedSender);
-    lifecycle.flushOnClose = createFlushOnClose(ipcMain, isTrustedSender, {
-      // The flush has just run; take the site's picture for the Recent list before the window goes.
-      beforeClose: () => siteSwitch.leaveSite(),
-      onClosed: () => {
-        if (lifecycle.quitting) app.quit();
-      },
-    });
-    for (const feature of features) feature.register?.(ipcMain, isTrustedSender);
+    for (const { feature } of features) feature.register?.(ipcMain, isTrustedSender);
     markStartup("ipc-registered");
     // A site double-clicked in Explorer arrives as a command-line argument (P1).
     const projectToOpen = lifecycle.projectFromFinder ?? findProjectArgument(process.argv);
@@ -346,7 +301,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     // The start-up's stages, in a perf build (#891).
     logStartupTimes(import.meta.env.MODE);
     // What waited for the window: the canvas's styles with a site open, a check for an update.
-    for (const feature of features) feature.started?.();
+    for (const { feature } of features) feature.started?.();
 
     // macOS: a click on the Dock icon while no window is open. Webforge quits when its window
     // closes (spec/02 §1), so that is only between the last window closing and the app quitting.
@@ -362,6 +317,10 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     logFailure("Webforge failed to start", error);
     app.exit(1);
   });
+
+  // Before "ready" (#2204): on macOS, AppKit has begun finishing the app's launch, so a "ready"
+  // that never comes can be told from a launch that never got that far. Electron emits it once.
+  app.on("will-finish-launching", () => markStartup("will-finish-launching"));
 
   // A site double-clicked in Finder (P1): an event, maybe before "ready"; later, a hand-off.
   app.on("open-file", (event, path) => {
@@ -381,14 +340,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     );
   });
 
-  // Quitting: the site closed, each feature's last work, then a downloaded update's installer.
+  // Quitting: each feature's work before the site closes, the site closed, each feature's last
+  // work, then a downloaded update's installer.
   handleQuitting({
     app,
     lifecycle,
     primaryInstance,
-    elementClipboard,
-    secretClipboard,
-    aiApps: ai.aiApps,
     session: projectSession,
     features,
     install: () => updates.service()?.installOnQuit(),

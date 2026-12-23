@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "./alert-dialog.js";
-import { Button } from "./button.js";
+import { Button, type ButtonProps } from "./button.js";
 import {
   Command,
   CommandEmpty,
@@ -24,19 +24,6 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "./command.js";
-import {
-  ContextMenu,
-  ContextMenuCheckboxItem,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
-} from "./context-menu.js";
 import {
   Dialog,
   DialogClose,
@@ -123,6 +110,103 @@ describe("Button", () => {
     expect(link.className).toContain("text-info");
     expect(link.hasAttribute("type")).toBe(false);
   });
+
+  // #2678: a label that wraps, with its size's height as a minimum, never a fixed one.
+  describe("wrap", () => {
+    /** The button's classes, one each. */
+    const classesOf = (name: string): readonly string[] =>
+      screen.getByRole("button", { name }).className.split(/\s+/);
+
+    // Every size, by a record of the size type: a size added without a row here doesn't compile,
+    // and one added without a `wrap` rule in `buttonVariants` fails its row here.
+    const MINIMUM: Record<NonNullable<ButtonProps["size"]>, readonly string[]> = {
+      default: ["h-auto", "min-h-7", "py-1"],
+      sm: ["h-auto", "min-h-7", "py-1"],
+      icon: ["size-auto", "min-h-7", "min-w-7"],
+      "icon-sm": ["size-auto", "min-h-7", "min-w-7"],
+    };
+
+    it.each(Object.entries(MINIMUM))("wraps at size %s, its height a minimum", (size, minimum) => {
+      render(
+        <Button size={size as keyof typeof MINIMUM} wrap>
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(
+        expect.arrayContaining(["whitespace-normal", "[overflow-wrap:anywhere]", ...minimum]),
+      );
+      expect(classes).not.toContain("whitespace-nowrap");
+      expect(classes.filter((each) => /^(h|size)-\d/.test(each))).toEqual([]);
+    });
+
+    it("doesn't wrap unless asked", () => {
+      render(<Button>Label</Button>);
+      const classes = classesOf("Label");
+      expect(classes).toContain("whitespace-nowrap");
+      expect(classes).not.toContain("h-auto");
+      expect(classes).not.toContain("min-h-7");
+    });
+
+    it("gives way to a caller's larger minimum and padding, as the start screen's", () => {
+      render(
+        <Button wrap className="min-h-10 px-4 py-2">
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(expect.arrayContaining(["min-h-10", "py-2", "px-4"]));
+      expect(classes).not.toContain("min-h-7");
+      expect(classes).not.toContain("py-1");
+      expect(classes).not.toContain("px-2.5");
+    });
+  });
+
+  // #2695: a link owns its height and padding, whatever its size, so no caller takes them off.
+  describe("link", () => {
+    const classesOf = (name: string): readonly string[] =>
+      screen.getByRole("button", { name }).className.split(/\s+/);
+
+    // A size gives a link only its text size.
+    it.each([
+      ["default", "text-sm"],
+      ["sm", "text-xs"],
+    ] as const)("has no padding and a 24.5 px minimum at size %s, in %s", (size, text) => {
+      render(
+        <Button variant="link" size={size}>
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(expect.arrayContaining(["h-auto", "min-h-7", "p-0", text]));
+      expect(classes.filter((each) => /^(h-\d|p[xy]?-[1-9])/.test(each))).toEqual([]);
+    });
+
+    it("wraps with no room added above and below its lines", () => {
+      render(
+        <Button variant="link" size="sm" wrap>
+          Label
+        </Button>,
+      );
+      const classes = classesOf("Label");
+      expect(classes).toEqual(
+        expect.arrayContaining(["whitespace-normal", "[overflow-wrap:anywhere]", "min-h-7", "p-0"]),
+      );
+      expect(classes).not.toContain("py-1");
+      expect(classes).not.toContain("whitespace-nowrap");
+    });
+
+    it("keeps a caller's place in a sentence", () => {
+      render(
+        <Button variant="link" className="-my-1 align-baseline">
+          Label
+        </Button>,
+      );
+      expect(classesOf("Label")).toEqual(
+        expect.arrayContaining(["-my-1", "align-baseline", "min-h-7", "p-0"]),
+      );
+    });
+  });
 });
 
 describe("Tabs", () => {
@@ -193,6 +277,55 @@ describe("ToggleGroup", () => {
     );
     await user.click(screen.getByRole("radio", { name: "Mobile" }));
     expect(onValueChange).toHaveBeenCalledWith("mobile");
+  });
+
+  it("keeps an unavailable option reachable, saying why, and doesn't choose it (#2187)", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <ToggleGroup type="single" defaultValue="desktop" onValueChange={onValueChange}>
+        <ToggleGroupItem value="desktop">Desktop</ToggleGroupItem>
+        <ToggleGroupItem value="mobile" unavailable={NOTHING_CHANGED}>
+          Mobile
+        </ToggleGroupItem>
+      </ToggleGroup>,
+    );
+    const mobile = screen.getByRole("radio", { name: "Mobile" });
+    expect(mobile.getAttribute("aria-disabled")).toBe("true");
+    expect(mobile.hasAttribute("disabled")).toBe(false);
+    await user.click(mobile);
+    await user.keyboard(" ");
+    expect(onValueChange).not.toHaveBeenCalled();
+    await user.hover(mobile);
+    expect((await screen.findByRole("tooltip")).textContent).toContain(NOTHING_CHANGED);
+  });
+
+  it("keeps an option that goes off and on, with no tooltip of its own, the same element (#2187)", () => {
+    const options = (off: boolean) => (
+      <ToggleGroup type="single" defaultValue="desktop">
+        <ToggleGroupItem value="desktop">Desktop</ToggleGroupItem>
+        <ToggleGroupItem value="mobile" unavailable={off && NOTHING_CHANGED}>
+          Mobile
+        </ToggleGroupItem>
+      </ToggleGroup>
+    );
+    const view = render(options(false));
+    const mobile = screen.getByRole("radio", { name: "Mobile" });
+    view.rerender(options(true));
+    expect(screen.getByRole("radio", { name: "Mobile" })).toBe(mobile);
+    expect(mobile.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2187)", () => {
+    render(
+      <ToggleGroup type="single">
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <ToggleGroupItem value="desktop" disabled>
+          Desktop
+        </ToggleGroupItem>
+      </ToggleGroup>,
+    );
+    expect(screen.getByRole("radio", { name: "Desktop" })).toBeDefined();
   });
 });
 
@@ -310,36 +443,53 @@ describe("DropdownMenu", () => {
     await user.click(screen.getByRole("menuitem", { name: /Publish now/ }));
     expect(onSelect).toHaveBeenCalledOnce();
   });
-});
 
-describe("ContextMenu", () => {
-  it("opens on right-click", () => {
+  it("turns an item off with its reason, every kind of item: described by it, never chosen (#2251)", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
     render(
-      <ContextMenu>
-        <ContextMenuTrigger>Heading</ContextMenuTrigger>
-        <ContextMenuContent>
-          <ContextMenuLabel>Heading</ContextMenuLabel>
-          <ContextMenuItem>
-            Duplicate<ContextMenuShortcut>Ctrl+D</ContextMenuShortcut>
-          </ContextMenuItem>
-          <ContextMenuItem inset variant="destructive">
-            Delete
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuCheckboxItem checked>Hidden</ContextMenuCheckboxItem>
-          <ContextMenuSub open>
-            <ContextMenuSubTrigger>Move</ContextMenuSubTrigger>
-            <ContextMenuSubContent>
-              <ContextMenuItem>Up</ContextMenuItem>
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-        </ContextMenuContent>
-      </ContextMenu>,
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button>Publish</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem unavailable={NOTHING_CHANGED} onSelect={onSelect}>
+            Republish
+          </DropdownMenuItem>
+          <DropdownMenuCheckboxItem unavailable={NOTHING_CHANGED} checked>
+            Open when done
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuRadioGroup value="netlify">
+            <DropdownMenuRadioItem unavailable={NOTHING_CHANGED} value="netlify">
+              Netlify
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger unavailable={NOTHING_CHANGED}>More</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem>Settings</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuItem unavailable={false}>Settings</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
     );
-    fireEvent.contextMenu(screen.getByText("Heading"));
-    expect(screen.getByRole("menuitem", { name: /Duplicate/ })).toBeTruthy();
-    expect(screen.getByRole("menuitemcheckbox", { name: "Hidden" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Up" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    for (const item of [
+      screen.getByRole("menuitem", { name: "Republish" }),
+      screen.getByRole("menuitemcheckbox", { name: "Open when done" }),
+      screen.getByRole("menuitemradio", { name: "Netlify" }),
+      screen.getByRole("menuitem", { name: "More" }),
+    ]) {
+      expect(item.getAttribute("aria-disabled")).toBe("true");
+      expect(item.getAttribute("aria-description")).toBe(NOTHING_CHANGED);
+    }
+    await user.click(screen.getByRole("menuitem", { name: "Republish" }));
+    expect(onSelect).not.toHaveBeenCalled();
+    // Available, it's an ordinary item.
+    const settings = screen.getByRole("menuitem", { name: "Settings" });
+    expect(settings.hasAttribute("aria-disabled")).toBe(false);
+    expect(settings.hasAttribute("aria-description")).toBe(false);
   });
 });
 
@@ -373,6 +523,28 @@ describe("Menubar", () => {
     expect(screen.getByRole("menuitem", { name: /Reset Panels/ })).toBeTruthy();
     expect(screen.getByRole("menuitemcheckbox", { name: "Advanced mode" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Dark" })).toBeTruthy();
+  });
+});
+
+describe("menu items", () => {
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2251)", () => {
+    // Types only: drawn, these would need their menus around them.
+    const items = () => (
+      <>
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <DropdownMenuItem disabled>Cut</DropdownMenuItem>
+        {/* @ts-expect-error: nor `disabled={false}`. */}
+        <DropdownMenuItem disabled={false}>Copy</DropdownMenuItem>
+        {/* @ts-expect-error: a submenu's trigger too. */}
+        <DropdownMenuSubTrigger disabled>Move to Folder</DropdownMenuSubTrigger>
+        {/* @ts-expect-error: a checkbox item too. */}
+        <DropdownMenuCheckboxItem disabled>Hidden</DropdownMenuCheckboxItem>
+        {/* @ts-expect-error: a menu bar's item. */}
+        <MenubarItem disabled>Undo</MenubarItem>
+        <DropdownMenuItem unavailable={reason("editor.undo.none")}>Undo</DropdownMenuItem>
+      </>
+    );
+    expect(items).toBeTypeOf("function");
   });
 });
 
@@ -462,38 +634,38 @@ describe("Tooltip", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe("Rotate the device");
   });
 
-  it("shows a disabled button's tooltip on hover, from a wrapper (#1011)", async () => {
+  it("can't be turned off without a reason: a bare disabled doesn't compile (#2187)", () => {
     render(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled>
-        U
-      </Button>,
+      <>
+        {/* @ts-expect-error: off only through `unavailable`, which takes a reason. */}
+        <Button disabled>Undo</Button>
+        {/* @ts-expect-error: nor `disabled={false}`, kept by a button that's never off. */}
+        <Button disabled={false}>Redo</Button>
+      </>,
     );
-    const button = screen.getByRole("button", { name: "Move Up" });
-    expect(button.parentElement?.tagName).toBe("SPAN");
-    await userEvent.hover(button.parentElement ?? button);
-    expect((await screen.findByRole("tooltip")).textContent).toBe("Move Up");
+    expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 
-  it("keeps a button that can be disabled in its wrapper, enabled or not (#1011)", () => {
+  it("keeps a button that can be off in its wrapper, available or not (#1011, #2187)", () => {
     const view = render(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled={false}>
+      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={false}>
         U
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Move Up" });
     expect(button.parentElement?.tagName).toBe("SPAN");
     view.rerender(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" disabled>
+      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={NOTHING_CHANGED}>
         U
       </Button>,
     );
-    // The same element: turning disabled didn't remount it.
+    // The same element: going off didn't remount it.
     expect(screen.getByRole("button", { name: "Move Up" })).toBe(button);
   });
 
-  it("describes a button in a wrapper by its tooltip while it's open (#1011)", async () => {
+  it("describes a button in a wrapper by its tooltip while it's open, and keeps the description (#1672)", async () => {
     render(
-      <Button size="icon" aria-label="Copy" tooltip="Copy (Ctrl+C)" disabled={false}>
+      <Button size="icon" aria-label="Copy" tooltip="Copy (Ctrl+C)" unavailable={false}>
         C
       </Button>,
     );
@@ -513,22 +685,26 @@ describe("Tooltip", () => {
     expect(description?.isConnected).toBe(true);
   });
 
-  it("describes a disabled button by its tooltip while it's disabled (#1011)", () => {
-    const view = render(
-      <Button size="icon" aria-label="Undo" tooltip="Nothing to undo." disabled>
-        U
-      </Button>,
+  it("places a button by its tooltip's wrapper while it has one, else by itself (#2187)", () => {
+    render(
+      <div>
+        <Button place="ml-auto" className="gap-3" unavailable={false}>
+          Add
+        </Button>
+        <Button place="self-start" className="gap-3">
+          Browse
+        </Button>
+      </div>,
     );
-    // Not focusable, so its tooltip never opens from the keyboard: the reason is there anyway.
-    const button = screen.getByRole("button", { name: "Undo" });
-    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-    expect(description?.textContent).toBe("Nothing to undo.");
-    view.rerender(
-      <Button size="icon" aria-label="Undo" tooltip="Nothing to undo." disabled={false}>
-        U
-      </Button>,
-    );
-    expect(button.hasAttribute("aria-describedby")).toBe(false);
+    // Its wrapper takes its place in the row: on the button, `ml-auto` would push nothing.
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add.parentElement?.classList.contains("ml-auto")).toBe(true);
+    expect(add.classList.contains("ml-auto")).toBe(false);
+    expect(add.classList.contains("gap-3")).toBe(true);
+    // With no wrapper, the button itself.
+    const browse = screen.getByRole("button", { name: "Browse" });
+    expect(browse.classList.contains("self-start")).toBe(true);
+    expect(browse.classList.contains("gap-3")).toBe(true);
   });
 
   it("keeps an unavailable button reachable, saying why, and ignores its clicks (#1517)", async () => {

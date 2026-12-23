@@ -2,6 +2,7 @@ import { AI_TOOLS } from "@webforge/commands";
 import { t } from "@webforge/i18n";
 import { SITE_CHECK_RULES } from "@webforge/site-check";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { EXTRA_LABEL, EXTRA_TYPE } from "@webforge/site-components/testing";
 import { TEMPLATE_IDS } from "@webforge/templates";
 import { describe, expect, it } from "vitest";
 import { AI_CLIENT_IDS } from "../../shared/ai-clients/index.js";
@@ -24,7 +25,7 @@ import { nameWords } from "./diagnostic-names.js";
 
 /**
  * Every name the usage summary counts by, for each count (#1447): the same lists main counts from
- * (`main/usage-summary.ts`), so a name added to one without words fails here.
+ * (`main/usage/usage-summary.ts`), so a name added to one without words fails here.
  */
 const NAMES: readonly (readonly [DiagnosticCount, readonly string[]])[] = [
   ["sites.started", SITE_STARTS],
@@ -81,5 +82,11 @@ describe("Help › Diagnostics…'s names in words (#1447)", () => {
     expect(nameWords("siteCheck.tip", "someNewRule")).toBe(t("diagnostics.name.unknown"));
     expect(nameWords("used.commands", "robots.dance")).toBe(t("diagnostics.name.unknown"));
     expect(nameWords("tour.closedAt", "2")).toBe("Step 3");
+  });
+
+  it("names Webforge's own components, never a site's own (#2158)", () => {
+    expect(nameWords("used.added", "Hero")).toBe(CATALOGUE.Hero?.label);
+    expect(nameWords("used.added", EXTRA_TYPE)).toBe(t("diagnostics.name.unknown"));
+    expect(nameWords("used.added", EXTRA_TYPE)).not.toContain(EXTRA_LABEL);
   });
 });

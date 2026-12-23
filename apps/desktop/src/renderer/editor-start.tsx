@@ -1,3 +1,4 @@
+import { siteLibrary } from "@webforge/site-components";
 import type { ReactElement } from "react";
 import type { Preferences } from "../shared/ipc/prefs.js";
 import type { ProjectSummary, ReadSiteResult, SiteUiState } from "../shared/ipc/project.js";
@@ -25,6 +26,8 @@ export async function editorFor(
   const loaded = await loadSite(
     { getCurrent: async () => current, readSite: async () => site },
     starterSite,
+    // Webforge's own components: the site's own join them once its file can hold them (#2159).
+    siteLibrary,
   );
   if (loaded.kind !== "file") return undefined;
   return (info, preferences) => (

@@ -1,5 +1,5 @@
 import type { Area, WindowContext } from "../editor/areas.js";
-import { PageSettings } from "../editor/window-services.js";
+import { PageSettings, SiteWide } from "../editor/window-services.js";
 import { registerFindReplacePanel } from "./register-find-replace-panel.js";
 
 /**
@@ -8,14 +8,14 @@ import { registerFindReplacePanel } from "./register-find-replace-panel.js";
  */
 export const findReplacePanelArea: Area<WindowContext> = {
   id: "findReplacePanel",
-  uses: [PageSettings],
-  register: ({ panels, session, settings, commands, siteWide, use }) =>
+  uses: [PageSettings, SiteWide],
+  register: ({ panels, session, settings, commands, use }) =>
     registerFindReplacePanel({
       session,
       panels,
       settings,
       commands,
       pageSettings: use(PageSettings),
-      siteWide,
+      siteWide: use(SiteWide),
     }),
 };

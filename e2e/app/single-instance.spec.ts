@@ -12,6 +12,7 @@ import {
   waitForCanvas,
 } from "./launch.js";
 import { saveStatus } from "./save-status.js";
+import { CANVAS_FRAME } from "./selectors.js";
 import type { RendererWindow } from "./sites.js";
 
 // One Webforge at a time (1.8, P1): a .wforge double-clicked while Webforge runs opens in the
@@ -25,6 +26,8 @@ let bakery: string;
 let app: WebforgeApp | undefined;
 
 test.beforeEach(() => {
+  // A folder of its own, not the fixture's: this spec launches its instances itself, as one of
+  // biome.json's exceptions (tools/biome/app-specs-use-fixture.grit).
   dir = mkdtempSync(join(tmpdir(), "webforge-instance-"));
   userData = join(dir, "user-data");
   bakery = join(dir, "Bakery.wforge");
@@ -37,7 +40,7 @@ test.afterEach(async () => {
   void removeWhenFree(dir);
 });
 
-const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
+const canvas = (page: Page) => page.frameLocator(CANVAS_FRAME);
 
 async function openBakery(): Promise<Page> {
   app = await launchDesktopApp({ args: [bakery], userDataDir: userData });

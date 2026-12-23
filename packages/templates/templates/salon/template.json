@@ -3,7 +3,7 @@
   "category": "beauty",
   "example": false,
   "site": {
-    "formatVersion": 7,
+    "formatVersion": 25,
     "settings": {
       "general": {
         "name": "Willow Hair & Beauty",
@@ -14,6 +14,9 @@
         "profiles": []
       },
       "contact": {
+        "email": "hello@example.com",
+        "phone": "+44 1632 960 456",
+        "address": "22 High Street, Harrogate HG1 1AB",
         "openingHours": [
           {
             "days": ["tue", "wed", "fri"],
@@ -31,9 +34,6 @@
             "closes": "16:00"
           }
         ],
-        "email": "hello@example.com",
-        "phone": "+44 1632 960 456",
-        "address": "22 High Street, Harrogate HG1 1AB",
         "openingHoursNote": "Late opening on Thursdays. Closed Sunday and Monday."
       },
       "search": {
@@ -44,9 +44,6 @@
         "consentBanner": true
       },
       "forms": {},
-      "publish": {
-        "destinations": []
-      },
       "allowedExternalUrls": []
     },
     "theme": {
@@ -256,6 +253,7 @@
           "h": 0
         }
       },
+      "ownColors": [],
       "fonts": {
         "heading": {
           "family": "Montserrat",
@@ -263,6 +261,10 @@
         },
         "body": {
           "family": "Open Sans",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Montserrat",
           "fallback": "sans-serif"
         }
       },
@@ -449,7 +451,9 @@
                 },
                 "image": {
                   "mediaId": "salon-hero"
-                }
+                },
+                "overlay": "70",
+                "overlayColor": "neutral"
               }
             },
             {
@@ -695,7 +699,8 @@
                       ]
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             },
             {
@@ -895,7 +900,8 @@
                       "text": "<p>It may have moved or been renamed. Use the menu above to find what you're looking for.</p>"
                     }
                   }
-                ]
+                ],
+                "contentWidth": "medium"
               }
             }
           ]
@@ -916,30 +922,31 @@
       "items": [
         {
           "id": "menu-home",
+          "hidden": false,
           "kind": "page",
-          "pageId": "salon-home",
-          "hidden": false
+          "pageId": "salon-home"
         },
         {
           "id": "menu-treatments",
+          "hidden": false,
           "kind": "page",
-          "pageId": "salon-treatments",
-          "hidden": false
+          "pageId": "salon-treatments"
         },
         {
           "id": "menu-about",
+          "hidden": false,
           "kind": "page",
-          "pageId": "salon-about",
-          "hidden": false
+          "pageId": "salon-about"
         },
         {
           "id": "menu-book",
+          "hidden": true,
           "kind": "page",
-          "pageId": "salon-book",
-          "hidden": true
+          "pageId": "salon-book"
         }
       ]
     },
-    "sharedSections": {}
+    "sharedSections": {},
+    "collections": {}
   }
 }

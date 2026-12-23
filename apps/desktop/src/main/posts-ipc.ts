@@ -1,8 +1,13 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import type { IpcMain } from "electron";
-import { type ChosenPostFiles, POST_FILE_BYTES_MAX, POST_FILES_MAX } from "../shared/ipc/posts.js";
-import { registerIpcHandler } from "./ipc.js";
+import {
+  type ChosenPostFiles,
+  POST_FILE_BYTES_MAX,
+  POST_FILES_MAX,
+  postsChannels,
+} from "../shared/ipc/posts.js";
+import type { CallsFeature } from "./app-feature.js";
+import { registerDomain } from "./ipc.js";
 
 /** What reading posts to import needs: the system's dialog, and the files it gives. */
 export type PostsParts = {
@@ -39,11 +44,13 @@ export async function chooseAndReadPostFiles(parts: PostsParts): Promise<ChosenP
   return { status: "chosen", files };
 }
 
-/** Registers the `posts` IPC calls: *Import Posts…*'s files, read in main (6.10b). */
-export function registerPostsHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  parts: PostsParts,
-): void {
-  registerIpcHandler(ipc, "postsChooseFiles", isTrustedSender, () => chooseAndReadPostFiles(parts));
+/** The `posts` calls as a feature (#2003): *Import Posts…*'s files, read in main (6.10b). */
+export function postsFeature(parts: PostsParts): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      registerDomain(ipc, isTrustedSender, postsChannels, {
+        chooseFiles: () => chooseAndReadPostFiles(parts),
+      });
+    },
+  };
 }

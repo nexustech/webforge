@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
-import { sessionWith } from "../../testing/fixtures.js";
+import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import { colourFieldRenderer } from "./ColourField.js";
 
 // The Edit panel's colour field (1.37, UX-25, 2.20 B5), as the app draws it: the theme's colours as
@@ -24,6 +24,7 @@ const Offering = colourFieldRenderer({
     uses: () => 2,
     add: async () => true,
     declined: createStore<readonly string[]>(() => []),
+    saving: siteWideForTest(),
   },
 });
 // Its add waiting while a version is saved first (#1949): it never ends here.

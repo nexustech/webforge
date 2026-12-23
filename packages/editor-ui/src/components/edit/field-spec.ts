@@ -1,15 +1,16 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import type { ComponentType } from "react";
 import type { SelectOption } from "../ui/select.js";
 import type { SecretKind } from "./password-input.js";
 
 /** One choice a field offers, its label already translated: a select's option, and maybe kept. */
-export type FieldChoice = SelectOption & {
+type FieldChoice = SelectOption & {
   /** A value saved before that is shown only while it's the value, as it's no longer offered. */
   readonly kept?: true;
 };
 
 /** One image a form's image choice offers (2.21): a Media image's id, name and thumbnail. */
-export type ImageChoiceOption = {
+type ImageChoiceOption = {
   readonly value: string;
   /** Already translated, or the image's own name. */
   readonly label: string;
@@ -206,8 +207,26 @@ export type ListChange =
   | { readonly type: "remove"; readonly id: string }
   | { readonly type: "edit"; readonly id: string; readonly name: string; readonly value: unknown };
 
+/**
+ * Whether a field can be changed now (#2187, UR-11): it can, or it can't and says why. There's no
+ * off without a reason, so one doesn't compile. The field's row shows the reason; its controls
+ * are shown greyed out, Tab skips them, and a button among them takes it as its `unavailable`.
+ */
+export type FieldAvailability =
+  | { readonly disabled?: false; readonly disabledReason?: undefined }
+  | {
+      readonly disabled: true;
+      /** Why it can't be changed now, from `reason()` or `componentReason()`. */
+      readonly disabledReason: DisabledReasonText;
+    };
+
+/** A field's {@link FieldAvailability} from why it can't be changed: none while it can. */
+export function fieldOff(reason: DisabledReasonText | undefined): FieldAvailability {
+  return reason === undefined ? {} : { disabled: true, disabledReason: reason };
+}
+
 /** Props a field renderer gets, for a field of kind `K`. */
-export type FieldRendererProps<K extends FieldKind = FieldKind> = {
+export type FieldRendererProps<K extends FieldKind = FieldKind> = FieldAvailability & {
   /** Unique within the panel; the control's DOM id, so its label points at it. */
   readonly id: string;
   /** The label's DOM id, for controls a `<label for>` can't name (groups): `aria-labelledby`. */
@@ -219,13 +238,17 @@ export type FieldRendererProps<K extends FieldKind = FieldKind> = {
    * control is marked invalid (`aria-invalid`) and described by it.
    */
   readonly errorId?: string;
-  /** The field can't be changed now: its controls are shown greyed out, and Tab skips them. */
-  readonly disabled?: boolean;
   /**
    * A list's problems by item (2.21): by the item's id, then the field's name, each a translated
    * message to show by that field.
    */
   readonly itemErrors?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /**
+   * How many times its form has shown every problem (a Save, or a check before an action): as it
+   * changes, a list opens its first item at fault. A problem shown as a field is left opens
+   * nothing, or it would undo the click that left it (#2617).
+   */
+  readonly problemsRevealed?: number;
   /**
    * The name of the field it draws, where the Edit panel draws one: a renderer that measures by
    * it (a colour field, whose text colours are checked on a gradient's two ends, CT-13).

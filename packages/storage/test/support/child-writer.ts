@@ -28,8 +28,9 @@ const SCRIPTS = {
 
 /**
  * Starts a writer process on the project at `path`, doing `what`. `hook` is the test kit's
- * `TYPESCRIPT_HOOK`, which lets the process run the TypeScript sources. With `holdAt`, an imports
- * writer stops inside the transaction of import `holdAt` and waits there to be killed (#1355).
+ * `TYPESCRIPT_HOOK`, which lets the process run the TypeScript sources. With `holdAt`, the writer
+ * stops inside the transaction of its commit or import `holdAt` and waits there to be killed
+ * (#1355, #2331).
  */
 export function startChildWriter(
   path: string,

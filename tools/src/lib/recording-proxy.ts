@@ -117,7 +117,7 @@ export class CallTally {
 }
 
 /** The most `max_tokens` a call is sent with; a call that names none is sent with this. */
-export const MAX_TOKENS_CEILING = 32_768;
+const MAX_TOKENS_CEILING = 32_768;
 
 /**
  * A model's prices in US dollars, as OpenRouter's list of models gives them: a token of the prompt,

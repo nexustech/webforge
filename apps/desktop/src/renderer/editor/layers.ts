@@ -1,4 +1,4 @@
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, type RefusalText, reason, refusal, t } from "@webforge/i18n";
 import {
   type CollectionDesign,
   collectionOf,
@@ -365,9 +365,7 @@ function editNode(
   const selectionAfter = select ? { ...current, nodeId: id, others: [] } : current;
   const site = session.history.document.getState();
   const named =
-    home === undefined || typeof home === "string"
-      ? label
-      : label + inDesign(site, home.collection);
+    home === undefined || typeof home === "string" ? label : inDesign(site, home.collection, label);
   session.edit(
     kind,
     named,
@@ -580,15 +578,13 @@ function keptElsewhere(
 /**
  * Why the canvas can't rename the selection, while it can't (#1677): Edit › Rename… and the element
  * menu's Rename rename a layer of the shown page. Layers renames an element of the shared Header or
- * Footer, or of a blog's design; one inside a linked copy keeps the shared section's name. No
- * reason for an element it can't find, nor with nothing selected: the Edit menu then says so under
- * the items before it, and one more line would make it scroll in a 640 px window
- * (`title-bar-menu.spec.ts`).
+ * Footer, or of a blog's design; one inside a linked copy keeps the shared section's name. With
+ * nothing selected, it says so (#2187).
  */
 export function renameRefusal(session: LayersSession): DisabledReasonText | undefined {
   const { nodeId, others = [] } = session.ui.getState();
-  if (nodeId === null) return undefined;
-  if (others.length > 0) return reason("canvas.rename.many");
+  if (nodeId === null) return reason("shell.disabled.noSelection");
+  if (others.length > 0) return reason("canvas.rename.several");
   const kept = keptElsewhere(session, nodeId);
   if (kept === undefined) return undefined;
   if (kept.in === "region") return reason("canvas.rename.inLayers", { region: kept.region });
@@ -598,15 +594,15 @@ export function renameRefusal(session: LayersSession): DisabledReasonText | unde
 /**
  * Why Edit › Leave Off the Website can't act on the selection, while it can't (#1714): the layout
  * locked (Content mode); an element of the shared Header or Footer, or of a blog's design, which
- * Layers leaves off; one inside a linked copy, which goes with its copy. No reason with nothing
- * selected: the Edit menu is at its height limit then (`title-bar-menu.spec.ts`), as for Rename.
+ * Layers leaves off; one inside a linked copy, which goes with its copy. With nothing selected,
+ * it says so (#2187).
  */
 export function hideRefusal(
   session: LayersSession,
   locked: boolean,
 ): DisabledReasonText | undefined {
   const { nodeId } = session.ui.getState();
-  if (nodeId === null) return undefined;
+  if (nodeId === null) return reason("shell.disabled.noSelection");
   if (locked) return reason("shell.disabled.layoutLocked");
   const kept = keptElsewhere(session, nodeId);
   if (kept === undefined) return undefined;
@@ -617,12 +613,13 @@ export function hideRefusal(
 /**
  * Why Select Similar can't act on the selection, while it can't (#1801): it finds what's like a
  * layer of the shown page, so not an element of the shared Header or Footer or of a blog's design,
- * nor one inside a linked copy, whose copy finds the other copies. No reason with nothing
- * selected, as for Rename.
+ * nor one inside a linked copy, whose copy finds the other copies. With nothing selected, it says
+ * so (#2187).
  */
 export function selectSimilarRefusal(session: LayersSession): DisabledReasonText | undefined {
   const { nodeId } = session.ui.getState();
-  const kept = nodeId === null ? undefined : keptElsewhere(session, nodeId);
+  if (nodeId === null) return reason("shell.disabled.noSelection");
+  const kept = keptElsewhere(session, nodeId);
   if (kept === undefined) return undefined;
   if (kept.in === "region") return reason("canvas.selectSimilar.inShared", { region: kept.region });
   return reason(
@@ -694,14 +691,14 @@ export function copyLayer(
   id: string,
   index: number,
   linked: boolean,
-): string | undefined {
+): RefusalText | undefined {
   const found = target(session, id);
   // Not the shared Header's or Footer's (#673), nor a Blog design's (#936): the canvas copies none
   // of theirs either.
   if (found?.region !== undefined) {
-    return t("layers.copyRegion", { region: t(`canvas.sharedRegion.${found.region}`) });
+    return refusal("layers.copyRegion", { region: t(`canvas.sharedRegion.${found.region}`) });
   }
-  if (found?.home !== undefined) return t("layers.copyDesign");
+  if (found?.home !== undefined) return refusal("layers.copyDesign");
   const site = session.history.document.getState();
   const current = session.ui.getState();
   const content = site.pages[current.pageId]?.doc.content;
@@ -738,7 +735,7 @@ export function copyLayer(
   const after = structuredClone(content) as NodeDoc[];
   placeOf(after, found.own, session.library)?.list.splice(index, 0, added);
   if (overfillsSlots(session.library, content, after)) {
-    return t(holdsOverfullSlot(session.library, [added]) ? "bulk.overfull" : "bulk.full");
+    return refusal(holdsOverfullSlot(session.library, [added]) ? "bulk.overfull" : "bulk.full");
   }
   const selectionAfter = { ...current, nodeId: shown, others: [] };
   session.edit(

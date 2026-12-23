@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createPanelRegistry } from "../shell/panels.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
+import { pagesPanelDepsForTest, sitePanelDepsForTest } from "../testing/site-fixtures.js";
 import { pagesPanelActions, registerSitePanel } from "./register-site-panel.js";
 
 afterEach(cleanup);
@@ -13,7 +15,7 @@ describe("Site panel", () => {
   it("shows the session's pages in the right column's bottom and follows its changes", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    const remove = registerSitePanel(panels, session);
+    const remove = registerSitePanel(panels, session, sitePanelDepsForTest());
     const panel = panels.list()[0];
     expect(panel).toMatchObject({ id: "site", slot: "right.bottom", title: "Site" });
     if (panel === undefined) throw new Error("not registered");
@@ -49,7 +51,7 @@ describe("Site panel", () => {
   it("offers the cookie policy as soon as Google Analytics is turned on (#866)", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();
-    registerSitePanel(panels, session);
+    registerSitePanel(panels, session, sitePanelDepsForTest());
     const SitePanel = panels.list()[0]?.component;
     if (SitePanel === undefined) throw new Error("not registered");
     render(<SitePanel />);
@@ -68,14 +70,17 @@ describe("Site panel", () => {
     const session = sessionWith();
     const publishedYear = createStore<number | undefined>(() => undefined);
     const panels = createPanelRegistry();
-    registerSitePanel(panels, session, undefined, publishedYear);
+    const siteWide = siteWideForTest();
+    registerSitePanel(panels, session, sitePanelDepsForTest({ siteWide, publishedYear }));
     const SitePanel = panels.list()[0]?.component;
     if (SitePanel === undefined) throw new Error("not registered");
     render(<SitePanel />);
     const actions = pagesPanelActions(
       session,
-      undefined,
-      () => publishedYear.getState() !== undefined,
+      pagesPanelDepsForTest({
+        siteWide,
+        published: () => publishedYear.getState() !== undefined,
+      }),
     );
     act(() => actions.add("About"));
     const about = session.ui.getState().pageId;
@@ -102,33 +107,54 @@ describe("Site panel", () => {
 
   it("asks before deleting a page, saying how many pages it changes (D7)", async () => {
     const session = sessionWith();
-    const answers = [false, true];
-    const confirmSiteWide = vi.fn(async () => answers.shift() ?? false);
-    const actions = pagesPanelActions(session, { confirmSiteWide });
+    const siteWide = siteWideForTest({ agree: false });
+    const actions = pagesPanelActions(session, pagesPanelDepsForTest({ siteWide }));
     actions.add("About");
     const about = session.ui.getState().pageId;
     const pages = () => Object.keys(session.history.document.getState().pages);
 
     actions.remove(about);
-    await vi.waitFor(() => expect(confirmSiteWide).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(siteWide.asked).toHaveLength(1));
     expect(pages()).toContain(about);
+    siteWide.agree = true;
     actions.remove(about);
     await vi.waitFor(() => expect(pages()).not.toContain(about));
 
     // It is in the menu that every page shows: all 3 pages change.
-    expect(confirmSiteWide).toHaveBeenLastCalledWith({
+    expect(siteWide.asked.at(-1)).toEqual({
       action: "Delete Page “About”?",
       description: "This deletes the page and its content.",
       confirm: "Delete Page",
       destructive: false,
+      skippable: true,
       affectedPages: 3,
     });
     expect(session.history.entries().at(-1)?.label).toBe("Deleted page “About”");
   });
 
-  it("binds every action to the session as one undo step", () => {
+  it("deletes a page at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
     const session = sessionWith();
-    const actions = pagesPanelActions(session);
+    const siteWide = siteWideForTest({ askFirst: false });
+    const notices = skippedNoticesForTest(siteWide, session);
+    const actions = pagesPanelActions(session, pagesPanelDepsForTest({ siteWide }));
+    actions.add("About");
+    const about = session.ui.getState().pageId;
+    const before = session.history.document.getState();
+
+    actions.remove(about);
+    await vi.waitFor(() =>
+      expect(session.history.document.getState().pages[about]).toBeUndefined(),
+    );
+
+    expect(siteWide.asked).toEqual([]);
+    expect(notices).toEqual(["Deleted page “About” · 3 pages of your site changed"]);
+    expect(session.history.undo()).toBe(true);
+    expect(session.history.document.getState()).toEqual(before);
+  });
+
+  it("binds every action to the session as one undo step", async () => {
+    const session = sessionWith();
+    const actions = pagesPanelActions(session, pagesPanelDepsForTest());
     const site = () => session.history.document.getState();
     const home = site().homePageId;
 
@@ -143,6 +169,8 @@ describe("Site panel", () => {
     actions.setHidden(about, true);
     actions.setHome(about);
     actions.remove(home);
+    // Once it has asked: the page is on every page's menu (D7).
+    await vi.waitFor(() => expect(session.history.entries()).toHaveLength(8));
 
     expect(session.history.entries().map((entry) => entry.label)).toEqual([
       "Added page “About”",

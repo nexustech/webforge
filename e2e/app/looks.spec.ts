@@ -1,32 +1,20 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // A kind's look on the canvas (3.12, CT-1; #622): set in Theme Studio › Sections and elements, it restyles
 // every item of the kind that sets nothing of its own, as soon as Theme Studio closes. The product
-// owner's steps from #614: Features › Background → Accent.
+// owner's steps from #614: Features › Background → Accent. Each test's app is the fixture's
+// (test.ts), on a new site.
 
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-
-test("a kind's look set in Theme Studio shows on an item without its own, once it closes", async () => {
+test("a kind's look set in Theme Studio shows on an item without its own, once it closes", async ({
+  app,
+  page,
+}) => {
   // A Features section, setting no background of its own.
-  await left().getByRole("button", { name: "Features", exact: true }).click();
-  const features = canvas().locator(".site-features");
+  await editor(page).left.getByRole("button", { name: "Features", exact: true }).click();
+  const features = editor(page).canvas.locator(".site-features");
   await expect(features).toHaveCount(1);
   await expect(features).not.toHaveClass(/bg-secondary!/);
 
@@ -54,7 +42,10 @@ test("a kind's look set in Theme Studio shows on an item without its own, once i
   await expect(features).toHaveClass(/bg-secondary!/);
 });
 
-test("Theme Studio draws its samples' buttons as links, not greyed for want of one (#1256)", async () => {
+test("Theme Studio draws its samples' buttons as links, not greyed for want of one (#1256)", async ({
+  app,
+  page,
+}) => {
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
   /**

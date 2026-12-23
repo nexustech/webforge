@@ -1,19 +1,24 @@
 import {
   Button,
-  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
-  fieldControlClass,
+  Input,
   type MenuPoint,
   ScrollArea,
-  tipWithReason,
+  useMenuDialog,
 } from "@webforge/editor-ui";
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, refusal, t } from "@webforge/i18n";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
   CopyIcon,
+  EllipsisIcon,
   EyeIcon,
   EyeOffIcon,
   LayersIcon,
@@ -30,6 +35,7 @@ import {
 } from "react";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { type Layer, layerItem } from "../editor/layers.js";
+import { useFitLevel } from "../shell/toolbar-fit.js";
 import { LayerRow, type LayerRowEvents } from "./LayerRow.js";
 import type { LayersPanelActions } from "./layer-rows.js";
 import { useLayerDrag } from "./use-layer-drag.js";
@@ -67,7 +73,7 @@ export type LayersPanelProps = {
    * The canvas beside the panel: a row under the pointer outlines its element there with its chip
    * (SP-10), and a dragged layer's drop point shows there too (SP-8).
    */
-  readonly canvas?: CanvasPointer | undefined;
+  readonly canvas: CanvasPointer;
 };
 
 /**
@@ -77,8 +83,9 @@ export type LayersPanelProps = {
  * hides it (dimmed on the canvas, left out of the export). ←/→ and the arrows beside the names
  * collapse and expand the tree, the toolbar all of it at once; the filter shows the layers whose
  * name or kind matches. A right-click (or Shift+F10) opens the element menu. The toolbar moves,
- * duplicates and deletes the selected element. Every change to the page is one undo step; how the
- * tree is shown is not.
+ * duplicates and deletes the selected element; in a column too narrow for it, its Rename, Expand
+ * all and Collapse all go into its "…" menu (#2729). Every change to the page is one undo step;
+ * how the tree is shown is not.
  */
 export function LayersPanel({
   layers,
@@ -111,6 +118,19 @@ export function LayersPanel({
   const drag = useLayerDrag({ layers, rows, actions, canvas });
   const { dragging } = drag;
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
+  // Too narrow for every button (the side column's 200 px minimum, #2729): Rename, Expand all and
+  // Collapse all, which have other ways in (F2, a double-click, the right-click menu; each row's
+  // arrow), go into "…".
+  const toolbar = useRef<HTMLDivElement>(null);
+  const folded = useFitLevel(toolbar, 1) >= 1;
+  /** Renames the element selected now, from a menu (the right-click one, or "…"). */
+  const renameSelected = () => {
+    const id = latestSelected();
+    if (id !== null) setRenaming(id);
+  };
+  // Rename chosen from "…" starts once the menu has closed, so the focus goes to the name field,
+  // not back to "…".
+  const renameFromMenu = useMenuDialog<"rename">(renameSelected);
 
   const events: LayerRowEvents = {
     click,
@@ -138,6 +158,7 @@ export function LayersPanel({
   // The rows get the same handlers every render, calling the panel's as they are now: so a row
   // draws again only when it changed, not whenever the selection does (#1406). Memoised by hand
   // (ADR 0010): the compiler makes this object again with `events`, and every row drew again.
+  // Not `useLatest`: the compiler can't see a custom hook's ref is stable, and drops this memo.
   const latest = useRef(events);
   useLayoutEffect(() => {
     latest.current = events;
@@ -176,6 +197,7 @@ export function LayersPanel({
       : layoutLocked
         ? reason("shell.disabled.layoutLocked")
         : undefined;
+  const renameOff = selected === undefined ? reason("shell.disabled.noSelection") : undefined;
   return (
     <div className="flex h-full flex-col">
       <ScrollArea className="min-h-0 flex-1">
@@ -225,17 +247,17 @@ export function LayersPanel({
       {/* While a layer is over a row it can't go to, why: browsers show no tooltips in a drag. */}
       <p role="status" className="shrink-0 px-2 text-xs text-destructive-text empty:hidden">
         {dragging !== null && drag.rowDrag.drop?.allowed === false
-          ? t("layers.dropNotAllowed", { item: layerItem(dragging.layer) })
+          ? refusal("layers.dropNotAllowed", { item: layerItem(dragging.layer) })
           : ""}
       </p>
 
       <div className="shrink-0 border-t border-border p-1">
-        <input
+        <Input
           type="search"
           aria-label={t("layers.filter")}
           placeholder={t("layers.filterPlaceholder")}
           value={filter}
-          className={cn(fieldControlClass, "h-7 w-full px-1.5 text-xs")}
+          className="px-1.5 text-xs"
           onChange={(event) => setFilter(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape" && filter !== "") {
@@ -247,9 +269,11 @@ export function LayersPanel({
       </div>
 
       <div
+        ref={toolbar}
         role="toolbar"
         aria-label={t("layers.toolbar")}
-        className="flex h-8 shrink-0 items-center gap-0.5 border-t border-border px-1"
+        // Its overflow hidden: the fit measures its content as its scroll width.
+        className="flex h-8 shrink-0 items-center gap-0.5 overflow-hidden border-t border-border px-1"
       >
         <ToolButton
           label={t("canvas.moveUp")}
@@ -287,13 +311,15 @@ export function LayersPanel({
         >
           {selected?.hidden === true ? <EyeOffIcon /> : <EyeIcon />}
         </ToolButton>
-        <ToolButton
-          label={t("layers.rename")}
-          onClick={selected === undefined ? undefined : () => setRenaming(selected.id)}
-          reason={selected === undefined ? reason("shell.disabled.noSelection") : undefined}
-        >
-          <PencilIcon />
-        </ToolButton>
+        {folded ? null : (
+          <ToolButton
+            label={t("layers.rename")}
+            onClick={selected === undefined ? undefined : () => setRenaming(selected.id)}
+            reason={renameOff}
+          >
+            <PencilIcon />
+          </ToolButton>
+        )}
         <ToolButton
           label={t("canvas.delete")}
           onClick={actions.remove}
@@ -301,22 +327,59 @@ export function LayersPanel({
         >
           <Trash2Icon />
         </ToolButton>
-        <span className="flex-1" />
-        <ToolButton label={t("layers.expandAll")} onClick={expandAll}>
-          <ChevronsUpDownIcon />
-        </ToolButton>
-        <ToolButton label={t("layers.collapseAll")} onClick={collapseAll}>
-          <ChevronsDownUpIcon />
-        </ToolButton>
+        {/* At the far end, a group as wide as its buttons, as the fit asks of what's in a toolbar. */}
+        <div className="ml-auto flex items-center gap-0.5">
+          {folded ? (
+            // Not modal, as a row's "…" isn't: a modal menu hides the window from screen readers
+            // while its buttons stay focusable (axe: aria-hidden-focus).
+            <DropdownMenu modal={false} onOpenChange={renameFromMenu.onOpenChange}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="focus-visible:focus-ring-inset"
+                  aria-label={t("layers.more")}
+                  tooltip={t("layers.more")}
+                >
+                  <EllipsisIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" onCloseAutoFocus={renameFromMenu.onCloseAutoFocus}>
+                <DropdownMenuItem
+                  unavailable={renameOff}
+                  onSelect={() => renameFromMenu.choose("rename")}
+                >
+                  <PencilIcon aria-hidden />
+                  {t("layers.rename")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={expandAll}>
+                  <ChevronsUpDownIcon aria-hidden />
+                  {t("layers.menu.expandAll")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={collapseAll}>
+                  <ChevronsDownUpIcon aria-hidden />
+                  {t("layers.menu.collapseAll")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <>
+              <ToolButton label={t("layers.expandAll")} onClick={expandAll}>
+                <ChevronsUpDownIcon />
+              </ToolButton>
+              <ToolButton label={t("layers.collapseAll")} onClick={collapseAll}>
+                <ChevronsDownUpIcon />
+              </ToolButton>
+            </>
+          )}
+        </div>
       </div>
       {Menu === undefined ? null : (
         <Menu
           at={menuAt}
           onClose={() => setMenuAt(null)}
-          onRename={() => {
-            const id = latestSelected();
-            if (id !== null) setRenaming(id);
-          }}
+          onRename={renameSelected}
           onCloseFocus={focusSelected}
         />
       )}
@@ -331,7 +394,7 @@ export function LayersPanel({
 function ToolButton({
   label,
   onClick,
-  reason,
+  reason: why,
   children,
 }: {
   readonly label: string;
@@ -347,8 +410,10 @@ function ToolButton({
       // outline drawn outside (#1734).
       className="focus-visible:focus-ring-inset"
       aria-label={label}
-      tooltip={tipWithReason(label, onClick === undefined ? reason : undefined)}
-      disabled={onClick === undefined}
+      tooltip={label}
+      // Off, it says why: its command's reason, which a command that's off always has (#2187).
+      // None only before its command is registered, at start-up, with nothing selected yet.
+      unavailable={onClick === undefined && (why ?? reason("shell.disabled.noSelection"))}
       onClick={onClick}
     >
       {children}

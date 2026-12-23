@@ -6,9 +6,11 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   formatShortcut,
+  reasonsShown,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { PanelsTopLeftIcon } from "lucide-react";
+import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 
@@ -32,6 +34,8 @@ export function PanelsMenu() {
     return command === undefined ? [] : [{ command, label }];
   });
   if (panels.length === 0) return null;
+  // Each reason once, under the last of a run off for it (UR-13).
+  const shown = reasonsShown(panels, ({ command }) => reasonOf(command));
   return (
     // Not modal, as the title bar's other menus: the editor stays as it is behind it.
     <DropdownMenu modal={false}>
@@ -46,14 +50,14 @@ export function PanelsMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {panels.map(({ command, label }) => (
+        {panels.map(({ command, label }, index) => (
           <DropdownMenuCheckboxItem
             key={command.id}
             checked={command.checked === true}
-            disabled={command.enabled === false}
+            {...commandItemProps(command, shown[index] === true)}
             onCheckedChange={() => void registry.run(command.id)}
           >
-            {t(label)}
+            <CommandLabel command={command} label={t(label)} reasonShown={shown[index] === true} />
             {command.shortcut === undefined ? null : (
               <DropdownMenuShortcut>{formatShortcut(command.shortcut)}</DropdownMenuShortcut>
             )}

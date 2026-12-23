@@ -27,11 +27,13 @@ import {
   DROP_PREVIEW,
   EMPTY_TABLE_BODY,
   ENABLED_DROP_ZONE,
+  ENTRY,
   elementOf,
   HOVERED_COMPONENT,
   INLINE_TEXT,
   LAYOUT,
   OVERLAY,
+  OVERLAY_PORTAL,
   type PuckPrivateApi,
   puckPrivateApi,
   RICH_TEXT,
@@ -260,9 +262,13 @@ describe("Puck's DOM contract (R8)", () => {
 describe("what Puck marks only while a drag goes on (A20)", () => {
   it("is still named in Puck's stylesheet as installed", () => {
     // A pointer drag that happy-dom can't make sets them; the E2E drags use them (drag.ts).
-    const names = [DRAGGING, DROP_PREVIEW, `[${DISABLED_ATTRIBUTE}]`].flatMap((selector) =>
-      [...selector.matchAll(/\[([a-z-]+)\]/g)].map(([, name]) => name),
-    );
+    const names = [
+      DRAGGING,
+      DROP_PREVIEW,
+      `[${DISABLED_ATTRIBUTE}]`,
+      ENTRY,
+      OVERLAY_PORTAL,
+    ].flatMap((selector) => [...selector.matchAll(/\[([a-z-]+)\]/g)].map(([, name]) => name));
 
     expect(names).toEqual([
       "data-puck-entry",
@@ -270,6 +276,9 @@ describe("what Puck marks only while a drag goes on (A20)", () => {
       "data-dnd-placeholder",
       "data-puck-line-placeholder",
       "data-puck-disabled",
+      // What the chrome's styles name (#1975).
+      "data-puck-entry",
+      "data-puck-overlay-portal",
     ]);
     for (const name of names) expect(puckCss, name).toContain(`[${name}]`);
     // And the class of the zone a drag would drop in.

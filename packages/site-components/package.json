@@ -10,7 +10,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./catalogue-data": "./src/catalogue-data.ts"
+    "./catalogue-data": "./src/catalogue-data.ts",
+    "./testing": "./src/testing.ts"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "10.6.6",
@@ -26,7 +27,7 @@
     "simple-icons": "16.36.0",
     "storybook": "10.6.6",
     "tailwindcss": "catalog:",
-    "vite": "8.3.6",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "dependencies": {
@@ -36,7 +37,7 @@
     "lucide-static": "1.70.0",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "sanitize-html": "2.18.1",
+    "sanitize-html": "2.18.2",
     "zod": "catalog:"
   }
 }

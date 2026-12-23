@@ -27,6 +27,8 @@ import {
   tidyKeptAddresses,
   uniqueSlug,
 } from "@webforge/model";
+import { catalogueOf } from "@webforge/site-components";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { insertRecipePage, PAGE_RECIPES } from "@webforge/templates";
 import type { EditKind, EditorSelection, EditorSession } from "../editor/editor-session.js";
 import { insertCookiePage } from "./cookie-page.js";
@@ -149,7 +151,10 @@ export function addSuggestedPage(session: PagesSession, recipeId: string): PageI
 
 /** Each page *Add Page* writes for the owner to start from: its name, and how it's written. */
 const POLICY_PAGES: Readonly<
-  Record<PolicyPageKind, { title(): string; insert(draft: SiteDoc, id: PageId): void }>
+  Record<
+    PolicyPageKind,
+    { title(): string; insert(draft: SiteDoc, id: PageId, catalogue: Catalogue): void }
+  >
 > = {
   privacy: { title: () => t("privacyPage.title"), insert: insertPrivacyPage },
   terms: { title: () => t("termsPage.title"), insert: insertTermsPage },
@@ -162,7 +167,7 @@ const POLICY_PAGES: Readonly<
  * undo step ("Added page “Terms”"). Returns its id.
  */
 export function addPolicyPage(
-  session: PagesSession,
+  session: PagesSession & Pick<EditorSession, "library">,
   kind: PolicyPageKind,
   options: ShowingOptions = {},
 ): PageId {
@@ -173,7 +178,8 @@ export function addPolicyPage(
     "insert",
     t("history.added", { item: pageItem(page.title()) }),
     id,
-    (draft) => page.insert(draft, id),
+    // What the site collects and embeds, by its own list of components (#2158).
+    (draft) => page.insert(draft, id, catalogueOf(session.library)),
     options,
   );
   return id;

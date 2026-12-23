@@ -1,27 +1,30 @@
 import { t } from "@webforge/i18n";
-import type { NodeDoc } from "@webforge/model";
-import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { ownLookRefusal } from "../../clipboard/index.js";
 import { disposers } from "../../editor/disposers.js";
+import type { ItemCssServices } from "../../editor/editing/ItemCssView.js";
 import type { EditorSession } from "../../editor/editor-session.js";
-import type { ItemCssServices } from "../../editor/ItemCssView.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
-import type { CommandRegistry } from "../../shell/commands.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../../shell/commands.js";
 import { followLayoutLock, type PreferencesStore } from "../../shell/preferences-store.js";
 import type { WindowDialogRegistry } from "../../shell/window-dialogs.js";
-import { StyleDialog } from "./StyleDialog.js";
-import { openStyle, type StyleAsks, styledItem } from "./style-apply.js";
+import type { ThemeAsks } from "../theme-edits.js";
+import { StyleDialog, type StylePreviews } from "./StyleDialog.js";
+import { openStyle, styledItem } from "./style-apply.js";
 import type { StyleDialogState } from "./style-state.js";
 
-/** What the dialog asks with and draws, where the window has them. */
-type StyleDialogOptions = {
-  readonly asks?: StyleAsks | undefined;
-  readonly itemPreviews?:
-    | ((node: NodeDoc, device: "desktop" | "mobile", note: boolean) => ReactNode)
-    | undefined;
-  /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14); no tab without them. */
-  readonly itemCss?: Omit<ItemCssServices, "onOpenStylesheet"> | undefined;
+/** What registering *Style this ‹kind›…* takes besides the window's dialogs and the session. */
+type StyleDialogDeps = {
+  /** The command palette and menus, where its command goes. */
+  readonly commands: CommandRegistry;
+  /** The editor level, Content mode's lock and the person's choices. */
+  readonly preferences: PreferencesStore;
+  /** Whether it's open, and what it's choosing. */
+  readonly state: StoreApi<StyleDialogState>;
+  readonly asks: ThemeAsks;
+  readonly itemPreviews: StylePreviews;
+  /** The worker and clipboard for the *CSS* tab in Advanced mode (3.14). */
+  readonly itemCss: Omit<ItemCssServices, "onOpenStylesheet">;
 };
 
 /**
@@ -33,17 +36,14 @@ type StyleDialogOptions = {
  */
 export function registerStyleDialog(
   dialogs: WindowDialogRegistry,
-  registry: CommandRegistry,
   session: EditorSession,
-  preferences: PreferencesStore,
-  state: StoreApi<StyleDialogState>,
-  { asks, itemPreviews, itemCss }: StyleDialogOptions = {},
+  { commands, preferences, state, asks, itemPreviews, itemCss }: StyleDialogDeps,
 ): () => void {
   // The CSS tab points at the Stylesheet panel (3.14, 6.8), through its command.
-  const css: ItemCssServices | undefined =
-    itemCss === undefined
-      ? undefined
-      : { ...itemCss, onOpenStylesheet: () => void registry.run(COMMAND_IDS.stylesheet) };
+  const css: ItemCssServices = {
+    ...itemCss,
+    onOpenStylesheet: () => void commands.run(COMMAND_IDS.stylesheet),
+  };
   function Style() {
     return (
       <StyleDialog
@@ -62,22 +62,20 @@ export function registerStyleDialog(
   const update = () => {
     // Named for the kind in Content mode too, as Apply Look's commands are, and off there.
     const item = styledItem(session);
-    const enabled = !locked && item !== undefined;
     const label =
       item === undefined
         ? t("style.command.any")
         : t("style.command", { item: item.component.label });
-    const disabledReason = enabled
-      ? undefined
-      : ownLookRefusal(
-          session.history.document.getState(),
-          session.library,
-          session.ui.getState(),
-          locked,
-        );
-    if (`${enabled}:${label}:${disabledReason}` === last) return;
-    last = `${enabled}:${label}:${disabledReason}`;
-    registry.update(COMMAND_IDS.styleThis, { enabled, label, disabledReason });
+    // None exactly when it can act: one selected, of a kind with a look, not locked (#2187).
+    const off = ownLookRefusal(
+      session.history.document.getState(),
+      session.library,
+      session.ui.getState(),
+      locked,
+    );
+    if (`${label}:${off}` === last) return;
+    last = `${label}:${off}`;
+    commands.update(COMMAND_IDS.styleThis, { ...availability(off), label });
   };
   // While it's open, nothing but the person changes the site (AI apps wait, F-AI-1): every step
   // since it opened is its own, to merge or take back.
@@ -97,11 +95,11 @@ export function registerStyleDialog(
       component: Style,
       close: () => state.setState({ open: false }),
     }),
-    registry.register({
+    commands.register({
       id: COMMAND_IDS.styleThis,
       label: t("style.command.any"),
       menu: "edit",
-      enabled: false,
+      ...untilFirstUpdate(),
       run: () => {
         if (locked || styledItem(session) === undefined || state.getState().open) return;
         state.setState({ open: true, since: openStyle(session), scope: "this" });

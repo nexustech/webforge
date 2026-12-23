@@ -1,13 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   changedDocuments,
@@ -16,7 +8,9 @@ import {
   DEFAULT_THEME,
   type ImageMeta,
   type MediaId,
+  OLDEST_SITE_FORMAT,
   pageDocumentId,
+  type SiteDocumentChange,
   siteDocuments,
 } from "@webforge/model";
 import {
@@ -29,16 +23,18 @@ import {
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import type { IpcMain } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { projectChannels } from "../shared/ipc/project.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
-import type { NewSiteTarget } from "./new-site.js";
-import { createOpenQueue } from "./open-queue.js";
-import { registerProjectHandlers } from "./project-ipc.js";
-import { CLEAN_UP_WAIT_MS, type ProjectSession, type SiteStoreAccess } from "./project-session.js";
-import { scoped, sessionForTest } from "./project-session.test-helper.js";
-import { findProjectArgument, withProjectExtension } from "./site-paths.js";
+import { CLEAN_UP_WAIT_MS } from "./clean-up.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { log } from "./log.js";
+import { makeNewSite, shippedTemplateReader } from "./new-site.js";
+import { projectFeature } from "./project-ipc.js";
+import type { ProjectSession } from "./project-session.js";
+import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
+import type { SiteStoreAccess } from "./project-session-events.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 import { createStoreGate } from "./store-gate.js";
@@ -111,121 +107,6 @@ describe("ProjectSession", () => {
     });
   });
 
-  it("collects the file's garbage as the site closes, keeping what it and its versions use (A1)", async () => {
-    const path = join(dir, "site.wforge");
-    const site = createSite({
-      name: "Rosa's",
-      language: "en",
-      homeTitle: "Home",
-      notFoundTitle: "Oops",
-    });
-    // A photo in Media, a version, and bytes nothing names (an import that was undone).
-    const store = ProjectStore.create(path, { name: "Rosa's" });
-    const { hash: photo } = store.putAsset({
-      mediaId: "shop",
-      data: heroPhoto(),
-      mime: "image/jpeg",
-      originalName: "shop.jpg",
-    });
-    const shop = "shop" as MediaId;
-    site.media[shop] = {
-      id: shop,
-      kind: "image",
-      hash: photo,
-      name: "shop",
-      fileName: "shop.jpg",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "",
-    };
-    store.saveSite(site);
-    store.saveVersion("First", "manual");
-    const unused = store.putBlob(new Uint8Array([1, 2, 3]), "application/octet-stream");
-    store.close();
-
-    // The home page saved twice, as autosave does while it is edited.
-    await session.open(path);
-    const home = pageDocumentId(site.homePageId);
-    const page = site.pages[site.homePageId];
-    const saves = ["Fresh bread", "Fresh rolls"].map((title) => ({ ...page, title }));
-    for (const content of saves) {
-      expect(await session.commit([{ type: "put", id: home, kind: "page", content }])).toEqual({
-        status: "saved",
-      });
-    }
-    await session.close();
-
-    const blobOf = (content: unknown) =>
-      createHash("sha256").update(JSON.stringify(content)).digest("hex");
-    const after = ProjectStore.open(path);
-    try {
-      expect(after.hasBlob(blobOf(saves[0]))).toBe(false);
-      expect(after.hasBlob(unused)).toBe(false);
-      expect(after.hasBlob(blobOf(saves[1]))).toBe(true);
-      expect(after.hasBlob(photo)).toBe(true);
-      expect(after.readAsset("shop")?.hash).toBe(photo);
-      const [version] = after.listVersions();
-      expect(after.readVersion(version?.id ?? "")).toContainEqual({
-        id: home,
-        kind: "page",
-        content: JSON.parse(JSON.stringify(page)),
-      });
-    } finally {
-      after.close();
-    }
-  });
-
-  it("still closes the site when its file can't be cleaned up, and logs why", async () => {
-    const path = join(dir, "site.wforge");
-    await session.create(path);
-    vi.spyOn(SiteFileWriter.prototype, "cleanUp").mockImplementation(() => {
-      throw new Error("disk full");
-    });
-
-    await session.close();
-
-    expect(session.current()).toBeNull();
-    expect(vi.mocked(console.error)).toHaveBeenCalled();
-    // The file is closed: another connection can open it for writing.
-    ProjectStore.open(path).close();
-  });
-
-  it("leaves the file of a site opened and closed unchanged as it was: no sync, no backup", async () => {
-    const path = join(dir, "site.wforge");
-    await session.create(path);
-    await session.close();
-    const before = readFileSync(path);
-    // An hour ago, so a write in this test can't share its modified time.
-    const then = new Date(Date.now() - 3_600_000);
-    utimesSync(path, then, then);
-
-    await session.open(path);
-    await session.close();
-
-    expect(statSync(path).mtimeMs).toBe(then.getTime());
-    expect(readFileSync(path).equals(before)).toBe(true);
-  });
-
-  it("leaves a read-only site's file alone as it closes, without logging a failure", async () => {
-    const path = join(dir, "site.wforge");
-    await session.create(path);
-    // A store the editor shows read-only, as a newer format will be once it can show one.
-    const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
-    vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
-      this: ProjectStore,
-    ) {
-      return { ...info?.call(this), readOnly: true };
-    });
-    // The clean-up a site's close runs on the storage writer (#1992: the store has no collector).
-    const cleanUp = vi.spyOn(SiteFileWriter.prototype, "cleanUp");
-
-    await session.close();
-
-    expect(cleanUp).not.toHaveBeenCalled();
-    expect(vi.mocked(console.error)).not.toHaveBeenCalled();
-  });
-
   it("replaces the current site when it creates one over the same file", async () => {
     const path = join(dir, "site.wforge");
     await session.create(path);
@@ -245,19 +126,18 @@ describe("ProjectSession", () => {
 
     const photo = join(TEMPLATES_DIR, "cafe", "images", "hero.jpg");
     let hash = "";
-    let stored: Awaited<ReturnType<NewSiteTarget["storeAll"]>> | undefined;
 
     const result = await session.create(join(dir, "bakery.wforge"), {
       name: "Rosa's Bakery",
-      fill: async ({ store, prepare, storeAll }) => {
-        // Into the new file, through the storage writer, before it opens.
-        const prepared = await prepare("hero.jpg", photo);
+      build: async (writer, at) => {
+        // The whole file, built by the storage writer at the site's path, before it opens (#2614).
+        const prepared = await writer.prepare("hero.jpg", photo);
         if (prepared.status !== "prepared") throw new Error("The photo wasn't prepared");
         hash = prepared.hash;
-        stored = await storeAll([
+        const built = await writer.build(at, "Rosa's Bakery", site, [
           { prepared, mediaId: "photo00000000000", originalName: "hero.jpg" },
         ]);
-        store.saveSite(site);
+        if (built.status !== "built") throw new Error("The site wasn't built");
       },
     });
 
@@ -266,10 +146,46 @@ describe("ProjectSession", () => {
       project: { name: "Rosa's Bakery", fileName: "bakery.wforge" },
     });
     expect(await session.readSite()).toEqual({ status: "ok", site });
-    expect(stored).toEqual({ status: "stored", hashes: [hash] });
     const sessionId = session.current()?.sessionId ?? "";
     const media = await session.forSession(sessionId).readMedia(hash);
     expect(new Uint8Array(media?.data ?? [])).toEqual(new Uint8Array(readFileSync(photo)));
+    expect(readdirSync(dir)).toEqual(["bakery.wforge"]);
+  });
+
+  it("says a New Site the writer couldn't build failed as before, logging only its code (#2614)", async () => {
+    const full = Object.assign(new Error("ENOSPC: no space left on device, write"), {
+      code: "ENOSPC",
+    });
+    const writer = inlineStorageWriter(
+      createWriterJobs(undefined, (step, run) => {
+        if (step === "flush the new file") throw full;
+        return run();
+      }),
+    );
+    const hurried = sessionForTest({}, { writer });
+    const error = vi.spyOn(log, "error");
+    try {
+      const result = await hurried.create(join(dir, "bakery.wforge"), {
+        name: "Rosa's Bakery",
+        build: (built, at) =>
+          makeNewSite(
+            built,
+            at,
+            { name: "Rosa's Bakery", theme: "light" },
+            shippedTemplateReader(TEMPLATES_DIR),
+          ),
+      });
+
+      // The start screen's message for a create that failed, as when main built the file.
+      expect(result).toEqual({ status: "failed", reason: "unknown" });
+      expect(error).toHaveBeenCalledWith("Webforge could not create or open a site", {
+        code: "Error ENOSPC",
+      });
+      expect(readdirSync(dir)).toEqual([]);
+      expect(hurried.current()).toBeNull();
+    } finally {
+      await hurried.close();
+    }
   });
 
   /** A site as New Site would fill a new one with (#1870). */
@@ -455,6 +371,27 @@ describe("ProjectSession", () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it("refuses a site saved before the format's floor in words, writing nothing to it (5.53)", async () => {
+    const path = join(dir, "early.wforge");
+    const made = ProjectStore.create(path, { name: "Early" });
+    made.saveSite(site);
+    const stored = made.readDocument("site");
+    made.commit([
+      {
+        type: "put",
+        id: "site",
+        kind: "site",
+        content: { ...(stored?.content as object), formatVersion: OLDEST_SITE_FORMAT - 1 },
+      },
+    ]);
+    made.close();
+    const before = readFileSync(path);
+
+    expect(await session.open(path)).toEqual({ status: "failed", reason: "older-format" });
+    expect(session.current()).toBeNull();
+    expect(readFileSync(path).equals(before)).toBe(true);
+  });
+
   it("reports other errors as unknown without logging the path", async () => {
     const folder = join(dir, "a-folder.wforge");
     mkdirSync(folder);
@@ -495,28 +432,21 @@ describe("ProjectSession sessions (R6, #239)", () => {
   });
 
   it("refuses a late save from a renderer loaded for the site a hand-off replaced", async () => {
-    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>();
-    const ipc = {
-      handle: (
-        channel: string,
-        handler: (event: unknown, ...args: unknown[]) => Promise<unknown>,
-      ) => handlers.set(channel, handler),
-    } as unknown as Pick<IpcMain, "handle">;
-    registerProjectHandlers(
-      ipc,
-      () => true,
-      session,
-      {
-        chooseNewProjectPath: async () => undefined,
-        chooseProjectToOpen: async () => undefined,
-        chooseSiteZipToSave: async () => undefined,
-        chooseKeptCopyToSave: async () => undefined,
-        chooseSiteZipToOpen: async () => undefined,
-      },
-      { queue: createOpenQueue() },
-    );
-    const commit = (sessionId: string, changes: unknown) =>
-      handlers.get("project:commit")?.({ senderFrame: { url: "app" } }, sessionId, changes);
+    const fake = fakeIpc();
+    projectFeature(
+      projectDepsForTest({
+        session: session,
+        dialogs: {
+          chooseNewProjectPath: async () => undefined,
+          chooseProjectToOpen: async () => undefined,
+          chooseSiteZipToSave: async () => undefined,
+          chooseKeptCopyToSave: async () => undefined,
+          chooseSiteZipToOpen: async () => undefined,
+        },
+      }),
+    ).register?.(fake.ipc, trustedSender);
+    const commit = (sessionId: string, changes: SiteDocumentChange[]) =>
+      fake.invoke(projectChannels.commit, sessionId, changes);
     const a = join(dir, "a.wforge");
     const fromA = idOf(await session.create(a));
     expect(await commit(fromA, changedDocuments(undefined, site))).toEqual({ status: "saved" });
@@ -526,7 +456,9 @@ describe("ProjectSession sessions (R6, #239)", () => {
     await session.create(b);
     const page = site.pages[site.homePageId];
     if (page === undefined) throw new Error("no home page");
-    const late = [{ type: "put", id: pageDocumentId(page.id), kind: "page", content: page }];
+    const late: SiteDocumentChange[] = [
+      { type: "put", id: pageDocumentId(page.id), kind: "page", content: page },
+    ];
 
     expect(await commit(fromA, late)).toEqual({ status: "failed", reason: "stale-session" });
     expect(await session.readSite()).toEqual({ status: "empty" });
@@ -1104,36 +1036,13 @@ describe("ProjectSession storeCopiedMedia (1.25)", () => {
       createdAt: "2026-11-01T10:00:00.000Z",
       readOnly: true,
       newerFormat: true,
+      olderSiteFormat: false,
     });
     const fresh = { ...photo, id: "fresh" as MediaId };
     expect(await scoped(session).storeCopiedMedia(fresh, () => bytes)).toEqual({
       status: "failed",
       reason: "read-only",
     });
-  });
-});
-
-describe("withProjectExtension", () => {
-  it("adds .wforge only when it is missing", () => {
-    expect(withProjectExtension("site")).toBe("site.wforge");
-    expect(withProjectExtension("site.wforge")).toBe("site.wforge");
-    expect(withProjectExtension("SITE.WFORGE")).toBe("SITE.WFORGE");
-  });
-});
-
-describe("findProjectArgument", () => {
-  it("finds a .wforge path among the command-line arguments", () => {
-    expect(findProjectArgument(["Webforge.exe", "C:\\Sites\\Bakery.wforge"])).toBe(
-      "C:\\Sites\\Bakery.wforge",
-    );
-    expect(
-      findProjectArgument(["electron", "apps/desktop", "--flag=x.wforge", "/sites/A.WFORGE"]),
-    ).toBe("/sites/A.WFORGE");
-  });
-
-  it("ignores the executable and other arguments", () => {
-    expect(findProjectArgument(["/Applications/x.wforge"])).toBeUndefined();
-    expect(findProjectArgument(["Webforge.exe", "--remote-debugging-port=0"])).toBeUndefined();
   });
 });
 

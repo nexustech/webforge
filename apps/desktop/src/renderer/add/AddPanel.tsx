@@ -1,24 +1,24 @@
 import {
   Button,
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
   cn,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  fieldControlClass,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
+  Input,
   LiveEmptyState,
+  type MenuDialogHandlers,
+  PointMenu,
   RowActions,
+  type RowMenu,
   ScrollArea,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   useMenuDialog,
+  useRowMenus,
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { SharedSectionId } from "@webforge/model";
@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AddItem } from "../editor/add-item.js";
-import { type AddTab, groupItems } from "./add-items.js";
+import { type AddTab, addRefusal, groupItems } from "./add-items.js";
 
 /** What the "…" menu of a shared section offers (1.29): each opens a dialog. */
 export type SharedSectionActions = {
@@ -71,6 +71,11 @@ export type AddPanelProps = {
   /** What the Elements tab says when no element can be added, and why (#1012). */
   readonly noElementsHint?: string;
   /**
+   * The same in a reason's form, for each element's button while none can be added (#2187): off
+   * with a reason, as every button is. No sections yet when left out, as the hint's default says.
+   */
+  readonly noElementReason?: DisabledReasonText;
+  /**
    * Set while the canvas's + waits for a section to add at its place: after the named section, or
    * at the top of the page (`null`).
    */
@@ -96,27 +101,28 @@ export type AddPanelProps = {
 function AddButton({
   item,
   kind,
-  disabled,
   why,
   onAdd,
   dragSource,
   withMenu,
   favourites,
+  favouriteMenu,
   preview,
 }: {
   readonly item: AddItem;
   readonly kind: ItemKind;
-  readonly disabled: boolean;
   /**
-   * Why it can't be added, where the panel's hint doesn't say (#1677): it's then unavailable,
-   * keeping the focus, rather than disabled.
+   * Why it can't be added, while it can't (#1677, #2187): it's then unavailable, keeping the
+   * focus, and its tooltip says why.
    */
-  readonly why?: DisabledReasonText | undefined;
+  readonly why: DisabledReasonText | undefined;
   readonly onAdd: (type: string) => void;
   readonly dragSource: AddPanelProps["dragSource"];
   /** Leaves room for the item's "…" menu. */
   readonly withMenu: boolean;
   readonly favourites: AddPanelProps["favourites"];
+  /** Its right-click menu, from the list's `useRowMenus`: one open at a time across the panel. */
+  readonly favouriteMenu: RowMenu;
   readonly preview: AddPanelProps["preview"];
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -126,7 +132,6 @@ function AddButton({
     if (
       element === null ||
       dragSource === undefined ||
-      disabled ||
       why !== undefined ||
       item.sharedSectionId !== undefined ||
       item.preset === true
@@ -134,7 +139,7 @@ function AddButton({
       return;
     }
     return dragSource(element, item.type);
-  }, [dragSource, item.type, item.sharedSectionId, item.preset, disabled, why]);
+  }, [dragSource, item.type, item.sharedSectionId, item.preset, why]);
   const card = preview?.(item);
   const hasCard = card !== undefined && card !== null;
   // The preview card opens on hover from the pointer's own events: the canvas's drag handle
@@ -164,6 +169,9 @@ function AddButton({
   // The triggers nest around the button itself: a menu or card's root renders nothing to pass
   // a trigger's handlers to.
   const Icon = iconOf(item, kind);
+  // A suggested item is offered only under Suggested, so it can't be a favourite.
+  const canFavour = favourites !== undefined && item.suggested !== true;
+  // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
   let trigger: ReactNode = (
     // A plain row (LF-6): no outline, its kind's icon, the hover colour of a list.
     <Button
@@ -171,20 +179,18 @@ function AddButton({
       type="button"
       size="sm"
       variant="ghost"
-      // Relative: the canvas's drag handle covers the button.
+      // The row's width, through its tooltip's wrapper (#2187): its hover, its click and the
+      // canvas's drag handle reach across the row. Relative: the drag handle covers the button.
+      place="w-full"
       className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
-      {...(why === undefined ? { disabled } : { unavailable: why })}
+      unavailable={why ?? false}
       onClick={() => onAdd(item.type)}
+      onContextMenu={canFavour ? favouriteMenu.onContextMenu : undefined}
     >
       <Icon aria-hidden className="text-muted-foreground" />
       {item.label}
     </Button>
   );
-  // A suggested item is offered only under Suggested, so it can't be a favourite.
-  const canFavour = favourites !== undefined && item.suggested !== true;
-  if (canFavour) {
-    trigger = <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>;
-  }
   if (hasCard) {
     trigger = (
       <HoverCard
@@ -200,16 +206,19 @@ function AddButton({
   }
   if (favourites === undefined || !canFavour) return trigger;
   const favourite = favourites.has(item.type);
-  // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
   return (
-    <ContextMenu modal={false}>
+    <>
       {trigger}
-      <ContextMenuContent>
-        <ContextMenuItem onSelect={() => favourites.toggle(item.type)}>
-          {t(favourite ? "add.favourite.remove" : "add.favourite.add")}
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+      <PointMenu
+        menu={favouriteMenu}
+        label={item.label}
+        items={() => (
+          <DropdownMenuItem onSelect={() => favourites.toggle(item.type)}>
+            {t(favourite ? "add.favourite.remove" : "add.favourite.add")}
+          </DropdownMenuItem>
+        )}
+      />
+    </>
   );
 }
 
@@ -226,17 +235,17 @@ function SharedSectionMenu({
   item,
   onRename,
   onDelete,
-  onCloseAutoFocus,
+  menuDialog,
 }: {
   readonly item: AddItem;
   readonly onRename: () => void;
   readonly onDelete: () => void;
-  readonly onCloseAutoFocus: (event: Event) => void;
+  readonly menuDialog: MenuDialogHandlers;
 }) {
   return (
     <RowActions
       label={t("add.sharedActions", { name: item.label })}
-      onCloseAutoFocus={onCloseAutoFocus}
+      menuDialog={menuDialog}
       className="absolute top-0.5 right-0.5"
       items={() => (
         <>
@@ -267,6 +276,7 @@ export function AddPanel({
   onAdd,
   canAdd,
   noElementsHint = t("add.noSection"),
+  noElementReason = reason("add.reason.noSection"),
   point,
   onCancelPoint,
   dragSource,
@@ -279,6 +289,8 @@ export function AddPanel({
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const searching = query.trim() !== "";
   // A shared section's dialog opens once its menu has closed, so focus stays in the dialog.
+  // The items' right-click menus, one open at a time.
+  const itemMenus = useRowMenus();
   const menuDialog = useMenuDialog(
     (next: { readonly kind: keyof SharedSectionActions; readonly id: SharedSectionId }) =>
       sharedActions?.[next.kind](next.id),
@@ -286,8 +298,10 @@ export function AddPanel({
 
   const list = (items: readonly AddItem[], kind: ItemKind, hint: string) => {
     const groups = groupItems(items, query);
-    // With nothing here to add, the hint says why; with some, each that can't says so (#1677).
+    // With some to add, each that can't doesn't fit what's selected (#1677). With none, each
+    // says why none can, as the hint does (#2187).
     const someAddable = items.some((item) => canAdd(item.type));
+    const notHere = addRefusal(kind === "element", someAddable, () => noElementReason);
     return (
       <ScrollArea className="min-h-0 flex-1">
         <p className="m-0 px-2 pb-1 text-2xs text-muted-foreground">{hint}</p>
@@ -334,12 +348,13 @@ export function AddPanel({
                       <AddButton
                         item={item}
                         kind={kind}
-                        disabled={!canAdd(item.type)}
-                        why={someAddable && !canAdd(item.type) ? reason("add.notHere") : undefined}
+                        why={canAdd(item.type) ? undefined : notHere}
                         onAdd={onAdd}
                         dragSource={dragSource}
                         withMenu={shared !== undefined}
                         favourites={favourites}
+                        // By its group too: Favourites lists an item its category lists as well.
+                        favouriteMenu={itemMenus.of(`${key}:${item.type}`)}
                         preview={preview}
                       />
                       {shared !== undefined && (
@@ -347,7 +362,7 @@ export function AddPanel({
                           item={item}
                           onRename={() => menuDialog.choose({ kind: "rename", id: shared })}
                           onDelete={() => menuDialog.choose({ kind: "remove", id: shared })}
-                          onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+                          menuDialog={menuDialog}
                         />
                       )}
                     </li>
@@ -380,11 +395,11 @@ export function AddPanel({
           aria-hidden
           className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground"
         />
-        <input
+        <Input
           type="search"
           aria-label={t("add.search")}
           placeholder={t("add.searchPlaceholder")}
-          className={`${fieldControlClass} pl-7`}
+          className="pl-7"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />

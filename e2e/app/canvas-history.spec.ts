@@ -1,46 +1,52 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { DRAWER_ITEM, RICH_TEXT } from "@webforge/engine/puck-dom";
+import { COALESCE_WINDOW_MS } from "@webforge/history";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { below, boxOf, drag, lowerHalf } from "./drag.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expectNoRendererErrors, watchRendererErrors } from "./renderer-errors.js";
+import { CANVAS_AREA, CANVAS_FRAME, UNDO_STEP } from "./selectors.js";
+import { expect, test as fixture } from "./test.js";
 
 // Phase 0 spike (spec/02-mvp-spec.md §6, ADR 0004): Puck runs on the canvas, but every change goes
 // through Webforge's HistoryManager. Puck's own undo history must never act.
 
-let app: ElectronApplication;
 let page: Page;
 const pageErrors: string[] = [];
 
 const STARTER_HEADING = "Welcome to our business";
 const STARTER_TEXT = "Tell visitors what you do and why they will love it.";
 
-test.beforeEach(async () => {
-  pageErrors.length = 0;
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") pageErrors.push(message.text());
-  });
+/**
+ * The fixture (test.ts), the window's errors kept from before its canvas is waited for, as the
+ * site loads: the window shown, Undo History brought to the front, then the errors listened for.
+ */
+const test = fixture.extend({
+  app: async ({ app }, use) => {
+    pageErrors.length = 0;
+    const window = await app.firstWindow();
+    // Undo History is the left column's second tab, after Add.
+    await editor(window).left.getByRole("tab", { name: "Undo History" }).click();
+    watchRendererErrors(window, pageErrors);
+    await use(app);
+  },
+});
+
+// The fixture's window, its canvas waited for: the site CSS changes the layout when it arrives,
+// and drags and clicks need the final positions.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
   await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
-  // The site CSS changes the layout when it arrives; drags and clicks need the final positions.
-  await waitForCanvas(page);
 });
 
-test.afterEach(async () => {
-  expect(pageErrors).toEqual([]);
-  await app.close();
+test.afterEach(() => {
+  expectNoRendererErrors(pageErrors);
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const steps = () => page.locator(".undo-history__step");
-const currentStep = () => page.locator('.undo-history__step[aria-current="step"]');
+const canvas = () => page.frameLocator(CANVAS_FRAME);
+const steps = () => editor(page).undoSteps;
+const currentStep = () => page.locator(`${UNDO_STEP}[aria-current="step"]`);
 
 /** Labels in the Undo History panel, newest first. */
 async function expectSteps(labels: string[], current: string): Promise<void> {
@@ -53,10 +59,12 @@ async function expectSteps(labels: string[], current: string): Promise<void> {
 /** Waits until the history's coalescing window (1 s) has passed, as a pause in typing would. */
 async function pauseTyping(): Promise<void> {
   const start = await page.evaluate(() => Date.now());
-  await expect.poll(() => page.evaluate(() => Date.now())).toBeGreaterThan(start + 1_200);
+  await expect
+    .poll(() => page.evaluate(() => Date.now()))
+    .toBeGreaterThan(start + COALESCE_WINDOW_MS + 200);
 }
 
-const left = () => page.getByRole("region", { name: "Left panels" });
+const left = () => editor(page).left;
 
 /** The Add panel's element `name`, on its Elements tab (1.13), to drag onto the canvas. */
 async function addPanelElement(name: string): Promise<Locator> {
@@ -83,8 +91,8 @@ async function focusHost(): Promise<void> {
 test.describe("Puck canvas with Webforge history", () => {
   test("hides Puck's own Undo and Redo buttons", async () => {
     await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(1);
-    await expect(page.locator(".editor__canvas").getByTitle("Undo")).toHaveCount(0);
-    await expect(page.locator(".editor__canvas").getByTitle("Redo")).toHaveCount(0);
+    await expect(page.locator(CANVAS_AREA).getByTitle("Undo")).toHaveCount(0);
+    await expect(page.locator(CANVAS_AREA).getByTitle("Redo")).toHaveCount(0);
   });
 
   test("adding an element by drag is one step; Ctrl+Z and Ctrl+Shift+Z undo and redo it", async () => {
@@ -165,7 +173,7 @@ test.describe("Puck canvas with Webforge history", () => {
     // The Section's bottom padding: the selected heading's action bar may cover the text.
     const section = canvas().locator(".site-section");
     const sectionBox = await boxOf(section, "Section");
-    await section.click({ force: true, position: { x: 10, y: sectionBox.height - 4 } });
+    await clickOnCanvas(section, { position: { x: 10, y: sectionBox.height - 4 } });
     await expectSteps(["Edited Heading text"], "Edited Heading text");
 
     await focusHost();
@@ -173,7 +181,7 @@ test.describe("Puck canvas with Webforge history", () => {
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
     await expect(currentStep()).toHaveText("Opened page");
     // Undo shows what changed (U3): the heading is selected again.
-    await expect(page.locator(".editor__canvas")).toContainText("Heading");
+    await expect(page.locator(CANVAS_AREA)).toContainText("Heading");
 
     await page.keyboard.press("ControlOrMeta+y");
     await expect(canvas().locator("h1")).toHaveText(`${STARTER_HEADING} today!`);
@@ -190,7 +198,8 @@ test.describe("Puck canvas with Webforge history", () => {
     await expect(canvas().locator(".site-text")).toHaveText(`${STARTER_TEXT} Really.`);
 
     // Click away straight after typing: the first undo must still reach the editor (ADR 0004).
-    await canvas().locator("h1").click({ force: true });
+    // So no waiting for the heading to settle; the click must still land on it (#2238).
+    await clickOnCanvas(canvas().locator("h1"), { settle: false });
     await expectSteps(["Edited Text text"], "Edited Text text");
 
     await focusHost();
@@ -236,21 +245,72 @@ test.describe("Puck canvas with Webforge history", () => {
         MessagePort.prototype.postMessage = post;
       };
     });
+    // The text exactly, its spaces too: `toHaveText` would read "it. " as "it." (#2241).
+    const text = () =>
+      canvas()
+        .locator(".site-text")
+        .evaluate((element) => element.textContent);
+    // Each typed key's time, as the editor times the pauses in typing: by its keydown, in the
+    // canvas, not by when the busy page got round to it (typing-pauses.ts, #307).
+    await canvas()
+      .locator("body")
+      .evaluate((body) => {
+        const frame = body.ownerDocument.defaultView as (Window & { keyTimes?: number[] }) | null;
+        if (frame === null) return;
+        const times: number[] = [];
+        frame.keyTimes = times;
+        frame.addEventListener(
+          "keydown",
+          (event) => {
+            if ([...event.key].length === 1) times.push(event.timeStamp);
+          },
+          { capture: true },
+        );
+      });
     try {
       await page.keyboard.type(" Indeed.", { delay: 20 });
       // Puck has passed the last keystrokes on (after 50 ms), but React hasn't rendered them yet.
       await new Promise((resolve) => setTimeout(resolve, 300));
       await page.keyboard.press("ControlOrMeta+z");
-      await expect(canvas().locator(".site-text")).toHaveText(STARTER_TEXT);
+      // The first Undo has taken back the typing's last step, wherever a pause split it.
+      await expect.poll(text).not.toBe(`${STARTER_TEXT} Indeed.`);
     } finally {
       await page.evaluate(() =>
         (window as { restorePostMessage?: () => void }).restorePostMessage?.(),
       );
     }
 
-    await expectSteps(["Edited Text text"], "Opened page");
-    await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(canvas().locator(".site-text")).toHaveText(`${STARTER_TEXT} Indeed.`);
+    // How many steps the typing made. A gap between keystrokes longer than the history's coalescing
+    // window (the editor's TYPING_PAUSE_MS) starts a new one, timed by the keystrokes (#307). So the
+    // typing makes one step, and one more for each such gap at most, as a slow runner's (#2241).
+    // With no such gap, exactly one: keystrokes split by when they arrived (#307, PR #308) or at a
+    // word fail.
+    const keyTimes = await canvas()
+      .locator("body")
+      .evaluate(
+        (body) =>
+          (body.ownerDocument.defaultView as (Window & { keyTimes?: number[] }) | null)?.keyTimes ??
+          [],
+      );
+    const gaps = keyTimes
+      .slice(1)
+      .map((time, index) => Math.round(time - (keyTimes[index] ?? time)));
+    const pauses = gaps.filter((gap) => gap > COALESCE_WINDOW_MS).length;
+    const labels = await steps().allTextContents();
+    const typing = labels.length - 1;
+    const made = `the typing made ${typing} steps (${labels.join(", ")}), its gaps ${gaps.join(", ")} ms`;
+    expect(typing, made).toBeGreaterThanOrEqual(1);
+    expect(typing, made).toBeLessThanOrEqual(1 + pauses);
+    await expectSteps(
+      Array(typing).fill("Edited Text text"),
+      typing === 1 ? "Opened page" : "Edited Text text",
+    );
+    // The rest of the typing, undone; then all of it, redone.
+    for (let more = 1; more < typing; more += 1) await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(text).toBe(STARTER_TEXT);
+    await expect(currentStep()).toHaveText("Opened page");
+    for (let step = 0; step < typing; step += 1) await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(text).toBe(`${STARTER_TEXT} Indeed.`);
   });
 
   test("runs a second Ctrl/Cmd+Z after the first when both follow typing at once", async () => {
@@ -259,7 +319,7 @@ test.describe("Puck canvas with Webforge history", () => {
     const box = await heading.boundingBox();
     if (box === null) throw new Error("Heading not visible");
     await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: 2 } });
-    const panel = page.getByRole("region", { name: "Right panels" });
+    const panel = editor(page).right;
     await panel.getByRole("tab", { name: "Style" }).click();
     await panel.getByLabel("Size", { exact: true }).selectOption("small");
     await expect(canvas().locator("h3")).toHaveCount(1);
@@ -267,13 +327,13 @@ test.describe("Puck canvas with Webforge history", () => {
     const section = canvas().locator(".site-section");
     const sectionBox = await section.boundingBox();
     if (sectionBox === null) throw new Error("Section not visible");
-    await section.click({ force: true, position: { x: 10, y: sectionBox.height - 4 } });
+    await clickOnCanvas(section, { position: { x: 10, y: sectionBox.height - 4 } });
 
-    const editor = canvas().locator(`.site-text ${RICH_TEXT}`);
+    const richText = canvas().locator(`.site-text ${RICH_TEXT}`);
     await canvas().getByText(STARTER_TEXT).click();
-    await editor.click();
-    await expect(editor).toBeFocused();
-    await placeCaret(editor, "end");
+    await richText.click();
+    await expect(richText).toBeFocused();
+    await placeCaret(richText, "end");
     await page.keyboard.type(" Indeed.", { delay: 20 });
     await page.keyboard.press("ControlOrMeta+z");
     await page.keyboard.press("ControlOrMeta+z");

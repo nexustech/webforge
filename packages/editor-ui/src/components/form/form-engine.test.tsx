@@ -3,10 +3,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
-import { FormDialog, FormPane } from "./form-dialog.js";
+import { FormDialog, FormPane, type FormSaveReturn } from "./form-dialog.js";
 import { Form } from "./form-engine.js";
 import type { FormSpec } from "./form-spec.js";
 import { type FormSubmit, useForm } from "./use-form.js";
@@ -511,6 +512,7 @@ describe("Form (2.21)", () => {
               noneLabel: "None",
               options: [{ value: "shop", label: "shop", thumbnail: "test://shop" }],
               disabled: true,
+              disabledReason: reason("shell.disabled.layoutLocked"),
             },
           ],
           schema: z.unknown(),
@@ -581,7 +583,13 @@ describe("Form (2.21)", () => {
             { kind: "text", name: "note", label: "Note", optional: false },
             { kind: "number", name: "port", label: "Port", optional: true },
             // Fixed: not one to leave empty or fill in, though its schema allows empty.
-            { kind: "text", name: "slug", label: "File name", disabled: true },
+            {
+              kind: "text",
+              name: "slug",
+              label: "File name",
+              disabled: true,
+              disabledReason: reason("shell.disabled.layoutLocked"),
+            },
             // A choice always holds one.
             { kind: "select", name: "size", label: "Size", options: [{ label: "S", value: "s" }] },
           ],
@@ -821,6 +829,79 @@ describe("FormDialog (2.21, B4)", () => {
       await waitFor(() => expect(document.activeElement, how).toBe(name));
       cleanup();
     }
+  });
+
+  it("marks every problem a refused Save points to, one about a whole item too (#2612)", async () => {
+    type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
+    // A problem about the item itself, which has two fields: it doesn't say which.
+    const hoursSpec: FormSpec<Hours, Hours> = {
+      fields: [
+        {
+          kind: "list",
+          name: "hours",
+          label: "Opening hours",
+          itemLabel: "Hours",
+          addLabel: "Add Hours",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            { kind: "text", name: "opens", label: "Opens" },
+            { kind: "text", name: "closes", label: "Closes" },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: () => ({ issues: [{ path: ["hours", 0], message: "These hours overlap" }] }),
+        },
+      },
+      toModel: (values) => values,
+    };
+    const onSave = vi.fn();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    render(
+      <FormDialog
+        open
+        title="Contact"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours: [{ id: "a", opens: "09:00", closes: "17:00" }] }}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    const said = screen.getAllByRole("alert").map((alert) => alert.textContent);
+    expect(said).toContain(t("ui.form.fixErrors"));
+    // Once, above the fields: it doesn't say which of the item's fields, so none is marked.
+    expect(said.filter((text) => text === "These hours overlap")).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    // With nothing to focus, Save brings the problems above the fields into view.
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("textContent", "These hours overlap");
+  });
+
+  it("says a text too long itself, from the schema's limit, before the form's own reason (#2231)", async () => {
+    const holdSave = vi.fn((_values: Values, problems: readonly unknown[]) =>
+      problems.length > 0 ? reason("form.held.noName") : false,
+    );
+    const user = dialog({ ...spec, holdSave });
+    const save = screen.getByRole("button", { name: "Save" });
+    await user.click(screen.getByRole("tab", { name: "Contact" }));
+    await user.type(screen.getByRole("textbox", { name: /^Phone/ }), "0123456789");
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "“Phone” is too long: shorten it to 5 characters or fewer.",
+    );
+    // Its own reason is the form's for the rest.
+    await user.clear(screen.getByRole("textbox", { name: /^Phone/ }));
+    await user.click(screen.getByRole("tab", { name: "General" }));
+    await user.clear(screen.getByRole("textbox", { name: "Site name" }));
+    expect(document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "No name yet: type one first.",
+    );
   });
 
   it("keeps a held Save off, saying why, until the values can be saved (#1756)", async () => {
@@ -1066,6 +1147,264 @@ describe("FormDialog (2.21, B4)", () => {
   });
 });
 
+describe("a list item's problem as its field is left (UR-3, #2617)", () => {
+  type Links = { readonly links: readonly { id: string; name: string; url: string }[] };
+  // Each link needs a name and a web address; `own` is a problem about the list itself.
+  const linksSpec = (own?: string): FormSpec<Links, Links> => ({
+    fields: [
+      {
+        kind: "list",
+        name: "links",
+        label: "Links",
+        itemLabel: "Link",
+        addLabel: "Add Link",
+        removeLabel: (name) => `Remove ${name}`,
+        newItem: () => ({ name: "", url: "" }),
+        itemFields: [
+          { kind: "text", name: "name", label: "Name" },
+          { kind: "text", name: "url", label: "Address" },
+        ],
+      },
+    ],
+    schema: {
+      "~standard": {
+        validate: (value) => {
+          const links = (value as Links).links;
+          const issues = [
+            ...(own === undefined ? [] : [{ path: ["links"], message: own }]),
+            ...links.flatMap((link, index) => [
+              ...(link.name === "" ? [{ path: ["links", index, "name"], message: "Name it" }] : []),
+              ...(link.url.startsWith("https://")
+                ? []
+                : [{ path: ["links", index, "url"], message: "Use a web address" }]),
+            ]),
+          ];
+          return issues.length === 0 ? { value: value as Links } : { issues };
+        },
+      },
+    },
+    toModel: (values) => values,
+  });
+  const shop = { id: "a", name: "Shop", url: "https://shop.example" };
+  const blog = { id: "b", name: "Blog", url: "blog" };
+
+  const setUpLinks = (links: Links["links"], own?: string) => {
+    render(
+      <FormDialog
+        open
+        title="Links"
+        confirm="Save"
+        spec={linksSpec(own)}
+        initial={{ links }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+  const openRow = async (user: ReturnType<typeof userEvent.setup>, id: string) => {
+    const row = document.querySelector<HTMLElement>(`[data-list-row="${id}"]`);
+    if (row === null) throw new Error(`No row ${id}`);
+    await user.click(row);
+  };
+
+  it("shows a changed field's problem as the focus leaves it for the next in its item", async () => {
+    const user = setUpLinks([shop]);
+    await openRow(user, "a");
+    const address = screen.getByLabelText("Address");
+    await user.clear(address);
+    await user.type(address, "shop");
+    expect(screen.queryByText("Use a web address")).toBeNull();
+
+    // Back to its name, in the same item: the focus is still in the list. Left by a press, it
+    // shows once the press is over.
+    await user.click(screen.getByLabelText("Name"));
+
+    expect(await screen.findByText("Use a web address")).toBeTruthy();
+    expect(address.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows nothing for an item's field that started wrong and is left unchanged", async () => {
+    const user = setUpLinks([shop, blog]);
+    await openRow(user, "b");
+    await user.click(screen.getByLabelText("Address"));
+    await user.tab();
+
+    expect(screen.queryByText("Use a web address")).toBeNull();
+  });
+
+  it("shows a new item's empty field once it's left, and none of its fields not reached", async () => {
+    const user = setUpLinks([shop]);
+    await user.click(screen.getByRole("button", { name: "Add Link" }));
+    expect(screen.queryByText("Name it")).toBeNull();
+
+    await user.click(screen.getByLabelText("Name"));
+    await user.click(screen.getByRole("dialog"));
+
+    expect(await screen.findByText("Name it")).toBeTruthy();
+    expect(screen.queryByText("Use a web address")).toBeNull();
+  });
+
+  it("doesn't count an item moved as changed: its fields that started wrong stay quiet", async () => {
+    const user = setUpLinks([shop, blog]);
+    await user.click(screen.getByRole("button", { name: /Move .*Blog.* up/ }));
+    await openRow(user, "b");
+    await user.click(screen.getByLabelText("Address"));
+    await user.tab();
+
+    expect(screen.queryByText("Use a web address")).toBeNull();
+  });
+
+  it("shows a problem about a whole item once one of its fields is changed and left", async () => {
+    type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
+    const hoursSpec: FormSpec<Hours, Hours> = {
+      fields: [
+        {
+          kind: "list",
+          name: "hours",
+          label: "Opening hours",
+          itemLabel: "Hours",
+          addLabel: "Add Hours",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            { kind: "text", name: "opens", label: "Opens" },
+            { kind: "text", name: "closes", label: "Closes" },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: (value) => {
+            const [first] = (value as Hours).hours;
+            return first !== undefined && first.opens >= first.closes
+              ? { issues: [{ path: ["hours", 0], message: "These hours overlap" }] }
+              : { value: value as Hours };
+          },
+        },
+      },
+      toModel: (values) => values,
+    };
+    render(
+      <FormDialog
+        open
+        title="Hours"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours: [{ id: "a", opens: "09:00", closes: "17:00" }] }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    await openRow(user, "a");
+    const opens = screen.getByLabelText("Opens");
+    await user.clear(opens);
+    await user.type(opens, "18:00");
+    expect(screen.queryByText("These hours overlap")).toBeNull();
+
+    await user.click(screen.getByLabelText("Closes"));
+
+    expect(await screen.findByText("These hours overlap")).toBeTruthy();
+  });
+
+  it("keeps open what the click that left an item opened, then opens the first at fault on Save", async () => {
+    const user = setUpLinks([shop, { id: "c", name: "Cafe", url: "https://cafe.example" }]);
+    const expanded = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-list-row]")].map((row) => [
+        row.dataset.listRow,
+        row.getAttribute("aria-expanded"),
+      ]);
+    await openRow(user, "a");
+    const address = screen.getByLabelText("Address");
+    await user.clear(address);
+    await user.type(address, "shop");
+
+    // Left by a press on another item's row: that item opens, and the one left stays closed,
+    // its problem under its row.
+    await openRow(user, "c");
+    expect(await screen.findByText("Use a web address")).toBeTruthy();
+    expect(expanded()).toEqual([
+      ["a", "false"],
+      ["c", "true"],
+    ]);
+
+    // A Save shows every problem: the first item at fault opens, its problem by its field.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(expanded()).toEqual([
+      ["a", "true"],
+      ["c", "false"],
+    ]);
+    expect(screen.getByLabelText("Address").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows a choice's problem in an item as it's made, with no leaving", async () => {
+    type Plans = { readonly plans: readonly { id: string; size: string }[] };
+    const plansSpec: FormSpec<Plans, Plans> = {
+      fields: [
+        {
+          kind: "list",
+          name: "plans",
+          label: "Plans",
+          itemLabel: "Plan",
+          addLabel: "Add Plan",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [
+            {
+              kind: "select",
+              name: "size",
+              label: "Size",
+              options: [
+                { label: "Small", value: "s" },
+                { label: "Large", value: "l" },
+              ],
+            },
+          ],
+        },
+      ],
+      schema: {
+        "~standard": {
+          validate: (value) =>
+            (value as Plans).plans.some((plan) => plan.size === "l")
+              ? { issues: [{ path: ["plans", 0, "size"], message: "Large isn't offered yet" }] }
+              : { value: value as Plans },
+        },
+      },
+      toModel: (values) => values,
+    };
+    render(
+      <FormDialog
+        open
+        title="Plans"
+        confirm="Save"
+        spec={plansSpec}
+        initial={{ plans: [{ id: "a", size: "s" }] }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    await openRow(user, "a");
+    const size = screen.getByRole("combobox", { name: "Size" });
+    await user.selectOptions(size, "l");
+
+    expect(await screen.findByText("Large isn't offered yet")).toBeTruthy();
+    expect(size).toBe(document.activeElement);
+  });
+
+  it("brings a problem about the list itself into view after a Save, as it can't be focused", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    const user = setUpLinks([shop], "Too many links");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByText("Too many links")).toBeTruthy();
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    const brought = scrolled.mock.contexts.at(-1) as Element;
+    expect(brought.getAttribute("data-field")).toBe("links");
+  });
+});
+
 describe("FormPane (#1456)", () => {
   /** The pane as a step of another dialog, whose Esc closes it. */
   const setUpPane = () => {
@@ -1133,6 +1472,109 @@ describe("FormPane (#1456)", () => {
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onBack).not.toHaveBeenCalled();
+  });
+});
+
+describe("a save under way (#2522)", () => {
+  /** A form dialog whose saves wait on `onSave`'s answer. */
+  const saving = (onSave: () => FormSaveReturn) => {
+    render(
+      <FormDialog
+        open
+        title="Site Settings"
+        confirm="Save"
+        spec={spec}
+        initial={initial}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+  const save = () => screen.getByRole("button", { name: "Save" });
+
+  it("sends one save for a double-click, or Enter pressed twice, until it's answered", async () => {
+    let answer = () => {};
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const user = saving(onSave);
+
+    await user.dblClick(save());
+    await user.type(screen.getByRole("textbox", { name: "Site name" }), "{Enter}{Enter}");
+    expect(onSave).toHaveBeenCalledOnce();
+
+    await act(async () => answer());
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets Save be pressed again once a save fails", async () => {
+    let fail = () => {};
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = () => reject(new Error("refused"));
+        }),
+    );
+    const user = saving(onSave);
+
+    await user.click(save());
+    await act(async () => fail());
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows Save busy after a second, never off, its name kept", async () => {
+    vi.useFakeTimers();
+    try {
+      saving(() => new Promise<void>(() => {}));
+      fireEvent.click(save());
+      expect(save().getAttribute("aria-busy")).toBe("false");
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(save().getAttribute("aria-busy")).toBe("true");
+      expect(save().getAttribute("aria-disabled")).toBeNull();
+      expect(save().querySelector("svg")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes at once for a save that waits on nothing, and saves each time", async () => {
+    const onSave = vi.fn();
+    function Host() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <FormDialog
+            open={open}
+            title="Site Settings"
+            confirm="Save"
+            spec={spec}
+            initial={initial}
+            onSave={() => {
+              onSave();
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    render(<Host />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(save());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(save());
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 });
 

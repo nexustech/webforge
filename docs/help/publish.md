@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-12-06
+updated: 2026-12-23
 ---
 
 # Publish
@@ -31,7 +31,7 @@ The first time you publish, {appName} asks **Where is your website hosted?**, wi
 
 **Test Connection**, just below them, checks the details first: anything missing is marked, and nothing connects until it's filled in. The first time you test or save an SFTP destination, {appName} shows the host's key and asks you to confirm it's your host.
 
-If a destination can't be saved, the form says why beside **Save**, and what to do, until you change something.
+If a destination can't be saved, the form says why beside **Save**, and what to do, until you change something. While a save takes more than a moment, **Save** shows a spinner, and pressing it again doesn't save twice. A destination already in the list, with the same name and details, isn't added again.
 
 **More Options** has the rest. Most people can leave it as it is: it starts with cPanel's usual settings, over an encrypted connection. Beside it, a short line says what's set there, such as _SFTP · port 2222 · /site_. If **Save** finds something there to fix, or **Test Connection** says to check the connection, the port or the folder, it opens and takes you to that setting. In a small window the details scroll, and **Back** and **Save** stay at the bottom.
 
@@ -91,7 +91,7 @@ Where your text uses `{year}`, your published site shows the year you published 
 Each destination has:
 
 - **Publish**.
-- **Test Connection:** says whether {appName} can sign in and reach the folder, or what's wrong.
+- **Test Connection:** says whether {appName} can sign in and reach the folder, or what's wrong. What it says shows until you close **Publish**: each time it opens, you test again.
 - **Edit…**.
 - **Remove…:** {appName} forgets the destination and its password. Nothing on your host changes.
 

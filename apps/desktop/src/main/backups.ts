@@ -11,7 +11,8 @@ import {
 import { basename, dirname, extname, join } from "node:path";
 import type { ProjectStore, StoredFormats } from "@webforge/storage";
 import { appEvents } from "../shared/ipc/app.js";
-import { siteFileId } from "./site-paths.js";
+import { sendEvent } from "./send-event.js";
+import { siteFileId } from "./site/site-paths.js";
 
 /**
  * A site's file kept as an older Webforge wrote it, before this one first wrote it in a newer
@@ -271,7 +272,7 @@ export function createKeptCopies(
     ): void => {
       backups.keepBeforeUpdate(path, kept.projectId, kept);
       // The window offers to save it, once the change that waited for it is saved.
-      window()?.webContents.send(appEvents.copyKept.channel);
+      sendEvent(window(), appEvents.copyKept);
     },
   };
 }

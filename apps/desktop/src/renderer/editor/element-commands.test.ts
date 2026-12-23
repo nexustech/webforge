@@ -9,7 +9,7 @@ import {
 import { siteLibrary } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
-import type { NativeMenus } from "../../shared/ipc/app.js";
+import type { AppApi } from "../../shared/ipc/app.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
@@ -56,15 +56,13 @@ function setUp() {
   const pickImage = vi.fn();
   const rename = vi.fn();
   const notify = vi.fn();
-  const commands = registerElementCommands(
-    registry,
-    session,
+  const commands = registerElementCommands(registry, session, {
     engine,
     beforeAction,
     pickImage,
     rename,
     notify,
-  );
+  });
   const hidden = () =>
     (currentPage(session)?.doc.content[0]?.props.content as NodeDoc[] | undefined)?.[0]?.props
       .hidden;
@@ -113,7 +111,7 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     try {
       const { session, engine, registry } = setUp();
       const app = {
-        setNativeMenus: vi.fn(async (_menus: NativeMenus) => null),
+        setNativeMenus: vi.fn<AppApi["setNativeMenus"]>(async () => null),
         onRunCommand: vi.fn(() => () => undefined),
       };
       const doc = { querySelector: () => null, execCommand: () => true };
@@ -220,12 +218,11 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     expect(labels()).toEqual(["Kept 2 elements off your website"]);
   });
 
-  it("says why Leave Off the Website is off, but not with nothing selected (#1714)", () => {
+  it("says why Leave Off the Website is off, nothing selected included (#1714, #2187)", () => {
     const { session, registry, commands } = setUp();
     const reason = () => registry.get("edit.toggleHidden")?.disabledReason;
-    // Nothing selected: no reason, as the Edit menu is at its height limit then.
     session.select(null);
-    expect(reason()).toBeUndefined();
+    expect(reason()).toBe("Nothing selected: select an element first.");
     // Inside a linked copy: it goes with its copy.
     session.select(copiedNodeId("c1", "t"));
     expect(reason()).toBe("Inside a linked copy: leave the whole copy off instead.");
@@ -253,8 +250,9 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     const reason = () => registry.get("edit.rename")?.disabledReason;
     for (const [id, why] of [
       [copiedNodeId("c1", "t"), "Inside a linked copy: detach the copy to rename this element."],
-      ["header-logo", undefined],
-      [null, undefined],
+      // Found nowhere on the page.
+      ["header-logo", "Not on this page: select an element on the page first."],
+      [null, "Nothing selected: select an element first."],
     ] as const) {
       session.select(id);
       expect(renameEnabled()).toBe(false);
@@ -290,16 +288,17 @@ describe("registerElementCommands (1.30, F-ED-25, F-ED-27)", () => {
     // No undo step: the selection is the editor's (U6).
     expect(session.history.entries().map((entry) => entry.label)).toEqual(["Added Heading"]);
 
-    // Off, and why (#1801): inside a linked copy, whose copy finds the others. None for an element
-    // it can't find, nor with nothing selected. The Header's reason is `layers.test.ts`'s.
+    // Off, and why (#1801, #2187): inside a linked copy, whose copy finds the others; an element
+    // it can't find on the page; nothing selected. The Header's reason is `layers.test.ts`'s.
     const reason = () => registry.get("edit.selectSimilar")?.disabledReason;
     for (const [id, why] of [
       [
         copiedNodeId("c1", "t"),
         "Inside a linked copy: select the copy itself to find its other copies.",
       ],
-      ["header-logo", undefined],
-      [null, undefined],
+      // Found nowhere on the page.
+      ["header-logo", "Not on this page: select an element on the page first."],
+      [null, "Nothing selected: select an element first."],
     ] as const) {
       session.select(id);
       expect(enabled()).toBe(false);

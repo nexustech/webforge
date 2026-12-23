@@ -45,7 +45,7 @@ export type SftpDestination = {
  * text, as the key file holds it) and its passphrase, if it has one. Neither is ever stored with
  * the destination.
  */
-export type SftpSignIn =
+type SftpSignIn =
   | { readonly password: string }
   | { readonly privateKey: string; readonly passphrase?: string };
 

@@ -2,8 +2,9 @@ import { plural, t } from "@webforge/i18n";
 import { type CollectionId, collectionById, type SiteDoc } from "@webforge/model";
 import { FilesIcon } from "lucide-react";
 import { useStore } from "zustand";
-import { createStore, type StoreApi } from "zustand/vanilla";
+import type { StoreApi } from "zustand/vanilla";
 import type { ChosenPostFiles } from "../../shared/ipc/posts.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument, useUi } from "../editor/use-document.js";
 import { linkTargets } from "../links/index.js";
@@ -20,7 +21,7 @@ import {
 } from "../menu/index.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PanelRegistry } from "../shell/panels.js";
-import { SavingFirstNote, savingFirstOf } from "../shell/SavingFirstNote.js";
+import { SavingFirstNote } from "../shell/SavingFirstNote.js";
 import { addBlog, addPost, deleteBlog, renameBlog } from "./blog-actions.js";
 import { importPosts, postsFromFiles } from "./import-posts.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
@@ -40,6 +41,16 @@ import {
   setHomePage,
 } from "./page-actions.js";
 
+/** What the Pages panel's actions take besides the session. */
+export type PagesPanelDeps = {
+  /** Asks before a change to every page (D7). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
+  /** Whether the site has been published, so a page's old address is kept (#862). */
+  readonly published: () => boolean;
+  /** *Import Posts…*'s files and messages (6.10b). */
+  readonly imports: PostImports;
+};
+
 /**
  * The Pages panel's actions on `session`: each change is one undo step (F-ED-13). Deleting a page
  * asks first through `siteWide`, saying how many pages it changes (D7). Once the site has been
@@ -48,13 +59,11 @@ import {
  */
 export function pagesPanelActions(
   session: EditorSession,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
-  published: () => boolean = () => false,
-  imports?: PostImports,
+  { siteWide, published, imports }: PagesPanelDeps,
 ): PagesPanelActions {
   return {
     importPosts: (collectionId) => {
-      if (imports !== undefined) void importChosenPosts(session, collectionId, imports);
+      void importChosenPosts(session, collectionId, imports);
     },
     show: (pageId) => session.showPage(pageId),
     add: (name) => {
@@ -87,16 +96,14 @@ export function pagesPanelActions(
     remove: (pageId) => {
       const site = session.history.document.getState();
       const page = site.pages[pageId];
-      if (page === undefined || siteWide === undefined) {
-        deletePage(session, pageId);
-        return;
-      }
+      if (page === undefined) return;
       void siteWide
         .confirmSiteWide({
           action: t("pages.deleteDialog.title", { name: page.title }),
           description: t("pages.deleteDialog.description"),
           confirm: t("pages.deleteDialog.confirm"),
           destructive: false,
+          skippable: true,
           affectedPages: pagesChangedByDeleting(site, pageId),
         })
         .then((confirmed) => {
@@ -185,6 +192,18 @@ export async function importChosenPosts(
   }
 }
 
+/** What registering the Site panel takes besides the panels and the session. */
+export type SitePanelDeps = {
+  /** Asks before a change to every page (D7), and says while a version is saved first (#1949). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide" | "savingFirst" | "subscribe">;
+  /** The year the site was last published in, none when it hasn't been (F-CM-8, #862). */
+  readonly publishedYear: StoreApi<number | undefined>;
+  /** *Import Posts…*'s files and messages (6.10b). */
+  readonly imports: PostImports;
+  /** The person's *Ask before changes…* (#2543), which Delete Blog reads. */
+  readonly askFirst: AskFirst;
+};
+
 /**
  * Adds the Site panel to the right column, as the tab after Edit (UI1, ADR 0008), in Simple and
  * Advanced mode: Pages, and the navigation Menu under them. Returns a function that removes it.
@@ -192,15 +211,10 @@ export async function importChosenPosts(
 export function registerSitePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide"> &
-    Partial<Pick<SiteWideConfirm, "savingFirst" | "subscribe">>,
-  /** The year the site was last published in, none when it hasn't been (F-CM-8, #862). */
-  publishedYear: StoreApi<number | undefined> = createStore<number | undefined>(() => undefined),
-  /** *Import Posts…*'s files and messages (6.10b); none in stories, where it does nothing. */
-  imports?: PostImports,
+  { siteWide, publishedYear, imports, askFirst }: SitePanelDeps,
 ): () => void {
   const published = () => publishedYear.getState() !== undefined;
-  const actions = pagesPanelActions(session, siteWide, published, imports);
+  const actions = pagesPanelActions(session, { siteWide, published, imports });
   const menuActions = menuPanelActions(session);
   const linkContext = () => {
     const site = session.history.document.getState();
@@ -220,13 +234,11 @@ export function registerSitePanel(
             shownPageId={shownPageId}
             published={isPublished}
             actions={actions}
+            askFirst={askFirst}
             // A confirmed change waiting for its version to be saved first, after a second
             // (#1949): in the heading's row, so the list doesn't move under the pointer.
             headingAside={
-              <SavingFirstNote
-                siteWide={savingFirstOf(siteWide)}
-                className="mr-1 ml-auto flex-row text-xs"
-              />
+              <SavingFirstNote siteWide={siteWide} className="mr-1 ml-auto flex-row text-xs" />
             }
           />
         </div>

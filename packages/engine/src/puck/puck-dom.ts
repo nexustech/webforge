@@ -12,7 +12,7 @@
 import { HIDDEN_ATTRIBUTE } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
-export { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
+export { drawnHintBox } from "./canvas-hint.js";
 
 /** The attribute on each component's wrapper on the canvas, which holds the element's id. */
 export const COMPONENT_ATTRIBUTE = "data-puck-component";
@@ -176,12 +176,20 @@ export const ACTION_BAR_ACTION = '[class*="_ActionBarAction_"]';
 export const RICH_TEXT_MENU = "[data-puck-rte-menu]";
 
 /**
+ * Puck's entry for an element on the canvas, round its wrapper and its controls, and the portal it
+ * draws an element's controls through (#1975). The chrome's styles name them; `puck-dom.test.tsx`
+ * checks Puck's stylesheet still does.
+ */
+export const ENTRY = "[data-puck-entry]";
+export const OVERLAY_PORTAL = "[data-puck-overlay-portal]";
+
+/**
  * While a drag goes on (A20): the entry Puck draws for the element being dragged, and where it
  * would drop, dnd-kit's placeholder or Puck's line. They show only during a pointer drag, which
  * happy-dom can't make, so `puck-dom.test.tsx` checks that Puck still names them, and the E2E
  * drags use them.
  */
-export const DRAGGING = "[data-puck-entry][data-puck-dragging]";
+export const DRAGGING = `${ENTRY}[data-puck-dragging]`;
 export const DROP_PREVIEW = "[data-dnd-placeholder], [data-puck-line-placeholder]";
 
 /**

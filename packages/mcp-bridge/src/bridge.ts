@@ -30,8 +30,9 @@ type Connected = { done(error: Error, socket?: Duplex): void };
 
 /**
  * An agent that opens one connection, and never another: a request that would need a new one fails
- * before anything is sent. The bridge checks the server on that connection, then sends the key on
- * the same one, so the key never goes to a server it didn't check (ADR 0021).
+ * before anything is sent. The bridge checks the server on that connection, then sends its message
+ * on the same one, so nothing goes to a server it didn't check (ADR 0021), and Webforge names the
+ * message by the app it answered the challenge for (AIA-19).
  */
 class OneConnectionAgent extends Agent {
   #opened = false;
@@ -126,14 +127,15 @@ export type BridgeOptions = {
 
 /**
  * The bridge Claude Desktop runs (ADR 0021, `webforge-bridge`): it takes MCP over stdio and sends
- * each message on to Webforge's server, with the key in `Authorization`. It holds no state but the
- * MCP session, and logs nothing.
+ * each message on to Webforge's server. It holds no state but the MCP session, and logs nothing. It
+ * has no key (AIA-19): Webforge names its messages by the challenge answered on their connection.
  *
- * Before the key goes on any connection, the bridge checks it is Webforge answering there: it
- * sends a fresh nonce with the app's id and no key, and compares the answer with the HMAC under the
- * pairing's proof, in constant time. If it isn't Webforge, nothing more is sent, and the AI app is
- * told so. Each message has a connection of its own, checked so: a program that took the port while
- * Webforge was closed never gets the key.
+ * Before a message goes on any connection, the bridge checks it is Webforge answering there: it
+ * sends a fresh nonce with the app's id, and compares the answer with the HMAC under the pairing's
+ * proof, in constant time. If it isn't Webforge, nothing more is sent, and the AI app is told so;
+ * if Webforge says it doesn't have the app (404), the app is told to add it again. Each message
+ * has a connection of its own, checked so: a program that took the port while Webforge was closed
+ * never gets one.
  *
  * When Webforge has ended the session (it was idle, or Webforge restarted), the bridge starts
  * another with the AI app's own `initialize`, unseen by the app, and sends the message again.
@@ -152,9 +154,8 @@ export async function runBridge({ input, output, config }: BridgeOptions): Promi
     output.write(`${JSON.stringify(message)}\n`);
   };
 
-  /** Sends `body` with the key, on a connection checked to be Webforge's; or why it couldn't. */
+  /** Sends `body` on a connection checked to be Webforge's; or why it couldn't. */
   const exchange = async (
-    key: string,
     headers: Record<string, string>,
     body: string,
   ): Promise<Answer | Failure> => {
@@ -173,6 +174,9 @@ export async function runBridge({ input, output, config }: BridgeOptions): Promi
       } catch {
         return "unreachable";
       }
+      // Webforge doesn't have this app (#2651). A squatter could say so too, but only to make the
+      // bridge send nothing.
+      if (challenge.status === 404) return "notPaired";
       const answered = parse(challenge.body.toString("utf8"));
       const proof =
         challenge.status === 200 && typeof answered === "object" && answered !== null
@@ -183,16 +187,10 @@ export async function runBridge({ input, output, config }: BridgeOptions): Promi
       if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
         return "notWebforge";
       }
-      // Let the checked connection go back to the agent before the key goes on it.
+      // Let the checked connection go back to the agent before the message goes on it.
       await new Promise((resolve) => setImmediate(resolve));
       try {
-        return await send(
-          agent,
-          url,
-          url.pathname,
-          { ...headers, authorization: `Bearer ${key}` },
-          body,
-        );
+        return await send(agent, url, url.pathname, headers, body);
       } catch {
         return "unreachable";
       }
@@ -207,7 +205,6 @@ export async function runBridge({ input, output, config }: BridgeOptions): Promi
    * and starts one if Webforge has ended the session.
    */
   const post = async (message: unknown, again = true): Promise<unknown[] | Failure> => {
-    if (config.key === null) return "keyRefused";
     if (again && reconnecting !== undefined) await reconnecting;
     const headers: Record<string, string> = {
       "content-type": "application/json",
@@ -218,9 +215,8 @@ export async function runBridge({ input, output, config }: BridgeOptions): Promi
       if (protocolVersion !== undefined) headers["mcp-protocol-version"] = protocolVersion;
     }
     const used = session;
-    const answer = await exchange(config.key, headers, JSON.stringify(message));
+    const answer = await exchange(headers, JSON.stringify(message));
     if (typeof answer === "string") return answer;
-    if (answer.status === 401) return "keyRefused";
     if (answer.status === 404 && used !== undefined && again && initialize !== undefined) {
       // A session another message is replacing, or has, needs no reconnection of its own: the
       // message waits for that one.

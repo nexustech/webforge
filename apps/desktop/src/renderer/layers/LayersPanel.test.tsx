@@ -7,6 +7,8 @@ import { describedText } from "@webforge/test-utils";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Layer } from "../editor/layers.js";
+import { canvasPointerForTest } from "../testing/fixtures.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
 import { dragRow, pickUp } from "../testing/row-drag.js";
 import { LayersPanel, type LayersPanelActions, type LayersPanelProps } from "./LayersPanel.js";
 import { dropIndex } from "./layer-rows.js";
@@ -89,6 +91,7 @@ function setUp(
   const menu = vi.fn((_: ComponentProps<NonNullable<LayersPanelProps["menu"]>>) => null);
   render(
     <LayersPanel
+      canvas={canvasPointerForTest()}
       layers={LAYERS}
       selectedId={selectedId}
       alsoSelected={alsoSelected}
@@ -121,6 +124,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("marks a layer with a note, its text on pointing at it and for screen readers (UX-17)", () => {
     render(
       <LayersPanel
+        canvas={canvasPointerForTest()}
         layers={[layer("a", { note: "Swap this photo" }), layer("b")]}
         selectedId={null}
         alsoSelected={[]}
@@ -140,6 +144,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("shows a note's text on pointing at its mark (#1011)", async () => {
     render(
       <LayersPanel
+        canvas={canvasPointerForTest()}
         layers={[layer("a", { note: "Swap this photo" })]}
         selectedId={null}
         alsoSelected={[]}
@@ -154,6 +159,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("marks the outermost unpublished layer with its eye, and dims the layers inside it (#1512)", () => {
     render(
       <LayersPanel
+        canvas={canvasPointerForTest()}
         layers={[
           layer("s1", {
             kind: "Section",
@@ -378,6 +384,7 @@ describe("LayersPanel (F-ED-12)", () => {
   it("offers Hide While Editing on any layer but the shared Header or Footer itself (UX-23)", async () => {
     render(
       <LayersPanel
+        canvas={canvasPointerForTest()}
         layers={[layer("header", { kind: "Header", region: "header" }), layer("a")]}
         selectedId={null}
         alsoSelected={[]}
@@ -436,7 +443,7 @@ describe("LayersPanel (F-ED-12)", () => {
   });
 
   it("points at a row's element on the canvas, and marks a dragged layer's drop there (SP-8, SP-10)", () => {
-    const canvas = { outline: vi.fn(), markDrop: vi.fn() };
+    const canvas = canvasPointerForTest();
     const view = render(
       <LayersPanel layers={LAYERS} selectedId={null} actions={setUpActions()} canvas={canvas} />,
     );
@@ -444,31 +451,35 @@ describe("LayersPanel (F-ED-12)", () => {
 
     fireEvent.pointerEnter(rows[2] as HTMLElement);
     fireEvent.pointerLeave(rows[2] as HTMLElement);
-    expect(canvas.outline.mock.calls).toEqual([["b"], [null]]);
+    expect(canvas.calls).toEqual([
+      ["outline", "b"],
+      ["outline", null],
+    ]);
 
     // "Hours" over its sibling a: before it, as happy-dom lays nothing out.
     const drag = pickUp(rows[2] as HTMLElement, rows[1] as HTMLElement);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith({
-      nodeId: "a",
-      place: "before",
-      name: "Hours",
-    });
+    expect(canvas.calls.at(-1)).toEqual([
+      "markDrop",
+      { nodeId: "a", place: "before", name: "Hours" },
+    ]);
     // Over a row it can't go to: no mark.
     drag.over(rows[4] as HTMLElement);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith(null);
+    expect(canvas.calls.at(-1)).toEqual(["markDrop", null]);
     drag.cancel();
 
     view.unmount();
-    expect(canvas.outline).toHaveBeenLastCalledWith(null);
-    expect(canvas.markDrop).toHaveBeenLastCalledWith(null);
+    // Nothing is left outlined or marked once the panel goes.
+    const last = (kind: string) => canvas.calls.findLast(([each]) => each === kind)?.[1];
+    expect(last("outline")).toBeNull();
+    expect(last("markDrop")).toBeNull();
   });
 
   it("takes the outline away when the hovered row goes, as when its layer is deleted (#421 review)", () => {
-    const canvas = { outline: vi.fn(), markDrop: vi.fn() };
+    const canvas = canvasPointerForTest();
     const props = { selectedId: null, actions: setUpActions(), canvas };
     const view = render(<LayersPanel layers={LAYERS} {...props} />);
     // Nothing shown yet: nothing cleared either (a breadcrumb's outline stays).
-    expect(canvas.outline).not.toHaveBeenCalled();
+    expect(canvas.calls).toEqual([]);
 
     fireEvent.pointerEnter(screen.getAllByRole("treeitem")[2] as HTMLElement);
     const [section, ...rest] = LAYERS;
@@ -478,7 +489,10 @@ describe("LayersPanel (F-ED-12)", () => {
         : [{ ...section, children: section.children.filter((each) => each.id !== "b") }, ...rest];
     view.rerender(<LayersPanel layers={withoutHours} {...props} />);
 
-    expect(canvas.outline.mock.calls).toEqual([["b"], [null]]);
+    expect(canvas.calls).toEqual([
+      ["outline", "b"],
+      ["outline", null],
+    ]);
   });
 
   it("copies a layer dragged with Ctrl or Cmd, with Shift for a linked copy (1.35, UX-4)", () => {
@@ -538,19 +552,43 @@ describe("LayersPanel (F-ED-12)", () => {
       ...setUpActions(),
       reasons: { moveUp: reason("shell.disabled.layoutLocked") },
     };
-    render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
+    render(
+      <LayersPanel
+        canvas={canvasPointerForTest()}
+        layers={LAYERS}
+        selectedId="a"
+        actions={actions}
+        layoutLocked
+      />,
+    );
     const moveUp = screen.getByRole("button", { name: "Move up" });
     expect(await tooltipOf(moveUp.parentElement)).toBe(
       "Move up The layout is locked in Content mode: switch to Design mode to change it.",
     );
     cleanup();
     // Hiding isn't a command: the panel says why itself.
-    render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
+    render(
+      <LayersPanel
+        canvas={canvasPointerForTest()}
+        layers={LAYERS}
+        selectedId="a"
+        actions={actions}
+        layoutLocked
+      />,
+    );
     const hide = screen.getByRole("button", { name: /^Don't publish/ });
     expect(await tooltipOf(hide.parentElement)).toMatch(/switch to Design mode/);
     cleanup();
     // Renaming isn't locked: on, so just its name.
-    render(<LayersPanel layers={LAYERS} selectedId="a" actions={actions} layoutLocked />);
+    render(
+      <LayersPanel
+        canvas={canvasPointerForTest()}
+        layers={LAYERS}
+        selectedId="a"
+        actions={actions}
+        layoutLocked
+      />,
+    );
     const rename = screen.getByRole("button", { name: "Rename" });
     expect(await tooltipOf(rename.parentElement)).toBe("Rename");
   });
@@ -573,8 +611,8 @@ describe("LayersPanel (F-ED-12)", () => {
   it("disables the toolbar without a selection or commands, and says when the page is empty", async () => {
     setUp(null, false);
 
-    expect((screen.getByRole("button", { name: "Rename" }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole("button", { name: "Rename" }).getAttribute("aria-disabled")).toBe(
+      "true",
     );
     // Its name with nothing after it, not "Don't publish " (#1011); its tooltip says why it's off.
     const hide = screen.getByRole("button", { name: "Don't publish" });
@@ -586,6 +624,7 @@ describe("LayersPanel (F-ED-12)", () => {
 
     render(
       <LayersPanel
+        canvas={canvasPointerForTest()}
         layers={[]}
         selectedId={null}
         actions={{
@@ -654,14 +693,15 @@ describe("LayersPanel (F-ED-12)", () => {
           remove: undefined,
         },
       };
-      const view = render(<LayersPanel {...props} selectedId="a" />);
+      const canvas = canvasPointerForTest();
+      const view = render(<LayersPanel canvas={canvas} {...props} selectedId="a" />);
 
       // Collapsing the selected layer's parent hides it (#223 review).
       await userEvent.click(firstArrow());
       expect(shown()).toEqual(["Section", "Section"]);
 
       // Selected elsewhere (the canvas): the layers it is in open, once.
-      view.rerender(<LayersPanel {...props} selectedId="b" />);
+      view.rerender(<LayersPanel canvas={canvas} {...props} selectedId="b" />);
       expect(shown()).toEqual(["Section", "Heading", "Hours Heading", "Heading", "Section"]);
       await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
       expect(shown()).toEqual(["Section", "Section"]);
@@ -750,6 +790,7 @@ describe("LayersPanel (F-ED-12)", () => {
     it("marks locked and animated layers, as it marks linked and hidden ones", async () => {
       render(
         <LayersPanel
+          canvas={canvasPointerForTest()}
           layers={[
             layer("h", { kind: "Header", locked: true }),
             layer("t", { kind: "Text", animated: true }),
@@ -789,7 +830,14 @@ describe("LayersPanel's shared Header and Footer (#673)", () => {
   const footer = layer("footer", { kind: "Footer", region: "footer" });
 
   it("marks them as on every page, and still says when the page has no sections of its own", () => {
-    render(<LayersPanel layers={[header, footer]} selectedId={null} actions={setUpActions()} />);
+    render(
+      <LayersPanel
+        canvas={canvasPointerForTest()}
+        layers={[header, footer]}
+        selectedId={null}
+        actions={setUpActions()}
+      />,
+    );
 
     expect(shown()).toEqual(["On every page Header", "On every page Footer"]);
     expect(
@@ -800,7 +848,12 @@ describe("LayersPanel's shared Header and Footer (#673)", () => {
   it("drags no section beside them, nor them among the sections", () => {
     const actions = setUpActions();
     render(
-      <LayersPanel layers={[header, ...LAYERS, footer]} selectedId={null} actions={actions} />,
+      <LayersPanel
+        canvas={canvasPointerForTest()}
+        layers={[header, ...LAYERS, footer]}
+        selectedId={null}
+        actions={actions}
+      />,
     );
     const row = (id: string) => document.querySelector(`[data-layer="${id}"]`) as HTMLElement;
 
@@ -811,5 +864,130 @@ describe("LayersPanel's shared Header and Footer (#673)", () => {
     // Among the page's own, as before.
     dragRow(row("s2"), row("s1"));
     expect(actions.move).toHaveBeenCalledWith("s2", 1);
+  });
+});
+
+describe("LayersPanel's toolbar at the side column's narrowest (#2729)", () => {
+  /** The toolbar's width and its content's, as a browser lays them out; every other box is 0. */
+  const widths = { clientWidth: 200, scrollWidth: 248 };
+
+  /** Measures the toolbar as `widths` says (200 px of room for 248 px of buttons, at first). */
+  function narrow() {
+    widths.clientWidth = 200;
+    widths.scrollWidth = 248;
+    for (const property of ["clientWidth", "scrollWidth"] as const) {
+      vi.spyOn(HTMLElement.prototype, property, "get").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.getAttribute("role") === "toolbar" ? widths[property] : 0;
+      });
+    }
+    return fakeResizeObservers();
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const more = () => screen.getByRole("button", { name: "More layer actions" });
+  const menuItem = (name: string) => screen.findByRole("menuitem", { name });
+
+  it("moves Rename, Expand all and Collapse all into its More menu, and back once there's room", () => {
+    const observers = narrow();
+    setUp("b");
+
+    for (const name of ["Rename", "Expand all", "Collapse all"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    for (const name of ["Move up", "Move down", "Duplicate", "Don't publish “Hours”", "Delete"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(more()).toBeTruthy();
+
+    // The column widened: the three come back, and "…" goes.
+    widths.clientWidth = 300;
+    const toolbar = screen.getByRole("toolbar", { name: "Layer actions" });
+    observers.resize(toolbar);
+    expect(screen.getByRole("button", { name: "Rename" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand all" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More layer actions" })).toBeNull();
+  });
+
+  it("names its More button in the editor's own tooltip", async () => {
+    narrow();
+    setUp("b");
+    expect(await tooltipOf(more())).toBe("More layer actions");
+  });
+
+  it("expands and collapses the whole tree from the menu", async () => {
+    narrow();
+    setUp(null);
+
+    await userEvent.click(more());
+    await userEvent.click(await menuItem("Collapse All"));
+    expect(shown()).toEqual(["Section", "Section"]);
+    await userEvent.click(more());
+    await userEvent.click(await menuItem("Expand All"));
+    expect(shown()).toHaveLength(5);
+  });
+
+  it("puts the focus back on its More button when the menu closes without a choice", async () => {
+    narrow();
+    setUp("b");
+
+    await userEvent.click(more());
+    await menuItem("Rename");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(more()));
+  });
+
+  it("renames the selected layer in place from the menu, the focus in its name field", async () => {
+    narrow();
+    setUp("b");
+
+    await userEvent.click(more());
+    await userEvent.click(await menuItem("Rename"));
+
+    const field = await screen.findByRole("textbox", { name: /^Name for this/ });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  it("has the menu's Rename off with nothing selected, saying why as the button did", async () => {
+    narrow();
+    setUp(null);
+
+    await userEvent.click(more());
+    const rename = await menuItem("Rename");
+    expect(rename.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(rename)).toBe("Nothing selected: select an element first.");
+    await userEvent.click(rename);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("in Content mode, keeps the moves off with their reasons and the menu's three on", async () => {
+    narrow();
+    render(
+      <LayersPanel
+        canvas={canvasPointerForTest()}
+        layers={LAYERS}
+        selectedId="a"
+        actions={{ ...setUpActions(), reasons: { moveUp: reason("shell.disabled.layoutLocked") } }}
+        layoutLocked
+      />,
+    );
+
+    for (const name of ["Move up", "Move down", "Duplicate", "Delete"]) {
+      expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).toBe("true");
+    }
+    expect(await tooltipOf(screen.getByRole("button", { name: "Move up" }).parentElement)).toMatch(
+      /switch to Design mode/,
+    );
+    const hide = screen.getByRole("button", { name: /^Don't publish/ });
+    expect(await tooltipOf(hide.parentElement)).toMatch(/switch to Design mode/);
+
+    await userEvent.click(more());
+    for (const name of ["Rename", "Expand All", "Collapse All"]) {
+      expect((await menuItem(name)).getAttribute("aria-disabled")).toBeNull();
+    }
   });
 });

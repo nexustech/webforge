@@ -8,7 +8,7 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { hexOf, imageColours, oklchCss } from "@webforge/themes";
 import { z } from "zod";
@@ -26,6 +26,8 @@ export type AppToolsDeps = {
    * its changes are on (5.18).
    */
   readonly site: (stage?: string) => SiteDoc;
+  /** The site's components as data, its own included (#2158): the session's list's. */
+  readonly catalogue: () => Catalogue;
   /** Whether its owner confirmed the addresses its Custom Code allows (#649), as Site Check reads. */
   readonly allowListConfirmed: () => boolean;
   /** Whether the site has a Netlify destination, where its Netlify Forms send (4.2). */
@@ -174,7 +176,7 @@ export function createAppTools(deps: AppToolsDeps): {
       const report = checkSite(
         {
           site: deps.site(request?.stage),
-          catalogue: CATALOGUE,
+          catalogue: deps.catalogue(),
           allowListConfirmed: deps.allowListConfirmed(),
           templateImages: TEMPLATE_IMAGE_HASHES,
           ...(deps.onNetlify?.() === true ? { host: "netlify" as const } : {}),

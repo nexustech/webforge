@@ -25,6 +25,7 @@ type InterfaceValues = {
   readonly editorLevel: Preferences["editorLevel"];
   /** The interface zoom as its option's value: "1.1" for 110%. */
   readonly textSize: string;
+  readonly askFirst: boolean;
   readonly showTips: boolean;
   readonly showAgain: boolean;
 };
@@ -36,6 +37,7 @@ const interfaceSchema = z.strictObject({
     .string()
     .transform(Number)
     .refine((zoom) => INTERFACE_ZOOM_LEVELS.includes(zoom)),
+  askFirst: z.boolean(),
   showTips: z.boolean(),
   showAgain: z.boolean(),
 });
@@ -90,6 +92,12 @@ const INTERFACE: FormSpec<InterfaceValues, z.infer<typeof interfaceSchema>> = {
       help: t("settings.interface.textSizeHelp"),
       options: textSizeOptions(),
       width: "md",
+    },
+    {
+      kind: "toggle",
+      name: "askFirst",
+      label: t("settings.interface.askFirst"),
+      help: t("settings.interface.askFirstHelp"),
     },
     {
       kind: "toggle",
@@ -237,19 +245,27 @@ const itemOf = (device: CustomDevice): DeviceItem => ({
   height: String(device.height),
 });
 
+/** What the app's parts of Settings take besides Settings' registry. */
+export type AppSettingsDeps = {
+  readonly preferences: PreferencesStore;
+  /** Opens AI apps' own dialog. */
+  readonly openAiApps: () => void;
+  /** The app's version, whose channel Updates follows until the person chooses one (5.2). */
+  readonly appVersion: string;
+  /** Whether this build looks for updates by itself, once main has said (#1746). */
+  readonly updatesAutomatic: () => boolean | undefined;
+};
+
 /**
  * The app's parts of Settings (LF-12): Interface, Devices and Updates, which save the person's
  * preferences, never an undo step; and AI apps, a line that opens its own dialog with `openAiApps`
- * (#752), left out without it (the start screen, #1016). Updates shows the channel `appVersion`
- * follows until the person chooses one (5.2). Backups joins when it has settings of its own.
+ * (#752), in both windows since the start screen has AI apps too (#2008). Updates shows the channel
+ * `appVersion` follows until the person chooses one (5.2). Backups joins when it has settings of
+ * its own.
  */
 export function registerAppSettings(
   registry: SettingsRegistry,
-  preferences: PreferencesStore,
-  openAiApps: (() => void) | undefined,
-  appVersion: string,
-  /** Whether this build looks for updates by itself, once main has said (#1746). */
-  updatesAutomatic: () => boolean | undefined = () => undefined,
+  { preferences, openAiApps, appVersion, updatesAutomatic }: AppSettingsDeps,
 ): () => void {
   const now = () => preferences.getState().preferences;
   const channel = () => updateChannelFor(now().updateChannel, appVersion);
@@ -268,11 +284,13 @@ export function registerAppSettings(
             theme: now().theme,
             editorLevel: now().editorLevel,
             textSize: String(now().interfaceZoom),
+            askFirst: now().askFirst,
             showTips: now().onboarding.showTips,
             showAgain: false,
           },
-          save: ({ showTips, showAgain, textSize, ...change }) => {
+          save: ({ showTips, showAgain, textSize, askFirst, ...change }) => {
             const { theme, editorLevel, interfaceZoom, onboarding } = now();
+            if (askFirst !== now().askFirst) preferences.change({ askFirst });
             if (change.theme !== theme || change.editorLevel !== editorLevel) {
               preferences.change(change);
             }
@@ -324,26 +342,22 @@ export function registerAppSettings(
           },
         }),
     }),
-    ...(openAiApps === undefined
-      ? []
-      : [
-          registry.register({
-            id: "aiApps",
-            heading: "app",
-            // The last of App's parts.
-            order: 4,
-            open: () =>
-              settingsPart({
-                id: "aiApps",
-                heading: "app",
-                label: t("settings.aiApps"),
-                spec: aiAppsSpec(openAiApps),
-                initial: {},
-                // Nothing to keep: what AI apps changes, it changes at once.
-                save: () => undefined,
-              }),
-          }),
-        ]),
+    registry.register({
+      id: "aiApps",
+      heading: "app",
+      // The last of App's parts.
+      order: 4,
+      open: () =>
+        settingsPart({
+          id: "aiApps",
+          heading: "app",
+          label: t("settings.aiApps"),
+          spec: aiAppsSpec(openAiApps),
+          initial: {},
+          // Nothing to keep: what AI apps changes, it changes at once.
+          save: () => undefined,
+        }),
+    }),
   );
   return () => {
     stops.dispose();

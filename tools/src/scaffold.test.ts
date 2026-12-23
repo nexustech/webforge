@@ -39,6 +39,9 @@ const AREA = [
   "apps/desktop/src/renderer/help/help-links.json",
 ];
 
+/** Commands': every command's id (#2002). */
+const COMMANDS = ["apps/desktop/src/shared/command-ids.ts", "packages/i18n/src/en/help.ts"];
+
 /** A panel's: an area's, and the editor's test that lists the panels. */
 const PANEL = [...AREA, "apps/desktop/src/renderer/editor/Editor.test.tsx"];
 
@@ -50,7 +53,7 @@ const LAYERS = ["apps/desktop/src/renderer/layers/area.ts", "packages/i18n/src/e
 
 /** A kind of field's. */
 const FIELD_KIND = [
-  "apps/desktop/src/renderer/editor/edit-panel-fields.ts",
+  "apps/desktop/src/renderer/editor/editing/edit-panel-fields.ts",
   "apps/desktop/src/renderer/fields/field-kinds.ts",
   "apps/desktop/src/renderer/media/field-kind-files.test.ts",
   "packages/editor-ui/src/components/form/form-engine.stories.tsx",
@@ -61,6 +64,8 @@ const FIELD_KIND = [
   "packages/engine/src/puck/config.tsx",
   "packages/engine/src/puck/config.test.tsx",
   "packages/editor-ui/src/components/edit/field-spec.ts",
+  "packages/editor-ui/src/components/form/form-engine.tsx",
+  "packages/editor-ui/src/components/form/use-form.ts",
 ];
 
 /** An IPC domain's. */
@@ -69,7 +74,7 @@ const IPC_DOMAIN = [
   "apps/desktop/src/shared/ipc-sessions.test.ts",
   "apps/desktop/src/shared/webforge-api.ts",
   "apps/desktop/src/preload/api.ts",
-  "apps/desktop/src/main/app.ts",
+  "apps/desktop/src/main/app-features.ts",
 ];
 
 /** An IPC domain whose calls don't read or change the open site. */
@@ -193,7 +198,7 @@ describe("scaffold on the repository's files", () => {
 
 describe("scaffold", () => {
   it("writes an area, its panel and commands, each listed, with their strings", () => {
-    const root = copyOfRepo(PANEL);
+    const root = copyOfRepo([...PANEL, ...COMMANDS]);
 
     const area = scaffold(planFor("area", "Bookings", { root }), root, false);
     const panel = scaffold(planFor("panel", "Bookings", { root, folder: "bookings" }), root, false);
@@ -239,11 +244,17 @@ describe("scaffold", () => {
     expect(commands.written).toContain(
       "apps/desktop/src/renderer/bookings/show-bookings-commands.ts",
     );
+    // Help › Diagnostics… names a command of the new area by the area (#2382).
+    expect(read(root, "packages/i18n/src/en/help.ts")).toMatch(
+      /"diagnostics\.name\.commandArea\.add": "An Add command",\n {2}"diagnostics\.name\.commandArea\.bookings": "A Bookings command",\n/,
+    );
     const areaFile = read(root, "apps/desktop/src/renderer/bookings/area.ts");
     expect(areaFile).toContain(
       'import { registerBookingsPanel } from "./register-bookings-panel.js";',
     );
     expect(areaFile).toContain("export const showBookingsCommandsArea: Area<EditorContext> = {");
+    // An editor area shares state through services too (#2006).
+    expect(areaFile).toContain("`provides` and `uses` (editor/window-services.ts)");
     const list = read(root, "apps/desktop/src/renderer/areas.ts");
     expect(list).toContain(
       'import { bookingsArea, bookingsPanelArea, showBookingsCommandsArea } from "./bookings/area.js";',
@@ -253,15 +264,46 @@ describe("scaffold", () => {
     );
     const strings = read(root, "packages/i18n/src/en/bookings.ts");
     expect(strings).toContain('"bookings.panelTitle": "Bookings",');
+    // The site's name in T7's quotes, as ui-strings checks (#2378).
+    expect(strings).toContain('"bookings.panelEmpty": "Nothing in “{site}” to show here yet.",');
     expect(strings).toContain('"command.showBookings": "Show bookings",');
     expect(read(root, "apps/desktop/src/renderer/bookings/show-bookings-commands.ts")).toContain(
-      'id: "bookings.showBookings",',
+      "id: COMMAND_IDS.showBookings,",
     );
+    // Its id is a constant (#2002), which the usage summary counts, as every command (BD-1).
+    expect(read(root, "apps/desktop/src/shared/command-ids.ts")).toContain(
+      'showBookings: "bookings.showBookings",',
+    );
+    expect(commands.written).not.toContain("apps/desktop/src/shared/usage.ts");
     expect(area.formatted).toBe(false);
   });
 
+  it("names a new area's commands in Help › Diagnostics… once, as An … before a vowel (#2382)", () => {
+    const root = copyOfRepo([...AREA, ...COMMANDS]);
+
+    const first = scaffold(
+      planFor("commands", "OpenOrders", { root, folder: "orders" }),
+      root,
+      false,
+    );
+    const second = scaffold(
+      planFor("commands", "CloseOrders", { root, folder: "orders" }),
+      root,
+      false,
+    );
+
+    const strings = read(root, "packages/i18n/src/en/help.ts");
+    expect(
+      strings.match(/"diagnostics\.name\.commandArea\.orders": "An Orders command",\n/g),
+    ).toHaveLength(1);
+    expect(second.changed).not.toContain("packages/i18n/src/en/help.ts");
+    // Its "An" goes by the letter, so the scaffold asks for the name to be read, once.
+    expect(first.next.join(" ")).toContain('reads right: "An Orders command".');
+    expect(second.next.join(" ")).not.toContain("Diagnostics");
+  });
+
   it("adds the window's commands to an area there is, with its strings", () => {
-    const root = copyOfRepo([...AREA, ...SITE]);
+    const root = copyOfRepo([...AREA, ...SITE, ...COMMANDS]);
 
     const result = scaffold(
       planFor("commands", "JumpHome", { root, folder: "site", scope: "window" }),
@@ -290,6 +332,8 @@ describe("scaffold", () => {
     expect(read(root, "packages/i18n/src/en/panels.ts")).toContain(
       '"command.jumpHome": "Jump home",',
     );
+    // Diagnostics names the Site area's commands already: nothing more (#2382).
+    expect(result.changed).not.toContain("packages/i18n/src/en/help.ts");
   });
 
   it("puts an area's strings where the area keeps them, never in a file beside them", () => {
@@ -305,7 +349,7 @@ describe("scaffold", () => {
     );
   });
 
-  it("writes a kind of field in all seven places", () => {
+  it("writes a kind of field in all nine places", () => {
     const root = copyOfRepo(FIELD_KIND);
 
     const result = scaffold(planFor("field-kind", "Rating", { root }), root, false);
@@ -313,7 +357,7 @@ describe("scaffold", () => {
     expect(result.written).toContain(
       "apps/desktop/src/renderer/fields/rating/RatingField.stories.tsx",
     );
-    expect(result.changed).toHaveLength(11);
+    expect(result.changed).toHaveLength(13);
     // The form engine's story has a field of every kind, which it type-checks (#979).
     expect(read(root, "packages/editor-ui/src/components/form/form-engine.stories.tsx")).toContain(
       '  rating: { kind: "rating", name: "rating", label: "Rating" },\n} satisfies',
@@ -328,7 +372,7 @@ describe("scaffold", () => {
     expect(read(root, "packages/site-components/src/field-values.ts")).toContain(
       '      case "rating":\n        return z.string().max(MAX_TEXT_LENGTH);\n      case "richtext":',
     );
-    expect(read(root, "apps/desktop/src/renderer/editor/edit-panel-fields.ts")).toContain(
+    expect(read(root, "apps/desktop/src/renderer/editor/editing/edit-panel-fields.ts")).toContain(
       '    case "rating":\n      return { kind: "rating", label };',
     );
     expect(read(root, "apps/desktop/src/renderer/fields/field-kinds.ts")).toContain(
@@ -344,6 +388,13 @@ describe("scaffold", () => {
     expect(read(root, "packages/editor-ui/src/components/edit/field-spec.ts")).toContain(
       "  readonly rating: Nothing;\n};",
     );
+    // Typed into, and can be left empty, as a text box is: every kind says which (#2376).
+    expect(read(root, "packages/editor-ui/src/components/form/form-engine.tsx")).toMatch(
+      /const TYPED: [^=]+= \{[^}]*\n {2}rating: true,\n\};/,
+    );
+    expect(read(root, "packages/editor-ui/src/components/form/use-form.ts")).toMatch(
+      /const EMPTIABLE: [^=]+= \{[^}]*\n {2}rating: true,\n\};/,
+    );
   });
 
   it("writes an IPC domain from the contract to main's handler", () => {
@@ -353,9 +404,9 @@ describe("scaffold", () => {
 
     expect(result.written).toEqual([
       "apps/desktop/src/shared/ipc/calendar.ts",
-      "apps/desktop/src/preload/api/calendar.ts",
-      "apps/desktop/src/main/calendar-ipc.ts",
-      "apps/desktop/src/main/calendar-ipc.test.ts",
+      "apps/desktop/src/shared/ipc/calendar.test.ts",
+      "apps/desktop/src/main/calendar/calendar-ipc.ts",
+      "apps/desktop/src/main/calendar/calendar-ipc.test.ts",
     ]);
     expect(read(root, "apps/desktop/src/shared/ipc-contract.ts")).toContain(
       "calendar: calendarChannels,",
@@ -364,13 +415,34 @@ describe("scaffold", () => {
       "  readonly calendar: CalendarApi;\n}",
     );
     expect(read(root, "apps/desktop/src/preload/api.ts")).toContain(
-      "    calendar: calendarApi(call),",
+      "    calendar: callsOf(callEntry, calendarChannels),",
     );
-    // Last in the app's features (#985).
-    expect(read(root, "apps/desktop/src/main/app.ts")).toContain("    calendarFeature(),\n  ];");
-    expect(read(root, "apps/desktop/src/main/calendar-ipc.ts")).toContain(
-      "export function calendarFeature(): AppFeature {",
+    // Last in the app's features (#985), which live apart from app.ts (#2365).
+    const features = read(root, "apps/desktop/src/main/app-features.ts");
+    expect(features).toContain('  "calendar",\n] as const;');
+    expect(features).toContain("    calendar: calendarFeature(),\n  };");
+    // A new domain's handlers are a folder of their own in main (#2005).
+    expect(features).toContain('import { calendarFeature } from "./calendar/calendar-ipc.js";');
+    const handlers = read(root, "apps/desktop/src/main/calendar/calendar-ipc.ts");
+    expect(handlers).toContain("export function calendarFeature(): AppFeature {");
+    // One feature, never a register function beside it (#2003).
+    expect(handlers).not.toMatch(/export function register\w*Handlers/);
+    // One definition per call (#1987): the domain's record registered whole, never a call by name.
+    expect(handlers).toContain("registerDomain(ipc, isTrustedSender, calendarChannels, {");
+    expect(handlers).not.toContain("registerIpcHandler");
+    expect(read(root, "apps/desktop/src/shared/ipc/calendar.ts")).not.toContain(
+      "interface CalendarApi",
     );
+    // Main's handler test calls through fakeIpc(), never a fake ipcMain of its own (#1981).
+    const handlerTest = read(root, "apps/desktop/src/main/calendar/calendar-ipc.test.ts");
+    expect(handlerTest).toContain("calendarFeature().register?.(fake.ipc, trustedSender);");
+    expect(handlerTest).toContain("invoke(calendarChannels.status)");
+    expect(handlerTest).not.toContain("ipcContract");
+    // Its contract test, so the guard of every record's checks covers it (anti-pattern 32).
+    expect(read(root, "apps/desktop/src/shared/ipc/calendar.test.ts")).toContain(
+      'describeChannels("calendar", calendarChannels);',
+    );
+    expect(handlerTest).not.toContain("handle:");
     // Listed with why it needn't name the open site, as every channel is (#979).
     expect(read(root, "apps/desktop/src/shared/ipc-sessions.test.ts")).toContain(
       `  "calendar:status": "the calendar's own settings, whichever site is open",\n};`,
@@ -384,18 +456,18 @@ describe("scaffold", () => {
 
     const contract = read(root, "apps/desktop/src/shared/ipc/calendar.ts");
     expect(contract).toContain("request: z.tuple([sessionIdSchema]),");
-    expect(contract).toContain("status(session: string): Promise<CalendarStatus>;");
-    expect(read(root, "apps/desktop/src/preload/api/calendar.ts")).toContain(
-      'status: (session) => call("calendarStatus", session),',
-    );
-    expect(read(root, "apps/desktop/src/main/calendar-ipc.ts")).toContain(
-      "if (!isOpen(session)) throw",
-    );
-    expect(read(root, "apps/desktop/src/main/calendar-ipc.test.ts")).toContain(
+    expect(contract).toContain("export type CalendarApi = ApiOf<typeof calendarChannels>;");
+    const handlers = read(root, "apps/desktop/src/main/calendar/calendar-ipc.ts");
+    expect(handlers).toContain("if (!deps.isOpen(session)) throw");
+    // Its deps named, and one feature that takes them, never a register function (#2003).
+    expect(handlers).toContain("export type CalendarDeps = {");
+    expect(handlers).toContain("export function calendarFeature(deps: CalendarDeps): AppFeature {");
+    expect(handlers).not.toMatch(/export function register\w*Handlers/);
+    expect(read(root, "apps/desktop/src/main/calendar/calendar-ipc.test.ts")).toContain(
       "refuses a site a hand-off has replaced",
     );
-    expect(read(root, "apps/desktop/src/main/app.ts")).toContain(
-      "    calendarFeature((session) => projectSession.staleReason(session) === undefined),\n  ];",
+    expect(read(root, "apps/desktop/src/main/app-features.ts")).toContain(
+      "    calendar: calendarFeature({ isOpen: (session) => projectSession.staleReason(session) === undefined }),\n  };",
     );
     expect(read(root, "apps/desktop/src/shared/ipc-sessions.test.ts")).toContain(
       '  "calendar:status",\n] as const;',
@@ -449,6 +521,16 @@ describe("scaffold's refusals", () => {
     expect(() => planFor("ipc-domain", "Clipboard", { root: REPO, reach: APP })).toThrow(
       /exists already/,
     );
+    // A folder of main's with no contract of its own keeps its name: the handlers would go in it.
+    expect(() => planFor("ipc-domain", "Mcpb", { root: REPO, reach: APP })).toThrow(
+      /src\/main\/mcpb exists already/,
+    );
+    // A feature with no contract of its own keeps its name too: the features are keyed by it.
+    for (const taken of ["Preferences", "Backups"]) {
+      expect(() => planFor("ipc-domain", taken, { root: REPO, reach: APP }), taken).toThrow(
+        /APP_FEATURE_ORDER has \w+ already/,
+      );
+    }
     // Every channel says whether it reads or changes the open site (R6, #979).
     for (const reach of [undefined, { site: false, reason: " " } as const]) {
       expect(() =>
@@ -485,6 +567,16 @@ describe("scaffold's refusals", () => {
       /what every area builds on/,
     );
     expect(() => planFor("panel", "Editor", { root: REPO })).toThrow(/what every area builds on/);
+  });
+
+  it("refuses commands whose id or name COMMAND_IDS has already (#2002)", () => {
+    // `site.open` is Open Site…'s: a new command can't take it.
+    expect(() => planFor("commands", "Open", { root: REPO, folder: "site" })).toThrow(
+      /has the id site\.open already/,
+    );
+    expect(() =>
+      planFor("commands", "StylesheetTarget", { root: REPO, folder: "bookings" }),
+    ).toThrow(/has stylesheetTarget already/);
   });
 
   it("puts a panel in the name's own folder when no area is given (#322's pnpm scaffold panel Notes)", () => {

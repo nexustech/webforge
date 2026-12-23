@@ -1,12 +1,18 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { notTitleCase } from "@webforge/test-utils";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { createCommandRegistry, installCommandShortcuts } from "./commands.js";
+import {
+  type CommandRegistry,
+  createCommandRegistry,
+  installCommandShortcuts,
+} from "./commands.js";
 import { filterSheet, shortcutSheet } from "./SheetGroups.js";
-import { ShortcutSheet } from "./ShortcutSheet.js";
+import { registerShortcutSheet } from "./ShortcutSheet.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 afterEach(cleanup);
 
@@ -199,12 +205,31 @@ describe("filterSheet", () => {
   });
 });
 
+/**
+ * The sheet as a window registers it (#2007), drawn with the window's dialogs: the editor's, with a
+ * site open, unless `siteOpen` says it's the start screen's (#2008).
+ */
+function EditorSheet({
+  registry,
+  siteOpen = true,
+}: {
+  readonly registry: CommandRegistry;
+  readonly siteOpen?: boolean;
+}) {
+  const [dialogs] = useState(() => {
+    const made = createWindowDialogs();
+    registerShortcutSheet({ commands: registry, windowDialogs: made }, siteOpen);
+    return made;
+  });
+  return <WindowDialogs registry={dialogs} />;
+}
+
 describe("ShortcutSheet", () => {
   it("opens from the Help menu's command and from ?, listing every group", () => {
     const registry = registryWith(false);
     render(
       <CommandRegistryProvider registry={registry}>
-        <ShortcutSheet />
+        <EditorSheet registry={registry} />
       </CommandRegistryProvider>,
     );
     const remove = installCommandShortcuts(window, registry);
@@ -230,11 +255,27 @@ describe("ShortcutSheet", () => {
     remove();
   });
 
+  it("lists only the commands' keys with no site open, as on the start screen (#2008)", () => {
+    const registry = registryWith(false);
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <EditorSheet registry={registry} siteOpen={false} />
+      </CommandRegistryProvider>,
+    );
+    act(() => void registry.run(COMMAND_IDS.shortcuts));
+    const sheet = screen.getByRole("dialog", { name: "Keyboard Shortcuts" });
+    expect(
+      within(sheet)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Editing", "View"]);
+  });
+
   it("filters by a search, says how many it found or that none match, and Esc clears it before closing", () => {
     const registry = registryWith(false);
     render(
       <CommandRegistryProvider registry={registry}>
-        <ShortcutSheet />
+        <EditorSheet registry={registry} />
       </CommandRegistryProvider>,
     );
     act(() => {
@@ -279,7 +320,7 @@ describe("ShortcutSheet", () => {
     const registry = registryWith(false);
     render(
       <CommandRegistryProvider registry={registry}>
-        <ShortcutSheet />
+        <EditorSheet registry={registry} />
       </CommandRegistryProvider>,
     );
     act(() => {

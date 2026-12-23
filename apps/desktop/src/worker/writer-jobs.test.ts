@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { testSite } from "@webforge/model/testing";
+import { ProjectStore, VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
@@ -10,6 +12,9 @@ import { createWriterJobs, type WriterHandlers, writerHandlers } from "./writer-
 // touching the site; storing writes what was prepared.
 
 const tempDir = tempDirFactory("webforge-writer-jobs-");
+
+/** A New Site's site, as `build-site` is sent it. */
+const site = testSite();
 
 /** A writer that records what it is asked to store. */
 function recordingWriter() {
@@ -57,61 +62,93 @@ describe("createWriterJobs", () => {
     expect(jobs.store(7, target)).toEqual({ status: "failed" });
   });
 
-  it("stores several prepared imports through one writer, in their order (#1852)", async () => {
-    const writer = recordingWriter();
-    const jobs = createWriterJobs(writer.open);
+  it("builds a New Site file whole, its images in their order, and answers its steps (#2614)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
     const shop = await jobs.prepare(1, "shop.jpg", { data: heroPhoto() });
-    const oven = await jobs.prepare(2, "oven.jpg", { data: heroPhoto() });
+    await jobs.prepare(2, "oven.jpg", { data: heroPhoto() });
+    const hash = shop.status === "prepared" ? shop.hash : "";
+    const sitePath = join(tempDir(), "Bakery.wforge");
     const items = [
       { prepared: 2, mediaId: "oven", originalName: "oven.jpg" },
       { prepared: 1, mediaId: "shop", originalName: "shop.jpg" },
     ];
 
-    expect(jobs.storeAll("site.wforge", items)).toEqual({
-      status: "stored",
-      hashes: [oven, shop].map((each) => (each.status === "prepared" ? each.hash : "")),
-    });
+    const built = jobs.buildSite({ sitePath, name: "Bakery", site, items });
 
-    // One connection, one call: one transaction.
-    expect(writer.open).toHaveBeenCalledOnce();
-    expect(writer.putAll).toHaveBeenCalledOnce();
-    expect(writer.putAll.mock.calls[0]?.[0]).toEqual([
-      {
-        asset: expect.objectContaining({ mediaId: "oven", originalName: "oven.jpg" }),
-        hash: oven.status === "prepared" ? oven.hash : "",
-      },
-      {
-        asset: expect.objectContaining({ mediaId: "shop", originalName: "shop.jpg" }),
-        hash: shop.status === "prepared" ? shop.hash : "",
-      },
-    ]);
-    expect(writer.close).toHaveBeenCalledOnce();
-    // Used up: stored once.
-    expect(jobs.storeAll("site.wforge", items)).toEqual({ status: "failed" });
+    expect(built).toEqual({
+      status: "built",
+      steps: [
+        "make the file",
+        "store the images",
+        "save the site",
+        "flush the new file",
+        "move into place",
+      ].map((step) => ({ step, ms: expect.any(Number), at: expect.any(Number) })),
+    });
+    const store = ProjectStore.open(sitePath);
+    try {
+      expect(store.info.name).toBe("Bakery");
+      expect(store.readSite()).toEqual(site);
+      expect(store.listAssets().map((asset) => [asset.mediaId, asset.hash])).toEqual([
+        ["oven", hash],
+        ["shop", hash],
+      ]);
+    } finally {
+      store.close();
+    }
+    // Used up: built once.
+    const again = join(tempDir(), "Again.wforge");
+    expect(jobs.buildSite({ sitePath: again, name: "Bakery", site, items })).toEqual({
+      status: "failed",
+    });
+    expect(existsSync(again)).toBe(false);
   });
 
-  it("stores none of several when one wasn't prepared, or the writer fails, using all up", async () => {
-    const writer = recordingWriter();
-    const jobs = createWriterJobs(writer.open);
+  it("builds nothing when an image wasn't prepared, using the rest up (#2614)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
     await jobs.prepare(1, "shop.jpg", { data: heroPhoto() });
-
+    const dir = tempDir();
+    const sitePath = join(dir, "Bakery.wforge");
     const missing = [
       { prepared: 1, mediaId: "shop", originalName: "shop.jpg" },
       { prepared: 9, mediaId: "oven", originalName: "oven.jpg" },
     ];
-    expect(jobs.storeAll("site.wforge", missing)).toEqual({ status: "failed" });
-    expect(writer.open).not.toHaveBeenCalled();
-    // The one that was prepared is gone too: nothing waits on it.
-    expect(
-      jobs.store(1, { sitePath: "site.wforge", mediaId: "shop", originalName: "shop.jpg" }),
-    ).toEqual({ status: "failed" });
 
+    expect(jobs.buildSite({ sitePath, name: "Bakery", site, items: missing })).toEqual({
+      status: "failed",
+    });
+    expect(readdirSync(dir)).toEqual([]);
+    // The one that was prepared is gone too: nothing waits on it.
+    expect(jobs.store(1, { sitePath, mediaId: "shop", originalName: "shop.jpg" })).toEqual({
+      status: "failed",
+    });
+  });
+
+  it("answers a build that fails with its error's code only, and leaves no file (#2614)", () => {
+    const full = Object.assign(new Error(`ENOSPC: no space left on device, write 'C:\\Sites'`), {
+      code: "ENOSPC",
+    });
+    const jobs = createWriterJobs(recordingWriter().open, (step, run) => {
+      if (step === "flush the new file") throw full;
+      return run();
+    });
+    const dir = tempDir();
+
+    expect(
+      jobs.buildSite({ sitePath: join(dir, "Bakery.wforge"), name: "Bakery", site, items: [] }),
+    ).toEqual({ status: "failed", code: "Error ENOSPC" });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("stores none of a store's bytes when the writer fails, and closes it", async () => {
+    const writer = recordingWriter();
+    const jobs = createWriterJobs(writer.open);
     await jobs.prepare(3, "shop.jpg", { data: heroPhoto() });
     writer.putAll.mockImplementationOnce(() => {
       throw new Error("disk full");
     });
     expect(
-      jobs.storeAll("site.wforge", [{ prepared: 3, mediaId: "shop", originalName: "shop.jpg" }]),
+      jobs.store(3, { sitePath: "site.wforge", mediaId: "shop", originalName: "shop.jpg" }),
     ).toEqual({ status: "failed" });
     expect(writer.close).toHaveBeenCalledOnce();
   });
@@ -157,6 +194,12 @@ describe("createWriterJobs", () => {
     });
     expect(jobs.cleanUp("site.wforge")).toEqual({ status: "failed" });
     expect(writer.close).toHaveBeenCalledTimes(4);
+    // A VACUUM that failed after the collection committed says the collection did (#2255).
+    writer.cleanUp.mockImplementationOnce(() => {
+      throw new VacuumFailedError({ cause: new Error("disk full") });
+    });
+    expect(jobs.cleanUp("site.wforge")).toEqual({ status: "failed", collected: true });
+    expect(writer.close).toHaveBeenCalledTimes(5);
     const unopenable = createWriterJobs(() => {
       throw new Error("gone");
     });
@@ -206,6 +249,10 @@ describe("createWriterJobs", () => {
     // Its options as the request gives them, with nothing in between.
     handlers["clean-up"]({ sitePath: "site.wforge", vacuum: "always" }, 7);
     expect(writer.cleanUp).toHaveBeenLastCalledWith({ vacuum: "always" });
+    const sitePath = join(tempDir(), "Bakery.wforge");
+    expect(handlers["build-site"]({ sitePath, name: "Bakery", site, items: [] }, 8)).toMatchObject({
+      status: "built",
+    });
   });
 
   it("takes for each kind only a handler that answers its outcome (#1989)", () => {

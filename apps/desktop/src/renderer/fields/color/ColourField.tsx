@@ -1,10 +1,9 @@
 import {
   Button,
   ColourPicker,
-  cn,
   type FieldRenderer,
   type FieldRendererProps,
-  fieldControlClass,
+  Input,
   Select,
   Swatch,
   SwatchField,
@@ -14,7 +13,7 @@ import {
   useEditorLevel,
 } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
-import { type ComponentMessageKey, componentReason, t } from "@webforge/i18n/components";
+import { type ComponentMessageKey, componentReason, plural, t } from "@webforge/i18n/components";
 import {
   COLOR_ROLES,
   type ColorRef,
@@ -53,6 +52,7 @@ import type { EditorSession } from "../../editor/editor-session.js";
 import { useDocument } from "../../editor/use-document.js";
 import { reportFailure } from "../../log.js";
 import { type SavingFirst, SavingFirstNote, useSavingFirst } from "../../shell/SavingFirstNote.js";
+import { ShadeButton } from "../ShadeButton.js";
 import { type ShortfallWords, shortfallWords } from "./contrast-words.js";
 
 /**
@@ -73,7 +73,7 @@ export type OneOffToOwn = {
    * Whether an add waits while Version History saves a version first (4.6, #1949): the first
    * change of an opening that asks nothing. Add to Your Colours says so meanwhile.
    */
-  readonly saving?: SavingFirst | undefined;
+  readonly saving: SavingFirst;
 };
 
 /** What the colour field needs besides its field's props. */
@@ -237,6 +237,7 @@ export function ColourField({
   value,
   onChange,
   onCommit,
+  disabled = false,
   session,
   toOwn,
   themeOnly = false,
@@ -373,6 +374,7 @@ export function ColourField({
         labelId={labelId}
         options={swatches}
         value={base}
+        disabled={disabled}
         onChoose={(next) => {
           if (next === THEMES) {
             onChange(THEMES);
@@ -405,6 +407,7 @@ export function ColourField({
           <ColourPicker
             id={customId}
             className="w-16"
+            disabled={disabled}
             value={hex}
             colours={() =>
               oneOffColours(
@@ -415,21 +418,18 @@ export function ColourField({
             onChoose={(next) => choose(withOpacity({ base: { hex: next } }))}
             onAddToColours={toOwn === undefined ? undefined : setAsked}
           />
-          {readable === undefined || readableHex === undefined ? null : (
-            <button
-              type="button"
-              className={cn(
-                fieldControlClass,
-                "flex h-7 w-auto items-center gap-1.5 self-start px-2 text-xs",
-              )}
+          {/* Not offered while the field can't be changed: a button with nothing to do. */}
+          {readable === undefined || readableHex === undefined || disabled ? null : (
+            <ShadeButton
+              hex={readableHex}
+              labelId={labelId}
               onClick={() => choose(withOpacity({ base: { hex: readableHex } }))}
             >
-              <Swatch colour={readableHex} className="size-3.5" />
               {t(darker ? "colour.darker" : "colour.lighter")}
-            </button>
+            </ShadeButton>
           )}
           <p className="m-0 text-xs text-muted-foreground">{t("colour.offTheme")}</p>
-          {toOwn === undefined ? null : offering ? (
+          {toOwn === undefined || disabled ? null : offering ? (
             <AddToColours
               key={hex}
               uses={uses}
@@ -469,6 +469,7 @@ export function ColourField({
             type="single"
             aria-labelledby={shadeLabelId}
             className="flex w-full flex-wrap gap-0.5"
+            disabled={disabled}
             value={ref?.shade === undefined ? "" : String(ref.shade)}
             onValueChange={(next) => {
               const shade = next === "" ? undefined : (Number(next) as ShadeStep);
@@ -507,6 +508,7 @@ export function ColourField({
           <Select
             id={opacityId}
             className="h-7 w-24 text-xs"
+            disabled={disabled}
             options={[100, ...[...OPACITY_STEPS].reverse()].map((step) => ({
               value: String(step),
               label: t("colour.opacityStep", { step }),
@@ -563,7 +565,7 @@ export function AddToColours({
   /** The names the person's colours have: a new one can't repeat one, whatever its case. */
   readonly taken: readonly string[];
   /** Whether an add waits for a version to be saved first (#1949): see {@link OneOffToOwn}. */
-  readonly saving?: SavingFirst | undefined;
+  readonly saving: SavingFirst;
   readonly onAdd: (name: string) => Promise<boolean>;
   readonly onLater: () => void;
 }) {
@@ -603,14 +605,13 @@ export function AddToColours({
       onSubmit={add}
     >
       <p id={titleId} className="m-0">
-        {uses >= 2 ? t("colour.addUsed", { count: uses }) : t("colour.addAbout")}
+        {uses >= 2 ? plural("colour.addUsed", uses) : t("colour.addAbout")}
       </p>
       <label htmlFor={nameId} className="text-muted-foreground">
         {t("colour.addName")}
       </label>
-      <input
+      <Input
         id={nameId}
-        className={fieldControlClass}
         value={name}
         maxLength={OWN_COLOR_NAME_MAX}
         aria-invalid={problem === "taken" ? true : undefined}
@@ -639,10 +640,11 @@ export function AddToColours({
         <Button
           type="submit"
           size="sm"
-          // Off for a moment while it adds, which needs no reason; while it waits for a version
-          // to be saved first, it says so from the start (#1949, UI rules §3).
-          disabled={adding && !savingFirst}
-          unavailable={whyNotAdd}
+          // Off while it waits for a version to be saved first, saying so from the start (#1949,
+          // UI rules §3), and for a moment while it adds (#2187).
+          unavailable={
+            whyNotAdd || (adding && !savingFirst && componentReason("colour.addConfirm.adding"))
+          }
         >
           {t("colour.addConfirm")}
         </Button>

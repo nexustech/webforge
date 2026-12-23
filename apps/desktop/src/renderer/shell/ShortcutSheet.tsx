@@ -6,46 +6,65 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  fieldControlClass,
+  Input,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { useCommandRegistry, useCommands } from "./command-context.js";
+import { createElement, useId, useRef, useState } from "react";
+import { useCommands } from "./command-context.js";
+import { type CommandDialogContext, registerCommandDialog } from "./command-dialog.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { SheetGroups } from "./SheetGroups.js";
 import { OTHER_SHORTCUTS } from "./shortcut-standard.js";
 
+/** Help › Keyboard Shortcuts' command, without what it runs. */
+const shortcutsCommand = () => ({
+  id: COMMAND_IDS.shortcuts,
+  label: t("command.shortcuts"),
+  menu: "help" as const,
+});
+
 /**
- * Help → Keyboard Shortcuts, and `?` (F-ED-27): every shortcut, by what it is for, generated from
- * the command registry and the shortcut standard so it can't disagree with the menus. Registers its
- * own command. Without the editor (the start screen), only the commands' keys: saving, text and
- * Layers aren't there. A search box at the top filters it by a shortcut's name or keys (#1410).
+ * Help › Keyboard Shortcuts, and `?` (F-ED-27): its commands' shortcuts, and with a site open the
+ * editor's own keys too, saving, text and Layers (#2008), which the start screen hasn't.
  */
-export function ShortcutSheet({ editor = true }: { readonly editor?: boolean }) {
-  const registry = useCommandRegistry();
+export function registerShortcutSheet(ctx: CommandDialogContext, siteOpen: boolean) {
+  return registerCommandDialog(ctx, {
+    id: "shortcuts",
+    command: shortcutsCommand(),
+    render: ({ open, onOpenChange }) =>
+      createElement(ShortcutSheetDialog, {
+        open,
+        onOpenChange,
+        others: siteOpen ? OTHER_SHORTCUTS : [],
+      }),
+  });
+}
+
+/**
+ * Every shortcut, by what it is for, generated from the command registry and the shortcut standard
+ * so it can't disagree with the menus, and `others`, the keys that aren't commands. A search box at
+ * the top filters it by a shortcut's name or keys (#1410).
+ */
+function ShortcutSheetDialog({
+  open,
+  onOpenChange,
+  others,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly others: typeof OTHER_SHORTCUTS;
+}) {
   const commands = useCommands();
-  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
-
-  useEffect(
-    () =>
-      registry.register({
-        id: COMMAND_IDS.shortcuts,
-        label: t("command.shortcuts"),
-        menu: "help",
-        run: () => setOpen(true),
-      }),
-    [registry],
-  );
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
+        onOpenChange(next);
         // Opened again, it lists every shortcut.
         if (!next) setSearch("");
       }}
@@ -73,25 +92,20 @@ export function ShortcutSheet({ editor = true }: { readonly editor?: boolean }) 
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-6 size-3.5 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <Input
             ref={field}
             type="search"
             aria-label={t("shortcuts.search")}
             aria-controls={`${id}-groups`}
             placeholder={t("shortcuts.search")}
-            className={`${fieldControlClass} pl-7`}
+            className="pl-7"
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
           />
         </div>
         {open && (
           <div id={`${id}-groups`}>
-            <SheetGroups
-              commands={commands}
-              idPrefix={id}
-              others={editor ? OTHER_SHORTCUTS : []}
-              search={search}
-            />
+            <SheetGroups commands={commands} idPrefix={id} others={others} search={search} />
           </div>
         )}
         {/* Nothing to save: one Close (#1444). */}

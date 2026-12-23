@@ -37,7 +37,7 @@ const besideThe = (html: string): Story => ({
     (Story) => (
       <>
         <Story />
-        {/* The export's own HTML. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the export's own HTML. */}
         <div dangerouslySetInnerHTML={{ __html: html }} />
       </>
     ),

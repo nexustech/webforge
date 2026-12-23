@@ -1,12 +1,19 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { StringDecoder } from "node:string_decoder";
 import {
+  type BrowserContext,
   type ElectronApplication,
   _electron as electron,
   errors,
@@ -17,7 +24,9 @@ import {
   test,
 } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
+import { answerWithin, outputTail, runningTest, sayingInError } from "../app-output.js";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
+import { CANVAS_FRAME } from "./selectors.js";
 
 /** The desktop app's folder; its production build is in `out/`. */
 export const desktopDir = join(import.meta.dirname, "../../apps/desktop");
@@ -27,6 +36,28 @@ const desktopPackageJson = join(desktopDir, "package.json");
 export const desktopVersion: string = (
   JSON.parse(readFileSync(desktopPackageJson, "utf8")) as { version: string }
 ).version;
+
+/** Every script of main's build: its path under `out/main`, and its code. */
+export function mainBuildScripts(): { file: string; code: string }[] {
+  const root = join(desktopDir, "out/main");
+  return readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => ({ file, code: readFileSync(join(root, file), "utf8") }));
+}
+
+/**
+ * Whether process `pid` is still running. A missing id is not: `process.kill(0, 0)` would signal
+ * the runner's own process group on POSIX, and say yes.
+ */
+export function isRunning(pid: number | undefined): boolean {
+  if (pid === undefined || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** A fresh folder for the app's user data (preferences, credentials), so tests never share one. */
 export function newUserDataDir(): string {
@@ -110,6 +141,8 @@ export async function launchSecondInstance(options: {
     [desktopDir, `--user-data-dir=${options.userDataDir}`, ...options.args],
     { cwd: desktopDir, env, stdio: "ignore" },
   );
+  // Counted, so a launch just after a hand-over says so (#2204).
+  workerApps.track(child);
   return exitCodeWithin(child, HAND_OVER_TIMEOUT_MS);
 }
 
@@ -161,15 +194,6 @@ const START_ALLOWANCE_MS = 60_000;
 
 /** How much of {@link START_ALLOWANCE_MS} each test has used. */
 const startTimeAdded = new WeakMap<TestInfo, number>();
-
-/** The test running, or its hook; undefined outside a test. */
-function runningTest(): TestInfo | undefined {
-  try {
-    return test.info();
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Runs `work`, a step of the app's start, without its time counting against the running test's
@@ -242,45 +266,185 @@ type LaunchOptions = {
    * {@link MOTION_TAG} when a shared hook launches the app.
    */
   readonly motion?: boolean;
+  /**
+   * For `launch-failures.spec.ts` and the fixture's own check of a relaunch (#1979) only: run once
+   * the launch's folders are made, before Electron starts, given those folders, as a step there
+   * that throws would be (#2292).
+   */
+  readonly beforeStart?: (folders: readonly string[]) => void;
+  /**
+   * Run once the app has started and settled, before it's returned and before its window's canvas
+   * is waited for, given the app: for a spec that changes the main process before anything waits on
+   * its window, which has started loading by then (`fonts.spec.ts`' stand-in for Fontsource); for
+   * a spec that does something in the window before the canvas is waited for (`menu-bar-keys.spec.ts`
+   * shows Undo History first); and for `launch-failures.spec.ts`, as a step there that throws would
+   * be (#2292).
+   */
+  readonly afterStart?: (app: ElectronApplication) => Promise<void>;
 };
+
+/** A launched app's process, as far as counting it goes. */
+type AppProcess = Pick<ChildProcess, "exitCode" | "signalCode"> & {
+  once(event: "exit", listener: () => void): unknown;
+};
+
+/** How things stood as a launch began (#2204), for {@link launchTiming}. */
+type LaunchStart = {
+  /** When it began, in ms since the epoch. */
+  readonly started: number;
+  /** How long after the previous app ended, in ms: `undefined` if none has ended yet. */
+  readonly sincePrevious: number | undefined;
+  /** How many apps were still running. */
+  readonly stillRunning: number;
+};
+
+/**
+ * The apps one test worker's process launches (#2204): when the last one ended, and how many still
+ * run, as {@link launchTiming} says them. A worker that restarts after a failed test starts again
+ * with none.
+ */
+export function createAppTracker(now: () => number) {
+  let lastEnded: number | undefined;
+  let running = 0;
+  return {
+    /** How things stand as a launch begins. */
+    starting(): LaunchStart {
+      const started = now();
+      return {
+        started,
+        sincePrevious: lastEnded === undefined ? undefined : started - lastEnded,
+        stillRunning: running,
+      };
+    },
+    /** Counts `child` as running until it exits; one that already has counts as just ended. */
+    track(child: AppProcess): void {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        lastEnded = now();
+        return;
+      }
+      running += 1;
+      child.once("exit", () => {
+        running -= 1;
+        lastEnded = now();
+      });
+    },
+  };
+}
+
+/** This worker process's apps. */
+const workerApps = createAppTracker(Date.now);
+
+/**
+ * How a launch went before its window was waited for (#2204), as {@link createAppTracker} found
+ * things when it began: how long after the worker process's previous app ended (`sincePrevious`),
+ * how many of its apps still ran (`stillRunning`), and how long Playwright took to connect
+ * (`connectedAfter`, from starting Electron, not from the folders and site made before it).
+ */
+export function launchTiming({
+  sincePrevious,
+  stillRunning,
+  connectedAfter,
+}: Omit<LaunchStart, "started"> & { readonly connectedAfter: number }): string {
+  const after =
+    sincePrevious === undefined
+      ? "with no app of this worker process's ended before it"
+      : `${sincePrevious} ms after this worker process's previous app ended`;
+  const others = stillRunning === 0 ? "" : `, with ${stillRunning} of its apps still running`;
+  const connected = `Playwright connected ${connectedAfter} ms after starting Electron`;
+  return `launched ${after}${others}; ${connected}`;
+}
 
 /** Launches the app, as {@link launchDesktopApp} says. */
 async function launch(options: LaunchOptions): Promise<WebforgeApp> {
   const { executablePath, env } = electronCommand();
-  const userData = options.userDataDir ?? newUserDataDir();
-  writeTestPreferences(userData, options.tips === true, options.theme);
-  const args = [...(options.args ?? [])];
-  let siteDir: string | undefined;
-  if (options.site !== false && !args.some((arg) => arg.toLowerCase().endsWith(".wforge"))) {
-    siteDir = mkdtempSync(join(tmpdir(), "webforge-e2e-site-"));
-    const sitePath = join(siteDir, "My site.wforge");
-    ProjectStore.create(sitePath, { name: "My site" }).close();
-    args.push(sitePath);
-  }
-  const app = await electron.launch({
-    executablePath,
-    args: [desktopDir, `--user-data-dir=${userData}`, ...args],
-    cwd: desktopDir,
-    env: { ...env, ...options.env },
+  // The folders made for this launch, each added as it's made, so one that throws before Electron
+  // has started removes those made before it (#2292).
+  const temporary: string[] = [];
+  // How things stood as this launch began (#2204).
+  const start = workerApps.starting();
+  const { app, connectedAfter } = await removedIfItThrows(temporary, async () => {
+    const userData = options.userDataDir ?? newUserDataDir();
+    if (options.userDataDir === undefined) temporary.push(userData);
+    writeTestPreferences(userData, options.tips === true, options.theme);
+    const args = [...(options.args ?? [])];
+    if (options.site !== false && !args.some((arg) => arg.toLowerCase().endsWith(".wforge"))) {
+      const siteDir = mkdtempSync(join(tmpdir(), "webforge-e2e-site-"));
+      temporary.push(siteDir);
+      const sitePath = join(siteDir, "My site.wforge");
+      ProjectStore.create(sitePath, { name: "My site" }).close();
+      args.push(sitePath);
+    }
+    options.beforeStart?.(temporary);
+    // Timed from here, apart from the folders and the site made above (#2204).
+    const launching = Date.now();
+    const launched = await electron.launch({
+      executablePath,
+      args: [desktopDir, `--user-data-dir=${userData}`, ...args],
+      cwd: desktopDir,
+      env: { ...env, ...options.env },
+    });
+    return { app: launched, connectedAfter: Date.now() - launching };
   });
-  let child: ChildProcess | undefined;
-  try {
-    child = app.process();
-  } catch {
-    // Playwright's app has no process once it has closed by itself, as in closingWithin.
-  }
-  sayingHowFarItGot(app, child === undefined ? () => "" : outputTail(child));
-  if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
-  const temporary = [
-    ...(options.userDataDir === undefined ? [userData] : []),
-    ...(siteDir === undefined ? [] : [siteDir]),
-  ];
   if (temporary.length > 0) {
     app.on("close", () => {
       for (const folder of temporary) void removeWhenFree(folder);
     });
   }
-  return closingWithin(app);
+  // The bounded close first, so a step after the launch that throws can close it (#2292).
+  const closing = closingWithin(app);
+  return closedIfItThrows(closing, async () => {
+    let child: ChildProcess | undefined;
+    try {
+      child = app.process();
+    } catch {
+      // Playwright's app has no process once it has closed by itself, as in closingWithin.
+    }
+    if (child !== undefined) workerApps.track(child);
+    const output = child === undefined ? () => "" : outputTail(child);
+    mainOutputs.set(app.context(), output);
+    sayingHowFarItGot(app, output, () => launchTiming({ ...start, connectedAfter }));
+    if (!(options.motion ?? taggedForMotion())) await stillWindows(app);
+    await options.afterStart?.(app);
+  });
+}
+
+/**
+ * `launching`'s result, or, if it throws, the removal of `folders` (those in it by then) started
+ * before its error goes on: a launch that never started has no close to remove them (#2292).
+ */
+export async function removedIfItThrows<T>(
+  folders: readonly string[],
+  launching: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await launching();
+  } catch (error) {
+    // Read now, not when called: `folders` grows as `launching` makes them.
+    for (const folder of folders) void removeWhenFree(folder);
+    throw error;
+  }
+}
+
+/**
+ * `app` once `steps` have run, or, if one throws, `app` closed and the step's own error thrown on:
+ * an app started and never returned would run on past its test, holding its folders (#2292). A
+ * close that fails is said in the log, never in the step's error's place. Its close is `app`'s own,
+ * so its time limit is the caller's to give: `launch()` gives it {@link closingWithin}'s.
+ */
+export async function closedIfItThrows<App extends { close(): Promise<void> }>(
+  app: App,
+  steps: () => Promise<void>,
+): Promise<App> {
+  try {
+    await steps();
+    return app;
+  } catch (error) {
+    await app.close().catch((failed: unknown) => {
+      const said = failed instanceof Error ? failed.message.split("\n")[0] : String(failed);
+      console.log(`[launch] the app wasn't closed after its start failed: ${said}`);
+    });
+    throw error;
+  }
 }
 
 /** The prefix of main's start-up marks (`markStartup` in main's startup-timing.ts). */
@@ -289,43 +453,13 @@ const STARTUP_MARK = "webforge:";
 /** How long main has to answer for its start-up marks before it's taken as maybe blocked. */
 const STAGES_TIMEOUT_MS = 3_000;
 
-/** How much of main's output a launch keeps, its last characters, to say what it last wrote. */
-const OUTPUT_TAIL = 4_000;
-
 /**
- * What `child` has written to stdout and stderr since the launch returned (what it wrote before
- * that isn't kept), its last {@link OUTPUT_TAIL} characters: main's `console.info` goes to stdout,
- * its errors to stderr. Each stream is decoded as a whole, so a character split between chunks
- * reads as one.
- */
-function outputTail(child: ChildProcess): () => string {
-  let tail = "";
-  for (const stream of [child.stdout, child.stderr]) {
-    const decoder = new StringDecoder("utf8");
-    stream?.on("data", (data: Buffer) => {
-      tail = `${tail}${decoder.write(data)}`.slice(-OUTPUT_TAIL);
-    });
-  }
-  return () => tail;
-}
-
-/**
- * The start-up stages main has reached (`markStartup`: main-entry, ready, ipc-registered,
- * site-opened, window-created), each with its time since the process started, in order. If main
- * doesn't answer within {@link STAGES_TIMEOUT_MS}, that's said instead (#2204): its event loop may
- * be blocked, or a loaded runner only slow to answer.
+ * The start-up stages main has reached (`markStartup`: main-entry, will-finish-launching, ready,
+ * ipc-registered, site-opened, window-created), each with its time since the process started, in
+ * order. If main doesn't answer within {@link STAGES_TIMEOUT_MS}, that's said instead (#2204): its
+ * event loop may be blocked, or a loaded runner only slow to answer.
  */
 export async function startupStages(app: Pick<ElectronApplication, "evaluate">): Promise<string> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const blocked = new Promise<string>((resolve) => {
-    timer = setTimeout(
-      () =>
-        resolve(
-          `main didn't answer within ${STAGES_TIMEOUT_MS} ms (its event loop may be blocked)`,
-        ),
-      STAGES_TIMEOUT_MS,
-    );
-  });
   const marks = app
     .evaluate(
       (_electron, prefix) =>
@@ -339,21 +473,26 @@ export async function startupStages(app: Pick<ElectronApplication, "evaluate">):
       (reached) => (reached.length === 0 ? "no stage marked yet" : reached.join(", ")),
       (error: unknown) => `main couldn't be asked: ${String(error)}`,
     );
-  try {
-    return await Promise.race([marks, blocked]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return answerWithin(
+    marks,
+    STAGES_TIMEOUT_MS,
+    `main didn't answer within ${STAGES_TIMEOUT_MS} ms (its event loop may be blocked)`,
+  );
 }
+
+/** What main has written, by its window's context, for {@link waitForCanvas} (#2595). */
+const mainOutputs = new WeakMap<BrowserContext, () => string>();
 
 /**
  * Makes `app`'s `firstWindow` say how far the app's start-up got when no window comes in time
- * (#2204): main's start-up stages ({@link startupStages}) and the last of what it wrote (`output`), added to the error, so a CI log shows them, and attached to the running test. A
- * relaunch on macOS CI once sat 30 s without a window, alive, with nothing to say where.
+ * (#2204): main's start-up stages ({@link startupStages}), how the launch went (`timing`, as
+ * {@link launchTiming} says it) and the last of what main wrote (`output`), added to the error,
+ * so a CI log shows them, and attached to the running test. A relaunch on macOS CI once sat 30 s
+ * without a window, alive, with nothing to say where.
  */
 export function sayingHowFarItGot<
   App extends Pick<ElectronApplication, "firstWindow" | "evaluate">,
->(app: App, output: () => string): App {
+>(app: App, output: () => string, timing: () => string): App {
   const firstWindow = app.firstWindow.bind(app);
   app.firstWindow = async (options) => {
     try {
@@ -364,19 +503,10 @@ export function sayingHowFarItGot<
       const written = output().trim();
       const said = [
         `Start-up stages reached: ${stages}`,
+        `This launch: ${timing()}`,
         `main's output, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
       ].join("\n");
-      // Never in the way of the timeout's error: an attach can fail once the test has timed out.
-      await runningTest()
-        ?.attach("start-up", { body: said, contentType: "text/plain" })
-        .catch(() => undefined);
-      // The stack too: Playwright's reporter prints the message as the stack has it.
-      const before = error.message;
-      error.message = `${before}\n${said}`;
-      // A function, so a `$&` or `$'` in main's output is taken as text, not a pattern.
-      const after = error.message;
-      if (error.stack?.includes(before)) error.stack = error.stack.replace(before, () => after);
-      throw error;
+      throw await sayingInError(error, "start-up", said);
     }
   };
   return app;
@@ -421,6 +551,23 @@ async function stillWindows(app: ElectronApplication): Promise<void> {
   await Promise.all(app.windows().map(still));
 }
 
+/** How often {@link removeWhenFree} tries a folder still held, and how long it waits more each time. */
+const REMOVE_RETRIES = { maxRetries: 40, retryDelay: 200 } as const;
+
+/**
+ * How long {@link removeWhenFree} may go on trying, at most: Node waits `retryDelay` more before
+ * each try, so the waits add up to it times 1 + 2 + … + `maxRetries` (about 164 s).
+ */
+const REMOVE_WINDOW_MS =
+  (REMOVE_RETRIES.retryDelay * REMOVE_RETRIES.maxRetries * (REMOVE_RETRIES.maxRetries + 1)) / 2;
+
+/**
+ * How long a test waits for a folder {@link removeWhenFree} is removing: its tries' waits
+ * ({@link REMOVE_WINDOW_MS}) and 10 s for the tries themselves, so a folder freed on the last try is
+ * still seen to go.
+ */
+export const REMOVE_POLL_MS = REMOVE_WINDOW_MS + 10_000;
+
 /**
  * Removes `folder`, a test's temporary folder, once nothing holds it, and never fails (#1112).
  * After a close, Electron's own process can still hold the user data as it ends: on Windows,
@@ -430,7 +577,7 @@ async function stillWindows(app: ElectronApplication): Promise<void> {
  * after that is left in the temp folder, which the OS cleans up eventually.
  */
 export function removeWhenFree(folder: string): Promise<void> {
-  return rm(folder, { recursive: true, force: true, maxRetries: 40, retryDelay: 200 }).catch(() => {
+  return rm(folder, { recursive: true, force: true, ...REMOVE_RETRIES }).catch(() => {
     // Left in the temp folder.
   });
 }
@@ -473,6 +620,13 @@ export type ClosingApp<App> = App & {
 
 /** A launched Webforge, as {@link launchDesktopApp} returns it. */
 export type WebforgeApp = ClosingApp<ElectronApplication>;
+
+/**
+ * The folder `app` keeps its user data in (preferences.json, backups, crash reports), as Electron
+ * gives it: for a spec that reads it, the fixture's own or one a launch was given.
+ */
+export const userDataOf = (app: Pick<ElectronApplication, "evaluate">): Promise<string> =>
+  app.evaluate(({ app: electron }) => electron.getPath("userData"));
 
 /**
  * Ends `child` and, on Windows, every process it started: there, ending a process leaves its
@@ -606,7 +760,10 @@ export const CANVAS_START_TIMEOUT_MS = 30_000;
  * - The styles and fonts change the layout when they arrive (a heading set in its font is wider or
  *   narrower), so clicks, hovers, drags and measurements wait for them.
  * - The cover takes the clicks until then: a click on the canvas lands on it and selects nothing
- *   (#1101). A forced click or `page.mouse` doesn't wait for it, as an ordinary click does.
+ *   (#1101). No click waits for it (#2340). Playwright checks that an iframe is its parent's hit
+ *   target only where neither it nor an ancestor is transformed, and Puck scales the canvas's
+ *   root (`transform: scale(zoom)`, at 100% too), so an ordinary click on the canvas lands on the
+ *   cover, as a forced click or `page.mouse` does. `clickOnCanvas` checks the point itself.
  *
  * Like the launch, the wait doesn't count against the running test's timeout (#1582).
  */
@@ -614,12 +771,26 @@ export function waitForCanvas(page: Page): Promise<void> {
   return notCountedAgainstTest(() => canvasShown(page));
 }
 
-/** Waits for the canvas, as {@link waitForCanvas} says. */
+/**
+ * Waits for the canvas, as {@link waitForCanvas} says. If its styles never come, the error says
+ * the last of what main wrote, where a failed compile is logged with its reason (#2595).
+ */
 async function canvasShown(page: Page): Promise<void> {
-  const canvas = page.frameLocator(".editor__canvas iframe");
-  await expect(canvas.locator("style[data-webforge-site-css]")).toHaveCount(1, {
-    timeout: CANVAS_START_TIMEOUT_MS,
-  });
+  const canvas = page.frameLocator(CANVAS_FRAME);
+  try {
+    await expect(canvas.locator("style[data-webforge-site-css]")).toHaveCount(1, {
+      timeout: CANVAS_START_TIMEOUT_MS,
+    });
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    const output = mainOutputs.get(page.context());
+    const written = output === undefined ? "(not captured)" : output().trim();
+    throw await sayingInError(
+      error,
+      "main's output",
+      `main's output, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
+    );
+  }
   // A frame first: the styles have to be applied before the fonts they use start loading, and
   // `fonts.ready` resolves at once while nothing is loading yet.
   await canvas
@@ -658,9 +829,13 @@ const slowed = new WeakSet<Page>();
  * Whether this system keeps secrets in an OS keychain Webforge supports: Windows' and macOS's
  * (ADR 0006 §5). Linux's CI runners have none.
  */
-export const HAS_KEYCHAIN = process.platform === "win32" || process.platform === "darwin";
+const HAS_KEYCHAIN = process.platform === "win32" || process.platform === "darwin";
 
-/** Skips the running test where there's no keychain, saying why it needs one (#1977). */
+/**
+ * Skips where there's no keychain, saying why it's needed (#1977): in a test, the test; in a
+ * fixture, the test before the fixture goes on; at a file's top level, the whole file, before any
+ * of its fixtures starts an app.
+ */
 export function needsKeychain(why: string): void {
   test.skip(!HAS_KEYCHAIN, why);
 }

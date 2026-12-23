@@ -19,6 +19,9 @@ const IMAGE_WIDTHS = [640, 1280, 1920] as const;
 const WEBP_QUALITY = 80;
 export const JPEG_QUALITY = 80;
 
+/** Where a page at the site root finds the exported images. */
+const ASSETS_URL = "assets/img/";
+
 /** Width of the previews the editor shows of Media images (1.16). */
 const THUMBNAIL_WIDTH = 320;
 
@@ -102,14 +105,21 @@ export class UndecodableImageError extends Error {
   override readonly name = "UndecodableImageError";
 }
 
+/** An original's size from its header, if it may be decoded; else {@link UndecodableImageError}. */
+function decodableSize(data: Uint8Array, mimeType: MediaItem["mimeType"]) {
+  const size = decodableImage(data, mimeType);
+  if (size === undefined) {
+    throw new UndecodableImageError("The image is too large to decode, or not what it says it is");
+  }
+  return size;
+}
+
 /** Decodes an original JPEG or PNG, once its header says it may be ({@link UndecodableImageError}). */
 export async function decodeOriginal(
   data: Uint8Array,
   mimeType: MediaItem["mimeType"],
 ): Promise<ImageData> {
-  if (decodableImage(data, mimeType) === undefined) {
-    throw new UndecodableImageError("The image is too large to decode, or not what it says it is");
-  }
+  decodableSize(data, mimeType);
   // The decoders take an ArrayBuffer; copy so a view into a larger buffer cannot leak extra bytes.
   const bytes = data.slice().buffer;
   return mimeType === "image/png" ? decodePng(bytes) : decodeJpeg(bytes);
@@ -274,16 +284,29 @@ async function fromCache(
   return { plan, encoded };
 }
 
-/** Decodes, crops and encodes `data` at every width. */
-async function encode(data: Uint8Array, item: MediaItem): Promise<Encodings> {
+/** `data` decoded and cut to `item`'s crop, with what it's exported as. */
+async function cutOriginal(data: Uint8Array, item: MediaItem) {
   const decoded = await decodeOriginal(data, item.mimeType);
-  // The crop is cut before resizing, so every width shows the same part of the image (G14).
   const original = item.crop === undefined ? decoded : cropPixels(decoded, item.crop);
   const plan: Plan = {
     width: original.width,
     height: original.height,
     transparent: item.mimeType === "image/png" && hasTransparency(original),
   };
+  return { original, plan };
+}
+
+/** `image` as its fallback: a PNG for transparency, else a JPEG. */
+async function encodeFallback(image: ImageData, plan: Plan): Promise<Uint8Array> {
+  return new Uint8Array(
+    plan.transparent ? await encodePng(image) : await encodeJpeg(image, { quality: JPEG_QUALITY }),
+  );
+}
+
+/** Decodes, crops and encodes `data` at every width. */
+async function encode(data: Uint8Array, item: MediaItem): Promise<Encodings> {
+  // The crop is cut before resizing, so every width shows the same part of the image (G14).
+  const { original, plan } = await cutOriginal(data, item);
   const encoded: Encoded[] = [];
   for (const width of widthsFor(plan)) {
     const height = Math.round((original.height * width) / original.width);
@@ -295,11 +318,7 @@ async function encode(data: Uint8Array, item: MediaItem): Promise<Encodings> {
       width,
       height,
       webp: new Uint8Array(await encodeWebp(scaled, IMAGE_PRESETS.export.webp)),
-      fallback: new Uint8Array(
-        plan.transparent
-          ? await encodePng(scaled)
-          : await encodeJpeg(scaled, { quality: JPEG_QUALITY }),
-      ),
+      fallback: await encodeFallback(scaled, plan),
     });
   }
   return { plan, encoded };
@@ -334,7 +353,7 @@ export async function processImage(
   codecs: CodecModules,
   options: { readonly cache?: ImageCache | undefined; readonly assetsUrl?: string } = {},
 ): Promise<ProcessedImage | undefined> {
-  const assetsUrl = options.assetsUrl ?? "assets/img/";
+  const assetsUrl = options.assetsUrl ?? ASSETS_URL;
   let encodings =
     options.cache === undefined ? undefined : await fromCache(options.cache, original, item);
   if (encodings === undefined) {
@@ -351,6 +370,39 @@ export async function processImage(
     { path: fileNameOf(item, entry.width, fallbackExtensionOf(plan)), data: entry.fallback },
   ]);
   return { files, image: resolvedImage(item, plan, encoded, assetsUrl) };
+}
+
+/**
+ * `item` for a picture of a page only (#2129, `PictureOnly`): one file at its own size, so a
+ * picture's build takes a moment. The original's bytes as they are, their size read from their
+ * header, with nothing decoded or encoded; a cropped image, whose crop needs its pixels, decoded,
+ * cut and encoded once, as a JPEG (a PNG with transparency), with no WebP and no other sizes.
+ * `undefined` if the original can't be read.
+ */
+export async function pictureImage(
+  item: MediaItem,
+  original: ImageOriginal,
+  codecs: CodecModules,
+): Promise<ProcessedImage | undefined> {
+  let data = await original.read();
+  if (data === undefined) return undefined;
+  // A PNG kept as a PNG, as `plannedImage` takes it: its transparency isn't read.
+  let plan: Plan = {
+    ...decodableSize(data, item.mimeType),
+    transparent: item.mimeType === "image/png",
+  };
+  if (item.crop !== undefined) {
+    await initCodecs(codecs);
+    const cut = await cutOriginal(data, item);
+    plan = cut.plan;
+    data = await encodeFallback(cut.original, plan);
+  }
+  const path = fileNameOf(item, plan.width, fallbackExtensionOf(plan));
+  // No WebP: the one file as it is.
+  return {
+    files: [{ path, data }],
+    image: { ...resolvedImage(item, plan, [plan], ASSETS_URL), sources: [] },
+  };
 }
 
 /** An exported image file's name: `cakes-800.webp`. */
@@ -399,7 +451,7 @@ function resolvedImage(
 export function plannedImage(
   item: MediaItem,
   size: { readonly width: number; readonly height: number },
-  assetsUrl = "assets/img/",
+  assetsUrl = ASSETS_URL,
 ): ResolvedImage {
   // As `cropPixels` cuts it.
   const crop = item.crop ?? { x: 0, y: 0, width: 1, height: 1 };

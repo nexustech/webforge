@@ -1,72 +1,66 @@
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { OVERLAY, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
-import { createSite, type PageId } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { PageId } from "@webforge/model";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { expectGone } from "./gone.js";
+import { answerQuestion, questionReady } from "./questions.js";
+import { CANVAS_AREA } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // Site-wide confirmations (1.26, D7, F-ED-14): deleting a page, or an element of the shared Footer,
 // says how many pages it changes first, and stays one undo step. Nothing else changes the site
 // while the question is open.
 
-let dir: string;
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), its canvas waited for. */
 let page: Page;
 
-test.beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-confirm-"));
-  const sitePath = join(dir, "Confirm.wforge");
-  const site = createSite({
+// Bakery, which the fixture's app opens, launched and closed for each test.
+test.use({
+  siteFile: {
     name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  // An About page in the menu, so every page links to it.
-  const about = "page-about" as PageId;
-  site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
-  site.pageOrder.splice(1, 0, about);
-  site.menu.items.push({ id: "about-item" as never, kind: "page", pageId: about, hidden: false });
-  // A Section in the shared Footer, with two Headings every page shows.
-  const heading = (id: string, text: string) => ({
-    type: "Heading",
-    props: { id, text, size: "medium", color: "default" },
-  });
-  site.layout.footer.push({
-    type: "Section",
-    props: {
-      id: "footer-section",
-      padding: { top: "m", bottom: "m" },
-      gap: "medium",
-      contentWidth: "medium",
-      content: [heading("footer-hours", "Opening hours"), heading("footer-open", "Open daily")],
+    build: (site) => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      // An About page in the menu, so every page links to it.
+      const about = "page-about" as PageId;
+      site.pages[about] = { ...structuredClone(home), id: about, slug: "about", title: "About" };
+      site.pageOrder.splice(1, 0, about);
+      site.menu.items.push({
+        id: "about-item" as never,
+        kind: "page",
+        pageId: about,
+        hidden: false,
+      });
+      // A Section in the shared Footer, with two Headings every page shows.
+      const heading = (id: string, text: string) => ({
+        type: "Heading",
+        props: { id, text, size: "medium", color: "default" },
+      });
+      site.layout.footer.push({
+        type: "Section",
+        props: {
+          id: "footer-section",
+          padding: { top: "m", bottom: "m" },
+          gap: "medium",
+          contentWidth: "medium",
+          content: [heading("footer-hours", "Opening hours"), heading("footer-open", "Open daily")],
+        },
+      });
     },
-  });
-  const store = ProjectStore.create(sitePath, { name: "Bakery" });
-  store.saveSite(site);
-  store.close();
-  app = await launchDesktopApp({ args: [sitePath] });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  },
 });
 
-test.afterEach(async () => {
-  await app.close();
-  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 const confirmation = () => page.getByRole("alertdialog");
-const right = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const right = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 /** A quick action of the selected element (a hovered element shows a bar of its own too). */
 const quickAction = (title: string) =>
   canvas()
@@ -82,27 +76,24 @@ test("deleting a page says how many pages change, and undo brings it back", asyn
     .click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
 
-  // About is in the menu every page shows: Home, About and "Not found".
+  // About is in the menu every page shows: Home, About and "Page not found".
   await expect(confirmation()).toHaveAccessibleName("Delete Page “About”?");
   await expect(confirmation()).toContainText(
     "3 pages of your site will change. You can undo it afterwards.",
   );
-  await confirmation().getByRole("button", { name: "Delete Page" }).click();
+  // Gone before About's button is counted (answerQuestion, #2216). Undo is for the editor, too,
+  // once the question has gone.
+  await answerQuestion(confirmation(), "Delete Page", "The confirmation “Delete Page “About”?”");
+  // Deleted once Version History's version is saved (4.6).
   const about = page.getByRole("list", { name: "Pages" }).getByRole("button", { name: /^About/ });
   await expect(about).toHaveCount(0, UNTIL_SAVED);
-  // Deleted once Version History's version is saved (4.6), while the question still fades out:
-  // Undo is for the editor, once the question has gone.
-  await expect(confirmation()).toHaveCount(0);
 
   await page.keyboard.press("ControlOrMeta+z");
   await expect(about).toHaveCount(1);
 });
 
 test("deleting an element of the shared Footer asks first; undo waits for the answer", async () => {
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
   const hours = canvas().getByRole("heading", { name: "Opening hours" });
   const open = canvas().getByRole("heading", { name: /^Open daily/ });
 
@@ -129,7 +120,7 @@ test("deleting an element of the shared Footer asks first; undo waits for the an
   await expect(open).toHaveText("Open daily 8-6");
   await expect(steps().first()).toHaveText("Edited shared Heading text");
 
-  await confirmation().getByRole("button", { name: "Delete" }).click();
+  await answerQuestion(confirmation(), "Delete", "The confirmation to delete the shared Heading");
   await expect(hours).toHaveCount(0);
   await expect(open).toHaveText("Open daily 8-6");
   await expect(steps()).toHaveText(
@@ -138,7 +129,7 @@ test("deleting an element of the shared Footer asks first; undo waits for the an
   );
 
   // Two undo steps, and both redo.
-  await page.locator(".editor__canvas").focus();
+  await page.locator(CANVAS_AREA).focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(hours).toHaveCount(1);
   await expect(open).toHaveText("Open daily 8-6");
@@ -159,4 +150,72 @@ test("deleting an element of the shared Footer asks first; undo waits for the an
   await expect(confirmation()).toHaveCount(0);
   await expect(open).toHaveText("Open daily 8-6");
   await expect(steps().first()).toHaveText("Deleted shared Heading");
+});
+
+// Ask before changes that reach beyond this page (#2543): off, a change Undo brings back is made
+// at once, with a notice that says what changed and offers Undo.
+const pagesList = () => page.getByRole("list", { name: "Pages" });
+const aboutRow = () => pagesList().getByRole("button", { name: /^About/ });
+const aboutMenu = () => pagesList().getByRole("button", { name: "Actions for “About”" });
+const settings = () => page.getByRole("dialog", { name: "Settings", exact: true });
+const askFirstSetting = () =>
+  settings().getByRole("checkbox", { name: "Ask before changes that reach beyond this page" });
+
+/** Opens Settings › Interface. */
+async function interfaceSettings(): Promise<void> {
+  await page.keyboard.press("ControlOrMeta+Comma");
+  await settings().getByRole("tab", { name: "Interface", exact: true }).click();
+}
+
+test("Don't ask me again stops the question; the notice offers Undo; Settings asks again (#2543)", async () => {
+  await right().getByRole("tab", { name: "Site" }).click();
+  await aboutMenu().click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await questionReady(confirmation(), "The confirmation “Delete Page “About”?”");
+  await confirmation().getByRole("checkbox", { name: "Don't ask me again" }).check();
+  await answerQuestion(confirmation(), "Delete Page", "The confirmation “Delete Page “About”?”");
+  await expect(aboutRow()).toHaveCount(0, UNTIL_SAVED);
+  // Where it's turned back on.
+  const toasts = page.locator("[data-sonner-toast]");
+  await expect(toasts.filter({ hasText: /won't ask before changes like this/ })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(aboutRow()).toHaveCount(1);
+
+  // Asked no more: Delete has no "…" (T8), and the page goes at once, said with Undo.
+  await aboutMenu().click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await expect(aboutRow()).toHaveCount(0, UNTIL_SAVED);
+  await expect(confirmation()).toHaveCount(0);
+  const notice = toasts.filter({ hasText: "Deleted page “About” · 3 pages of your site changed" });
+  await notice.getByRole("button", { name: "Undo" }).click();
+  await expect(aboutRow()).toHaveCount(1);
+
+  // Settings › Interface turns it back on, and Delete asks again.
+  await interfaceSettings();
+  await expect(askFirstSetting()).not.toBeChecked();
+  await askFirstSetting().check();
+  await settings().getByRole("button", { name: "Save" }).click();
+  await expectGone(settings(), "Settings");
+  await aboutMenu().click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await expect(confirmation()).toHaveAccessibleName("Delete Page “About”?");
+});
+
+test("keeps Ask before changes… off after a restart (#2543)", async ({ relaunch }) => {
+  await interfaceSettings();
+  await expect(askFirstSetting()).toBeChecked();
+  await askFirstSetting().uncheck();
+  await settings().getByRole("button", { name: "Save" }).click();
+  await expectGone(settings(), "Settings");
+
+  // Started again on the same user data (test.ts).
+  ({ page } = await relaunch());
+  await interfaceSettings();
+  await expect(askFirstSetting()).not.toBeChecked();
+  await settings().getByRole("button", { name: "Cancel" }).click();
+  await expectGone(settings(), "Settings");
+  // And Delete Page doesn't ask, so its item has no "…" (T8).
+  await right().getByRole("tab", { name: "Site" }).click();
+  await aboutMenu().click();
+  await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible();
 });

@@ -22,7 +22,7 @@ export function SearchResultCard({ preview }: { readonly preview: PagePreview })
       label={t("pageSettings.preview.search")}
       hint={
         preview.inherited
-          ? `${t("pageSettings.preview.inherited")} ${t("pageSettings.preview.hint")}`
+          ? t("pageSettings.preview.inherited", { hint: t("pageSettings.preview.hint") })
           : t("pageSettings.preview.hint")
       }
     >

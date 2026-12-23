@@ -70,11 +70,11 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
     await within(dialog).findByText("Open daily from 9am.");
     within(dialog).getByText(REQUEST.text);
-    expect(draft).toHaveBeenCalledWith(SESSION, {
-      kind: "rewrite",
-      how: "shorter",
-      text: REQUEST.text,
-    });
+    expect(draft).toHaveBeenCalledWith(
+      SESSION,
+      { kind: "rewrite", how: "shorter", text: REQUEST.text },
+      expect.any(String),
+    );
 
     await user.click(within(dialog).getByRole("button", { name: "Use This" }));
     expect(await answer).toMatchObject({ text: "Open daily from 9am." });
@@ -134,7 +134,14 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
 
   it("words another server's refusal as the server's, not OpenRouter's (5.20)", async () => {
     const { ask } = setUp({
-      status: { provider: { kind: "server", baseUrl: "https://ai.example.com/v1", hasKey: true } },
+      status: {
+        provider: {
+          kind: "server",
+          baseUrl: "https://ai.example.com/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        },
+      },
       draft: () => ({ status: "unauthorized" }),
     });
     void ask();
@@ -156,6 +163,42 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Use on This Site" }));
     await within(dialog).findByText("Open daily.");
+  });
+
+  it("shows nothing from a failed site answer in the next opening (#2582)", async () => {
+    const { api, ask, draft, user } = setUp({ siteConsent: { asked: false, allowed: false } });
+    const save = Promise.withResolvers<null>();
+    vi.spyOn(api, "setSiteConsent").mockReturnValueOnce(save.promise);
+    void ask();
+    const first = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    await user.click(await within(first).findByRole("button", { name: "Use on This Site" }));
+    await user.click(within(first).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    void ask();
+    const next = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    await within(next).findByText(/^Use the assistant on /);
+    await act(async () => save.reject(new Error("The settings couldn't be saved")));
+    expect(within(next).queryByText("Something went wrong. Try again.")).toBeNull();
+    within(next).getByText(/^Use the assistant on /);
+    expect(draft).not.toHaveBeenCalled();
+  });
+
+  it("asks this site's question again on Try Again when its answer wasn't kept (#2738)", async () => {
+    const { api, ask, draft, user } = setUp({ siteConsent: { asked: false, allowed: false } });
+    vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(
+      new Error("The settings couldn't be saved"),
+    );
+    void ask();
+    const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    await user.click(await within(dialog).findByRole("button", { name: "Use on This Site" }));
+    await within(dialog).findByText("Something went wrong. Try again.");
+
+    await user.click(within(dialog).getByRole("button", { name: "Try Again" }));
+    // The question, not a pointer to Settings, which has no answer for a site.
+    await within(dialog).findByText(/^Use the assistant on /);
+    expect(within(dialog).queryByText(/Settings › Assistant/)).toBeNull();
+    expect(draft).not.toHaveBeenCalled();
   });
 
   it("sends nothing for a site the person said no to, or for too much text", async () => {

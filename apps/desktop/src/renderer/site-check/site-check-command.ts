@@ -1,5 +1,5 @@
 import type { ReadonlyStore } from "@webforge/history";
-import { plural, t } from "@webforge/i18n";
+import { formatFacts, plural, t } from "@webforge/i18n";
 import type { CheckReport } from "@webforge/site-check";
 import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -25,8 +25,17 @@ export function siteCheckStatus(report: CheckReport): {
     ...(tips === 0 ? [] : [plural("siteCheck.count.tip", tips)]),
   ];
   const [first = t("siteCheck.button.clear")] = parts;
-  return { status: parts.length === 0 ? first : parts.join(" · "), shortStatus: first };
+  return { status: parts.length === 0 ? first : formatFacts(parts), shortStatus: first };
 }
+
+/** What Site Check's command takes besides the command registry. */
+type SiteCheckCommandDeps = {
+  /** Where its panel is shown. */
+  readonly panels: Pick<PanelRegistry, "show">;
+  readonly panelId: string;
+  /** The latest check's report, which the button shows as it changes. */
+  readonly state: ReadonlyStore<{ readonly report: CheckReport }>;
+};
 
 /**
  * Site Check's command (#1009), which opens its panel: the title bar's button, showing what the
@@ -34,9 +43,7 @@ export function siteCheckStatus(report: CheckReport): {
  */
 export function registerSiteCheckCommand(
   commands: Pick<CommandRegistry, "register" | "update">,
-  panels: Pick<PanelRegistry, "show">,
-  panelId: string,
-  state: ReadonlyStore<{ readonly report: CheckReport }>,
+  { panels, panelId, state }: SiteCheckCommandDeps,
 ): () => void {
   const remove = commands.register({
     id: COMMAND_IDS.siteCheck,

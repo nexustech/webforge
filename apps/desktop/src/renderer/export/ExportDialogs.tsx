@@ -16,7 +16,7 @@ import {
   FormDialog,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import type { ExportChoices } from "../../shared/ipc/site.js";
@@ -163,12 +163,11 @@ function Report({
             <ul className="list-disc space-y-1 pl-5">
               {report.noWebAddress ? <li>{t("export.report.noWebAddress")}</li> : null}
               {report.issues.map((issue, at) => (
-                // The same problem can be listed twice (two broken links on a page).
-                // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders.
+                // biome-ignore lint/suspicious/noArrayIndexKey: the same problem can be listed twice (two broken links on a page), and the list never reorders, so its place is its key.
                 <li key={at}>{issue}</li>
               ))}
             </ul>
-            {report.more > 0 ? <p>{t("export.report.more", { count: report.more })}</p> : null}
+            {report.more > 0 ? <p>{plural("export.report.more", report.more)}</p> : null}
           </section>
         )}
         {/* As Your Site Is Live has them (#1444): its other actions, then Done, the primary. */}

@@ -1,19 +1,35 @@
 import { describe, expect, it, vi } from "vitest";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { registerClipboardCommands } from "./register-clipboard-commands.js";
+import {
+  type ClipboardCommandsDeps,
+  registerClipboardCommands,
+} from "./register-clipboard-commands.js";
+
+/** A clipboard that copies and has nothing to paste. */
+const fakeClipboard = () => ({
+  write: vi.fn(async () => ({ status: "copied" }) as const),
+  read: vi.fn(async () => ({ status: "empty" }) as const),
+});
+
+/** What the commands are registered with, as the window gives it, around `clipboard`. */
+const depsWith = (clipboard: ClipboardCommandsDeps["clipboard"]): ClipboardCommandsDeps => ({
+  clipboard,
+  beforeAction: vi.fn(),
+  notify: vi.fn(),
+  confirmSharedCut: async () => true,
+  level: () => "simple",
+});
 
 describe("registerClipboardCommands", () => {
   const setup = () => {
     const registry = createCommandRegistry();
     const session = sessionWith();
-    const clipboard = {
-      write: vi.fn(async () => ({ status: "copied" }) as const),
-      read: vi.fn(async () => ({ status: "empty" }) as const),
-    };
-    const commands = registerClipboardCommands(registry, session, clipboard, vi.fn(), vi.fn());
+    const clipboard = fakeClipboard();
+    const commands = registerClipboardCommands(registry, session, depsWith(clipboard));
     const enabled = () =>
-      ["edit.cut", "edit.copy", "edit.paste", "edit.pasteLinked"].map(
+      [COMMAND_IDS.cut, COMMAND_IDS.copy, COMMAND_IDS.paste, COMMAND_IDS.pasteLinked].map(
         (id) => registry.get(id)?.enabled ?? true,
       );
     return { registry, session, clipboard, commands, enabled };
@@ -29,13 +45,31 @@ describe("registerClipboardCommands", () => {
       ["edit.pasteLinked", "edit", "Mod+Shift+V"],
     ]);
     expect(enabled()).toEqual([false, false, true, true]);
-    commands.setHasSelection(true);
+    commands.setSelection("one");
     expect(enabled()).toEqual([true, true, true, true]);
+    // Cut and Copy act on one, and say so with more than one selected (#2187).
+    commands.setSelection("several");
+    expect(enabled()).toEqual([false, false, true, true]);
+    expect(registry.get("edit.copy")?.disabledReason).toBe(
+      "More than one selected: select just one first.",
+    );
+  });
+
+  it("starts from the selection as it is, several included (#2251)", () => {
+    const registry = createCommandRegistry();
+    const session = sessionWith();
+    session.selectElements(["a", "b"]);
+    registerClipboardCommands(registry, session, depsWith(fakeClipboard()));
+
+    expect(registry.get("edit.copy")).toMatchObject({
+      enabled: false,
+      disabledReason: "More than one selected: select just one first.",
+    });
   });
 
   it("turns Cut and Paste off while Content mode locks the layout; Copy still works", () => {
     const { commands, enabled } = setup();
-    commands.setHasSelection(true);
+    commands.setSelection("one");
 
     commands.setLayoutLocked(true);
     expect(enabled()).toEqual([false, true, false, false]);
@@ -46,7 +80,7 @@ describe("registerClipboardCommands", () => {
   it("copies the selected element when Copy runs, and stops when removed", async () => {
     const { registry, session, clipboard, commands } = setup();
     session.select("heading-1");
-    commands.setHasSelection(true);
+    commands.setSelection("one");
 
     registry.run("edit.copy");
     await vi.waitFor(() => expect(clipboard.write).toHaveBeenCalledOnce());

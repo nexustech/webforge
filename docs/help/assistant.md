@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-09
+updated: 2026-12-23
 status: partial
 ---
 
@@ -18,13 +18,14 @@ It's off until you turn it on, and {appName} shows what it sends, and to whom, b
 
 Open [Settings](settings.md#assistant) and click **Assistant Settings…**, or click **Set Up the Assistant…** in the assistant's panel. What you change there happens at once, without **Save**.
 
-- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer.
+- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer. If the key can't be deleted, {appName} says so, and the key stays on this computer until it is: click **Delete Key** to try again.
 - **Where requests go:**
   - _OpenRouter_, an online service with many AI models. Your own OpenRouter account pays. Click **Sign In with OpenRouter…** and finish in your browser, or **Sign In with a Code…** and paste the code OpenRouter shows.
   - _Ollama on this computer_ or _LM Studio on this computer_: a model running on this computer. Nothing leaves it.
   - _Another server_: a server you name that offers AI models. Enter its **Server address**, starting with `https://`, and click **Use This Server**. If it needs a key, enter it and click **Save Key**. An address starting with `http://` on another computer is unencrypted, so no key is sent to it.
-- **Model:** choose **The model that answers**. Each shows about what a reply costs, and the ones {appName} has tested say _tested_. A model that costs more than most asks first.
-- **Monthly limit:** between $1 and $1,000 ($5 at first). {appName} tells you at 80%, and the assistant stops at the limit until next month.
+  - If {appName} can't change where requests go, it says so, and they still go where they went before.
+- **Model:** choose **The model that answers**. Each shows about what a reply costs, and the ones {appName} has tested say _tested_. A model that costs more than most asks first. If the list can't be read, such as when your server isn't answering, {appName} says why: click **Try Again** to read it again.
+- **Monthly limit:** between $1 and $1,000 ($5 at first). {appName} tells you at 80%, and the assistant stops at the limit until next month. A suggestion you cancel, or a reply you stop, still counts toward it: the provider may charge for what it wrote before you stopped it. {appName} counts that as nearly as OpenRouter lets it tell, which may be more than it cost.
 
 Under **Advanced**:
 
@@ -36,7 +37,7 @@ Each of these buttons, and **Set Limit**, waits for what it needs: until then it
 
 ## Each site asks first
 
-The first time you use the assistant on a site, {appName} asks whether to use it there, and says who will receive the site's content. Click **Use on This Site** or **Not Now**. Your answer stays on this computer, never in the site file. A model on this computer doesn't ask, because nothing leaves it.
+The first time you use the assistant on a site, {appName} asks whether to use it there, and says who will receive the site's content. Click **Use on This Site** or **Not Now**. Your answer stays on this computer, never in the site file. A model on this computer doesn't ask, because nothing leaves it. If your answer can't be kept, {appName} says so where you gave it: give it again. If **Stop Using on This Site** can't be kept, {appName} says the assistant is still in use on the site. When you've asked for a rewrite or new words, click **Try Again** to be asked again.
 
 **Stop Using on This Site**, at the top of the panel, takes your yes back. **Use on This Site** gives it again.
 
@@ -46,7 +47,7 @@ While the assistant is on, the toolbar you see while typing has a **Rewrite…**
 
 1. Select the text to rewrite, up to 4,000 characters.
 2. Choose **Friendlier**, **Shorter** or **Fix spelling and grammar**.
-3. {appName} shows your text and the assistant's suggestion side by side. Nothing changes yet.
+3. {appName} shows your text and the assistant's suggestion side by side. Nothing changes yet. A model on this computer or your local network (Ollama, LM Studio, or _Another server_ at a local address) can take a few minutes to start its suggestion, while it reads what {appName} sends: {appName} shows _Writing…_ until it starts, and **Cancel** ends the wait.
 4. Click **Use This** to put the suggestion in place of your text, **Try Again** for another, or **Cancel**.
 
 Only the selected text is sent. The suggestion is plain text: bold, italic, colours and links in the text you selected aren't kept, and {appName} says so before you use it. What you use is one step in Undo History, named _AI (Assistant): …_. Each suggestion counts towards your monthly limit.
@@ -58,7 +59,7 @@ While the assistant is on, [Site Check](site-check.md) offers **Write One…** b
 - **A page's description:** the assistant writes one from the page's title and text, and {appName} shows it as a search result would.
 - **An image's alt text:** the assistant writes it from the image's file name and the text near it. It can't see the image itself, so check it says what the image shows. What you use becomes the image's alt text in [Media](media.md), wherever it's placed.
 
-Change the text as you like, then click **Use This**, **Try Again** for another, or **Cancel**. What you use is one step in Undo History, named _AI (Assistant): …_. Once you've changed the text, **Esc** asks before throwing your changes away; a draft you haven't touched closes at once, and **Try Again** writes another.
+A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Cancel** ends the wait. Change the text as you like, then click **Use This**, **Try Again** for another, or **Cancel**. What you use is one step in Undo History, named _AI (Assistant): …_. Once you've changed the text, **Esc** asks before throwing your changes away; a draft you haven't touched closes at once, and **Try Again** writes another.
 
 ## Writing your pages' words
 
@@ -66,7 +67,7 @@ While the assistant is on, **Start a Site…**'s first step asks you to **Tell u
 
 1. Once your new site opens, the assistant writes the words of its home page and About page from what you said, in place of the template's. The site's question comes first, as {appName} asks it for every site.
 2. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
-3. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**.
+3. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**. A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Keep the Template's Words** ends the wait.
 
 What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_. The assistant is told your business's name, its kind, what you said, and the template's words on those two pages: nothing else of the site. What you said is kept with your site as its **Style brief**, which the assistant and AI apps read before they style it: change or clear it in [Site Settings](site-settings.md#general). It's never published.
 
@@ -81,14 +82,14 @@ Before you use the words for your pages, {appName} says how many hold examples, 
 The **Assistant** panel is a tab in the left column, after **Version History**: the sparkles.
 
 1. Select the section or element you mean, if there is one: the assistant is told what's selected and which page you're on.
-2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line.
-3. The reply appears as it's written, with what it changed. Click **Stop** to stop it: changes it has made stay, and can be undone. A question it's waiting on closes, as if you'd clicked **Cancel**.
+2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line. The box grows as you type, so you can read a long message before you send it. Once it's a third of the panel's height, it scrolls instead, and while a message waits to send (below) it keeps to three lines.
+3. The reply appears as it's written, with what it changed. While you're at the end of the conversation, it keeps to the end as the reply is written, as the changes are shown and as the box below grows. Scroll up to read something earlier and it stays where you are; scroll back to the end and it follows again. When you come back to the panel, or open the site again, the conversation shows its end. Click **Stop** to stop it: changes it has made stay, and can be undone. A question it's waiting on closes, as if you'd clicked **Cancel**. A model on this computer or your local network (Ollama, LM Studio, or _Another server_ at a local address) can take a few minutes to start its first reply, while it reads what {appName} sends: the panel shows _Replying…_ until it starts, and **Stop** ends the wait.
 
 Not sure what to ask? Click **Things You Can Ask…** under the box, or choose **Help › Things You Can Ask the Assistant…**: examples by topic (words, images, sections, pages, the theme with its colours, fonts, corners and animations, and search engines), with a box to search them. **Try It** puts an example in the assistant's box without sending it, so you can change it first. If the assistant isn't set up yet, the panel asks for that first.
 
 While a reply is being written, you can type your next message. Press Enter or click **Send After This Reply**: it waits above the box, under _Sends when this reply finishes_, and is sent by itself when the reply is done. Type another and it's added to the one waiting. Click **Edit** to take it back into the box, or **Remove** to drop it. If you stop the reply, or it fails or reaches your monthly limit, the waiting message goes back into the box, unsent. If the reply holds changes for you to review (see [Reviewing changes first](#reviewing-changes-first)), the message waits until you apply or discard them, under _Sends once you apply or discard this reply's changes_.
 
-Each reply says what it cost, and the top of the panel shows this month's spend against your limit. **New Conversation** starts again, once there's something to start again from.
+Each reply says what it cost, and the top of the panel shows this month's spend against your limit. A reply you stopped, or one that failed part-way, says it cost _at least_ that much: what it was writing when it ended is counted toward the month once OpenRouter says what it charged, or as an estimate when it can't. **New Conversation** starts again, once there's something to start again from.
 
 ### When the assistant asks first
 
@@ -103,6 +104,7 @@ Nothing on your site changes while it waits, and it asks about each thing once i
 While it works:
 
 - **It reads before it changes.** It looks at your pages and their sections through the same tools AI apps use, and changes only what you asked.
+- **It designs as AI apps are told to:** through the theme rather than one element at a time, with one strong colour, varied sections, and headings and buttons that say what they mean (see [How an AI is told to design](ai-apps.md#how-an-ai-is-told-to-design)).
 - **Some changes ask you first,** as an AI app's do: one to more than one page, to Site Settings, the header or the footer, or to where visitors' money or details go. Click **Allow** or **Cancel**.
 - **If you're editing,** such as typing or dragging, it waits a moment and tries once more, then tells you.
 - **Before its first change in a conversation,** {appName} saves a version named _Before the assistant's changes_ in [Version History](version-history.md).
@@ -146,3 +148,15 @@ If a message can't be sent, or a reply stops part way, the panel says why, and a
 - **Add Credit on OpenRouter** opens OpenRouter's page in your browser when your account there has run out of credit. With your own server, the message says the server refused, and its account is the place to look.
 
 Only the last reply's problem has buttons. While the assistant is still replying, use **Stop**.
+
+### When a model on this computer or your network didn't answer
+
+With Ollama, LM Studio or another server on this computer or your local network, the message names the server by its address, such as "LM Studio at 192.168.1.101:1234 didn't answer". No internet is involved, so check the server and the computer it runs on:
+
+- **LM Studio:** its server is started, with the **Start server** switch on LM Studio's Developer tab. When it runs on another computer, turn on **Serve on Local Network** there too, so other computers can reach it.
+- **Ollama:** it's running. When it runs on another computer, it must be set to listen beyond that computer: set `OLLAMA_HOST` to `0.0.0.0` there, then restart Ollama.
+- **The computer it runs on** is on, awake and on the same network as this one.
+
+Then click **Try Again**.
+
+If Settings › Assistant can't read the assistant's settings as it opens, it says so: close it and open it again.

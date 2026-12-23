@@ -146,9 +146,13 @@ describe("runQuickCheck (#1472)", () => {
     const calls: Call[] = [];
     const lines: string[] = [];
     let clock = 0;
+    let staticRuns = 0;
     const run: Steps = {
       changed: () => changed,
-      staticChecks: () => outcome.static ?? true,
+      staticChecks: () => {
+        staticRuns++;
+        return outcome.static ?? true;
+      },
       tests: async (config, selection) => {
         calls.push({ config, selection });
         return outcome.tests ?? true;
@@ -158,7 +162,7 @@ describe("runQuickCheck (#1472)", () => {
       log: (line) => lines.push(line),
       now: () => (clock += 1000),
     };
-    return { run, calls, lines };
+    return { run, calls, lines, staticRuns: () => staticRuns };
   }
 
   it("runs the related tests and the touched workspaces' disk-reading ones, on source only", async () => {
@@ -203,6 +207,21 @@ describe("runQuickCheck (#1472)", () => {
     expect(await runQuickCheck(run)).toBe(false);
     expect(calls).toEqual([]);
     expect(lines.join("\n")).toContain("Failed: static checks");
+  });
+
+  it("skips the static checks, saying so, when they passed before the claim (#2722)", async () => {
+    const { run, calls, lines, staticRuns } = steps(["tools/src/a.ts"], { static: false });
+    expect(await runQuickCheck(run, true)).toBe(true);
+    expect(staticRuns()).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(lines.join("\n")).toContain("[quick] Static checks skipped (--static-checked)");
+    expect(lines.join("\n")).toContain("Passed: static checks skipped, tests");
+  });
+
+  it("runs the static checks once without --static-checked", async () => {
+    const { run, staticRuns } = steps(["tools/src/a.ts"]);
+    expect(await runQuickCheck(run)).toBe(true);
+    expect(staticRuns()).toBe(1);
   });
 
   it("stops after the first config whose tests fail", async () => {
@@ -346,6 +365,30 @@ describe("vitestRun (#1472)", () => {
     expect(calls.standalone).toBe(1);
     expect(calls.closed).toBe(1);
     expect(log).toHaveBeenCalledWith("[quick] vitest.config.ts: 3 test file(s).");
+  });
+
+  it("leaves out the tests under a folder it's told to, however they were found (#2366)", async () => {
+    const tools = resolve(root, "tools/src/scaffold.test.ts");
+    const { start, calls } = fakeVitest(
+      [spec("a"), spec(tools)],
+      [spec(resolve(root, "toolsy.ts"))],
+    );
+    const log = vi.fn();
+    const passed = await vitestRun(
+      root,
+      "vitest.config.ts",
+      { related: ["x.ts"], extra: ["y/"] },
+      start,
+      log,
+      ["tools"],
+    );
+
+    expect(passed).toBe(true);
+    // "tools" is a folder: toolsy.ts isn't in it.
+    expect(calls.ran[0]?.map((each) => each.moduleId)).toEqual(["a", resolve(root, "toolsy.ts")]);
+    expect(log).toHaveBeenCalledWith(
+      "[quick] vitest.config.ts: 1 test file(s) under tools/ left out.",
+    );
   });
 
   it("runs every test of the compiled config at its own worker limit", async () => {

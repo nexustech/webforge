@@ -1,9 +1,10 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { fieldsHiddenBy, holdsOverfullSlot, overfillsSlots } from "../library.js";
+import { fieldsHiddenBy } from "../component-def.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
+import { holdsOverfullSlot, overfillsSlots } from "../slots.js";
 import { columnLayoutsFor, imageSizes, MAX_COLUMNS, MIN_COLUMNS } from "./column-layouts.js";
 import { siteLibrary } from "./index.js";
 
@@ -762,7 +763,7 @@ describe("a List's style while it has an icon (2.9b)", () => {
 
   it("is unavailable while an icon takes the place of its markers, saying why", () => {
     expect(unavailable({ icon: "check" })).toBe(
-      "The list's icon takes the place of its markers. Remove the icon to choose a style.",
+      "The list's icon takes the place of its markers: remove the icon to choose a style.",
     );
     expect(unavailable({})).toBeUndefined();
     // A name Lucide doesn't have draws no icon, so the markers, and their style, stay.
@@ -808,5 +809,18 @@ describe("Social links (2.9b, PH2-4)", () => {
     ).toBe(
       '<div class="site-social flex flex-wrap gap-3 justify-start">Add your social profiles</div>',
     );
+  });
+});
+
+describe("a Heading's sizes (#2586)", () => {
+  it("offers Large, Medium and Small, in that order", () => {
+    const size = siteLibrary.components.Heading?.fields.size;
+    expect(
+      size?.kind === "select" ? size.options.map((option) => [option.value, option.label]) : [],
+    ).toEqual([
+      ["large", "Large"],
+      ["medium", "Medium"],
+      ["small", "Small"],
+    ]);
   });
 });

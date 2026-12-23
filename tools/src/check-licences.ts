@@ -19,7 +19,7 @@ import { z } from "zod";
  * exported sites bundle (architecture §8): it allows embedding and redistributing the fonts with
  * any software, only not selling them on their own.
  */
-export const ALLOWED_LICENCES: ReadonlySet<string> = new Set([
+const ALLOWED_LICENCES: ReadonlySet<string> = new Set([
   "0BSD",
   "Apache-2.0",
   "BlueOak-1.0.0",
@@ -36,7 +36,7 @@ export const ALLOWED_LICENCES: ReadonlySet<string> = new Set([
  * Licences a package may have if we patch it (`patchedDependencies` in pnpm-workspace.yaml): the
  * allowed ones except MPL-2.0, which allows only unmodified use.
  */
-export const PATCHABLE_LICENCES: ReadonlySet<string> = new Set(
+const PATCHABLE_LICENCES: ReadonlySet<string> = new Set(
   [...ALLOWED_LICENCES].filter((licence) => licence !== "MPL-2.0"),
 );
 
@@ -51,7 +51,7 @@ export type LicenceException = {
 };
 
 /** Reviewed exceptions, by package name. Keep each reason specific: who pulls it in and why it is fine. */
-export const LICENCE_EXCEPTIONS: ReadonlyMap<string, LicenceException> = new Map([
+const LICENCE_EXCEPTIONS: ReadonlyMap<string, LicenceException> = new Map([
   [
     "argparse",
     {

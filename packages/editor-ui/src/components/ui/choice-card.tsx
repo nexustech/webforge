@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type Ref, useId } from "react";
 import { cn } from "../../lib/cn.js";
+import { choiceChipClass } from "./choice-chip.js";
 
 /**
  * Goes on with a choice on Enter, as its form's button does: a radio doesn't submit its form by
@@ -41,10 +42,11 @@ export function ChoiceCard({
   const id = useId();
   return (
     <label
+      // The chip look every choice shares (`choiceChipClass`), in a card's own size and layout.
       className={cn(
-        "flex cursor-pointer flex-col gap-0.5 rounded-sm border border-border px-3 py-2 text-sm",
-        "hover:bg-hover has-[:checked]:border-selected-edge has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
-        "has-[:focus-visible]:focus-ring",
+        choiceChipClass(checked),
+        "flex flex-col gap-0.5 px-3 py-2 text-sm",
+        !checked && "hover:bg-hover",
       )}
     >
       <input

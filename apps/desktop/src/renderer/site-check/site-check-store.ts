@@ -11,9 +11,10 @@ import {
   SITE_CHECK_RULES,
   type UsedSelectors,
 } from "@webforge/site-check";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { createStore } from "zustand/vanilla";
+import { createGenerations } from "../editor/generations.js";
 import { localDay } from "../editor/page-updated.js";
 
 /** How long the site has to stay unchanged before it's checked again: typing doesn't recheck it. */
@@ -66,10 +67,20 @@ export type SiteCheck = {
 
 /** What Site Check reads and where it remembers what is ignored. */
 type SiteCheckOptions = {
+  /** The site's components as data, its own included (#2158): the session's list's, when asked. */
+  readonly catalogue: () => Catalogue;
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
-  /** Remembers what is ignored with the open site. */
-  readonly saveIgnored: (ignored: readonly string[]) => void;
+  /**
+   * Remembers what is ignored with the open site; answers whether the change stands: `false` when
+   * it wasn't remembered, and the site would open without it. Called with one save at a time.
+   */
+  readonly saveIgnored: (ignored: readonly string[]) => Promise<boolean>;
+  /**
+   * Called when a change wasn't remembered and the list is put back as the site will open with it
+   * (#2077): the person is told. Not called when a later change, which holds it, is saved instead.
+   */
+  readonly onPutBack?: () => void;
   /**
    * Whether the owner has confirmed the addresses Settings' Custom Code allows (#649): until then
    * they allow nothing. Left out, they never do.
@@ -106,8 +117,10 @@ type SiteCheckOptions = {
 export function createSiteCheck(
   document: ReadonlyStore<SiteDoc>,
   {
+    catalogue,
     ignored: initial,
     saveIgnored,
+    onPutBack,
     allowListConfirmed,
     publishedYear,
     onNetlify,
@@ -128,7 +141,7 @@ export function createSiteCheck(
     const used = selectors(site);
     return {
       site,
-      catalogue: CATALOGUE,
+      catalogue: catalogue(),
       allowListConfirmed: allowListConfirmed?.getState() ?? false,
       templateImages: TEMPLATE_IMAGE_HASHES,
       today: today(),
@@ -155,18 +168,24 @@ export function createSiteCheck(
     ignored: firstIgnored,
     site: checked,
   }));
+  // What the site opens with: as main loaded it, then as each save that stands sent it (#2077).
+  let remembered: ReadonlySet<string> = firstIgnored;
   const show = (ignored = state.getState().ignored) =>
     state.setState({ report: report(ignored), ignored, site: checked });
 
-  /** Counts rechecks: one that a change or `dispose` has overtaken stops. */
-  let pass = 0;
+  // The rechecks' passes (#2499): one that a change or `dispose` has overtaken stops, so its
+  // findings never reach `found` or the store. Only a setter's `live()` is used: a pass ends by
+  // setting `found` and `checked` as well as the store, through `show`, so it never sets through
+  // the setter itself.
+  const passes = createGenerations(state);
   const recheck = () => {
-    const mine = ++pass;
+    passes.end();
+    const { live } = passes.setter();
     const site = document.getState();
     const next = new Map<CheckRule, readonly Finding[]>();
     const rules = [...SITE_CHECK_RULES];
     const step = (deadline?: IdleDeadline) => {
-      if (mine !== pass) return;
+      if (!live()) return;
       // At least one rule each time; every rule left once the window has had no idle period in
       // IDLE_TIMEOUT_MS, so a busy one still gets there.
       const busy = deadline?.didTimeout === true;
@@ -188,7 +207,7 @@ export function createSiteCheck(
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const later = () => {
-    pass++;
+    passes.end();
     clearTimeout(timer);
     timer = setTimeout(recheck, RECHECK_DELAY_MS);
   };
@@ -205,13 +224,39 @@ export function createSiteCheck(
     stopPublished?.();
     stopNetlify?.();
   };
-  const changeIgnored = (ignored: ReadonlySet<string>) => {
-    show(ignored);
+  // One save at a time (#2077), so no answer can overtake another: a change made while one is out
+  // waits, the newest only, as it holds every change before it.
+  let saving = false;
+  let waiting: ReadonlySet<string> | null = null;
+  let disposed = false;
+  const save = (ignored: ReadonlySet<string>) => {
+    saving = true;
     // The latest ignored, as many as a site remembers; one-time tips marked *Done* first, so they
     // never come back.
     const done = [...ignored].filter(isDone);
     const others = [...ignored].filter((key) => !isDone(key));
-    saveIgnored([...done, ...others.slice(-(SITE_CHECK_IGNORED_MAX - done.length))]);
+    const sent = [...done, ...others.slice(-(SITE_CHECK_IGNORED_MAX - done.length))];
+    const answered = (stands: boolean) => {
+      saving = false;
+      if (disposed) return;
+      if (stands) remembered = new Set(sent);
+      const next = waiting;
+      waiting = null;
+      if (next !== null) {
+        // Saved with the change that waited, which holds this one: its answer settles it.
+        save(next);
+      } else if (!stands) {
+        // Not remembered: the list last remembered comes back, as the site will open with it.
+        show(remembered);
+        onPutBack?.();
+      }
+    };
+    void saveIgnored(sent).then(answered, () => answered(false));
+  };
+  const changeIgnored = (ignored: ReadonlySet<string>) => {
+    show(ignored);
+    if (saving) waiting = ignored;
+    else save(ignored);
   };
 
   return {
@@ -227,7 +272,8 @@ export function createSiteCheck(
       if (kept.length < ignored.size) changeIgnored(new Set(kept));
     },
     dispose() {
-      pass++;
+      disposed = true;
+      passes.end();
       clearTimeout(timer);
       stop();
     },

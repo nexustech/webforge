@@ -1,8 +1,12 @@
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   checkoutOf,
+  cimProcess,
   claimedRunName,
   classify,
   containerRuns,
@@ -22,6 +26,8 @@ import {
   parseWindowsProcesses,
   pathsIn,
   scanMachine,
+  systemExec,
+  WINDOWS_LIST,
   workingDirectory,
 } from "./heavy-run-scan.js";
 
@@ -37,7 +43,32 @@ const isCheckout = (folder: string) => checkouts.has(folder);
 
 const recorded = (name: string) =>
   readFileSync(new URL(`../../test/fixtures/machine-busy/${name}`, import.meta.url), "utf8");
-const tree = (name: string) => parseWindowsProcesses(recorded(`${name}.json`));
+
+/** Processes as {@link WINDOWS_LIST} lists them: each command line in Base64 (#2571). */
+const listed = (processes: readonly Process[]) =>
+  JSON.stringify(
+    processes.map((each) => ({
+      ProcessId: each.pid,
+      ParentProcessId: each.ppid,
+      CommandLine: each.command === "" ? null : Buffer.from(each.command).toString("base64"),
+      Started: each.started?.toISOString() ?? null,
+    })),
+  );
+
+/** A recorded list, whose command lines were recorded as they are, as WINDOWS_LIST lists it. */
+const recordedList = (name: string) =>
+  listed(
+    z
+      .array(cimProcess.extend({ CommandLine: z.string().nullable() }))
+      .parse(JSON.parse(recorded(name)))
+      .map((each) => ({
+        pid: each.ProcessId,
+        ppid: each.ParentProcessId,
+        command: each.CommandLine ?? "",
+        started: each.Started === null ? undefined : new Date(each.Started),
+      })),
+  );
+const tree = (name: string) => parseWindowsProcesses(recordedList(`${name}.json`));
 
 /** The runs in a process list, without their start times. */
 const found = (processes: readonly Process[], lookups = {}) =>
@@ -51,6 +82,23 @@ const moved = (processes: readonly Process[], to: string, shift: number): Proces
     ppid: each.ppid + shift,
     command: each.command.replaceAll("worktrees\\stream-c", `worktrees\\${to}`),
   }));
+
+/** The process list as PowerShell gives it, and `docker inspect`'s output, if any container. */
+const windows =
+  (processes: readonly Process[], inspect?: string): Exec =>
+  async (command, args) => {
+    if (command === "powershell.exe") return listed(processes);
+    if (command === "docker" && inspect !== undefined) return args[0] === "ps" ? "abc" : inspect;
+    return undefined;
+  };
+/** What scanMachine finds in a process list on Windows, without the start times. */
+const scan = (processes: readonly Process[], self?: number, inspect?: string) =>
+  scanMachine({
+    platform: "win32",
+    exec: windows(processes, inspect),
+    isCheckout,
+    ...(self === undefined ? {} : { self }),
+  }).then((runs) => runs.map(({ run, worktree }) => ({ run, worktree })));
 
 describe("heavyRuns, on the recorded trees", () => {
   it.each([
@@ -224,6 +272,95 @@ describe("heavyRuns, on a script that claims the machine", () => {
   });
 });
 
+describe("heavyRuns, on static checks taken before the claim (#2722)", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 21, 9, minute));
+  const folder = STREAM_C.replaceAll("/", "\\");
+  const tree = "C:\\Users\\me\\AppData\\Local\\Temp\\webforge-scaffolds-a1\\tree";
+  const checking = (launcher: string, claimer: string): Process[] => [
+    { pid: 1, ppid: 0, command: launcher, started: at(0) },
+    { pid: 2, ppid: 1, command: claimer, started: at(0) },
+    { pid: 3, ppid: 2, command: "pnpm.exe run check:static", started: at(1) },
+    {
+      pid: 4,
+      ppid: 3,
+      command: `node ${folder}\\node_modules\\typescript\\bin\\tsc -b`,
+      started: at(1),
+    },
+  ];
+
+  it("isn't a run while check:quick's or check's static checks go", () => {
+    for (const script of ["check:quick", "check"]) {
+      const claimer = `node ${folder}\\tools\\src\\heavy-run.ts ${script}`;
+      expect(found(checking(`pnpm.exe ${script}`, claimer))).toEqual([]);
+    }
+  });
+
+  it("is check once check's tests start without them", () => {
+    const claimer = `node ${folder}\\tools\\src\\heavy-run.ts check`;
+    const running: Process[] = [
+      ...checking("pnpm.exe check", claimer).slice(0, 2),
+      { pid: 5, ppid: 2, command: "pnpm.exe run check:tests", started: at(4) },
+      { pid: 6, ppid: 5, command: "pnpm.exe test", started: at(4) },
+      {
+        pid: 7,
+        ppid: 6,
+        command: `node ${folder}\\node_modules\\vitest\\vitest.mjs run --coverage`,
+        started: at(4),
+      },
+    ];
+    expect(heavyRuns(running, { isCheckout })).toEqual([
+      { run: "check", worktree: STREAM_C, started: at(4) },
+    ]);
+  });
+
+  it("isn't a run while try-scaffolds installs its tree and checks it", () => {
+    const claimer = `node ${folder}\\tools\\src\\try-scaffolds.ts`;
+    expect(isClaimer(claimer)).toBe(true);
+    const preparing: Process[] = [
+      ...checking("pnpm.exe try-scaffolds", claimer),
+      {
+        pid: 5,
+        ppid: 2,
+        command: "pnpm.exe install --frozen-lockfile --prefer-offline",
+        started: at(0),
+      },
+    ];
+    expect(found(preparing)).toEqual([]);
+  });
+
+  it("is try-scaffolds once its quick check holds the machine", () => {
+    const claimer = `node ${folder}\\tools\\src\\try-scaffolds.ts`;
+    const running: Process[] = [
+      ...checking("pnpm.exe try-scaffolds", claimer).slice(0, 2),
+      {
+        pid: 5,
+        ppid: 2,
+        command: `C:\\nodejs\\node.exe tools/src/check-quick.ts --static-checked --except tools/ ${tree}\\a.ts`,
+        started: at(9),
+      },
+    ];
+    // The scratch tree is a worktree too: the run is still the checkout's that started it, as
+    // the lock's holder names it, so machine-busy lists it once.
+    const withTree = (path: string) => isCheckout(path) || path === tree.replaceAll("\\", "/");
+    expect(heavyRuns(running, { isCheckout: withTree })).toEqual([
+      { run: "try-scaffolds", worktree: STREAM_C, started: at(9) },
+    ]);
+    // As pnpm starts it on Windows, by a relative path: unknown, never the tree its tests name.
+    const relative = running.map((each) =>
+      each.pid === 2 ? { ...each, command: "node  tools/src/try-scaffolds.ts" } : each,
+    );
+    const vitest: Process = {
+      pid: 6,
+      ppid: 5,
+      command: `C:\\nodejs\\node.exe ${tree}\\node_modules\\vitest\\vitest.mjs`,
+      started: at(9),
+    };
+    expect(heavyRuns([...relative, vitest], { isCheckout: withTree })).toEqual([
+      { run: "try-scaffolds", worktree: undefined, started: at(9) },
+    ]);
+  });
+});
+
 describe("heavyRuns, on machine-busy --claim", () => {
   const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
   const folder = STREAM_C.replaceAll("/", "\\");
@@ -289,30 +426,6 @@ describe("heavyRuns, on machine-busy --claim", () => {
 
 describe("scanMachine, leaving out the caller's own runs", () => {
   const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
-  /** The process list as PowerShell gives it, and `docker inspect`'s output, if any container. */
-  const windows =
-    (processes: readonly Process[], inspect?: string): Exec =>
-    async (command, args) => {
-      if (command === "powershell.exe") {
-        return JSON.stringify(
-          processes.map((each) => ({
-            ProcessId: each.pid,
-            ParentProcessId: each.ppid,
-            CommandLine: each.command,
-            Started: each.started?.toISOString() ?? null,
-          })),
-        );
-      }
-      if (command === "docker" && inspect !== undefined) return args[0] === "ps" ? "abc" : inspect;
-      return undefined;
-    };
-  const scan = (processes: readonly Process[], self?: number, inspect?: string) =>
-    scanMachine({
-      platform: "win32",
-      exec: windows(processes, inspect),
-      isCheckout,
-      ...(self === undefined ? {} : { self }),
-    }).then((runs) => runs.map(({ run, worktree }) => ({ run, worktree })));
 
   it("leaves out the run it's part of, and finds another worktree's", async () => {
     const mine = tree("e2e");
@@ -391,6 +504,64 @@ describe("scanMachine, leaving out the caller's own runs", () => {
   });
 });
 
+describe("a run in a wrapper such as `timeout` (#2680)", () => {
+  // Recorded on the shared machine on 20 Dec 2026, through Claude's Bash and PowerShell tools, with
+  // a stand-in for the claim: pids, parents and start times as recorded, the stand-in replaced by
+  // the claim pnpm starts for `check:quick` (`cmd /d /s /c node tools/src/heavy-run.ts …` and its
+  // `node`). In Git Bash, `timeout` and the pnpm shim it starts (`sh …/pnpm`) each name as parent a
+  // fork that has gone, so nothing links the wrapper to the run under it.
+  /** The claim's own process, which scans: `node tools/src/heavy-run.ts …`. */
+  const claimOf = (processes: readonly Process[]) =>
+    processes.find((each) => each.command.startsWith("node") && each.command.includes("heavy-run"))
+      ?.pid;
+
+  it("leaves out the claim's own `timeout … pnpm check:quick`", async () => {
+    const mine = tree("bash-tool-timeout");
+    expect(mine.find((each) => each.command.includes("timeout.exe"))?.command).toContain(
+      "pnpm check:quick",
+    );
+    expect(await scan(mine, claimOf(mine))).toEqual([]);
+  });
+
+  it("still waits for another worktree's unlocked run in a `timeout`", async () => {
+    const mine = tree("bash-tool-timeout");
+    const theirs = moved(tree("bash-tool-timeout-unlocked"), "stream-a", 100_000);
+    expect(await scan([...mine, ...theirs], claimOf(mine))).toEqual([
+      { run: "check:quick", worktree: STREAM_A },
+    ]);
+  });
+
+  it("reports a run in a `timeout` once, as the process it starts", () => {
+    const runs = heavyRuns(tree("bash-tool-timeout-unlocked"), { isCheckout });
+    expect(runs.map(({ run, worktree }) => ({ run, worktree }))).toEqual([
+      { run: "check:quick", worktree: STREAM_C },
+    ]);
+    // The `sh` shim's start, not the wrapper's.
+    expect(runs[0]?.started?.toISOString()).toBe("2026-12-20T21:05:05.356Z");
+  });
+
+  it("lets two claims in a `timeout`, both waiting, not wait on each other", async () => {
+    const mine = tree("bash-tool-timeout");
+    const theirs = moved(mine, "stream-a", 100_000);
+    expect(await scan([...mine, ...theirs], claimOf(mine))).toEqual([]);
+    expect(await scan([...mine, ...theirs], claimOf(theirs))).toEqual([]);
+    // Nor are they runs to `pnpm machine-busy`: each is waiting.
+    expect(await scan([...mine, ...theirs])).toEqual([]);
+  });
+
+  it.each([
+    ["bash-tool", "`cd <worktree> && pnpm check:quick` through the Bash tool"],
+    ["powershell-tool", "`pnpm check:quick` through the PowerShell tool"],
+  ])("leaves out the claim's own processes in %s: %s", async (name) => {
+    const mine = tree(name);
+    const theirs = moved(tree("bash-tool-timeout-unlocked"), "stream-a", 100_000);
+    expect(await scan(mine, claimOf(mine))).toEqual([]);
+    expect(await scan([...mine, ...theirs], claimOf(mine))).toEqual([
+      { run: "check:quick", worktree: STREAM_A },
+    ]);
+  });
+});
+
 describe("heavyRuns, with working directories (Linux and macOS)", () => {
   it("takes a run's worktree from its working directory first", () => {
     const processes = parsePs("  700     1 01:02 pnpm check:quick\n", new Date());
@@ -420,8 +591,10 @@ describe("classify", () => {
     ["pnpm visual", "visual"],
     ["pnpm visual:docker --update", "visual:docker"],
     ["pnpm template-thumbnails", "template-thumbnails"],
+    ["pnpm try-scaffolds", "try-scaffolds"],
     ["pnpm exec playwright test app/menus.spec.ts", "e2e"],
     ["node  tools/src/check-quick.ts", "check:quick"],
+    ["node tools/src/try-scaffolds.ts", "try-scaffolds"],
     ["node tools/src/visual-docker.ts", "visual:docker"],
     [
       "node tools/src/visual-docker.ts --update -- --project=template-thumbnails",
@@ -440,6 +613,20 @@ describe("classify", () => {
       "check:quick",
     ],
     ["/bin/sh /c/nodejs/pnpm check:quick", "check:quick"],
+    // Its program however it's written: a launcher's extension, a full path, any case.
+    ['"C:\\Program Files\\nodejs\\NODE.EXE" C:\\n\\pnpm.cjs check:quick', "check:quick"],
+    ["C:\\nodejs\\pnpm.CMD check", "check"],
+    ["npx.cmd playwright test app/x.spec.ts", "e2e"],
+    [
+      '"C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe" run -v D:\\w:/src i',
+      "visual:docker",
+    ],
+    ["bash /c/nodejs/pnpm e2e", "e2e"],
+    ["C:\\WINDOWS\\system32\\cmd.exe /d /s /c playwright test", "e2e"],
+    ['"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command pnpm e2e', "e2e"],
+    ["powershell.exe -Command pnpm bench", "bench"],
+    // Its run goes on inside WSL, which Windows' process list doesn't show.
+    ["C:\\WINDOWS\\system32\\wsl.exe -- pnpm e2e", "e2e"],
     // What heavy-run.ts starts once it holds the machine, and what CI runs: `<name>:run`.
     ["pnpm.exe run check:run", "check"],
     ["pnpm run check:quick:run", "check:quick"],
@@ -450,6 +637,7 @@ describe("classify", () => {
     ["pnpm run visual:run", "visual"],
     ["pnpm run visual:docker:run --update", "visual:docker"],
     ["pnpm run template-thumbnails:run", "template-thumbnails"],
+    ["pnpm run check:tests", "check"],
   ])("finds %s as %s", (command, run) => {
     expect(classify(command)).toBe(run);
   });
@@ -470,6 +658,13 @@ describe("classify", () => {
     // A script or a message that names a run isn't one; what a script starts is found on its own.
     "bash -c 'pnpm check:quick 2>&1 | tail -5'",
     'git commit -m "docs: run pnpm e2e first"',
+    // A wrapper is no run: the run is the process it starts, listed on its own (#2680).
+    "timeout 3500 pnpm check:quick",
+    '"C:\\Program Files\\Git\\usr\\bin\\timeout.exe" 120 pnpm check:quick',
+    "nice -n 10 pnpm e2e",
+    "env CI=1 pnpm bench",
+    "nohup npx playwright test",
+    "/usr/bin/time node tools/src/check-quick.ts",
     "",
   ])("doesn't take %j for a heavy run", (command) => {
     expect(classify(command)).toBeUndefined();
@@ -563,13 +758,75 @@ describe("parsing the process lists", () => {
     expect(() => parseWindowsProcesses('[{"ProcessId":"4"}]')).toThrow();
   });
 
-  it("reads a command line with a control character Windows PowerShell left in it", () => {
-    // Seen on the shared machine: JSON.parse refused the whole list for one such command line.
-    const json = `[{"ProcessId":5,"ParentProcessId":4,"CommandLine":"pnpm\u0001 e2e","Started":null}]\r\n`;
-    expect(parseWindowsProcesses(json)).toEqual([
-      { pid: 5, ppid: 4, command: "pnpm  e2e", started: undefined },
-    ]);
+  it("decodes each command line from Base64, whatever it holds (#2571)", () => {
+    // What broke the list before: curly quotes, which the console's code page turned straight
+    // (#2568), and a control character ConvertTo-Json left as it was; then other scripts.
+    const commands = [
+      "bash -c 'echo \u201cAbout us\u201d'",
+      "pnpm\u0001 e2e",
+      "node \u0645\u062e\u0628\u0632 \u65e5\u672c\u8a9e.js",
+      "echo \u{1f370}",
+    ];
+    const processes = commands.map((command, at) => ({
+      pid: at + 10,
+      ppid: 4,
+      command,
+      started: undefined,
+    }));
+    const json = listed(processes);
+    expect(json).toMatch(/^[\x20-\x7e]*$/);
+    expect(parseWindowsProcesses(json)).toEqual(processes);
   });
+
+  it("fails on a list it can't read, showing how it starts but not a command line", () => {
+    expect(() => parseWindowsProcesses("Get-CimInstance : Access denied\r\n")).toThrow(
+      `PowerShell's process list couldn't be read: 33 characters, starting "Get-CimInstance : Access denied".`,
+    );
+    // A command line as it was before Base64: not read, and not shown. (One without a space can
+    // be valid Base64, `node` or `pnpm`, so this one has spaces.)
+    const plain =
+      '[{"ProcessId":6,"ParentProcessId":4,"CommandLine":"pnpm e2e my-bakery","Started":null}]';
+    expect(() => parseWindowsProcesses(plain)).toThrow(
+      `${plain.length} characters, starting "[{\\"ProcessId\\":6,\\"ParentProcessId\\":4,"; [0].CommandLine: invalid_format.`,
+    );
+    // Which fields failed, the first three, by path and code only.
+    const typeless = JSON.stringify({
+      ProcessId: "x",
+      ParentProcessId: "y",
+      CommandLine: 1,
+      Started: 2,
+    });
+    expect(() => parseWindowsProcesses(typeless)).toThrow(
+      "; ProcessId: invalid_type, ParentProcessId: invalid_type, CommandLine: invalid_type and 1 more.",
+    );
+  });
+
+  it("asks PowerShell for each command line in Base64, so the list is ASCII (#2571)", () => {
+    // The guard: a later edit can't select the command line as it is.
+    expect(WINDOWS_LIST).toContain(
+      "@{n='CommandLine';e={if($_.CommandLine){[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_.CommandLine))}else{$null}}}",
+    );
+    expect(WINDOWS_LIST).not.toMatch(/[,\s]CommandLine[,\s]/);
+  });
+
+  it.runIf(process.platform === "win32")(
+    "reads a live process's command line through PowerShell, curly quotes and all",
+    async () => {
+      const marker = "\u201cAbout us\u201d \u65e5\u672c\u8a9e \u{1f370}";
+      const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", marker], {
+        stdio: "ignore",
+      });
+      try {
+        const processes = await listProcesses("win32", systemExec, new Date());
+        const own = processes.find((each) => each.pid === child.pid);
+        expect(own?.command).toContain(marker);
+        expect(processes.find((each) => each.pid === 0)?.command).toBe("");
+      } finally {
+        child.kill();
+      }
+    },
+    scaledTestTimeout(30_000),
+  );
 
   it("reads ps's lines, dating each from its elapsed time", () => {
     const now = new Date("2026-11-30T12:00:00Z");
@@ -613,7 +870,7 @@ describe("gathering", () => {
       fakeSync(answers)(command, args);
 
   it("lists processes through PowerShell on Windows, and ps elsewhere", async () => {
-    const json = recorded("bench.json");
+    const json = recordedList("bench.json");
     expect(await listProcesses("win32", fake({ "powershell.exe": json }), new Date())).toHaveLength(
       7,
     );

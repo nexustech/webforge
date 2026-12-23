@@ -33,6 +33,7 @@ import { type Box, onFrameScrolled, textLines } from "./bar-placement.js";
 import { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
 import { visibleSideways } from "./canvas-scroll.js";
 import { canvasZoom } from "./canvas-zoom.js";
+import { CHROME_COLOURS, SPACING_TINTS } from "./chrome-colours.js";
 import { inEditorWindow } from "./context-menu.js";
 import { startGripDrag } from "./grip-drag.js";
 import {
@@ -42,6 +43,7 @@ import {
   elementOf,
   GRIPS_HELD,
   OVERLAY,
+  ROOT_DROP_ZONE,
   shownElementOf,
 } from "./puck-dom.js";
 import { useViewOption } from "./view-attributes.js";
@@ -99,8 +101,6 @@ export function boxHandleFields(
  * clicks on its text, and the Edit panel's Space inside and Space outside set the same values
  * (WCAG 2.5.8's Equivalent exception; UR-12, product owner, 1 Dec 2026).
  */
-/** The grips' solid tints (SP-3): the spacing overlay's, strong enough to grab. */
-const GRIP_TINT = { margin: "#e8913a", padding: "#5f9e45" } as const;
 
 /** The rules that put a grip onto its edge, its target only as deep as the room it has (#1821). */
 const onEdge = (selector: (side: BoxSide) => string) =>
@@ -136,8 +136,8 @@ export const SPACING_HANDLES_CSS = `
   border-radius: calc(3px / var(--wf-zoom, 1));
   background: var(--wf-grip-tint);
 }
-.wf-grip[data-property="padding"] { --wf-grip-tint: ${GRIP_TINT.padding}; }
-.wf-grip[data-property="margin"] { --wf-grip-tint: ${GRIP_TINT.margin}; --wf-grip-at: -24px; }
+.wf-grip[data-property="padding"] { --wf-grip-tint: ${SPACING_TINTS.padding.grip}; }
+.wf-grip[data-property="margin"] { --wf-grip-tint: ${SPACING_TINTS.margin.grip}; --wf-grip-at: -24px; }
 .wf-grip[data-side="top"], .wf-grip[data-side="bottom"] {
   left: calc(50% - 46px / var(--wf-zoom, 1));
   width: calc(28px / var(--wf-zoom, 1));
@@ -188,8 +188,8 @@ ${onEdge(
   z-index: 2;
   padding: 2px 6px;
   border-radius: 4px;
-  background: #1f1f1f;
-  color: #fff;
+  background: ${CHROME_COLOURS.readout};
+  color: ${CHROME_COLOURS.onFill};
   font: 500 12px/16px system-ui, sans-serif;
   white-space: nowrap;
   pointer-events: none;
@@ -205,6 +205,50 @@ const TIGHT_PADDING = 12;
 
 /** The room, in pixels on screen, a grip outside its edge needs there: its 24 px target (#1821). */
 const ROOM_OUTSIDE = 24;
+
+/** What {@link pageSize} reads of the canvas's page. */
+type PageDocument = {
+  readonly documentElement: Pick<
+    HTMLElement,
+    "clientWidth" | "clientHeight" | "getBoundingClientRect"
+  >;
+  querySelector(
+    selector: string,
+  ): Pick<Element, "scrollWidth" | "scrollHeight" | "getBoundingClientRect"> | null;
+};
+
+/**
+ * The size of the page the canvas shows, in its own pixels, for the room past an element's edges:
+ * how far its content reaches, the sections in Puck's root drop zone, from the page's top-left, or
+ * the frame's view where the page is smaller (a short page, which the frame shows above empty
+ * canvas). **Never the page's own scroll size** (`documentElement.scrollWidth`, `scrollHeight`):
+ * that counts what overflows the page, and the canvas's own grips and floating + do, past its
+ * edges. A grip drawn half past the page's edge widened `scrollWidth` by its overflow, the next
+ * measure read that as room for it there, and it stayed, the canvas scrolling sideways (#2242). The
+ * canvas's chrome is drawn beside the root drop zone, not in it, so the zone's scroll size is the
+ * content's alone. Not the root's box either: the page is as tall as the frame's view, its
+ * sections running on below it. Without a drop zone, the root's box.
+ */
+export function pageSize(document: PageDocument): {
+  readonly width: number;
+  readonly height: number;
+} {
+  const view = document.documentElement;
+  const page = view.getBoundingClientRect();
+  const sections = document.querySelector(ROOT_DROP_ZONE);
+  const zone = sections?.getBoundingClientRect();
+  const content =
+    sections === null || zone === undefined
+      ? { width: page.width, height: page.height }
+      : {
+          width: zone.left - page.left + sections.scrollWidth,
+          height: zone.top - page.top + sections.scrollHeight,
+        };
+  return {
+    width: Math.max(content.width, view.clientWidth),
+    height: Math.max(content.height, view.clientHeight),
+  };
+}
 
 /**
  * Where the grips go, as the sides each attribute lists: padding grips moved outside their edge
@@ -466,7 +510,8 @@ export function useAddPlace(
       let next = wrapper.nextElementSibling;
       while (next !== null && !next.matches(COMPONENT)) next = next.nextElementSibling;
       const nextElement = next === null ? null : shownElementOf(next);
-      let roomBelow = document.documentElement.scrollHeight - (edge.bottom + view.scrollY);
+      // To the page's own end, never its scroll size, which this + would grow (#2242, pageSize).
+      let roomBelow = pageSize(document).height - (edge.bottom + view.scrollY);
       if (nextElement !== null) {
         const nextBox = paddingBoxOf(nextElement);
         const nextTop = Number.parseFloat(view.getComputedStyle(nextBox).paddingTop) || 0;
@@ -886,7 +931,9 @@ export function SpacingHandles({
       const shown = box.getBoundingClientRect();
       const outer = (element ?? box).getBoundingClientRect();
       const style = frame.getComputedStyle(box);
-      const page = document.documentElement;
+      // The page's own size, never its scroll size: a grip past its edge would read the room it
+      // took there as room for itself, and stay (#2242, pageSize).
+      const page = pageSize(document);
       const left = shown.left + frame.scrollX;
       const top = shown.top + frame.scrollY;
       // By the zoom now: a change of zoom renders the outline again, which measures again below.
@@ -899,13 +946,13 @@ export function SpacingHandles({
         },
         {
           top,
-          right: page.scrollWidth - (left + shown.width),
-          bottom: page.scrollHeight - (top + shown.height),
+          right: page.width - (left + shown.width),
+          bottom: page.height - (top + shown.height),
           left,
         },
         {
           top: outer.top + frame.scrollY,
-          bottom: page.scrollHeight - (outer.bottom + frame.scrollY),
+          bottom: page.height - (outer.bottom + frame.scrollY),
         },
         canvasZoom(outline),
       );

@@ -29,7 +29,13 @@ describe("new-component's files", () => {
     expect(module).toContain("const priceList = defineSection({");
     expect(module).toContain('name: "price-list",');
     expect(module).toContain('label: t("section.priceList"),');
-    expect(module).toContain("<SectionTitle>{values.title}</SectionTitle>");
+    // Its header and fields are the shared ones (#1997): no header markup of its own.
+    expect(module).toContain("<SectionHeader title={values.title} text={values.text} bare />");
+    expect(module).toContain("title: TITLE_FIELD,");
+    expect(module).toContain("text: TEXT_FIELD,");
+    expect(module).not.toMatch(/SectionTitle|SectionIntro|BodyText|kind: "/);
+    // Its background written out, so the choice is seen.
+    expect(module).toContain('frame: () => "bg-base-100",');
     expect(module).toContain("PriceList: priceList,");
     expect(module).not.toContain("padding");
     // Its content width (3.21), Narrow as a section of text is.
@@ -45,6 +51,9 @@ describe("new-component's files", () => {
 
     expect(element).toContain("const priceList = defineComponent({");
     expect(element).toContain("margin: MARGIN_FIELD,");
+    // Its text field is the shared one (#1997).
+    expect(element).toContain("text: TEXT_FIELD,");
+    expect(element).not.toContain('kind: "richtext"');
     expect(element).toContain('category: t("category.text"),');
     expect(moduleFile(names, "section", "pricing")).toContain('category: t("category.pricing"),');
     expect(child).toContain('place: "child",');
@@ -200,6 +209,10 @@ describe("newComponent", () => {
       join(root, "packages/i18n/src/en/components/basic.ts"),
       'export const basic = {\n  "category.text": "Text",\n  "category.layout": "Layout",\n} as const;\n',
     );
+    writeFileSync(
+      join(root, "packages/site-components/src/content-width.test.tsx"),
+      'const DEFAULTS: Readonly<Record<string, ContentWidth>> = {\n  Hero: "wide",\n};\n',
+    );
     mkdirSync(join(root, "docs/help"), { recursive: true });
     writeFileSync(
       join(root, "docs/help/sections.md"),
@@ -231,10 +244,16 @@ describe("newComponent", () => {
       "packages/i18n/src/en/components/priceList.ts",
       "packages/site-components/src/catalogue/index.ts",
       "packages/i18n/src/en/components/index.ts",
+      "packages/site-components/src/content-width.test.tsx",
       "docs/help/sections.md",
     ]);
     const read = (path: string) => readFileSync(join(at, path), "utf8");
     expect(read(written[0] ?? "")).toContain("defineSection");
+    // Every section's default width is listed, at the width its module gives it (#2381).
+    expect(read(written[0] ?? "")).toContain('contentWidth: "narrow",');
+    expect(read("packages/site-components/src/content-width.test.tsx")).toContain(
+      '  Hero: "wide",\n  PriceList: "narrow",\n};',
+    );
     expect(read("packages/site-components/src/catalogue/index.ts")).toContain(
       "priceListComponents,",
     );
@@ -247,18 +266,18 @@ describe("newComponent", () => {
   it("refuses a type another family defines, writing nothing", () => {
     const at = repository();
     writeFileSync(
-      join(at, "packages/site-components/src/catalogue/sections.tsx"),
-      "export const sectionsComponents: Readonly<Record<string, ComponentDef>> = {\n  Hero: hero,\n  Faq: faq,\n};\n",
+      join(at, "packages/site-components/src/catalogue/faq.tsx"),
+      "export const faqComponents: Readonly<Record<string, ComponentDef>> = {\n  Faq: faq,\n  FaqItem: faqItem,\n};\n",
     );
     const before = readFileSync(
       join(at, "packages/site-components/src/catalogue/index.ts"),
       "utf8",
     );
 
-    expect(() => newComponent(request({ type: "Hero" }), at, NO_STEPS)).toThrow(
-      "The catalogue has a Hero already",
+    expect(() => newComponent(request({ type: "FaqItem" }), at, NO_STEPS)).toThrow(
+      "The catalogue has a FaqItem already",
     );
-    expect(existsSync(join(at, "packages/site-components/src/catalogue/hero.tsx"))).toBe(false);
+    expect(existsSync(join(at, "packages/site-components/src/catalogue/faq-item.tsx"))).toBe(false);
     expect(readFileSync(join(at, "packages/site-components/src/catalogue/index.ts"), "utf8")).toBe(
       before,
     );
@@ -362,6 +381,11 @@ describe("pnpm new-component", () => {
     );
     write("packages/i18n/src/en/components/basic.ts", '{ "category.text": "Text" }\n');
     write("docs/help/elements.md", "---\nid: elements\nupdated: 2026-11-01\n---\n\n# Elements\n");
+    write("docs/help/sections.md", "---\nid: sections\nupdated: 2026-11-01\n---\n\n# Sections\n");
+    write(
+      "packages/site-components/src/content-width.test.tsx",
+      'const DEFAULTS: Readonly<Record<string, ContentWidth>> = {\n  Hero: "wide",\n};\n',
+    );
     return root;
   }
   const printed = (stream: { mock: { calls: unknown[][] } }) =>
@@ -388,7 +412,23 @@ describe("pnpm new-component", () => {
 
     expect(printed(output)).toContain("wrote docs/help/elements.md");
     expect(printed(output)).toContain("word its help page's heading, then pnpm check:quick");
+    // An element has no content width of its own to note.
+    expect(printed(output)).not.toContain("content-width.test.tsx");
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it("asks for a section's width entry to say when it came (#2381)", () => {
+    const at = repository();
+    const output = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    main(["PriceList", "--place", "section", "--help-page", "sections", "--category", "text"], {
+      root: at,
+      steps: { format: () => true, catalogueData: () => true },
+    });
+
+    expect(printed(output)).toContain(
+      "content-width.test.tsx's DEFAULTS a // New in <item> comment",
+    );
   });
 
   it("says when it can't, or when formatting or the catalogue's data failed", () => {
@@ -420,6 +460,7 @@ describe("new-component's output passes help-check (#979)", () => {
     const root = tempDir();
     for (const path of [
       "packages/site-components/src/catalogue",
+      "packages/site-components/src/content-width.test.tsx",
       "packages/i18n/src/en",
       HELP_PATHS.pages,
       HELP_PATHS.catalogue,

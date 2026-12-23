@@ -1,13 +1,14 @@
 import { t } from "@webforge/i18n/components";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import {
   ENTRANCE_FIELDS,
   entranceAttributes,
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { starterItems } from "../section-items.js";
 import { TITLE_CLASSES } from "../typography.js";
 
 /**
@@ -26,19 +27,21 @@ const tabs = defineComponent({
     ...ENTRANCE_FIELDS,
   },
   defaults: {
-    tabs: [1, 2].map((number) => ({
-      type: "Tab",
-      props: {
-        id: `tab-${number}`,
+    tabs: starterItems(
+      "Tab",
+      "tab",
+      [1, 2].map((number) => ({
         label: t("starter.tabLabel", { number }),
+        // Its Text's id is the tab's with `-text`.
         content: [
           {
             type: "Text",
             props: { id: `tab-${number}-text`, text: `<p>${t("starter.tabText")}</p>` },
           },
         ],
-      },
-    })),
+      })),
+      1,
+    ),
   },
   behaviours: (values) => ["tabs", ...entranceBehaviours(values)],
   render: ({ values, slots }) => {

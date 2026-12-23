@@ -37,9 +37,32 @@ describe("the card for a reply's held changes (6.9e, AIA-5)", () => {
 
   it("can't be applied twice while applying", () => {
     render(<HeldCard held={HELD} links={[]} applying onApply={vi.fn()} onDiscard={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Applying…" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Discard" }).hasAttribute("disabled")).toBe(true);
+    // Off, saying why, and still in the keyboard's reach (#2187).
+    for (const name of ["Applying…", "Discard"]) {
+      expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).toBe("true");
+    }
   });
+
+  it.each([
+    [false, "Apply Changes"],
+    [true, "Applying…"],
+  ])(
+    "is named by the label it shows, not the room kept for the other (applying: %s, #2717)",
+    (applying, label) => {
+      render(
+        <HeldCard
+          held={HELD}
+          links={[]}
+          applying={applying}
+          onApply={vi.fn()}
+          onDiscard={vi.fn()}
+        />,
+      );
+      const button = screen.getByRole("button", { name: label });
+      expect(button.textContent).toBe(label);
+      expect(button.hasAttribute("aria-label")).toBe(false);
+    },
+  );
 
   it("says why nothing is waiting any more: discarded, or dropped for a new message", () => {
     const { rerender } = render(

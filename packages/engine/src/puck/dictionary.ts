@@ -38,8 +38,10 @@ export const PUCK_MESSAGES = {
   "field-external-search": "puck.field.external.search",
   "field-external-togglefilters": "puck.field.external.toggleFilters",
   "field-external-item": "puck.field.external.item",
-  "field-external-result-singular": "puck.field.external.resultOne",
-  "field-external-result-plural": "puck.field.external.resultMany",
+  // Puck asks for both and shows the singular when its count is 1 (its ExternalInput's footer), so
+  // a language whose plurals split further gets the plural for every other count (#1754).
+  "field-external-result-singular": "puck.field.external.result.one",
+  "field-external-result-plural": "puck.field.external.result.other",
   "field-richtext-bold": "puck.richText.bold",
   "field-richtext-italic": "puck.richText.italic",
   "field-richtext-underline": "puck.richText.underline",

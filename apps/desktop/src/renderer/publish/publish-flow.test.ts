@@ -1,4 +1,5 @@
 import { createSite, type MediaId, type PublishDestination, type SiteDoc } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { ReadVersionSiteResult, VersionsApi } from "../../shared/ipc/versions.js";
@@ -98,6 +99,7 @@ function flowOf({
   };
   const flow = {
     site: () => site,
+    catalogue: () => CATALOGUE,
     flushCanvas: vi.fn(() => {
       order.push("flush");
     }),
@@ -199,7 +201,7 @@ describe("publishTo (4.5, F-PB-2)", () => {
     const { flow } = flowOf({ results: [{ status: "sign-in-needed" }] });
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining("Type the password again"),
+      "The site wasn't published, as this computer doesn't have the destination's password. Edit the destination to type it again, then publish.",
       expect.objectContaining({ id: "progress", action: null }),
     );
     expect(flow.showDestinations).toHaveBeenCalled();
@@ -268,6 +270,22 @@ describe("publishTo (4.5, F-PB-2)", () => {
     setFailureLog(undefined);
   });
 
+  it("says publishing didn't work when it fails once started, and logs it once (#2077)", async () => {
+    const failures: string[] = [];
+    setFailureLog(async (context) => {
+      failures.push(context);
+    });
+    const { flow, api } = flowOf();
+    flow.flushCanvas.mockImplementationOnce(() => {
+      throw new Error("gone");
+    });
+    await publishTo(flow, destination);
+    setFailureLog(undefined);
+    expect(api.publish).not.toHaveBeenCalled();
+    expect(failures).toEqual(["publish"]);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Publishing didn't work. Publish again.");
+  });
+
   it("says so when the call itself fails, and reports it", async () => {
     const failures: string[] = [];
     setFailureLog(async (context) => {
@@ -325,6 +343,16 @@ describe("republishTo (4.6b, F-PB-3)", () => {
       expect.objectContaining({ id: "progress" }),
     );
     expect(flow.showSiteCheck).not.toHaveBeenCalled();
+  });
+
+  it("says the version wasn't republished when the password isn't saved, and to republish it (#2581)", async () => {
+    const { flow } = flowOf({ results: [{ status: "sign-in-needed" }] });
+    await republishTo(flow, destination, VERSION);
+    expect(toast.error).toHaveBeenCalledWith(
+      "The version wasn't republished, as this computer doesn't have the destination's password. Edit the destination to type it again, then republish the version.",
+      expect.objectContaining({ id: "progress", action: null }),
+    );
+    expect(flow.showDestinations).toHaveBeenCalled();
   });
 
   it("keeps the version when it asks before replacing another site in the folder (A8)", async () => {

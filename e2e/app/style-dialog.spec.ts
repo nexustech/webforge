@@ -1,28 +1,23 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // Style this ‹kind›… (3.13a, CT-2): from the Style tab, a change shows on the canvas at once and
 // becomes one labelled undo step on Apply; Cancel takes it back.
 
-let app: ElectronApplication;
+// The fixture's window (test.ts), which the helpers below use.
 let page: Page;
 
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+test.beforeEach(({ page: window }) => {
+  page = window;
 });
 
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const canvas = () => editor(page).canvas;
+const left = () => editor(page).left;
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 const dialog = () => page.getByRole("dialog", { name: "Style this Hero" });
 
 /** Adds a Hero, which is selected, and opens Style this Hero… from the Style tab. */
@@ -77,7 +72,9 @@ test("takes the dialog's changes back on Cancel (3.13a)", async () => {
   await expect(title).not.toHaveClass(/underline!/);
 });
 
-test("shows Contact buttons with the site's details, or sample ones it says are samples (#1772)", async () => {
+test("shows Contact buttons with the site's details, or sample ones it says are samples (#1772)", async ({
+  app,
+}) => {
   // Desktop and Mobile side by side: the line shows once for both (#1785).
   await sizeWindow(app, page, { width: 1366, height: 768 });
   await left().getByRole("tab", { name: "Add" }).click();

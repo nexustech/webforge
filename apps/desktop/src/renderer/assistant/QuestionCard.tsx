@@ -1,5 +1,5 @@
 import { Button, TextInput } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { useId } from "react";
 import { NOTE_MAX_CHARS, type QuestionAnswer } from "../../shared/ipc/assistant.js";
 
@@ -75,16 +75,18 @@ export function QuestionCard({
             className="m-0 flex list-none flex-col gap-1 p-0"
           >
             {answers.map((each, index) => (
-              // Two answers can read the same.
+              // biome-ignore lint/suspicious/noArrayIndexKey: two answers can read the same; the list is fixed for the question, a row is one button with no input or value of its own, and its key carries the answer, so a focused button never takes another's place.
               <li key={`${index}:${each}`}>
                 <Button
                   size="sm"
                   variant={index === 0 ? "default" : "outline"}
-                  className="h-auto min-h-7 w-full justify-between gap-2 whitespace-normal py-1 text-left"
-                  disabled={busy}
+                  place="w-full"
+                  wrap
+                  className="w-full justify-between gap-2 text-left"
+                  unavailable={busy && reason("assistant.answering.reason")}
                   onClick={() => choose(each)}
                 >
-                  <span className="[overflow-wrap:anywhere]">{each}</span>
+                  {each}
                   {index === 0 && answers.length > 1 ? (
                     <span className="shrink-0 text-2xs font-normal">
                       {t("assistant.question.recommended")}

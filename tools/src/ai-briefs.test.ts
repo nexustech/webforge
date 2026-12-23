@@ -266,11 +266,14 @@ describe("runApp", () => {
     const out = await tempDir();
     const upstream = await fakeModel([toolCall, plain]);
     const called: string[] = [];
+    const asked: string[] = [];
     let closed = 0;
     const deps = testDeps({
-      ask: async () => "app-key",
-      connect: (_bridge, key) => {
-        expect(key).toBe("app-key");
+      ask: async (question) => {
+        asked.push(question);
+        return "";
+      },
+      connect: () => {
         return {
           initialize: async () => "Use the tools.",
           tools: async () => [{ name: "plan", inputSchema: { type: "object" } }],
@@ -311,6 +314,8 @@ describe("runApp", () => {
     expect(called).toEqual(["plan"]);
     expect(closed).toBe(1);
     expect(deps.counts.removed).toBe(1);
+    // A local model's run asks nothing: no key for the app (AIA-19).
+    expect(asked).toEqual([]);
   });
 
   it("removes the unpacked bridge when the app can't be reached", async () => {
@@ -361,9 +366,13 @@ describe("runScore", () => {
   it("scores an exported site: its checks, Site Check's counts, the browser's and the marks", async () => {
     const folder = await exported();
     const out = await tempDir();
-    const answers = ["app-key", "y", "n", "yes"];
+    const answers = ["y", "n", "yes"];
+    const asked: string[] = [];
     const deps = testDeps({
-      ask: async () => answers.shift() ?? "",
+      ask: async (question) => {
+        asked.push(question);
+        return answers.shift() ?? "";
+      },
       connect: () => ({
         initialize: async () => undefined,
         tools: async () => [],
@@ -404,6 +413,9 @@ describe("runScore", () => {
       marks: { fits: true, suits: false, publish: true },
     });
     expect(deps.counts.removed).toBe(1);
+    // The three marks, and no key for the app (AIA-19).
+    expect(asked).toHaveLength(3);
+    expect(asked.join("")).not.toMatch(/key/i);
   });
 
   it("scores without Site Check when it can't be asked, and refuses an unknown path", async () => {

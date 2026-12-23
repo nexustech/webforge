@@ -1,8 +1,6 @@
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { HERO_OVERLAY_SITE_DIR } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { HERO_OVERLAY_SITE } from "./sites/hero-overlay.js";
+import { expect, openSite, test } from "./test.js";
 
 // The Hero's Text width (#1631) on an exported site, opened from disk: Narrow a reading width,
 // Wide as wide as the section's Content width, but never wider than Content width's Wide, with
@@ -18,7 +16,7 @@ test("draws a Hero's text at a reading width, or as wide as its content, at most
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(pathToFileURL(join(HERO_OVERLAY_SITE_DIR, "index.html")).href);
+  await openSite(page, HERO_OVERLAY_SITE, "index.html");
 
   const narrow = await copyWidth(page, "Hero text-narrow-wide");
   const wide = await copyWidth(page, "Hero text-wide-wide");
@@ -57,7 +55,7 @@ test("sets a left Hero's text at its row's left edge behind its picture (#1658)"
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(pathToFileURL(join(HERO_OVERLAY_SITE_DIR, "index.html")).href);
+  await openSite(page, HERO_OVERLAY_SITE, "index.html");
 
   // Content width Wide: the row is its 1,184 px, centred, and the box at its left, inside its padding.
   const narrow = await placeOf(page, "Hero left-narrow-wide");

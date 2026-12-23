@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { RecentSite } from "../../shared/ipc/project.js";
 import type { WindowContext } from "../editor/areas.js";
+import { startupNoticesArea } from "./area.js";
 import {
   crashNoticeIfUnseen,
   noticeAfterRestart,
-  startupNoticesArea,
   startupNoticeText,
   takeStartupNotice,
   whenNotBusy,

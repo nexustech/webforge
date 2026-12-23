@@ -77,7 +77,7 @@ describe("CanvasFrame (R8)", () => {
   });
 
   it("says the site is shown styled once its CSS is drawn and its fonts loaded (#1013)", async () => {
-    let fontsLoaded = () => undefined as void;
+    let fontsLoaded: () => void = () => undefined;
     const ready = new Promise<void>((resolve) => {
       fontsLoaded = resolve;
     });

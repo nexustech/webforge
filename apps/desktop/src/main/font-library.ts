@@ -23,7 +23,6 @@ import {
   planFamily,
   previewFileOf,
 } from "@webforge/themes";
-import type { IpcMain } from "electron";
 import { z } from "zod";
 import type {
   BrowsableFont,
@@ -31,9 +30,12 @@ import type {
   FontDownloadResult,
   InstalledFont,
 } from "../shared/ipc/fonts.js";
-import { type BundleFetch, bodyOf } from "./bundle-download.js";
+import { fontsChannels } from "../shared/ipc/fonts.js";
+import type { CallsFeature } from "./app-feature.js";
+import { type BundleFetch, bodyOf } from "./bundle/bundle-download.js";
 import { createFontReader, type ExpectedFont, type FontReader } from "./fonts.js";
-import { registerIpcHandler } from "./ipc.js";
+import { createTurns } from "./in-turn.js";
+import { registerDomain } from "./ipc.js";
 import { log, logFailure } from "./log.js";
 
 /** Where fonts are downloaded from: Fontsource's API, and jsDelivr's copies of its packages. */
@@ -214,7 +216,7 @@ export function createFontLibrary({
   /** Downloads under way, by id: asking twice waits for the same one. */
   const downloading = new Map<string, Promise<FontDownloadResult>>();
   /** Manifest writes, one after another, so none leaves out a family another one kept. */
-  let writing: Promise<unknown> = Promise.resolve();
+  const writing = createTurns();
 
   const remember = (family: CatalogueFont, into: Map<string, CatalogueFont>) => {
     into.set(family.id, family);
@@ -368,7 +370,7 @@ export function createFontLibrary({
   ) => {
     await mkdir(dir, { recursive: true });
     for (const file of data) await writeAtomically(join(dir, file.name), file.data);
-    const write = writing.then(async () => {
+    await writing(async () => {
       const next = new Map(await loaded());
       next.set(family.id, family);
       const manifest = { families: [...next.values()] };
@@ -376,8 +378,6 @@ export function createFontLibrary({
       // Listed once the manifest on disk lists it too.
       remember(family, await loaded());
     });
-    writing = write.catch(() => undefined);
-    await write;
   };
 
   const download = async (id: string): Promise<FontDownloadResult> => {
@@ -473,13 +473,21 @@ export function createFontLibrary({
   };
 }
 
-/** Registers the `fonts` IPC calls (2.2) on `library`. */
-export function registerFontHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  library: FontLibrary,
-): void {
-  registerIpcHandler(ipc, "listFonts", isTrustedSender, () => library.list());
-  registerIpcHandler(ipc, "browseFonts", isTrustedSender, () => library.browse());
-  registerIpcHandler(ipc, "downloadFont", isTrustedSender, (id) => library.download(id));
+/** What the fonts' calls work with (#2003). */
+export type FontsDeps = {
+  readonly library: FontLibrary;
+};
+
+/** The `fonts` calls as a feature (2.2, #2003), on `library`. */
+export function fontsFeature(deps: FontsDeps): CallsFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const { library } = deps;
+      registerDomain(ipc, isTrustedSender, fontsChannels, {
+        list: () => library.list(),
+        browse: () => library.browse(),
+        download: (id) => library.download(id),
+      });
+    },
+  };
 }

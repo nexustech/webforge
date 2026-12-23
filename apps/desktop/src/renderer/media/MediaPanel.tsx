@@ -1,42 +1,34 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   cn,
   EmptyState,
   FileName,
-  fieldControlClass,
-  LOADING_DELAY_MS,
+  Input,
   ScrollArea,
   ToggleGroup,
   ToggleGroupItem,
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { formatFileSize, t } from "@webforge/i18n";
+import {
+  type DisabledReasonText,
+  formatFileSize,
+  formatList,
+  plural,
+  reason,
+  t,
+} from "@webforge/i18n";
 import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
-import { runWithProgress } from "../editor/build-flow.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
-import { useGesture } from "../editor/use-gesture.js";
-import { siteSession } from "../storage/index.js";
+import { addedSomeNotice, addWithProgress, chooseAndImport } from "./choose-media.js";
 import { documentFacts, documentIcon } from "./document-types.js";
-import {
-  type ImportProgress,
-  importDrop,
-  importItems,
-  importOutcome,
-  quarterly,
-} from "./import-media.js";
+import { importDrop, importOutcome } from "./import-media.js";
 import {
   addMedia,
   CROP_PRESETS,
@@ -47,12 +39,22 @@ import {
   setFocalPoint,
 } from "./media-commands.js";
 import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
+import { useGesture } from "./use-gesture.js";
+import { useRunning } from "./use-running.js";
 
 /** Props of {@link MediaPanel}. */
 export type MediaPanelProps = {
   readonly session: EditorSession;
+  /**
+   * The person's *Ask before changes…* (#2543): off, deleting an image the site uses is made at
+   * once, with a notice that offers Undo. The window's (`AskingFirst`), `askFirstForTest()` in tests.
+   */
+  readonly askFirst: AskFirst;
   /** The preload API's Media calls (`ctx.api.media`), or a stand-in in tests and stories. */
-  readonly media: Pick<MediaApi, "import" | "importFiles" | "choose">;
+  readonly media: Pick<
+    MediaApi,
+    "import" | "importFiles" | "choose" | "cancelChoose" | "onChooseProgress"
+  >;
   /** Shows a message, e.g. why a file wasn't added; a toast by default. */
   readonly notify?: (message: string) => void;
   /** Where an image shows; the `webforge-media:` scheme by default, data URLs in stories. */
@@ -69,19 +71,44 @@ const ARROWS: Readonly<Record<string, { readonly x: number; readonly y: number }
   ArrowDown: { x: 0, y: FOCAL_STEP },
 };
 
-/** Why deleting `item` warns when only shared sections no page shows yet use it (F-ED-23). */
-function sharedUsageText(item: MediaMeta, shared: readonly string[]): string {
-  const [first] = shared;
-  const name = first ?? "";
-  const names = shared.map((each) => t("history.namedItem", { name: each })).join(", ");
-  if (item.kind === "file") {
-    return shared.length === 1
-      ? t("site.media.deleteDialog.linkedFromShared", { name })
-      : t("site.media.deleteDialog.linkedFromSharedMany", { names });
+/**
+ * Each question's line and its reach once done, by what's deleted (an image, or a file pages link
+ * to) and where it's used: plurals' bases, so the strings check sees each one read.
+ */
+const USAGE_KEYS = {
+  image: {
+    asked: "site.media.deleteDialog.usedOn",
+    done: "site.media.deleteDialog.usedOn.done",
+    sharedAsked: "site.media.deleteDialog.usedInShared",
+    sharedDone: "site.media.deleteDialog.usedInShared.done",
+  },
+  file: {
+    asked: "site.media.deleteDialog.linkedFrom",
+    done: "site.media.deleteDialog.linkedFrom.done",
+    sharedAsked: "site.media.deleteDialog.linkedFromShared",
+    sharedDone: "site.media.deleteDialog.linkedFromShared.done",
+  },
+} as const;
+
+/**
+ * Why deleting `item` warns: the question's line, and its notice's line once deleted without asking
+ * (#2543), from the same numbers. By the `pages` that use it, or else the shared sections no page
+ * shows yet that do (F-ED-23).
+ */
+function usageLines(
+  item: MediaMeta,
+  pages: number,
+  shared: readonly string[],
+): { readonly asked: string; readonly done: string } {
+  const keys = USAGE_KEYS[item.kind === "file" ? "file" : "image"];
+  if (pages > 0) {
+    return { asked: plural(keys.asked, pages), done: plural(keys.done, pages) };
   }
-  return shared.length === 1
-    ? t("site.media.deleteDialog.usedInShared", { name })
-    : t("site.media.deleteDialog.usedInSharedMany", { names });
+  const names = formatList(shared.map((each) => t("history.namedItem", { name: each })));
+  return {
+    asked: plural(keys.sharedAsked, shared.length, { names }),
+    done: plural(keys.sharedDone, shared.length, { names }),
+  };
 }
 
 /**
@@ -92,6 +119,7 @@ function sharedUsageText(item: MediaMeta, shared: readonly string[]): string {
  */
 export function MediaPanel({
   session,
+  askFirst,
   media,
   notify = toast,
   imageUrl = mediaImageUrl,
@@ -111,10 +139,15 @@ export function MediaPanel({
   // Undo or another change can take the chosen item away.
   const selected = selectedId === undefined ? undefined : items[selectedId];
 
-  const importWith = async (request: Parameters<typeof importItems>[0]) => {
-    const added = await importItems(request, notify);
-    addMedia(session, added);
-    const [first] = added;
+  // Add… and Replace… while the files chosen with either are added (#2748): off, saying why.
+  const [adding, whileAdding] = useRunning();
+  const busy = adding ? reason("site.media.adding.busy") : false;
+
+  /** Adds the files chosen in Media's dialog, choosing the first: stopped, what came in stays. */
+  const addChosen = async () => {
+    const chosen = await chooseAndImport(media, notify);
+    addMedia(session, chosen.items, addedSomeNotice(chosen));
+    const [first] = chosen.items;
     if (first !== undefined) setSelectedId(first.id);
   };
 
@@ -127,36 +160,17 @@ export function MediaPanel({
    */
   const dropFiles = async (files: readonly File[]) => {
     const stop = new AbortController();
-    const { result, progress } = await runWithProgress<
-      ImportProgress,
-      { readonly items: readonly MediaMeta[]; readonly complete: boolean }
-    >({
-      working: t("site.media.adding"),
-      describe: (reached) => t("site.media.adding.count", { ...reached }),
-      cancelLabel: t("site.media.adding.cancel"),
-      cancelling: t("site.media.adding.stopping"),
+    const result = await addWithProgress({
       cancel: async () => stop.abort(),
       run: (onProgress) =>
-        importOutcome(
-          () =>
-            importDrop(files, media, { onProgress: quarterly(onProgress), signal: stop.signal }),
-          notify,
-        ),
-      failed: { items: [], complete: false },
-      failureKey: "media.import",
-      after: LOADING_DELAY_MS,
+        importOutcome(() => importDrop(files, media, { onProgress, signal: stop.signal }), notify),
     });
     const added = result.items;
-    // The progress notice goes. Stopped, or a later request failed, the step's Undo notice says
+    // The progress notice has gone. Stopped, or a later request failed, the step's Undo notice says
     // how many came in: a notice of its own, drawn as every Undo notice is, not the progress
     // notice's quiet Cancel restyled.
-    toast.dismiss(progress);
-    const stopped = (stop.signal.aborted || !result.complete) && added.length > 0;
-    addMedia(
-      session,
-      added,
-      stopped ? t("site.media.addedSome", { done: added.length, total: files.length }) : undefined,
-    );
+    const stopped = stop.signal.aborted || !result.complete;
+    addMedia(session, added, addedSomeNotice({ items: added, stopped, total: files.length }));
     const [first] = added;
     if (first !== undefined) setSelectedId(first.id);
   };
@@ -194,7 +208,11 @@ export function MediaPanel({
           type="button"
           size="sm"
           variant="outline"
-          onClick={() => void importWith(() => media.choose(siteSession()))}
+          // The column's width, through its tooltip's wrapper (#2187), as before it could be off.
+          place="w-full"
+          className="w-full"
+          unavailable={busy}
+          onClick={() => whileAdding(addChosen)}
         >
           <ImagePlusIcon />
           {t("site.media.add")}
@@ -247,10 +265,16 @@ export function MediaPanel({
             item={selected}
             session={session}
             imageUrl={imageUrl}
+            replacing={busy}
             onReplace={() =>
-              // The first chosen file takes the item's place; it isn't added as an item of its own.
-              void importItems(() => media.choose(siteSession()), notify).then(([replacement]) => {
-                if (replacement !== undefined) replaceMedia(session, selected.id, replacement);
+              whileAdding(async () => {
+                // The first chosen file takes the item's place; it isn't added as an item of its
+                // own. Stopped, nothing takes it.
+                const chosen = await chooseAndImport(media, notify);
+                const [replacement] = chosen.items;
+                if (replacement !== undefined && !chosen.stopped) {
+                  replaceMedia(session, selected.id, replacement);
+                }
               })
             }
             onDelete={() => {
@@ -260,6 +284,11 @@ export function MediaPanel({
               if (pages === 0 && shared.length === 0) {
                 deleteMedia(session, selected.id);
                 setSelectedId(undefined);
+              } else if (!askFirst.asks()) {
+                // Not asked, as the person chose: its notice says what used it, with Undo.
+                askFirst.skip(usageLines(selected, pages, shared).done);
+                deleteMedia(session, selected.id);
+                setSelectedId(undefined);
               } else {
                 setConfirming({ item: selected, pages, shared });
               }
@@ -267,46 +296,28 @@ export function MediaPanel({
           />
         )}
       </ScrollArea>
-      <AlertDialog
+      <ConfirmDialog
         open={confirming !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(undefined);
+        title={t("site.media.deleteDialog.title", { name: confirming?.item.fileName ?? "" })}
+        description={
+          confirming === undefined
+            ? ""
+            : usageLines(confirming.item, confirming.pages, confirming.shared).asked
+        }
+        confirm={t("site.media.deleteDialog.confirm")}
+        cancel={t("site.media.deleteDialog.cancel")}
+        // Undo brings it back: the ordinary button, not red (#1445).
+        onConfirm={() => {
+          if (confirming !== undefined) {
+            // Placements keep pointing at the image, so Undo brings every one of them back.
+            deleteMedia(session, confirming.item.id);
+            setSelectedId(undefined);
+          }
+          setConfirming(undefined);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("site.media.deleteDialog.title", { name: confirming?.item.fileName ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirming !== undefined && confirming.pages === 0
-                ? sharedUsageText(confirming.item, confirming.shared)
-                : confirming?.item.kind === "file"
-                  ? confirming.pages === 1
-                    ? t("site.media.deleteDialog.linkedFromOne")
-                    : t("site.media.deleteDialog.linkedFromMany", { count: confirming.pages })
-                  : confirming?.pages === 1
-                    ? t("site.media.deleteDialog.usedOnOne")
-                    : t("site.media.deleteDialog.usedOnMany", { count: confirming?.pages ?? 0 })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("site.media.deleteDialog.cancel")}</AlertDialogCancel>
-            {/* Undo brings it back: the ordinary button, not red (#1445). */}
-            <AlertDialogAction
-              onClick={() => {
-                if (confirming !== undefined) {
-                  // Placements keep pointing at the image, so Undo brings every one of them back.
-                  deleteMedia(session, confirming.item.id);
-                  setSelectedId(undefined);
-                }
-              }}
-            >
-              {t("site.media.deleteDialog.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onCancel={() => setConfirming(undefined)}
+        dontAskAgain={askFirst.dontAskAgain}
+      />
     </section>
   );
 }
@@ -321,12 +332,14 @@ type DetailsProps = {
   readonly item: MediaMeta;
   readonly session: EditorSession;
   readonly imageUrl: NonNullable<MediaPanelProps["imageUrl"]>;
+  /** Why *Replace…* is off while chosen files are added (#2748), or `false`. */
+  readonly replacing: false | DisabledReasonText;
   readonly onReplace: () => void;
   readonly onDelete: () => void;
 };
 
 /** The chosen item's details and actions. */
-function MediaDetails({ item, session, imageUrl, onReplace, onDelete }: DetailsProps) {
+function MediaDetails({ item, session, imageUrl, replacing, onReplace, onDelete }: DetailsProps) {
   return (
     <section
       aria-label={t("site.media.details", { name: item.fileName })}
@@ -338,7 +351,13 @@ function MediaDetails({ item, session, imageUrl, onReplace, onDelete }: DetailsP
         <p className="m-0 text-xs text-muted-foreground">{documentFacts(item)}</p>
       )}
       <div className="flex gap-1.5">
-        <Button type="button" size="sm" variant="outline" onClick={onReplace}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          unavailable={replacing}
+          onClick={onReplace}
+        >
           {t("site.media.replace")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDelete}>
@@ -440,10 +459,9 @@ function ImageDetails({ image, session, imageUrl }: ImageDetailsProps) {
         <label htmlFor={ids.alt} className="text-xs font-medium">
           {t("site.media.alt")}
         </label>
-        <input
+        <Input
           id={ids.alt}
           type="text"
-          className={fieldControlClass}
           aria-describedby={ids.altHint}
           value={image.alt}
           onChange={(event) => {

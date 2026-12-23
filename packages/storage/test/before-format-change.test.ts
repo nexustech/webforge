@@ -43,7 +43,7 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
       expect(kept).toHaveLength(1);
       expect(kept[0]?.equals(original)).toBe(true);
       // The formats as stored, which name the versions that open the copy.
-      expect(formats).toEqual([{ fileFormat: 1, siteFormat: 1 }]);
+      expect(formats).toEqual([{ fileFormat: 1, siteFormat: 24 }]);
       expect(store.info.formatVersion).toBeGreaterThan(1);
     } finally {
       store.close();
@@ -68,7 +68,7 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
       expect(kept).toHaveLength(1);
       expect(kept[0]?.equals(original)).toBe(true);
       // The site's format as stored, not as reading brought it up to date.
-      expect(formats).toEqual([{ fileFormat: FORMAT_VERSION, siteFormat: 11 }]);
+      expect(formats).toEqual([{ fileFormat: FORMAT_VERSION, siteFormat: 24 }]);
     } finally {
       store.close();
     }
@@ -139,7 +139,12 @@ describe("ProjectStore's beforeFormatChange (#1525)", () => {
     const { store, kept } = openKeeping(path);
     try {
       // Opened read-only, as the session then refuses it: nothing can write it.
-      expect(store.info).toMatchObject({ newerFormat: true, readOnly: true });
+      // A newer file's tables are its own: nothing of its site is read as it opens.
+      expect(store.info).toMatchObject({
+        newerFormat: true,
+        readOnly: true,
+        olderSiteFormat: false,
+      });
       expect(() => store.saveSite(store.readSite())).toThrow();
     } finally {
       store.close();

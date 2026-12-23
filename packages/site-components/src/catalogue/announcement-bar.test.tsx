@@ -1,6 +1,6 @@
 import { t } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary } from "./index.js";
 

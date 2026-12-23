@@ -90,7 +90,8 @@ export const shared = {
   "field.hoverEasing.smooth": "Smooth",
   "field.hoverEasing.gentle": "Gentle stop",
   "field.hoverEasing.springy": "Springy",
-  "field.hoverTiming.unavailable": "Choose an effect when hovered, other than Underline, first.",
+  "field.hoverTiming.unavailable":
+    "Nothing to time yet: choose an effect when hovered, other than Underline, first.",
   // A component's layout variants (2.5): "Image on the left", "Three columns".
   "field.variant": "Layout",
   "field.side.top": "Top",
@@ -120,7 +121,9 @@ export const shared = {
   "colour.hexCode": "hex code",
   // A one-off made one of the person's colours (TC-3, #1221): offered once it's used twice.
   "colour.addToColours": "Add to Your Colours…",
-  "colour.addUsed":
+  "colour.addUsed.one":
+    "This colour is used {count} time on your site. Add it to your colours to use it by name, and change it everywhere at once.",
+  "colour.addUsed.other":
     "This colour is used {count} times on your site. Add it to your colours to use it by name, and change it everywhere at once.",
   "colour.addAbout":
     "Add this colour to your colours to use it by name, and change it everywhere at once.",
@@ -128,6 +131,8 @@ export const shared = {
   "colour.addConfirm": "Add to Your Colours",
   // Why Add to Your Colours is off, with no name typed (#1677).
   "colour.addConfirm.noName": "No name yet: type one first.",
+  // Off for a moment while it adds (#2187).
+  "colour.addConfirm.adding": "Adding the colour: wait for it to be added.",
   "colour.addLater": "Not Now",
   "colour.addFull": "Your colours are full. Delete one in Theme Studio to make room for this one.",
   "colour.addTaken": "You already have a colour called “{name}”. Choose another name.",

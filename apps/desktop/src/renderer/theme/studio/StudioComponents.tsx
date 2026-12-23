@@ -18,7 +18,7 @@ import {
 } from "@webforge/site-components";
 import { sampleNode } from "../../add/index.js";
 import { lookFieldsOf } from "../../clipboard/index.js";
-import { specOf } from "../../editor/edit-panel-fields.js";
+import { specOf } from "../../editor/editing/edit-panel-fields.js";
 import { provenanceOf } from "../../editor/provenance.js";
 import { isOverridden, valueAt, withValueAt } from "../../editor/responsive-value.js";
 import { TOKEN_CONTROLS, type TokenControl, tokenKey } from "../theme-controls.js";
@@ -343,6 +343,7 @@ export function StudioComponents({
         <FieldRenderersProvider renderers={renderers}>
           <EditPanel
             heading={t("theme.components.look", { item: shown.label })}
+            kind={shown.type}
             single
             stickyHeadings
             scrolls={false}

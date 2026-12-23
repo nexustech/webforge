@@ -1,5 +1,5 @@
 import type { EditorLevel } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, pluralRefusal, refusal, t } from "@webforge/i18n";
 import {
   clearsDescription,
   copiedNodeId,
@@ -105,18 +105,18 @@ function mediaOf(session: ClipboardSession, nodes: readonly NodeDoc[]): MediaMet
 /**
  * Copies the selected element, with everything in it, to the clipboard. With `cut`, also removes
  * it as one step ("Cut Heading"), once the copy is on the clipboard: from the page, or from the
- * shared Header or Footer and so every page, after `confirmSharedCut` agrees (D7). The Header and
+ * shared Header or Footer and so every page, after `cut.confirmShared` agrees (D7). The Header and
  * Footer themselves are never copied or cut. A linked copy of a shared section is copied as its
  * section, with the shared section's id (F-ED-23); cutting it removes the copy from the page.
  * Cutting an element inside a copy removes it from the shared section, so from every copy, after
- * `confirmSharedCut` agrees too. Returns whether it copied.
+ * `cut.confirmShared` agrees too. Returns whether it copied.
  */
 export async function copySelected(
   session: ClipboardSession,
   clipboard: Pick<ClipboardApi, "write">,
   notify: (message: string) => void,
-  cut = false,
-  confirmSharedCut?: (item: string, place: SharedPlace) => Promise<boolean>,
+  /** To cut, not copy: `confirmShared` asks first when the cut changes every page (D7). */
+  cut?: { readonly confirmShared: (item: string, place: SharedPlace) => Promise<boolean> },
 ): Promise<boolean> {
   const selected = selectedNode(session);
   if (selected === undefined) {
@@ -129,7 +129,7 @@ export async function copySelected(
   // the elements inside them can be copied and cut.
   const { layout } = session.history.document.getState();
   if (region !== undefined && layout[region].some((top) => top.props.id === node.props.id)) {
-    notify(t("site.clipboard.sharedRegion", { item: itemName(session, node) }));
+    notify(refusal("site.clipboard.sharedRegion", { item: itemName(session, node) }));
     return false;
   }
   // Cut from the shared Header or Footer, or from inside a linked copy's shared section, changes
@@ -140,8 +140,8 @@ export async function copySelected(
       : copy !== undefined && !whole
         ? { sharedSection: copy.shared.id }
         : undefined;
-  if (cut && place !== undefined && confirmSharedCut !== undefined) {
-    if (!(await confirmSharedCut(itemName(session, node), place))) return false;
+  if (cut !== undefined && place !== undefined) {
+    if (!(await cut.confirmShared(itemName(session, node), place))) return false;
   }
   // The page it is on: the user may have moved on by the time the copy is on the clipboard.
   const ui = session.ui.getState();
@@ -153,14 +153,14 @@ export async function copySelected(
       ...(whole ? { sharedSectionId: copy.shared.id } : {}),
     });
   } catch (error) {
-    reportFailure(cut ? "clipboard.cut" : "clipboard.copy", error);
+    reportFailure(cut !== undefined ? "clipboard.cut" : "clipboard.copy", error);
     result = { status: "failed", reason: "unknown" };
   }
   if (result.status !== "copied") {
     notify(t("site.clipboard.copyFailed"));
     return false;
   }
-  if (cut) {
+  if (cut !== undefined) {
     // What goes: the copy node for a whole copy; else the element where it really is.
     const id = whole ? copy.copy.props.id : node.props.id;
     const shared = copy?.shared.name;
@@ -293,11 +293,11 @@ function pasteSelection(session: ClipboardSession): string | null {
 
 /** What the user is told when the clipboard has nothing to paste or couldn't be read. */
 function readMessage(result: Extract<ClipboardReadResult, { status: "empty" | "failed" }>): string {
-  if (result.status === "empty") return t("site.clipboard.nothing");
-  if (result.reason === "read-only") return t("site.clipboard.readOnly");
-  return result.reason === "newer-format"
-    ? t("site.clipboard.newerFormat")
-    : t("site.clipboard.pasteFailed");
+  if (result.status === "empty") return refusal("site.clipboard.nothing");
+  if (result.reason === "read-only") return refusal("site.clipboard.readOnly");
+  if (result.reason === "newer-format") return t("site.clipboard.newerFormat");
+  if (result.reason === "older-format") return t("site.clipboard.olderFormat");
+  return t("site.clipboard.pasteFailed");
 }
 
 /**
@@ -358,7 +358,7 @@ export async function pasteElements(
   }
   if (result.status === "elements" || result.status === "media") {
     if (linked && (result.status === "media" || result.elements.sharedSectionId === undefined)) {
-      notify(t("site.clipboard.onlySharedLinked"));
+      notify(refusal("site.clipboard.onlySharedLinked"));
       return false;
     }
   }
@@ -367,7 +367,7 @@ export async function pasteElements(
   }
   if (result.status === "address") {
     if (!linked) return pasteVideo(session, result.address, notify);
-    notify(t("site.clipboard.onlySharedLinked"));
+    notify(refusal("site.clipboard.onlySharedLinked"));
     return false;
   }
   if (result.status !== "elements") {
@@ -379,7 +379,7 @@ export async function pasteElements(
     level === "advanced"
       ? { nodes: result.elements.nodes, left: 0 }
       : withoutAdvancedOnly(result.elements.nodes, session.library);
-  if (allowed.left > 0) notify(plural("site.clipboard.advancedLeftOut", allowed.left));
+  if (allowed.left > 0) notify(pluralRefusal("site.clipboard.advancedLeftOut", allowed.left));
   const { nodes } = allowed;
   const [first] = nodes;
   const page = currentPage(session);
@@ -400,8 +400,8 @@ export async function pasteElements(
     // Over the limit itself (a Columns of five, from an old file), no place takes it (#384).
     notify(
       holdsOverfullSlot(session.library, nodes)
-        ? t("bulk.overfull")
-        : t("site.clipboard.cantPaste", { item: itemName(session, first) }),
+        ? refusal("bulk.overfull")
+        : refusal("site.clipboard.cantPaste", { item: itemName(session, first) }),
     );
     return false;
   }
@@ -411,7 +411,9 @@ export async function pasteElements(
       : undefined;
   if (shared !== undefined && target.parentId !== null) {
     // A linked copy goes on the page itself only: pasting it unlinked here isn't what was asked.
-    notify(t("site.clipboard.cantPaste", { item: t("history.namedItem", { name: shared.name }) }));
+    notify(
+      refusal("site.clipboard.cantPaste", { item: t("history.namedItem", { name: shared.name }) }),
+    );
     return false;
   }
   if (shared !== undefined) {
@@ -446,7 +448,7 @@ export async function pasteElements(
   const label =
     copies.length === 1
       ? t("site.clipboard.history.pasted", { item })
-      : t("site.clipboard.history.pastedMany", { count: copies.length });
+      : plural("site.clipboard.history.pastedCount", copies.length);
   session.edit(
     "insert",
     label,
@@ -486,7 +488,7 @@ function pasteVideo(
   const page = currentPage(session)?.doc;
   // Checked again here, as the canvas will: main only knows it's a web address.
   if (videoEmbed(address) === null || defaults === undefined || page === undefined) {
-    notify(t("site.clipboard.nothing"));
+    notify(refusal("site.clipboard.nothing"));
     return false;
   }
   const ui = session.ui.getState();
@@ -494,7 +496,7 @@ function pasteVideo(
   const node: NodeDoc = { type, props: { ...structuredClone(defaults), id, address } };
   const target = addTarget(session.library, page.content, type, pasteSelection(session));
   if (target === undefined) {
-    notify(t("site.clipboard.cantPaste", { item: itemName(session, node) }));
+    notify(refusal("site.clipboard.cantPaste", { item: itemName(session, node) }));
     return false;
   }
   const label = labelFor(
@@ -606,7 +608,7 @@ function pasteMedia(
         ? t("site.clipboard.addedToMedia", {
             name: item.fileName,
           })
-        : t("site.clipboard.addedManyToMedia", { count: items.length }),
+        : plural("site.clipboard.addedCountToMedia", items.length),
     );
     return true;
   }

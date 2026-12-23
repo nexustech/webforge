@@ -28,26 +28,24 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { BudgetSpent, counted, wouldPass } from "@webforge/tools/lib/ci-runs";
+import { isDocsOnly } from "@webforge/tools/lib/docs-only";
 import { type GhAsync, ghAsync } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
 import { spread } from "@webforge/tools/lib/stats";
 import { z } from "zod";
 
 /** The GitHub API calls it may make, by default. */
-export const MAX_CALLS = 300;
+const MAX_CALLS = 300;
 
 /** The most PRs a window may hold: `gh pr list`'s search gives at most 1,000. */
-export const PR_LIMIT = 500;
-
-/** A docs-only PR's files, by the rule of ci.yml's `changes` job (and merge-queue.ts's). */
-const DOCS_FILE = /^(docs|spec|research)\/|\.md$/;
+const PR_LIMIT = 500;
 
 /**
  * What {@link QUERY} costs of the hour's 5,000 GraphQL points, shared by every session here (`gh
  * pr` commands use them): its last 50 commits, 6 check suites each (a commit has 5 at most:
  * CI, the Merge queue, Awaiting merge review…). Measured with `rateLimit { cost }`.
  */
-export const QUERY_POINTS = 4;
+const QUERY_POINTS = 4;
 
 /** The pause between two queries. */
 export const QUERY_PAUSE_MS = 1000;
@@ -89,10 +87,10 @@ async function slowedDown(
 }
 
 /** What `gh pr list --search` costs of GraphQL's points, at most: a page of 100 a point. */
-export const LIST_POINTS = 10;
+const LIST_POINTS = 10;
 
 /** The GraphQL points a run leaves for every other session. */
-export const POINTS_RESERVE = 1000;
+const POINTS_RESERVE = 1000;
 
 /** What to do when the budget would be passed. */
 const ADVICE = "give a shorter window, or more --max-calls";
@@ -136,7 +134,7 @@ const pullSchema = z.object({
 export type Pull = z.infer<typeof pullSchema>;
 
 /** The GraphQL query for one PR's records. */
-export const QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+const QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       number
@@ -193,11 +191,11 @@ function lastBy(times: readonly string[], limit: string): string | undefined {
     .at(-1);
 }
 
-/** Whether a PR changes docs only ({@link DOCS_FILE}): one with over 100 files never does. */
+/** Whether a PR changes docs only ({@link isDocsOnly}): one with over 100 files never does. */
 export function docsOnly(pull: Pull): boolean {
   return (
     pull.files.totalCount <= pull.files.nodes.length &&
-    pull.files.nodes.every((file) => DOCS_FILE.test(file.path))
+    isDocsOnly(pull.files.nodes.map((file) => file.path))
   );
 }
 

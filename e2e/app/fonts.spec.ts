@@ -1,14 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { changedDocuments, createSite } from "@webforge/model";
-import { ProjectStore } from "@webforge/storage";
+import type { ElectronApplication, Page } from "@playwright/test";
 import { FONTSOURCE_API, PACKAGE_FILES, PACKAGE_LISTINGS } from "@webforge/themes/font-plan";
 import { UNTIL_SAVED } from "./budget.js";
-import { desktopDir, launchDesktopApp, removeWhenFree, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import { desktopDir } from "./launch.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { expect, type SiteFile, test } from "./test.js";
 
 // A font downloaded on demand (2.2, S4, PH2-8) works offline. It comes once from a stand-in for
 // Fontsource and jsDelivr, then shows on the canvas and goes into an export after the app has
@@ -96,36 +95,27 @@ async function cutOffTheNetwork(app: ElectronApplication): Promise<void> {
 const requestsTried = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { fontRequests: string[] }).fontRequests);
 
-/** Creates a site with a Hero, its text set in Test Script, which the computer doesn't have yet. */
-function createSiteInTestScript(path: string): void {
-  const site = createSite({
-    name: "Fonts",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Page not found",
-  });
-  site.theme = {
-    ...site.theme,
-    // Headings too: the Hero's title is in the heading font (#419).
-    fonts: {
-      heading: { family: "Test Script", fallback: "serif" },
-      body: { family: "Test Script", fallback: "serif" },
-      accent: { family: "Test Script", fallback: "serif" },
-    },
-  };
-  site.pages[site.homePageId]?.doc.content.push({
-    type: "Hero",
-    props: { id: "hero", title: "Fresh bread daily" },
-  });
-  const store = ProjectStore.create(path, { name: "Fonts" });
-  try {
-    store.commit(changedDocuments(undefined, site));
-  } finally {
-    store.close();
-  }
-}
+/** A site with a Hero, its text set in Test Script, which the computer doesn't have yet. */
+const IN_TEST_SCRIPT: SiteFile = {
+  name: "Fonts",
+  build: (site) => {
+    site.theme = {
+      ...site.theme,
+      // Headings too: the Hero's title is in the heading font (#419).
+      fonts: {
+        heading: { family: "Test Script", fallback: "serif" },
+        body: { family: "Test Script", fallback: "serif" },
+        accent: { family: "Test Script", fallback: "serif" },
+      },
+    };
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "Hero",
+      props: { id: "hero", title: "Fresh bread daily" },
+    });
+  },
+};
 
-const canvas = (page: Page) => page.frameLocator(".editor__canvas iframe");
+const canvas = (page: Page) => editor(page).canvas;
 
 /**
  * The status of each of the canvas's faces of Test Script ("loaded"…), which it loads through the
@@ -144,88 +134,84 @@ const testScriptStatuses = (page: Page) =>
 /** Whether the canvas loaded Test Script, through the main process's `webforge-font:` scheme. */
 const testScriptLoaded = async (page: Page) => (await testScriptStatuses(page)).includes("loaded");
 
+/** The folder the export goes into, removed after the test. */
 let dir: string;
-let app: ElectronApplication | undefined;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-e2e-fonts-"));
+test.beforeEach(({ folder }) => {
+  // The fixture's folder (test.ts), removed once the app has closed (#2342).
+  dir = folder;
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
+test.describe(() => {
+  // In place as the app starts, before anything waits on its window: the font's requests are
+  // counted from launch.
+  test.use({ siteFile: IN_TEST_SCRIPT, launch: { afterStart: standInForFontsource } });
 
-test("a downloaded font shows and exports offline, after a restart", async () => {
-  const sitePath = join(dir, "Fonts.wforge");
-  const userDataDir = join(dir, "user-data");
-  createSiteInTestScript(sitePath);
+  test("a downloaded font shows and exports offline, after a restart", async ({
+    app: firstApp,
+    page: firstPage,
+    relaunch,
+  }) => {
+    // The fixture's app (test.ts) on the site, then the relaunched one's.
+    let app = firstApp;
+    let page = firstPage;
+    expect(await testScriptLoaded(page)).toBe(false);
 
-  app = await launchDesktopApp({ args: [sitePath], userDataDir });
-  await standInForFontsource(app);
-  let page = await app.firstWindow();
-  await waitForCanvas(page);
-  expect(await testScriptLoaded(page)).toBe(false);
+    const downloaded = await page.evaluate(() =>
+      (
+        window as unknown as { webforge: { fonts: { download(id: string): Promise<unknown> } } }
+      ).webforge.fonts.download("test-script"),
+    );
+    expect(downloaded).toMatchObject({
+      status: "downloaded",
+      font: { family: "Test Script", source: "downloaded" },
+    });
 
-  const downloaded = await page.evaluate(() =>
-    (
-      window as unknown as { webforge: { fonts: { download(id: string): Promise<unknown> } } }
-    ).webforge.fonts.download("test-script"),
-  );
-  expect(downloaded).toMatchObject({
-    status: "downloaded",
-    font: { family: "Test Script", source: "downloaded" },
+    // Started again on the same user data and site (test.ts), its window waited for.
+    // Cut off as it starts, before anything waits on its window.
+    ({ app, page } = await relaunch({ afterStart: cutOffTheNetwork }));
+
+    await expect(canvas(page).locator(".site-hero h1")).toHaveCSS("font-family", /Test Script/);
+    await expect.poll(() => testScriptStatuses(page)).toContain("loaded");
+
+    const folder = join(dir, "export");
+    await stubFileDialogs(app, folder);
+    expect(await exportFromEditor(page)).toContain("Saved in the folder “export”.");
+    expect(readFileSync(join(folder, "assets", "fonts", FILE))).toEqual(BYTES);
+    const [css] = readdirSync(join(folder, "assets", "css"));
+    expect(readFileSync(join(folder, "assets", "css", css ?? ""), "utf8")).toContain(
+      `src: url("../fonts/${FILE}") format("woff2")`,
+    );
+    // Everything came from the computer: nothing was even tried over the network.
+    expect(await requestsTried(app)).toEqual([]);
   });
-
-  await app.close();
-  app = await launchDesktopApp({ args: [sitePath], userDataDir });
-  await cutOffTheNetwork(app);
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-
-  await expect(canvas(page).locator(".site-hero h1")).toHaveCSS("font-family", /Test Script/);
-  await expect.poll(() => testScriptStatuses(page)).toContain("loaded");
-
-  const folder = join(dir, "export");
-  await stubFileDialogs(app, folder);
-  expect(await exportFromEditor(page)).toContain("Saved in the folder “export”.");
-  expect(readFileSync(join(folder, "assets", "fonts", FILE))).toEqual(BYTES);
-  const [css] = readdirSync(join(folder, "assets", "css"));
-  expect(readFileSync(join(folder, "assets", "css", css ?? ""), "utf8")).toContain(
-    `src: url("../fonts/${FILE}") format("woff2")`,
-  );
-  // Everything came from the computer: nothing was even tried over the network.
-  expect(await requestsTried(app)).toEqual([]);
 });
 
-test("the font picker lists the fonts to download only when asked, and uses one once downloaded", async () => {
-  const sitePath = join(dir, "Picker.wforge");
-  ProjectStore.create(sitePath, { name: "Picker" }).close();
-  app = await launchDesktopApp({ args: [sitePath], userDataDir: join(dir, "user-data") });
-  await standInForFontsource(app);
-  const page = await app.firstWindow();
-  await waitForCanvas(page);
+test.describe(() => {
+  // In place before the window asks for anything: the picker asks for nothing until it's asked.
+  test.use({ launch: { afterStart: standInForFontsource } });
 
-  await page
-    .getByRole("region", { name: "Right panels" })
-    .getByRole("tab", { name: "Theme", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Headings Inter" }).click();
-  const picker = page.getByRole("dialog", { name: "Choose a font" });
-  await expect(picker.getByRole("option", { name: /Inter/ }).first()).toBeVisible();
-  // P8: Fontsource is reached only when the person browses all fonts.
-  expect(await requestsTried(app)).toEqual([]);
+  test("the font picker lists the fonts to download only when asked, and uses one once downloaded", async ({
+    app,
+    page,
+  }) => {
+    await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
+    await page.getByRole("button", { name: "Headings Inter" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose a font" });
+    await expect(picker.getByRole("option", { name: /Inter/ }).first()).toBeVisible();
+    // P8: Fontsource is reached only when the person browses all fonts.
+    expect(await requestsTried(app)).toEqual([]);
 
-  await picker.getByRole("button", { name: "Browse all fonts" }).click();
-  await picker.getByRole("button", { name: "To download" }).click();
-  await picker.getByRole("option", { name: /Test Script/ }).dblclick();
-  // At once, nothing asked (LF-15); the first change saves the person's own theme, unasked.
-  await expect(page.getByText(/^Fonts changed on \d+ pages?$/)).toBeVisible(UNTIL_SAVED);
+    await picker.getByRole("button", { name: "Browse all fonts" }).click();
+    await picker.getByRole("button", { name: "To download" }).click();
+    await picker.getByRole("option", { name: /Test Script/ }).dblclick();
+    // At once, nothing asked (LF-15); the first change saves the person's own theme, unasked.
+    await expect(page.getByText(/^Fonts changed on \d+ pages?$/)).toBeVisible(UNTIL_SAVED);
 
-  await expect(page.getByRole("button", { name: "Headings Test Script" })).toBeVisible();
-  await expect(canvas(page).locator("h1").first()).toHaveCSS("font-family", /Test Script/);
-  await page.getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step").first()).toHaveText("Changed fonts");
-  expect((await requestsTried(app))[0]).toBe(`${FONTSOURCE_API}/fonts`);
+    await expect(page.getByRole("button", { name: "Headings Test Script" })).toBeVisible();
+    await expect(canvas(page).locator("h1").first()).toHaveCSS("font-family", /Test Script/);
+    await page.getByRole("tab", { name: "Undo History" }).click();
+    await expect(editor(page).undoSteps.first()).toHaveText("Changed fonts");
+    expect((await requestsTried(app))[0]).toBe(`${FONTSOURCE_API}/fonts`);
+  });
 });

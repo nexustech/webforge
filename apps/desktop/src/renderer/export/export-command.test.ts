@@ -245,7 +245,7 @@ describe("registerExportCommand", () => {
     const dialogs = createExportDialogs();
     const flow = {
       site: () => site,
-      library: siteLibrary,
+      library: () => siteLibrary,
       advanced: () => false,
       exportSite: vi.fn(async (): Promise<ExportResult> => exported),
       cancel: vi.fn(async () => null),
@@ -425,6 +425,8 @@ describe("registerExportCommand", () => {
   });
 
   it("exports from the defaults when the site's choices can't be read", async () => {
+    const failures = vi.fn(async () => null);
+    setFailureLog(failures);
     const { registry, shown, finished } = setUp({
       choices: () => Promise.reject(new Error("IPC failed")),
     });
@@ -435,6 +437,28 @@ describe("registerExportCommand", () => {
     expect(options.initial).toEqual(LAST);
     options.answer(undefined);
     await finished();
+    setFailureLog(undefined);
+    // Only logged: the export goes on from the defaults (#2077).
+    expect(failures).toHaveBeenCalledExactlyOnceWith("export.choices", "Error");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("goes on when not asking again can't be remembered, and only logs it (#2077)", async () => {
+    const failures = vi.fn(async () => null);
+    setFailureLog(failures);
+    const { registry, shown, finished } = setUp({
+      saveChoices: vi.fn(() => Promise.reject(new Error("IPC failed"))),
+    });
+    registry.run(EXPORT_COMMAND_ID);
+
+    (await shown("web-address")).answer("skip-always");
+    const options = await shown("options");
+    expect(options.initial.askWebAddress).toBe(false);
+    options.answer(undefined);
+    await finished();
+    setFailureLog(undefined);
+    expect(failures).toHaveBeenCalledExactlyOnceWith("export.choices", "Error");
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("writes no developer files in Simple mode, while the site keeps Advanced mode's choice", async () => {
@@ -453,6 +477,20 @@ describe("registerExportCommand", () => {
       expect.any(String),
       expect.any(Function),
     );
+  });
+
+  it("checks and exports with the session's list as it is when the export runs (#2158)", async () => {
+    const library = vi.fn(() => siteLibrary);
+    const { registry, flow, shown, finished } = setUp({ library }, withAddress(bakery()));
+    expect(library).not.toHaveBeenCalled();
+
+    registry.run(EXPORT_COMMAND_ID);
+    (await shown("options")).answer(LAST);
+    await finished();
+
+    // Once: Site Check's gate checks the list the export draws with.
+    expect(library).toHaveBeenCalledOnce();
+    expect(flow.exportSite).toHaveBeenCalled();
   });
 
   it("asks nothing when the site has a web address, or was told not to", async () => {

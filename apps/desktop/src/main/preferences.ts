@@ -1,4 +1,3 @@
-import type { IpcMain } from "electron";
 import { z } from "zod";
 import {
   applyPreferencesChange,
@@ -6,8 +5,10 @@ import {
   type Preferences,
   type PreferencesChange,
   preferencesSchema,
+  prefsChannels,
 } from "../shared/ipc/prefs.js";
-import { registerIpcHandler } from "./ipc.js";
+import type { AppFeature } from "./app-feature.js";
+import { registerDomain } from "./ipc.js";
 import { createJsonStore } from "./json-store.js";
 
 /** The person's editor preferences, kept in one JSON file. */
@@ -72,24 +73,50 @@ export function parsePreferences(raw: unknown): Preferences {
     onboarding: field("onboarding"),
     interfaceZoom: field("interfaceZoom"),
     reportDraft: field("reportDraft"),
+    askFirst: field("askFirst"),
     ...(updateChannel === undefined ? {} : { updateChannel }),
   };
 }
 
+/** What the preferences' feature is built from. */
+export type PreferencesFeatureDeps = {
+  /** The preferences, once read: Electron is ready, before any IPC handler is registered. */
+  readonly preferences: () => PreferencesStore | undefined;
+  /** Starts the windows following the preferences from these (`MainWindows.follow`, #1169). */
+  readonly follow: (initial: Preferences) => (next: Preferences) => void;
+  /** Anything else a change reaches, such as the update channel the person chose (5.2). */
+  readonly onChange: (next: Preferences) => void;
+};
+
 /**
- * Serves `prefs:get` and `prefs:set`. `onChange` runs after each change, e.g. to recolour the
- * native window controls when the theme changes.
+ * The person's preferences as a feature (#2003): their calls, the windows following them from the
+ * start, and their last writes before Webforge exits, so a panel resized just before quitting
+ * keeps its size (#740). Registered once they've been read, which `startApp` does first.
  */
-export function registerPreferencesHandlers(
-  ipc: Pick<IpcMain, "handle">,
-  isTrustedSender: (senderUrl: string) => boolean,
-  store: Pick<PreferencesStore, "get" | "set">,
-  onChange: (preferences: Preferences) => void,
-): void {
-  registerIpcHandler(ipc, "getPreferences", isTrustedSender, () => store.get());
-  registerIpcHandler(ipc, "setPreferences", isTrustedSender, async (change) => {
-    const preferences = await store.set(change);
-    onChange(preferences);
-    return preferences;
-  });
+export function preferencesFeature(deps: PreferencesFeatureDeps): AppFeature {
+  return {
+    register(ipc, isTrustedSender) {
+      const store = deps.preferences();
+      if (store === undefined) {
+        throw new Error("The preferences' calls were registered before the preferences were read");
+      }
+      const followWindows = deps.follow(store.get());
+      // Each change reaches the rest (the update channel), then the windows (#1169).
+      const onChange = (next: Preferences) => {
+        deps.onChange(next);
+        followWindows(next);
+      };
+      registerDomain(ipc, isTrustedSender, prefsChannels, {
+        get: () => store.get(),
+        set: async (change) => {
+          const preferences = await store.set(change);
+          onChange(preferences);
+          return preferences;
+        },
+      });
+    },
+    quit: async () => {
+      await deps.preferences()?.idle();
+    },
+  };
 }

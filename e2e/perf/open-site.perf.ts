@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
-import { OPEN_WAIT } from "../app/budget.js";
+import { holdToBudget, OPEN_WAIT } from "../app/budget.js";
 import { launchDesktopApp, removeWhenFree } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
 import { stepsSince } from "../app/steps.js";
@@ -95,8 +95,11 @@ for (const template of TEMPLATES) {
     );
     // A miss names each opening's steps, so a wait shows where it was (#1560, #1621).
     const steps = openings.map((each) => `${each.ms} ms: ${each.steps}`).join("\n");
-    expect(medianMs, `the median opening; each one's steps:\n${steps}`).toBeLessThan(
+    holdToBudget(
+      medianMs,
       OPEN_BUDGET_MS,
+      `${template.title}: the median opening (ms)`,
+      `each one's steps:\n${steps}`,
     );
   });
 }

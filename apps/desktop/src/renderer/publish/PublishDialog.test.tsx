@@ -1,20 +1,21 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TooltipProvider } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, TooltipProvider } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
+import type { ListedDestination, SaveDestinationResult } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
-import { watchLogs } from "../testing/log-watch.test-helper.js";
+import { fakeNetlifySaves, fakePublish, HOST_KEY, SESSION } from "./destinations.test-helper.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
 
-afterEach(cleanup);
-
-const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
-const HOST_KEY = "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8";
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const live: PublishDestination = {
   id: "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
@@ -36,42 +37,39 @@ const old: PublishDestination = {
   settings: { protocol: "ftps", host: "ftp.old.example", user: "rosa", folder: "/" },
 };
 
-/** The main process's side, listing `listed` and changing it as asked; each call a spy. */
-function fakePublish(listed: ListedDestination[]) {
-  let list = [...listed];
+const SITE = {
+  id: "3d3f0a5e-1111-4222-8333-444455556666",
+  name: "rosas-bakery",
+  url: "https://rosas-bakery.netlify.app",
+};
+
+/** Netlify's side: one site, and signing in, with the shared saves; each call a spy. */
+function fakeNetlify() {
   return {
-    destinations: vi.fn<PublishApi["destinations"]>(async () => ({
-      status: "listed",
-      destinations: list,
+    ...fakeNetlifySaves(),
+    canSignIn: false,
+    signIn: vi.fn<NetlifyPublishApi["signIn"]>(async () => ({
+      status: "failed",
+      reason: "not-set-up",
     })),
-    saveDestination: vi.fn<PublishApi["saveDestination"]>(async (_session, draft) => {
-      const destination: PublishDestination = {
-        id: draft.id ?? "4f9a2c1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c",
-        name: draft.name,
-        kind: "file-transfer",
-        settings: draft.settings as Extract<
-          PublishDestination,
-          { kind: "file-transfer" }
-        >["settings"],
-      };
-      list = [
-        ...list.filter((each) => each.destination.id !== destination.id),
-        { destination, signIn: "saved", trust: {} },
-      ];
-      return { status: "saved", destination };
-    }),
-    removeDestination: vi.fn<PublishApi["removeDestination"]>(async (_session, id) => {
-      list = list.filter((each) => each.destination.id !== id);
-      return { status: "removed" };
-    }),
-    testSavedDestination: vi.fn<PublishApi["testSavedDestination"]>(async () => ({ ok: true })),
-    testConnection: vi.fn<PublishApi["testConnection"]>(async () => ({ ok: true })),
-    readHostKey: vi.fn<PublishApi["readHostKey"]>(async () => ({
-      status: "read",
-      hostKey: HOST_KEY,
+    cancelSignIn: vi.fn(),
+    forgetSignIn: vi.fn(),
+    signInWithToken: vi.fn<NetlifyPublishApi["signInWithToken"]>(async () => ({
+      status: "signed-in",
+      handle: "8d2c1f0e-1111-4222-8333-444455556666",
     })),
-    chooseKeyFile: vi.fn<PublishApi["chooseKeyFile"]>(async () => ({ status: "cancelled" })),
-  } satisfies PublishDialogApi;
+    sites: vi.fn<NetlifyPublishApi["sites"]>(async () => ({ status: "listed", sites: [SITE] })),
+    checkAccess: vi.fn<NetlifyPublishApi["checkAccess"]>(async () => ({
+      status: "checked",
+      protected: false,
+    })),
+  };
+}
+
+/** A web host's form, from Add Destination's menu. */
+async function addWebHost(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Add Destination" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Web Host with a Control Panel…" }));
 }
 
 /** The dialog, with Help where `help` opens it. */
@@ -93,7 +91,9 @@ function setUp(
       sessionId={() => SESSION}
       notify={notify}
       webAddress={() => webAddress}
+      netlify={fakeNetlify()}
       onSaved={onSaved}
+      onListed={vi.fn()}
       onPublish={onPublish}
       onClose={vi.fn()}
     />
@@ -149,12 +149,10 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     // A destination whose password isn't saved for it can't be tested until it's typed again.
     const second = within(rows[1] as HTMLElement);
     expect(
-      (
-        second.getByRole("button", {
-          name: "Test the connection to “Old host”",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      second
+        .getByRole("button", { name: "Test the connection to “Old host”" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("publishes to a destination as its first action, once its password is here (4.5)", async () => {
@@ -168,8 +166,8 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const second = within(rows[1] as HTMLElement);
     expect(first.getAllByRole("button")[0]?.getAttribute("aria-label")).toBe("Publish to “Live”");
     expect(
-      (second.getByRole("button", { name: "Publish to “Old host”" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      second.getByRole("button", { name: "Publish to “Old host”" }).getAttribute("aria-disabled"),
+    ).toBe("true");
     await user.click(screen.getByRole("button", { name: "Publish to “Live”" }));
     expect(onPublish).toHaveBeenCalledWith(live);
   });
@@ -230,9 +228,29 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const publishLive = screen.getByRole("button", { name: "Publish to “Live”" });
 
     expect(publishOld.hasAttribute("data-publish-primary")).toBe(true);
-    expect(publishOld).toHaveProperty("disabled", true);
+    expect(publishOld.getAttribute("aria-disabled")).toBe("true");
     expect(publishLive.hasAttribute("data-publish-primary")).toBe(false);
     expect(publishLive.className).toContain("bg-secondary");
+  });
+
+  it("says the destinations can't be read in a status already there, so it's read out (#2009)", async () => {
+    const publish = fakePublish([]);
+    const read = Promise.withResolvers<never>();
+    publish.destinations.mockReturnValue(read.promise);
+    setUp([], publish);
+    const waiting = screen.getAllByRole("status");
+    read.reject(new Error("No answer"));
+    expect(waiting).toContain(await screen.findByText(t("publish.destinations.unreadable")));
+  });
+
+  it("says it's reading the destinations once that has taken a second (#2009)", async () => {
+    const publish = fakePublish([]);
+    publish.destinations.mockReturnValue(new Promise(() => undefined));
+    vi.useFakeTimers();
+    setUp([], publish);
+    expect(screen.queryByText("Reading the destinations…")).toBeNull();
+    await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByText("Reading the destinations…")).toBeTruthy();
   });
 
   it("asks where the website is hosted when there are none yet, the usual answer chosen, with Close and Next (#1014, #1750)", async () => {
@@ -255,8 +273,8 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
       true,
     );
     expect(screen.queryByText(/recommended/i)).toBeNull();
-    // Netlify only where it's offered, Help only where it can open.
-    expect(screen.queryByRole("radio", { name: "Netlify" })).toBeNull();
+    // Netlify, and Help only where it can open.
+    expect(screen.getByRole("radio", { name: "Netlify" })).toBeTruthy();
     expect(screen.queryByRole("radio", { name: "I don't have a host yet" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Add Destination/ })).toBeNull();
     // Close, and the corner's ×.
@@ -355,7 +373,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
       undefined,
       "https://www.rosasbakery.co.uk",
     );
-    await user.click(await screen.findByRole("button", { name: "Add Destination…" }));
+    await addWebHost(user);
     const added = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     // Folded under More Options (#1172).
     await user.click(added.getByRole("button", { name: "More Options" }));
@@ -415,37 +433,6 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     );
   });
 
-  it("logs a test or a Save whose call fails, by code, never the password (#1971)", async () => {
-    const logs = watchLogs();
-    const listed = fakePublish([
-      { destination: live, signIn: "saved", trust: { hostKey: HOST_KEY } },
-    ]);
-    listed.testSavedDestination.mockRejectedValueOnce(new Error("ECONNRESET sftp://rosa@live"));
-    const tested = setUp(undefined, listed);
-    await tested.user.click(
-      await screen.findByRole("button", { name: "Test the connection to “Live”" }),
-    );
-    await waitFor(() => expect(logs.holds("publish.test")).toBe(true));
-    cleanup();
-
-    const publish = fakePublish([]);
-    publish.saveDestination.mockRejectedValueOnce(new Error("test-only-password"));
-    const { user } = setUp([], publish);
-    await user.click(await screen.findByRole("button", { name: "Next" }));
-    const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
-    await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
-    await user.type(form.getByLabelText("User name", { exact: true }), "rosa");
-    await user.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
-    await user.click(form.getByRole("button", { name: "Save" }));
-    expect((await form.findByRole("alert")).textContent).toBe(
-      "The destinations couldn't be changed. Try again.",
-    );
-    expect(logs.holds("publish.save")).toBe(true);
-    expect(logs.holds("test-only-password")).toBe(false);
-    expect(logs.holds("rosa@live")).toBe(false);
-    logs.stop();
-  });
-
   it("removes a destination once the person confirms", async () => {
     const { user, publish } = setUp([{ destination: old, signIn: "saved", trust: {} }]);
     await user.click(await screen.findByRole("button", { name: "Remove “Old host”…" }));
@@ -457,6 +444,30 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(
       await screen.findByRole("group", { name: "Where is your website hosted?" }),
     ).toBeTruthy();
+  });
+
+  it("adds one destination for a double-click on Save, or Enter pressed twice (#2522)", async () => {
+    for (const press of ["double-click", "Enter twice"] as const) {
+      const publish = fakePublish([]);
+      const saving = Promise.withResolvers<SaveDestinationResult>();
+      publish.saveDestination.mockReturnValueOnce(saving.promise);
+      const { user } = setUp([], publish);
+      await user.click(await screen.findByRole("button", { name: "Next" }));
+      const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
+      await user.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
+      await user.type(form.getByLabelText("User name", { exact: true }), "rosa");
+      await user.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
+      if (press === "double-click") await user.dblClick(form.getByRole("button", { name: "Save" }));
+      else await user.type(form.getByLabelText("Host", { exact: true }), "{Enter}{Enter}");
+
+      expect(publish.saveDestination).toHaveBeenCalledOnce();
+      saving.resolve({ status: "failed", reason: "unknown" });
+      // Answered, refused: Save sends again.
+      await form.findByRole("alert");
+      await user.click(form.getByRole("button", { name: "Save" }));
+      expect(publish.saveDestination).toHaveBeenCalledTimes(2);
+      cleanup();
+    }
   });
 
   it("says why a Save was refused in the form, by its buttons, until a value changes (#1737)", async () => {
@@ -498,9 +509,11 @@ describe("a destination's form as a step of Publish (#1456)", () => {
       <PublishDialog
         open={open}
         publish={fakePublish(listed)}
+        netlify={fakeNetlify()}
         sessionId={() => SESSION}
         notify={vi.fn()}
         onSaved={vi.fn()}
+        onListed={vi.fn()}
         onPublish={vi.fn()}
         onClose={() => {
           setOpen(false);
@@ -520,7 +533,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
 
   it("draws the form in Publish's place, one dialog named by the form, with Back and no Cancel", async () => {
     const { user } = setUpClosable();
-    await user.click(await screen.findByRole("button", { name: "Add Destination…" }));
+    await addWebHost(user);
 
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     const form = within(screen.getByRole("dialog", { name: "Publish to Your Web Host" }));
@@ -532,8 +545,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
 
   it("goes back to the list with Back, asking first with a change, Publish still open", async () => {
     const { user, onClose } = setUpClosable();
-    const add = await screen.findByRole("button", { name: "Add Destination…" });
-    await user.click(add);
+    await addWebHost(user);
     await user.type(screen.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
 
     await user.click(screen.getByRole("button", { name: "Back" }));
@@ -548,7 +560,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
     expect(onClose).not.toHaveBeenCalled();
     // The focus is back on what opened the form; Esc on the list closes Publish without asking.
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add Destination…" })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add Destination" })),
     );
     await user.keyboard("{Escape}");
     expect(question()).toBeNull();
@@ -568,7 +580,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
 
   it("asks before Esc closes Publish from the form, and opens on the list again", async () => {
     const { user, onClose } = setUpClosable();
-    await user.click(await screen.findByRole("button", { name: "Add Destination…" }));
+    await addWebHost(user);
     await user.type(screen.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
 
     await user.keyboard("{Escape}");
@@ -601,8 +613,10 @@ describe("a destination's form as a step of Publish (#1456)", () => {
     const props = {
       publish,
       sessionId: () => SESSION,
+      netlify: fakeNetlify(),
       notify: vi.fn(),
       onSaved: vi.fn(),
+      onListed: vi.fn(),
       onPublish: vi.fn(),
       onClose,
     };
@@ -619,14 +633,89 @@ describe("a destination's form as a step of Publish (#1456)", () => {
     expect(await screen.findByRole("dialog", { name: "Publish" })).toBeTruthy();
     expect(screen.queryByLabelText("Host", { exact: true })).toBeNull();
   });
+
+  it("gives up the focus's return when the list can't be read, a later read moving nothing (#2474)", async () => {
+    const publish = fakePublish([{ destination: old, signIn: "saved", trust: {} }]);
+    const late = Promise.withResolvers<Awaited<ReturnType<PublishDialogApi["saveDestination"]>>>();
+    publish.saveDestination.mockReturnValueOnce(late.promise);
+    const { user } = setUp([], publish);
+    // A Save left under way: Back, then a new destination saved, the read after it failing.
+    await user.click(await screen.findByRole("button", { name: "Edit “Old host”…" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await addWebHost(user);
+    await user.type(screen.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
+    await user.type(screen.getByLabelText("User name", { exact: true }), "rosa");
+    await user.type(screen.getByLabelText("Password", { exact: true }), "test-only-password");
+    publish.destinations.mockRejectedValueOnce(new Error("offline"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByLabelText("Host", { exact: true })).toBeNull());
+
+    // The left Save answers: the list is read again, and shows the new row.
+    late.resolve({ status: "saved", destination: old });
+    const row = await screen.findByRole("button", { name: "Edit “ftp.rosasbakery.co.uk”…" });
+    await act(() => new Promise((done) => setTimeout(done, 10)));
+    expect(document.activeElement).not.toBe(row);
+  });
+
+  it("keeps no refusal from the last time it was open in a new form (#2474)", async () => {
+    const onClose = vi.fn();
+    const publish = fakePublish([{ destination: old, signIn: "saved", trust: {} }]);
+    publish.saveDestination.mockResolvedValueOnce({ status: "failed", reason: "no-keychain" });
+    const props = {
+      publish,
+      sessionId: () => SESSION,
+      netlify: fakeNetlify(),
+      notify: vi.fn(),
+      onSaved: vi.fn(),
+      onListed: vi.fn(),
+      onPublish: vi.fn(),
+      onClose,
+    };
+    const { rerender } = render(<PublishDialog open {...props} />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await screen.findByRole("button", { name: "Edit “Old host”…" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+    rerender(<PublishDialog open={false} {...props} />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    rerender(<PublishDialog open {...props} />);
+    await addWebHost(user);
+    expect(await screen.findByLabelText("Host", { exact: true })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("reads its destinations once as it opens, not again when drawn with new calls (#2010)", async () => {
+    const publish = fakePublish([{ destination: old, signIn: "saved", trust: {} }]);
+    const props = {
+      publish,
+      netlify: fakeNetlify(),
+      sessionId: () => SESSION,
+      onPublish: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+    );
+    await screen.findByRole("button", { name: "Edit “Old host”…" });
+    expect(publish.destinations).toHaveBeenCalledOnce();
+
+    // The window draws it again with new functions each time: the list isn't read again.
+    rerender(
+      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+    );
+    rerender(
+      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+    );
+    await screen.findByRole("button", { name: "Edit “Old host”…" });
+    expect(publish.destinations).toHaveBeenCalledOnce();
+  });
 });
 
 describe("the Publish dialog's Netlify destinations (4.4b)", () => {
-  const SITE = {
-    id: "3d3f0a5e-1111-4222-8333-444455556666",
-    name: "rosas-bakery",
-    url: "https://rosas-bakery.netlify.app",
-  };
   const netlifyDestination: PublishDestination = {
     id: "c0ffee00-1111-4222-8333-444455556666",
     name: "On Netlify",
@@ -634,47 +723,6 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     siteId: SITE.id,
     url: SITE.url,
   };
-
-  /** Netlify's side: one site, a new one made on request, and saving; each call a spy. */
-  function fakeNetlify() {
-    return {
-      canSignIn: false,
-      signIn: vi.fn<NetlifyPublishApi["signIn"]>(async () => ({
-        status: "failed",
-        reason: "not-set-up",
-      })),
-      cancelSignIn: vi.fn(),
-      forgetSignIn: vi.fn(),
-      signInWithToken: vi.fn<NetlifyPublishApi["signInWithToken"]>(async () => ({
-        status: "signed-in",
-        handle: "8d2c1f0e-1111-4222-8333-444455556666",
-      })),
-      testSaved: vi.fn<NetlifyPublishApi["testSaved"]>(async () => ({ ok: true })),
-      sites: vi.fn<NetlifyPublishApi["sites"]>(async () => ({ status: "listed", sites: [SITE] })),
-      checkAccess: vi.fn<NetlifyPublishApi["checkAccess"]>(async () => ({
-        status: "checked",
-        protected: false,
-      })),
-      createSite: vi.fn<NetlifyPublishApi["createSite"]>(async () => ({
-        status: "created",
-        site: {
-          id: "9e8d7c6b-1111-4222-8333-444455556666",
-          name: "brave-otter-1a2b",
-          url: "https://brave-otter-1a2b.netlify.app",
-        },
-      })),
-      save: vi.fn<NetlifyPublishApi["save"]>(async (draft) => ({
-        status: "saved",
-        destination: {
-          id: draft.id ?? "4f9a2c1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c",
-          name: draft.name,
-          kind: "netlify",
-          siteId: draft.site.id,
-          ...(draft.site.url === undefined ? {} : { url: draft.site.url }),
-        },
-      })),
-    };
-  }
 
   function setUpNetlify(listed: ListedDestination[], netlify = fakeNetlify()) {
     const onSaved = vi.fn();
@@ -687,6 +735,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
         sessionId={() => SESSION}
         notify={vi.fn()}
         onSaved={onSaved}
+        onListed={vi.fn()}
         onPublish={onPublish}
         onClose={vi.fn()}
       />,
@@ -720,34 +769,6 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
           url: "https://brave-otter-1a2b.netlify.app",
         },
       },
-      { handle: "8d2c1f0e-1111-4222-8333-444455556666" },
-    );
-  });
-
-  it("makes a new site once: a second Save, or one after a failed save, uses it (#826 review)", async () => {
-    const netlify = fakeNetlify();
-    netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
-    const { onSaved, user } = setUpNetlify([], netlify);
-    await user.click(await screen.findByRole("radio", { name: "Netlify" }));
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add a Netlify Destination" });
-    await user.type(within(dialog).getByLabelText("Personal access token"), "nfp_token");
-    await user.click(within(dialog).getByRole("button", { name: "Connect" }));
-    await user.selectOptions(await within(dialog).findByLabelText("Netlify site"), "new");
-    const save = within(dialog).getByRole("button", { name: "Save" });
-
-    // Twice at once: one save. It fails, so the dialog stays; Save again uses the site it made.
-    await Promise.all([user.click(save), user.click(save)]);
-    await waitFor(() => expect(netlify.save).toHaveBeenCalledTimes(1));
-    await user.click(save);
-
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(netlify.createSite).toHaveBeenCalledTimes(1);
-    expect(netlify.save).toHaveBeenCalledTimes(2);
-    expect(netlify.save).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        site: expect.objectContaining({ id: "9e8d7c6b-1111-4222-8333-444455556666" }),
-      }),
       { handle: "8d2c1f0e-1111-4222-8333-444455556666" },
     );
   });
@@ -802,6 +823,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
         sessionId={() => SESSION}
         notify={vi.fn()}
         onSaved={vi.fn()}
+        onListed={vi.fn()}
         onPublish={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -838,7 +860,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     expect(onPublish).toHaveBeenCalledWith(netlifyDestination);
 
     expect(
-      (second.getByRole("button", { name: "Publish to “Siteless”" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      second.getByRole("button", { name: "Publish to “Siteless”" }).getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 });

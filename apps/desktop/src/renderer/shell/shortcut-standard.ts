@@ -1,5 +1,5 @@
 import type { MessageKey } from "@webforge/i18n";
-import { COMMAND_IDS } from "./command-ids.js";
+import { COMMAND_IDS, type CommandId } from "./command-ids.js";
 
 /**
  * The keyboard shortcut standard (F-ED-27, UI3): Bootstrap Studio's keys on Windows and macOS,
@@ -61,35 +61,35 @@ export type StandardShortcut = {
 };
 
 /** The canvas's actions (1.12, 1.30, 1.31). Arrows and Mod+arrows are the caret's in text. */
-const CANVAS: Readonly<Record<string, StandardShortcut>> = {
-  "edit.duplicate": { group: "edit", keys: ["Mod+D"] },
+const CANVAS: Readonly<Partial<Record<CommandId, StandardShortcut>>> = {
+  [COMMAND_IDS.duplicate]: { group: "edit", keys: ["Mod+D"] },
   // Mod+Backspace deletes too, as Cmd+Delete does in a Mac's Finder (decision of 23 Oct 2026).
-  "edit.delete": { group: "edit", keys: ["Delete", "Mod+Backspace"], text: true },
+  [COMMAND_IDS.delete]: { group: "edit", keys: ["Delete", "Mod+Backspace"], text: true },
   // Ctrl+Alt+arrows rotate the screen on PCs whose Intel graphics driver has its hotkeys on (#290).
-  "edit.moveUp": {
+  [COMMAND_IDS.moveUp]: {
     group: "edit",
     keys: ["Mod+Alt+ArrowUp"],
     windowsKeys: ["Alt+ArrowUp"],
     text: true,
   },
-  "edit.moveDown": {
+  [COMMAND_IDS.moveDown]: {
     group: "edit",
     keys: ["Mod+Alt+ArrowDown"],
     windowsKeys: ["Alt+ArrowDown"],
     text: true,
   },
-  "edit.editText": { group: "edit", keys: ["Enter"] },
-  "edit.clearText": { group: "edit", keys: ["Backspace"] },
-  "edit.selectParent": { group: "select", keys: ["Mod+ArrowUp"], text: true },
-  "edit.selectChild": { group: "select", keys: ["Mod+ArrowDown"], text: true },
-  "edit.selectPreviousSibling": { group: "select", keys: ["Mod+ArrowLeft"], text: true },
-  "edit.selectNextSibling": { group: "select", keys: ["Mod+ArrowRight"], text: true },
-  "edit.selectPrevious": { group: "select", keys: ["ArrowUp"] },
-  "edit.selectNext": { group: "select", keys: ["ArrowDown"] },
+  [COMMAND_IDS.editText]: { group: "edit", keys: ["Enter"] },
+  [COMMAND_IDS.clearText]: { group: "edit", keys: ["Backspace"] },
+  [COMMAND_IDS.selectParent]: { group: "select", keys: ["Mod+ArrowUp"], text: true },
+  [COMMAND_IDS.selectChild]: { group: "select", keys: ["Mod+ArrowDown"], text: true },
+  [COMMAND_IDS.selectPreviousSibling]: { group: "select", keys: ["Mod+ArrowLeft"], text: true },
+  [COMMAND_IDS.selectNextSibling]: { group: "select", keys: ["Mod+ArrowRight"], text: true },
+  [COMMAND_IDS.selectPrevious]: { group: "select", keys: ["ArrowUp"] },
+  [COMMAND_IDS.selectNext]: { group: "select", keys: ["ArrowDown"] },
 };
 
 /** Every command's shortcut, by command id. */
-export const COMMAND_SHORTCUTS: Readonly<Record<string, StandardShortcut>> = {
+export const COMMAND_SHORTCUTS: Readonly<Partial<Record<CommandId, StandardShortcut>>> = {
   [COMMAND_IDS.newSite]: { group: "site", keys: ["Mod+N"] },
   [COMMAND_IDS.openSite]: { group: "site", keys: ["Mod+O"] },
   [COMMAND_IDS.preview]: { group: "site", keys: ["Mod+I"], text: true },
@@ -101,14 +101,14 @@ export const COMMAND_SHORTCUTS: Readonly<Record<string, StandardShortcut>> = {
   [COMMAND_IDS.undo]: { group: "edit", keys: ["Mod+Z"] },
   // Ctrl+Y as on Windows; the history's own keys take both everywhere (U4).
   [COMMAND_IDS.redo]: { group: "edit", keys: ["Mod+Shift+Z", "Mod+Y"] },
-  "edit.cut": { group: "edit", keys: ["Mod+X"], text: true },
-  "edit.copy": { group: "edit", keys: ["Mod+C"], text: true },
-  "edit.paste": { group: "edit", keys: ["Mod+V"], text: true },
+  [COMMAND_IDS.cut]: { group: "edit", keys: ["Mod+X"], text: true },
+  [COMMAND_IDS.copy]: { group: "edit", keys: ["Mod+C"], text: true },
+  [COMMAND_IDS.paste]: { group: "edit", keys: ["Mod+V"], text: true },
   [COMMAND_IDS.pasteLinked]: { group: "edit", keys: ["Mod+Shift+V"], text: true },
-  "edit.copyStyle": { group: "edit", keys: ["Mod+Alt+C"] },
-  "edit.pasteStyle": { group: "edit", keys: ["Mod+Alt+V"] },
-  "edit.toggleHidden": { group: "edit", keys: ["Mod+/"], text: true },
-  "edit.rename": { group: "edit", keys: ["F2"] },
+  [COMMAND_IDS.copyStyle]: { group: "edit", keys: ["Mod+Alt+C"] },
+  [COMMAND_IDS.pasteStyle]: { group: "edit", keys: ["Mod+Alt+V"] },
+  [COMMAND_IDS.toggleHidden]: { group: "edit", keys: ["Mod+/"], text: true },
+  [COMMAND_IDS.rename]: { group: "edit", keys: ["F2"] },
   // As in every app that finds text (6.2). Replace has no key of its own: Cmd+H hides a Mac app.
   [COMMAND_IDS.findReplace]: { group: "edit", keys: ["Mod+F"] },
   ...CANVAS,

@@ -1,8 +1,8 @@
 import { t } from "@webforge/i18n/components";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
+import type { ComponentDef } from "../component-def.js";
 import { contentWidthClass, defineSection, sectionPadding } from "../frame.js";
 import { LucideIcon } from "../icons.js";
-import type { ComponentDef } from "../library.js";
 import type { RenderContext } from "../schema.js";
 
 /** A number with its country code, `+44 7700 900123` or `0044 7700 900123`, as WhatsApp needs. */
@@ -141,6 +141,8 @@ const contactButtons = defineSection({
     // Its buttons only, with no band of its own around them.
     padding: { top: "none", bottom: "none" },
   },
+  // A band of buttons shows the page's background, with none of its own.
+  frame: () => "",
   render: ({ values, context }) => {
     const links = contactLinks(values, context);
     const buttons = [

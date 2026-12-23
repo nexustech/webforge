@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, formatFacts, formatList, reason, t } from "@webforge/i18n";
 import { shortened } from "@webforge/model";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -8,14 +8,29 @@ import { EmptyState } from "../ui/empty-state.js";
 import { describedBy } from "../ui/field-control.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import { drawField, useFieldRenderers } from "./field-context.js";
-import type {
-  FieldRendererProps,
-  FieldRenderers,
-  ListChange,
-  ListItem,
-  ListItemFieldSpec,
+import {
+  type FieldRendererProps,
+  type FieldRenderers,
+  fieldOff,
+  type ListChange,
+  type ListItem,
+  type ListItemFieldSpec,
 } from "./field-spec.js";
 import { PLAIN_RENDERERS } from "./plain-renderers.js";
+
+/**
+ * Why Move Up and Move Down are off at an end of a list, and nothing where they can move (#2187,
+ * #2251): a list's items here, and the Pages and Menu panels' rows.
+ */
+export function moveReasons(
+  first: boolean,
+  last: boolean,
+): { readonly up: DisabledReasonText | undefined; readonly down: DisabledReasonText | undefined } {
+  return {
+    up: first ? reason("editPanel.list.first") : undefined,
+    down: last ? reason("editPanel.list.last") : undefined,
+  };
+}
 
 /** The items of a list's value; anything else is an empty list. */
 function itemsOf(value: unknown): readonly ListItem[] {
@@ -36,7 +51,7 @@ function shownValue(field: ListItemFieldSpec, value: unknown): string {
       return labelOf(value) ?? "";
     case "multiChoice":
       return Array.isArray(value)
-        ? value.flatMap((choice) => labelOf(choice) ?? []).join(", ")
+        ? formatList(value.flatMap((choice) => labelOf(choice) ?? []))
         : "";
     case "time":
       return typeof value === "string" ? value : "";
@@ -47,7 +62,7 @@ function shownValue(field: ListItemFieldSpec, value: unknown): string {
 
 /**
  * What an item's row shows: its first text, as the user wrote it; without one, its choices and
- * times ("Tue, Wed · 07:00 · 15:00", PH2-13).
+ * times ("Tue and Wed · 07:00 · 15:00", PH2-13).
  */
 function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string {
   for (const field of fields) {
@@ -56,10 +71,9 @@ function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string
       return value.trim();
     }
   }
-  return fields
-    .map((field) => shownValue(field, item[field.name]))
-    .filter((shown) => shown !== "")
-    .join(" · ");
+  return formatFacts(
+    fields.map((field) => shownValue(field, item[field.name])).filter((shown) => shown !== ""),
+  );
 }
 
 /** The most characters of a row's name in its buttons' labels, before "…" (#1934). */
@@ -77,12 +91,13 @@ function buttonNameOf(summary: string): string {
 
 function RowAction({
   label,
-  disabled = false,
+  unavailable,
   onClick,
   children,
 }: {
   readonly label: string;
-  readonly disabled?: boolean;
+  /** Why it's off, while it is: the field's reason, or the item's place (first, last). */
+  readonly unavailable: false | DisabledReasonText;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }) {
@@ -92,7 +107,7 @@ function RowAction({
       size="icon-sm"
       aria-label={label}
       tooltip={label}
-      disabled={disabled}
+      unavailable={unavailable}
       onClick={onClick}
     >
       {children}
@@ -113,21 +128,24 @@ const hasProblems = (problems: ItemProblems | undefined): problems is ItemProble
  * A repeating list (F-ED-6): a row per item with move up, move down and delete, the open item's
  * fields below its row, and Add at the end. Each action is one {@link ListChange}; so is a change
  * to an item's field, whose run of changes (typing) ends with `onCommit` as the field ends it.
- * In a form (2.21, PH2-13), an item's problems show by its fields: the first item with any opens,
- * and a closed one shows its first problem under its row.
+ * In a form (2.21, PH2-13), an item's problems show by its fields: the first item with any opens as
+ * the form shows every problem, and a closed one shows its first problem under its row.
  */
 export function ListField({
   id,
   labelId,
   helpId,
   errorId,
-  disabled = false,
+  disabledReason,
   field,
   value,
   onChange,
   onCommit,
   itemErrors,
+  problemsRevealed,
 }: FieldRendererProps<"list">) {
+  // Why its controls are off, while they are: the field's own reason (#2187).
+  const off = disabledReason ?? false;
   const items = itemsOf(value);
   const { itemLabel: item, itemFields: fields } = field;
   const remove = (name: string) =>
@@ -139,11 +157,14 @@ export function ListField({
   // that took its place, else the one before, else Add.
   const [focusAfterDelete, setFocusAfterDelete] = useState<string | null>(null);
   const root = useRef<HTMLFieldSetElement>(null);
-  // The first item with a problem opens, so its message shows by its field.
+  // The first item with a problem opens as the form shows every problem, so its message shows by
+  // its field. Not as one shows on leaving a field: the click that left it opened something else.
   const firstProblem = items.find((entry) => hasProblems(itemErrors?.[entry.id]))?.id;
-  useEffect(() => {
+  const [revealed, setRevealed] = useState(0);
+  if (problemsRevealed !== undefined && problemsRevealed !== revealed) {
+    setRevealed(problemsRevealed);
     if (firstProblem !== undefined) setOpen({ id: firstProblem });
-  }, [firstProblem]);
+  }
   useEffect(() => {
     if (focusAfterDelete === null) {
       return;
@@ -170,6 +191,7 @@ export function ListField({
       ) : (
         <ul className="flex flex-col gap-1">
           {items.map((entry, index) => {
+            const moves = moveReasons(index === 0, index === items.length - 1);
             // The added item opens only as it arrives, the last of one more item than before.
             const expanded =
               open !== null &&
@@ -218,14 +240,14 @@ export function ListField({
                     <>
                       <RowAction
                         label={t("editPanel.list.moveUp", { name })}
-                        disabled={disabled || index === 0}
+                        unavailable={off || (moves.up ?? false)}
                         onClick={() => change({ type: "move", id: entry.id, to: index - 1 })}
                       >
                         <ArrowUpIcon className="size-3.5" />
                       </RowAction>
                       <RowAction
                         label={t("editPanel.list.moveDown", { name })}
-                        disabled={disabled || index === items.length - 1}
+                        unavailable={off || (moves.down ?? false)}
                         onClick={() => change({ type: "move", id: entry.id, to: index + 1 })}
                       >
                         <ArrowDownIcon className="size-3.5" />
@@ -234,7 +256,7 @@ export function ListField({
                   )}
                   <RowAction
                     label={remove(name)}
-                    disabled={disabled}
+                    unavailable={off}
                     onClick={() => {
                       const next = items[index + 1] ?? items[index - 1];
                       setFocusAfterDelete(next?.id ?? "");
@@ -259,7 +281,14 @@ export function ListField({
                       const subId = `${contentId}-${sub.name}`;
                       const problem = problems?.[sub.name];
                       return (
-                        <div key={sub.name} className="flex flex-col gap-1">
+                        // Which item's field this is, for a form that hears the focus leave it
+                        // (#2617).
+                        <div
+                          key={sub.name}
+                          data-list-item={entry.id}
+                          data-item-field={sub.name}
+                          className="flex flex-col gap-1"
+                        >
                           <label
                             id={`${subId}-label`}
                             htmlFor={subId}
@@ -272,7 +301,7 @@ export function ListField({
                             labelId: `${subId}-label`,
                             ...(problem === undefined ? {} : { errorId: `${subId}-error` }),
                             field: sub,
-                            disabled,
+                            ...fieldOff(disabledReason),
                             value: entry[sub.name],
                             onChange: (next) =>
                               change({ type: "edit", id: entry.id, name: sub.name, value: next }),
@@ -296,9 +325,9 @@ export function ListField({
       <Button
         variant="ghost"
         size="sm"
-        className="self-start"
+        place="self-start"
         data-list-add
-        disabled={disabled}
+        unavailable={off}
         onClick={() => {
           setOpen({ added: items.length });
           change({ type: "add" });

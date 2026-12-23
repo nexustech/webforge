@@ -24,23 +24,23 @@ import { isDeviceName } from "./site-path.js";
 export const COLLECTION_PRESETS = ["blog"] as const;
 
 /** One of {@link COLLECTION_PRESETS}. */
-export type CollectionPreset = (typeof COLLECTION_PRESETS)[number];
+type CollectionPreset = (typeof COLLECTION_PRESETS)[number];
 
 /** The kinds of field an item can have beyond its title. */
-export const COLLECTION_FIELD_KINDS = ["date", "text", "image", "tags"] as const;
+const COLLECTION_FIELD_KINDS = ["date", "text", "image", "tags"] as const;
 
 /** The most tags an item can have. */
-export const ITEM_TAGS_MAX = 20;
+const ITEM_TAGS_MAX = 20;
 
 /** One of {@link COLLECTION_FIELD_KINDS}. */
-export type CollectionFieldKind = (typeof COLLECTION_FIELD_KINDS)[number];
+type CollectionFieldKind = (typeof COLLECTION_FIELD_KINDS)[number];
 
 /** The longest name a collection can have ("Blog", "News"). */
 export const COLLECTION_NAME_MAX = 100;
 /** The longest label a collection's field can have ("Summary"). */
 const COLLECTION_FIELD_LABEL_MAX = 100;
 /** The most fields a collection can have. */
-export const COLLECTION_FIELDS_MAX = 20;
+const COLLECTION_FIELDS_MAX = 20;
 /** The longest value an item's field can hold: a summary of a few sentences. */
 export const ITEM_VALUE_MAX = 500;
 /** The longest folder a collection's items can be in. */
@@ -156,9 +156,6 @@ type WithCollections = { readonly collections: Readonly<Record<CollectionId, Col
 /** The `collections` document: every collection of the site, by id. */
 export const collectionsDocSchema = z.record(collectionIdSchema, collectionSchema);
 
-/** See {@link collectionsDocSchema}. */
-export type CollectionsDoc = z.infer<typeof collectionsDocSchema>;
-
 /**
  * An item's field values by field name, as its page holds them (`entry`). Checked against its
  * collection's fields only when read ({@link itemValue}): a value that doesn't fit reads as empty,
@@ -166,9 +163,6 @@ export type CollectionsDoc = z.infer<typeof collectionsDocSchema>;
  * its values unread.
  */
 export const itemEntrySchema = z.record(fieldNameSchema, z.string().max(ITEM_VALUE_MAX));
-
-/** See {@link itemEntrySchema}. */
-export type ItemEntry = z.infer<typeof itemEntrySchema>;
 
 /** An item's field value, read for its kind: what a bound element shows. */
 export type ItemValue =
@@ -183,7 +177,7 @@ export type ItemValue =
   | { readonly kind: "tags"; readonly tags: readonly ItemTag[] };
 
 /** One of an item's tags, and where its page is. */
-export type ItemTag = { readonly name: string; readonly path: string };
+type ItemTag = { readonly name: string; readonly path: string };
 
 const isoDate = z.iso.date();
 
@@ -418,16 +412,15 @@ export type NewCollectionOptions = {
 };
 
 /** Each preset's fields beyond the title: the Blog's posts have a date, a summary and a picture. */
-export const PRESET_FIELDS: Readonly<
-  Record<CollectionPreset, readonly Omit<CollectionField, "label">[]>
-> = {
-  blog: [
-    { name: "date", kind: "date" },
-    { name: "summary", kind: "text" },
-    { name: "picture", kind: "image" },
-    { name: "tags", kind: "tags" },
-  ],
-};
+const PRESET_FIELDS: Readonly<Record<CollectionPreset, readonly Omit<CollectionField, "label">[]>> =
+  {
+    blog: [
+      { name: "date", kind: "date" },
+      { name: "summary", kind: "text" },
+      { name: "picture", kind: "image" },
+      { name: "tags", kind: "tags" },
+    ],
+  };
 
 /** A new collection from its preset. */
 export function newCollection(options: NewCollectionOptions): Collection {

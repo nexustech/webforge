@@ -36,10 +36,30 @@ The architecture review of 23 Oct 2026 asked for one mechanism.
 - **Copied elements go through the chain too** (#671, 1 Nov 2026). The clipboard's JSON names the site format it was copied in (`clipboardPayload`). A paste (`readClipboardPayload`) brings older elements up through the chain, refuses newer ones (_copied in a newer version of {appName}_), and takes a payload without a version as format 12, the format of every build before it, none of them released.
   - **The carrier:** the elements ride through the chain in a site holding nothing else. Their nodes are a page's content, their Media items the site's Media, and it has no theme, settings or shared sections.
   - **What that asks of every step:** it must take such a site, as every step up to format 12 does. A step that reads a part the carrier lacks must leave it absent, or build it from nothing as format 5's theme step does.
-  - **The test:** `clipboard.test.ts` carries format 1 elements through the whole chain, so a new step that fails on the carrier fails it.
+  - **The test:** `clipboard.test.ts` carries elements through the whole chain, so a new step that fails on the carrier fails it. Since 5.53 the chain starts at the floor, format 24 (see the amendment of 9 Dec 2026 below).
 
 ## Amendment, 7 Dec 2026 (ADR 0028): a site's components
 
 - **A `components` part is added to the site file,** with each component's source, descriptor, contract version and whether it is kept ([ADR 0028](0028-custom-components.md), point 6). It is a new part, so it takes a format step, a fixture and an inverse, as point 1 requires.
 - **It is not the optional value the 7 Dec 2026 ruling covers.** That ruling exempts an optional setting with a safe default from the beta's freeze, and still gives it a version step. A new part of the file is a format change, so it can't merge during the beta: it lands after v1.0, unless the product owner rules otherwise.
 - **A component's contract version is not the site's format.** A component records the version of the contract it was written for. A later Webforge migrates a component from its contract version, separately from the chain.
+
+## Amendment, 9 Dec 2026 (5.53, #2091): a floor before the beta
+
+Point 4's "fixtures are never deleted" was set aside once, here. From the beta on, it stands as written.
+
+- **The product owner's decision (7 Dec 2026):** {appName} isn't released, and only the product owner has sites from the prereleases, so the formats before the beta's protect nobody. They cost about 720 lines of steps, 1,600 lines of tests and a fixture folder each.
+- **The floor is format 24** (`OLDEST_SITE_FORMAT` in `site-doc.ts`). Every step and fixture below it went: `MIGRATIONS` keeps only 24 → 25, and `test/fixtures/` only `v24` and `v25`.
+  - The beta ships with format 25, so the owner's rule would put the floor there. 24 is one step more permissive, for testability (the coordinator's ruling of 9 Dec 2026, recorded on #2091). One real step keeps an older but readable site in the tests: the copy kept before a format change (#1525), the first save after a migrated read, an older paste or version, and the down-and-up property. No one's site is affected.
+  - The floor moves up with the first format change after the beta, which brings its own step.
+- **Older sites are refused in words, on every path**, as `older-format` (`SiteFormatError`, `ProjectFileError` and `SiteZipError`):
+  - **opening a site:** `ProjectStore` reads the stored site's format as it opens (`info.olderSiteFormat`), and the session refuses it before anything can write to it;
+  - **a site ZIP:** refused as one; a version in a ZIP from before the floor is left out, as it is when a ZIP is written;
+  - **a paste:** refused in words when it looks like copied elements. A payload without a version, format 12 by the rule above, is now older than the floor;
+  - **Version History:** a version saved before the floor can't be shown, restored or published, and says so.
+- **The message names the release to use, and what to do in it:** "In {appName} 0.6.0, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here" (`OLDER_SITES_RELEASE`).
+  - **Why a ZIP:** 0.6.0's `siteZipEntries` writes the site and every version migrated to its format, 25, which this build opens, so the versions come too. Opening and saving in 0.6.0 isn't enough: its `ProjectStore.commit` writes the migrated site only with a real change (point 5), and Ctrl+S only flushes autosave.
+  - A test opens the ZIP of a site saved at the floor's format, written with its site brought up to date.
+  - A test holds the floor at or below that release's format.
+- **The product owner's answers (9 Dec 2026, on #2091):** no site saved by 0.5.x or earlier needed opening and saving first ("No, nothing to keep"), and versions saved before the floor becoming unrestorable, with a message, is "acceptable". The storage format (1–3) keeps its own steps; it was out of this item's scope.
+- **The repository's own old sites** were brought to format 24 first, in a commit of their own, while the steps still existed: the `.wforge` storage fixtures' sites (their storage format unchanged). Their versions keep the formats they were saved in, which hold the refusals' tests.

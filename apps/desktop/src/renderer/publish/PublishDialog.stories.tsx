@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { screen, userEvent, waitFor, within } from "storybook/test";
 import type { ListedDestination } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
@@ -52,7 +54,7 @@ const publishWith = (listed: ListedDestination[]): PublishDialogApi => ({
   chooseKeyFile: async () => ({ status: "cancelled" }),
 });
 
-/** Netlify offered (4.4b), with no sign-in through its page; nothing it's asked for works. */
+/** Netlify (4.4b), with no sign-in through its page; nothing it's asked for works. */
 const NETLIFY: NetlifyPublishApi = {
   canSignIn: false,
   signIn: async () => ({ status: "failed", reason: "not-set-up" }),
@@ -73,9 +75,11 @@ const meta = {
   args: {
     open: true,
     publish: publishWith(SOME),
+    netlify: NETLIFY,
     sessionId: () => "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
     notify: () => undefined,
     onSaved: () => undefined,
+    onListed: () => undefined,
     onPublish: () => undefined,
     onClose: () => undefined,
   },
@@ -117,7 +121,7 @@ export const RepublishWithUnpublished: Story = {
  * open, and Close and Next.
  */
 export const None: Story = {
-  args: { publish: publishWith([]), netlify: NETLIFY },
+  args: { publish: publishWith([]) },
   decorators: [
     (Story) => (
       <HelpProvider open={() => undefined}>
@@ -127,7 +131,7 @@ export const None: Story = {
   ],
 };
 
-/** With Netlify offered (4.4b): a Netlify destination listed by its site's address. */
+/** A Netlify destination (4.4b), listed by its site's address. */
 export const WithNetlify: Story = {
   args: {
     publish: publishWith([
@@ -144,6 +148,52 @@ export const WithNetlify: Story = {
         trust: {},
       },
     ]),
-    netlify: NETLIFY,
+  },
+};
+
+/**
+ * A destination's Test Connection answered (#2581): its result shows under its row while Publish
+ * stays open, and is gone the next time it opens (`Destinations`).
+ */
+export const Tested: Story = {
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Test the connection to “Rosa's Bakery”" }),
+    );
+    await screen.findByText(/Connected\. .* can publish your site here\./);
+  },
+};
+
+/** Remove… asked about first: the saved password goes with it, outside Undo, so red (#1445). */
+export const RemoveDestination: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Remove “Old host”…" }));
+    await screen.findByRole("alertdialog", { name: "Remove “Old host”?" });
+  },
+};
+
+/**
+ * A web host's Save that main hasn't answered after the one delay (#2522): Save shows it's busy,
+ * the spinner over its words, Back beside it as it was; another press saves nothing more.
+ */
+export const SavingAWebHost: Story = {
+  args: {
+    publish: { ...publishWith([]), saveDestination: () => new Promise(() => undefined) },
+  },
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Next" }));
+    const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
+    await userEvent.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
+    await userEvent.type(form.getByLabelText("User name", { exact: true }), "rosa");
+    await userEvent.type(form.getByLabelText("Password", { exact: true }), "test-only-password");
+    await userEvent.click(form.getByRole("button", { name: "Save" }));
+    await waitFor(
+      () => {
+        if (form.getByRole("button", { name: "Save" }).getAttribute("aria-busy") !== "true") {
+          throw new Error("Save isn't busy yet");
+        }
+      },
+      { timeout: LOADING_DELAY_MS * 3 },
+    );
   },
 };

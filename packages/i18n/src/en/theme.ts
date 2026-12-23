@@ -196,9 +196,13 @@ export const theme = {
     "Your business's own colours, beside the theme's. Use them in any colour field, with their shades.",
   "theme.studio.own.none":
     "Add your business's own colours, to use in any colour field beside the theme's.",
-  "theme.studio.own.full":
+  "theme.studio.own.full.one":
+    "A theme can have {count} colour of your own. Delete it to add another.",
+  "theme.studio.own.full.other":
     "A theme can have {count} colours of your own. Delete one to add another.",
   "theme.studio.own.add": "Add a Colour",
+  // Why Add a Colour is off (#2187).
+  "theme.studio.own.add.full": "Your colours are full: delete one to make room first.",
   "theme.studio.own.newName": "Colour {n}",
   "theme.studio.own.search": "Find a colour by name",
   "theme.studio.own.noMatch": "No colour has that name. Try another, or clear the search.",
@@ -293,9 +297,9 @@ export const theme = {
   "theme.studio.leading.tight": "Tight",
   "theme.studio.leading.normal": "Normal",
   "theme.studio.leading.relaxed": "Relaxed",
-  "theme.studio.linkBefore": "See",
+  // The sample sentence round a link, one message so a language can put the link where it falls (#1754).
+  "theme.studio.sample": "See {link} before you visit.",
   "theme.studio.linkText": "our opening times",
-  "theme.studio.linkAfter": "before you visit.",
 
   // A palette from an image (2.3b, PG-2): brand colours proposed from a logo or photo in Media.
   "theme.image.title": "Colours from an image",
@@ -408,6 +412,8 @@ export const theme = {
   "style.command.inSharedPart": "Part of the shared {region}: select the {region} to style it.",
   // A child item on a page (a List item, an FAQ's Question), styled through what holds it (#1815).
   "style.command.inParent": "Inside the {parent}: style the {parent} instead.",
+  // Style This and Apply Look on what has no look of its own, inside nothing that has one (#2187).
+  "style.command.none": "This has no style of its own: select a section or element that has one.",
   "style.title": "Style This {item}",
   "style.tabs": "What to show",
   "style.description":
@@ -441,6 +447,8 @@ export const theme = {
     "Every {item} without a look of its own follows the theme, on every page.",
   "style.apply": "Apply",
   "style.cancel": "Cancel",
+  // Why Apply and Cancel are off for a moment (#2187).
+  "style.applying": "Applying the style: wait for it to finish.",
   "style.history.this": "Styled {item}",
   "style.history.page": "Styled every {item} on this page",
   "style.history.site": "Styled every {item} on the site",

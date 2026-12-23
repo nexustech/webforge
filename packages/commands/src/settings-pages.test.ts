@@ -1,26 +1,40 @@
 import {
   keptAddressesOf,
+  linkValueSchema,
   type MediaId,
   type MediaMeta,
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
 import { testHash } from "@webforge/model/testing";
-import { CATALOGUE, SHARED_STYLE_FIELDS } from "@webforge/site-components/catalogue-data";
+import {
+  CATALOGUE,
+  fieldValueSchema,
+  SHARED_STYLE_FIELDS,
+} from "@webforge/site-components/catalogue-data";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createCommandApi } from "./api.js";
 import { app, home, type Setup, setup } from "./api.test-helper.js";
-import { type ComponentDetail, catalogueResourceText } from "./catalogue.js";
+import {
+  CATALOGUE_RESOURCE,
+  type ComponentDetail,
+  catalogueResourceText,
+  componentDetail,
+  jsonSchema,
+  usableComponents,
+  valueSchemaDetails,
+  valueSchemaRef,
+} from "./catalogue.js";
 import { COMMANDS } from "./commands.js";
 import { QUERIES } from "./queries.js";
 
 /**
- * The most a Hero's answer may be, in characters, without its shared styling fields (#1250). 12,000
- * since its second button (HH-5): each link field spells out a link's value, about 1,700
- * characters, and the Hero has two.
+ * The most a Hero's answer may be, in characters, without its shared styling fields (#1250), and
+ * with its two link fields' schemas named, not spelled out (#1480).
  */
-const HERO_ANSWER_MAX = 12_000;
+const HERO_ANSWER_MAX = 10_000;
 
 describe("the catalogue, offered (4.11, AIB-1)", () => {
   it("lists the types AI apps may add, by place, never the Header, Footer or Custom Code", () => {
@@ -103,8 +117,9 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
 
   it("holds every type as a resource, the same as the query gives, and the styling fields once", () => {
     const api = createCommandApi(setup().host);
-    const resource = JSON.parse(catalogueResourceText()) as {
+    const resource = JSON.parse(catalogueResourceText(CATALOGUE)) as {
       styleFields: Record<string, unknown>;
+      valueSchemas: Record<string, unknown>;
       components: Record<string, unknown>;
     };
 
@@ -115,6 +130,9 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
       (api.query("components", { type: "Hero" }) as { data: unknown }).data,
     );
     expect(resource.styleFields).toEqual((api.query("styleFields", {}) as { data: unknown }).data);
+    expect(resource.valueSchemas).toEqual(
+      (api.query("valueSchemas", {}) as { data: unknown }).data,
+    );
   });
 
   it("names a field as shared only where it is the shared one, word for word (#1250)", () => {
@@ -152,7 +170,7 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
     expect(Object.keys(full.fields).sort()).toEqual(
       [...Object.keys(own.fields), ...(own.styleFields ?? [])].sort(),
     );
-    // Under a written-down size: about 10,700 now, where the trial's Hero took about 30,000 (#1230).
+    // Under a written-down size: about 7,750 now, where the trial's Hero took about 30,000 (#1230).
     expect(JSON.stringify(own).length).toBeLessThan(HERO_ANSWER_MAX);
     expect(JSON.stringify(full).length).toBeGreaterThan(JSON.stringify(own).length * 2);
   });
@@ -226,11 +244,11 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
 
     expect(result).toMatchObject({
       status: "done",
-      label: "AI (Claude): Changed Site Settings: General, Contact & hours",
+      label: "AI (Claude): Changed Site Settings: General and Contact & hours",
     });
     expect(confirm).toHaveBeenCalledOnce();
     expect(confirm.mock.calls[0]?.[0]).toEqual({
-      action: "Allow Claude to Change Site Settings: General, Contact & hours?",
+      action: "Allow Claude to Change Site Settings: General and Contact & hours?",
       description: "Phone number: from no address to 01234 567890.",
       confirm: "Allow",
       affectedPages: history.document.getState().pageOrder.length,
@@ -329,7 +347,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     );
 
     expect(confirm.mock.calls[0]?.[0]).toMatchObject({
-      action: "Allow Claude to Change Site Settings: Web address, Search engines?",
+      action: "Allow Claude to Change Site Settings: Web address and Search engines?",
       description:
         "Web address: from https://rosas.example to https://rosas-garage.example. Let search engines show the site: from yes to no.",
     });
@@ -1007,5 +1025,118 @@ describe("the new commands (4.11, property)", () => {
       }),
       { numRuns: 60 },
     );
+  });
+});
+
+describe("a link's value, checked as before (#1480)", () => {
+  it("refuses a link that isn't one, in the same words", async () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const location = home(history);
+    const set = async (buttonLink: unknown) =>
+      api.run("updateFields", { location, nodeId: "hero", values: { buttonLink } }, app);
+
+    expect({
+      noKind: await set({ href: "https://example.com" }),
+      badEmail: await set({ kind: "email", address: "not an address" }),
+      badUrl: await set({ kind: "url", href: "javascript:alert(1)" }),
+    }).toMatchInlineSnapshot(`
+      {
+        "badEmail": {
+          "message": ""buttonLink" isn't a valid link: ✖ Invalid email address
+        → at address",
+          "status": "invalid",
+        },
+        "badUrl": {
+          "message": ""buttonLink" isn't a valid link: ✖ Invalid URL
+        → at href",
+          "status": "invalid",
+        },
+        "noKind": {
+          "message": ""buttonLink" isn't a valid link: ✖ Invalid discriminator value. Expected 'page' | 'email' | 'phone' | 'url' | 'file' | 'list'
+        → at kind",
+          "status": "invalid",
+        },
+      }
+    `);
+    expect((await set({ kind: "phone", number: "+44 20 7946 0000" })).status).toBe("done");
+  });
+});
+
+describe("a link's value schema, defined once (#1480)", () => {
+  const LINK = { $ref: valueSchemaRef("link") };
+  /** Text only a link's schema holds: its email branch. */
+  const LINK_BODY = '"const":"email"';
+
+  it("names it in every link field's schema, and spells it out in no answer", () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const hero = (api.query("components", { type: "Hero" }) as { data: ComponentDetail }).data;
+    const fields = api.query("fields", { location: home(history), nodeId: "hero" });
+
+    expect(hero.fields.buttonLink?.schema).toMatchObject(LINK);
+    expect(hero.fields.secondButtonLink?.schema).toMatchObject(LINK);
+    expect(JSON.stringify(fields)).toContain(JSON.stringify(LINK.$ref));
+    expect(JSON.stringify(fields)).not.toContain(LINK_BODY);
+    for (const [type] of usableComponents(CATALOGUE)) {
+      expect(
+        JSON.stringify(componentDetail(CATALOGUE, type, { styles: true })),
+        type,
+      ).not.toContain(LINK_BODY);
+    }
+  });
+
+  it("names it however a field holds it: in a list's items, optional, nullable or defaulted", () => {
+    const listed = jsonSchema(
+      fieldValueSchema({ kind: "list", fields: { link: { kind: "link" } } }),
+    );
+    const wrapped = jsonSchema(
+      z.strictObject({
+        optional: linkValueSchema.optional(),
+        nullable: linkValueSchema.nullable(),
+        defaulted: linkValueSchema.default({ kind: "url", href: "https://example.com" }),
+      }),
+    );
+
+    expect(listed).toMatchObject({ items: { properties: { link: LINK } } });
+    expect(wrapped).toMatchObject({
+      properties: {
+        optional: LINK,
+        nullable: { anyOf: [LINK, { type: "null" }] },
+        defaulted: { ...LINK, default: { kind: "url", href: "https://example.com" } },
+      },
+    });
+    expect(JSON.stringify([listed, wrapped])).not.toContain(LINK_BODY);
+  });
+
+  it("keeps what a field says of itself beside the reference", () => {
+    const home = { kind: "url", href: "https://example.com" };
+    const described = linkValueSchema
+      .describe("Where the button goes")
+      .meta({ title: "Button", default: home, examples: [home], deprecated: true });
+
+    expect(jsonSchema(described)).toEqual({
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      ...LINK,
+      description: "Where the button goes",
+      title: "Button",
+      default: home,
+      examples: [home],
+      deprecated: true,
+    });
+  });
+
+  it("defines it once, where the reference points, as the link schema itself", () => {
+    const resource = JSON.parse(catalogueResourceText(CATALOGUE)) as unknown;
+    const [uri, pointer] = LINK.$ref.split("#");
+    const resolved = (pointer ?? "")
+      .split("/")
+      .slice(1)
+      .reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], resource);
+    const defined = valueSchemaDetails().link;
+
+    expect(uri).toBe(CATALOGUE_RESOURCE.uri);
+    expect(resolved).toEqual(defined);
+    expect(defined).toEqual(z.toJSONSchema(linkValueSchema, { unrepresentable: "any" }));
   });
 });

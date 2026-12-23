@@ -1,4 +1,4 @@
-import { Button, cn, fieldControlClass, LiveEmptyState } from "@webforge/editor-ui";
+import { Button, cn, Input, LiveEmptyState } from "@webforge/editor-ui";
 import { type HelpPage, helpWithSomeWords, searchHelp } from "@webforge/help";
 import { t } from "@webforge/i18n";
 import { ArrowLeftIcon, SearchIcon } from "lucide-react";
@@ -161,12 +161,12 @@ export function HelpWindow({ library, start, openExternal, onShow }: HelpWindowP
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground"
           />
-          <input
+          <Input
             ref={search}
             type="search"
             aria-label={t("help.search.label")}
             placeholder={t("help.search.placeholder")}
-            className={`${fieldControlClass} pl-7`}
+            className="pl-7"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

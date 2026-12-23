@@ -1,0 +1,17 @@
+// #2012: an area of the editor's window (`Area<…>`, `editor/areas.ts`) is declared in its folder's
+// `area.ts`, so each folder's areas are found in one place and `renderer/areas.ts` imports them all
+// from `./x/area.js`. A file's own work (a register or connect function) stays in its file, and
+// `area.ts` names it. biome.json gives this to renderer code but `area.ts` and `area.tsx`, with
+// tests, test helpers, stories and `testing/` left out: a test may declare an area to test with.
+//
+// It reports a variable typed `Area<…>` or `Area`, and one whose value `satisfies Area<…>`. The
+// start screen's `ShellArea`s are not these: `shell/shell-area.ts` and `start/register-site-commands.tsx`
+// declare theirs where `start-areas.ts` loads them without the editor (#896). An area built
+// without either spelling (a factory's return, a cast) is left to review. The type's arguments
+// stop at an `=` or `;`, so a later `>=` in the value isn't read as the end of an `Area<…>` type.
+language js
+
+JsVariableDeclarator() as $node where {
+  $node <: r"(?s)\s*[\w$]+\s*(?::\s*Area\s*(?:<[^=;]*?>)?\s*=.*|=.*\bsatisfies\s+Area\s*(?:<[^;]*>)?\s*)",
+  register_diagnostic(span=$node, severity="error", message="An area is declared in its folder's area.ts (#2012): move this there, and leave the work it does here for area.ts to name.")
+}

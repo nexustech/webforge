@@ -1,13 +1,9 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn.js";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "../ui/context-menu.js";
+import { DropdownMenuItem } from "../ui/dropdown-menu.js";
+import { PointMenu, type RowMenu } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
   DeviceValue,
@@ -16,6 +12,7 @@ import type {
   FieldSource,
 } from "./edit-panel-types.js";
 import { drawField, useFieldRenderers } from "./field-context.js";
+import { fieldOff } from "./field-spec.js";
 
 /**
  * A dot in a label's line of text (#1719): after its last word, on the line's middle, glued to it
@@ -101,9 +98,22 @@ function withMatch(label: string, query: string): ReactNode {
   );
 }
 
+/**
+ * Why a field can't be reset to its default, or nothing where it can (R11, #2251): that it's
+ * already the default (the theme's look, where it resets to that), or, changed, its own reason
+ * while it's off.
+ */
+export function resetReason(field: EditPanelField): DisabledReasonText | undefined {
+  if (field.changed !== true) {
+    return reason(
+      field.resetLabel === undefined ? "editPanel.resetField.same" : "editPanel.resetToLook.same",
+    );
+  }
+  return field.disabled === true ? field.disabledReason : undefined;
+}
+
 /** A field the person can reset to its default: changed, and not disabled (R11). */
-export const resettable = (field: EditPanelField) =>
-  field.changed === true && field.disabled !== true;
+export const resettable = (field: EditPanelField) => resetReason(field) === undefined;
 
 /**
  * A field whose value is set where it's being edited, rather than coming from the theme (#1517):
@@ -152,6 +162,7 @@ export function FieldRow({
   device,
   onReset,
   onResetToDefault,
+  resetMenu,
   query,
 }: {
   readonly idPrefix: string;
@@ -164,6 +175,8 @@ export function FieldRow({
   readonly device: string | undefined;
   readonly onReset: EditPanelProps["onReset"] | undefined;
   readonly onResetToDefault: EditPanelProps["onResetToDefault"] | undefined;
+  /** Its label's right-click menu, from the list's `useRowMenus`: one open at a time. */
+  readonly resetMenu: RowMenu;
 }) {
   const renderers = useFieldRenderers();
   const id = `${idPrefix}-${field.name}`;
@@ -174,10 +187,15 @@ export function FieldRow({
       ? undefined
       : `${id}-help`;
   const errorId = field.error === undefined ? undefined : `${id}-error`;
+  // Why Reset is off, while it is (#2251).
+  const resetOff = resetReason(field);
   const resetField =
-    resettable(field) && onResetToDefault !== undefined
+    resetOff === undefined && onResetToDefault !== undefined
       ? () => onResetToDefault([field.name])
       : undefined;
+  // The label's right-click menu, with Reset, only where the panel can reset: never an item that's
+  // on and does nothing, nor a menu with nothing in it.
+  const resetMenuOpener = onResetToDefault === undefined ? undefined : resetMenu.onContextMenu;
   const wide = isWide(field);
   // Its rows per device, open or not (SP-5).
   const [perDevice, setPerDevice] = useState(false);
@@ -204,75 +222,80 @@ export function FieldRow({
           wraps in the room to their left, and where even its longest word doesn't fit beside the
           arrow (the 200 px column), the arrow goes under it at the same edge, rather than a word
           breaking. A word breaks only if it's wider than the whole column. */}
-      <ContextMenu>
-        <ContextMenuTrigger asChild>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1">
-            {/* Its longest word decides whether the arrow fits beside it (`min-content`). */}
-            <span
-              data-field-label
-              className="min-w-0 grow basis-[min-content] break-words whitespace-nowrap text-xs"
+      {/* Its label: a right-click on it opens its menu; one in the field is the field's own. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer's way to Reset, which the keyboard reaches with Cmd+Esc in the field (#290); it takes no input itself. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1" onContextMenu={resetMenuOpener}>
+        {/* Its longest word decides whether the arrow fits beside it (`min-content`). */}
+        <span
+          data-field-label
+          className="min-w-0 grow basis-[min-content] break-words whitespace-nowrap text-xs"
+        >
+          <label id={labelId} htmlFor={id} className="whitespace-normal text-muted-foreground">
+            {withMatch(field.label, query)}
+          </label>
+          {marked(field) ? (
+            <>
+              {GLUE}
+              <span className="inline-flex align-middle">
+                <ChangedDot />
+              </span>
+            </>
+          ) : null}
+          {field.responsive === true || field.overridden === true ? (
+            <>
+              {GLUE}
+              <DeviceDot
+                label={field.label}
+                device={device ?? ""}
+                overridden={field.overridden === true}
+                onClear={
+                  onReset === undefined || field.disabled === true
+                    ? undefined
+                    : () => onReset(field.name)
+                }
+              />
+            </>
+          ) : null}
+        </span>
+        {devices === undefined ? null : (
+          <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
+            <button
+              type="button"
+              aria-expanded={perDevice}
+              aria-controls={perDevice ? devicesId : undefined}
+              aria-label={t("editPanel.devices.show", { field: field.label })}
+              // A 24 px target round its small chevron (LF-18): over the row's padding and into
+              // the gap before the field, so the label keeps its room.
+              className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:focus-ring"
+              onClick={() => setPerDevice(!perDevice)}
             >
-              <label id={labelId} htmlFor={id} className="whitespace-normal text-muted-foreground">
-                {withMatch(field.label, query)}
-              </label>
-              {marked(field) ? (
-                <>
-                  {GLUE}
-                  <span className="inline-flex align-middle">
-                    <ChangedDot />
-                  </span>
-                </>
-              ) : null}
-              {field.responsive === true || field.overridden === true ? (
-                <>
-                  {GLUE}
-                  <DeviceDot
-                    label={field.label}
-                    device={device ?? ""}
-                    overridden={field.overridden === true}
-                    onClear={
-                      onReset === undefined || field.disabled === true
-                        ? undefined
-                        : () => onReset(field.name)
-                    }
-                  />
-                </>
-              ) : null}
-            </span>
-            {devices === undefined ? null : (
-              <WithTooltip tooltip={t("editPanel.devices.show", { field: field.label })}>
-                <button
-                  type="button"
-                  aria-expanded={perDevice}
-                  aria-controls={perDevice ? devicesId : undefined}
-                  aria-label={t("editPanel.devices.show", { field: field.label })}
-                  // A 24 px target round its small chevron (LF-18): over the row's padding and into
-                  // the gap before the field, so the label keeps its room.
-                  className="-my-1.5 -mr-1.5 ml-auto flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover focus-visible:focus-ring"
-                  onClick={() => setPerDevice(!perDevice)}
-                >
-                  <ChevronRightIcon
-                    aria-hidden
-                    className={cn("size-3 transition-transform", perDevice && "rotate-90")}
-                  />
-                </button>
-              </WithTooltip>
-            )}
-          </div>
-        </ContextMenuTrigger>
-        <ContextMenuContent>
-          <ContextMenuItem disabled={resetField === undefined} onSelect={resetField}>
-            {field.resetLabel ?? t("editPanel.resetField")}
-          </ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenu>
+              <ChevronRightIcon
+                aria-hidden
+                className={cn("size-3 transition-transform", perDevice && "rotate-90")}
+              />
+            </button>
+          </WithTooltip>
+        )}
+      </div>
+      {onResetToDefault === undefined ? null : (
+        <PointMenu
+          menu={resetMenu}
+          label={field.label}
+          items={() => (
+            // With nothing to put back, greyed out, its reason a tooltip (UR-15).
+            <DropdownMenuItem unavailable={resetOff} reasonAs="tooltip" onSelect={resetField}>
+              {field.resetLabel ?? t("editPanel.resetField")}
+            </DropdownMenuItem>
+          )}
+        />
+      )}
       <div className="min-w-0">
         {drawField(renderers, field.kind, {
           id,
           labelId,
           ...(helpId === undefined ? {} : { helpId }),
           ...(errorId === undefined ? {} : { errorId }),
-          ...(field.disabled === true ? { disabled: true } : {}),
+          ...fieldOff(field.disabledReason),
           name: field.name,
           field,
           value: field.value,
@@ -381,6 +404,7 @@ function DeviceRow({
           )}
         >
           {device.label}
+          {/* pieces: a screen reader's pause between the device's name and its state */}
           {device.own ? <span className="sr-only">{`, ${t("editPanel.devices.own")}`}</span> : null}
         </label>
         {device.inEffect ? (
@@ -398,7 +422,7 @@ function DeviceRow({
         {drawField(renderers, field.kind, {
           id,
           labelId,
-          ...(field.disabled === true ? { disabled: true } : {}),
+          ...fieldOff(field.disabledReason),
           name: field.name,
           field,
           value: device.value,

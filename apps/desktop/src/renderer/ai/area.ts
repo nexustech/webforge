@@ -3,19 +3,19 @@ import { toast } from "@webforge/editor-ui";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { DEFAULT_UNASKED_MINUTES } from "../../shared/ipc/mcp.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
+import { setUnasked } from "../ai-apps/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { textSessionOpen } from "../editor/editor-session.js";
 import {
   OnNetlify,
   PublishedYear,
   SiteCheckIgnored,
+  SiteWide,
   TrustedCode,
   VersionHistory,
 } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
-import { addMedia, importItems } from "../media/index.js";
+import { addMedia, chooseAndImport } from "../media/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { siteSession } from "../storage/index.js";
 import { readPixels } from "../theme/index.js";
@@ -38,8 +38,9 @@ type Asking = { readonly asked: MediaAsk; readonly answer: (addFiles: boolean) =
  */
 export const aiRequestsArea: Area<WindowContext> = {
   id: "aiRequests",
-  uses: [PublishedYear, OnNetlify, TrustedCode, SiteCheckIgnored, VersionHistory],
-  register: ({ api, session, preferences, siteWide, commands, windowDialogs, use }) => {
+  uses: [PublishedYear, OnNetlify, TrustedCode, SiteCheckIgnored, VersionHistory, SiteWide],
+  register: ({ api, session, preferences, commands, windowDialogs, use }) => {
+    const siteWide = use(SiteWide);
     const publishedYear = use(PublishedYear);
     const onNetlify = use(OnNetlify);
     const codeTrust = use(TrustedCode);
@@ -74,6 +75,7 @@ export const aiRequestsArea: Area<WindowContext> = {
       site: (stage) =>
         (stage === undefined ? undefined : stages.site(stage)) ??
         session.history.document.getState(),
+      catalogue: host.catalogue,
       allowListConfirmed: () => codeTrust.allowListConfirmed.getState(),
       onNetlify: () => onNetlify.getState(),
       ignored: () => siteCheckIgnored.initial,
@@ -107,11 +109,8 @@ export const aiRequestsArea: Area<WindowContext> = {
           // Unanswered for a minute: the question closes, and nothing is added.
           signal.addEventListener("abort", () => answer(false), { once: true });
         }),
-      choose: () =>
-        importItems(
-          () => api.media.choose(siteSession()),
-          (message) => toast(message),
-        ),
+      // Stopped partway, what came in is still added, as in Media.
+      choose: async () => (await chooseAndImport(api.media, (message) => toast(message))).items,
       add: (items) => addMedia(session, items),
       busy: () => textSessionOpen(session.history) || session.held() || siteWide.busy(),
     });
@@ -146,12 +145,15 @@ export const aiRequestsArea: Area<WindowContext> = {
       if (own !== undefined) return own;
       if (request.stage !== undefined) return stages.answer({ ...request, stage: request.stage });
       // A question for the person waits for its answer: main lifts its time limit (5.34). One a
-      // paired app asks offers to let it work without asking, as long as AI apps says (5.35).
-      const response = await answerRequest(commandApi, request, cancel.signal, asking, (appId) => {
-        api.mcp
-          .setUnasked(appId, DEFAULT_UNASKED_MINUTES)
-          .catch((error: unknown) => reportFailure("aiApps.unasked", error));
-      });
+      // paired app asks offers to let it work without asking on this site, as AI apps' box does,
+      // until it's unticked (UA-9). One not saved says so; the change itself is allowed.
+      const response = await answerRequest(
+        commandApi,
+        request,
+        cancel.signal,
+        asking,
+        (id, name) => void setUnasked(api.mcp, { id, name }, true, toast.error),
+      );
       whileAway.heard(request, response);
       return response;
     });

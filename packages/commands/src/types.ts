@@ -1,5 +1,6 @@
 import type { HistoryManager } from "@webforge/history";
 import type { EditorMode, MediaId, PageId, SiteDoc } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ThemeContrast } from "@webforge/themes";
 // AbortSignal, as the renderer and Node both have it.
 import type {} from "./web-globals.js";
@@ -47,7 +48,7 @@ export type ConfirmPicture = { readonly label: string; readonly mediaId: MediaId
  * How a change is to be allowed (5.35, UA-2): `unasked`, made without a question, as the app works
  * without asking; else asked, offering with `offerUnasked` to let the app work without asking.
  */
-export type ConfirmOptions = {
+type ConfirmOptions = {
   readonly unasked?: boolean;
   readonly offerUnasked?: (() => void) | undefined;
 };
@@ -82,6 +83,12 @@ export type CommandHost = {
    * working, as the person's own rename does (#925).
    */
   readonly published: () => boolean;
+  /**
+   * The open site's components as data (#2158): what every query reads and every command checks
+   * against, the site's own components (ADR 0028) included. Asked on each call, as the list
+   * changes with the site.
+   */
+  readonly catalogue: () => Catalogue;
   /**
    * Shows `confirmation` in Webforge and resolves with whether the person allowed the change.
    * `signal` aborts when the asker gives up: the question closes. Made `unasked` (5.35), it resolves
@@ -151,5 +158,5 @@ export type CommandResult =
     }
   | { readonly status: Refusal; readonly message: string };
 
-/** A page, and an element on it, that a command changed. */
-type CommandTarget = { readonly pageId: string; readonly nodeId?: string };
+/** A page, and an element on it, that a command changes: a plan's and its result's (#1990). */
+export type CommandTarget = { readonly pageId: string; readonly nodeId?: string };

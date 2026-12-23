@@ -1,3 +1,4 @@
+import { formatList, t } from "@webforge/i18n";
 import {
   type FileMeta,
   type ImageMeta,
@@ -6,15 +7,30 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
+import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { type AskFirst, announceSkipped, askFirstFor } from "../editor/ask-first.js";
+import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
+import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
+import {
+  createSiteWideConfirm,
+  type SiteWideAction,
+  type SiteWideConfirm,
+} from "../shell/confirm-site-wide.js";
 import {
   type ContextualToolbarRegistry,
   createContextualToolbars,
 } from "../shell/contextual-toolbars.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { createPreferencesStore, type PreferencesStore } from "../shell/preferences-store.js";
+import {
+  createPreferencesStore,
+  type EditorPreferences,
+  type PreferencesStore,
+} from "../shell/preferences-store.js";
+import type { SavingFirst } from "../shell/SavingFirstNote.js";
 
 /**
  * The renderer's own fixtures (2.20, B6), for tests and stories in every area: an editor session
@@ -58,6 +74,18 @@ export const LONG_NAMES = {
 } as const;
 
 /**
+ * A long step's label, for the long state of a list of steps (#1754, #2707, #2708): Site Settings
+ * saved with three of its sections changed, its sections joined as the language joins a list, as
+ * the Site Settings command names it (`savedLabel` in `site-settings/settings-form.ts`).
+ */
+export const longStepLabel = (): string =>
+  t("site.settings.historySections", {
+    sections: formatList(
+      (["general", "contact", "search"] as const).map((part) => t(`site.settings.section.${part}`)),
+    ),
+  });
+
+/**
  * An editor session on `site` (a new site's starter page by default), with the site library, on
  * `pageId` or the home page: what a panel, command or dialog works on.
  */
@@ -65,17 +93,66 @@ export function sessionWith(site: SiteDoc = starterSite(), pageId?: PageId): Edi
   return createEditorSession(siteLibrary, site, pageId ?? site.homePageId);
 }
 
-/** The registries an area registers into, empty, and the preferences it reads. */
+/**
+ * What the app's parts of Settings are registered with (LF-12), as the window gives it, for a test
+ * or a story (#2011): the default preferences, AI apps that opens nothing, version 1.0.0, and
+ * updates whose way of looking main hasn't said yet. `deps` replaces any of them.
+ */
+export function appSettingsDepsForTest(deps: Partial<AppSettingsDeps> = {}): AppSettingsDeps {
+  return {
+    preferences: preferencesForTest(),
+    openAiApps: () => undefined,
+    appVersion: "1.0.0",
+    updatesAutomatic: () => undefined,
+    ...deps,
+  };
+}
+
+/** A {@link preferencesForTest}: the editor's preferences, with each change it was given. */
+export type PreferencesForTest = PreferencesStore & {
+  /** Each change saved, in order, as the app would send it to main. */
+  readonly saved: readonly PreferencesChange[];
+};
+
+/**
+ * The editor's preferences for a test or a story (#2011): the defaults, with `preferences` over
+ * them, in Design mode unless `mode` says. It saves nowhere, keeping each change in `saved`.
+ */
+export function preferencesForTest({
+  preferences = {},
+  mode,
+}: {
+  readonly preferences?: Partial<Preferences>;
+  readonly mode?: EditorPreferences["mode"];
+} = {}): PreferencesForTest {
+  const saved: PreferencesChange[] = [];
+  const store = createPreferencesStore(
+    { preferences: { ...DEFAULT_PREFERENCES, ...preferences }, mode },
+    {
+      preferences: async (change) => {
+        saved.push(change);
+      },
+    },
+  );
+  return { ...store, saved };
+}
+
+/** The registries an area registers into, empty, and what the window gives them all. */
 export type TestRegistries = {
   readonly panels: PanelRegistry;
   readonly commands: CommandRegistry;
   readonly toolbars: ContextualToolbarRegistry;
-  readonly preferences: PreferencesStore;
+  readonly preferences: PreferencesForTest;
+  /** The window's site-wide confirmations (D7): see {@link siteWideForTest}. */
+  readonly siteWide: SiteWideForTest;
+  /** The canvas's pointer, for Layers and Find: see {@link canvasPointerForTest}. */
+  readonly canvas: CanvasPointerForTest;
 };
 
 /**
  * Empty registries, as the app creates them: commands with Windows' keys unless `mac`, so a test
- * doesn't depend on the machine it runs on.
+ * doesn't depend on the machine it runs on. With the default preferences, site-wide confirmations
+ * that agree, and a canvas pointer, so a story or a test registers a panel as its area does.
  */
 export function registriesForTest({
   mac = false,
@@ -86,6 +163,112 @@ export function registriesForTest({
     panels: createPanelRegistry(),
     commands: createCommandRegistry({ mac }),
     toolbars: createContextualToolbars(),
-    preferences: createPreferencesStore(),
+    preferences: preferencesForTest(),
+    siteWide: siteWideForTest(),
+    canvas: canvasPointerForTest(),
+  };
+}
+
+/** A {@link siteWideForTest}: the window's site-wide confirmations, with what they were asked. */
+export type SiteWideForTest = SiteWideConfirm & {
+  /** Each question asked, in order. */
+  readonly asked: readonly SiteWideAction[];
+  /** The answer to the next question: a test sets it to answer no, then yes. */
+  agree: boolean;
+  /** The person's *Ask before changes…* (#2543): off, a skippable question is skipped. */
+  askFirst: boolean;
+};
+
+/**
+ * The window's site-wide confirmations (D7) for a test or a story, answering each question at once
+ * with `agree`: yes unless it's given or set to no. The real ones otherwise, so Version History's
+ * hook still runs. Every part of the editor that changes more than the page shown is given one
+ * (#2011): none has a path that changes the site without asking.
+ */
+export function siteWideForTest({
+  agree = true,
+  askFirst = true,
+}: {
+  readonly agree?: boolean;
+  readonly askFirst?: boolean;
+} = {}): SiteWideForTest {
+  const confirm = createSiteWideConfirm({ askFirst: () => fixture.askFirst });
+  const asked: SiteWideAction[] = [];
+  const fixture: SiteWideForTest = {
+    ...confirm,
+    asked,
+    agree,
+    askFirst,
+    confirmSiteWide(action) {
+      const answered = confirm.confirmSiteWide(action);
+      // Skipped, it's never open: only an asked question is recorded and answered.
+      if (confirm.current() !== null) {
+        asked.push(action);
+        confirm.answer(fixture.agree);
+      }
+      return answered;
+    },
+  };
+  return fixture;
+}
+
+/**
+ * The window's {@link AskFirst} for a test or a story (#2543): the person's *Ask before changes…*
+ * as `askFirst` says (on unless told), announcing on `session` (nowhere unless given), and their
+ * *Don't ask me again* changing `preferences`.
+ */
+export function askFirstForTest({
+  askFirst = true,
+  session = { announceNext: () => undefined },
+  preferences = preferencesForTest({ preferences: { askFirst } }),
+}: {
+  readonly askFirst?: boolean;
+  readonly session?: Pick<EditorSession, "announceNext">;
+  readonly preferences?: PreferencesStore;
+} = {}): AskFirst {
+  return askFirstFor(preferences, session, () => undefined);
+}
+
+/**
+ * What each step made through a question `siteWide` skipped was announced as (#2543), wired as the
+ * window wires it (`announceSkipped`): each notice's words, in order.
+ */
+export function skippedNoticesForTest(
+  siteWide: Pick<SiteWideConfirm, "onSkipped">,
+  session: Pick<EditorSession, "announceNext" | "onEntryAdded">,
+): readonly string[] {
+  const notices: string[] = [];
+  announceSkipped(siteWide, askFirstForTest({ session }));
+  session.onEntryAdded((_entry, _kind, announced) => {
+    if (typeof announced === "object" && announced.unasked === true)
+      notices.push(announced.message);
+  });
+  return notices;
+}
+
+/**
+ * Version History saving a version first, as a change waiting for it reads it (#1949): always, or
+ * never. For a control that says it waits, without a site-wide question to start the save.
+ */
+export function savingFirstForTest(saving = true): SavingFirst {
+  return { savingFirst: () => saving, subscribe: () => () => undefined };
+}
+
+/** A {@link canvasPointerForTest}: a canvas pointer, with what it was told to show. */
+export type CanvasPointerForTest = CanvasPointer & {
+  /** Each call, in order: what it outlined, and where it marked a drop. */
+  readonly calls: readonly (
+    | readonly ["outline", string | null]
+    | readonly ["markDrop", Parameters<CanvasPointer["markDrop"]>[0]]
+  )[];
+};
+
+/** The canvas's pointer for a panel drawn without a canvas: it records what it's told to show. */
+export function canvasPointerForTest(): CanvasPointerForTest {
+  const calls: CanvasPointerForTest["calls"][number][] = [];
+  return {
+    calls,
+    outline: (nodeId) => calls.push(["outline", nodeId]),
+    markDrop: (mark) => calls.push(["markDrop", mark]),
   };
 }

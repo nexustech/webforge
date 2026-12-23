@@ -1,19 +1,27 @@
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { t } from "@webforge/i18n";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { type AiRequest, aiInternalChannels } from "../shared/ipc/ai.js";
+import { appChannels } from "../shared/ipc/app.js";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
+import { prefsChannels } from "../shared/ipc/prefs.js";
 import type { ProjectSummary } from "../shared/ipc/project.js";
-import { ipcContract } from "../shared/ipc-contract.js";
+import { updatesChannels } from "../shared/ipc/updates.js";
+import { allChannels } from "../shared/ipc-contract.js";
+import type { AiBridge } from "./ai-apps/ai-ipc.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import { captureWindows } from "./capture-windows.js";
+import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { FONT_SCHEME } from "./fonts.js";
-import { registerIpcHandler } from "./ipc.js";
+import { registerDomain } from "./ipc.js";
 import { ProjectSession } from "./project-session.js";
 import type { RecoveryDialogs } from "./recovery.js";
+import { startupTimes } from "./startup-timing.js";
 
 type Listener = (...args: unknown[]) => unknown;
 
@@ -24,6 +32,16 @@ function emitter() {
     on(event: string, listener: Listener) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
     },
+    once(event: string, listener: Listener) {
+      const once: Listener = (...args) => {
+        listeners.set(
+          event,
+          (listeners.get(event) ?? []).filter((each) => each !== once),
+        );
+        return listener(...args);
+      };
+      listeners.set(event, [...(listeners.get(event) ?? []), once]);
+    },
     emit(event: string, ...args: unknown[]) {
       for (const listener of listeners.get(event) ?? []) listener(...args);
     },
@@ -32,9 +50,19 @@ function emitter() {
 }
 
 const tempDir = tempDirFactory("webforge-app-");
+// The app trusts the dev server's page when ELECTRON_RENDERER_URL is set (app.ts): unset here,
+// it trusts APP_URL whatever the shell the tests run in sets.
+beforeEach(() => {
+  vi.stubEnv("ELECTRON_RENDERER_URL", undefined);
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
+
+/** The editor's page, as the app loads it unpackaged without a dev server (see below). */
+const APP_URL = "webforge-app://editor/index.html";
 
 /**
  * Electron as far as the app uses it, in a folder of its own for the user's data. `primary` is
@@ -43,7 +71,8 @@ afterEach(() => {
 function fakeElectron(options: { primary?: boolean } = {}) {
   const userData = tempDir();
   const appEvents = emitter();
-  const handlers = new Map<string, Listener>();
+  // The app's calls, registered through main's real registration and called from its page (#1981).
+  const ipc = fakeIpc(APP_URL);
   const windows: FakeWindow[] = [];
   let ready = false;
 
@@ -54,6 +83,7 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       send: vi.fn(),
       isCrashed: () => false,
       setZoomFactor: vi.fn(),
+      getURL: () => APP_URL,
     });
     readonly options: unknown;
     destroyed = false;
@@ -144,12 +174,8 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       has: vi.fn(async () => false),
     },
     dialog,
-    ipcMain: {
-      handle: (channel: string, handler: Listener) => {
-        expect(handlers.has(channel), channel).toBe(false);
-        handlers.set(channel, handler);
-      },
-    },
+    // A channel registered twice throws, as Electron's own ipcMain does.
+    ipcMain: ipc.ipc,
     Menu: {
       buildFromTemplate: vi.fn((template: unknown) => template),
       setApplicationMenu: vi.fn(),
@@ -169,30 +195,22 @@ function fakeElectron(options: { primary?: boolean } = {}) {
   const crashReports = {
     // The real ones (crash-wiring.ts) register Help → Open Crash Reports Folder, the window's
     // crash notice and the renderer's error reports.
-    registerHandlers: vi.fn((ipc: Parameters<typeof registerIpcHandler>[0]) => {
-      registerIpcHandler(
+    registerHandlers: vi.fn((ipc: Parameters<typeof registerDomain>[0]) => {
+      registerDomain(
         ipc,
-        "openCrashReports",
         () => true,
-        () => null,
-      );
-      registerIpcHandler(
-        ipc,
-        "hasCrashNotice",
-        () => true,
-        () => false,
-      );
-      registerIpcHandler(
-        ipc,
-        "markCrashNoticeSeen",
-        () => true,
-        () => null,
-      );
-      registerIpcHandler(
-        ipc,
-        "reportError",
-        () => true,
-        () => null,
+        {
+          openCrashReports: appChannels.openCrashReports,
+          hasCrashNotice: appChannels.hasCrashNotice,
+          markCrashNoticeSeen: appChannels.markCrashNoticeSeen,
+          reportError: appChannels.reportError,
+        },
+        {
+          openCrashReports: () => null,
+          hasCrashNotice: () => false,
+          markCrashNoticeSeen: () => null,
+          reportError: () => null,
+        },
       );
     }),
     watchWorker: <W>(worker: W) => worker,
@@ -208,7 +226,6 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       throw new Error("Only a packaged Windows app loads electron-updater");
     }),
   };
-  const appUrl = "webforge-app://editor/index.html";
 
   return {
     electron: electron as unknown as AppElectron,
@@ -221,13 +238,9 @@ function fakeElectron(options: { primary?: boolean } = {}) {
     windows,
     startCrashReports,
     crashReports,
-    /** Calls `channel` as the editor would. */
-    invoke: (channel: string, ...args: unknown[]) => {
-      const handler = handlers.get(channel);
-      if (handler === undefined) throw new Error(`no handler for ${channel}`);
-      return handler({ senderFrame: { url: appUrl } }, ...args);
-    },
-    channels: () => [...handlers.keys()].sort(),
+    /** Calls a call as the editor would, from the app's page, typed by the contract. */
+    invoke: ipc.invoke,
+    channels: () => [...ipc.channels()].sort(),
     /** Starts the app, as index.ts does. */
     start: () => startApp(electron as unknown as AppElectron, parts),
   };
@@ -253,11 +266,18 @@ describe("startApp", () => {
 
     await fake.start();
 
-    expect(fake.channels()).toEqual(
-      Object.values(ipcContract)
-        .map((entry) => entry.channel)
-        .sort(),
-    );
+    expect(fake.channels()).toEqual(allChannels.map((entry) => entry.channel).sort());
+  });
+
+  it("marks will-finish-launching as Electron emits it, before ready (#2204)", () => {
+    const fake = fakeElectron();
+    void fake.start();
+    performance.clearMarks();
+
+    fake.appEvents.emit("will-finish-launching");
+
+    expect(Object.keys(startupTimes())).toContain("will-finish-launching");
+    performance.clearMarks();
   });
 
   it("sets Webforge up before Electron is ready: one instance, crash reports, sandbox", () => {
@@ -326,7 +346,7 @@ describe("startApp", () => {
     await fake.start();
 
     expect(fake.parts.updater).not.toHaveBeenCalled();
-    expect(await fake.invoke("updates:status")).toEqual({ state: "idle" });
+    expect(await fake.invoke(updatesChannels.status)).toEqual({ state: "idle" });
   });
 
   it("follows Beta below 1.0.0 and Stable from it, until the person chooses in Settings (5.2)", async () => {
@@ -352,9 +372,9 @@ describe("startApp", () => {
       try {
         await fake.start();
         await vi.waitFor(() => expect(channels).not.toEqual([]));
-        await fake.invoke("prefs:set", { theme: "light" });
-        await fake.invoke("prefs:set", { updateChannel: "stable" });
-        await fake.invoke("prefs:set", { updateChannel: "beta" });
+        await fake.invoke(prefsChannels.set, { theme: "light" });
+        await fake.invoke(prefsChannels.set, { updateChannel: "stable" });
+        await fake.invoke(prefsChannels.set, { updateChannel: "beta" });
       } finally {
         Reflect.deleteProperty(process, "resourcesPath");
         if (platform !== undefined) Object.defineProperty(process, "platform", platform);
@@ -372,12 +392,12 @@ describe("startApp", () => {
     await fake.start();
     const [window] = fake.windows;
 
-    await expect(fake.invoke("app:get-info")).resolves.toEqual({
+    await expect(fake.invoke(appChannels.getInfo)).resolves.toEqual({
       name: "Webforge",
       version: "1.2.3",
     });
-    await fake.invoke("prefs:set", { theme: "light" });
-    await fake.invoke("prefs:set", { theme: "light" });
+    await fake.invoke(prefsChannels.set, { theme: "light" });
+    await fake.invoke(prefsChannels.set, { theme: "light" });
 
     expect(window?.setBackgroundColor).toHaveBeenCalledTimes(1);
   });
@@ -397,7 +417,7 @@ describe("startApp", () => {
     expect(window?.setBackgroundColor).toHaveBeenLastCalledWith("#edf0f4");
 
     // A person who chose Dark keeps it, whatever the computer does.
-    await fake.invoke("prefs:set", { theme: "dark" });
+    await fake.invoke(prefsChannels.set, { theme: "dark" });
     expect(window?.setBackgroundColor).toHaveBeenLastCalledWith("#2c3134");
     nativeTheme.emit("updated");
     expect(window?.setBackgroundColor).toHaveBeenCalledTimes(2);
@@ -419,8 +439,8 @@ describe("startApp", () => {
       webPreferences: { zoomFactor: 1.25, sandbox: true, contextIsolation: true },
     });
     expect(window?.setMinimumSize).toHaveBeenCalledWith(1200, 750);
-    await fake.invoke("prefs:set", { interfaceZoom: 1.5 });
-    await fake.invoke("prefs:set", { theme: "light" });
+    await fake.invoke(prefsChannels.set, { interfaceZoom: 1.5 });
+    await fake.invoke(prefsChannels.set, { theme: "light" });
 
     expect(window?.webContents.setZoomFactor).toHaveBeenCalledTimes(1);
     expect(window?.webContents.setZoomFactor).toHaveBeenCalledWith(1.5);
@@ -608,7 +628,7 @@ describe("startApp", () => {
     expect((await respond("webforge-app", "webforge-app://editor/../main/index.js")).ok).toBe(
       false,
     );
-    await expect(fake.invoke("app:set-native-menus", [])).resolves.toBeNull();
+    await expect(fake.invoke(appChannels.setNativeMenus, [])).resolves.toBeNull();
   });
 
   it("opens a window again for a site handed over while none is open", async () => {
@@ -619,6 +639,57 @@ describe("startApp", () => {
     fake.appEvents.emit("second-instance", {}, ["webforge"], fake.parts.dir);
 
     await vi.waitFor(() => expect(fake.windows).toHaveLength(1));
+  });
+
+  it("tells the features of the editor's page, in a window opened again too, but not of an old window's (#2682)", async () => {
+    // AI apps' bridge, as the E2E tests reach it: its requests wait on the window's page.
+    vi.stubEnv("WEBFORGE_E2E_AI", "1");
+    onTestFinished(() => {
+      Reflect.deleteProperty(globalThis, "webforgeAi");
+    });
+    vi.spyOn(ProjectSession.prototype, "staleReason").mockReturnValue(undefined);
+    const fake = fakeElectron();
+    await fake.start();
+    const { webforgeAi: ai } = globalThis as { webforgeAi?: Pick<AiBridge, "ask"> };
+    if (ai === undefined) throw new Error("AI apps' bridge isn't on main's globals");
+    const outline: AiRequest = { kind: "query", name: "outline", input: {} };
+    /** The window's page listens for an opening, and an AI app asks it something. */
+    const asked = async () => {
+      await fake.invoke(aiInternalChannels.listening, "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d", true);
+      let answer: Awaited<ReturnType<AiBridge["ask"]>> | undefined;
+      void ai.ask(outline).then((given) => {
+        answer = given;
+      });
+      return () => answer;
+    };
+    const reloaded = { status: "not-found", message: t("aiApps.answer.reloaded") };
+    const reload = { url: APP_URL, isMainFrame: true, isSameDocument: false };
+
+    const first = fake.windows[0];
+    if (first === undefined) throw new Error("No window opened");
+    const firstAnswer = await asked();
+    first.webContents.emit("did-start-navigation", reload);
+    await vi.waitFor(() => expect(firstAnswer()).toEqual(reloaded));
+
+    // macOS: the window closed, and a hand-off opens another before the old one's page is gone.
+    first.close();
+    fake.appEvents.emit("second-instance", {}, ["webforge"], fake.parts.dir);
+    await vi.waitFor(() => expect(fake.windows).toHaveLength(1));
+    const second = fake.windows[0];
+    if (second === undefined || second === first) throw new Error("No window opened again");
+    const secondAnswer = await asked();
+    first.webContents.emit("destroyed");
+    first.webContents.emit("did-start-navigation", reload);
+    await Promise.resolve();
+    expect(secondAnswer()).toBeUndefined();
+    // Its own page is heard, though no feature asked to watch it.
+    second.webContents.emit("render-process-gone");
+    await vi.waitFor(() =>
+      expect(secondAnswer()).toEqual({
+        status: "not-found",
+        message: t("aiApps.answer.siteClosed"),
+      }),
+    );
   });
 
   it("never takes a window a page is drawn in for the editor's, listed first or not (#1561)", async () => {

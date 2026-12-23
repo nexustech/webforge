@@ -11,7 +11,10 @@ import {
 import { PUBLISH_ERROR_CODES } from "@webforge/publish/codes";
 import { z } from "zod";
 import { PUBLISH_FAILURES } from "../export-worker-protocol.js";
-import { sessionIdSchema } from "./project.js";
+import type { DomainApi } from "../ipc-api.js";
+import type { IpcEvent } from "../ipc-event.js";
+import { whatToFixSchema } from "../what-to-fix.js";
+import { STALE_REASONS, sessionIdSchema, siteFailure } from "./project.js";
 
 /**
  * Why a connection test failed: the publisher's codes (`PUBLISH_ERROR_CODES`), each worded by the
@@ -110,21 +113,19 @@ const signInStateSchema = z.enum(["saved", "changed", "none"]);
 export type SignInState = z.infer<typeof signInStateSchema>;
 
 /** Why a call about the open site's destinations did nothing. */
-const destinationsFailureSchema = z.strictObject({
-  status: z.literal("failed"),
-  reason: z.enum([
-    "no-site",
-    "stale-session",
-    "read-only",
-    // This computer can't keep secrets encrypted (no keychain on some Linux desktops).
-    "no-keychain",
-    // A key file the main process no longer holds: chosen too long ago.
-    "bad-key",
-    // The site has as many destinations as it may.
-    "full",
-    "unknown",
-  ]),
-});
+const destinationsFailureSchema = siteFailure(
+  "read-only",
+  // This computer can't keep secrets encrypted (no keychain on some Linux desktops).
+  "no-keychain",
+  // A key file the main process no longer holds: chosen too long ago.
+  "bad-key",
+  // The site has as many destinations as it may.
+  "full",
+  // A new destination the same as one in the list in all but its id (#2522): saved twice, from a
+  // second window, say.
+  "duplicate",
+  "unknown",
+);
 
 /** Why a call about the open site's destinations did nothing, for the person to be told. */
 export type DestinationsFailure = z.infer<typeof destinationsFailureSchema>["reason"];
@@ -147,7 +148,7 @@ const destinationsResultSchema = z.discriminatedUnion("status", [
   destinationsFailureSchema,
 ]);
 
-/** See {@link publishChannels}' `publishDestinations`. */
+/** See {@link publishChannels}' `destinations`. */
 export type DestinationsResult = z.infer<typeof destinationsResultSchema>;
 
 /** A file-transfer destination as the destination form saves it: a new one has no id yet. */
@@ -156,9 +157,6 @@ const destinationDraftSchema = z.strictObject({
   name: z.string().trim().min(1).max(DESTINATION_NAME_MAX),
   settings: fileTransferDestinationSchema,
 });
-
-/** See {@link destinationDraftSchema}. */
-type DestinationDraft = z.input<typeof destinationDraftSchema>;
 
 /**
  * How a saved destination signs in: as typed, or `keep` to keep the sign-in saved for it, which
@@ -176,7 +174,7 @@ export const saveDestinationResultSchema = z.discriminatedUnion("status", [
   destinationsFailureSchema,
 ]);
 
-/** See {@link publishChannels}' `publishSaveDestination`. */
+/** See {@link publishChannels}' `saveDestination`. */
 export type SaveDestinationResult = z.infer<typeof saveDestinationResultSchema>;
 
 const removeDestinationResultSchema = z.discriminatedUnion("status", [
@@ -184,13 +182,10 @@ const removeDestinationResultSchema = z.discriminatedUnion("status", [
   destinationsFailureSchema,
 ]);
 
-/** See {@link publishChannels}' `publishRemoveDestination`. */
+/** See {@link publishChannels}' `removeDestination`. */
 export type RemoveDestinationResult = z.infer<typeof removeDestinationResultSchema>;
 
 const testSavedResultSchema = z.union([connectionResultSchema, destinationsFailureSchema]);
-
-/** See {@link publishChannels}' `publishTestSavedDestination`. */
-type TestSavedResult = z.infer<typeof testSavedResultSchema>;
 
 /** One publish, named by the renderer, for its progress and its cancel (#665). */
 const operationIdSchema = z.uuid();
@@ -198,8 +193,7 @@ const operationIdSchema = z.uuid();
 /** Why a publish failed: what publishing found, or what kept it from starting. */
 export const PUBLISH_FAILURE_REASONS = [
   ...PUBLISH_FAILURES,
-  "no-site",
-  "stale-session",
+  ...STALE_REASONS,
   "no-destination",
   "no-version",
   "unreadable-version",
@@ -235,10 +229,7 @@ const publishResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     reason: z.enum(PUBLISH_FAILURE_REASONS),
-    /** The title of the page to fix, for `reserved-name`. */
-    page: z.string().max(500).optional(),
-    /** The id of the Media image to replace, for `unreadable-image`. */
-    image: z.string().max(500).optional(),
+    ...whatToFixSchema.shape,
   }),
 ]);
 
@@ -252,13 +243,13 @@ export const publishChannels = {
    * An FTPS destination on a host without FTPS answers `no-encryption`; an SFTP one whose host key
    * isn't trusted yet, `untrusted-host`. Nothing is uploaded, and the secrets are kept nowhere.
    */
-  publishTestConnection: {
+  testConnection: {
     channel: "publish:testConnection",
     request: z.tuple([fileTransferDestinationSchema, signInRefSchema, fileTransferTrustSchema]),
     response: connectionResultSchema,
   },
   /** The key an SFTP host presents, without signing in (ADR 0006 §7). */
-  publishReadHostKey: {
+  readHostKey: {
     channel: "publish:readHostKey",
     request: z.tuple([
       z.string().min(1).max(HOST_MAX),
@@ -267,13 +258,13 @@ export const publishChannels = {
     response: hostKeyResultSchema,
   },
   /** Asks for a private key file in the system's dialog and reads it. */
-  publishChooseKeyFile: {
+  chooseKeyFile: {
     channel: "publish:chooseKeyFile",
     request: z.tuple([]),
     response: keyFileResultSchema,
   },
   /** The open site's destinations (4.4a), with whether each one's sign-in is saved here. */
-  publishDestinations: {
+  destinations: {
     channel: "publish:destinations",
     request: z.tuple([sessionIdSchema]),
     response: destinationsResultSchema,
@@ -282,7 +273,7 @@ export const publishChannels = {
    * Adds a destination to the open site, or changes one: its settings to the site file, its
    * sign-in and trust to this computer's keychain and data (S2), never the site file.
    */
-  publishSaveDestination: {
+  saveDestination: {
     channel: "publish:saveDestination",
     request: z.tuple([
       sessionIdSchema,
@@ -293,7 +284,7 @@ export const publishChannels = {
     response: saveDestinationResultSchema,
   },
   /** Removes a destination from the open site, and its sign-in and trust from this computer. */
-  publishRemoveDestination: {
+  removeDestination: {
     channel: "publish:removeDestination",
     request: z.tuple([sessionIdSchema, z.uuid()]),
     response: removeDestinationResultSchema,
@@ -302,7 +293,7 @@ export const publishChannels = {
    * Test connection for a saved destination being edited, with the sign-in saved for it: only
    * while `settings` and `trust` are what it was saved for (S2), and `unauthorized` otherwise.
    */
-  publishTestSavedDestination: {
+  testSavedDestination: {
     channel: "publish:testSavedDestination",
     request: z.tuple([
       sessionIdSchema,
@@ -320,7 +311,7 @@ export const publishChannels = {
    * `versionId`, it republishes that saved version instead (4.6b, ADR 0018 §3): main reads and
    * gates the version, and records the publish on it rather than saving another.
    */
-  publishSite: {
+  publish: {
     channel: "publish:publish",
     request: z.tuple([
       sessionIdSchema,
@@ -331,7 +322,7 @@ export const publishChannels = {
     response: publishResultSchema,
   },
   /** Cancels publish `operationId`: the previous site is left as it was. */
-  publishCancel: {
+  cancel: {
     channel: "publish:cancel",
     request: z.tuple([operationIdSchema]),
     response: z.null(),
@@ -340,7 +331,7 @@ export const publishChannels = {
    * Opens the address publish `operationId` went live at in the default browser: only an address
    * main published to itself, never one from the window. False if there is none, or it couldn't.
    */
-  publishOpenLive: {
+  openLive: {
     channel: "publish:open-live",
     request: z.tuple([operationIdSchema]),
     response: z.boolean(),
@@ -354,52 +345,18 @@ export const publishEvents = {
     channel: "publish:progress",
     args: z.tuple([operationIdSchema, publishProgressSchema]),
   },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.publish`: publishing's calls to the main process (Phase 4). */
-export interface PublishApi {
-  /** Test connection: whether the site can be published to `destination` with `signIn`. */
-  testConnection(
-    destination: z.input<typeof fileTransferDestinationSchema>,
-    signIn: SignInRef,
-    trust: z.input<typeof fileTransferTrustSchema>,
-  ): Promise<ConnectionResult>;
-  /** The key the SFTP host at `host` presents, for the person to trust. */
-  readHostKey(host: string, port?: number): Promise<HostKeyResult>;
-  /** A private key file the person chooses, read. */
-  chooseKeyFile(): Promise<KeyFileResult>;
-  /** The destinations of the site `sessionId` opened, with what this computer keeps for each. */
-  destinations(sessionId: string): Promise<DestinationsResult>;
-  /** Adds or changes one of the site's destinations, with how it signs in and what is trusted. */
-  saveDestination(
-    sessionId: string,
-    draft: DestinationDraft,
-    signIn: SavedSignInRef,
-    trust: z.input<typeof fileTransferTrustSchema>,
-  ): Promise<SaveDestinationResult>;
-  /** Removes one of the site's destinations, with what this computer kept for it. */
-  removeDestination(sessionId: string, id: string): Promise<RemoveDestinationResult>;
-  /**
-   * Publishes the site `sessionId` opened to destination `destinationId`, as `operationId`; or,
-   * with `versionId`, that saved version of it.
-   */
-  publish(
-    sessionId: string,
-    destinationId: string,
-    operationId: string,
-    options: { readonly replaceOtherSite: boolean; readonly versionId?: string },
-  ): Promise<PublishResult>;
-  /** Cancels publish `operationId`. */
-  cancel(operationId: string): Promise<null>;
-  /** Opens the address publish `operationId` went live at; false if it couldn't. */
-  openLive(operationId: string): Promise<boolean>;
-  /** Calls `listener` with each publish's progress; returns how to stop. */
-  onProgress(listener: (operationId: string, progress: PublishProgress) => void): () => void;
-  /** Test connection for destination `id` as edited, with the sign-in saved for it. */
-  testSavedDestination(
-    sessionId: string,
-    id: string,
-    settings: z.input<typeof fileTransferDestinationSchema>,
-    trust: z.input<typeof fileTransferTrustSchema>,
-  ): Promise<TestSavedResult>;
-}
+/**
+ * `window.webforge.publish`: publishing's calls to the main process (Phase 4). One method for each
+ * of its calls (#1987).
+ */
+export type PublishApi = DomainApi<
+  typeof publishChannels,
+  {
+    /** Calls `listener` with each publish's progress, by its operation. Returns a stop function. */
+    readonly onProgress: (
+      listener: (operationId: string, progress: PublishProgress) => void,
+    ) => () => void;
+  }
+>;

@@ -16,7 +16,7 @@ export const pricing = {
   "field.featuredPlan.help": "Shows it in your brand colour, for the plan most customers choose.",
   "field.planBadge": "Badge",
   "field.planBadge.help": "Says why it's highlighted, beside its name: empty for none.",
-  "field.planBadge.unavailable": "Shown on a highlighted plan only.",
+  "field.planBadge.unavailable": "Shown on a highlighted plan only: highlight this plan first.",
   "starter.planBadge": "Recommended",
   "starter.pricingTitle": "Prices",
   "starter.pricingText": "Simple prices, no surprises.",

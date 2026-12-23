@@ -14,11 +14,13 @@ export function ScrollArea({
       className={cn("relative overflow-hidden", className)}
       {...props}
     >
-      {/* Focusable, so keyboard users can scroll it even when it holds no controls (WCAG 2.1.1). */}
+      {/* Focusable, so keyboard users can scroll it even when it holds no controls (WCAG 2.1.1).
+          Its content a block, not Radix's table, which grows to the widest row: a long label ends
+          in "…" at the edge (#2707), and wider content still scrolls under a `ScrollBar`. */}
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
         tabIndex={0}
-        className="size-full rounded-[inherit] outline-none focus-visible:focus-ring-inset"
+        className="size-full rounded-[inherit] outline-none focus-visible:focus-ring-inset [&>div]:block!"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

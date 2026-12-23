@@ -1,12 +1,13 @@
 import type { SiteUiChange, SiteUiState, UiStateResult } from "../shared/ipc-contract.js";
-import { type SiteStore, storeFailure } from "./site-store.js";
+import { type SiteStore, storeFailure } from "./site/site-store.js";
 
 /**
  * The open site's editor state, or `null` without an open site, with when it was last published
  * for Site Check (F-CM-8), and whether it has a Netlify destination for its forms (4.2).
  */
 export function uiState(site: SiteStore): Promise<SiteUiState | null> {
-  return site.withStore(
+  // Named, as `setUiState` does.
+  return site.withStore<SiteUiState | null>(
     "shared",
     (store) => {
       const published = store.readMeta("lastPublishedAt");

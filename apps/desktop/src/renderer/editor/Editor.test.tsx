@@ -7,21 +7,26 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { EDITOR_AREAS } from "../areas.js";
 import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
-import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
 import { createContextualToolbars } from "../shell/contextual-toolbars.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
-import { sessionWith } from "../testing/fixtures.js";
+import type { PreferencesStore } from "../shell/preferences-store.js";
+import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
+import { windowServicesForTest } from "../testing/window-services.js";
+import type { WindowContext } from "./areas.js";
 import { Editor } from "./Editor.js";
 import type { EditorSession } from "./editor-session.js";
+import type { Services } from "./services.js";
 import { saveAsSharedSection } from "./shared-sections.js";
+import { EDITOR_SERVICES, SiteWide } from "./window-services.js";
 
 const compileCss = vi.fn(async () => ({
   status: "compiled" as const,
@@ -42,7 +47,14 @@ describe("Editor", () => {
   let engine: FakeEngine;
   let registry: CommandRegistry;
   let panels: PanelRegistry;
+
+  /** The window's services for the editor (#2006), made once per test, as App makes them. */
+  let services: Services<WindowContext>;
+  /** The main process as the editor reaches it: the canvas's CSS compiled by the test's stand-in. */
+  let api: WebforgeApi;
   let createEngine: () => FakeEngine;
+  /** The person's preferences, one store for every render: a new one mounts the engine again. */
+  let preferences: PreferencesStore;
 
   beforeEach(async () => {
     container = document.createElement("div");
@@ -53,6 +65,14 @@ describe("Editor", () => {
     createEngine = () => engine;
     registry = createCommandRegistry();
     panels = createPanelRegistry();
+    api = fakePreloadApi({ canvas: { compileCss } });
+    preferences = preferencesForTest();
+    services = windowServicesForTest({
+      api,
+      session,
+      commands: registry,
+      panels,
+    });
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -60,10 +80,11 @@ describe("Editor", () => {
             <ContextualToolbarsProvider registry={createContextualToolbars()}>
               <Editor
                 session={session}
+                services={services}
                 areas={EDITOR_AREAS}
-                api={fakePreloadApi()}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
+                preferences={preferences}
               />
               <PanelHost id="undoHistory" />
               <PanelHost id="add" />
@@ -79,7 +100,7 @@ describe("Editor", () => {
     container.remove();
   });
 
-  const enabled = (id: string) => registry.get(id)?.enabled;
+  const enabled = (id: CommandId) => registry.get(id)?.enabled;
 
   const removeSection = () =>
     act(async () =>
@@ -159,7 +180,7 @@ describe("Editor", () => {
   });
 
   it("renames a shared section, refusing a name in use, and deletes it after asking (D7)", async () => {
-    const siteWide = createSiteWideConfirm();
+    const siteWide = services.forArea(EDITOR_SERVICES)(SiteWide);
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -168,10 +189,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
-                siteWide={siteWide}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -224,6 +245,7 @@ describe("Editor", () => {
     expect(siteWide.current()).toMatchObject({
       action: "Delete Shared Section “Opening hours”?",
       destructive: false,
+      skippable: true,
       affectedPages: 1,
     });
     await act(async () => siteWide.answer(true));
@@ -234,6 +256,7 @@ describe("Editor", () => {
   });
 
   it("turns the shared-section commands off in Content mode (M3)", async () => {
+    act(() => preferences.changeMode("content"));
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -242,10 +265,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
-                preferences={createPreferencesStore({ mode: "content" })}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -259,8 +282,12 @@ describe("Editor", () => {
     await act(async () => {
       saveAsSharedSection(session, "Welcome");
     });
-    for (const id of ["rename", "detach", "delete"]) {
-      expect(enabled(`edit.${id}SharedSection`)).toBe(false);
+    for (const id of [
+      COMMAND_IDS.renameSharedSection,
+      COMMAND_IDS.detachSharedSection,
+      COMMAND_IDS.deleteSharedSection,
+    ]) {
+      expect(enabled(id)).toBe(false);
     }
   });
 
@@ -363,11 +390,9 @@ describe("Editor", () => {
   });
 
   it("shows the favourites it is given, and saves what the Add panel changes, once (1.34)", async () => {
-    const save = vi.fn(async () => undefined);
-    const preferences = createPreferencesStore(
-      { preferences: { ...DEFAULT_PREFERENCES, add: { favourites: ["Faq"], recent: [] } } },
-      { preferences: save },
-    );
+    const preferences = preferencesForTest({
+      preferences: { add: { favourites: ["Faq"], recent: [] } },
+    });
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -376,9 +401,9 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
                 preferences={preferences}
               />
               <PanelHost id="add" />
@@ -389,17 +414,15 @@ describe("Editor", () => {
     );
     const firstGroup = () => container.querySelector("ul[aria-label]")?.getAttribute("aria-label");
     expect(firstGroup()).toBe("Favourites");
-    expect(save).not.toHaveBeenCalled();
+    expect(preferences.saved).toEqual([]);
 
     await act(async () => registry.run("add.item.Hero"));
-    expect(save).toHaveBeenCalledExactlyOnceWith({
-      add: { favourites: ["Faq"], recent: ["Hero"] },
-    });
+    expect(preferences.saved).toEqual([{ add: { favourites: ["Faq"], recent: ["Hero"] } }]);
 
     // Preferences changed elsewhere are shown, and saved once, by what changed them.
     await act(async () => preferences.change({ add: { favourites: [], recent: ["Faq"] } }));
     expect(firstGroup()).toBe("Recently used");
-    expect(save).toHaveBeenCalledTimes(2);
+    expect(preferences.saved).toHaveLength(2);
   });
 
   it("undoes back to a step from the title bar in one jump, a gesture in progress dropped first (UX-16)", async () => {
@@ -411,10 +434,11 @@ describe("Editor", () => {
             <ContextualToolbarsProvider registry={createContextualToolbars()}>
               <Editor
                 session={session}
+                services={services}
                 areas={EDITOR_AREAS}
-                api={fakePreloadApi()}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -466,6 +490,7 @@ describe("Editor", () => {
   it("hides the Add panel in Content mode", async () => {
     expect(panels.list().map((panel) => panel.id)).toContain("add");
 
+    act(() => preferences.changeMode("content"));
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -474,10 +499,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
-                preferences={createPreferencesStore({ mode: "content" })}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -526,10 +551,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={() => content}
-                compileCss={compileCss}
-                preferences={createPreferencesStore({ mode: "content" })}
+                preferences={preferencesForTest({ mode: "content" })}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -541,7 +566,6 @@ describe("Editor", () => {
   });
 
   it("passes Design or Content mode to the engine, without remounting it", async () => {
-    const preferences = createPreferencesStore();
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -550,9 +574,9 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
                 preferences={preferences}
               />
             </ContextualToolbarsProvider>
@@ -570,7 +594,6 @@ describe("Editor", () => {
   });
 
   it("passes the View menu's options to the engine, without remounting it (F-ED-25)", async () => {
-    const preferences = createPreferencesStore();
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -579,9 +602,9 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
                 preferences={preferences}
               />
             </ContextualToolbarsProvider>
@@ -614,8 +637,7 @@ describe("Editor", () => {
   });
 
   it("tells the engine the editor's level, so the grips name px in Advanced mode (C4a)", async () => {
-    // One API across renders: a new one mounts the engine again.
-    const api = fakePreloadApi();
+    // One API and one preferences store across renders: a new one mounts the engine again.
     const editor = (level: "simple" | "advanced") => (
       <EditorLevelProvider level={level}>
         <CommandRegistryProvider registry={registry}>
@@ -624,9 +646,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
+                services={services}
                 api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -656,10 +679,11 @@ describe("Editor", () => {
             <ContextualToolbarsProvider registry={toolbars}>
               <Editor
                 session={session}
+                services={services}
                 areas={EDITOR_AREAS}
-                api={fakePreloadApi()}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -741,7 +765,7 @@ describe("Editor", () => {
   });
 
   it("ignores Ctrl+Z while an answered site-wide change waits for its version (4.6)", async () => {
-    const siteWide = createSiteWideConfirm();
+    const siteWide = services.forArea(EDITOR_SERVICES)(SiteWide);
     let saved: () => void = () => undefined;
     siteWide.setBeforeSiteWideAction(
       () =>
@@ -757,10 +781,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
-                siteWide={siteWide}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>
@@ -778,6 +802,7 @@ describe("Editor", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     await act(async () => siteWide.answer(true));
     // The question has closed, but the change isn't made yet: Ctrl+Z would undo the step before.
@@ -820,6 +845,7 @@ describe("Editor", () => {
   });
 
   it("redraws only the Edit panel when the editor level changes, keeping the other tabs in place", async () => {
+    act(() => preferences.change({ editorLevel: "advanced" }));
     await act(async () =>
       root.render(
         <CommandRegistryProvider registry={registry}>
@@ -828,12 +854,10 @@ describe("Editor", () => {
               <Editor
                 areas={EDITOR_AREAS}
                 session={session}
-                api={fakePreloadApi()}
+                services={services}
+                api={api}
                 createEngine={createEngine}
-                compileCss={compileCss}
-                preferences={createPreferencesStore({
-                  preferences: { ...DEFAULT_PREFERENCES, editorLevel: "advanced" },
-                })}
+                preferences={preferences}
               />
             </ContextualToolbarsProvider>
           </PanelRegistryProvider>

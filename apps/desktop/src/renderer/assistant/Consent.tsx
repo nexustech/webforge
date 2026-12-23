@@ -7,10 +7,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorText,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useId } from "react";
-import type { AssistantStatus } from "../../shared/ipc/assistant.js";
+import { type AssistantStatus, serverHost } from "../../shared/ipc/assistant.js";
 
 /**
  * Where the assistant's requests go (ADR 0026 §2's `Reach`), and who receives them: OpenRouter and
@@ -27,7 +28,7 @@ export function reachOf(status: AssistantStatus): ConsentReach {
     return { kind: "openrouter", maker: status.model?.maker ?? null };
   }
   if (status.provider.kind === "server") {
-    return { kind: "server", host: new URL(status.provider.baseUrl).host };
+    return { kind: "server", host: serverHost(status.provider.baseUrl) };
   }
   return { kind: "this-computer" };
 }
@@ -106,6 +107,8 @@ export type SiteConsentProps = {
   readonly site: string;
   readonly reach: AwayReach;
   readonly onAnswer: (allowed: boolean) => void;
+  /** The last answer couldn't be kept (#2749): said above the buttons, to answer again. */
+  readonly failed?: boolean | undefined;
 };
 
 /**
@@ -113,7 +116,7 @@ export type SiteConsentProps = {
  * content goes to. The answer is kept on this computer, by the site, never in the site file; until
  * it is yes, nothing of the site is sent.
  */
-export function SiteConsent({ site, reach, onAnswer }: SiteConsentProps) {
+export function SiteConsent({ site, reach, onAnswer, failed = false }: SiteConsentProps) {
   const id = useId();
   return (
     <section
@@ -125,6 +128,7 @@ export function SiteConsent({ site, reach, onAnswer }: SiteConsentProps) {
       </h3>
       <p className="m-0">{t("assistant.site.sent", { receivers: receiversOf(reach) })}</p>
       <p className="m-0 text-xs text-muted-foreground">{t("assistant.site.kept")}</p>
+      {failed ? <ErrorText role="alert" message={t("assistant.site.failed")} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={() => onAnswer(false)}>
           {t("assistant.site.deny")}

@@ -11,8 +11,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
+import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { PHOTO as photo, PRICES as prices, sessionWith } from "../testing/fixtures.js";
+import { type ChooserForTest, chooserForTest } from "../testing/chooser.test-helper.js";
+import {
+  askFirstForTest,
+  PHOTO as photo,
+  preferencesForTest,
+  PRICES as prices,
+  sessionWith,
+} from "../testing/fixtures.js";
 import { spokenText } from "../testing/spoken.test-helper.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
@@ -39,7 +47,10 @@ const imported = (items: MediaMeta[]): MediaImportResult => ({
   rejected: [],
 });
 
-async function render(api: Partial<{ import: () => Promise<MediaImportResult> }> = {}) {
+async function render(
+  api: Partial<{ import: () => Promise<MediaImportResult>; chooser: ChooserForTest }> = {},
+  askFirst: AskFirst = askFirstForTest(),
+) {
   const media = {
     import: vi.fn(api.import ?? (async () => imported([photo]))),
     // As for files from a web page: none has a path, so all are sent as bytes.
@@ -47,13 +58,14 @@ async function render(api: Partial<{ import: () => Promise<MediaImportResult> }>
       result: imported([]),
       withoutPath: files.map((_, index) => index),
     })),
-    choose: vi.fn(async () => imported([photo])),
+    ...(api.chooser ?? chooserForTest(imported([photo]))).media,
   };
   const notify = vi.fn();
   await act(async () =>
     root.render(
       <MediaPanel
         session={session}
+        askFirst={askFirst}
         media={media}
         notify={notify}
         imageUrl={(item, size) => `test://${size}/${item.name}`}
@@ -73,14 +85,24 @@ const lastLabel = () => {
 };
 const media = () => session.history.document.getState().media;
 
+/** Presses the Cancel of the progress notice `toast.loading` was given. */
+const pressCancel = (shown: unknown) =>
+  (shown as { action: { onClick(event: { preventDefault(): void }): void } }).action.onClick({
+    preventDefault: () => undefined,
+  });
+
 describe("MediaPanel", () => {
   it("draws without calling Media's API, which only its actions use (Storybook, 2.16)", async () => {
-    const api = { import: vi.fn(), importFiles: vi.fn(), choose: vi.fn() };
-    await act(async () => root.render(<MediaPanel session={session} media={api} />));
+    const api = { import: vi.fn(), importFiles: vi.fn(), ...chooserForTest().media };
+    await act(async () =>
+      root.render(<MediaPanel session={session} askFirst={askFirstForTest()} media={api} />),
+    );
 
     expect(container.textContent).toContain("No images or files yet.");
     expect(
-      [api.import, api.importFiles, api.choose].some((call) => call.mock.calls.length > 0),
+      [api.import, api.importFiles, api.choose, api.cancelChoose].some(
+        (call) => call.mock.calls.length > 0,
+      ),
     ).toBe(false);
   });
 
@@ -159,6 +181,123 @@ describe("MediaPanel", () => {
       expect(Object.keys(media())).toEqual([photo.id, prices.id]);
       // One step, said with Undo, as every step's Undo notice is.
       expect(announced).toEqual(["Added 2 of 3 to Media"]);
+    } finally {
+      loading.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("holds Add… and Replace… off, saying why, while chosen files come in, opening no second dialog (#2748)", async () => {
+    addMedia(session, [photo]);
+    const chooser = chooserForTest();
+    const { media: api } = await render({ chooser });
+    await act(async () => button("shop.jpg")?.click());
+    await act(async () => button("Add Images or Files")?.click());
+
+    for (const name of ["Add Images or Files", "Replace"]) {
+      expect(button(name)?.getAttribute("aria-disabled")).toBe("true");
+      await act(async () => button(name)?.click());
+    }
+    expect(api.choose).toHaveBeenCalledTimes(1);
+
+    await act(async () => chooser.finish(imported([prices])));
+    expect(Object.keys(media())).toEqual([photo.id, prices.id]);
+    for (const name of ["Add Images or Files", "Replace"]) {
+      expect(button(name)?.getAttribute("aria-disabled")).toBe("false");
+    }
+  });
+
+  it("gives Add… back once chosen files failed to come in, saying why (#2748)", async () => {
+    const chooser = chooserForTest();
+    const { notify } = await render({ chooser });
+    await act(async () => button("Add Images or Files")?.click());
+    expect(button("Add Images or Files")?.getAttribute("aria-disabled")).toBe("true");
+
+    await act(async () => chooser.finish({ status: "failed", reason: "unknown" }));
+
+    expect(button("Add Images or Files")?.getAttribute("aria-disabled")).toBe("false");
+    expect(notify).toHaveBeenCalledWith(
+      "Webforge couldn't add the files. Try again, or add them one at a time.",
+    );
+  });
+
+  it("counts chosen files in once they're chosen, and Cancel keeps what came in, with Undo (#2748)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const loading = vi.spyOn(toast, "loading");
+    try {
+      const chooser = chooserForTest();
+      const { media: api } = await render({ chooser });
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      await act(async () => button("Add Images or Files")?.click());
+      // The dialog is open until the files are chosen: no notice over it, however long.
+      await act(async () => vi.advanceTimersByTime(10 * LOADING_DELAY_MS));
+      expect(loading).not.toHaveBeenCalled();
+
+      await act(async () => chooser.tell({ done: 1, total: 3 }));
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      const [title, shown] = loading.mock.calls[0] ?? [];
+      expect(title).toBe("Adding to Media…");
+      expect(shown).toMatchObject({ description: "1 of 3 added", action: { label: "Cancel" } });
+      pressCancel(shown);
+      expect(api.cancelChoose).toHaveBeenCalledWith(api.choose.mock.calls[0]?.[1]);
+      await act(async () => chooser.finish(imported([photo])));
+
+      expect(Object.keys(media())).toEqual([photo.id]);
+      expect(announced).toEqual(["Added 1 of 3 to Media"]);
+    } finally {
+      loading.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("says no count when Cancel came once every chosen file was in (#2748)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const loading = vi.spyOn(toast, "loading");
+    try {
+      const chooser = chooserForTest();
+      await render({ chooser });
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      await act(async () => button("Add Images or Files")?.click());
+      await act(async () => chooser.tell({ done: 1, total: 1 }));
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      // Pressed as the last file came in: main had nothing left to stop.
+      pressCancel(loading.mock.calls[0]?.[1]);
+      await act(async () => chooser.finish(imported([photo])));
+
+      expect(Object.keys(media())).toEqual([photo.id]);
+      expect(announced).toHaveLength(1);
+      expect(announced).not.toContain("Added 1 of 1 to Media");
+    } finally {
+      loading.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("replaces nothing once the notice's Cancel has stopped the chosen file (#2748)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const loading = vi.spyOn(toast, "loading");
+    try {
+      addMedia(session, [photo]);
+      const chooser = chooserForTest();
+      await render({ chooser });
+      await act(async () => button("shop.jpg")?.click());
+      await act(async () => button("Replace")?.click());
+      await act(async () => chooser.tell({ done: 0, total: 1 }));
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      const [, shown] = loading.mock.calls[0] ?? [];
+      pressCancel(shown);
+      const before = session.history.state.getState().entries.length;
+
+      await act(async () =>
+        chooser.finish(
+          imported([{ ...photo, id: "new" as MediaId, hash: "c".repeat(64), fileName: "new.jpg" }]),
+        ),
+      );
+
+      expect(session.history.state.getState().entries.length).toBe(before);
+      expect(media()[photo.id]).toEqual(photo);
     } finally {
       loading.mockRestore();
       vi.useRealTimers();
@@ -387,6 +526,8 @@ describe("MediaPanel", () => {
     });
     expect(lastLabel()).toBe("Deleted image “shop.jpg”");
     expect(media()).toEqual({});
+    // Answered, the question closes (ConfirmDialog leaves that to the panel).
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     // The placement still points at the image, so one Undo restores both.
     act(() => {
       session.history.undo();
@@ -395,6 +536,61 @@ describe("MediaPanel", () => {
     const home = session.history.document.getState();
     expect(home.pages[home.homePageId]?.doc.content.at(-1)?.props.image).toEqual({
       mediaId: photo.id,
+    });
+  });
+
+  describe("with Ask before changes… (#2543)", () => {
+    /** The photo, placed in a Hero on the home page, shown in Media. */
+    async function placed(askFirst: AskFirst) {
+      addMedia(session, [photo]);
+      session.edit("insert", "Added Hero", (draft) => {
+        draft.pages[draft.homePageId]?.doc.content.push({
+          type: "Hero",
+          props: { id: "hero", title: "Fresh bread", image: { mediaId: photo.id } },
+        });
+      });
+      await render({}, askFirst);
+      await act(async () => button("shop.jpg")?.click());
+    }
+    const answer = (name: string) =>
+      act(async () => {
+        [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+          .find((element) => element.textContent === name)
+          ?.click();
+      });
+
+    it("off, deletes an image a page uses at once, saying so, and one Undo brings it back", async () => {
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      await placed(askFirstForTest({ askFirst: false, session }));
+      const before = session.history.document.getState();
+
+      await act(async () => button("Delete")?.click());
+
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(media()).toEqual({});
+      expect(announced.at(-1)).toMatchObject({
+        message: "Deleted image “shop.jpg” · It was used on 1 page",
+        unasked: true,
+      });
+      act(() => {
+        session.history.undo();
+      });
+      expect(session.history.document.getState()).toEqual(before);
+    });
+
+    it("offers Don't ask me again, which turns it off once Delete is chosen with it ticked", async () => {
+      const preferences = preferencesForTest();
+      await placed(askFirstForTest({ preferences }));
+
+      await act(async () => button("Delete")?.click());
+      const tick = document.querySelector<HTMLInputElement>('[role="alertdialog"] input');
+      expect(tick?.checked).toBe(false);
+      await act(async () => tick?.click());
+      await answer("Delete");
+
+      expect(media()).toEqual({});
+      expect(preferences.getState().preferences.askFirst).toBe(false);
     });
   });
 

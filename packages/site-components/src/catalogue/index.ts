@@ -1,31 +1,40 @@
 import { t } from "@webforge/i18n/components";
 import type { LayoutDoc, PageDoc } from "@webforge/model";
+import type { ComponentLibrary } from "../component-def.js";
 import { createLibrary } from "../define.js";
-import type { ComponentLibrary } from "../library.js";
 import { accordionComponents } from "./accordion.js";
 import { announcementBarComponents } from "./announcement-bar.js";
 import { basicComponents } from "./basic.js";
+import { buttonComponents } from "./button.js";
 import { carouselComponents } from "./carousel.js";
+import { columnsComponents } from "./columns.js";
 import { commerceComponents } from "./commerce.js";
 import { contactButtonsComponents } from "./contact-buttons.js";
 import { contactDetailsComponents } from "./contact-details.js";
 import { customCodeComponents } from "./custom-code.js";
 import { elementsComponents } from "./elements.js";
 import { embedsComponents } from "./embeds.js";
+import { faqComponents } from "./faq.js";
 import { featuresComponents } from "./features.js";
+import { footerComponents } from "./footer.js";
 import { formsComponents } from "./forms.js";
 import { galleryComponents } from "./gallery.js";
+import { headerComponents } from "./header.js";
+import { heroComponents } from "./hero.js";
+import { iconComponents } from "./icon.js";
+import { imageComponents } from "./image.js";
 import { latestPostsComponents } from "./latest-posts.js";
-import { layoutComponents } from "./layout.js";
+import { listComponents } from "./list.js";
 import { logosComponents } from "./logos.js";
 import { menuComponents } from "./menu.js";
 import { postTagsComponents } from "./post-tags.js";
 import { pricingComponents } from "./pricing.js";
 import { sectionsComponents } from "./sections.js";
 
-export { FIRST_SCREEN_CLASSES } from "./sections.js";
+export { FIRST_SCREEN_CLASSES } from "./hero.js";
 
 import { shareButtonsComponents } from "./share-buttons.js";
+import { socialLinksComponents } from "./social-links.js";
 import { statsComponents } from "./stats.js";
 import { stepsComponents } from "./steps.js";
 import { tableComponents } from "./table.js";
@@ -40,10 +49,19 @@ import { testimonialsComponents } from "./testimonials.js";
  * `docs/components.md` describes how to write one.
  */
 export const siteLibrary: ComponentLibrary = createLibrary(
-  layoutComponents,
+  headerComponents,
+  footerComponents,
   basicComponents,
+  imageComponents,
+  buttonComponents,
   elementsComponents,
+  columnsComponents,
+  listComponents,
+  iconComponents,
+  socialLinksComponents,
+  heroComponents,
   sectionsComponents,
+  faqComponents,
   galleryComponents,
   carouselComponents,
   embedsComponents,

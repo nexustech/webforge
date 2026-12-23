@@ -5,12 +5,18 @@ export const history = {
   "history.deleted": "Deleted {item}",
   "history.duplicated": "Duplicated {item}",
   "history.splitText": "Split {item}",
-  // Several selected elements at once (1.31).
-  "history.deletedMany": "Deleted {count} elements",
-  "history.duplicatedMany": "Duplicated {count} elements",
-  "history.movedMany": "Moved {count} elements",
-  "history.hidMany": "Kept {count} elements off your website",
-  "history.showedMany": "Showed {count} elements",
+  // Several selected elements at once (1.31), by count: one element is named instead, by the keys
+  // above. plural("history.deletedCount", n) picks one or other (B10, #1754).
+  "history.deletedCount.one": "Deleted {count} element",
+  "history.deletedCount.other": "Deleted {count} elements",
+  "history.duplicatedCount.one": "Duplicated {count} element",
+  "history.duplicatedCount.other": "Duplicated {count} elements",
+  "history.movedCount.one": "Moved {count} element",
+  "history.movedCount.other": "Moved {count} elements",
+  "history.hidCount.one": "Kept {count} element off your website",
+  "history.hidCount.other": "Kept {count} elements off your website",
+  "history.showedCount.one": "Showed {count} element",
+  "history.showedCount.other": "Showed {count} elements",
   "history.editedText": "Edited {item} text",
   // For components with several text fields: "Edited Hero button text".
   "history.editedField": "Edited {item} {field}",

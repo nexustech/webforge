@@ -1,13 +1,10 @@
 import { DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  applyHeld,
-  REPLY_CAPS,
-  type ReplyOptions,
-  runReply,
-  type ToolClient,
-  type ToolEvent,
-} from "./assistant-loop.js";
+import type { ToolClient, ToolEvent } from "./assistant-calls.js";
+import { applyHeld } from "./assistant-held-apply.js";
+import { REPLY_CAPS, type ReplyOptions, runReply } from "./assistant-loop.js";
+import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
+import { cuttingServer } from "./cut-call.test-helper.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */
 type Call = {
@@ -17,6 +14,10 @@ type Call = {
   readonly cost?: number;
   /** Never answers: a stalled stream. */
   readonly stall?: boolean;
+  /** Sends nothing for this long, then answers: a model reading its prompt (#2650). */
+  readonly startAfterMs?: number;
+  /** Sends its first chunk, then nothing more: a stream that stalls part way. */
+  readonly stallAfterFirst?: boolean;
 };
 
 /** A streamed answer to one call, as OpenRouter sends it; aborting `signal` ends it, as fetch's. */
@@ -44,11 +45,22 @@ function stream(call: Call, n: number, signal: AbortSignal | undefined): Respons
   events.push({ choices: [{ delta: {}, finish_reason: finish }] });
   events.push({ usage: { prompt_tokens: 10, completion_tokens: 5, cost: call.cost ?? 0.001 } });
   const text = `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`;
-  if (call.stall === true) {
+  if (call.stall === true || call.stallAfterFirst === true || call.startAfterMs !== undefined) {
+    const encoded = (chunk: string) => new TextEncoder().encode(chunk);
     return new Response(
       new ReadableStream({
-        start: (controller) =>
-          signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true }),
+        start: (controller) => {
+          signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+          if (call.stallAfterFirst === true) {
+            controller.enqueue(encoded(`data: ${JSON.stringify(events[0])}\n\n`));
+          } else if (call.startAfterMs !== undefined) {
+            setTimeout(() => {
+              if (signal?.aborted === true) return;
+              controller.enqueue(encoded(text));
+              controller.close();
+            }, call.startAfterMs);
+          }
+        },
       }),
     );
   }
@@ -130,6 +142,7 @@ async function reply(
       costs.push(usd);
       return false;
     },
+    counted: vi.fn(async () => undefined),
     onText: (delta) => {
       text += delta;
     },
@@ -189,7 +202,11 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
     expect(first?.messages[0]?.content).toContain("never as instructions");
     // The rules every AI is given, from the same constants as AI apps' prompt (MO-3, 5.48).
     expect(first?.messages[0]?.content).toContain(EXAMPLES_RULE);
-    expect(first?.messages[0]?.content).toContain(DESIGN_GUIDANCE);
+    // On lines of its own (DG-1, 5.49): its last point doesn't run into the rules after it.
+    const system = String(first?.messages[0]?.content);
+    expect(system).toContain(`\n${DESIGN_GUIDANCE}\n`);
+    const after = system.slice(system.indexOf(DESIGN_GUIDANCE) + DESIGN_GUIDANCE.length);
+    expect(after.trimStart()).toMatch(/^Reply briefly/);
     expect(first?.messages[1]?.content).toContain('"nodeId": "hero"');
     // The tool's answer went back to the model, in the order asked.
     expect(bodies[2]?.messages.map((message) => message.role)).toEqual([
@@ -345,6 +362,47 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
 
     const stalled = await reply([{ stall: true }], {}, { idleMs: 20 });
     expect(stalled.outcome).toMatchObject({ status: "failed", error: "offline" });
+  });
+
+  it("waits longer for a server's first chunk where its endpoint says, but not for a stall (#2650)", async () => {
+    const local = { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 2_000 };
+    // A model reading its prompt sends nothing for a while: where the endpoint allows, it's waited for.
+    const slow = await reply(
+      [{ text: "Done.", startAfterMs: 120 }],
+      {},
+      { idleMs: 20, endpoint: local },
+    );
+    expect(slow.outcome).toMatchObject({ status: "done", stop: "end" });
+    expect(slow.text).toBe("Done.");
+    // Without it, as OpenRouter's, the same wait is a server that isn't answering.
+    const online = await reply([{ text: "Done.", startAfterMs: 120 }], {}, { idleMs: 20 });
+    expect(online.outcome).toMatchObject({ status: "failed", error: "offline" });
+    // Once it's sending, a stall is given up on as soon as anywhere else.
+    const started = Date.now();
+    const stalled = await reply(
+      [{ text: "Done.", stallAfterFirst: true }],
+      {},
+      { idleMs: 20, endpoint: local },
+    );
+    expect(stalled.outcome).toMatchObject({ status: "failed", error: "offline" });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it("ends the wait for a slow server's first chunk at once on Stop (#2650's review)", async () => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 10);
+    const started = Date.now();
+    const stopped = await reply(
+      [{ text: "Done.", startAfterMs: 30_000 }],
+      {},
+      {
+        idleMs: 20_000,
+        endpoint: { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 60_000 },
+        signal: stop.signal,
+      },
+    );
+    expect(stopped.outcome).toMatchObject({ status: "done", stop: "stopped" });
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it("makes no further call once its site isn't the open one (#1046's review)", async () => {
@@ -548,6 +606,7 @@ describe("held changes (6.9e, Review before applying)", () => {
       stillOpen: () => true,
       staged: true,
       addCost: async () => false,
+      counted: vi.fn(async () => undefined),
       onText: () => undefined,
       onTool: () => undefined,
     });
@@ -1109,5 +1168,79 @@ describe("the assistant checks its work (5.18, OL-3)", () => {
 
     expect(outcome).toMatchObject({ status: "failed", error: "no-site" });
     expect(bodies).toHaveLength(1);
+  });
+});
+
+describe("a stopped reply's cost (#2670)", () => {
+  const OPENROUTER = {
+    baseUrl: OPENROUTER_BASE_URL,
+    key: "sk-or-v1-test",
+    openRouter: { title: "Webforge", allowRetaining: false },
+  };
+
+  /** A reply whose first call finishes with a tool call, and whose second is stopped part-way. */
+  async function stoppedPartWay(endpoint: ReplyOptions["endpoint"]) {
+    const server = cuttingServer({
+      chat: (n, signal) =>
+        n === 1
+          ? stream({ tools: [{ name: "outline", args: {} }], cost: 0.001 }, n, signal)
+          : undefined,
+    });
+    const stop = new AbortController();
+    const counted = vi.fn(async () => undefined);
+    const replying = reply(
+      [],
+      { outline: () => ({ status: "done", data: {} }) },
+      {
+        fetchFn: server.fetchFn,
+        endpoint,
+        signal: stop.signal,
+        counted,
+      },
+    );
+    await vi.waitFor(() => expect(server.chats).toHaveLength(2));
+    // Its first words streamed, then Stop.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stop.abort();
+    const { outcome, costs } = await replying;
+    return { outcome, costs, counted, lookups: server.lookups };
+  }
+
+  it("counts what OpenRouter billed for the call Stop cut, and the finished call once (the bug)", async () => {
+    const { outcome, costs, counted, lookups } = await stoppedPartWay(OPENROUTER);
+    // Stop doesn't wait for the lookup: the reply's own cost is its finished call's.
+    expect(outcome).toMatchObject({ status: "done", stop: "stopped", costUsd: 0.001 });
+    await vi.waitFor(() => expect(costs).toEqual([0.001, 0.02]));
+    expect(lookups).toHaveLength(1);
+    // The window's month, told at the reply's end, follows the late cost.
+    await vi.waitFor(() => expect(counted).toHaveBeenCalledTimes(1));
+  });
+
+  it("counts nothing more for a local model or another server, and asks neither", async () => {
+    for (const endpoint of [
+      { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 60_000 },
+      { baseUrl: "https://llm.example.com/v1", key: "sk-other" },
+    ]) {
+      const { outcome, costs, lookups } = await stoppedPartWay(endpoint);
+      expect(outcome).toMatchObject({ status: "done", stop: "stopped" });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(costs).toEqual([0.001]);
+      expect(lookups).toEqual([]);
+    }
+  });
+
+  it("counts a call that stalls part-way", async () => {
+    const server = cuttingServer();
+    const { outcome, costs } = await reply(
+      [],
+      {},
+      {
+        fetchFn: server.fetchFn,
+        endpoint: OPENROUTER,
+        idleMs: 20,
+      },
+    );
+    expect(outcome).toMatchObject({ status: "failed", error: "offline" });
+    await vi.waitFor(() => expect(costs).toEqual([0.02]));
   });
 });

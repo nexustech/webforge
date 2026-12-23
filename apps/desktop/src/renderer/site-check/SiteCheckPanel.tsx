@@ -1,5 +1,5 @@
 import { Button, cn, ScrollArea } from "@webforge/editor-ui";
-import { isMessageKey, plural, t } from "@webforge/i18n";
+import { formatFacts, isMessageKey, isPluralKey, plural, t } from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult } from "@webforge/site-check";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -41,12 +41,13 @@ const DOT: Readonly<Record<Status, string>> = {
 };
 
 /**
- * A rule's text, `siteCheck.rule.<id>` and its `.pass` and `.fail` verdicts: `count`'s `.one` or
- * `.other` for a verdict that counts. The rule's own key when the catalogue has none for it.
+ * A rule's text, `siteCheck.rule.<id>` and its `.pass` and `.fail` verdicts: a verdict that counts
+ * is a plural, which {@link plural} picks for `count` (#1754). The rule's own key when the catalogue
+ * has none for it.
  */
 function ruleText(key: string, count?: number): string {
-  const counted = count === undefined ? key : `${key}.${count === 1 ? "one" : "other"}`;
-  return isMessageKey(counted) ? t(counted, count === undefined ? undefined : { count }) : key;
+  if (count !== undefined) return isPluralKey(key) ? plural(key, count) : key;
+  return isMessageKey(key) ? t(key) : key;
 }
 
 /** The section of the Site Check help page that explains `result`'s rule (5.4b). */
@@ -63,9 +64,11 @@ function helpTopicOf(result: RuleResult): HelpTopic {
 function summary(report: CheckReport): string {
   const counts = countsByLevel(report);
   if (LEVELS.every((level) => counts[level] === 0)) return t("siteCheck.allClear");
-  return LEVELS.flatMap((level) =>
-    counts[level] === 0 ? [] : [plural(`siteCheck.count.${level}`, counts[level])],
-  ).join(" · ");
+  return formatFacts(
+    LEVELS.flatMap((level) =>
+      counts[level] === 0 ? [] : [plural(`siteCheck.count.${level}`, counts[level])],
+    ),
+  );
 }
 
 /**
@@ -227,7 +230,10 @@ function RuleRow({
         <span aria-hidden className={cn("size-2 shrink-0 self-center rounded-full", DOT[status])} />
         {/* The level's own words, as its heading and the summary say them (#1164). */}
         <span className="sr-only">
-          {status === "pass" ? t("siteCheck.status.pass") : t(`siteCheck.badge.${result.level}`)}:{" "}
+          {t("ui.labelBefore", {
+            label:
+              status === "pass" ? t("siteCheck.status.pass") : t(`siteCheck.badge.${result.level}`),
+          })}{" "}
         </span>
         <span className="font-medium">{ruleText(name)}</span>
         {badge ? (
@@ -346,7 +352,7 @@ export function SiteCheckPanel(props: SiteCheckPanelProps) {
           // Folded until opened: #1164's recommended default, which the plan takes.
           <details>
             <summary className="mb-1 cursor-pointer text-xs font-semibold uppercase text-muted-foreground">
-              {t("siteCheck.passed", { count: passed.length })}
+              {t("siteCheck.passed", { number: passed.length })}
             </summary>
             <ul className="flex flex-col gap-1">
               {passed.map((result) => (

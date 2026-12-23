@@ -1,31 +1,19 @@
-import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { Locator, Page } from "@playwright/test";
+import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { tabUntil } from "./tab-until.js";
+import { expect, test } from "./test.js";
 import { windowAxe } from "./window-axe.js";
 
 // The previews drawn for looking at, not using (#1507): the item previews of Style This… and
 // Theme Studio, in iframes, and the Add panel's section previews, in shadow roots. The keyboard
 // passes them by, Shift+Tab comes back, and nothing focusable is hidden from screen readers.
 
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-const left = () => page.getByRole("region", { name: "Left panels" });
-const right = () => page.getByRole("region", { name: "Right panels" });
-
-/** Where the focus is, if it's somewhere a preview put it: in an iframe, a shadow root or aria-hidden. */
-const inPreview = () =>
+/**
+ * Where `page`'s focus is, if it's somewhere a preview put it: in an iframe, a shadow root or
+ * aria-hidden.
+ */
+const inPreview = (page: Page) =>
   page.evaluate(() => {
     const active = document.activeElement;
     if (active === null) return null;
@@ -35,8 +23,8 @@ const inPreview = () =>
     return null;
   });
 
-/** No focusable element under aria-hidden in the window (axe's aria-hidden-focus). */
-async function expectNothingFocusableHidden(where: string): Promise<void> {
+/** No focusable element under aria-hidden in `page`'s window (axe's aria-hidden-focus). */
+async function expectNothingFocusableHidden(page: Page, where: string): Promise<void> {
   const found = (await windowAxe(page)).filter((each) => each.id === "aria-hidden-focus");
   expect(found, `${where}: focusable but hidden from screen readers`).toEqual([]);
 }
@@ -48,6 +36,7 @@ async function expectNothingFocusableHidden(where: string): Promise<void> {
  * not onto that control, which may be one of a group of buttons the arrow keys move along.
  */
 async function expectTabPastPreview(
+  page: Page,
   dialog: Locator,
   settings: Locator,
   where: string,
@@ -55,8 +44,12 @@ async function expectTabPastPreview(
   await test.step(where, async () => {
     await settings.locator("input, select, button, textarea").last().focus();
     const close = dialog.getByRole("button", { name: "Close", exact: true });
-    await tabUntil(page, close, { within: dialog, never: inPreview });
-    await tabUntil(page, settings, { back: true, within: dialog, never: inPreview });
+    await tabUntil(page, close, { within: dialog, never: () => inPreview(page) });
+    await tabUntil(page, settings, {
+      back: true,
+      within: dialog,
+      never: () => inPreview(page),
+    });
   });
 }
 
@@ -66,7 +59,7 @@ async function expectTabPastPreview(
  * closed mid-Tab, once threw the focus to the dialog, and Tab then went round its top for good
  * (#1672).
  */
-async function expectTabPastTooltip(dialog: Locator, where: string): Promise<void> {
+async function expectTabPastTooltip(page: Page, dialog: Locator, where: string): Promise<void> {
   await test.step(`${where}: Tab past a tooltip`, async () => {
     const copy = dialog.getByRole("button", { name: "Copy Appearance" });
     await dialog.getByRole("button", { name: "Appearance", exact: true }).focus();
@@ -81,38 +74,44 @@ async function expectTabPastTooltip(dialog: Locator, where: string): Promise<voi
   });
 }
 
-test("Style This… and Theme Studio's previews are passed by the keyboard (#1507)", async () => {
-  await left().getByRole("tab", { name: "Add" }).click();
-  await left().getByRole("button", { name: "Hero", exact: true }).click();
-  await right().getByRole("tab", { name: "Style" }).click();
-  await right().getByRole("button", { name: "Style This Hero…" }).click();
+test("Style This… and Theme Studio's previews are passed by the keyboard (#1507)", async ({
+  app,
+  page,
+}) => {
+  const { left, right } = editor(page);
+  await left.getByRole("tab", { name: "Add" }).click();
+  await left.getByRole("button", { name: "Hero", exact: true }).click();
+  await right.getByRole("tab", { name: "Style" }).click();
+  await right.getByRole("button", { name: "Style This Hero…" }).click();
   const style = page.getByRole("dialog", { name: "Style this Hero" });
-  await expectTabPastTooltip(style, "Style this Hero");
+  await expectTabPastTooltip(page, style, "Style this Hero");
   // Past the preview's resize handle and its scroll area to the bar at the bottom, and back.
-  await expectTabPastPreview(style, style.getByRole("tabpanel").first(), "Style this Hero");
-  await expectNothingFocusableHidden("Style this Hero");
+  await expectTabPastPreview(page, style, style.getByRole("tabpanel").first(), "Style this Hero");
+  await expectNothingFocusableHidden(page, "Style this Hero");
   await page.keyboard.press("Escape");
   await expect(style).toHaveCount(0);
 
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
   await studio.getByRole("tab", { name: "Sections and elements" }).click();
-  await expectTabPastTooltip(studio, "Theme Studio, Sections and elements");
+  await expectTabPastTooltip(page, studio, "Theme Studio, Sections and elements");
   await expectTabPastPreview(
+    page,
     studio,
     studio.getByRole("tabpanel").first(),
     "Theme Studio, Sections and elements",
   );
-  await expectNothingFocusableHidden("Theme Studio, Sections and elements");
+  await expectNothingFocusableHidden(page, "Theme Studio, Sections and elements");
 });
 
-test("the Add panel's section previews are passed by the keyboard (#1507)", async () => {
-  await left().getByRole("tab", { name: "Add" }).click();
-  await expectNothingFocusableHidden("the Add panel");
+test("the Add panel's section previews are passed by the keyboard (#1507)", async ({ page }) => {
+  const { left } = editor(page);
+  await left.getByRole("tab", { name: "Add" }).click();
+  await expectNothingFocusableHidden(page, "the Add panel");
   // From one section's card to the next ones, never into a preview drawn on a card.
-  await left().getByRole("button", { name: "Hero", exact: true }).focus();
-  await tabUntil(page, left().getByRole("button", { name: "Map", exact: true }), {
-    within: left(),
-    never: inPreview,
+  await left.getByRole("button", { name: "Hero", exact: true }).focus();
+  await tabUntil(page, left.getByRole("button", { name: "Map", exact: true }), {
+    within: left,
+    never: () => inPreview(page),
   });
 });

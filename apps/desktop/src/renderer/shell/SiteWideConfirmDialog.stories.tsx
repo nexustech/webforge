@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { plural, t } from "@webforge/i18n";
+import { formatList, plural, t } from "@webforge/i18n";
 import { useState } from "react";
 import {
   createSiteWideConfirm,
@@ -10,11 +10,17 @@ import {
 /** The dialog, asking `action` as soon as it shows. */
 function Asking({ action }: { readonly action: SiteWideAction }) {
   const [confirm] = useState(() => {
-    const created = createSiteWideConfirm();
+    const created = createSiteWideConfirm({ askFirst: () => true });
     void created.confirmSiteWide(action);
     return created;
   });
-  return <SiteWideConfirmDialog confirm={confirm} />;
+  // Don't ask me again, as the window gives it (#2543): shown on a question it can skip.
+  return (
+    <SiteWideConfirmDialog
+      confirm={confirm}
+      dontAskAgain={{ label: t("confirm.dontAskAgain"), onConfirmed: () => undefined }}
+    />
+  );
 }
 
 const meta = {
@@ -25,7 +31,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Deleting a page the menu links to changes every page (D7). */
+/**
+ * Deleting a page the menu links to changes every page (D7). Undo brings it back, so it offers
+ * Don't ask me again (#2543).
+ */
 export const DeletePage: Story = {
   args: {
     action: {
@@ -34,13 +43,14 @@ export const DeletePage: Story = {
       confirm: t("pages.deleteDialog.confirm"),
       destructive: false,
       affectedPages: 6,
+      skippable: true,
     },
   },
 };
 
 /**
- * An AI app's change to every page (D7), offering to let it work without asking (5.35, UA-2):
- * Allow, Allow and don't ask again for an hour, or Cancel.
+ * An AI app's change to every page (D7), offering to let it work without asking (5.35, UA-9):
+ * Allow, Allow and don't ask again on this site, or Cancel.
  */
 export const AiAppOffersUnasked: Story = {
   args: {
@@ -49,6 +59,7 @@ export const AiAppOffersUnasked: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 6,
+      skippable: false,
       allowAlways: () => undefined,
     },
   },
@@ -65,12 +76,13 @@ export const SharedFooterElement: Story = {
       confirm: t("canvas.delete"),
       destructive: false,
       affectedPages: 1,
+      skippable: true,
     },
   },
 };
 
 /** The pages an AI app's long plan adds: ten named, and the rest counted. */
-const addedPages = Array.from({ length: 10 }, (_, at) => `"Service ${at + 1}"`).join(", ");
+const addedPages = Array.from({ length: 10 }, (_, at) => `"Service ${at + 1}"`);
 
 /**
  * An AI app's long plan (S30, #795): its payment link and Site Settings changes first, set apart,
@@ -101,7 +113,9 @@ export const LongPlan: Story = {
           }),
         ].join(" "),
         [
-          t("ai.plan.pagesAdded", { pages: `${addedPages} ${t("ai.plan.more", { count: 140 })}` }),
+          plural("ai.plan.pagesAdded", 150, {
+            pages: formatList(addedPages, { more: 140 }),
+          }),
           t("ai.plan.elements", { added: 300, changed: 150, moved: 0, removed: 0 }),
         ].join(" "),
         [
@@ -115,6 +129,52 @@ export const LongPlan: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 152,
+      skippable: false,
+    },
+  },
+};
+
+/**
+ * An AI app's small plan (4.12a): one page added and one moved, each said of "the page", as
+ * plural() picks it for one (#1754).
+ */
+export const SmallPlan: Story = {
+  args: {
+    action: {
+      action: t("ai.confirm.plan", { app: "Claude Desktop", title: "Add a contact page" }),
+      description: [
+        plural("ai.plan.pagesAdded", 1, { pages: t("history.namedItem", { name: "Contact" }) }),
+        plural("ai.plan.pagesMoved", 1, { pages: t("history.namedItem", { name: "About us" }) }),
+      ].join(" "),
+      confirm: t("ai.confirm.allow"),
+      destructive: false,
+      affectedPages: 2,
+      skippable: false,
+    },
+  },
+};
+
+/** Page names as a plan lists them, each in quotation marks. */
+const named = (names: readonly string[]) => names.map((name) => t("history.namedItem", { name }));
+
+/**
+ * An AI app's plan that adds three pages and deletes two (#1754): each list joined as the
+ * catalogue's language joins one, "“Services”, “Prices” and “Contact”", with none left out.
+ */
+export const FewPages: Story = {
+  args: {
+    action: {
+      action: t("ai.confirm.plan", { app: "Claude Desktop", title: "Rework the menu" }),
+      description: [
+        plural("ai.plan.pagesAdded", 3, {
+          pages: formatList(named(["Services", "Prices", "Contact"])),
+        }),
+        plural("ai.plan.pagesRemoved", 2, { pages: formatList(named(["About us", "Home"])) }),
+      ].join(" "),
+      confirm: t("ai.confirm.allow"),
+      destructive: false,
+      affectedPages: 5,
+      skippable: false,
     },
   },
 };
@@ -163,6 +223,7 @@ export const AiAppSetsLogo: Story = {
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 6,
+      skippable: false,
       pictures: [
         { label: t("site.settings.logo"), src: LOGO },
         { label: t("site.settings.icon"), src: ICON },

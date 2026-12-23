@@ -401,6 +401,48 @@ describe("connectEngine", () => {
     expect(doc()).toEqual(starterPage());
   });
 
+  it("waits for the canvas's held rich text to reach the document before a save (#2430)", async () => {
+    const { session, engine } = setup();
+    const sends: (() => void)[] = [];
+    const whenTextSent = vi.spyOn(engine, "whenTextSent").mockImplementation((action) => {
+      sends.push(action);
+    });
+    let sent = false;
+
+    const sending = session.sendHeldText().then(() => {
+      sent = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(whenTextSent).toHaveBeenCalledTimes(1);
+    expect(sent).toBe(false);
+
+    for (const send of sends) send();
+    await sending;
+    expect(sent).toBe(true);
+  });
+
+  it("lets a save waiting for held rich text go ahead once the canvas goes (#2430)", async () => {
+    const { session, engine, connection } = setup();
+    // An engine destroyed mid-wait drops what it holds back, and never runs the action.
+    vi.spyOn(engine, "whenTextSent").mockImplementation(() => undefined);
+
+    const sending = session.sendHeldText();
+    connection.disconnect();
+
+    await expect(sending).resolves.toBeUndefined();
+  });
+
+  it("has no held rich text to wait for without a canvas, or once it's disconnected (#2430)", async () => {
+    const { session, engine, connection } = setup();
+    const whenTextSent = vi.spyOn(engine, "whenTextSent");
+    connection.disconnect();
+
+    await session.sendHeldText();
+    await sessionWith(siteWithAbout().site).sendHeldText();
+
+    expect(whenTextSent).not.toHaveBeenCalled();
+  });
+
   it("flush ends only a session whose grace period is running", () => {
     const { connection, labels, typeHeading, engine } = setup();
     typeHeading("A");
@@ -695,6 +737,98 @@ describe("onEntryAdded", () => {
     engine.edit({ kind: "move", componentType: "Heading", page: doc() });
 
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("announceNext (#2543)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const unasked = {
+    message: "Deleted page “About” · 6 pages changed",
+    id: "unasked",
+    unasked: true,
+  } as const;
+
+  it("announces the next step in its words, in place of the step's own, then only that one", () => {
+    const { session } = setup();
+    const announced: unknown[] = [];
+    session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+
+    session.announceNext(() => unasked);
+    session.edit("remove", "Deleted page “About”", (draft) => {
+      draft.settings.general.name = "One";
+    });
+    session.edit("props", "Renamed the site", (draft) => {
+      draft.settings.general.name = "Two";
+    });
+
+    expect(announced).toEqual([unasked, false]);
+  });
+
+  it("is given the step's label, to say what it did", () => {
+    const { session } = setup();
+    const announced: unknown[] = [];
+    session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+
+    session.announceNext((label) => `${label} · 6 pages of your site changed`);
+    session.edit("remove", "Deleted page “About”", (draft) => {
+      draft.settings.general.name = "One";
+    });
+
+    expect(announced).toEqual(["Deleted page “About” · 6 pages of your site changed"]);
+  });
+
+  it("waits for a step that changes something", () => {
+    const { session } = setup();
+    const announced: unknown[] = [];
+    session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+
+    session.announceNext(() => unasked);
+    session.edit("props", "Nothing", () => undefined);
+    session.edit("remove", "Deleted page “About”", (draft) => {
+      draft.settings.general.name = "One";
+    });
+
+    expect(announced).toEqual([unasked]);
+  });
+
+  it("goes to the edit, not to a gesture the edit ends first", () => {
+    const { session } = setup();
+    const announced: [string, unknown][] = [];
+    session.onEntryAdded((entry, _kind, announcement) =>
+      announced.push([entry.label, announcement]),
+    );
+
+    const gesture = session.begin("props", "Changed Section padding");
+    gesture.update((draft) => {
+      draft.settings.general.name = "Dragging";
+    });
+    session.announceNext(() => unasked);
+    session.edit("remove", "Deleted page \u201cAbout\u201d", (draft) => {
+      draft.settings.general.name = "One";
+    });
+
+    expect(announced).toEqual([
+      ["Changed Section padding", false],
+      ["Deleted page \u201cAbout\u201d", unasked],
+    ]);
+  });
+
+  it("is dropped at the end of the task if no step came, so it never names a later change", () => {
+    vi.useFakeTimers();
+    const { session } = setup();
+    const announced: unknown[] = [];
+    session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+
+    session.announceNext(() => unasked);
+    vi.runAllTimers();
+    session.edit("props", "Renamed the site", (draft) => {
+      draft.settings.general.name = "Two";
+    });
+
+    expect(announced).toEqual([false]);
   });
 });
 

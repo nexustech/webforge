@@ -2,8 +2,9 @@ import { t } from "@webforge/i18n/components";
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { CATALOGUE, hiddenFieldsOf } from "../catalogue-data.js";
+import { fieldsHiddenBy } from "../component-def.js";
 import { pageOf } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT, fieldsHiddenBy } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary } from "./index.js";
 

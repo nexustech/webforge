@@ -1,7 +1,10 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { itemBindingOf, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { use } from "react";
+import { boundText } from "../bindings.js";
+import { colorClass } from "../color-class.js";
 import { FooterColumnContext } from "../column-form.js";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import {
   contentWidthClass,
@@ -10,13 +13,13 @@ import {
   marginClasses,
   sectionPadding,
 } from "../frame.js";
-import { boundText, type ComponentDef, colorClass, responsiveClasses } from "../library.js";
 import {
   ENTRANCE_FIELDS,
   entranceAttributes,
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { responsiveClasses } from "../responsive-value-classes.js";
 import { BODY_TEXT_CLASSES, TITLE_CLASSES } from "../typography.js";
 
 const SIZES = ["large", "medium", "small"] as const;
@@ -53,7 +56,7 @@ const section = defineSection({
       kind: "slider",
       label: t("field.gap"),
       responsive: true,
-      steps: GAPS.map((value) => ({ label: t(`field.gap.${value}`), value })),
+      steps: optionsOf("field.gap.", GAPS),
     },
     // Every element, those of families added later too (createLibrary lists them).
     content: { kind: "slot", label: t("field.content"), accepts: "element" },
@@ -73,6 +76,8 @@ const section = defineSection({
   // the page's colours the column holds the padding, so it is 896 px padding included, as every
   // Section's was before 3.21: one made then doesn't move.
   paddedColumn,
+  // A Section is a blank band: no background of its own, so it shows the page's.
+  frame: () => "",
   render: ({ values, slots }) => {
     const Content = slots.content;
     const gap = responsiveClasses(values.gap, (value) => GAP_CLASS[value]);
@@ -111,12 +116,12 @@ const heading = defineComponent({
     size: {
       kind: "select",
       label: t("field.size"),
-      options: SIZES.map((size) => ({ label: t(`field.size.${size}`), value: size })),
+      options: optionsOf("field.size.", SIZES),
     },
     color: {
       kind: "color",
       label: t("field.color"),
-      options: COLOURS.map((value) => ({ label: t(`field.color.${value}`), value })),
+      options: optionsOf("field.color.", COLOURS),
     },
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,

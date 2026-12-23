@@ -1,4 +1,6 @@
+import { pluralRefusal } from "@webforge/i18n";
 import { createSite, type SiteDoc } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setFailureLog } from "../log.js";
 import { gateOnSiteCheck, runWithProgress } from "./build-flow.js";
@@ -18,9 +20,10 @@ describe("gateOnSiteCheck (#668)", () => {
   it("lets a site through in a mode where nothing is Must fix, and stops it in a stricter one", () => {
     const showSiteCheck = vi.fn();
     const gate = {
-      blocked: (count: number) => `Fix ${count}`,
+      blocked: (count: number) => pluralRefusal("siteCheck.publishBlocked", count),
       showSiteCheck,
       allowListConfirmed: true,
+      catalogue: CATALOGUE,
     };
 
     // A new site has no web address: fine to export, a Must fix to publish (X5, ADR 0016).
@@ -29,7 +32,9 @@ describe("gateOnSiteCheck (#668)", () => {
     expect(showSiteCheck).not.toHaveBeenCalled();
 
     expect(gateOnSiteCheck(bakery(), "publish", gate)).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Fix [1-9]\d*$/));
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^[1-9]\d* things? must be fixed before publishing/),
+    );
     expect(showSiteCheck).toHaveBeenCalledOnce();
   });
 
@@ -40,11 +45,37 @@ describe("gateOnSiteCheck (#668)", () => {
       code: { ...site.code, js: 'fetch("https://api.example.com/hours");' },
       settings: { ...site.settings, allowedExternalUrls: ["https://api.example.com/"] },
     };
-    const gate = { blocked: (count: number) => `Fix ${count}`, showSiteCheck: vi.fn() };
+    const gate = {
+      blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
+      showSiteCheck: vi.fn(),
+      catalogue: CATALOGUE,
+    };
 
     expect(gateOnSiteCheck(allowed, "export", { ...gate, allowListConfirmed: true })).toBe(true);
     expect(gateOnSiteCheck(allowed, "export", { ...gate, allowListConfirmed: false })).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith("Fix 1");
+    expect(toast.error).toHaveBeenCalledWith(
+      "1 thing must be fixed before exporting: fix it in Site Check, then export.",
+    );
+  });
+
+  it("checks with the catalogue it's given: the site's own components too (#2158)", () => {
+    const own = CATALOGUE.CustomCode;
+    if (own === undefined) throw new Error("No Custom Code");
+    const site = bakery();
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "OwnWidget",
+      props: { id: "w", code: '<script src="https://cdn.example.com/widget.js"></script>' },
+    });
+    const gate = {
+      blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
+      showSiteCheck: vi.fn(),
+      allowListConfirmed: false,
+    };
+
+    // Drawn as Custom Code is, its address outside the site stops the export.
+    expect(gateOnSiteCheck(site, "export", { ...gate, catalogue: CATALOGUE })).toBe(true);
+    const catalogue = { ...CATALOGUE, OwnWidget: own };
+    expect(gateOnSiteCheck(site, "export", { ...gate, catalogue })).toBe(false);
   });
 });
 

@@ -9,9 +9,10 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { OPEN_WAIT } from "../app/budget.js";
+import { holdToBudget, OPEN_WAIT } from "../app/budget.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 import { chooseFromMenu } from "../app/menus.js";
+import { previewAddress } from "../app/sites.js";
 
 // The preview's targets (architecture §10, 3.2): a change to the styles alone reaches the browser
 // in under 100 ms, a changed page in under 200 ms, each timed from the edit's last action in the
@@ -36,21 +37,10 @@ test.beforeAll(async () => {
   app = await launchDesktopApp({ motion: true });
   page = await app.firstWindow();
   await waitForCanvas(page);
-  await app.evaluate(({ shell }) => {
-    Object.assign(shell, {
-      openExternal: async (url: string) => {
-        Object.assign(globalThis, { previewUrl: url });
-      },
-    });
-  });
-  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
-  await expect
-    .poll(() => app.evaluate(() => (globalThis as { previewUrl?: string }).previewUrl))
-    .toBeDefined();
-  const url = await app.evaluate(() => (globalThis as { previewUrl?: string }).previewUrl);
+  const url = await previewAddress(app, page);
   browser = await chromium.launch();
   site = await browser.newPage();
-  await site.goto(url ?? "");
+  await site.goto(url);
   await expect(site.locator("h1")).toBeVisible({ timeout: OPEN_WAIT });
 });
 
@@ -168,7 +158,7 @@ test("a colour of the theme reaches the browser in under 100 ms", async () => {
       `${told} ms to the server's values event, ${took - told} ms for the browser to take them; ` +
       `${shown - started} ms from the click`,
   );
-  expect(took).toBeLessThan(CSS_BUDGET_MS);
+  holdToBudget(took, CSS_BUDGET_MS, "a theme colour to the browser (ms)");
 });
 
 /** The server's `event`s (reloads, or the theme's values) as they come, by this process's clock. */
@@ -183,7 +173,9 @@ type ServerEvents = {
 
 /**
  * Listens for the server's `event`s from now on, resolving once the stream is open: one opened
- * after the edit would miss its event. Gives up after OPEN_WAIT rather than hang the run.
+ * after the edit would miss its event. Gives up after OPEN_WAIT rather than hang the run. It names
+ * no page or version, so the server may send it a `reload` or `css` as it connects (#2521);
+ * `after` counts only events from the edit on.
  */
 async function serverEvents(url: string, event: "reload" | "values"): Promise<ServerEvents> {
   const { origin, pathname } = new URL(url);
@@ -275,5 +267,5 @@ test("a changed page is re-rendered and sent to the browser in under 200 ms", as
     `A changed page reached the server's reload ${told} ms after the edit (budget ${PAGE_BUDGET_MS} ms); ` +
       `the browser's reload took ${took - told} ms more, ${shown - started} ms from the click`,
   );
-  expect(told).toBeLessThan(PAGE_BUDGET_MS);
+  holdToBudget(told, PAGE_BUDGET_MS, "a changed page to the server's reload (ms)");
 });

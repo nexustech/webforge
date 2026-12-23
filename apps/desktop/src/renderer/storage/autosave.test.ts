@@ -199,12 +199,31 @@ describe("createAutosave", () => {
     edit("Rosa's");
     await vi.advanceTimersByTimeAsync(2_000);
     expect(commit).toHaveBeenCalledOnce();
+    // Said as a failed save, not "Saving…" for good (#2447).
+    expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
     // Neither later edits, nor a flush, nor the 30 s timer send anything to the new site.
     edit("Rosa's Bakery");
     await autosave.flush();
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(commit).toHaveBeenCalledOnce();
+    expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
+  });
+
+  it("sends nothing more from a flush that waited on the refused save (#2447)", async () => {
+    let release: (result: CommitResult) => void = () => undefined;
+    commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    start();
+    edit("One");
+    const refusedSave = autosave.flush();
+    // A blur, Ctrl/Cmd+S or main's flush request while that save is still out.
+    edit("Two");
+    const waiting = autosave.flush();
+    release({ status: "failed", reason: "stale-session" });
+    await Promise.all([refusedSave, waiting]);
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
   });
 
   it("stops saving once disposed", async () => {
@@ -215,6 +234,21 @@ describe("createAutosave", () => {
     await autosave.flush();
 
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing from a flush that waited on a save when it was disposed (#2447)", async () => {
+    let release: (result: CommitResult) => void = () => undefined;
+    commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    start();
+    edit("One");
+    const saving = autosave.flush();
+    edit("Two");
+    const waiting = autosave.flush();
+    autosave.dispose();
+    release({ status: "saved" });
+    await Promise.all([saving, waiting]);
+
+    expect(commit).toHaveBeenCalledOnce();
   });
 
   it("ignores the result of a save that finishes after dispose", async () => {

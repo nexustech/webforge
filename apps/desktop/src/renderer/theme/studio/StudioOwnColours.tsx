@@ -8,19 +8,20 @@ import {
   AlertDialogTitle,
   Button,
   ColourPicker,
-  cn,
-  fieldControlClass,
+  Input,
   LiveEmptyState,
   Select,
   useEditorLevel,
 } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { plural, t } from "@webforge/i18n/components";
 import { type Oklch, OWN_COLOR_NAME_MAX, OWN_COLORS_MAX, type OwnColor } from "@webforge/model";
 import { hexOf, hexToOklch, type OwnColorIssue } from "@webforge/themes";
 import { PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { shownRatio, type ThemeColorPreview } from "../../fields/index.js";
-import { type OwnColorUses, ROLE_NAMES } from "../theme-edits.js";
+import type { OwnColorUses } from "../own-colours.js";
+import { ROLE_NAMES } from "../theme-edits.js";
 
 /** Props of {@link StudioOwnColours}. */
 export type StudioOwnColoursProps = {
@@ -111,8 +112,8 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
         <Button
           size="sm"
           variant="outline"
-          className="ml-auto"
-          disabled={full}
+          place="ml-auto"
+          unavailable={full && reason("theme.studio.own.add.full")}
           onClick={() => props.onAdd(newName(colors), props.startColor)}
         >
           <PlusIcon aria-hidden />
@@ -122,15 +123,15 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
       {/* empty state: the section's hint, which reads differently once it has colours */}
       <p className="m-0 text-xs text-muted-foreground">
         {full
-          ? t("theme.studio.own.full", { count: OWN_COLORS_MAX })
+          ? plural("theme.studio.own.full", OWN_COLORS_MAX)
           : colors.length === 0
             ? t("theme.studio.own.none")
             : t("theme.studio.own.about")}
       </p>
       {colors.length < SEARCH_FROM ? null : (
-        <input
+        <Input
           type="search"
-          className={cn(fieldControlClass, "w-auto text-xs")}
+          className="w-auto text-xs"
           aria-label={t("theme.studio.own.search")}
           placeholder={t("theme.studio.own.search")}
           value={query}
@@ -155,13 +156,13 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
                       onPreview={(hex) => props.preview?.(colour.id).show(hexToOklch(hex))}
                       onPreviewEnd={(chosen) => props.preview?.(colour.id).end(chosen)}
                     />
-                    <input
+                    <Input
                       // A new key once renamed elsewhere (undo): the field shows the name as it is.
                       key={colour.name}
                       aria-label={t("theme.studio.own.name", { name: colour.name })}
                       defaultValue={colour.name}
                       maxLength={OWN_COLOR_NAME_MAX}
-                      className={cn(fieldControlClass, "flex-1 text-xs")}
+                      className="flex-1 text-xs"
                       onBlur={(event) => {
                         const name = event.currentTarget.value.trim();
                         if (name !== "" && name !== colour.name) props.onRename(colour.id, name);

@@ -5,7 +5,13 @@ import { cn } from "../../lib/cn.js";
 import { BoxField } from "../edit/box-field.js";
 import { ChoiceField } from "../edit/choice-field.js";
 import { drawField, useFieldRenderers } from "../edit/field-context.js";
-import type { FieldKind, FieldRendererProps, FieldRenderers } from "../edit/field-spec.js";
+import {
+  type FieldKind,
+  type FieldRendererProps,
+  type FieldRenderers,
+  fieldOff,
+  type ListChange,
+} from "../edit/field-spec.js";
 import { ListField } from "../edit/list-field.js";
 import { PLAIN_RENDERERS } from "../edit/plain-renderers.js";
 import { Button } from "../ui/button.js";
@@ -142,7 +148,14 @@ export function Form<V extends FormValues, Out>({
   useEffect(() => {
     if (attempts === 0) return undefined;
     const frame = requestAnimationFrame(() => {
-      root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      const marked = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      // With none marked, the first problem shown where nothing can be focused is where the person
+      // looks: those no field shows (#2612), or a list's own (#2617).
+      if (marked) marked.focus();
+      else
+        root.current
+          ?.querySelector("[data-form-problems], [data-field-problem]")
+          ?.scrollIntoView?.({ block: "nearest" });
     });
     return () => cancelAnimationFrame(frame);
   }, [attempts]);
@@ -161,6 +174,9 @@ export function Form<V extends FormValues, Out>({
 
   const after = form.spec.after?.(form.values, { validate: form.validate, show }) ?? {};
   const leave = useLeaveAfterPress(form.leave);
+  const leaveItem = useLeaveAfterPress((left: ItemFieldLeft) =>
+    form.leaveItem(left.list, left.id, left.name),
+  );
   // The fields whose problem the person has been back to. A field's problem is read out as it
   // shows, as the field is left (#1756), so a screen reader hears it on the way to the next field:
   // its own `aria-invalid` and description are read only once the focus comes back. From then on
@@ -191,7 +207,10 @@ export function Form<V extends FormValues, Out>({
       error={issueOf(field, issues)}
       reserveError={form.spec.reserveErrorRoom === true && field.kind !== "toggle"}
       {...(field.kind === "list"
-        ? { itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues) }
+        ? {
+            itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues),
+            problemsRevealed: form.attempts,
+          }
         : {})}
       renderers={renderers}
       // As the field says now, where it says: that can follow other fields. Else as first found.
@@ -200,8 +219,20 @@ export function Form<V extends FormValues, Out>({
       onChange={(value) => {
         form.change(field.name, value);
         if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
+        // An item's field chosen whole, as a plain one's is, counts as left at once (#2617).
+        if (field.kind === "list") {
+          const edit = value as ListChange;
+          const sub =
+            edit.type === "edit"
+              ? field.itemFields.find((each) => each.name === edit.name)
+              : undefined;
+          if (edit.type === "edit" && sub !== undefined && !TYPED[sub.kind as FieldKind]) {
+            form.leaveItem(field.name, edit.id, edit.name);
+          }
+        }
       }}
       onLeave={() => leave(field.name)}
+      onLeaveItem={(id, name) => leaveItem({ list: field.name, id, name })}
       onEnter={() => setQuiet((before) => new Set(before).add(field.name))}
       announce={form.attempts === 0 && !quiet.has(field.name)}
       after={after[field.name]}
@@ -260,10 +291,10 @@ export function Form<V extends FormValues, Out>({
       </div>
     );
   };
-  const unplaced = unplacedIssues(fields, issues);
+  const unplaced = unplacedIssues(fields, form.values, issues);
   const general =
     unplaced.length === 0 ? null : (
-      <div role="alert" className="grid gap-0.5">
+      <div role="alert" data-form-problems className="grid gap-0.5">
         {unplaced.map((issue) => (
           <ErrorText key={`${issue.path.join(".")} ${issue.message}`} message={issue.message} />
         ))}
@@ -417,6 +448,9 @@ const TYPED: Readonly<Record<FieldKind, boolean>> = {
   pages: false,
 };
 
+/** A list item's field the focus has left: the list's name, the item's id and the field's name. */
+type ItemFieldLeft = { readonly list: string; readonly id: string; readonly name: string };
+
 /** A dialog's way out: Cancel, Close or the X, each marked as one. */
 const WAY_OUT = "[data-way-out]";
 
@@ -440,7 +474,7 @@ function leftFor(field: HTMLElement, next: EventTarget | null): boolean {
  * A field left wrong by pressing a control below it would otherwise show its problem between the
  * press and the release, moving that control from under the pointer, so its click would be lost.
  */
-function useLeaveAfterPress(leave: (name: string) => void): (name: string) => void {
+function useLeaveAfterPress<A>(leave: (left: A) => void): (left: A) => void {
   const pressed = useRef(false);
   useEffect(() => {
     // The main button's press only: a right-click opens a menu, whose release may never come.
@@ -457,13 +491,13 @@ function useLeaveAfterPress(leave: (name: string) => void): (name: string) => vo
       stop();
     };
   }, []);
-  return (name) => {
+  return (left) => {
     if (!pressed.current) {
-      leave(name);
+      leave(left);
       return;
     }
     // After the click, which the browser sends straight after the release, in the same task.
-    whenPressEnds(() => setTimeout(() => leave(name), 0));
+    whenPressEnds(() => setTimeout(() => leave(left), 0));
   };
 }
 
@@ -519,10 +553,12 @@ function FormFieldRow({
   error,
   reserveError,
   itemErrors,
+  problemsRevealed,
   renderers,
   optional,
   onChange,
   onLeave,
+  onLeaveItem,
   onEnter,
   announce,
   after,
@@ -532,12 +568,15 @@ function FormFieldRow({
   readonly error: string | undefined;
   readonly reserveError: boolean;
   readonly itemErrors?: FieldRendererProps["itemErrors"];
+  readonly problemsRevealed?: number;
   readonly renderers: FieldRenderers;
   /** Whether it may be left empty, which its label says ({@link optionalOf}). */
   readonly optional: boolean;
   readonly onChange: (value: unknown) => void;
   /** The focus has left the field for another place in its form (#1756): see {@link watchLeaving}. */
   readonly onLeave: () => void;
+  /** The focus has left field `name` of a list's item `id` for another place (#2617). */
+  readonly onLeaveItem: (id: string, name: string) => void;
   /** The focus has come into the field while it shows a problem. */
   readonly onEnter: () => void;
   /** Whether its error is read out as it appears ({@link Field}'s `announce`). */
@@ -551,8 +590,9 @@ function FormFieldRow({
       field.kind as FieldKind,
       {
         ...props,
-        ...(field.disabled === true ? { disabled: true } : {}),
+        ...fieldOff(field.disabledReason),
         ...(itemErrors === undefined ? {} : { itemErrors }),
+        ...(problemsRevealed === undefined ? {} : { problemsRevealed }),
         field,
         value,
         onChange,
@@ -567,7 +607,18 @@ function FormFieldRow({
     // biome-ignore lint/a11y/noStaticElementInteractions: hears the focus leaving and entering the field (#1756), and takes no input itself.
     <div
       className="contents"
-      onBlur={(event) => watchLeaving(event.currentTarget, event.relatedTarget, onLeave)}
+      onBlur={(event) => {
+        watchLeaving(event.currentTarget, event.relatedTarget, onLeave);
+        // A list item's field, which its list marks, is left as a field is (#2617).
+        const item =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>("[data-item-field]")
+            : null;
+        const { listItem: id, itemField: name } = item?.dataset ?? {};
+        if (item !== null && id !== undefined && name !== undefined) {
+          watchLeaving(item, event.relatedTarget, () => onLeaveItem(id, name));
+        }
+      }}
       onFocus={error === undefined ? undefined : onEnter}
     >
       <Field

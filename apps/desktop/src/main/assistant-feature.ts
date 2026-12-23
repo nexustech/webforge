@@ -2,15 +2,17 @@ import { t } from "@webforge/i18n/main";
 import type { Net, Shell } from "electron";
 import { ASSISTANT_APP_ID } from "../shared/ipc/ai.js";
 import { type AssistantEvent, assistantEvents } from "../shared/ipc/assistant.js";
-import type { AiAppsFeature } from "./ai-apps-feature.js";
+import type { AiAppsFeature } from "./ai-apps/ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
 import {
+  type Assistant,
   type AssistantServiceOptions,
   createAssistantService,
 } from "./assistant/assistant-service.js";
 import { createOpenRouterSignIn } from "./assistant/openrouter-sign-in.js";
-import { registerAssistantHandlers } from "./assistant-ipc.js";
+import { assistantCallsFeature } from "./assistant-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { type EventWindow, sendEvent } from "./send-event.js";
 import type { Versions } from "./versions-ipc.js";
 
 /** What the assistant works with (6.9a, ADR 0026, #985). */
@@ -25,9 +27,7 @@ export type AssistantFeatureDeps = {
     readonly shell: Pick<Shell, "openExternal">;
   };
   /** The editor's window, told of the conversation as it goes. */
-  readonly window: () =>
-    | { readonly webContents: { send(channel: string, ...args: unknown[]): void } }
-    | undefined;
+  readonly window: () => EventWindow | undefined;
   readonly site: Pick<ProjectSession, "staleReason" | "projectId">;
   /** The tools it works with: AI apps', in memory, with *AI apps* on or off (6.9b). */
   readonly tools: Pick<AiAppsFeature, "connectAssistant" | "cancel">;
@@ -41,9 +41,17 @@ export type AssistantFeatureDeps = {
 export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
   const fetchFn: typeof fetch = (input, init) => deps.electron().net.fetch(input as string, init);
   const openExternal = (url: string) => deps.electron().shell.openExternal(url);
+  /** Made once Electron is ready: until then, nothing is under way to end. */
+  let service: Assistant | undefined;
+  /** Whatever is under way ends: no Cancel or Stop will come from a page that's gone (#2671). */
+  const endAll = () => service?.endAll();
   return {
+    // A site closed, or another opened over it: its drafts and replies end with it.
+    site: { closed: endAll },
+    // The window's page going (a reload, a hand-off's, the window closed): its own end (#2682).
+    page: { loading: endAll, gone: endAll },
     register(ipc, isTrustedSender) {
-      const service = createAssistantService({
+      const made = createAssistantService({
         dir: deps.userData,
         credentials: deps.credentials,
         fetchFn,
@@ -60,8 +68,7 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
         }),
         projectOf: (session) =>
           deps.site.staleReason(session) === undefined ? deps.site.projectId() : undefined,
-        emit: (event: AssistantEvent) =>
-          deps.window()?.webContents.send(assistantEvents.event.channel, event),
+        emit: (event: AssistantEvent) => sendEvent(deps.window(), assistantEvents.event, event),
         openExternal,
         connectTools: (beforeCommand, stage) => deps.tools.connectAssistant(beforeCommand, stage),
         cancelQuestions: () => deps.tools.cancel(ASSISTANT_APP_ID),
@@ -72,7 +79,8 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
           return saved.status === "skipped" ? { status: "held" } : { status: "failed" };
         },
       });
-      registerAssistantHandlers(ipc, isTrustedSender, service);
+      service = made;
+      assistantCallsFeature({ service: made }).register(ipc, isTrustedSender);
     },
   };
 }

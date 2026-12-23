@@ -2,6 +2,7 @@ import { BUSINESS_TYPES, SITE_NAME_MAX, siteSettingsSchema } from "@webforge/mod
 import { businessDetailsSchema, TEMPLATE_IDS } from "@webforge/templates";
 import { themeContrastSchema } from "@webforge/themes";
 import { z } from "zod";
+import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema } from "./project.js";
 
 /** A query's or command's name: `outline`, `addNode`. Which ones exist, the renderer checks. */
@@ -34,6 +35,12 @@ const inputSchema = z.unknown().refine(fitsAsJson, {
 
 /** The in-app assistant's app id in the tool layer (6.9b): paired apps' are random UUIDs. */
 export const ASSISTANT_APP_ID = "assistant";
+
+/**
+ * The app id of a program that reaches the MCP server without a listed app's address or extension
+ * (AIA-19): *Unlisted AI app*. Its commands always ask, and it can't be let work without asking.
+ */
+export const UNLISTED_APP_ID = "unlisted";
 
 /**
  * The assistant's reply whose changes are held (6.9e, _Review before applying_): its requests go
@@ -171,10 +178,14 @@ const BRIEF_OUTCOMES = ["created", "declined", "refused", "busy"] as const;
 /** One of {@link BRIEF_OUTCOMES}. */
 export type BriefOutcome = (typeof BRIEF_OUTCOMES)[number];
 
-/** IPC channels of the `ai` domain (`ai:*`). Each one's arguments are checked. */
-export const aiChannels = {
+/**
+ * The calls `window.webforge.ai`'s hand-written methods make (`ai:*`, #1987): its answers to main's
+ * requests and briefs, never calls of the renderer's own, so they're `internalChannels`' and not
+ * methods of the API. Each one's arguments are checked.
+ */
+export const aiInternalChannels = {
   /** The renderer's answer to the `ai:request` sent with this id. */
-  aiAnswer: {
+  answer: {
     channel: "ai:answer",
     request: z.tuple([requestIdSchema, aiResponseSchema]),
     response: z.null(),
@@ -183,7 +194,7 @@ export const aiChannels = {
    * The `ai:request` sent with this id now waits on the person's answer to a question (5.34,
    * UA-1): it has no time limit from here, as walking away is no refusal.
    */
-  aiAsking: {
+  asking: {
     channel: "ai:asking",
     request: z.tuple([requestIdSchema]),
     response: z.null(),
@@ -193,7 +204,7 @@ export const aiChannels = {
    * that site is open in it (#663). Main sends none once another site has opened, or while the
    * window reloads.
    */
-  aiListening: {
+  listening: {
     channel: "ai:listening",
     request: z.tuple([sessionIdSchema, z.boolean()]),
     response: z.null(),
@@ -202,7 +213,7 @@ export const aiChannels = {
    * What became of the brief sent with this id (4.12a): sent before the window starts over with a
    * site it created, so it arrives.
    */
-  aiBriefAnswer: {
+  briefAnswer: {
     channel: "ai:brief-answer",
     request: z.tuple([requestIdSchema, z.enum(BRIEF_OUTCOMES)]),
     response: z.null(),
@@ -221,7 +232,7 @@ export const aiEvents = {
   cancel: { channel: "ai:cancel", args: z.tuple([requestIdSchema]) },
   /** An AI app's brief (4.12a): the window opens the quick start with it, filled in. */
   brief: { channel: "ai:brief", args: z.tuple([requestIdSchema, siteBriefSchema]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
 /** `window.webforge.ai`. */
 export interface AiApi {

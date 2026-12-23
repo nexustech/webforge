@@ -14,6 +14,9 @@ export const site = {
   "site.media.adding.count": "{done} of {total} added",
   "site.media.adding.cancel": "Cancel",
   "site.media.adding.stopping": "Stopping…",
+  // Add… and Replace… while the files chosen with them are added (#2748).
+  "site.media.adding.busy":
+    "Adding to Media: wait for it to finish, or press Cancel in its notice.",
   // Stopped partway: what came in, with Undo.
   "site.media.addedSome": "Added {done} of {total} to Media",
   "site.media.empty": "No images or files yet.",
@@ -36,24 +39,33 @@ export const site = {
   "site.media.replace": "Replace…",
   "site.media.delete": "Delete",
   "site.media.deleteDialog.title": "Delete “{name}”?",
-  "site.media.deleteDialog.usedOnOne":
-    "It's used on 1 page. That place will show no image until you choose another. You can undo this.",
-  "site.media.deleteDialog.linkedFromOne":
-    "1 page links to it. That link will go nowhere until you choose another file. You can undo this.",
-  "site.media.deleteDialog.linkedFromMany":
+  // Each with the line its notice says once deleted without asking (#2543), from the same numbers.
+  "site.media.deleteDialog.usedOn.one":
+    "It's used on {count} page. That place will show no image until you choose another. You can undo this.",
+  "site.media.deleteDialog.linkedFrom.one":
+    "{count} page links to it. That link will go nowhere until you choose another file. You can undo this.",
+  "site.media.deleteDialog.linkedFrom.other":
     "{count} pages link to it. Those links will go nowhere until you choose another file. You can undo this.",
-  "site.media.deleteDialog.usedOnMany":
+  "site.media.deleteDialog.linkedFrom.done.one": "1 page linked to it",
+  "site.media.deleteDialog.linkedFrom.done.other": "{count} pages linked to it",
+  "site.media.deleteDialog.usedOn.other":
     "It's used on {count} pages. Those places will show no image until you choose another. You can undo this.",
-  // Used only by shared sections no page shows yet (1.29, F-ED-23): {names} is a list of names,
-  // each in quotes.
-  "site.media.deleteDialog.usedInShared":
-    "It's used in the shared section “{name}”, which isn't on any page yet. Placed, it will show no image until you choose another. You can undo this.",
-  "site.media.deleteDialog.usedInSharedMany":
+  "site.media.deleteDialog.usedOn.done.one": "It was used on 1 page",
+  "site.media.deleteDialog.usedOn.done.other": "It was used on {count} pages",
+  // Used only by shared sections no page shows yet (1.29, F-ED-23), by how many: {names} is a list
+  // of names, each in quotes.
+  "site.media.deleteDialog.usedInShared.one":
+    "It's used in the shared section {names}, which isn't on any page yet. Placed, it will show no image until you choose another. You can undo this.",
+  "site.media.deleteDialog.usedInShared.other":
     "It's used in the shared sections {names}, which aren't on any page yet. Placed, they will show no image until you choose another. You can undo this.",
-  "site.media.deleteDialog.linkedFromShared":
-    "The shared section “{name}” links to it, and isn't on any page yet. Placed, that link will go nowhere until you choose another file. You can undo this.",
-  "site.media.deleteDialog.linkedFromSharedMany":
+  "site.media.deleteDialog.usedInShared.done.one": "It was used in the shared section {names}",
+  "site.media.deleteDialog.usedInShared.done.other": "It was used in the shared sections {names}",
+  "site.media.deleteDialog.linkedFromShared.one":
+    "The shared section {names} links to it, and isn't on any page yet. Placed, that link will go nowhere until you choose another file. You can undo this.",
+  "site.media.deleteDialog.linkedFromShared.other":
     "The shared sections {names} link to it, and aren't on any page yet. Placed, those links will go nowhere until you choose another file. You can undo this.",
+  "site.media.deleteDialog.linkedFromShared.done.one": "The shared section {names} linked to it",
+  "site.media.deleteDialog.linkedFromShared.done.other": "The shared sections {names} linked to it",
   "site.media.deleteDialog.cancel": "Cancel",
   "site.media.deleteDialog.confirm": "Delete",
   "site.media.removedImage": "Image deleted from Media",
@@ -72,7 +84,8 @@ export const site = {
   "site.media.type.csv": "CSV file",
   "site.media.history.addedImage": "Added image “{name}”",
   "site.media.history.addedFile": "Added file “{name}”",
-  "site.media.history.addedMany": "Added {count} images and files",
+  "site.media.history.addedCount.one": "Added {count} image or file",
+  "site.media.history.addedCount.other": "Added {count} images and files",
   "site.media.history.replacedImage": "Replaced image “{name}”",
   "site.media.history.replacedFile": "Replaced file “{name}”",
   "site.media.history.deletedImage": "Deleted image “{name}”",
@@ -113,12 +126,14 @@ export const site = {
   "site.media.field.altFrom": "From Media: {alt}",
   "site.media.field.altNone": "The image has no alt text in Media yet",
   "site.clipboard.history.pasted": "Pasted {item}",
-  "site.clipboard.history.pastedMany": "Pasted {count} elements",
+  "site.clipboard.history.pastedCount.one": "Pasted {count} element",
+  "site.clipboard.history.pastedCount.other": "Pasted {count} elements",
   "site.clipboard.history.cut": "Cut {item}",
   "site.clipboard.history.pastedImage": "Pasted image “{name}”",
   "site.clipboard.history.pastedSharedImage": "Pasted image “{name}” into {item}",
   "site.clipboard.addedToMedia": "Added “{name}” to Media",
-  "site.clipboard.addedManyToMedia": "Added {count} images and files to Media",
+  "site.clipboard.addedCountToMedia.one": "Added {count} image or file to Media",
+  "site.clipboard.addedCountToMedia.other": "Added {count} images and files to Media",
   "site.clipboard.nothing": "Nothing copied yet: copy a section or element first.",
   "site.clipboard.onlySharedLinked":
     "Only a shared section can be pasted as a linked copy: use Paste for this one.",
@@ -136,6 +151,9 @@ export const site = {
     "This site is read-only, so nothing can be pasted into it: update {appName}, then open the site again.",
   "site.clipboard.newerFormat":
     "That was copied in a newer version of {appName}. Update {appName} to paste it here.",
+  // Copied in a prerelease before the site format's floor (5.53).
+  "site.clipboard.olderFormat":
+    "That was copied in an early version of {appName}, which this one can't paste. Copy it again from a site open here.",
   // Approved by the product owner (31 Oct 2026, #649).
   "site.clipboard.advancedLeftOut.one":
     "1 Custom Code element wasn't pasted, as it's for Advanced mode.",
@@ -199,6 +217,8 @@ export const site = {
   // Custom code in Settings (F-ED-15, C7, 3.9): Advanced mode only, where technical words may appear.
   "site.code.title": "Custom Code",
   "site.code.open": "Custom Code…",
+  // Why Custom Code… is off in Simple mode, with no code of the person's own (#2187).
+  "site.code.open.advanced": "Custom code is for Advanced mode: switch to Advanced mode first.",
   "site.code.css": "Stylesheet (custom.css)",
   "site.code.cssHint":
     "CSS for every page, after the site's own styles, so it wins over the theme. In Advanced mode, Site › Stylesheet edits it with suggestions, and shows it on the page as you type.",
@@ -407,6 +427,9 @@ export const site = {
     "For AI tools: adds llms.txt and a plain-text copy of each page when you export. Some AI tools read these; search engines don't.",
   "site.settings.readableByAiOffHint":
     "Off while you ask AI companies not to train on your site: the copies would invite them in.",
+  // The same as the reason its toggle is off (#2187).
+  "site.settings.readableByAi.off":
+    "You ask AI companies not to train on your site: turn that off first to make AI copies.",
   // Asking AI companies' crawlers to stay away, in robots.txt (6.15, CC-9).
   "site.settings.askNoAiTraining": "Ask AI companies not to train on this site",
   "site.settings.askNoAiTrainingHint":
@@ -477,10 +500,13 @@ export const site = {
   "site.start.pinTip": "Pin “{name}” to the top",
   "site.start.unpin": "Unpin “{name}”",
   "site.start.listFailed": "The list of recent sites couldn't be changed. Try again.",
-  // File › Open Recent's list couldn't be read at all (#1971): it shows empty. Said in the
-  // editor, so it names File › Open Site….
+  // The list of recent sites couldn't be read at all (#1971): File › Open Recent shows it empty.
+  // In the editor's window, so it names File › Open Site….
   "site.start.listUnreadable":
     "The list of recent sites couldn't be read. Open your site with Open Site… instead.",
+  // The same on the start screen (#2008), which names its own Open a Site… button, beside it.
+  "site.start.listUnreadableHere":
+    "The list of recent sites couldn't be read. Open your site with Open a Site… instead.",
   // File › Open Recent › Clear Recent (3.18): pinned sites stay.
   "site.clearRecent.title": "Clear the List of Recent Sites?",
   "site.clearRecent.description":
@@ -517,6 +543,9 @@ export const site = {
     "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
   "site.openFailed.newer":
     "This site was saved by a newer version of {appName}. Update {appName} to open it.",
+  // A site from a prerelease before the site format's floor (5.53); {release} is 0.6.0.
+  "site.openFailed.older":
+    "This site was saved by an early version of {appName}, which this one can't open. In {appName} {release}, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
   "site.openFailed.missing":
     "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
   "site.openFailed.unknown":
@@ -559,6 +588,10 @@ export const site = {
     "It has everything in your site, its versions too. Open it with File › Open Site from ZIP.",
   // File › Close Site failed: the site stays open (#1016).
   "site.closeFailed": "The site couldn't be closed. Try again.",
+  // Why these commands are off while they run (#2187).
+  "site.close.closing": "Closing the site: wait for it to finish.",
+  "site.keptCopy.saving": "Saving the copy: wait for it to finish.",
+  "site.zip.saving": "Saving the ZIP file: wait for it to finish.",
   "site.zip.saveFailed":
     "{appName} couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",
   "site.zip.ownFile": "A copy can't replace your site's own file: choose another name for it.",

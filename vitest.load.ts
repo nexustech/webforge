@@ -36,9 +36,7 @@ export const SCALED_TIMEOUTS = {
 export const WAIT_MS = scaledTimeout(10_000);
 
 /**
- * Site Check's cost test (ADR 0016), from `packages/site-check`. It times the rules against a copy
- * of the site through JSON. Coverage counts every block of the rules' JavaScript as it runs, but
- * not the native JSON copy, so under coverage the rules read as up to twice as costly (#698). So
- * `pnpm test` leaves it out, and `pnpm test:compiled`, which runs without coverage, runs it.
+ * `WAIT_MS` for a project whose tests keep Vitest's 5 s (`SCALED_TIMEOUTS`), which `WAIT_MS` would
+ * outlast (#2700): under it, so a test that never gets there still fails on its wait.
  */
-export const SITE_CHECK_COST_TEST = "src/check-cost.test.ts";
+export const SHORT_WAIT_MS = scaledTimeout(4_000);

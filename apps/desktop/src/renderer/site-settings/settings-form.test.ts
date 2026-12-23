@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import {
   defaultSiteSettings,
   type MediaId,
@@ -312,7 +312,7 @@ describe("saveSiteSettings", () => {
       general: { ...before.general, name: "Rosa's" },
       analytics: { ...before.analytics, measurementId: "G-ABC123DEF4" },
     });
-    expect(labels()).toEqual(["Changed Site Settings: General, Analytics"]);
+    expect(labels()).toEqual(["Changed Site Settings: General and Analytics"]);
 
     // Allowed external addresses are set elsewhere (C8), not in a section of the dialog.
     saveSiteSettings(session, {
@@ -422,7 +422,7 @@ describe("the site's labels in the owner's words (6.12, CC-1)", () => {
       checkSettings(edit(full, { styleBrief: "a".repeat(STYLE_BRIEF_MAX + 1) }), full),
     ).toEqual({
       ok: false,
-      errors: { "general.styleBrief": t("form.error.tooLong", { max: STYLE_BRIEF_MAX }) },
+      errors: { "general.styleBrief": plural("form.error.tooLong", STYLE_BRIEF_MAX) },
     });
   });
 

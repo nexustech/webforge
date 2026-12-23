@@ -95,6 +95,68 @@ export default {
       to: { path: "^apps/desktop/src/main/" },
     },
     {
+      name: "app-not-to-scripts",
+      severity: "error",
+      comment:
+        "src/scripts/ holds developer tools the root's scripts run, such as `pnpm report-totals` (#2005): never part of the app, so nothing the app builds imports them.",
+      from: { path: "^apps/desktop/src/(main|preload|renderer|shared|worker)/" },
+      to: { path: "^apps/desktop/src/scripts/" },
+    },
+    {
+      name: "main-preview-not-to-site",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): site/ draws through preview/ and export/, so preview/ never imports site/. Only site/'s test helpers are open to it, for preview's tests.",
+      from: { path: "^apps/desktop/src/main/preview/" },
+      to: {
+        path: "^apps/desktop/src/main/site/",
+        pathNot: "\\.test-helper\\.ts$",
+      },
+    },
+    {
+      name: "main-export-not-to-preview",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): preview/ takes export/'s snapshot of a site, so export/ never imports preview/.",
+      from: { path: "^apps/desktop/src/main/export/" },
+      to: { path: "^apps/desktop/src/main/preview/" },
+    },
+    {
+      name: "main-usage-not-to-features",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): the features count their use through usage/, so usage/ imports none of them. Its tests may: usage-never-recorded.test.ts reads what each records.",
+      from: {
+        path: "^apps/desktop/src/main/usage/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: { path: "^apps/desktop/src/main/(ai-apps|assistant|export|media|preview|publish)/" },
+    },
+    {
+      name: "main-ai-apps-not-to-assistant",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): the assistant's tests check it against the AI apps' MCP server, so ai-apps/ never imports assistant/.",
+      from: { path: "^apps/desktop/src/main/ai-apps/" },
+      to: { path: "^apps/desktop/src/main/assistant/" },
+    },
+    {
+      name: "main-site-not-to-media",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): media/ stores an import through site/'s site-media, so site/ never imports media/.",
+      from: { path: "^apps/desktop/src/main/site/" },
+      to: { path: "^apps/desktop/src/main/media/" },
+    },
+    {
+      name: "main-export-not-to-publish",
+      severity: "error",
+      comment:
+        "main/'s folders import one way (#2005): publish/ builds the site through export/'s worker, so export/ never imports publish/.",
+      from: { path: "^apps/desktop/src/main/export/" },
+      to: { path: "^apps/desktop/src/main/publish/" },
+    },
+    {
       name: "no-electron-remote",
       severity: "error",
       comment: "@electron/remote is banned; use the typed preload API.",
@@ -139,6 +201,9 @@ export default {
         pathNot: [
           "^packages/$2/",
           "^packages/[^/]+/src/index\\.tsx?$",
+          // Declared subpath export: @webforge/i18n/lookup (the placeholder pattern t() fills, for
+          // the strings check to read messages as the app does, #1754).
+          "^packages/i18n/src/lookup\\.ts$",
           // Declared subpath export: @webforge/pipeline/node (the Node-only resource loader).
           "^packages/pipeline/src/node-resources\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
@@ -165,12 +230,24 @@ export default {
           // timeouts, temporary folders), so Playwright's e2e, which imports the root entry, never
           // loads Vitest (#539).
           "^packages/test-utils/src/vitest\\.ts$",
+          // Declared subpath export: @webforge/test-utils/electron (Electron's binary unpacked
+          // once by a Vitest global setup, without loading Vitest's own helpers, #2390).
+          "^packages/test-utils/src/electron\\.ts$",
           // Declared subpath export: @webforge/editor-ui/testing (settles Sonner's toasts after each
           // test, #1487), for tests only, so the app's bundle doesn't carry it.
           "^packages/editor-ui/src/testing\\.ts$",
+          // Declared subpath export: @webforge/site-check/testing (the fixture its read-count test and
+          // the Site Check benchmarks share, #2324).
+          "^packages/site-check/src/testing\\.ts$",
+          // Declared subpath export: @webforge/storage/testing (every row of a site's file, for the
+          // tests that compare a New Site file the writer built with one made the old way, #2614).
+          "^packages/storage/src/testing\\.ts$",
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
+          // Declared subpath export: @webforge/editor-ui/stories (the notices in a story's
+          // appearance, #2689), for stories and tests only.
+          "^packages/editor-ui/src/stories\\.tsx$",
           // Declared subpath export: @webforge/editor-ui/select-chrome (a select's padding, edge and
           // arrow, which E2E's cut-select check measures with, without loading React, #2050).
           "^packages/editor-ui/src/lib/select-chrome\\.ts$",
@@ -187,6 +264,9 @@ export default {
           // scans with one `git grep`, #1566): Node only, so neither the root entry nor the
           // renderer's kit loads it.
           "^packages/test-utils/src/sources\\.ts$",
+          // Declared subpath export: @webforge/test-utils/cut-off (what of a toolbar is cut off,
+          // DOM only and with no imports, for stories' plays and E2E's evaluate, #2729).
+          "^packages/test-utils/src/cut-off\\.ts$",
           // Declared subpath export: @webforge/test-utils/sftp (a local SFTP server, which
           // publish's tests and the E2E suite share, #1977).
           "^packages/test-utils/src/sftp-server\\.ts$",
@@ -196,6 +276,9 @@ export default {
           // Declared subpath export: @webforge/site-components/catalogue-data (the catalogue as
           // plain data, without React, for the command layer, 4.8).
           "^packages/site-components/src/catalogue-data\\.(ts|json)$",
+          // Declared subpath export: @webforge/site-components/testing (a list with one more
+          // component, #2158), for tests only (`site-components-testing-only-in-tests`).
+          "^packages/site-components/src/testing\\.ts$",
           // Declared subpath export: @webforge/engine/puck-dom (Puck's DOM contract, without React or
           // Puck, for the canvas styles worker and the E2E tests, A19 and A20).
           "^packages/engine/src/puck/puck-dom\\.ts$",
@@ -271,14 +354,17 @@ export default {
       comment:
         "A publish secret is saved only through PublishSecrets, tied to where it was typed for " +
         "(security review S2, S38): the keychain's store is opened by app.ts and used by " +
-        "publish-secrets.ts, ai-apps.ts (its own MCP keys) and the assistant's service and " +
-        "endpoint (its provider keys, ADR 0026), and the publish IPC reads its error type.",
+        "publish-secrets.ts, ai-apps.ts (its own MCP keys) and the assistant's service, " +
+        "providers, keys and endpoint (its provider keys, ADR 0026), and the publish IPC reads its " +
+        "error type.",
       from: {
         path: "^apps/desktop/src/",
         pathNot: [
           "\\.test\\.tsx?$",
-          "^apps/desktop/src/main/(app|publish-secrets|ai-apps|publish-destinations-ipc)\\.ts$",
-          "^apps/desktop/src/main/assistant/(assistant-service|endpoint)\\.ts$",
+          "^apps/desktop/src/main/app\\.ts$",
+          "^apps/desktop/src/main/publish/(publish-secrets|publish-destinations-ipc)\\.ts$",
+          "^apps/desktop/src/main/ai-apps/ai-apps\\.ts$",
+          "^apps/desktop/src/main/assistant/(assistant-service|assistant-providers|assistant-keys|endpoint)\\.ts$",
         ],
       },
       to: { path: "^apps/desktop/src/main/credential-store\\.ts$" },
@@ -286,9 +372,61 @@ export default {
     {
       name: "test-utils-only-in-tests",
       severity: "error",
-      comment: "test-utils holds fixtures and helpers for tests only.",
-      from: { pathNot: ["\\.test\\.tsx?$", "^packages/test-utils/", "^e2e/"] },
+      comment:
+        "test-utils holds fixtures and helpers for tests only. A package's Vitest files " +
+        "(vitest.<name>.ts: its vitest.config.ts and the setup files beside it) run only in its " +
+        "test runs, so they may use it too. Stories may take only its DOM-only helpers " +
+        "(test-utils-in-stories-dom-only).",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "\\.stories\\.tsx$",
+          "^packages/test-utils/",
+          "^e2e/",
+          "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
+        ],
+      },
       to: { path: "^packages/test-utils/" },
+    },
+    {
+      name: "test-utils-in-stories-dom-only",
+      severity: "error",
+      comment:
+        "Stories run in Storybook's browser bundle, so they may take test-utils' DOM-only " +
+        "helpers (@webforge/test-utils/cut-off, #2729) and nothing that loads its Node " +
+        "fixtures: its root entry, the renderer's kit, or its Vitest, Netlify, SFTP or sources " +
+        "helpers.",
+      from: { path: "\\.stories\\.tsx$" },
+      to: {
+        path: "^packages/test-utils/",
+        pathNot: ["^packages/test-utils/src/cut-off\\.ts$"],
+      },
+    },
+    {
+      name: "test-run-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/test-run (#2467) holds what a Vitest run provides its tests: tests, the " +
+        "packages' Vitest files and test-utils, which re-exports it, may take it, and nothing " +
+        "the app ships.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "^packages/test-run/",
+          "^packages/test-utils/",
+          "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
+        ],
+      },
+      to: { path: "^packages/test-run/" },
+    },
+    {
+      name: "test-run-is-a-leaf",
+      severity: "error",
+      comment:
+        "@webforge/test-run sits below every package, so any package's tests may take it " +
+        "without a loop turbo refuses (PR 2465): it takes nothing of ours.",
+      from: { path: "^packages/test-run/" },
+      to: { path: "^(packages|apps|tools|e2e|bench)/", pathNot: "^packages/test-run/" },
     },
     {
       name: "renderer-areas-through-index",
@@ -315,20 +453,61 @@ export default {
       severity: "error",
       comment:
         "editor/ is what every area builds on, so it imports no area (#379): what areas share " +
-        "lives in editor/ or the model. Editor.tsx, which draws the editor's dialogs and menus " +
-        "from the areas, is the exception, as the composition root's other half; so are tests " +
-        "and stories, which may bring areas together to test them.",
+        "lives in editor/ or the model. Editor.tsx too: an area registers what the editor draws " +
+        "for it as an overlay (#2006). Tests and stories may bring areas together to test them.",
       from: {
         path: "^apps/desktop/src/renderer/editor/",
-        pathNot: [
-          "^apps/desktop/src/renderer/editor/Editor\\.tsx$",
-          "\\.test\\.tsx?$",
-          "\\.stories\\.tsx$",
-        ],
+        pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$"],
       },
       to: {
         path: "^apps/desktop/src/renderer/[^/]+/",
         pathNot: "^apps/desktop/src/renderer/(shell|editor|testing)/",
+      },
+    },
+    {
+      name: "renderer-shell-area-no-editor",
+      severity: "error",
+      comment:
+        "shellArea and its context (shell/shell-area.ts) are the start screen's too (#2007, #2008), " +
+        "so nothing they import may pull in the editor (#896): editor/ beyond its shared helpers, " +
+        "the panels, the canvas engine or Puck. The start screen's whole list (start-areas.ts) isn't " +
+        "held here: its Settings and site commands reach the editor only through an area's index " +
+        "(fields/, help/) and through type-only imports, which this rule follows and the bundler " +
+        "doesn't. e2e/app/startup.spec.ts holds the start screen's first load in the built app.",
+      from: { path: "^apps/desktop/src/renderer/shell/shell-area\\.ts$" },
+      to: {
+        reachable: true,
+        path: [
+          "^apps/desktop/src/renderer/editor/",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-tabs|panel-context)\\.tsx?$",
+          "^packages/engine/",
+          "(^|/)node_modules/@puckeditor/",
+        ],
+        pathNot:
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
+      },
+    },
+    {
+      name: "renderer-shell-leaves-stay-leaves",
+      severity: "error",
+      comment:
+        "The editor's helpers the start screen's areas may use (renderer-shell-area-no-editor's " +
+        "exception: disposers, registry and settings-registry, #2008; loaded and generations, which " +
+        "AI apps' pairing state uses, #2010; use-loaded, which Diagnostics and the other Help " +
+        "dialogs use, #2009) stay leaves: they import nothing of the editor but each other, so the " +
+        "exception can't let it into the start bundle (#896).",
+      from: {
+        path: "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
+      },
+      to: {
+        path: [
+          "^apps/desktop/src/renderer/editor/",
+          "^apps/desktop/src/renderer/shell/(panels|ShellLayout|panel-tabs|panel-context)\\.tsx?$",
+          "^packages/engine/",
+          "(^|/)node_modules/@puckeditor/",
+        ],
+        pathNot:
+          "^apps/desktop/src/renderer/editor/(disposers|registry|settings-registry|loaded|use-loaded|generations)\\.ts$",
       },
     },
     {
@@ -379,6 +558,49 @@ export default {
       to: { path: "^packages/model/src/testing\\.ts$" },
     },
     {
+      name: "site-components-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/site-components/testing (#2158) is a list with one more component for tests: " +
+        "tests, their helpers and stories, test-utils and the E2E suite may take it, and nothing " +
+        "the app ships.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "\\.test-helper\\.tsx?$",
+          "\\.stories\\.tsx?$",
+          "(^|/)vitest\\.[^/]+\\.ts$",
+          "^packages/test-utils/",
+          "^e2e/",
+          "^packages/site-components/src/testing\\.ts$",
+        ],
+      },
+      to: { path: "^packages/site-components/src/testing\\.ts$" },
+    },
+    {
+      name: "site-check-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/site-check/testing (#2324) builds the site its rules' read-count test and " +
+        "benchmarks share: those may take it, and nothing the app ships.",
+      from: {
+        // `bench/` takes it too, but `pnpm deps` doesn't scan `bench/`, so it needs no exception.
+        pathNot: ["\\.test\\.tsx?$", "^packages/site-check/src/testing\\.ts$"],
+      },
+      to: { path: "^packages/site-check/src/testing\\.ts$" },
+    },
+    {
+      name: "storage-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/storage/testing (#2614) reads every row of a site's file, for the tests that " +
+        "compare two: tests may take it, and nothing the app ships.",
+      from: {
+        pathNot: ["\\.test\\.tsx?$", "^packages/storage/src/testing\\.ts$"],
+      },
+      to: { path: "^packages/storage/src/testing\\.ts$" },
+    },
+    {
       name: "test-helpers-only-in-tests",
       severity: "error",
       comment:
@@ -414,6 +636,15 @@ export default {
         "stories; the app takes the level from useEditorLevel.",
       from: { pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$", "(^|/)vitest\\.[^/]+\\.ts$"] },
       to: { path: "^packages/editor-ui/src/simple-mode\\.ts$" },
+    },
+    {
+      name: "editor-ui-stories-only-in-stories",
+      severity: "error",
+      comment:
+        "@webforge/editor-ui/stories (#2689) draws a story's notices in its appearance; the app " +
+        "mounts its own Toaster in the window's.",
+      from: { pathNot: ["\\.test\\.tsx?$", "\\.stories\\.tsx$"] },
+      to: { path: "^packages/editor-ui/src/stories\\.tsx$" },
     },
     {
       name: "no-orphans",

@@ -29,7 +29,9 @@ export type Stages = {
  * The stages over the open site's `real` host: one at a time, as only the last reply's changes are
  * held; another reply's request starts a new one.
  */
-export function createStages(real: Pick<CommandHost, "history" | "mode" | "published">): Stages {
+export function createStages(
+  real: Pick<CommandHost, "history" | "mode" | "published" | "catalogue">,
+): Stages {
   let current:
     | { readonly id: string; readonly api: CommandApi; readonly draft: () => SiteDoc }
     | undefined;
@@ -44,6 +46,7 @@ export function createStages(real: Pick<CommandHost, "history" | "mode" | "publi
       confirm: async () => true,
       mode: real.mode,
       published: real.published,
+      catalogue: real.catalogue,
     });
     current = { id, api, draft: () => history.document.getState() };
     return api;

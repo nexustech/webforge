@@ -1,12 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type EditorLevel, EditorLevelProvider } from "@webforge/editor-ui";
+import { type EditorLevel, EditorLevelProvider, MenuClearance } from "@webforge/editor-ui";
 import type { HistoryState } from "@webforge/history";
 import { reason } from "@webforge/i18n";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
-import { LONG_NAMES } from "../testing/fixtures.js";
+import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
+import type { AutosaveState } from "../storage/autosave.js";
+import { SaveStatus } from "../storage/SaveStatus.js";
+import { LONG_NAMES, longStepLabel } from "../testing/fixtures.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -61,6 +64,8 @@ function WithCommands({
   searchHelp,
   level = "simple",
   tools,
+  saveStatus,
+  textZoom = 1,
 }: {
   readonly commands: readonly CommandSpec[];
   readonly undoSteps?: ReactNode;
@@ -74,6 +79,13 @@ function WithCommands({
   readonly level?: EditorLevel;
   /** Design | Content and what App puts beside it: nothing unless given. */
   readonly tools?: ReactNode;
+  /** The save status: "Saved" unless given. */
+  readonly saveStatus?: ReactNode;
+  /**
+   * The interface's text size, as Settings sets it (1.25 for 125%): the window's `width` drawn at
+   * that zoom, `width / textZoom` CSS px wide, as the app draws it.
+   */
+  readonly textZoom?: number;
 }) {
   const [registry] = useState(() => {
     const created = createCommandRegistry();
@@ -83,17 +95,19 @@ function WithCommands({
   return (
     <CommandRegistryProvider registry={registry}>
       <EditorLevelProvider level={level}>
-        <div style={width === undefined ? undefined : { width }}>
+        <div style={width === undefined ? undefined : { width: width / textZoom, zoom: textZoom }}>
           <TitleBar
             siteName={siteName}
             undoSteps={undoSteps}
             searchHelp={searchHelp}
             tools={tools}
             saveStatus={
-              <span className="flex items-center gap-1 px-1 text-xs text-save-status">
-                <CheckIcon className="size-3.5" />
-                Saved
-              </span>
+              saveStatus ?? (
+                <span className="flex items-center gap-1 px-1 text-xs text-save-status">
+                  <CheckIcon className="size-3.5" />
+                  Saved
+                </span>
+              )
             }
           />
         </div>
@@ -262,7 +276,12 @@ function WithSplitButton() {
     <WithCommands
       commands={[
         ...COMMANDS,
-        { id: "site.exportZip", label: "Export as ZIP…", more: COMMAND_IDS.exportSite, run: noop },
+        {
+          id: COMMAND_IDS.saveSiteZip,
+          label: "Export as ZIP…",
+          more: COMMAND_IDS.exportSite,
+          run: noop,
+        },
       ]}
     />
   );
@@ -316,7 +335,7 @@ export const OpenRecent: Story = {
         ...COMMANDS.slice(0, 2),
         { id: COMMAND_IDS.openRecent, label: "Open Recent", menu: "file", run: noop },
         ...["Bloom Bakery (Sites)", "Bloom Bakery (Old sites)", "Rosa's Florist", "Sam Lee"].map(
-          (label, index) => ({
+          (label, index): CommandSpec => ({
             id: `${COMMAND_IDS.openRecent}.${String(index).repeat(32)}`,
             label,
             submenu: COMMAND_IDS.openRecent,
@@ -349,6 +368,7 @@ export const OpenRecentEmpty: Story = {
           label: "No Recent Sites",
           submenu: COMMAND_IDS.openRecent,
           enabled: false,
+          disabledReason: reason("command.noRecent.reason"),
           run: noop,
         },
       ]}
@@ -357,7 +377,7 @@ export const OpenRecentEmpty: Story = {
   play: openRecent,
 };
 
-/** A site's steps so far; the last was undone. */
+/** A site's steps so far, the newest a long one (#2708); the last was undone. */
 const STEPS = createStore<HistoryState<unknown>>()(() => ({
   entries: [
     "Opened page",
@@ -365,6 +385,7 @@ const STEPS = createStore<HistoryState<unknown>>()(() => ({
     "Edited Hero title",
     "Changed Hero padding",
     "Added Text",
+    longStepLabel(),
     "Deleted Heading",
   ].map((label, index) => ({
     id: `step-${index}`,
@@ -377,11 +398,19 @@ const STEPS = createStore<HistoryState<unknown>>()(() => ({
     createdAt: 0,
     updatedAt: 0,
   })),
-  cursor: 5,
+  cursor: 6,
   canUndo: true,
   canRedo: true,
   transaction: null,
 }));
+
+/** Opens the arrow beside Undo; the long step is the newest, so first. */
+const openUndoSteps = async (canvasElement: HTMLElement) => {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: "Undo several steps" }));
+  return within(canvasElement.ownerDocument.body).findByRole("menuitem", {
+    name: /^Changed Site Settings/,
+  });
+};
 
 /** The arrow beside Undo open: the latest steps to undo back to (UX-16). */
 export const UndoSteps: Story = {
@@ -392,9 +421,20 @@ export const UndoSteps: Story = {
     />
   ),
   play: async ({ canvasElement }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole("button", { name: "Undo several steps" }),
-    );
+    await openUndoSteps(canvasElement);
+  },
+};
+
+/**
+ * The long step pointed at (#2708): cut at the menu's width, which can't grow, it shows whole in
+ * a tooltip beside the menu, clear of the steps above and below it.
+ */
+export const UndoStepsLongStep: Story = {
+  ...UndoSteps,
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(await openUndoSteps(canvasElement));
+    const tooltip = await within(canvasElement.ownerDocument.body).findByRole("tooltip");
+    await expect(tooltip).toHaveTextContent(longStepLabel());
   },
 };
 
@@ -481,4 +521,153 @@ export const EditMenuUndoNamesStep: Story = {
     await userEvent.keyboard("{ArrowRight}");
     await page.findByRole("menuitem", { name: /^Undo Renamed page/ });
   },
+};
+
+/** Off with nothing selected, as the element commands are (#2187). */
+const NOTHING_SELECTED = availability(reason("shell.disabled.noSelection"));
+
+/**
+ * Edit with nothing selected (#2187; product owner, 9 Dec 2026): a run of items sharing one reason
+ * shows it once, under the last. Paste, available, ends Cut and Copy's run, so Duplicate and
+ * Delete's says it again.
+ */
+export const EditMenuNothingSelected: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={[
+        ...COMMANDS,
+        { id: "edit.cut", label: "Cut", menu: "edit", ...NOTHING_SELECTED, run: noop },
+        { id: "edit.copy", label: "Copy", menu: "edit", ...NOTHING_SELECTED, run: noop },
+        { id: "edit.paste", label: "Paste", menu: "edit", run: noop },
+        { id: "edit.duplicate", label: "Duplicate", menu: "edit", ...NOTHING_SELECTED, run: noop },
+        { id: "edit.delete", label: "Delete", menu: "edit", ...NOTHING_SELECTED, run: noop },
+      ]}
+      width={960}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("menuitem", { name: "Menu" }));
+    const page = within(canvasElement.ownerDocument.body);
+    (await page.findByRole("menuitem", { name: "Edit" })).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    // Each item is described by the reason, shown under the run's last only.
+    const cut = await page.findByRole("menuitem", { name: /^Cut/ });
+    await expect(cut).toHaveAttribute(
+      "aria-description",
+      "Nothing selected: select an element first.",
+    );
+    await expect(page.getAllByText("Nothing selected: select an element first.")).toHaveLength(2);
+  },
+};
+
+/**
+ * The title bar's save status as autosave left it: the real SaveStatus, from a store, below the
+ * title bar's clearance as the window sets it.
+ */
+function savedAs(state: AutosaveState): ReactNode {
+  return (
+    <MenuClearance top={TITLE_BAR_HEIGHT}>
+      <SaveStatus status={createStore<AutosaveState>()(() => state)} />
+    </MenuClearance>
+  );
+}
+
+/** A failed save, at 960 px: its mark alone, in the error colour, named "Not saved" (#2447). */
+export const SaveFailedAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    />
+  ),
+};
+
+/** A failed save, at 960 px with the interface's text at 125% (#2447). */
+export const SaveFailedAt960Text125: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      textZoom={1.25}
+      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    />
+  ),
+};
+
+/** Clicks "Not saved", so its popover shows the message until it's dismissed (#2447). */
+const openNotSaved: Story["play"] = async ({ canvasElement }) => {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: "Not saved" }));
+  // In a portal on the body. Found, not checked as visible: it fades in.
+  await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Not saved" });
+};
+
+/**
+ * Opens "Not saved" as {@link openNotSaved} does, having first checked, in a browser, what
+ * happy-dom can't show: a second click closes it, as its expanded state says; Escape closes it
+ * with the focus left on "Not saved", never dropped on the page (#2447).
+ */
+const notSavedOpensAndCloses: Story["play"] = async (context) => {
+  const body = within(context.canvasElement.ownerDocument.body);
+  const button = within(context.canvasElement).getByRole("button", { name: "Not saved" });
+  await userEvent.click(button);
+  await body.findByRole("dialog", { name: "Not saved" });
+  await expect(button).toHaveFocus();
+  await userEvent.click(button);
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(button);
+  await body.findByRole("dialog", { name: "Not saved" });
+  await userEvent.keyboard("{Escape}");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(button).toHaveFocus();
+  await openNotSaved(context);
+};
+
+/** A failed save clicked, at 960 px: what went wrong, and that it will be tried again. */
+export const SaveFailedOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    />
+  ),
+  play: notSavedOpensAndCloses,
+};
+
+/**
+ * A save that failed as an older version's copy couldn't be kept (#1525), clicked, at 960 px: its
+ * long message in the popover, not across the title bar (#2447).
+ */
+export const SaveFailedNoCopyOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "no-copy" })}
+    />
+  ),
+  play: openNotSaved,
+};
+
+/**
+ * A save refused as another site has replaced this one in the window, clicked, at 960 px: that the
+ * changes weren't saved, and to open the site again (#2447).
+ */
+export const SaveFailedNotOpenOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "stale-session" })}
+    />
+  ),
+  play: openNotSaved,
 };

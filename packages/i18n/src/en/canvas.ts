@@ -3,8 +3,6 @@ export const canvas = {
   "editor.canvas": "Page",
   // The page's frame, as a screen reader names it (5.5).
   "canvas.frame": "Page you're editing: {site}",
-  // The home page drawn for a moment as the site is left, for its picture in Recent sites (#1175).
-  "canvas.sitePicture": "Your home page, for its card in Recent sites",
   // The canvas ran into an error (R3): it shows this instead, and the panels keep working.
   "canvas.error.message": "Something went wrong showing this page. Your work is saved.",
   "canvas.error.reload": "Reload Page",
@@ -12,6 +10,12 @@ export const canvas = {
   "canvas.addFirstSection": "Add Your First Section…",
   // Over the canvas until the site's styles and fonts arrive (#1013), so it never shows unstyled.
   "canvas.opening": "Opening your site…",
+  // Over the canvas instead once its styles are late or have failed after every try (#2595), so it
+  // never shows unstyled: "yet" is true either way, as a try may still be running. Try again asks
+  // for them once more.
+  "canvas.stylesFailed.message":
+    "This page can't be shown with its theme yet, but your work is saved. Try again, or close the site and open it again.",
+  "canvas.stylesFailed.retry": "Try Again",
   // Quick actions on the selected element (1.12).
   "canvas.moveUp": "Move up",
   "canvas.moveDown": "Move down",
@@ -99,7 +103,7 @@ export const canvas = {
   "canvas.rename": "Rename…",
   // Why Rename… is off (#1677): more than one element selected; one Layers renames; one inside a
   // linked copy of a shared section.
-  "canvas.rename.many": "More than one selected: select just one element to rename it.",
+  "canvas.rename.several": "More than one selected: select just one element to rename it.",
   "canvas.rename.inLayers": "Part of the shared {region}: rename it in Layers.",
   "canvas.rename.inDesign": "Part of the blog's design: rename it in Layers.",
   "canvas.rename.inCopy": "Inside a linked copy: detach the copy to rename this element.",
@@ -125,18 +129,21 @@ export const canvas = {
   // Asked before an element of a shared section goes from every copy of it (1.29, D7, F-ED-23).
   "canvas.sharedSectionDelete.title": "Delete {item} from the Shared Section “{name}”?",
   "canvas.sharedSectionCut.title": "Cut {item} from the Shared Section “{name}”?",
-  "canvas.sharedSectionChange.one": "The section's 1 copy shows the change.",
-  "canvas.sharedSectionChange.many": "All {copies} copies of the section show the change.",
-  "canvas.sharedBanner.all": "Editing shared {region}: changes apply to all {count} pages",
-  "canvas.sharedBanner.some": "Editing shared {region}: changes apply to {count} pages",
-  "canvas.sharedBanner.one": "Editing shared {region}: changes apply to 1 page",
+  "canvas.sharedSectionChange.one": "The section's {count} copy shows the change.",
+  "canvas.sharedSectionChange.other": "All {count} copies of the section show the change.",
+  // On every page of the site, or on some of them.
+  "canvas.sharedBanner.all.one": "Editing shared {region}: changes apply to {count} page",
+  "canvas.sharedBanner.all.other": "Editing shared {region}: changes apply to all {count} pages",
+  "canvas.sharedBanner.some.one": "Editing shared {region}: changes apply to {count} page",
+  "canvas.sharedBanner.some.other": "Editing shared {region}: changes apply to {count} pages",
   // An element of a linked copy of a shared section selected (1.29, F-ED-23).
-  "canvas.sharedSectionBanner.one":
-    "Editing shared section “{name}”: changes apply to 1 copy on 1 page",
-  "canvas.sharedSectionBanner.onePage":
-    "Editing shared section “{name}”: changes apply to {copies} copies on 1 page",
-  "canvas.sharedSectionBanner.pages":
-    "Editing shared section “{name}”: changes apply to {copies} copies on {pages} pages",
+  // {copies} and {pages} are each a count of its own: "3 copies", "2 pages".
+  "canvas.sharedSectionBanner":
+    "Editing shared section “{name}”: changes apply to {copies} on {pages}",
+  "canvas.sharedSectionBanner.copies.one": "{count} copy",
+  "canvas.sharedSectionBanner.copies.other": "{count} copies",
+  "canvas.sharedSectionBanner.pages.one": "{count} page",
+  "canvas.sharedSectionBanner.pages.other": "{count} pages",
   "canvas.saveSharedSection": "Save as Shared Section…",
   "canvas.detachSharedSection": "Detach from Shared Section",
   // Why the shared-section commands are disabled (#1010).
@@ -172,7 +179,8 @@ export const canvas = {
   "editPanel.style": "Style",
   "editPanel.empty": "Select an element on the page, or in Layers, to edit it.",
   // While several elements are selected (1.31).
-  "editPanel.several": "{count} elements selected",
+  "editPanel.several.one": "{count} element selected",
+  "editPanel.several.other": "{count} elements selected",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
   "editPanel.headerBackground": "Header",
   "editPanel.headerBackground.own": "The Header has a band of its own above this section.",
@@ -197,6 +205,9 @@ export const canvas = {
   "editPanel.resetField": "Reset to Default",
   "editPanel.resetToLook": "Reset to Theme's Look",
   "editPanel.resetGroup": "Reset Group to Default",
+  // Why Reset is off: there's nothing to put back (#2251).
+  "editPanel.resetField.same": "Already the default.",
+  "editPanel.resetToLook.same": "Already the theme's look.",
   // An option group's header, on hover (SP-7): "Copy Spacing", "Paste Spacing", "Reset Spacing".
   "editPanel.group.copy": "Copy {group}",
   "editPanel.group.paste": "Paste {group}",
@@ -305,6 +316,8 @@ export const canvas = {
   // The CSS classes field's suggestions, browser and warning (#276).
   "editPanel.classes.suggestions": "Suggested classes",
   "editPanel.classes.browse": "Browse Classes…",
+  // Why Browse Classes is off until the stylesheet's classes have been read (#2187).
+  "editPanel.classes.browse.reading": "Reading the stylesheet's classes: wait a moment.",
   "editPanel.classes.browseTitle": "Browse Classes",
   "editPanel.classes.browseDescription":
     "Double-click a class, or press Enter, to add it to this element.",
@@ -343,6 +356,9 @@ export const canvas = {
   // one row's name, as its row shows it, so each row's buttons are told apart (#1934).
   "editPanel.list.add": "Add {item}",
   "editPanel.list.moveUp": "Move “{name}” up",
+  // A list item's Move Up at the top, and Move Down at the foot (#2187).
+  "editPanel.list.first": "Already first.",
+  "editPanel.list.last": "Already last.",
   "editPanel.list.moveDown": "Move “{name}” down",
   "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",

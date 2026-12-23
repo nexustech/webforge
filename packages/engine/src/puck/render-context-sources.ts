@@ -101,3 +101,23 @@ export function splitRenderContext(context: RenderContext): {
   // Each key went where its type says: the map is checked against both types above.
   return { parts: parts as CanvasParts, bindings: bindings as SiteBindings };
 }
+
+/**
+ * A change to the canvas's parts: a part given a value takes it, and an optional one given
+ * `undefined` goes. A part the context always has (its image lookup, its navigation) can't be
+ * given `undefined`.
+ */
+export type PartsChange = {
+  readonly [Key in keyof CanvasParts]?: undefined extends CanvasParts[Key]
+    ? CanvasParts[Key] | undefined
+    : CanvasParts[Key];
+};
+
+/** `parts` with `change` made (#1975): what each setter of the engine does to its own parts. */
+export function withParts(parts: CanvasParts, change: PartsChange): CanvasParts {
+  const next: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(parts)) if (!(key in change)) next[key] = value;
+  for (const [key, value] of Object.entries(change)) if (value !== undefined) next[key] = value;
+  // The parts kept, and the changed ones given values: each a part of `CanvasParts` already.
+  return next as CanvasParts;
+}

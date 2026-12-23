@@ -1,5 +1,6 @@
+import { altTextFor, type ImageValue, imageValueSchema } from "@webforge/model";
 import type { CSSProperties } from "react";
-import type { ResolvedImage } from "./schema.js";
+import type { FieldDef, RenderContext, ResolvedImage } from "./schema.js";
 
 /**
  * The inline style that keeps the focal point in view and, on the canvas, shows the crop. Cut to a
@@ -18,6 +19,23 @@ function pictureStyle(image: ResolvedImage, shaped: boolean): CSSProperties | un
     ...crop,
   };
   return Object.keys(style).length === 0 ? undefined : style;
+}
+
+/** An image field's value, checked as every image field's is; `undefined` for none. */
+export function placedImage(value: unknown): ImageValue | undefined {
+  const parsed = imageValueSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * The picture a field's placed image shows, from the site's Media (#1975): none while nothing is
+ * placed, or once its picture has gone from Media. Each component then says what to draw instead.
+ */
+export function placedPicture(
+  placed: { readonly mediaId: string } | undefined,
+  context: Pick<RenderContext, "image">,
+): ResolvedImage | null {
+  return placed === undefined ? null : context.image(placed.mediaId);
 }
 
 /**
@@ -95,3 +113,46 @@ export function Picture({
     </picture>
   );
 }
+
+/** Props of {@link PlacedPicture}: {@link Picture}'s, with the field's placed image for its picture. */
+export type PlacedPictureProps = Omit<PictureProps, "image" | "alt"> & {
+  /** The media field's value: the picture placed, and the alt text set for it here, if any. */
+  readonly placed: ImageValue | undefined;
+  readonly context: Pick<RenderContext, "image">;
+};
+
+/**
+ * What a media field's picture is drawn with (#1642): Media's picture and its alt text, the one set
+ * here else Media's own (G15, an empty one kept, as a decorative picture's is). None while no
+ * picture is placed, or once it has gone from Media.
+ *
+ * It asks Media once: in the export, asking for a picture that has gone adds a warning to the
+ * report each time. A component that lays out the rest by whether there is one takes this, then
+ * draws `<Picture {...picture} />`.
+ */
+export function pictureToDraw(
+  placed: ImageValue | undefined,
+  context: Pick<RenderContext, "image">,
+): { readonly image: ResolvedImage; readonly alt: string } | null {
+  const image = placedPicture(placed, context);
+  return placed === undefined || image === null ? null : { image, alt: altTextFor(placed, image) };
+}
+
+/**
+ * A media field's picture drawn as it is (#1642), at the `sizes` and classes its layout gives it,
+ * with {@link pictureToDraw}'s alt text; nothing without one, on the canvas as in the export. A
+ * component that shows something else then, or names the picture from more than its alt text,
+ * draws it with {@link placedPicture} and {@link Picture} itself.
+ */
+export function PlacedPicture({ placed, context, ...props }: PlacedPictureProps) {
+  const picture = pictureToDraw(placed, context);
+  return picture === null ? null : <Picture {...props} {...picture} />;
+}
+
+/**
+ * A media field for a picture, under the component's own `label` (#1642): one definition, drawn
+ * with {@link PlacedPicture}, or with {@link placedPicture} and {@link Picture} where a component
+ * draws more round it.
+ */
+export const pictureField = (label: string) =>
+  ({ kind: "media", label }) as const satisfies FieldDef;

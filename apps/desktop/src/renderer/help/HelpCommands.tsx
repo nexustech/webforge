@@ -1,12 +1,10 @@
-import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { graphemes } from "@webforge/model";
-import { useEffect } from "react";
 import { HELP_SEARCH_MOST, type HelpApi, type HelpTarget } from "../../shared/ipc/help.js";
+import { openThroughMain } from "../call-main.js";
 import { disposers } from "../editor/disposers.js";
-import { reportFailure } from "../log.js";
-import { useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
+import type { CommandRegistry } from "../shell/commands.js";
 import { bundledHelpLibrary, type HelpLibrary } from "./help-library.js";
 
 /**
@@ -28,54 +26,43 @@ function searchCut(search: string): string {
  * a Help target holds is cut to fit (#1938).
  */
 export function openHelpWith(help: Pick<HelpApi, "open">, target: HelpTarget): void {
-  help
-    .open(target.search === undefined ? target : { ...target, search: searchCut(target.search) })
-    .then((opened) => {
-      if (!opened) toast.error(t("help.openFailed"));
-    })
-    .catch((error: unknown) => {
-      reportFailure("help.open", error);
-      toast.error(t("help.openFailed"));
-    });
+  void openThroughMain(
+    () =>
+      help.open(
+        target.search === undefined ? target : { ...target, search: searchCut(target.search) },
+      ),
+    { context: "help.open", failed: t("help.openFailed") },
+  );
 }
-
-export type HelpCommandsProps = {
-  /** `window.webforge.help`. */
-  readonly help: Pick<HelpApi, "open">;
-  /** The help pages; the bundled ones by default. */
-  readonly library?: HelpLibrary;
-};
 
 /**
  * Help's commands (5.4b, HP-6): **Help › {appName} Help** (F1), which opens the Help window at its
  * contents, and each help page as a topic in Search Commands' *Help* group, found by its title and
- * summary. Drawn before the shell's own Help items, so it heads the Help menu.
+ * summary. Registered before the shell's own Help items, so it heads the Help menu. Returns what
+ * removes them.
  */
-export function HelpCommands({ help, library }: HelpCommandsProps) {
-  const registry = useCommandRegistry();
-  useEffect(() => {
-    const open = (target: HelpTarget) => openHelpWith(help, target);
-    const removers = disposers(
-      registry.register({
-        id: COMMAND_IDS.help,
-        label: t("command.help"),
-        menu: "help",
-        run: () => open({}),
+export function registerHelpCommands(
+  commands: Pick<CommandRegistry, "register">,
+  help: Pick<HelpApi, "open">,
+  library: HelpLibrary = bundledHelpLibrary(),
+): () => void {
+  const open = (target: HelpTarget) => openHelpWith(help, target);
+  return disposers(
+    commands.register({
+      id: COMMAND_IDS.help,
+      label: t("command.help"),
+      menu: "help",
+      run: () => open({}),
+    }),
+    ...library.ordered.map((page) =>
+      commands.register({
+        id: `help.page.${page.id}`,
+        label: page.title,
+        palette: "help",
+        paletteLabel: t("help.topic", { title: page.title }),
+        keywords: [page.summary],
+        run: () => open({ page: page.id }),
       }),
-      ...(library ?? bundledHelpLibrary()).ordered.map((page) =>
-        registry.register({
-          id: `help.page.${page.id}`,
-          label: page.title,
-          palette: "help",
-          paletteLabel: t("help.topic", { title: page.title }),
-          keywords: [page.summary],
-          run: () => open({ page: page.id }),
-        }),
-      ),
-    );
-    return () => {
-      removers.dispose();
-    };
-  }, [registry, help, library]);
-  return null;
+    ),
+  ).dispose;
 }

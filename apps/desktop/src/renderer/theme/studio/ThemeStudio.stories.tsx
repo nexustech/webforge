@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { themePreset } from "@webforge/themes";
+import { userEvent, within } from "storybook/test";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
-import type { ItemPreviews } from "../../editor/areas.js";
-import { createOwnThemes } from "../../editor/own-themes.js";
-import { dialogStory } from "../../testing/stories.js";
+import { siteWideForTest } from "../../testing/fixtures.js";
+import { itemPreviewsForTest } from "../../testing/item-previews.js";
+import { dialogStory, scrollToTop } from "../../testing/stories.js";
+import { ownThemesForTest } from "../../testing/theme-fixtures.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
 import { ThemeStudio } from "./ThemeStudio.js";
 
@@ -15,25 +18,20 @@ const meta = { title: "Dialogs/Theme Studio", tags: ["full-window"] } satisfies 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * Stand-ins for the preview strip's drawings, which use the canvas's CSS compiler that Storybook
- * doesn't have: a box as wide as its place, saying what it would draw and the look it would draw.
- */
-const itemPreviews: ItemPreviews = (node, device, theme) => (
-  <div
-    className="flex w-full items-center justify-center rounded-sm border border-dashed border-border p-2 text-center text-xs [overflow-wrap:anywhere] text-muted-foreground"
-    style={{ height: device === "desktop" ? 120 : 200 }}
-  >
-    {`${node.type}: ${JSON.stringify(theme?.looks?.[node.type] ?? {})}`}
-  </div>
-);
-
 /** Theme Studio open on `section`, with a preview strip but on Themes. */
 const openOn = (section: StudioSection): Story =>
   dialogStory((session) => {
     const studio = createStudio();
     studio.setState({ open: true, section });
-    return <ThemeStudio session={session} studio={studio} itemPreviews={itemPreviews} />;
+    return (
+      <ThemeStudio
+        session={session}
+        studio={studio}
+        siteWide={siteWideForTest()}
+        ownThemes={ownThemesForTest()}
+        itemPreviews={itemPreviewsForTest}
+      />
+    );
   });
 
 /** The themes as cards, live in their own colours, fonts and corners; the site's marked. */
@@ -47,6 +45,53 @@ export const Colours: Story = openOn("colors");
 
 /** Colours at 1920 × 1080 px: the dialog fills the window (CT-11). */
 export const ColoursWide: Story = { ...openOn("colors"), tags: ["wide-window"] };
+
+/** A new site with a Heading on its home page in a colour outside its theme. */
+function withOneOff() {
+  const site = starterSite();
+  site.pages[site.homePageId]?.doc.content.push({
+    type: "Heading",
+    props: { id: "blue-heading", text: "Blue", color: "[#1f6feb]" },
+  });
+  return site;
+}
+
+/**
+ * Colours outside your theme, Add to Your Colours pressed while a version of the site is saved
+ * first (#1949, #2011): Add and Not Now off, saying why, and Studio's bar saying *Saving a version
+ * first…* once a second has passed. The form doesn't say it again.
+ */
+export const ColoursAddingWhileSavingFirst: Story = {
+  ...dialogStory(
+    (session) => {
+      const studio = createStudio();
+      studio.setState({ open: true, section: "colors" });
+      return (
+        <ThemeStudio
+          session={session}
+          studio={studio}
+          // A version being saved first, which never finishes: the add waits.
+          siteWide={{
+            ...siteWideForTest(),
+            savingFirst: () => true,
+            beforeUnaskedChange: () => new Promise<void>(() => undefined),
+          }}
+          ownThemes={ownThemesForTest()}
+          itemPreviews={itemPreviewsForTest}
+        />
+      );
+    },
+    { site: withOneOff() },
+  ),
+  play: async () => {
+    const page = within(document.body);
+    const offer = await page.findByRole("button", { name: "Add to Your Colours…" });
+    await scrollToTop(offer.closest("li") ?? offer);
+    await userEvent.click(offer);
+    await userEvent.click(await page.findByRole("button", { name: "Add to Your Colours" }));
+    await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
+  },
+};
 
 /** The text styles, each shown in itself, and the links' underline. */
 export const Text: Story = openOn("text");
@@ -66,16 +111,19 @@ function mine(preset: string, id: string, name: string): OwnTheme {
 export const MyThemes: Story = dialogStory((session) => {
   const studio = createStudio();
   studio.setState({ open: true, section: "themes" });
-  const ownThemes = createOwnThemes(() => ({
-    list: () =>
-      Promise.resolve([
-        mine("bistro", "theme0000000000a", "Bakery"),
-        mine("clarity", "theme0000000000b", "Corner shop"),
-      ]),
-    keep: () => Promise.resolve("kept" as const),
-    remove: () => Promise.resolve(null),
-  }));
-  return <ThemeStudio session={session} studio={studio} ownThemes={ownThemes} />;
+  const ownThemes = ownThemesForTest([
+    mine("bistro", "theme0000000000a", "Bakery"),
+    mine("clarity", "theme0000000000b", "Corner shop"),
+  ]);
+  return (
+    <ThemeStudio
+      itemPreviews={itemPreviewsForTest}
+      session={session}
+      studio={studio}
+      siteWide={siteWideForTest()}
+      ownThemes={ownThemes}
+    />
+  );
 });
 
 /** Sections and elements on `kind`, for a site whose theme has a look for Buttons. */
@@ -84,7 +132,15 @@ const componentsOn = (kind: string): Story =>
     (session) => {
       const studio = createStudio();
       studio.setState({ open: true, section: "components", kind });
-      return <ThemeStudio session={session} studio={studio} itemPreviews={itemPreviews} />;
+      return (
+        <ThemeStudio
+          session={session}
+          studio={studio}
+          siteWide={siteWideForTest()}
+          ownThemes={ownThemesForTest()}
+          itemPreviews={itemPreviewsForTest}
+        />
+      );
     },
     {
       site: {

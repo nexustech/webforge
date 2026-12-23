@@ -6,7 +6,9 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import type { ComponentType } from "react";
 import { disposers } from "../editor/disposers.js";
+import type { EditorOverlayProps } from "../editor/editor-overlays.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { elementName } from "../editor/labels.js";
 import { SHARED_REGIONS } from "../editor/shared-layout.js";
@@ -21,17 +23,11 @@ import {
   savableSection,
   saveAsSharedSection,
 } from "../editor/shared-sections.js";
-import { availability, type CommandRegistry } from "../shell/commands.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
+import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
+import type { DialogRequest } from "../shell/dialog-request.js";
 import { NameDialog } from "../shell/NameDialog.js";
-
-/** The commands' ids, for the Edit menu and the command box. */
-const SHARED_SECTION_COMMANDS = {
-  save: "edit.saveSharedSection",
-  rename: "edit.renameSharedSection",
-  detach: "edit.detachSharedSection",
-  delete: "edit.deleteSharedSection",
-} as const;
 
 /**
  * Why Save as Shared Section is off for the selection, while it is (UR-11, #1773): nothing
@@ -62,13 +58,13 @@ function saveRefusal(
 export function removeSharedSection(
   session: EditorSession,
   id: SharedSectionId,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
+  siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
 ): void {
   const site = session.history.document.getState();
   const shared = Object.hasOwn(site.sharedSections, id) ? site.sharedSections[id] : undefined;
   if (shared === undefined) return;
   const { pages } = reachOf(site, id);
-  if (pages === 0 || siteWide === undefined) {
+  if (pages === 0) {
     deleteSharedSection(session, id);
     return;
   }
@@ -80,12 +76,23 @@ export function removeSharedSection(
       description: t("canvas.deleteSharedSection.description"),
       confirm: t("canvas.deleteSharedSection.confirm"),
       destructive: false,
+      skippable: true,
       affectedPages: pages,
     })
     .then((confirmed) => {
       if (confirmed) deleteSharedSection(session, id);
     });
 }
+
+/** What the shared-section commands take besides the registry and the session. */
+type SharedSectionCommandsDeps = {
+  /** Records the canvas's pending edits first. */
+  readonly beforeAction: () => void;
+  /** Asks for a shared section's name, to save or rename it. */
+  readonly askName: (naming: SharedSectionNaming) => void;
+  /** Asks before Delete removes copies from pages (D7). */
+  readonly siteWide: Pick<SiteWideConfirm, "confirmSiteWide">;
+};
 
 /**
  * Registers the shared-section commands (1.29, F-ED-23) in the Edit menu and the command box:
@@ -98,9 +105,7 @@ export function removeSharedSection(
 export function registerSharedSectionCommands(
   registry: CommandRegistry,
   session: EditorSession,
-  beforeAction: () => void,
-  askName: (naming: SharedSectionNaming) => void,
-  siteWide?: Pick<SiteWideConfirm, "confirmSiteWide">,
+  { beforeAction, askName, siteWide }: SharedSectionCommandsDeps,
 ): { readonly remove: () => void; readonly setLayoutLocked: (locked: boolean) => void } {
   let locked = false;
   /** The element of a copy selected on the page shown, if one is. */
@@ -110,10 +115,10 @@ export function registerSharedSectionCommands(
   };
   const removers = disposers(
     registry.register({
-      id: SHARED_SECTION_COMMANDS.save,
+      id: COMMAND_IDS.saveSharedSection,
       label: t("canvas.saveSharedSection"),
       menu: "edit",
-      enabled: false,
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         const { pageId, nodeId } = session.ui.getState();
@@ -124,10 +129,10 @@ export function registerSharedSectionCommands(
       },
     }),
     registry.register({
-      id: SHARED_SECTION_COMMANDS.rename,
+      id: COMMAND_IDS.renameSharedSection,
       label: t("canvas.renameSharedSection"),
       menu: "edit",
-      enabled: false,
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         const selected = selectedCopy();
@@ -136,20 +141,20 @@ export function registerSharedSectionCommands(
       },
     }),
     registry.register({
-      id: SHARED_SECTION_COMMANDS.detach,
+      id: COMMAND_IDS.detachSharedSection,
       label: t("canvas.detachSharedSection"),
       menu: "edit",
-      enabled: false,
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         detachCopy(session);
       },
     }),
     registry.register({
-      id: SHARED_SECTION_COMMANDS.delete,
+      id: COMMAND_IDS.deleteSharedSection,
       label: t("canvas.deleteSharedSection"),
       menu: "edit",
-      enabled: false,
+      ...untilFirstUpdate(),
       run: () => {
         beforeAction();
         const selected = selectedCopy();
@@ -167,7 +172,7 @@ export function registerSharedSectionCommands(
         ? reason("canvas.sharedSection.selectOne")
         : undefined;
     registry.update(
-      SHARED_SECTION_COMMANDS.save,
+      COMMAND_IDS.saveSharedSection,
       availability(notOne ?? saveRefusal(site, pageId, nodeId, selectedCopy() !== undefined)),
     );
     const inCopy = availability(
@@ -175,9 +180,9 @@ export function registerSharedSectionCommands(
         (selectedCopy() === undefined ? reason("canvas.sharedSection.selectCopy") : undefined),
     );
     for (const id of [
-      SHARED_SECTION_COMMANDS.rename,
-      SHARED_SECTION_COMMANDS.detach,
-      SHARED_SECTION_COMMANDS.delete,
+      COMMAND_IDS.renameSharedSection,
+      COMMAND_IDS.detachSharedSection,
+      COMMAND_IDS.deleteSharedSection,
     ]) {
       registry.update(id, inCopy);
     }
@@ -240,4 +245,24 @@ export function SharedSectionNameDialog({
       onCancel={onClose}
     />
   );
+}
+
+/**
+ * The shared section's name dialog as the editor draws it (#2006), open while `naming` (the
+ * `SharedSectionNamingRequest` service) holds what the name is for: saving a section as one, or
+ * renaming one.
+ */
+export function sharedSectionNameOverlay(
+  naming: DialogRequest<SharedSectionNaming>,
+): ComponentType<EditorOverlayProps> {
+  return function SharedSectionNameOverlay({ session }: EditorOverlayProps) {
+    const asked = naming.useOpen();
+    return (
+      <SharedSectionNameDialog
+        session={session}
+        naming={asked?.value ?? null}
+        onClose={naming.close}
+      />
+    );
+  };
 }

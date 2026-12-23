@@ -1,5 +1,6 @@
-import { cn, Select } from "@webforge/editor-ui";
+import { cn, Message, Select } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import {
   LINK_UNDERLINES,
   TEXT_SIZES,
@@ -76,14 +77,8 @@ export function StudioText({
     value: size,
     label: t("theme.textSize.option", { px: TEXT_PX[size] }),
   }));
-  const weights = WEIGHTS.map((weight) => ({
-    value: weight,
-    label: t(`theme.studio.weight.${weight}`),
-  }));
-  const leadings = LEADINGS.map((leading) => ({
-    value: leading,
-    label: t(`theme.studio.leading.${leading}`),
-  }));
+  const weights = optionsOf("theme.studio.weight.", WEIGHTS);
+  const leadings = optionsOf("theme.studio.leading.", LEADINGS);
   const textColour = oklchCss(theme.colors["base-content"]);
   return (
     <div className="flex flex-col gap-4">
@@ -161,10 +156,7 @@ export function StudioText({
           <StepSelect
             labelledBy={linksId}
             value={theme.links.underline}
-            options={LINK_UNDERLINES.map((underline) => ({
-              value: underline,
-              label: t(`theme.token.links.underline.${underline}`),
-            }))}
+            options={optionsOf("theme.token.links.underline.", LINK_UNDERLINES)}
             onChange={onLinks}
           />
         </div>
@@ -179,16 +171,21 @@ export function StudioText({
             } as CSSProperties
           }
         >
-          {t("theme.studio.linkBefore")}{" "}
-          <span
-            className={cn(
-              "text-(--link) hover:underline",
-              theme.links.underline === "always" && "underline",
-            )}
-          >
-            {t("theme.studio.linkText")}
-          </span>{" "}
-          {t("theme.studio.linkAfter")}
+          <Message
+            k="theme.studio.sample"
+            parts={{
+              link: (
+                <span
+                  className={cn(
+                    "text-(--link) hover:underline",
+                    theme.links.underline === "always" && "underline",
+                  )}
+                >
+                  {t("theme.studio.linkText")}
+                </span>
+              ),
+            }}
+          />
         </p>
       </div>
     </div>

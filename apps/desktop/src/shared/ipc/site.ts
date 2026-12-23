@@ -10,7 +10,7 @@ import {
   siteSnapshotSchema,
 } from "@webforge/model";
 import { z } from "zod";
-import { sessionIdSchema } from "./project.js";
+import { STALE_REASONS, sessionIdSchema } from "./project.js";
 
 /**
  * An image the export needs, named by its hash: the main process reads its bytes from the open
@@ -35,6 +35,9 @@ const exportDocumentSchema = z.strictObject({
 });
 
 import type { ExportChoices } from "@webforge/model";
+import type { DomainApi } from "../ipc-api.js";
+import type { IpcEvent } from "../ipc-event.js";
+import { whatToFixSchema } from "../what-to-fix.js";
 
 export type { ExportChoices };
 
@@ -115,11 +118,11 @@ export const exportWarningSchema = z.strictObject({
 });
 
 /**
- * One long-running operation the renderer starts (A14): an export now, a publish in 4.5. The
- * renderer names it as it starts it, its progress comes back under that name, and a cancel names
- * it, so cancelling one operation stops no other.
+ * One long-running operation the renderer starts (A14): an export, or adding files chosen in
+ * Media's dialog (#2748). The renderer names it as it starts it, its progress comes back under that
+ * name, and a cancel names it, so cancelling one operation stops no other.
  */
-const operationIdSchema = z.uuid();
+export const operationIdSchema = z.uuid();
 
 /** At most this many warnings reach the report; it says how many more there were. */
 export const MAX_REPORTED_WARNINGS = 500;
@@ -148,10 +151,7 @@ const exportResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     reason: exportFailureReasonSchema,
-    /** The page to fix, by its title, for `reserved-name`. */
-    page: z.string().max(500).optional(),
-    /** The Media image to replace, by its id, for `unreadable-image`. */
-    image: z.string().max(500).optional(),
+    ...whatToFixSchema.shape,
   }),
 ]);
 
@@ -199,8 +199,7 @@ const bundleResultSchema = z.discriminatedUnion("status", [
       "not-found",
       "too-large",
       "not-a-file",
-      "no-site",
-      "stale-session",
+      ...STALE_REASONS,
       "read-only",
       "unknown",
     ]),
@@ -220,7 +219,7 @@ export const siteChannels = {
    * there (export pipeline, 07), as operation `operationId`, which its progress and its cancel
    * name. An id already under way is refused (`canceled`).
    */
-  exportSite: {
+  export: {
     channel: "site:export",
     request: z.tuple([sessionIdSchema, exportRequestSchema, operationIdSchema]),
     response: exportResultSchema,
@@ -287,27 +286,15 @@ export const siteEvents = {
     channel: "site:export-progress",
     args: z.tuple([operationIdSchema, exportProgressSchema]),
   },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.site`. */
-export interface SiteApi {
-  /**
-   * Shows a folder or save dialog, then builds the site opened as `sessionId` and writes it there,
-   * as operation `operationId` (a new UUID for each export).
-   */
-  export(sessionId: string, request: ExportRequest, operationId: string): Promise<ExportResult>;
-  /** What the person chose for the last export of the site opened as `sessionId`. */
-  exportChoices(sessionId: string): Promise<ExportChoices>;
-  /** Remembers the person's export choices with the site opened as `sessionId`. */
-  setExportChoices(sessionId: string, choices: ExportChoices): Promise<null>;
-  /** Opens the last export of the site opened as `sessionId` from disk. */
-  openExport(sessionId: string): Promise<"opened" | "none" | "missing">;
-  /** Shows the last export of the site opened as `sessionId` in the file manager. */
-  showExport(sessionId: string): Promise<"opened" | "none" | "missing">;
-  /** Cancels export `operationId`, if it is under way. */
-  cancelExport(operationId: string): Promise<null>;
-  /** Downloads the file at `url` to keep with the site opened as `sessionId`. */
-  bundleFile(sessionId: string, url: string): Promise<BundleResult>;
-  /** Tells `listener` how far each export comes, by its operation, until the returned function is called. */
-  onExportProgress(listener: (operationId: string, progress: ExportProgress) => void): () => void;
-}
+/** `window.webforge.site`. One method for each of its calls (#1987). */
+export type SiteApi = DomainApi<
+  typeof siteChannels,
+  {
+    /** Calls `listener` with each export's progress, by its operation. Returns a stop function. */
+    readonly onExportProgress: (
+      listener: (operationId: string, progress: ExportProgress) => void,
+    ) => () => void;
+  }
+>;

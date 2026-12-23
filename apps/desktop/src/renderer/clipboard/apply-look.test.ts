@@ -1,3 +1,4 @@
+import { reason } from "@webforge/i18n";
 import {
   type CollectionId,
   copiedNodeId,
@@ -14,9 +15,8 @@ import { starterSite } from "../../shared/starter-site.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { saveAsSharedSection } from "../editor/shared-sections.js";
 import { createCommandRegistry } from "../shell/commands.js";
-import type { SiteWideAction } from "../shell/confirm-site-wide.js";
 import { insertBlog, insertPost } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { sessionWith, siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import {
   APPEARANCE_GROUP_ID,
   applyLook,
@@ -93,18 +93,6 @@ function setUp(edit?: (site: SiteDoc, about: PageId) => void) {
   return { session, home: site.homePageId, about, props, labels };
 }
 
-/** Site-wide confirmations that answer `answer`, keeping what they were asked. */
-function confirmer(answer: boolean) {
-  const asked: SiteWideAction[] = [];
-  return {
-    asked,
-    confirmSiteWide: vi.fn((action: SiteWideAction) => {
-      asked.push(action);
-      return Promise.resolve(answer);
-    }),
-  };
-}
-
 const lookOf = (props: Readonly<Record<string, unknown>> | undefined) =>
   Object.fromEntries(Object.entries(props ?? {}).filter(([name]) => name.startsWith("look")));
 
@@ -148,9 +136,9 @@ describe("lookFieldsOf (2.27)", () => {
 describe("Apply Look to Every… (2.27, ST-4)", () => {
   it("gives every Button on the site the look, after asking, as one labelled undo step", async () => {
     const { session, home, about, props, labels } = setUp();
-    const siteWide = confirmer(true);
+    const siteWide = siteWideForTest();
 
-    expect(await applyLookToAll(session, "site", siteWide)).toBe(true);
+    expect(await applyLookToAll(session, "site", siteWide, () => undefined)).toBe(true);
 
     for (const [page, id] of [
       [home, "plain"],
@@ -171,6 +159,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
           "This gives 3 other Button elements the same look. 1 of them is hidden in Layers.",
         confirm: "Apply Look",
         destructive: false,
+        skippable: true,
         affectedPages: 2,
       },
     ]);
@@ -179,6 +168,20 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(lookOf(props(home, "plain"))).toEqual({});
     expect(lookOf(props(about, "other"))).toEqual({});
     expect(lookOf(props(home, "styled"))).toEqual(LOOK);
+  });
+
+  it("applies at once with Ask before changes… off, saying so, and Undo brings it back (#2543)", async () => {
+    const { session } = setUp();
+    const siteWide = siteWideForTest({ askFirst: false });
+    const notices = skippedNoticesForTest(siteWide, session);
+    const before = session.history.document.getState();
+
+    expect(await applyLookToAll(session, "site", siteWide, () => undefined)).toBe(true);
+
+    expect(siteWide.asked).toEqual([]);
+    expect(notices).toEqual(["Applied the Button look to 3 others · 2 pages of your site changed"]);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
   });
 
   it("copies a gradient and borders on one side, as the dialog sets them (3.13b)", async () => {
@@ -197,7 +200,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
       if (styled !== undefined) Object.assign(styled.props, deeper);
     });
 
-    expect(await applyLookToAll(session, "page", confirmer(true))).toBe(true);
+    expect(await applyLookToAll(session, "page", siteWideForTest(), () => undefined)).toBe(true);
 
     expect(props(home, "plain")).toMatchObject(deeper);
   });
@@ -206,7 +209,9 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     const { session, about, props, labels } = setUp();
     const before = session.history.document.getState();
 
-    expect(await applyLookToAll(session, "site", confirmer(false))).toBe(false);
+    expect(
+      await applyLookToAll(session, "site", siteWideForTest({ agree: false }), () => undefined),
+    ).toBe(false);
 
     expect(session.history.document.getState()).toBe(before);
     expect(lookOf(props(about, "other"))).toEqual({});
@@ -215,11 +220,11 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
 
   it("changes only the page shown for “on this page”, without asking", async () => {
     const { session, home, about, props, labels } = setUp();
-    const siteWide = confirmer(true);
+    const siteWide = siteWideForTest();
 
-    expect(await applyLookToAll(session, "page", siteWide)).toBe(true);
+    expect(await applyLookToAll(session, "page", siteWide, () => undefined)).toBe(true);
 
-    expect(siteWide.confirmSiteWide).not.toHaveBeenCalled();
+    expect(siteWide.asked).toEqual([]);
     expect(lookOf(props(home, "plain"))).toEqual(LOOK);
     expect(lookOf(props(about, "other"))).toEqual({});
     expect(labels()).toEqual(["Applied the Button look to 1 other"]);
@@ -232,7 +237,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     });
     session.select("plain");
 
-    await applyLookToAll(session, "site", confirmer(true));
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
 
     // Taken off, as Reset takes a value off: no key left holding nothing.
     expect(lookOf(props(about, "other"))).toEqual({});
@@ -248,7 +253,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
       Object.assign(other[0]?.props ?? {}, { lookBorder: "none" });
     });
 
-    await applyLookToAll(session, "site", confirmer(true));
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
 
     // Not the component's default written in: each follows the theme's look for Buttons.
     expect(Object.hasOwn(props(home, "plain") ?? {}, "lookBorder")).toBe(false);
@@ -267,7 +272,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(lookChange(session, "site")?.targets.map((target) => target.node.props.id)).toEqual([
       "styled",
     ]);
-    await applyLookToAll(session, "site", confirmer(true));
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
     expect(lookOf(props(home, "styled"))).toEqual({});
   });
 
@@ -307,9 +312,9 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     const { session, labels } = setUp((site) => {
       site.layout.footer = [section("foot", [button("footer-button")])];
     });
-    const siteWide = confirmer(true);
+    const siteWide = siteWideForTest();
 
-    await applyLookToAll(session, "page", siteWide);
+    await applyLookToAll(session, "page", siteWide, () => undefined);
 
     const footer = session.history.document.getState().layout.footer;
     const inside = (footer[0]?.props.content as NodeDoc[] | undefined) ?? [];
@@ -320,18 +325,10 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
       description:
         "This gives 2 other Button elements the same look. The Footer is on other pages too.",
       destructive: false,
+      skippable: true,
       affectedPages: Object.keys(session.history.document.getState().pages).length,
     });
     expect(labels()).toEqual(["Applied the Button look to 2 others"]);
-  });
-
-  it("changes nothing on other pages when it has no way to ask", async () => {
-    const { session, about, props, labels } = setUp();
-
-    expect(await applyLookToAll(session, "site", undefined)).toBe(false);
-
-    expect(lookOf(props(about, "other"))).toEqual({});
-    expect(labels()).toEqual([]);
   });
 
   it("counts a shared section's elements as hidden when every copy of it is hidden", () => {
@@ -373,7 +370,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     });
     const notify = vi.fn();
 
-    expect(await applyLookToAll(session, "page", confirmer(true), notify)).toBe(false);
+    expect(await applyLookToAll(session, "page", siteWideForTest(), notify)).toBe(false);
 
     expect(notify).toHaveBeenCalledWith("Every Button on this page has this look already.");
     expect(labels()).toEqual([]);
@@ -393,6 +390,7 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
         "This gives 3 other Section sections the same look. 1 of them is hidden in Layers.",
       confirm: "Apply Look",
       destructive: false,
+      skippable: true,
       affectedPages: 2,
     });
   });
@@ -402,8 +400,12 @@ describe("registerLookCommands (2.27)", () => {
   function registered(session: EditorSession) {
     const registry = createCommandRegistry();
     const notify = vi.fn();
-    const siteWide = confirmer(true);
-    const commands = registerLookCommands(registry, session, () => undefined, siteWide, notify);
+    const siteWide = siteWideForTest();
+    const commands = registerLookCommands(registry, session, {
+      beforeAction: () => undefined,
+      siteWide,
+      notify,
+    });
     return { registry, commands, siteWide, notify };
   }
 
@@ -452,10 +454,13 @@ describe("registerLookCommands (2.27)", () => {
     const reasons = () =>
       [LOOK_COMMANDS.page, LOOK_COMMANDS.site].map((id) => registry.get(id)?.disabledReason);
 
-    // An element of the page, with a look: on, so no reason; with nothing selected, none either.
+    // An element of the page, with a look: on, so no reason. With nothing selected, off, saying so.
     expect(reasons()).toEqual([undefined, undefined]);
     session.select(null);
-    expect(reasons()).toEqual([undefined, undefined]);
+    expect(reasons()).toEqual([
+      "Nothing selected: select an element first.",
+      "Nothing selected: select an element first.",
+    ]);
     for (const [id, why] of [
       ["header", "Part of the shared Header: style it in the Edit panel's Style tab."],
       ["footer", "Part of the shared Footer: style it in the Edit panel's Style tab."],
@@ -479,6 +484,25 @@ describe("registerLookCommands (2.27)", () => {
       "The layout is locked in Content mode: switch to Design mode to change it.",
       "The layout is locked in Content mode: switch to Design mode to change it.",
     ]);
+    // Style This… styles one: with several selected it's off, saying so, though the first has a
+    // look of its own (#2187).
+    expect(
+      ownLookRefusal(
+        session.history.document.getState(),
+        session.library,
+        { ...session.ui.getState(), nodeId: "note", others: ["column"] },
+        false,
+      ),
+    ).toBe("More than one selected: select just one first.");
+    // One selected but found nowhere isn't on the page, not "nothing selected" (#2251).
+    expect(
+      ownLookRefusal(
+        session.history.document.getState(),
+        session.library,
+        { ...session.ui.getState(), nodeId: "nowhere", others: [] },
+        false,
+      ),
+    ).toBe(reason("shell.disabled.notOnPage"));
   });
 
   it("says a child item is styled through what holds it, on a page and in a linked copy (#1815)", () => {
@@ -581,7 +605,7 @@ describe("registerLookCommands (2.27)", () => {
 
     registry.run(LOOK_COMMANDS.site);
     await vi.waitFor(() => expect(lookOf(props(home, "plain"))).toEqual(LOOK));
-    expect(siteWide.confirmSiteWide).toHaveBeenCalledOnce();
+    expect(siteWide.asked).toHaveLength(1);
   });
 });
 
@@ -617,7 +641,7 @@ describe("Apply Look to Every… in a Blog's design (#936)", () => {
       1,
     );
 
-    await applyLookToAll(session, "site", confirmer(true));
+    await applyLookToAll(session, "site", siteWideForTest(), () => undefined);
     expect(lookOf(designButton(session)?.props)).toEqual(LOOK);
   });
 
@@ -628,9 +652,9 @@ describe("Apply Look to Every… in a Blog's design (#936)", () => {
       draft.pages["newer" as PageId]?.doc.content.push(section("own", [button("mine", LOOK)]));
     });
     session.select("mine");
-    const siteWide = confirmer(true);
+    const siteWide = siteWideForTest();
 
-    await applyLookToAll(session, "page", siteWide);
+    await applyLookToAll(session, "page", siteWide, () => undefined);
 
     expect(lookOf(designButton(session)?.props)).toEqual(LOOK);
     expect(siteWide.asked[0]?.description).toBe(

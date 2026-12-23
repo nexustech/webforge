@@ -1,5 +1,6 @@
 import type { CommandApi, CommandHost, ConfirmPicture } from "@webforge/commands";
 import { mediaItem, type SiteDoc } from "@webforge/model";
+import { catalogueOf } from "@webforge/site-components";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { type EditorSession, textSessionOpen } from "../editor/editor-session.js";
@@ -29,9 +30,10 @@ function shownPictures(
  * the editor shows as its own (a removal offers Undo in a toast, D4); Design or Content mode; the
  * window's site-wide question (D7), which an AI app's change to more than one page asks; and
  * whether the site has been published, so a page an AI app renames keeps its old address (#925).
+ * Its catalogue is the session's list of components as data, asked on each call (#2158).
  */
 export function commandHost(
-  session: Pick<EditorSession, "history" | "edit" | "held" | "ui">,
+  session: Pick<EditorSession, "history" | "edit" | "held" | "ui" | "library">,
   preferences: Pick<PreferencesStore, "getState">,
   siteWide: Pick<
     SiteWideConfirm,
@@ -59,12 +61,15 @@ export function commandHost(
     editing: () => textSessionOpen(session.history) || session.held() || siteWide.busy(),
     mode: () => preferences.getState().mode,
     published,
+    catalogue: () => catalogueOf(session.library),
     confirm(confirmation, signal, options) {
       const { pictures, ...asked } = confirmation;
       const action: SiteWideAction = {
         ...asked,
         // An app's change is one undo step, as any edit: the ordinary button, not red (#1445).
         destructive: false,
+        // An app's question is never skipped: the person's preference is for their own changes (UA-2).
+        skippable: false,
         ...(pictures === undefined
           ? {}
           : { pictures: shownPictures(session.history.document.getState(), pictures) }),
@@ -92,14 +97,14 @@ export function commandHost(
  * asker giving up (`signal`) closes a question the command is waiting on, unanswered; `onAsking`
  * hears it ask one, which waits for its answer however long it takes (5.34). A command main says
  * works without asking is made unasked where it may be, and a paired app's question offers to let
- * it, through `letWorkUnasked` (5.35, UA-2).
+ * it, through `letWorkUnasked`, with the app's id and name (UA-2, UA-9).
  */
 export function answerRequest(
   api: CommandApi,
   request: AiRequest,
   signal?: AbortSignal,
   onAsking?: () => void,
-  letWorkUnasked?: (appId: string) => void,
+  letWorkUnasked?: (appId: string, name: string) => void,
 ): Promise<AiResponse> {
   if (request.kind === "query") return Promise.resolve(api.query(request.name, request.input));
   const { appId } = request;
@@ -109,6 +114,8 @@ export function answerRequest(
     onAsking,
     unasked: request.unasked === true,
     offerUnasked:
-      appId === undefined || letWorkUnasked === undefined ? undefined : () => letWorkUnasked(appId),
+      appId === undefined || letWorkUnasked === undefined
+        ? undefined
+        : () => letWorkUnasked(appId, request.app),
   });
 }

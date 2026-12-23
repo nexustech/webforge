@@ -14,6 +14,7 @@ import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "@webforge/publish/co
 import { catalogueFontSchema, fontFileNameSchema } from "@webforge/themes";
 import { z } from "zod";
 import { exportWarningSchema, MAX_REPORTED_WARNINGS } from "./ipc/site.js";
+import { whatToFixSchema } from "./what-to-fix.js";
 
 /**
  * The downloaded families a site's theme uses (2.2), as the main process keeps them: its heading
@@ -56,7 +57,14 @@ export type ExportJob = z.infer<typeof exportJobSchema>;
  */
 const previewJobSchema = exportJobSchema
   .omit({ type: true, destination: true, format: true, output: true })
-  .extend({ type: z.literal("preview") });
+  .extend({
+    type: z.literal("preview"),
+    /**
+     * A build for a picture of this page only (#2129, the pipeline's `PictureOnly`): a version's or
+     * a site's picture. Only a preview's job has it, so an export or a publish never builds so.
+     */
+    pictureOnly: z.strictObject({ page: z.string().min(1) }).optional(),
+  });
 
 /** Builds the open site for the preview server. */
 export type PreviewJob = z.infer<typeof previewJobSchema>;
@@ -295,10 +303,7 @@ const exportOutcomeSchema = z.discriminatedUnion("type", [
     ]),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string(),
-    /** The title of the page to fix, for `reserved-name`: shown to the person, never logged. */
-    page: z.string().max(500).optional(),
-    /** The id of the Media image to replace, for `unreadable-image` (S12). */
-    image: z.string().max(500).optional(),
+    ...whatToFixSchema.shape,
   }),
 ]);
 
@@ -343,10 +348,7 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     code: z.enum(PUBLISH_FAILURES),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string().max(200),
-    /** The title of the page to fix, for `reserved-name`: shown to the person, never logged. */
-    page: z.string().max(500).optional(),
-    /** The id of the Media image to replace, for `unreadable-image` (S12). */
-    image: z.string().max(500).optional(),
+    ...whatToFixSchema.shape,
   }),
 ]);
 

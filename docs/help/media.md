@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add images and files to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-12-03
+updated: 2026-12-23
 ---
 
 # Media
@@ -13,9 +13,9 @@ updated: 2026-12-03
 
 ## Adding files
 
-- Click **Add Images or Files…**, or drag files from your computer onto the Media panel. If a drop takes more than a second, a notice counts them in, such as _3 of 20 added_. **Cancel** stops it before the next one: those already in stay, and the notice says _Added 3 of 20 to Media_, with **Undo**. If something goes wrong partway, those already in stay too, and {appName} says why the rest didn't come in.
+- Click **Add Images or Files…**, or drag files from your computer onto the Media panel. If adding them takes more than a second, a notice counts them in, such as _3 of 20 added_, and **Add Images or Files…** waits until they're in. **Cancel** stops it before the next one: those already in stay, and the notice says _Added 3 of 20 to Media_, with **Undo**. If something goes wrong partway, those already in stay too, and {appName} says why the rest didn't come in.
 - Paste an image onto the page and it's added to Media.
-- In an image option, **Add a New Image…** adds one and places it straight away.
+- In an image option, **Add a New Image…** adds one and places it straight away. If you close the picker or select another element before it's in, it's added to Media but not placed, and **Cancel** on its notice places nothing either.
 
 {appName} takes:
 
@@ -33,8 +33,8 @@ Select an image in Media to see:
 - **Alt text:** a short description for people who can't see the image, such as "Fresh bread on the counter". It's used everywhere the image is placed, and search engines read it too. [Site Check](site-check.md) lists images without it.
 - **Focal point:** click the part of the image that must stay in view. When a shape or a small screen cuts the image to fit, that part stays.
 - **Crop:** _Original_, _Square_, _4:3_, _3:2_, _16:9_ or _3:4_, centred on the focal point.
-- **Replace…:** swaps in a new file everywhere the image is used. Its name, alt text and focal point stay.
-- **Delete:** says how many pages use it first. You can undo it.
+- **Replace…:** swaps in a new file everywhere the image is used. Its name, alt text and focal point stay. **Cancel** on its notice leaves the image as it was.
+- **Delete:** if a page uses it, or a shared section not yet on a page does, {appName} asks first, saying how many pages use it, or which of those shared sections do; otherwise it goes at once. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it never asks, and a message says where it was used, with **Undo**. Either way, you can undo it.
 
 ## Placing an image
 

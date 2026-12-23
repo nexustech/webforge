@@ -1,7 +1,8 @@
-import { t } from "@webforge/i18n";
+import { refusal, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { OwnTheme, ThemesApi } from "../../shared/ipc/themes.js";
+import { createGenerations } from "./generations.js";
 
 /** What the person asks a name for: what the dialog says, and the name it starts with. */
 type NameQuestion = {
@@ -27,7 +28,7 @@ type OwnThemeQuestion =
 type OwnThemeId = OwnTheme["own"]["id"];
 
 /** My themes as the editor has them: the list on this computer, and the question open, if any. */
-export type OwnThemesState = {
+type OwnThemesState = {
   /** The person's own themes on this computer, most recently kept first. */
   readonly themes: readonly OwnTheme[];
   readonly question: OwnThemeQuestion | null;
@@ -85,16 +86,21 @@ const KEEP_DELAY_MS = 500;
  */
 export function createOwnThemes(
   api: () => ThemesApi,
-  options: { readonly notify?: (message: string) => void; readonly delayMs?: number } = {},
+  {
+    notify,
+    delayMs = KEEP_DELAY_MS,
+  }: {
+    /** Says that a theme couldn't be kept, or My themes is full. */
+    readonly notify: (message: string) => void;
+    readonly delayMs?: number;
+  },
 ): OwnThemes {
-  const delayMs = options.delayMs ?? KEEP_DELAY_MS;
-  const notify = options.notify ?? (() => undefined);
   const store = createStore<OwnThemesState>()(() => ({ themes: [], question: null, deleted: [] }));
   let settle: ((answer: string | boolean | NewTheme | undefined) => void) | null = null;
   /** Themes changed but not kept yet, by id, with their timers. */
   const waiting = new Map<OwnThemeId, { theme: OwnTheme; timer: ReturnType<typeof setTimeout> }>();
-  /** Counts changes to the list, so a list read before one is dropped when it comes. */
-  let generation = 0;
+  /** Ended by each change to the list, so a list read before one is dropped when it comes. */
+  const changes = createGenerations(store);
 
   /** Shows `question`; resolves with what `read` makes of the answer, `undefined` if cancelled. */
   function ask<T>(
@@ -122,10 +128,10 @@ export function createOwnThemes(
   };
 
   async function refresh() {
-    const asked = generation;
+    const set = changes.setter();
     try {
       const listed = await api().list();
-      if (asked === generation) store.setState({ themes: withWaiting(listed) });
+      set({ themes: withWaiting(listed) });
     } catch {
       // My themes can't be read now: the list stays as it was.
     }
@@ -141,7 +147,7 @@ export function createOwnThemes(
   async function send(theme: OwnTheme) {
     waiting.delete(theme.own.id);
     try {
-      if ((await api().keep(theme)) === "full") failed(t("theme.own.full"));
+      if ((await api().keep(theme)) === "full") failed(refusal("theme.own.full"));
     } catch {
       failed(t("theme.own.keepFailed", { name: theme.own.name }));
     }
@@ -152,7 +158,7 @@ export function createOwnThemes(
     refresh,
     keep(theme) {
       if (store.getState().deleted.includes(theme.own.id)) return;
-      generation += 1;
+      changes.end();
       const others = store.getState().themes.filter((each) => each.own.id !== theme.own.id);
       store.setState({ themes: [theme, ...others] });
       const before = waiting.get(theme.own.id);
@@ -165,7 +171,7 @@ export function createOwnThemes(
       await Promise.all(now.map((each) => send(each.theme)));
     },
     remove(id) {
-      generation += 1;
+      changes.end();
       const before = waiting.get(id);
       if (before !== undefined) clearTimeout(before.timer);
       waiting.delete(id);

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { DEFAULT_THEME, type SiteSnapshot, type ThemeTokens } from "@webforge/model";
@@ -6,9 +5,11 @@ import { siteLibrary } from "@webforge/site-components";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { type CatalogueFont, FONT_CATALOGUE, type FontFace, fontFacesFor } from "@webforge/themes";
 import { beforeAll, describe, expect, it } from "vitest";
-import { BuildError, buildSite } from "../src/build.js";
+import { sha256 } from "../src/hash.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
+import { buildSite } from "../src/site-build/run.js";
+import { BuildError } from "../src/site-build/types.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
@@ -132,7 +133,7 @@ describe("exported fonts (2.2)", () => {
           weight: 400,
           unicodeRange: "U+0000-00FF",
           bytes: data.byteLength,
-          sha256: createHash("sha256").update(data).digest("hex"),
+          sha256: sha256(data),
         },
       ],
     };
@@ -189,7 +190,7 @@ describe("the bundled font packages", () => {
         for (const file of font.files) {
           const data = readFileSync(require.resolve(`${font.package}/files/${file.file}`));
           expect(data.byteLength, file.file).toBe(file.bytes);
-          expect(createHash("sha256").update(data).digest("hex"), file.file).toBe(file.sha256);
+          expect(sha256(data), file.file).toBe(file.sha256);
         }
       }
       // Reads and hashes all 206 files.

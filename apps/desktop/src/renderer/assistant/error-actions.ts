@@ -1,7 +1,9 @@
+import { t } from "@webforge/i18n";
 import {
   ASSISTANT_ERRORS,
   type AssistantErrorCode,
   type AssistantStatus,
+  serverHost,
 } from "../../shared/ipc/assistant.js";
 
 /**
@@ -10,8 +12,8 @@ import {
  */
 export type ErrorAction = "retry" | "settings" | "credits";
 
-/** Where the assistant's requests go: OpenRouter, a server on this computer, or another server. */
-type ProviderKind = AssistantStatus["provider"]["kind"];
+/** Where the assistant's requests go: OpenRouter, Ollama, LM Studio or another server, by address. */
+type Provider = AssistantStatus["provider"];
 
 /**
  * Each code's actions. None where the panel already offers the way on: its own consent screen
@@ -44,21 +46,30 @@ const known = (code: string | undefined): AssistantErrorCode =>
  */
 export function errorActions(
   code: string | undefined,
-  provider: ProviderKind | undefined,
+  provider: Provider | undefined,
 ): readonly ErrorAction[] {
   const actions = ACTIONS[known(code)];
-  return provider === "openrouter" ? actions : actions.filter((each) => each !== "credits");
+  return provider?.kind === "openrouter" ? actions : actions.filter((each) => each !== "credits");
 }
 
 /**
- * The message for `code`. The two that name OpenRouter (*didn't accept the sign-in*, *out of
- * credit*) are worded for the server when `provider` is another.
+ * The message for `code`, worded. The two that name OpenRouter (*didn't accept the sign-in*, *out
+ * of credit*) are worded for the server when `provider` is another. `offline` from a server on
+ * this computer or the local network names it by its address, and blames no internet (#2652).
  */
-export function errorKey(code: string | undefined, provider?: ProviderKind) {
+export function errorMessage(code: string | undefined, provider?: Provider): string {
   const each = known(code);
-  if (provider !== undefined && provider !== "openrouter") {
-    if (each === "unauthorized") return "assistant.error.unauthorized-server" as const;
-    if (each === "no-credit") return "assistant.error.no-credit-server" as const;
+  if (provider !== undefined && provider.kind !== "openrouter") {
+    if (each === "unauthorized") return t("assistant.error.unauthorized-server");
+    if (each === "no-credit") return t("assistant.error.no-credit-server");
+    // A server on this computer or the local network: no internet is involved, so it's named, as
+    // the consent names a server. "Didn't answer" holds whether it couldn't be reached or was
+    // reached and then sent nothing (#2650).
+    if (each === "offline" && provider.onLocalNetwork) {
+      return t(`assistant.error.offline-${provider.kind}`, { host: serverHost(provider.baseUrl) });
+    }
   }
-  return `assistant.error.${each}` as const;
+  // Six of these are refusals (`consent-needed`, `not-signed-in`, `no-model`, `limit-reached`,
+  // `busy`, `no-site`), held to UR-11 in `REFUSAL_KEYS`; the rest are errors, so it stays `t` (#2033).
+  return t(`assistant.error.${each}`);
 }

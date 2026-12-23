@@ -8,7 +8,6 @@ import {
   type DroppedFileLike,
   importDrop,
   importDroppedFiles,
-  importItems,
   importOutcome,
   quarterly,
 } from "./import-media.js";
@@ -91,11 +90,11 @@ describe("importDroppedFiles, unreadable entries", () => {
   });
 });
 
-describe("importItems", () => {
+describe("importOutcome", () => {
   it("returns what was imported and says what wasn't", async () => {
     const notify = vi.fn();
 
-    const added = await importItems(
+    const { items: added } = await importOutcome(
       async () => ({
         status: "imported",
         items: [prices],
@@ -126,12 +125,12 @@ describe("importItems", () => {
     const notify = vi.fn();
 
     await expect(
-      importItems(async () => ({ status: "failed", reason: "read-only" }), notify),
-    ).resolves.toEqual([]);
-    await importItems(async () => {
+      importOutcome(async () => ({ status: "failed", reason: "read-only" }), notify),
+    ).resolves.toEqual({ items: [], complete: false });
+    await importOutcome(async () => {
       throw new Error("IPC gone");
     }, notify);
-    await importItems(async () => ({ status: "canceled" }), notify);
+    await importOutcome(async () => ({ status: "canceled" }), notify);
 
     expect(notify.mock.calls).toEqual([
       [
@@ -145,7 +144,7 @@ describe("importItems", () => {
     const failures = vi.fn(async () => null);
     setFailureLog(failures);
 
-    await importItems(async () => {
+    await importOutcome(async () => {
       throw new TypeError("Cannot read '/home/ana/photo.jpg'");
     }, vi.fn());
 

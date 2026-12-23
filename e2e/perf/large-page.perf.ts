@@ -3,13 +3,16 @@ import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Locator, type Page, test } from "@playwright/test";
 import { countNodes, largePage } from "@webforge/test-utils";
+import { holdToBudget, OPEN_WAIT } from "../app/budget.js";
+import { editor } from "../app/editor.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 import { chooseFromMenu } from "../app/menus.js";
 
 // Large-page performance check (spec/04 item 0.4, ADR 0007). Runs against a `--mode perf` build:
 // `pnpm e2e:perf` from the repository root. Budgets: architecture §10 (keystroke and drag to canvas
 // update < 16 ms), U7 ("instant" undo, taken as < 100 ms), and a drag's own, set in 5.1. Misses are recorded, not hidden:
-// expect.soft keeps measuring so the report is complete.
+// each figure goes through `holdToBudget`, which fails softly on Windows and Linux, so measuring
+// goes on and the report is complete, and on macOS reports only (#2386).
 
 const SECTIONS = 25;
 const QUESTIONS = 4;
@@ -35,6 +38,8 @@ const DRAG_LONGEST_TASK_MS = 250;
 /** Typing on the large page: no long task over 120 ms (5.1, from CI's runners; ADR 0007). */
 const TYPING_LONGEST_TASK_MS = 120;
 const DROP_RECORDED_MS = 1_000;
+/** A theme look's redraw: no long task over 200 ms (#727's targets, set in 5.1; ADR 0007). */
+const REDRAW_LONGEST_TASK_MS = 200;
 
 type PerfWindow = Window & {
   __webforgePerf?: {
@@ -133,7 +138,7 @@ async function takeObserved(): Promise<Observed> {
  */
 async function timeClicks(selector: string, runs: number): Promise<number[]> {
   return page.evaluate(
-    async ({ selector: target, runs: count }) => {
+    async ({ selector: target, runs: count, wait }) => {
       const frame = document.querySelector<HTMLIFrameElement>(".editor__canvas iframe");
       const doc = frame?.contentDocument;
       if (!doc) throw new Error("No canvas");
@@ -145,7 +150,7 @@ async function timeClicks(selector: string, runs: number): Promise<number[]> {
           const timer = setTimeout(() => {
             observer.disconnect();
             reject(new Error("Canvas did not change"));
-          }, 5_000);
+          }, wait);
           // Only changes to the page itself count, not Puck's overlays (outlines, drop zones).
           const observer = new MutationObserver((mutations) => {
             const onPage = mutations.some((m) => {
@@ -168,7 +173,8 @@ async function timeClicks(selector: string, runs: number): Promise<number[]> {
       }
       return times;
     },
-    { selector, runs },
+    // Far past any budget, so a slow run fails on its figures, never on this wait (ADR 0014).
+    { selector, runs, wait: OPEN_WAIT },
   );
 }
 
@@ -179,38 +185,41 @@ async function timeClicks(selector: string, runs: number): Promise<number[]> {
  * in the canvas as it is then, since drawing the page again may replace what was there.
  */
 async function timeLookChanges(runs: number): Promise<number[]> {
-  return page.evaluate(async (count) => {
-    const hooks = (window as PerfWindow).__webforgePerf;
-    if (!hooks) throw new Error("No perf hooks");
-    const italic = () =>
-      document
-        .querySelector<HTMLIFrameElement>(".editor__canvas iframe")
-        ?.contentDocument?.querySelector(".site-section :is(h1, h2, h3, h4, h5, h6)")
-        ?.classList.contains("italic!");
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    const times: number[] = [];
-    for (let i = 0; i < count; i++) {
-      const wanted = italic() !== true;
-      const start = performance.now();
-      hooks.toggleHeadingLook();
-      while (italic() !== wanted) {
-        // Over 3 s at worst on a busy machine (ADR 0007).
-        if (performance.now() - start > 15_000) throw new Error("Canvas did not change");
+  return page.evaluate(
+    async ({ count, wait }) => {
+      const hooks = (window as PerfWindow).__webforgePerf;
+      if (!hooks) throw new Error("No perf hooks");
+      const italic = () =>
+        document
+          .querySelector<HTMLIFrameElement>(".editor__canvas iframe")
+          ?.contentDocument?.querySelector(".site-section :is(h1, h2, h3, h4, h5, h6)")
+          ?.classList.contains("italic!");
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const times: number[] = [];
+      for (let i = 0; i < count; i++) {
+        const wanted = italic() !== true;
+        const start = performance.now();
+        hooks.toggleHeadingLook();
+        while (italic() !== wanted) {
+          // Over 3 s at worst on a busy machine (ADR 0007).
+          if (performance.now() - start > wait) throw new Error("Canvas did not change");
+          await frame();
+        }
+        // Shown in the next frame painted.
         await frame();
+        times.push(performance.now() - start);
       }
-      // Shown in the next frame painted.
-      await frame();
-      times.push(performance.now() - start);
-    }
-    return times;
-  }, runs);
+      return times;
+    },
+    { count: runs, wait: OPEN_WAIT },
+  );
 }
 
 test.beforeAll(async () => {
   app = await launchDesktopApp({ motion: true });
   page = await app.firstWindow();
   await page.waitForFunction(() => (window as PerfWindow).__webforgePerf !== undefined, null, {
-    timeout: 10_000,
+    timeout: OPEN_WAIT,
   });
   // The drag and history steps read the Undo History panel (1.25), opened as a person does, from
   // the View menu (#1165): wherever the panels put it, as the left column can be a strip of icons
@@ -256,7 +265,7 @@ async function typeInto(heading: Locator, text: string) {
 }
 
 // One test with steps: every measurement runs and is recorded even when an earlier one misses its
-// budget (expect.soft), which a serial suite would skip.
+// budget (`holdToBudget` fails softly), which a serial suite would skip.
 test("a page with 200+ elements against the editing budgets", async () => {
   const typed = " and some more words typed one by one";
 
@@ -275,7 +284,7 @@ test("a page with 200+ elements against the editing budgets", async () => {
     const start = Date.now();
     await page.evaluate((doc) => (window as PerfWindow).__webforgePerf?.loadPage(doc), big);
     await expect(canvasFrame().locator(".site-section")).toHaveCount(SECTIONS, {
-      timeout: 30_000,
+      timeout: OPEN_WAIT,
     });
     results.load = { nodes: countNodes(big), ms: Date.now() - start };
     // The FAQs bring new classes: wait for the recompiled site CSS (daisyUI's collapse).
@@ -285,7 +294,7 @@ test("a page with 200+ elements against the editing budgets", async () => {
           canvasFrame()
             .locator("style[data-webforge-site-css]")
             .evaluate((style) => style.textContent ?? ""),
-        { timeout: 30_000 },
+        { timeout: OPEN_WAIT },
       )
       .toContain(".collapse");
     await startObservers();
@@ -297,13 +306,15 @@ test("a page with 200+ elements against the editing budgets", async () => {
       typed,
     );
     results.typing = typing;
-    expect.soft(typing.overBudget, "keystrokes whose handlers took over a frame").toBe(0);
+    holdToBudget(typing.overBudget, 1, "keystrokes whose handlers took over a frame");
     // ADR 0007's target after 1.27 was no long task at all. On macOS' runner a run sometimes has
     // one or two of 54–102 ms among 37 keystrokes while the handlers stay within the frame, so the
     // budget set from the runners in 5.1 is none over 120 ms.
-    expect
-      .soft(Math.max(0, ...typing.longTasks), "the longest task while typing (ms)")
-      .toBeLessThan(TYPING_LONGEST_TASK_MS);
+    holdToBudget(
+      Math.max(0, ...typing.longTasks),
+      TYPING_LONGEST_TASK_MS,
+      "the longest task while typing (ms)",
+    );
   });
 
   await test.step("dragging an element: one smooth step (§10)", async () => {
@@ -331,10 +342,8 @@ test("a page with 200+ elements against the editing budgets", async () => {
 
     const longestMs = Math.round(Math.max(0, ...observed.longTasks));
     results.drag = { totalMs: Date.now() - start, recordedMs, longestMs, ...observed };
-    expect
-      .soft(longestMs, "the longest task while dragging (ms)")
-      .toBeLessThan(DRAG_LONGEST_TASK_MS);
-    expect.soft(recordedMs, "the move recorded after the drop (ms)").toBeLessThan(DROP_RECORDED_MS);
+    holdToBudget(longestMs, DRAG_LONGEST_TASK_MS, "the longest task while dragging (ms)");
+    holdToBudget(recordedMs, DROP_RECORDED_MS, "the move recorded after the drop (ms)");
   });
 
   await test.step("a theme look changed: the whole page drawn again (A25)", async () => {
@@ -345,14 +354,16 @@ test("a page with 200+ elements against the editing budgets", async () => {
     // within U7's 100 ms at p50, and no long task over 200 ms (ADR 0007).
     const redraw = summary(times);
     results.redraw = { ...redraw, longTasks: observed.longTasks };
-    expect.soft(redraw.p50, "a theme look's redraw, p50 (ms)").toBeLessThan(INSTANT_MS);
-    expect
-      .soft(Math.max(0, ...observed.longTasks), "the longest task while redrawing (ms)")
-      .toBeLessThan(200);
+    holdToBudget(redraw.p50, INSTANT_MS, "a theme look's redraw, p50 (ms)");
+    holdToBudget(
+      Math.max(0, ...observed.longTasks),
+      REDRAW_LONGEST_TASK_MS,
+      "the longest task while redrawing (ms)",
+    );
   });
 
   await test.step("a theme colour dragged: shown on the canvas as it moves (5.30, OL-18)", async () => {
-    const rightPanels = page.getByRole("region", { name: "Right panels" });
+    const rightPanels = editor(page).right;
     // The tab shown before, shown again after, so the steps after this one measure as before.
     // The column's own tabs come first; a panel in it may have tabs of its own. None when the
     // column is a strip of icons, as on macOS' smaller screen (#1166, #1337).
@@ -392,9 +403,11 @@ test("a page with 200+ elements against the editing budgets", async () => {
     const longestMs = Math.round(Math.max(0, ...observed.longTasks));
     results.themeColourDrag = { longestMs, ...observed };
     // Held to typing's budget (ADR 0007): what a person does continuously, frame by frame.
-    expect
-      .soft(longestMs, "the longest task while dragging a theme colour (ms)")
-      .toBeLessThan(TYPING_LONGEST_TASK_MS);
+    holdToBudget(
+      longestMs,
+      TYPING_LONGEST_TASK_MS,
+      "the longest task while dragging a theme colour (ms)",
+    );
   });
 
   await test.step("undo, redo and jumps: instant (U7)", async () => {
@@ -423,11 +436,11 @@ test("a page with 200+ elements against the editing budgets", async () => {
       jumpToStart: summary(jumpToStart),
       jumpToEnd: summary(jumpToEnd),
     };
-    expect.soft(p(undo, 0.95), "undo p95 (ms)").toBeLessThan(INSTANT_MS);
-    expect.soft(p(redo, 0.95), "redo p95 (ms)").toBeLessThan(INSTANT_MS);
+    holdToBudget(p(undo, 0.95), INSTANT_MS, "undo p95 (ms)");
+    holdToBudget(p(redo, 0.95), INSTANT_MS, "redo p95 (ms)");
     // The median of each jump's runs: one slow run on a runner doesn't decide it (#1621).
-    expect.soft(p(jumpToStart, 0.5), "jump to the start, median (ms)").toBeLessThan(INSTANT_MS);
-    expect.soft(p(jumpToEnd, 0.5), "jump to the end, median (ms)").toBeLessThan(INSTANT_MS);
+    holdToBudget(p(jumpToStart, 0.5), INSTANT_MS, "jump to the start, median (ms)");
+    holdToBudget(p(jumpToEnd, 0.5), INSTANT_MS, "jump to the end, median (ms)");
   });
 
   await test.step("memory", async () => {

@@ -1,7 +1,8 @@
-import { Button, fieldControlClass, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
+import { Button, ErrorText, Input, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { callMain } from "../call-main.js";
 import { reportFailure } from "../log.js";
 import { type SignInStatus, signInKey } from "./sign-in-words.js";
 
@@ -30,7 +31,14 @@ export type ProviderSectionProps = {
  */
 export function ProviderSection({ status, api, onStatus }: ProviderSectionProps) {
   const id = useId();
-  const [chosen, setChosen] = useState<ProviderKind>(status.provider.kind);
+  /**
+   * The provider picked here, until main has it; none picked follows where requests go now, as
+   * after a change main couldn't make (#2696).
+   */
+  const [picked, setPicked] = useState<ProviderKind | undefined>(undefined);
+  const chosen = picked ?? status.provider.kind;
+  /** Changes asked for, so only the last one's answer moves the choice or says it failed. */
+  const asked = useRef(0);
   const [address, setAddress] = useState(
     status.provider.kind === "server" ? status.provider.baseUrl : "",
   );
@@ -38,6 +46,8 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
   const [code, setCode] = useState("");
   const [key, setKey] = useState("");
   const [said, setSaid] = useState<SignInStatus | undefined>(undefined);
+  /** The last change of provider main couldn't make (#2696), until another is asked for. */
+  const [failed, setFailed] = useState(false);
   // A code, key or address typed and not used yet: Assistant settings asks before losing it (#1439).
   // The address only while another server is chosen: with another provider it's put aside, not
   // waiting to be used.
@@ -47,12 +57,24 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
       key !== "" ||
       (chosen === "server" && address !== savedAddress),
   );
-  /** Changes the provider in main, keeping the status it answers. */
-  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) =>
-    void api
-      .update({ provider })
-      .then(onStatus)
-      .catch((error: unknown) => reportFailure("assistant.provider", error));
+  /**
+   * Changes the provider in main, keeping the status it answers. One main couldn't make leaves
+   * requests going where they went (#2702): the choice goes back to it and says so (#2696), and an
+   * address typed for another server stays, to use again (UI rules §2).
+   */
+  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) => {
+    const call = ++asked.current;
+    setFailed(false);
+    void callMain(() => api.update({ provider }), { context: "assistant.provider" }).then(
+      (changed) => {
+        // Every change main made is kept; only the last one asked for moves the choice.
+        if (changed !== undefined) onStatus(changed);
+        if (call !== asked.current || changed !== undefined) return;
+        setPicked(undefined);
+        setFailed(true);
+      },
+    );
+  };
   /** Says how a sign-in step came out; one that fails in IPC is *failed*, logged without content. */
   const outcome = (step: Promise<{ status: SignInStatus }>) =>
     step.catch((error: unknown) => {
@@ -96,9 +118,15 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
               checked={chosen === kind}
               className="mt-0.5 accent-primary"
               onChange={() => {
-                setChosen(kind);
+                setPicked(kind);
                 setSaid(undefined);
                 if (kind !== "server") use({ kind });
+                else {
+                  // Asked for once its address is used: a change still on its way no longer
+                  // moves the choice off it.
+                  asked.current++;
+                  setFailed(false);
+                }
               }}
             />
             <span className="flex flex-col">
@@ -110,6 +138,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           </label>
         ))}
       </fieldset>
+      {failed ? <ErrorText role="alert" message={t("assistant.provider.failed")} /> : null}
       {chosen === "server" ? (
         <form
           className="flex items-end gap-2"
@@ -120,11 +149,10 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
         >
           <label className="flex flex-1 flex-col gap-1 text-xs">
             {t("assistant.provider.address")}
-            <input
+            <Input
               type="url"
               value={address}
               placeholder={t("assistant.provider.addressPlaceholder")}
-              className={fieldControlClass}
               onChange={(event) => setAddress(event.currentTarget.value)}
             />
           </label>
@@ -176,10 +204,9 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           >
             <label className="flex flex-1 flex-col gap-1 text-xs">
               {t("assistant.signIn.codeField")}
-              <input
+              <Input
                 value={code}
                 autoComplete="off"
-                className={fieldControlClass}
                 onChange={(event) => setCode(event.currentTarget.value)}
               />
             </label>

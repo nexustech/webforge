@@ -116,13 +116,11 @@ export function NameDialog({
       const issue = typed === "" ? undefined : problem?.(typed);
       return issue === undefined ? [] : [{ path: ["name"], message: issue }];
     },
-    // Save off, saying why, while there's no name, it's too long, or it's taken (#1756).
+    // Save off, saying why, while there's no name or it's taken (#1756). Too long is said by the
+    // form, from the schema's limit (#2231).
     holdSave: ({ name }, problems) => {
       if (problems.length === 0) return false;
-      const typed = name.trim();
-      if (typed === "") return reason("form.held.noName");
-      if (typed.length > maxLength) return reason("form.held.tooLong", { label, max: maxLength });
-      return reason("form.held.nameTaken");
+      return name.trim() === "" ? reason("form.held.noName") : reason("form.held.nameTaken");
     },
   };
   return (

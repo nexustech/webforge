@@ -1,6 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { plural, t } from "@webforge/i18n";
+import { catalogueOf } from "@webforge/site-components";
 import { FileCode2Icon } from "lucide-react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -36,12 +37,6 @@ export type StylesheetPanelOptions = {
   /** Whether the owner has confirmed the addresses Settings allow (#649). */
   readonly allowListConfirmed: ReadonlyStore<boolean>;
 };
-
-/** The panel's two commands on the selected element, in the command box. */
-const STYLESHEET_COMMANDS = {
-  target: "stylesheet.target",
-  moveLook: "stylesheet.moveLook",
-} as const;
 
 /**
  * Puts the Stylesheet panel (CT-8, 6.8) in the bottom drawer, in Advanced mode only, with *Site ›
@@ -121,6 +116,7 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
             variables: facts.data.variables,
             used: facts.used,
             allowListConfirmed: options.allowListConfirmed.getState(),
+            components: catalogueOf(session.library),
           };
         }}
         hasSelection={hasSelection}
@@ -152,13 +148,13 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
       run: show,
     }),
     commands.register({
-      id: STYLESHEET_COMMANDS.target,
+      id: COMMAND_IDS.stylesheetTarget,
       label: t("stylesheet.target"),
       keywords: ["CSS"],
       run: target,
     }),
     commands.register({
-      id: STYLESHEET_COMMANDS.moveLook,
+      id: COMMAND_IDS.stylesheetMoveLook,
       label: t("stylesheet.move"),
       keywords: ["CSS"],
       run: moveLook,

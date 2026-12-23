@@ -7,19 +7,24 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  WithTooltip,
 } from "@webforge/editor-ui";
 import type { HistoryState, ReadonlyStore } from "@webforge/history";
-import { t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
+import { reasonOf } from "./CommandLabel.js";
 import { useCommand } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 
 /** How many of the latest steps the menu lists; the Undo History panel lists them all. */
 const UNDO_STEPS_SHOWN = 10;
+
+/**
+ * How far a step's tooltip opens from the step: past the menu's padding and border (`p-1` and 1 px,
+ * editor-ui's `menuStyles.content`), then a tooltip's usual 4 px.
+ */
+const TOOLTIP_OFFSET = 9;
 
 /** Props of {@link UndoStepsMenu}. */
 export type UndoStepsMenuProps = {
@@ -43,8 +48,12 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
   // The step the pointer or focus is on: it and every later one are undone together.
   const [focused, setFocused] = useState<number | null>(null);
   const steps = state.entries.slice(0, state.cursor).toReversed().slice(0, UNDO_STEPS_SHOWN);
-  const disabled =
-    undoTo === undefined || undo === undefined || undo.enabled === false || steps.length === 0;
+  // Off with nothing to undo, saying so as Undo does (#2187).
+  const off =
+    (undo === undefined ? undefined : reasonOf(undo)) ??
+    (undoTo === undefined || undo === undefined || steps.length === 0
+      ? reason("editor.undo.none")
+      : undefined);
 
   return (
     <DropdownMenu
@@ -53,51 +62,49 @@ export function UndoStepsMenu({ state: store, undoTo }: UndoStepsMenuProps) {
         if (!open) setFocused(null);
       }}
     >
-      <Tooltip>
-        {/* A disabled button gets no pointer events, so the tooltip hangs on a wrapper. */}
-        <TooltipTrigger asChild>
-          <span className="inline-flex">
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="-ml-0.5 w-7 [&:disabled_svg]:text-disabled [&_svg]:size-3"
-                disabled={disabled}
-                aria-label={t("shell.undoSteps")}
-              >
-                <ChevronDownIcon />
-              </Button>
-            </DropdownMenuTrigger>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{t("shell.undoSteps")}</TooltipContent>
-      </Tooltip>
+      {/* Its own tooltip, what it does, then why it's off while it is (#2187): one tooltip, not
+          one round another, which Radix would close as the inner one opened. */}
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-ml-0.5 w-7 [&_svg]:size-3"
+          tooltip={t("shell.undoSteps")}
+          unavailable={off ?? false}
+          aria-label={t("shell.undoSteps")}
+        >
+          <ChevronDownIcon />
+        </Button>
+      </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>{t("shell.undoSteps.title")}</DropdownMenuLabel>
         {steps.map((entry, index) => (
-          <DropdownMenuItem
+          // A long step (#1754) is cut at the menu's width, which can't grow: its tooltip says it
+          // whole, on pointing and on the arrow keys' focus, beside the menu, covering no step (#2708).
+          <WithTooltip
             key={entry.id}
-            // Everything above the step in focus goes with it.
-            className={cn(focused !== null && index < focused && "bg-hover")}
-            onFocus={() => setFocused(index)}
-            onSelect={() => undoTo?.(entry.id)}
+            tooltip={entry.label}
+            whenCut
+            side="right"
+            sideOffset={TOOLTIP_OFFSET}
           >
-            <span className="truncate">{entry.label}</span>
-            <span className="sr-only">
-              ,{" "}
-              {index === 0
-                ? t("shell.undoSteps.one")
-                : t("shell.undoSteps.many", { count: index + 1 })}
-            </span>
-          </DropdownMenuItem>
+            <DropdownMenuItem
+              // Everything above the step in focus goes with it.
+              className={cn(focused !== null && index < focused && "bg-hover")}
+              onFocus={() => setFocused(index)}
+              onSelect={() => undoTo?.(entry.id)}
+            >
+              <span className="truncate">{entry.label}</span>
+              {/* pieces: a screen reader's pause between the step's name and its count */}
+              <span className="sr-only">, {plural("shell.undoSteps.count", index + 1)}</span>
+            </DropdownMenuItem>
+          </WithTooltip>
         ))}
         <DropdownMenuSeparator />
         <p aria-hidden className="m-0 px-2 py-1 text-xs text-muted-foreground">
           {focused === null
             ? t("shell.undoSteps.hint")
-            : focused === 0
-              ? t("shell.undoSteps.one")
-              : t("shell.undoSteps.many", { count: focused + 1 })}
+            : plural("shell.undoSteps.count", focused + 1)}
         </p>
       </DropdownMenuContent>
     </DropdownMenu>

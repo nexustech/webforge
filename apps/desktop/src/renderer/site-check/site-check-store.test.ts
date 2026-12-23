@@ -1,5 +1,6 @@
 import { type PageId, SITE_CHECK_IGNORED_MAX, type SiteDoc } from "@webforge/model";
 import { SITE_CHECK_RULES } from "@webforge/site-check";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
@@ -47,7 +48,11 @@ const failing = (check: ReturnType<typeof createSiteCheck>) =>
 describe("Site Check's recheck in idle time (ADR 0016)", () => {
   it("runs one rule per idle period with no time to spare, and shows the report at the end", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {} });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     expect(failing(check)).toBe(0);
 
     document.setState(withDeviceName(document.getState()), true);
@@ -66,7 +71,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
   it("keeps the site its report was found in, to name the findings by (#1170)", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
     const opened = document.getState();
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {} });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     expect(check.state.getState().site).toBe(opened);
 
     const changed = withDeviceName(opened);
@@ -83,7 +92,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("runs as many rules as an idle period has room for", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {} });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
 
     document.setState(withDeviceName(document.getState()), true);
     vi.advanceTimersByTime(400);
@@ -96,7 +109,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("runs every rule left once a window has had no idle period in a second (#1207)", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {} });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
 
     document.setState(withDeviceName(document.getState()), true);
     vi.advanceTimersByTime(400);
@@ -110,7 +127,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("stops a recheck the site changed under, and starts again once it is still", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {} });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     const site = document.getState();
 
     document.setState(withDeviceName(site), true);
@@ -129,7 +150,11 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 
   it("runs nothing once disposed", () => {
     const document = createStore<SiteDoc>()(() => starterSite());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {} });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
     document.setState(withDeviceName(document.getState()), true);
     vi.advanceTimersByTime(400);
 
@@ -141,23 +166,161 @@ describe("Site Check's recheck in idle time (ADR 0016)", () => {
 });
 
 describe("what Site Check remembers as ignored (3.17)", () => {
-  it("keeps one-time tips marked Done, however many other things are ignored", () => {
+  it("keeps one-time tips marked Done, however many other things are ignored", async () => {
     const document = createStore<SiteDoc>()(() => starterSite());
     const others = Array.from({ length: SITE_CHECK_IGNORED_MAX }, (_, n) => `placeholders:${n}`);
-    const saveIgnored = vi.fn();
+    const saveIgnored = vi.fn(async (_ignored: readonly string[]) => true);
     const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
       ignored: ["searchConsole:searchConsole", ...others],
       saveIgnored,
     });
 
     check.ignore("altText", "new");
-    const saved: string[] = saveIgnored.mock.calls.at(-1)?.[0] ?? [];
+    const saved: readonly string[] = saveIgnored.mock.calls.at(-1)?.[0] ?? [];
     expect(saved).toHaveLength(SITE_CHECK_IGNORED_MAX);
     expect(saved[0]).toBe("searchConsole:searchConsole");
     expect(saved.at(-1)).toBe("altText:new");
 
+    // Sent once the first save has answered: one at a time (#2077).
     check.restoreIgnored();
-    expect(saveIgnored).toHaveBeenLastCalledWith(["searchConsole:searchConsole"]);
+    await vi.waitFor(() =>
+      expect(saveIgnored).toHaveBeenLastCalledWith(["searchConsole:searchConsole"]),
+    );
+  });
+  /** A save whose answer the test gives, and the store given it. */
+  function answered(initial: readonly string[] = ["altText:kept"]) {
+    const answers: ((remembered: boolean) => void)[] = [];
+    const failures: ((error: Error) => void)[] = [];
+    const saveIgnored = vi.fn(
+      (_ignored: readonly string[]) =>
+        new Promise<boolean>((resolve, reject) => {
+          answers.push(resolve);
+          failures.push(reject);
+        }),
+    );
+    const onPutBack = vi.fn();
+    const document = createStore<SiteDoc>()(() => starterSite());
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: initial,
+      saveIgnored,
+      onPutBack,
+    });
+    const ignored = () => [...check.state.getState().ignored];
+    return { check, answers, failures, saveIgnored, onPutBack, ignored };
+  }
+
+  it("puts back what was ignored before, and says so, when a change can't be remembered (#2077)", async () => {
+    const { check, answers, onPutBack, ignored } = answered();
+    check.ignore("altText", "new");
+    expect(ignored()).toEqual(["altText:kept", "altText:new"]);
+
+    answers[0]?.(false);
+    await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledOnce();
+
+    check.restoreIgnored();
+    expect(ignored()).toEqual([]);
+    answers[1]?.(false);
+    await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts nothing back when a change can't be remembered but the one after it, holding it, is (#2077)", async () => {
+    const { check, answers, saveIgnored, onPutBack, ignored } = answered();
+    check.ignore("altText", "first");
+    check.ignore("altText", "second");
+    // One save at a time: the second waits for the first's answer.
+    expect(saveIgnored).toHaveBeenCalledOnce();
+
+    answers[0]?.(false);
+    await vi.waitFor(() => expect(saveIgnored).toHaveBeenCalledTimes(2));
+    expect(saveIgnored).toHaveBeenLastCalledWith([
+      "altText:kept",
+      "altText:first",
+      "altText:second",
+    ]);
+    expect(ignored()).toEqual(["altText:kept", "altText:first", "altText:second"]);
+    answers[1]?.(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ignored()).toEqual(["altText:kept", "altText:first", "altText:second"]);
+    expect(onPutBack).not.toHaveBeenCalled();
+  });
+
+  it("sends only the newest of the changes made while a save is out (#2077)", async () => {
+    const { check, answers, saveIgnored } = answered();
+    check.ignore("altText", "first");
+    check.ignore("altText", "second");
+    check.ignore("altText", "third");
+
+    answers[0]?.(true);
+    await vi.waitFor(() => expect(saveIgnored).toHaveBeenCalledTimes(2));
+    expect(saveIgnored).toHaveBeenLastCalledWith([
+      "altText:kept",
+      "altText:first",
+      "altText:second",
+      "altText:third",
+    ]);
+  });
+
+  it("puts back the list last remembered when two changes in a row can't be (#2077)", async () => {
+    const { check, answers, onPutBack, ignored } = answered();
+    check.ignore("altText", "first");
+    check.ignore("altText", "second");
+
+    answers[0]?.(false);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(false);
+    await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledOnce();
+  });
+
+  it("puts back the list an earlier change left when only the later one can't be remembered (#2077)", async () => {
+    const { check, answers, ignored } = answered();
+    check.ignore("altText", "first");
+    check.ignore("altText", "second");
+
+    answers[0]?.(true);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(false);
+    await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept", "altText:first"]));
+  });
+
+  it("takes a save that fails outright as not remembered (#2077)", async () => {
+    const { check, failures, onPutBack, ignored } = answered();
+    check.ignore("altText", "new");
+
+    failures[0]?.(new Error("gone"));
+    await vi.waitFor(() => expect(ignored()).toEqual(["altText:kept"]));
+    expect(onPutBack).toHaveBeenCalledOnce();
+  });
+
+  it("changes nothing for an answer that comes once it's disposed (#2077)", async () => {
+    const { check, answers, onPutBack, ignored } = answered();
+    check.ignore("altText", "new");
+    check.dispose();
+
+    answers[0]?.(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ignored()).toEqual(["altText:kept", "altText:new"]);
+    expect(onPutBack).not.toHaveBeenCalled();
+  });
+
+  it("remembers the list as it was sent, as many as a site keeps (#2077)", async () => {
+    const many = Array.from({ length: SITE_CHECK_IGNORED_MAX }, (_, index) => `altText:${index}`);
+    const { check, answers, ignored } = answered(many);
+    check.ignore("altText", "one-more");
+    answers[0]?.(true);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await Promise.resolve();
+    check.ignore("altText", "and-another");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(false);
+    // Back to what the first save sent: the oldest one dropped, as the site keeps no more.
+    await vi.waitFor(() => expect(ignored()).toEqual([...many.slice(1), "altText:one-more"]));
   });
 });
 
@@ -179,8 +342,9 @@ describe("Site Check and the site's allowed addresses (#649)", () => {
     const document = createStore<SiteDoc>()(() => withAllowedScript());
     const allowListConfirmed = createStore<boolean>()(() => false);
     const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
       ignored: [],
-      saveIgnored: () => {},
+      saveIgnored: async () => true,
       allowListConfirmed,
     });
     expect(external(check)).toBe(1);
@@ -195,7 +359,11 @@ describe("Site Check and the site's allowed addresses (#649)", () => {
 
   it("never applies them when nothing says they're confirmed", () => {
     const document = createStore<SiteDoc>()(() => withAllowedScript());
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {} });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+    });
 
     expect(external(check)).toBe(1);
     check.dispose();
@@ -225,8 +393,9 @@ describe("Site Check and the year a published site shows (F-CM-8)", () => {
     const document = createStore<SiteDoc>()(() => withYear());
     const publishedYear = createStore<number | undefined>()(() => undefined);
     const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
       ignored: [],
-      saveIgnored: () => {},
+      saveIgnored: async () => true,
       publishedYear,
       thisYear: () => 2027,
     });
@@ -272,7 +441,12 @@ describe("Netlify Forms (4.2)", () => {
   it("finds nothing to fix in them once the site has a Netlify destination", () => {
     const document = createStore<SiteDoc>()(() => withNetlifyForms());
     const onNetlify = createStore<boolean>()(() => false);
-    const check = createSiteCheck(document, { ignored: [], saveIgnored: () => {}, onNetlify });
+    const check = createSiteCheck(document, {
+      catalogue: () => CATALOGUE,
+      ignored: [],
+      saveIgnored: async () => true,
+      onNetlify,
+    });
     expect(forms(check)).toEqual([
       expect.objectContaining({ values: { reason: "netlify", form: "service" } }),
     ]);

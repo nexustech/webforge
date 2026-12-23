@@ -112,6 +112,9 @@ describe("SaveStatus", () => {
 
     await act(async () => flushRequest?.());
 
-    expect(container.textContent).toBe("Not saved. Webforge will try again.");
+    const notSaved = container.querySelector('[data-status="error"] button');
+    expect(notSaved?.textContent).toBe("Not saved");
+    const described = document.getElementById(notSaved?.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toBe("Not saved. Webforge will try again.");
   });
 });

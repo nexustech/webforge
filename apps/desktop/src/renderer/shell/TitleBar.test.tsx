@@ -1,16 +1,28 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type EditorLevel, EditorLevelProvider, TooltipProvider } from "@webforge/editor-ui";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
-import { AboutDialog } from "./AboutDialog.js";
+import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { TitleBar } from "./TitleBar.js";
+import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
+
+/** About {appName}, as the window's shell registers it (#2008). */
+function aboutDialog(registry: CommandRegistry) {
+  const dialogs = createWindowDialogs();
+  registerAbout(
+    { commands: registry, windowDialogs: dialogs },
+    { name: "Webforge", version: "1.2.0" },
+  );
+  return dialogs;
+}
 
 afterEach(() => cleanup());
 
@@ -22,7 +34,7 @@ function renderTitleBar(
     <CommandRegistryProvider registry={registry}>
       <TooltipProvider>
         <TitleBar siteName="Bloom Bakery" saveStatus={<span>Saved</span>} searchHelp={searchHelp} />
-        <AboutDialog info={{ name: "Webforge", version: "1.2.0" }} />
+        <WindowDialogs registry={aboutDialog(registry)} />
       </TooltipProvider>
     </CommandRegistryProvider>,
   );
@@ -79,7 +91,7 @@ describe("TitleBar", () => {
 
   it("folds its menus' titles into one Menu button while narrow, the menus in order (#1166)", async () => {
     const registry = createCommandRegistry();
-    registry.register({ id: "help.topics", label: "Help Topics", menu: "help", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: vi.fn() });
     const settings = vi.fn();
     registry.register({
       id: "site.settings",
@@ -237,7 +249,7 @@ describe("TitleBar", () => {
     act(() => {
       registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
       registry.register({
-        id: "site.exportZip",
+        id: COMMAND_IDS.saveSiteZip,
         label: "Export as ZIP…",
         more: COMMAND_IDS.exportSite,
         run: zip,
@@ -256,7 +268,7 @@ describe("TitleBar", () => {
     act(() => {
       registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
       registry.register({
-        id: "site.exportZip",
+        id: COMMAND_IDS.saveSiteZip,
         label: "Export as ZIP…",
         more: COMMAND_IDS.exportSite,
         run: vi.fn(),
@@ -291,9 +303,15 @@ describe("TitleBar", () => {
     registry.register({ id: COMMAND_IDS.redo, label: "Redo", run: vi.fn() });
     renderTitleBar(registry);
 
-    act(() => registry.update(COMMAND_IDS.redo, { enabled: false }));
+    act(() =>
+      registry.update(COMMAND_IDS.redo, {
+        enabled: false,
+        disabledReason: reason("shell.disabled.noSelection"),
+      }),
+    );
 
-    expect((screen.getByRole("button", { name: "Redo" }) as HTMLButtonElement).disabled).toBe(true);
+    // Off, saying why, and still in the keyboard's reach (#2187).
+    expect(screen.getByRole("button", { name: "Redo" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says in a disabled button's tooltip why it's disabled (#1010)", async () => {
@@ -349,6 +367,30 @@ describe("TitleBar", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe("Redo (Ctrl+Shift+Z)");
   });
 
+  it("shows a run of items' shared reason once, under the last, each described by it (#2187)", async () => {
+    const registry = createCommandRegistry();
+    const none = reason("shell.disabled.noSelection");
+    for (const [id, label] of [
+      ["edit.cut", "Cut"],
+      ["edit.copy", "Copy"],
+    ] as const) {
+      registry.register({ id, label, menu: "edit", ...availability(none), run: vi.fn() });
+    }
+    registry.register({ id: "edit.paste", label: "Paste", menu: "edit", run: vi.fn() });
+    renderTitleBar(registry);
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    const cut = screen.getByRole("menuitem", { name: /^Cut/ });
+    const copy = screen.getByRole("menuitem", { name: /^Copy/ });
+    // Each is described by it, for a screen reader on any of them.
+    expect(cut.getAttribute("aria-description")).toBe(none);
+    expect(copy.getAttribute("aria-description")).toBe(none);
+    // Seen once, under the run's last: Paste, available, ends the run.
+    expect(cut.textContent).not.toContain(none);
+    expect(copy.textContent).toContain(none);
+    expect(screen.getByRole("menuitem", { name: /^Paste/ }).textContent).not.toContain(none);
+  });
+
   it("lists commands in the app menu, by menu", async () => {
     const registry = createCommandRegistry();
     const exportSite = vi.fn();
@@ -359,10 +401,11 @@ describe("TitleBar", () => {
       run: exportSite,
     });
     registry.register({
-      id: "a.disabled",
+      id: COMMAND_IDS.saveKeptCopy,
       label: "Later",
       menu: "file",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -371,8 +414,10 @@ describe("TitleBar", () => {
     expect(screen.getByRole("menuitem", { name: "Later" }).getAttribute("aria-disabled")).toBe(
       "true",
     );
-    // Without a reason, a disabled item is its name alone.
-    expect(screen.getByRole("menuitem", { name: "Later" }).textContent).toBe("Later");
+    // Its reason under its name, describing it (#1010).
+    expect(screen.getByRole("menuitem", { name: "Later" }).textContent).toBe(
+      "LaterNothing selected: select an element first.",
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: /Export Site…/ }));
 
     expect(exportSite).toHaveBeenCalledOnce();
@@ -460,13 +505,11 @@ describe("CommandBox", () => {
       label: "Export Site…",
       run: exportSite,
     });
-    registry.register({ id: "x.off", label: "Unavailable", enabled: false, run: vi.fn() });
     renderTitleBar(registry);
 
     const box = screen.getByRole("button", { name: /^Search commands/ });
     expect(box.textContent).toContain("Bloom Bakery");
     await userEvent.click(box);
-    expect(screen.queryByRole("option", { name: "Unavailable" })).toBeNull();
     await userEvent.type(screen.getByRole("combobox"), "export");
     await userEvent.keyboard("{Enter}");
 
@@ -489,9 +532,9 @@ describe("CommandBox", () => {
 
   it("finds a command by an everyday word for the app's own (UI rules §9.5, #1938)", async () => {
     const registry = createCommandRegistry();
-    registry.register({ id: "x.publish", label: "Publish…", run: vi.fn() });
-    registry.register({ id: "x.settings", label: "Settings…", run: vi.fn() });
-    registry.register({ id: "x.export", label: "Export Site…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.publish, label: "Publish…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.settings, label: "Settings…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
     renderTitleBar(registry);
     act(() => {
       registry.run("view.commandBox");
@@ -500,19 +543,19 @@ describe("CommandBox", () => {
     const options = () => screen.queryAllByRole("option").map((option) => option.textContent);
 
     await userEvent.type(box, "deploy");
-    expect(options()).toEqual(["Publish…"]);
+    expect(options()).toEqual([expect.stringMatching(/^Publish…/)]);
     await userEvent.clear(box);
     await userEvent.type(box, "preferences");
-    expect(options()).toEqual(["Settings…"]);
+    expect(options()).toEqual([expect.stringMatching(/^Settings…/)]);
     // As typed, too, and with a letter left out, as cmdk takes it.
     await userEvent.clear(box);
     await userEvent.type(box, "expor");
-    expect(options()).toEqual(["Export Site…"]);
+    expect(options()).toEqual([expect.stringMatching(/^Export Site…/)]);
   });
 
   it("offers to search Help for what matches no command, and only then (#1938)", async () => {
     const registry = createCommandRegistry();
-    registry.register({ id: "x.publish", label: "Publish…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.publish, label: "Publish…", run: vi.fn() });
     const searchHelp = vi.fn();
     renderTitleBar(registry, searchHelp);
     act(() => {
@@ -586,6 +629,7 @@ describe("CommandBox", () => {
       label: "Add Text",
       palette: "add",
       enabled: false,
+      disabledReason: reason("shell.disabled.noSelection"),
       run: vi.fn(),
     });
     renderTitleBar(registry);
@@ -603,7 +647,7 @@ describe("CommandBox", () => {
     expect(groups).toEqual([
       ["Commands", ["Open Crash Reports Folder", "About Webforge"]],
       ["Go to page", ["About"]],
-      ["Add", ["Add Hero", "Add Text"]],
+      ["Add", ["Add Hero", "Add TextNothing selected: select an element first."]],
     ]);
     expect(screen.getByRole("option", { name: "Add Text" }).getAttribute("aria-disabled")).toBe(
       "true",
@@ -644,7 +688,47 @@ describe("CommandBox", () => {
     expect(screen.getByRole("option", { name: /^Undo Edited Heading text/ })).toBeTruthy();
   });
 
-  it("lists a disabled command that says why, off and with why, and leaves out one that doesn't (#1010)", async () => {
+  it("leaves out a command hidden while it has nothing to do, its keys still running it (#2187)", async () => {
+    const registry = createCommandRegistry();
+    const reset = vi.fn();
+    registry.register({
+      id: "view.interfaceZoomReset",
+      label: "Reset Interface Zoom",
+      menu: "view",
+      hidden: true,
+      run: reset,
+    });
+    renderTitleBar(registry);
+
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    await userEvent.type(await screen.findByRole("combobox"), "reset interface");
+    expect(screen.queryByRole("option", { name: /^Reset Interface Zoom/ })).toBeNull();
+    expect(registry.run("view.interfaceZoomReset")).toBe(true);
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
+  it("leaves out Open Recent's placeholder, which runs nothing (#2187)", async () => {
+    const registry = createCommandRegistry();
+    registry.register({ id: COMMAND_IDS.openRecent, label: "Open Recent", run: vi.fn() });
+    registry.register({
+      id: COMMAND_IDS.noRecent,
+      label: "No Recent Sites",
+      submenu: COMMAND_IDS.openRecent,
+      ...availability(reason("command.noRecent.reason")),
+      run: vi.fn(),
+    });
+    renderTitleBar(registry);
+
+    act(() => {
+      registry.run("view.commandBox");
+    });
+    await userEvent.type(await screen.findByRole("combobox"), "recent");
+    expect(screen.queryByRole("option", { name: /^No Recent Sites/ })).toBeNull();
+  });
+
+  it("lists a disabled command off and with why, after those that can run (#1010)", async () => {
     const registry = createCommandRegistry();
     registry.register({
       id: COMMAND_IDS.undo,
@@ -652,7 +736,6 @@ describe("CommandBox", () => {
       ...availability(reason("editor.undo.none")),
       run: vi.fn(),
     });
-    registry.register({ id: "a.disabled", label: "Later", enabled: false, run: vi.fn() });
     renderTitleBar(registry);
 
     act(() => {
@@ -664,10 +747,248 @@ describe("CommandBox", () => {
     expect(undo.getAttribute("aria-disabled")).toBe("true");
     expect(undo.getAttribute("aria-description")).toBe("Nothing to undo.");
     expect(undo.textContent).toContain("Nothing to undo.");
-    expect(screen.queryByRole("option", { name: "Later" })).toBeNull();
     // After the commands that can run, though registered first.
     expect(
       screen.getAllByRole("option").map((option) => option.getAttribute("data-value")),
     ).toEqual(["help.about", COMMAND_IDS.undo]);
+  });
+});
+
+describe("the title bar's menus run a chosen command once the menu has closed (#2385)", () => {
+  /** The title bar, a Preview button beside it, and a File command that notes where the focus is. */
+  function drawWithPreview() {
+    const registry = createCommandRegistry();
+    const ran: { readonly focused: string | undefined; readonly menuOpen: boolean }[] = [];
+    registry.register({
+      id: "site.settings",
+      label: "Site Settings…",
+      menu: "file",
+      run: () => {
+        ran.push({
+          focused: document.activeElement?.textContent ?? undefined,
+          menuOpen: document.querySelector('[role="menu"]') !== null,
+        });
+      },
+    });
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <TooltipProvider>
+          <button type="button">Preview</button>
+          <TitleBar siteName="Bloom Bakery" />
+          <WindowDialogs registry={aboutDialog(registry)} />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
+    const [wide, narrow] = screen.getAllByRole("menubar", { name: "App menu" });
+    return {
+      ran,
+      wide: wide as HTMLElement,
+      narrow: narrow as HTMLElement,
+      preview: screen.getByRole("button", { name: "Preview" }),
+    };
+  }
+
+  it("runs it with the menu closed and the focus back where it was, from the pointer", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
+  });
+
+  it("gives the focus back to the menu's title when the menu was opened from it by the keyboard", async () => {
+    const { ran, wide } = drawWithPreview();
+    const file = within(wide).getByRole("menuitem", { name: "File" });
+    file.focus();
+
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: "Site Settings…" });
+    await userEvent.keyboard("{Enter}");
+
+    expect(ran).toEqual([{ focused: "File", menuOpen: false }]);
+    expect(document.activeElement).toBe(file);
+  });
+
+  it("keeps where the focus was as the person moves from one menu to the next", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "Help" }));
+    await screen.findByRole("menu", { name: "Help" });
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
+  });
+
+  it("does the same from the folded Menu button", async () => {
+    const { ran, narrow, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(narrow).getByRole("menuitem", { name: "Menu" }));
+    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
+  });
+
+  it("never gives a later opening an earlier one's place: with nothing focused, the title", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    // The second opening begins with the focus on nothing.
+    preview.blur();
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    expect(ran).toEqual([
+      { focused: "Preview", menuOpen: false },
+      { focused: "File", menuOpen: false },
+    ]);
+  });
+
+  it("runs a chosen command once: a menu closed after it without a choice runs nothing", async () => {
+    const { ran, wide, preview } = drawWithPreview();
+    preview.focus();
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await screen.findByRole("menuitem", { name: "Site Settings…" });
+    await userEvent.keyboard("{Escape}");
+
+    expect(ran).toHaveLength(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("gives the focus back to where it was as a dialog opened from a menu closes", async () => {
+    const { wide, preview } = drawWithPreview();
+    preview.focus();
+
+    await userEvent.click(within(wide).getByRole("menuitem", { name: "Help" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "About Webforge" }));
+    await screen.findByRole("dialog");
+    await userEvent.keyboard("{Escape}");
+
+    await act(async () => undefined);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(preview);
+  });
+});
+
+describe("the title bar's menus while a closed menu fades out (#2385, #689)", () => {
+  const { fadeIn, endFade } = menusFadeOut("menubar-content");
+
+  /** Opens `title`'s menu, its content fading in as in the app, which #689 tells closing by. */
+  async function openMenu(title: HTMLElement) {
+    await userEvent.click(title);
+    await fadeIn();
+  }
+
+  function draw() {
+    const registry = createCommandRegistry();
+    const ran: (string | undefined)[] = [];
+    for (const [id, label] of [
+      ["site.settings", "Site Settings…"],
+      ["site.check", "Site Check"],
+    ] as const) {
+      registry.register({
+        id,
+        label,
+        menu: "file",
+        run: () => {
+          const active = document.activeElement;
+          ran.push(
+            `${label} from ${active?.getAttribute("aria-label") ?? active?.textContent ?? ""}`,
+          );
+        },
+      });
+    }
+    registry.register({ id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: vi.fn() });
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <TooltipProvider>
+          <button type="button">Preview</button>
+          <input aria-label="Field" />
+          <TitleBar siteName="Bloom Bakery" />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
+    const [wide] = screen.getAllByRole("menubar", { name: "App menu" });
+    const bar = wide as HTMLElement;
+    return {
+      ran,
+      title: (name: string) => within(bar).getByRole("menuitem", { name }),
+      preview: screen.getByRole("button", { name: "Preview" }),
+    };
+  }
+
+  it("runs a choice whose menu is opened again while it fades out, at once, the menu kept open (#689)", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    await userEvent.click(title("File"));
+
+    // On the title pressed: moving the focus would close the menu just opened.
+    expect(ran).toEqual(["Site Settings… from File"]);
+    expect(screen.getByRole("menu", { name: "File" })).toBeTruthy();
+  });
+
+  it("runs both of two choices, the first never lost to the second", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Check" }));
+    await endFade();
+
+    // The second opening began on the fading menu's item, which it doesn't keep: its title.
+    expect(ran).toEqual(["Site Settings… from File", "Site Check from File"]);
+  });
+
+  it("gives the focus back where it was after a double-click on an item", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    const item = await screen.findByRole("menuitem", { name: "Site Settings…" });
+    await userEvent.click(item);
+    fireEvent.pointerDown(item);
+    await userEvent.click(item);
+    await endFade();
+
+    expect(ran).toEqual(["Site Settings… from Preview"]);
+    expect(document.activeElement).toBe(preview);
+  });
+
+  it("runs a choice at once when another menu's title is pressed during the fade, that menu kept open", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+
+    await userEvent.click(title("Help"));
+
+    expect(ran).toEqual(["Site Settings… from Help"]);
+    expect(screen.getByRole("menu", { name: "Help" })).toBeTruthy();
+  });
+
+  it("leaves the focus in a field the person clicked while the menu faded out", async () => {
+    const { ran, title, preview } = draw();
+    preview.focus();
+    await openMenu(title("File"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
+    const field = screen.getByRole("textbox", { name: "Field" });
+    field.focus();
+    await endFade();
+
+    expect(ran).toEqual(["Site Settings… from Field"]);
+    expect(document.activeElement).toBe(field);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ApiOf } from "../ipc-api.js";
 
 /** The most files one *Import Posts…* takes (6.10b). */
 export const POST_FILES_MAX = 200;
@@ -41,15 +42,12 @@ export const postsChannels = {
    * *Import Posts…*: the person chooses Markdown or CSV files in the system's dialog, and main
    * reads them as text. Nothing else on the computer is read, and nothing is fetched.
    */
-  postsChooseFiles: {
+  chooseFiles: {
     channel: "posts:choose-files",
     request: z.tuple([]),
     response: chosenSchema,
   },
 } as const;
 
-/** `window.webforge.posts`. */
-export interface PostsApi {
-  /** Shows the dialog to choose files to import posts from, and gives their text. */
-  chooseFiles(): Promise<ChosenPostFiles>;
-}
+/** `window.webforge.posts`. One method for each of its calls (#1987). */
+export type PostsApi = ApiOf<typeof postsChannels>;

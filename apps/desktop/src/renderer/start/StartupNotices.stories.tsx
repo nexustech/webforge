@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster, toast } from "@webforge/editor-ui";
+import { toast } from "@webforge/editor-ui";
+import { StoryToaster } from "@webforge/editor-ui/stories";
 import { plural, t } from "@webforge/i18n";
 import { useEffect } from "react";
 import { type StartupNotice, showCrashNotice, showStartupNotice } from "./startup-notices.js";
@@ -45,12 +46,9 @@ const meta = {
   args: { shown: "siteCreated" },
   render: (args, { globals }) => (
     <div className="h-48">
-      {/* Each notice stays until the story is left, however late its screenshot (#2057): those
-          that set no time of their own would close after Sonner's 4 s. */}
-      <Toaster
-        theme={globals.theme === "light" ? "light" : "dark"}
-        duration={Number.POSITIVE_INFINITY}
-      />
+      {/* Each notice stays until the story is left, as the preview keeps every story's (#2057,
+          #2553). */}
+      <StoryToaster globals={globals} />
       <Notice {...args} />
     </div>
   ),

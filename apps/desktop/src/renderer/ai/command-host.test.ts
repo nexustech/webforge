@@ -1,6 +1,7 @@
 import { createCommandApi } from "@webforge/commands";
 import { type ImageMeta, insertPage, type MediaId, newId } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import { EXTRA_LABEL, EXTRA_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { describe, expect, it, vi } from "vitest";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -8,9 +9,9 @@ import { createEditorSession, textSessionKey } from "../editor/editor-session.js
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { answerRequest, commandHost } from "./command-host.js";
 
-function setup(mode: "design" | "content" = "design") {
-  const session = createEditorSession(siteLibrary, starterSite());
-  const siteWide = createSiteWideConfirm();
+function setup(mode: "design" | "content" = "design", library: ComponentLibrary = siteLibrary) {
+  const session = createEditorSession(library, starterSite());
+  const siteWide = createSiteWideConfirm({ askFirst: () => true });
   const host = commandHost(session, { getState: () => ({ mode }) as never }, siteWide);
   return { session, siteWide, host, api: createCommandApi(host) };
 }
@@ -20,9 +21,26 @@ const confirmation = {
   confirm: "Allow",
   destructive: false,
   affectedPages: 3,
+  skippable: false,
 };
 
 describe("commandHost (4.8)", () => {
+  it("lists and adds the session's own components, not only Webforge's (#2158)", async () => {
+    const { session, api } = setup("design", extraLibrary);
+    const listed = api.query("components", { place: "element" });
+    expect(JSON.stringify(listed)).toContain(EXTRA_LABEL);
+    const home = { kind: "page" as const, pageId: session.history.document.getState().homePageId };
+    const section = api.query("pageTree", { location: home });
+    const sectionId =
+      section.status === "done" ? (section.data as { id: string }[])[0]?.id : undefined;
+    const added = await api.run(
+      "addNode",
+      { location: home, type: EXTRA_TYPE, parentId: sectionId, slot: "content" },
+      { app: "Claude" },
+    );
+    expect(added).toMatchObject({ status: "done" });
+  });
+
   it("shows the Home page when an AI app deletes the page shown, and undo shows it again (4.11)", async () => {
     const { session, siteWide, api } = setup();
     const home = session.history.document.getState().homePageId;
@@ -57,7 +75,7 @@ describe("commandHost (4.8)", () => {
     };
     site.media[logo.id] = logo;
     const session = createEditorSession(siteLibrary, site);
-    const siteWide = createSiteWideConfirm();
+    const siteWide = createSiteWideConfirm({ askFirst: () => true });
     const api = createCommandApi(
       commandHost(session, { getState: () => ({ mode: "design" }) as never }, siteWide),
     );
@@ -125,7 +143,7 @@ describe("commandHost (4.8)", () => {
     );
   });
 
-  it("offers a paired app's question to let it work without asking, which allows the change too (5.35)", async () => {
+  it("offers a paired app's question to let it work without asking on this site, which allows the change too (UA-9)", async () => {
     const { siteWide, host } = setup();
     const letWork = vi.fn();
     const theme = {
@@ -141,7 +159,10 @@ describe("commandHost (4.8)", () => {
     siteWide.current()?.allowAlways?.();
     siteWide.answer(true);
     expect(await asking).toMatchObject({ status: "done" });
-    expect(letWork).toHaveBeenCalledExactlyOnceWith("0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e");
+    expect(letWork).toHaveBeenCalledExactlyOnceWith(
+      "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+      "Claude",
+    );
 
     // The assistant has no id of a paired app: its question offers nothing.
     const assistant = answerRequest(
@@ -163,7 +184,7 @@ describe("commandHost (4.8)", () => {
     const host = commandHost(
       session,
       { getState: () => ({ mode: "design" }) as never },
-      createSiteWideConfirm(),
+      createSiteWideConfirm({ askFirst: () => true }),
       () => published,
     );
     const api = createCommandApi(host);
@@ -221,6 +242,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     expect(host.editing()).toBe(true);
     siteWide.answer(false);
@@ -239,6 +261,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     });
     siteWide.answer(true);
     expect(host.editing()).toBe(true);
@@ -285,6 +308,7 @@ describe("commandHost (4.8)", () => {
       confirm: "Delete",
       destructive: false,
       affectedPages: 2,
+      skippable: false,
     };
     void siteWide.confirmSiteWide(theirs);
     expect(await first).toBe(false);

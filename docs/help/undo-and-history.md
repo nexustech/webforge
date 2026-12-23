@@ -4,7 +4,7 @@ id: undo-and-history
 title: Undo and Undo History
 summary: Take back any change, or jump back several steps at once.
 related: [version-history, saving-and-backups, editing-on-the-page]
-updated: 2026-12-05
+updated: 2026-12-21
 ---
 
 # Undo and Undo History
@@ -13,13 +13,13 @@ Every change you make to your site can be undone: text, images, pages, the theme
 
 - **Undo:** the **Undo** button in the title bar, **Edit › Undo**, or Ctrl+Z (Cmd+Z on a Mac). **Edit › Undo** names the step it will undo, such as "Undo Changed Heading size", and so does the button when you hover over it. The command box names it too.
 - **Redo:** the **Redo** button, **Edit › Redo**, or Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z or Cmd+Y on a Mac). It names its step too.
-- **Undo several steps:** the small arrow beside Undo lists the last ten steps. Choose one to undo it and every step after it. While Advanced mode is on, in a very narrow window, such as a large **Text size** on a small screen, the arrow folds away to leave room: use **Undo History** instead.
+- **Undo several steps:** the small arrow beside Undo lists the last ten steps. Choose one to undo it and every step after it. A step too long for the list ends in “…”: point at it, or move to it with the arrow keys, to read it whole. While Advanced mode is on, in a very narrow window, such as a large **Text size** on a small screen, the arrow folds away to leave room: use **Undo History** instead.
 
 After you delete something, an **Undo** button also appears for a few seconds, in a notice at the bottom of the window. From the keyboard, press **Alt+T** (**Option+T** on a Mac) to go to it, then **Tab** to **Undo** and press **Enter**: with a dialog such as Theme Studio or Settings open too. The notice stays while you're in it, as it does while the pointer is on it, and goes a few seconds after you leave it. **Tab** on past the notice goes back to where you were.
 
 ## The Undo History panel
 
-**Undo History**, the tab beside the Add panel (a clock with an arrow), opens from **View › Undo History** too. It lists your recent steps since you opened the site, up to the last 200, newest at the top. The step you're at is ticked; steps you've undone are greyed out. Click any step to go back, or forward, to that moment. {appName} also shows the page you were on and selects what you were working on.
+**Undo History**, the tab beside the Add panel (a clock with an arrow), opens from **View › Undo History** too. It lists your recent steps since you opened the site, up to the last 200, newest at the top. The step you're at is ticked; steps you've undone are greyed out. Click any step to go back, or forward, to that moment. A step too long for the panel ends in “…”: point at it, or move to it from the keyboard, to read it whole. {appName} also shows the page you were on and selects what you were working on.
 
 From the keyboard, **Tab** goes to the list at the step you're at, and the next **Tab** leaves it. **↑** and **↓** move between steps, **Home** and **End** go to the newest and the oldest, and **Enter** goes to the step.
 
@@ -27,4 +27,6 @@ Undo History lasts until you close the site. To go back further, use [Version Hi
 
 ## Changes that reach other pages
 
-Some changes reach every page, such as switching the theme, deleting a page that others link to, or giving every Button the same look. {appName} says how many pages will change and asks first. Each is still one step you can undo.
+Some changes reach other pages, such as switching the theme, deleting a page, or giving every Button on the site the same look with **Apply Look to Every ‹item› on the Site**. {appName} says how many pages will change and asks first. Each is still one step you can undo.
+
+To stop these questions, tick **Don't ask me again** in one, or turn off **Ask before changes that reach beyond this page** in [Settings](settings.md#interface). Each change is then made at once, and a message says what changed, with **Undo** to take it back. A change Undo can't bring back still asks.

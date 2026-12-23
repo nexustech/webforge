@@ -1,0 +1,248 @@
+import {
+  type AssistantApi,
+  type AssistantErrorCode,
+  type AssistantStatus,
+  serverHost,
+} from "../../shared/ipc/assistant.js";
+import { assistantCredentialKey, type CredentialStore } from "../credential-store.js";
+import { onLocalNetwork } from "../network-address.js";
+import { type ChatEndpoint, isLoopback, keySafeAt } from "./chat-client.js";
+import { type ModelList, openRouterModels, serverModels } from "./models.js";
+
+/**
+ * The assistant's providers (ADR 0026 §2), by kind: all the assistant does differently for
+ * OpenRouter, a local server (Ollama, LM Studio) and another server (#2004). The rest of
+ * `main/assistant` asks {@link providerOf} and never reads a provider's kind, so what a new kind
+ * does is added here: {@link PROVIDERS} won't compile without its entry, nor `KEYS` without its
+ * key (or none). Its settings are also in the IPC's schemas and the assistant's file.
+ */
+
+/** OpenRouter's API, up to `/api/v1`. */
+export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+
+/** Where each provider's key is kept: only ever in the credential store. */
+export const OPENROUTER_KEY = assistantCredentialKey("openrouter");
+export const SERVER_KEY = assistantCredentialKey("server");
+
+/** Each kind's key: none for a local server, which takes none. */
+const KEYS = {
+  openrouter: OPENROUTER_KEY,
+  ollama: null,
+  lmstudio: null,
+  server: SERVER_KEY,
+} as const satisfies { readonly [K in ProviderKind]: string | null };
+
+/** Every kind's key, which *Turn off* deletes from this computer. */
+export const PROVIDER_KEYS = Object.values(KEYS).filter((name) => name !== null);
+
+/** A local server's address when Settings gives none. */
+const LOCAL_DEFAULTS = {
+  ollama: "http://localhost:11434/v1",
+  lmstudio: "http://localhost:1234/v1",
+} as const;
+
+/** Each kind's settings, as the assistant keeps them: never a key. */
+type SettingsOf = {
+  readonly openrouter: { readonly kind: "openrouter" };
+  readonly ollama: { readonly kind: "ollama"; readonly baseUrl: string };
+  readonly lmstudio: { readonly kind: "lmstudio"; readonly baseUrl: string };
+  readonly server: { readonly kind: "server"; readonly baseUrl: string };
+};
+
+/** A kind of provider. */
+type ProviderKind = keyof SettingsOf;
+
+/** Where requests go, as the assistant's settings keep it. */
+export type ProviderSettings = SettingsOf[ProviderKind];
+
+/** The provider Settings chooses, its address left out for a local server's default. */
+type ProviderChoice = NonNullable<Parameters<AssistantApi["update"]>[0]["provider"]>;
+
+/** Where requests go (§4): this computer, OpenRouter, or a named server by its host. */
+type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
+
+/** An endpoint ready for `streamChat`, and the model to ask; or why there's none. */
+export type EndpointResult =
+  | { readonly status: "ok"; readonly endpoint: ChatEndpoint; readonly model: string }
+  | { readonly status: AssistantErrorCode };
+
+/** What a model call needs besides its provider, from the assistant's settings. */
+type CallSettings = {
+  readonly model: string;
+  readonly allowRetaining: boolean;
+  /** The app's name, OpenRouter's title header: no content. */
+  readonly title: string;
+};
+
+/** A provider with its settings: what the assistant asks of it. */
+export type Provider = {
+  /**
+   * The key Settings takes for it: where it's kept, the address that checks it, and whether it
+   * was given for that address alone, so it's forgotten when the provider changes, and whether
+   * nothing is sent without it (OpenRouter's, which one signs in for). None for a local server.
+   */
+  readonly key: {
+    readonly name: string;
+    readonly checkUrl: string;
+    readonly forAddress: boolean;
+    readonly required: boolean;
+  } | null;
+  /** Whether a key may go to it: never over plain `http:` to another computer (#976). */
+  readonly keySafe: boolean;
+  /**
+   * Whether it lists which models keep requests (ZDR), so that with *Allow models that may keep
+   * requests* off, the model chosen is one that doesn't (AIA-7).
+   */
+  readonly listsZdr: boolean;
+  /** Where its requests go (§4). */
+  readonly reach: ConsentReach;
+  /** As Settings shows it: never the key, only whether there is one. */
+  readonly status: (hasKey: boolean) => AssistantStatus["provider"];
+  /** The models it offers. */
+  readonly models: (
+    fetchFn: typeof fetch,
+    allowRetaining: boolean,
+    credentials: Pick<CredentialStore, "get">,
+  ) => Promise<ModelList>;
+  /** Its endpoint for a model call, with its key if it takes one. */
+  readonly endpoint: (
+    credentials: Pick<CredentialStore, "get">,
+    call: CallSettings,
+  ) => Promise<EndpointResult>;
+};
+
+/**
+ * How long a model on this computer or the local network may take to send anything (#2650): it
+ * reads the whole prompt first, which took a 9B model on an M2 over a minute from cold. Once it
+ * is sending, the stall rule's idle limit holds (`IDLE_MS`, in `streamChatWithin`), as for any
+ * server.
+ */
+export const LOCAL_FIRST_MS = 5 * 60_000;
+
+/** A call to `baseUrl`, with longer to start where it's on this computer or the local network. */
+const endpointAt = (baseUrl: string, key?: string): ChatEndpoint => ({
+  baseUrl,
+  ...(key === undefined ? {} : { key }),
+  ...(onLocalNetwork(baseUrl) ? { firstChunkMs: LOCAL_FIRST_MS } : {}),
+});
+
+/** Where requests to `baseUrl` go: this computer, or a server by its host. */
+function reachAt(baseUrl: string): ConsentReach {
+  if (isLoopback(baseUrl)) return { reach: "this-computer" };
+  return { reach: "server", host: serverHost(baseUrl) };
+}
+
+/**
+ * OpenRouter, with its key, its title header and its privacy routing: `zdr` and
+ * `data_collection: "deny"` unless *Allow models that may keep requests* is on.
+ */
+const openRouter: Provider = {
+  key: {
+    name: KEYS.openrouter,
+    checkUrl: `${OPENROUTER_BASE_URL}/key`,
+    forAddress: false,
+    required: true,
+  },
+  keySafe: true,
+  listsZdr: true,
+  reach: { reach: "openrouter" },
+  status: (hasKey) => ({ kind: "openrouter", signedIn: hasKey }),
+  models: (fetchFn, allowRetaining) =>
+    openRouterModels(fetchFn, OPENROUTER_BASE_URL, allowRetaining),
+  endpoint: async (credentials, { model, allowRetaining, title }) => {
+    const key = await credentials.get(KEYS.openrouter);
+    if (key === null) return { status: "not-signed-in" };
+    return {
+      status: "ok",
+      model,
+      endpoint: { baseUrl: OPENROUTER_BASE_URL, key, openRouter: { title, allowRetaining } },
+    };
+  },
+};
+
+/** A local server, Ollama's or LM Studio's: no key. */
+function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
+  return {
+    key: null,
+    keySafe: keySafeAt(baseUrl),
+    listsZdr: false,
+    reach: reachAt(baseUrl),
+    status: () => ({ kind, baseUrl, onLocalNetwork: onLocalNetwork(baseUrl) }),
+    models: (fetchFn) => serverModels(fetchFn, baseUrl),
+    endpoint: async (_credentials, { model }) => ({
+      status: "ok",
+      model,
+      endpoint: endpointAt(baseUrl),
+    }),
+  };
+}
+
+/** Another server, with its key if it has one, never over plain `http:` to another computer. */
+function server({ baseUrl }: SettingsOf["server"]): Provider {
+  const keySafe = keySafeAt(baseUrl);
+  return {
+    key: { name: KEYS.server, checkUrl: `${baseUrl}/models`, forAddress: true, required: false },
+    keySafe,
+    listsZdr: false,
+    reach: reachAt(baseUrl),
+    status: (hasKey) => ({
+      kind: "server",
+      baseUrl,
+      hasKey,
+      onLocalNetwork: onLocalNetwork(baseUrl),
+    }),
+    models: async (fetchFn, _allowRetaining, credentials) => {
+      const key = (await credentials.get(KEYS.server)) ?? undefined;
+      if (key !== undefined && !keySafe) return { status: "insecure-server" };
+      return serverModels(fetchFn, baseUrl, key);
+    },
+    endpoint: async (credentials, { model }) => {
+      const key = await credentials.get(KEYS.server);
+      if (key === null) return { status: "ok", model, endpoint: endpointAt(baseUrl) };
+      if (!keySafe) return { status: "insecure-server" };
+      return { status: "ok", model, endpoint: endpointAt(baseUrl, key) };
+    },
+  };
+}
+
+/** Each kind's provider, from its settings. */
+const PROVIDERS = {
+  openrouter: () => openRouter,
+  ollama: local,
+  lmstudio: local,
+  server,
+} satisfies { readonly [K in ProviderKind]: (settings: SettingsOf[K]) => Provider };
+
+/** The provider `settings` names. */
+export function providerOf(settings: ProviderSettings): Provider {
+  switch (settings.kind) {
+    case "openrouter":
+      return PROVIDERS.openrouter();
+    case "ollama":
+      return PROVIDERS.ollama(settings);
+    case "lmstudio":
+      return PROVIDERS.lmstudio(settings);
+    case "server":
+      return PROVIDERS.server(settings);
+  }
+}
+
+/** The settings for the provider Settings chose: a local server's default address if it gave none. */
+export function settingsOf(choice: ProviderChoice): ProviderSettings {
+  switch (choice.kind) {
+    case "openrouter":
+      return { kind: "openrouter" };
+    case "server":
+      return { kind: "server", baseUrl: withoutSlash(choice.baseUrl) };
+    default:
+      return {
+        kind: choice.kind,
+        baseUrl: withoutSlash(choice.baseUrl ?? LOCAL_DEFAULTS[choice.kind]),
+      };
+  }
+}
+
+/** An address without the slashes it ends in. */
+function withoutSlash(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, "");
+}

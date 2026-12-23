@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import { answerQuestion } from "./questions.js";
 
 type ProjectSummary = {
   sessionId: string;
@@ -58,13 +59,13 @@ export async function exportFromEditor(
     const asked = page.getByRole("alertdialog", {
       name: "This site contains code that will run for your visitors",
     });
-    await asked.getByRole("button", { name: code }).click();
+    await answerQuestion(asked, code, "The question about the site's code");
   }
   const prompt = page.getByRole("alertdialog", { name: "Add your site's web address?" });
   const options = page.getByRole("dialog", { name: "Export Site" });
   await expect(prompt.or(options)).toBeVisible();
   if (await prompt.isVisible()) {
-    await prompt.getByRole("button", { name: "Export without it" }).click();
+    await answerQuestion(prompt, "Export without it", "The question for the web address");
   }
   await options.getByRole("button", { name: "Export…" }).click();
   const report = page.getByRole("dialog", { name: "Site exported" });
@@ -73,6 +74,28 @@ export async function exportFromEditor(
   await report.getByRole("button", { name: "Done" }).click();
   await expect(report).toBeHidden();
   return text;
+}
+
+/**
+ * Opens the site with the title bar's Preview, in `app`'s window `page`; the first address Preview
+ * asks the system to open, caught instead of opened in the default browser. The poll fails if two
+ * come before it reads one; one asked for later isn't seen.
+ */
+export async function previewAddress(app: ElectronApplication, page: Page): Promise<string> {
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    Object.assign(globalThis, { opened });
+    Object.assign(shell, {
+      openExternal: async (url: string) => {
+        opened.push(url);
+      },
+    });
+  });
+  const opened = () =>
+    app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
+  await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
+  await expect.poll(opened).toHaveLength(1);
+  return (await opened())[0] ?? "";
 }
 
 /**

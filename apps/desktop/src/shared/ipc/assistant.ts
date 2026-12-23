@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { DomainApi } from "../ipc-api.js";
+import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema } from "./project.js";
 
 /**
@@ -24,21 +26,49 @@ const baseUrlSchema = z
     message: "A server's address starts with http:// or https://.",
   });
 
+/**
+ * A server's address as people are shown it: its host and port (`192.168.1.101:1234`), never
+ * `http://` or a path (UI rules §8.3). One that won't parse is shown whole, so no other matches it.
+ */
+export function serverHost(baseUrl: string): string {
+  return URL.canParse(baseUrl) ? new URL(baseUrl).host : baseUrl;
+}
+
 /** Where requests go (§2). Never a key: only whether there is one. */
 const providerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("openrouter"), signedIn: z.boolean() }),
-  z.strictObject({ kind: z.enum(["ollama", "lmstudio"]), baseUrl: baseUrlSchema }),
-  z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema, hasKey: z.boolean() }),
+  z.strictObject({
+    kind: z.enum(["ollama", "lmstudio"]),
+    baseUrl: baseUrlSchema,
+    /**
+     * Whether its address is on this computer or the local network, by main's test (#2650): a
+     * server that didn't answer is then to be checked there, not the internet (#2652).
+     */
+    onLocalNetwork: z.boolean(),
+  }),
+  z.strictObject({
+    kind: z.literal("server"),
+    baseUrl: baseUrlSchema,
+    hasKey: z.boolean(),
+    /** As for Ollama and LM Studio. */
+    onLocalNetwork: z.boolean(),
+  }),
 ]);
-
-/** See {@link providerSchema}. */
-type AssistantProvider = z.infer<typeof providerSchema>;
 
 /** Whether requests leave this computer: the consent's wording, and whether a site is asked. */
 const reachSchema = z.enum(["this-computer", "openrouter", "server"]);
 
-/** See {@link reachSchema}. */
-type Reach = z.infer<typeof reachSchema>;
+/**
+ * A model's price per token, in US dollars, as OpenRouter lists it: what the cost of a model call
+ * cut part-way is estimated from, when OpenRouter can't say what it billed (#2670).
+ */
+export const modelPricesSchema = z.strictObject({
+  prompt: z.number().nonnegative(),
+  completion: z.number().nonnegative(),
+});
+
+/** See {@link modelPricesSchema}. */
+export type ModelPrices = z.infer<typeof modelPricesSchema>;
 
 /** A model the person can choose (§2). */
 const modelSchema = z.strictObject({
@@ -55,6 +85,8 @@ const modelSchema = z.strictObject({
   perReplyUsd: z.number().nonnegative().nullable(),
   /** Over the price threshold: asks once before it's chosen. */
   pricey: z.boolean(),
+  /** Its price per token (OpenRouter only); absent for an unpriced model. */
+  pricesUsd: modelPricesSchema.exactOptional(),
 });
 
 /** See {@link modelSchema}. */
@@ -64,9 +96,6 @@ const monthSchema = z.strictObject({
   spentUsd: z.number().nonnegative(),
   limitUsd: z.number().min(MONTHLY_LIMIT_MIN_USD).max(MONTHLY_LIMIT_MAX_USD),
 });
-
-/** See {@link monthSchema}. */
-type AssistantMonth = z.infer<typeof monthSchema>;
 
 /** The assistant as the panel and Settings show it. */
 const statusSchema = z.strictObject({
@@ -114,17 +143,11 @@ const settingsSchema = z.strictObject({
   allowRetainingModels: z.boolean().optional(),
 });
 
-/** See {@link settingsSchema}. */
-type AssistantSettings = z.infer<typeof settingsSchema>;
-
 /** What the person had selected when they sent the message (§6). */
 const contextSchema = z.strictObject({
   pageId: z.string().min(1).max(100).optional(),
   nodeId: z.string().min(1).max(100).optional(),
 });
-
-/** See {@link contextSchema}. */
-type MessageContext = z.infer<typeof contextSchema>;
 
 const signInResultSchema = z.strictObject({
   status: z.enum([
@@ -139,9 +162,6 @@ const signInResultSchema = z.strictObject({
     "failed",
   ]),
 });
-
-/** See {@link signInResultSchema}. */
-type SignInResult = z.infer<typeof signInResultSchema>;
 
 /** Why a message wasn't sent, or a reply stopped early. The panel words each with `t()`. */
 export const ASSISTANT_ERRORS = [
@@ -187,16 +207,10 @@ const sendResultSchema = z.union([
   z.strictObject({ status: errorSchema }),
 ]);
 
-/** See {@link sendResultSchema}. */
-type SendResult = z.infer<typeof sendResultSchema>;
-
 const modelsResultSchema = z.union([
   z.strictObject({ status: z.literal("ok"), models: z.array(modelSchema).max(1000) }),
   z.strictObject({ status: errorSchema }),
 ]);
-
-/** See {@link modelsResultSchema}. */
-type ModelsResult = z.infer<typeof modelsResultSchema>;
 
 /** A tool's name, as 4.9's tool layer names it. */
 const toolSchema = z.string().regex(/^[a-zA-Z]{1,64}$/);
@@ -424,6 +438,9 @@ const draftResultSchema = z.union([
   z.strictObject({ status: errorSchema }),
 ]);
 
+/** A draft's id, the renderer's for each it asks for: what Cancel names (#2660). */
+const draftIdSchema = z.uuid();
+
 /** See {@link draftResultSchema}. */
 export type DraftResult = z.infer<typeof draftResultSchema>;
 
@@ -525,63 +542,67 @@ export type AssistantEvent = z.infer<typeof eventSchema>;
 
 /** IPC channels of the `assistant` domain (`assistant:*`). Each one's arguments are checked. */
 export const assistantChannels = {
-  assistantStatus: {
+  status: {
     channel: "assistant:status",
     request: z.tuple([]),
     response: statusSchema,
   },
   /** The app's consent at the wording `version` shown; `false` is *Turn off*, which deletes the key. */
-  assistantSetEnabled: {
+  setEnabled: {
     channel: "assistant:set-enabled",
     request: z.tuple([z.boolean(), z.int().positive()]),
     response: statusSchema,
   },
-  assistantUpdate: {
+  update: {
     channel: "assistant:update",
     request: z.tuple([settingsSchema]),
     response: statusSchema,
   },
   /** OpenRouter sign-in (§3): `browser`, its callback; `code`, a code OpenRouter shows to paste. */
-  assistantSignIn: {
+  signIn: {
     channel: "assistant:sign-in",
     request: z.tuple([z.enum(["browser", "code"])]),
     response: signInResultSchema,
   },
   /** The code the person pasted, after a `code` sign-in. */
-  assistantFinishSignIn: {
+  finishSignIn: {
     channel: "assistant:finish-sign-in",
     request: z.tuple([z.string().trim().min(1).max(500)]),
     response: signInResultSchema,
   },
-  assistantCancelSignIn: {
+  /** Stops a sign-in waiting for its callback or code. */
+  cancelSignIn: {
     channel: "assistant:cancel-sign-in",
     request: z.tuple([]),
     response: z.null(),
   },
-  /** A key pasted in Advanced, for the provider chosen: checked with one request first. */
-  assistantSetKey: {
+  /**
+   * A key pasted in Advanced, for the provider chosen (OpenRouter's, or Another server's): checked
+   * with one request first.
+   */
+  setKey: {
     channel: "assistant:set-key",
     request: z.tuple([z.string().trim().min(1).max(500)]),
     response: signInResultSchema,
   },
-  assistantModels: {
+  models: {
     channel: "assistant:models",
     request: z.tuple([]),
     response: modelsResultSchema,
   },
   /** This site's consent (§4); `asked` is false until the person has answered. */
-  assistantSiteConsent: {
+  siteConsent: {
     channel: "assistant:site-consent",
     request: z.tuple([sessionIdSchema]),
     response: z.strictObject({ asked: z.boolean(), allowed: z.boolean() }),
   },
-  assistantSetSiteConsent: {
+  setSiteConsent: {
     channel: "assistant:set-site-consent",
     request: z.tuple([sessionIdSchema, z.boolean()]),
     response: z.null(),
   },
   /** Sends a message in the site's conversation; the reply comes as events with its `replyId`. */
-  assistantSend: {
+  send: {
     channel: "assistant:send",
     request: z.tuple([
       sessionIdSchema,
@@ -592,21 +613,32 @@ export const assistantChannels = {
   },
   /**
    * A one-off draft of the site's text (#873), outside the conversation and with no tools: main
-   * makes one model call and answers with the text. It changes nothing in the site.
+   * makes one model call and answers with the text, after the same checks as `send`, and adds its
+   * cost to the month's. It changes nothing in the site: the renderer keeps it, once the person
+   * has reviewed it, as one undo step.
    */
-  assistantDraft: {
+  draft: {
     channel: "assistant:draft",
-    request: z.tuple([sessionIdSchema, draftRequestSchema]),
+    request: z.tuple([sessionIdSchema, draftRequestSchema, draftIdSchema]),
     response: draftResultSchema,
   },
+  /**
+   * Cancels the draft with this id (#2660): main stops waiting for it at once, and the site may
+   * have another. A draft that has answered, or another site's, is left alone.
+   */
+  cancelDraft: {
+    channel: "assistant:cancel-draft",
+    request: z.tuple([sessionIdSchema, draftIdSchema]),
+    response: z.null(),
+  },
   /** Stops the reply: no further model or tool call. Changes made stay, and stay undoable. */
-  assistantStop: {
+  stop: {
     channel: "assistant:stop",
     request: z.tuple([replyIdSchema]),
     response: z.null(),
   },
   /** Forgets the site's conversation (*New conversation*). */
-  assistantNewConversation: {
+  newConversation: {
     channel: "assistant:new-conversation",
     request: z.tuple([sessionIdSchema]),
     response: z.null(),
@@ -616,16 +648,17 @@ export const assistantChannels = {
    * reply wrote it (the Markdown token's `href`). Main opens only a web address that reply holds,
    * in its own copy of the conversation.
    */
-  assistantOpenLink: {
+  openLink: {
     channel: "assistant:open-link",
     request: z.tuple([sessionIdSchema, replyIdSchema, z.string().min(1).max(2000)]),
     response: z.strictObject({ status: z.enum(["opened", "refused", "failed"]) }),
   },
   /**
    * Applies a reply's held changes (6.9e): each as the undo step it would have been, asking the
-   * person where it would. The outcome comes as a `held` event too.
+   * person where it would. The outcome comes as a `held` event too. `nothing-held` if the reply
+   * holds none, `busy` while a reply or another apply is under way.
    */
-  assistantApplyHeld: {
+  applyHeld: {
     channel: "assistant:apply-held",
     request: z.tuple([sessionIdSchema, replyIdSchema]),
     response: z.strictObject({ status: z.enum(["applied", "nothing-held", "busy", "no-site"]) }),
@@ -634,19 +667,19 @@ export const assistantChannels = {
    * The person's answer to the question `callId` that reply `replyId` asked and waits on (5.16):
    * `not-asked` when it isn't waiting on that one, as once it has stopped.
    */
-  assistantAnswer: {
+  answer: {
     channel: "assistant:answer",
     request: z.tuple([sessionIdSchema, replyIdSchema, callIdSchema, questionAnswerSchema]),
     response: z.strictObject({ status: z.enum(["answered", "not-asked"]) }),
   },
   /** Discards a reply's held changes (6.9e): the site stays as it is. */
-  assistantDiscardHeld: {
+  discardHeld: {
     channel: "assistant:discard-held",
     request: z.tuple([sessionIdSchema, replyIdSchema]),
     response: z.null(),
   },
   /** The site's conversation so far, for a panel opened again. */
-  assistantConversation: {
+  conversation: {
     channel: "assistant:conversation",
     request: z.tuple([sessionIdSchema]),
     response: z.array(turnSchema).max(500),
@@ -656,66 +689,13 @@ export const assistantChannels = {
 /** Messages the main process sends the editor window. Its preload checks each one's arguments. */
 export const assistantEvents = {
   event: { channel: "assistant:event", args: z.tuple([eventSchema]) },
-} as const;
+} as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.assistant` (ADR 0026 §7). */
-export interface AssistantApi {
-  status(): Promise<AssistantStatus>;
-  /** The app's consent at the wording `version`; `false` is *Turn off*: it deletes the key. */
-  setEnabled(enabled: boolean, version: number): Promise<AssistantStatus>;
-  update(settings: AssistantSettings): Promise<AssistantStatus>;
-  /** OpenRouter sign-in: `browser`, its callback; `code`, OpenRouter shows a code to paste. */
-  signIn(mode: "browser" | "code"): Promise<SignInResult>;
-  /** The code the person pasted, after `signIn("code")`. */
-  finishSignIn(code: string): Promise<SignInResult>;
-  /** Stops a sign-in waiting for its callback or code. */
-  cancelSignIn(): Promise<void>;
-  /** A key pasted in Advanced: OpenRouter's, or Another server's. */
-  setKey(key: string): Promise<SignInResult>;
-  models(): Promise<ModelsResult>;
-  siteConsent(session: string): Promise<{ asked: boolean; allowed: boolean }>;
-  setSiteConsent(session: string, allowed: boolean): Promise<void>;
-  /** Sends a message; the reply comes as events with the `replyId` this answers. */
-  send(session: string, text: string, context: MessageContext): Promise<SendResult>;
-  /**
-   * A one-off draft of the site's text, with no tools (#873): the same checks as `send`, one
-   * model call, its cost added to the month's. It changes nothing: the renderer keeps it, after
-   * the person has reviewed it, as one undo step.
-   */
-  draft(session: string, request: DraftRequest): Promise<DraftResult>;
-  /** Stops the reply: changes made stay, and stay undoable. */
-  stop(replyId: string): Promise<void>;
-  newConversation(session: string): Promise<void>;
-  /**
-   * Applies reply `replyId`'s held changes (6.9e): `nothing-held` if it holds none, `busy` while
-   * a reply or another apply is under way.
-   */
-  applyHeld(
-    session: string,
-    replyId: string,
-  ): Promise<{ status: "applied" | "nothing-held" | "busy" | "no-site" }>;
-  /** Discards reply `replyId`'s held changes (6.9e). */
-  discardHeld(session: string, replyId: string): Promise<void>;
-  /**
-   * Answers the question `callId` that reply `replyId` waits on (5.16): `not-asked` when it isn't
-   * waiting on that one.
-   */
-  answer(
-    session: string,
-    replyId: string,
-    callId: string,
-    answer: QuestionAnswer,
-  ): Promise<{ status: "answered" | "not-asked" }>;
-  conversation(session: string): Promise<ConversationTurn[]>;
-  /**
-   * Opens `href`, a link in that reply as the reply wrote it (its Markdown token's `href`), in the
-   * browser: only a web address the reply holds.
-   */
-  openLink(
-    session: string,
-    replyId: string,
-    href: string,
-  ): Promise<{ status: "opened" | "refused" | "failed" }>;
-  /** Calls `listener` with each event main pushes. Returns a stop function. */
-  onEvent(listener: (event: AssistantEvent) => void): () => void;
-}
+/** `window.webforge.assistant` (ADR 0026 §7). One method for each of its calls (#1987). */
+export type AssistantApi = DomainApi<
+  typeof assistantChannels,
+  {
+    /** Calls `listener` with each event main pushes. Returns a stop function. */
+    readonly onEvent: (listener: (event: AssistantEvent) => void) => () => void;
+  }
+>;

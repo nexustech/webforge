@@ -3,10 +3,12 @@ import {
   type FormActions,
   type FormField,
   FormPane,
+  type FormSaveReturn,
   type FormSchema,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatFacts, reason, t } from "@webforge/i18n";
+import { optionsOf } from "@webforge/i18n/components";
 import {
   DEFAULT_PORTS,
   DESTINATION_NAME_MAX,
@@ -303,10 +305,7 @@ function fieldsFor(
             name: "signIn",
             label: t("publish.fileTransfer.signIn"),
             path: "signIn.keyHandle",
-            options: (["password", "key"] as const).map((value) => ({
-              value,
-              label: t(`publish.fileTransfer.signIn.${value}`),
-            })),
+            options: optionsOf("publish.fileTransfer.signIn.", ["password", "key"]),
           } as const,
         ]
       : []),
@@ -316,10 +315,7 @@ function fieldsFor(
       name: "preset",
       label: t("publish.fileTransfer.preset"),
       help: t("publish.fileTransfer.preset.help"),
-      options: PRESETS.map((value) => ({
-        value,
-        label: t(`publish.fileTransfer.preset.${value}`),
-      })),
+      options: optionsOf("publish.fileTransfer.preset.", PRESETS),
       more: true,
     },
     {
@@ -327,10 +323,7 @@ function fieldsFor(
       name: "protocol",
       label: t("publish.fileTransfer.protocol"),
       path: "destination.protocol",
-      options: (["ftps", "sftp", "ftp"] as const).map((value) => ({
-        value,
-        label: t(`publish.fileTransfer.protocol.${value}`),
-      })),
+      options: optionsOf("publish.fileTransfer.protocol.", ["ftps", "sftp", "ftp"]),
       more: true,
     },
     {
@@ -439,7 +432,8 @@ export type FileTransferDestinationFormProps = {
         trust: FileTransferTrust,
       ) => Promise<ConnectionResult>)
     | undefined;
-  readonly onSave: (saved: FileTransferSaved) => void;
+  /** Saves it; a promise holds the form's Save until it settles (#2522). */
+  readonly onSave: (saved: FileTransferSaved) => FormSaveReturn;
   /** Why the last Save was refused, said by the form's buttons (#1737). */
   readonly refused?: { readonly message: string } | undefined;
   /** Back to Publish's list, which asks first when a value changed (#1456). */
@@ -467,16 +461,16 @@ function showFor(result: ConnectionResult | undefined, form: FormActions) {
 
 /** What More Options holds while it's folded, in a few words: "SFTP · port 2222 · /site". */
 function settingsSummary(values: FileTransferValues): string {
-  return [
-    t(`publish.fileTransfer.summary.${values.protocol}`),
-    values.port.trim() === ""
-      ? undefined
-      : t("publish.fileTransfer.summary.port", { port: values.port.trim() }),
-    values.folder.trim() === "" ? undefined : values.folder.trim(),
-    values.redirectRules ? t("publish.fileTransfer.summary.redirects") : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+  return formatFacts(
+    [
+      t(`publish.fileTransfer.summary.${values.protocol}`),
+      values.port.trim() === ""
+        ? undefined
+        : t("publish.fileTransfer.summary.port", { port: values.port.trim() }),
+      values.folder.trim() === "" ? undefined : values.folder.trim(),
+      values.redirectRules ? t("publish.fileTransfer.summary.redirects") : undefined,
+    ].filter((part) => part !== undefined),
+  );
 }
 
 /** What Test connection found, in the person's words: for the list of destinations too. */
@@ -750,7 +744,7 @@ function TestConnection({
         type="button"
         size="sm"
         variant="outline"
-        disabled={state?.status === "testing"}
+        unavailable={state?.status === "testing" && reason("publish.destinations.testing.reason")}
         onClick={onTest}
       >
         {t("publish.test.button")}

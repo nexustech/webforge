@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural } from "@webforge/i18n";
 import {
   type CollectionId,
   collectionById,
@@ -47,6 +47,7 @@ function postOf(
   if (DATE.test(date)) entry.date = date;
   const summary = (fields.summary ?? fields.description ?? "").trim();
   if (summary !== "") entry.summary = summary.slice(0, ITEM_VALUE_MAX);
+  // pieces: tags as the site keeps them, which its pages split at commas
   const tags = tagNames(fields.tags ?? "").join(", ");
   if (tags !== "") entry.tags = tags.slice(0, ITEM_VALUE_MAX);
   return { title, entry, body: markdownToRichText(markdown) };
@@ -100,10 +101,7 @@ export function importPosts(
   const ids = posts.map(() => newId("page"));
   const [first] = ids;
   if (first === undefined) return 0;
-  const label =
-    posts.length === 1
-      ? t("blog.history.imported.one")
-      : t("blog.history.imported.other", { count: posts.length });
+  const label = plural("blog.history.imported", posts.length);
   editShowing(session, "insert", label, first, (draft) => {
     posts.forEach((post, index) => {
       const id = ids[index];

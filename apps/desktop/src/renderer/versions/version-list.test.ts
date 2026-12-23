@@ -13,7 +13,7 @@ describe("the open site's versions, as the panel shows them (4.6)", () => {
 
     await list.refresh();
 
-    expect(list.state.getState()).toEqual({ status: "ready", versions: [], bytes: 10 });
+    expect(list.state.getState()).toEqual({ status: "ready", value: { versions: [], bytes: 10 } });
   });
 
   it("shows the newest listing, never one that comes back after it", async () => {
@@ -31,7 +31,37 @@ describe("the open site's versions, as the panel shows them (4.6)", () => {
     answerFirst(ok(1));
     await first;
 
-    expect(list.state.getState()).toMatchObject({ bytes: 2 });
+    expect(list.state.getState()).toMatchObject({ value: { bytes: 2 } });
+  });
+
+  it("keeps the newest listing when an older one fails after it (#2499)", async () => {
+    let failFirst: (error: Error) => void = () => undefined;
+    const answers = [
+      new Promise<ListVersionsResult>((_, reject) => {
+        failFirst = reject;
+      }),
+      Promise.resolve(ok(2)),
+    ];
+    const list = createVersionList(() => answers.shift() ?? Promise.resolve(ok(0)));
+
+    const first = list.refresh();
+    await list.refresh();
+    failFirst(new Error("main went away"));
+    await first;
+
+    expect(list.state.getState()).toMatchObject({ status: "ready", value: { bytes: 2 } });
+  });
+
+  it("suggests Clean up while main says it's worth it, until dismissed for this opening (#2247)", async () => {
+    const list = createVersionList(async () => ({ ...ok(10), cleanUpFrees: 9_000_000 }));
+    await list.refresh();
+    expect(list.state.getState()).toMatchObject({ value: { cleanUpFrees: 9_000_000 } });
+
+    list.dismissCleanUp();
+    expect(list.state.getState()).toEqual({ status: "ready", value: { versions: [], bytes: 10 } });
+    // Listed again, as each time the panel shows: still not suggested this opening.
+    await list.refresh();
+    expect(list.state.getState()).not.toHaveProperty("value.cleanUpFrees");
   });
 
   it("says it failed when main can't list them, or the call fails", async () => {

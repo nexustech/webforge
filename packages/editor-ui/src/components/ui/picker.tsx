@@ -1,4 +1,4 @@
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
@@ -365,7 +365,10 @@ export function Picker<Item extends PickerItem>({
         <DialogFooter className="items-center">
           <div className="flex flex-1 flex-wrap gap-1.5">{actions}</div>
           <DialogCancel onClick={() => onOpenChange(false)}>{t("ui.picker.cancel")}</DialogCancel>
-          <Button type="button" disabled={active === undefined} onClick={() => choose(active)}>
+          <Button
+            unavailable={active === undefined && reason("ui.picker.choose.none")}
+            onClick={() => choose(active)}
+          >
             {t("ui.picker.choose")}
           </Button>
         </DialogFooter>

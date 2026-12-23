@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
+import { screen, userEvent } from "storybook/test";
 import type { ListVersionsResult } from "../../shared/ipc/versions.js";
-import { panelStory } from "../testing/stories.js";
+import { askFirstForTest } from "../testing/fixtures.js";
+import { type PanelStoryFixture, panelStory } from "../testing/stories.js";
 import { registerVersionHistoryPanel } from "./register-version-history-panel.js";
 import { createVersionList } from "./version-list.js";
 
@@ -22,15 +25,28 @@ const actions = {
 };
 
 /** The panel on a site whose versions main lists as `listed`. */
-const storyOf = (listed: ListVersionsResult) =>
-  panelStory((panels) =>
-    registerVersionHistoryPanel(
-      panels,
-      createVersionList(async () => listed),
-      actions,
-      () => undefined,
-    ),
+const storyOf = (listed: ListVersionsResult, fixture: PanelStoryFixture = {}) =>
+  panelStory(
+    (panels) =>
+      registerVersionHistoryPanel(panels, {
+        list: createVersionList(async () => listed),
+        actions,
+        onSave: () => undefined,
+        askFirst: askFirstForTest(),
+      }),
+    fixture,
   );
+
+/**
+ * The height Version History's panel has in a 960 × 600 window, the app's smallest, measured in the
+ * built app (#2255): 307 CSS px, opened from the folded left column. At 125% text the smallest
+ * window is 1200 × 750 where the screen's work area allows it (`zoomedMinimumSize` caps it below
+ * that on a smaller screen); that window lays out as 960 × 600 does, so it's 307 CSS px there too,
+ * drawn at 384.
+ */
+const PANEL_AT_960 = 307;
+/** What the story's box adds around the panel: its title row (the app's tab row) and padding. */
+const AROUND = 30 + 24;
 
 /**
  * A site with the person's own versions and {appName}'s, newest first. The longest content (#1867):
@@ -94,6 +110,25 @@ export const At125: Story = {
   render: () => <div style={{ zoom: 1.25 }}>{storyOf(LISTED).render()}</div>,
 };
 
+/**
+ * Clean Up suggested (#2247): the site's file holds space it would give back, left from before
+ * this opening. At the height Version History has in a 960 × 600 window, so the list still shows a
+ * row under the suggestion.
+ */
+export const CleanUpSuggested: Story = storyOf(
+  { ...LISTED, cleanUpFrees: 12_582_912 },
+  { height: PANEL_AT_960 + AROUND },
+);
+
+/** The same at 125% interface text: the same CSS height, drawn a quarter larger. */
+export const CleanUpSuggestedAt125: Story = {
+  render: () => (
+    <div style={{ zoom: 1.25 }}>
+      {storyOf({ ...LISTED, cleanUpFrees: 12_582_912 }, { height: PANEL_AT_960 + AROUND }).render()}
+    </div>
+  ),
+};
+
 /** A new site, with no versions yet. */
 export const NoVersions: Story = storyOf({ status: "ok", bytes: 0, versions: [] });
 
@@ -141,3 +176,31 @@ export const RenamedAndKept: Story = storyOf({
     },
   ],
 });
+
+/** Opens version `name`'s menu, chooses `item` and waits for its question. */
+const asking = (name: string, item: string) => async () => {
+  await userEvent.click(
+    await screen.findByRole("button", { name: t("versionHistory.actions", { name }) }),
+  );
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+  await screen.findByRole("alertdialog");
+};
+
+/**
+ * A question's stories are drawn in a box that, with the story's own padding, fills the screenshot
+ * (480 px) exactly, so the picture shows the whole overlay behind the question, not the top of a
+ * taller one.
+ */
+const ASKED_HEIGHT = 452;
+
+/** Restore… asks first, in the ordinary colour: Undo brings the site back (D7, #1445). */
+export const RestoreAsked: Story = {
+  ...storyOf(LISTED, { height: ASKED_HEIGHT }),
+  play: asking("Before the new menu", t("versionHistory.restore")),
+};
+
+/** Delete… asks first, in red: a deleted version can't be brought back (T6, #1445). */
+export const DeleteAsked: Story = {
+  ...storyOf(LISTED, { height: ASKED_HEIGHT }),
+  play: asking("Before the new menu", t("versionHistory.delete")),
+};

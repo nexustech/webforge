@@ -2,8 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
-import { createPreferencesStore } from "../../shell/preferences-store.js";
+import { preferencesForTest } from "../../testing/fixtures.js";
+import { stylePreviewsForTest } from "../../testing/item-previews.js";
 import { dialogStory, scrollToTop } from "../../testing/stories.js";
+import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";
 import { createStyleDialog } from "./style-state.js";
@@ -52,7 +54,16 @@ const groupStory = (
       session.select(item);
       const state = createStyleDialog();
       state.setState({ open: true, since: openStyle(session), scope: "this" });
-      return <StyleDialog session={session} state={state} preferences={createPreferencesStore()} />;
+      return (
+        <StyleDialog
+          session={session}
+          state={state}
+          asks={themeAsksForTest()}
+          preferences={preferencesForTest()}
+          itemPreviews={stylePreviewsForTest}
+          itemCss={itemCssForTest()}
+        />
+      );
     },
     { site: site(item, values) },
   ),

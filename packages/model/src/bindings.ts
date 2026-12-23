@@ -34,7 +34,7 @@ export const isItemBinding = (value: unknown): value is ItemBinding =>
   typeof value === "string" && ITEM_BINDING.test(value);
 
 /** What a field can be bound to: a Site Settings value, or a field of the item it is drawn for. */
-export type Binding = BindableSetting | ItemBinding;
+type Binding = BindableSetting | ItemBinding;
 
 const isBinding = (value: unknown): value is Binding =>
   bindableSettingSchema.safeParse(value).success || isItemBinding(value);

@@ -3,12 +3,14 @@ import { act, renderHook } from "@testing-library/react";
 import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { FormField, FormSpec } from "./form-spec.js";
+import type { FormField, FormSpec, FormValues } from "./form-spec.js";
 import {
   applyListChange,
   changedGroups,
   checkForm,
+  heldTooLong,
   issueOf,
+  itemFieldAt,
   itemIssuesOf,
   unplacedIssues,
   useForm,
@@ -73,6 +75,114 @@ describe("checkForm (2.21)", () => {
   });
 });
 
+describe("a text too long (#2231)", () => {
+  type Long = { readonly name: string; readonly tags: readonly string[]; readonly size: string };
+  const longSchema = z.object({
+    name: z.string().trim().max(5),
+    tags: z.array(z.string()).max(1),
+    size: z.number().max(10),
+  });
+  const long: FormSpec<Long, z.infer<typeof longSchema>> = {
+    fields: [
+      { kind: "text", name: "name", label: "Name" },
+      { kind: "text", name: "size", label: "Size" },
+    ],
+    schema: longSchema,
+    toModel: (each) => ({ name: each.name, tags: [...each.tags], size: Number(each.size) }),
+  };
+  const issues = (change: Partial<Long>) =>
+    checkForm(long, { name: "Rosa", tags: [], size: "1", ...change }).issues;
+
+  it("says a text's limit, as the schema counts it: trimmed", () => {
+    expect(issues({ name: "Rosalind" })).toEqual([
+      expect.objectContaining({ path: ["name"], maxLength: 5 }),
+    ]);
+    expect(issues({ name: "  Rosie  " })).toEqual([]);
+  });
+
+  it("never takes a list's most items or a number's largest for a text too long", () => {
+    const [tags] = issues({ tags: ["a", "b"] });
+    const [size] = issues({ size: "11" });
+    expect(tags?.path).toEqual(["tags"]);
+    expect(tags).not.toHaveProperty("maxLength");
+    expect(size?.path).toEqual(["size"]);
+    expect(size).not.toHaveProperty("maxLength");
+  });
+
+  it("holds Save saying so, with the field's label, when the first problem is a text too long", () => {
+    const values = { name: "Rosalind", tags: [], size: "1" };
+    expect(heldTooLong(long, values, checkForm(long, values).issues)).toBe(
+      "“Name” is too long: shorten it to 5 characters or fewer.",
+    );
+  });
+
+  it("names a list item's field, not the list, when its text is too long", () => {
+    const listed: FormSpec<{ readonly devices: readonly FormValues[] }, unknown> = {
+      fields: [
+        {
+          kind: "list",
+          name: "devices",
+          label: "Devices",
+          itemLabel: "Device",
+          addLabel: "Add Device",
+          removeLabel: (name) => `Remove ${name}`,
+          itemFields: [{ kind: "text", name: "name", label: "Name" }],
+        },
+      ],
+      schema: z.object({ devices: z.array(z.object({ name: z.string().max(5) })) }),
+      toModel: (each) => each,
+    };
+    const values = { devices: [{ id: "a", name: "Rosalind" }] };
+    expect(heldTooLong(listed, values, checkForm(listed, values).issues)).toBe(
+      "“Name” is too long: shorten it to 5 characters or fewer.",
+    );
+  });
+
+  it("names the item field the list shows the text under, for a list at the form's root too", () => {
+    // A list at path "" (the whole of the form's values), as a list field may be.
+    const root: FormField = {
+      kind: "list",
+      name: "rows",
+      path: "",
+      label: "Rows",
+      itemLabel: "Row",
+      addLabel: "Add Row",
+      removeLabel: (name) => `Remove ${name}`,
+      itemFields: [
+        { kind: "text", name: "name", label: "Name" },
+        { kind: "text", name: "note", label: "Note" },
+      ],
+    };
+    const atRoot: FormSpec<{ readonly rows: readonly FormValues[] }, unknown> = {
+      fields: [root],
+      schema: z.object({}),
+      toModel: (each) => each,
+    };
+    const rows = [{ id: "a", name: "Rosalind", note: "" }];
+    const tooLong = { path: [0, "name"], message: "Too long", maxLength: 5 };
+    expect(itemFieldAt(root, tooLong.path)).toEqual({ index: 0, name: "name", label: "Name" });
+    // The field shows it under Name, and Save names Name.
+    expect(itemIssuesOf(root, rows, [tooLong])).toEqual({ a: { name: "Too long" } });
+    expect(heldTooLong(atRoot, { rows }, [tooLong])).toBe(
+      "“Name” is too long: shorten it to 5 characters or fewer.",
+    );
+  });
+
+  it("leaves Save's reason to the form for any other first problem", () => {
+    const tooMany = { name: "Rosalind", tags: ["a", "b"], size: "1" };
+    const own = [{ path: ["name"], message: "A page is called that" }];
+    expect(
+      heldTooLong(long, tooMany, [...own, ...checkForm(long, tooMany).issues]),
+    ).toBeUndefined();
+    expect(heldTooLong(long, tooMany, issues({ tags: ["a", "b"] }))).toBeUndefined();
+    expect(heldTooLong(long, tooMany, [])).toBeUndefined();
+    // About no field the form shows: nothing to name.
+    expect(
+      heldTooLong(long, tooMany, [{ path: ["other"], message: "", maxLength: 3 }]),
+    ).toBeUndefined();
+  });
+});
+
 describe("a field's problems (2.21)", () => {
   const url: FormField = { kind: "text", name: "url", label: "Address", path: "social.profiles" };
 
@@ -110,7 +220,18 @@ describe("a field's problems (2.21)", () => {
         issues,
       ),
     ).toEqual({ b: { url: "Use a web address" } });
-    expect(unplacedIssues([profiles], issues)).toEqual([]);
+    expect(
+      unplacedIssues(
+        [profiles],
+        {
+          profiles: [
+            { id: "a", url: "x" },
+            { id: "b", url: "y" },
+          ],
+        },
+        issues,
+      ),
+    ).toEqual([]);
   });
 
   it("of an empty field name it, a list item's too (#1737)", () => {
@@ -139,9 +260,50 @@ describe("a field's problems (2.21)", () => {
       { path: ["social", "profiles", 0, "url"], message: "Use a web address" },
       { path: ["publish"], message: "Something else" },
     ];
-    expect(unplacedIssues([url], issues)).toEqual([
+    expect(unplacedIssues([url], {}, issues)).toEqual([
       { path: ["publish"], message: "Something else" },
     ]);
+  });
+
+  describe("about a list item itself (#2612)", () => {
+    /** A list of `fields`, at `allowed`. */
+    const list = (...names: readonly string[]): FormField => ({
+      kind: "list",
+      name: "allowed",
+      label: "Allowed addresses",
+      itemLabel: "Address",
+      itemFields: names.map((name) => ({ kind: "text", name, label: name.toUpperCase() })),
+    });
+    const items = [
+      { id: "a", url: "https://maps.example.com", note: "" },
+      { id: "b", url: "not an address", note: "" },
+    ];
+    const atItem = { path: ["allowed", 1], message: "Enter a web address" };
+
+    it("shows at the field of an item that has only one", () => {
+      expect(itemIssuesOf(list("url"), items, [atItem])).toEqual({
+        b: { url: "Enter a web address" },
+      });
+      expect(unplacedIssues([list("url")], { allowed: items }, [atItem])).toEqual([]);
+    });
+
+    it("puts a field's own problem before one about its item, in any order", () => {
+      const own = { path: ["allowed", 1, "url"], message: "Too long" };
+      expect(itemIssuesOf(list("url"), items, [atItem, own])).toEqual({ b: { url: "Too long" } });
+      expect(itemIssuesOf(list("url"), items, [own, atItem])).toEqual({ b: { url: "Too long" } });
+    });
+
+    it("shows above the fields when the item has several, as when no field or item matches", () => {
+      expect(itemIssuesOf(list("url", "note"), items, [atItem])).toEqual({});
+      const nowhere = [
+        { path: ["allowed", 1], message: "Several fields" },
+        { path: ["allowed", 5, "url"], message: "Past the end" },
+        { path: ["allowed", 0, "colour"], message: "No such field" },
+        { path: ["allowed", "footer.copyright"], message: "A record's key" },
+        { path: ["allowed", "1"], message: "A position as text" },
+      ];
+      expect(unplacedIssues([list("url", "note")], { allowed: items }, nowhere)).toEqual(nowhere);
+    });
   });
 });
 

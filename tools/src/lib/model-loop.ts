@@ -6,7 +6,10 @@
 import type { McpTool, ToolAnswer } from "@webforge/tools/lib/mcp-client";
 import { z } from "zod";
 
-/** The assistant's limits for one reply (assistant-loop.ts:34), and the trial's time limit. */
+/**
+ * The assistant's limits for one reply (`REPLY_CAPS`, assistant-loop.ts), and the trial's time
+ * limit.
+ */
 export type LoopCaps = {
   readonly toolCalls: number;
   readonly modelCalls: number;
@@ -16,13 +19,7 @@ export type LoopCaps = {
 
 /** Why the loop ended, in the assistant's words where it has them. */
 /** `token-limit`: a reply cut off at its `max_tokens` with no tool call, the trial's main question. */
-export type LoopStop =
-  | "done"
-  | "token-limit"
-  | "tool-cap"
-  | "model-call-cap"
-  | "time"
-  | "model-error";
+type LoopStop = "done" | "token-limit" | "tool-cap" | "model-call-cap" | "time" | "model-error";
 
 export type LoopResult = {
   readonly stop: LoopStop;

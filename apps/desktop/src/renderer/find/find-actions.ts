@@ -157,13 +157,13 @@ export function replaceOne(
   session.flush();
   const site = session.history.document.getState();
   const designId = spot.kind === "element" ? designAt(site, spot.on)?.id : undefined;
-  const design = designId === undefined ? "" : inDesign(site, designId);
+  const replaced = t("findReplace.history.replacedOne", {
+    find: quoted(options.query),
+    replace: quoted(replacement),
+  });
   session.edit(
     "props",
-    t("findReplace.history.replacedOne", {
-      find: quoted(options.query),
-      replace: quoted(replacement),
-    }) + design,
+    designId === undefined ? replaced : inDesign(site, designId, replaced),
     (draft) => {
       replaceInSite(draft, session.library, options, replacement, [spot], occurrence);
     },
@@ -221,6 +221,7 @@ export async function replaceAll(
       action: t("findReplace.confirm.action", quotes),
       confirm: t("findReplace.replaceAll"),
       destructive: false,
+      skippable: true,
       affectedPages: pages,
     });
     if (!confirmed) return 0;

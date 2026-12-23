@@ -221,7 +221,7 @@ export const keptAddressFileSchema = z
  * An old address kept working (#862, SEO-5, G7): the export writes a page there that sends
  * visitors and search engines on to `page`, wherever it is now.
  */
-export const keptAddressSchema = z.strictObject({
+const keptAddressSchema = z.strictObject({
   from: keptAddressFileSchema,
   page: pageIdSchema,
 });

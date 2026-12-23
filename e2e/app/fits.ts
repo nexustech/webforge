@@ -1,46 +1,203 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
 import { timeForRun } from "./budget.js";
+import { editor } from "./editor.js";
 import { settled } from "./settled.js";
 
 // Whether a dialog or panel fits the window (product owner, 26 Nov 2026; CLAUDE.md, "Every dialog
 // and panel fits the window"): inside it and below the title bar, never scrolling sideways, never
 // scrolling itself as well as something inside it, its top still as its content changes, and at
-// most one scroll area under the pointer anywhere in it. `dialog-fit.spec.ts` holds every dialog
+// most one scroll area under the pointer anywhere in it. dialog-fit's rounds hold every dialog
 // and panel to these (#1433); the styling dialogs' spec adds their own (#1440, H3).
 
 /**
  * Sizes the editor's window to `width` × `height` px, at `zoom` times the interface's text
- * (Settings' text size, 125% as 1.25), and waits until the page is as wide as that makes it: the
- * window unmaximized, and allowed smaller than the least it keeps for the size of its text (#1195).
+ * (Settings' text size, 125% as 1.25), and waits until the page is that size: the window
+ * unmaximized, and allowed smaller than the least it keeps for the size of its text (#1195).
+ * The zoom first, then the size: zooming grows the window's least size, and may grow the window.
  * Returns the page's width and height in CSS px.
+ *
+ * The zoom is set as a person sets it, with View's keys, through the editor's own preferences, so
+ * the editor draws what that zoom shows, Reset Interface Zoom in View included (#2256). For the
+ * editor's window, with no menu or dialog open while the zoom changes: no command runs then.
+ *
+ * A window its screen can't hold at that size fails saying so, with the screen's work area, rather
+ * than as a pixel or two short (#2274).
  */
 export async function sizeWindow(
   app: ElectronApplication,
   page: Page,
   { width, height, zoom = 1 }: { width: number; height: number; zoom?: number },
 ): Promise<{ width: number; height: number }> {
-  await page.evaluate(
-    (interfaceZoom) =>
-      (
-        window as unknown as { webforge: { prefs: { set(change: unknown): Promise<unknown> } } }
-      ).webforge.prefs.set({ interfaceZoom }),
-    zoom,
-  );
-  const css = Math.floor(width / zoom);
-  await expect(async () => {
-    await app.evaluate(
-      ({ BrowserWindow }, size) => {
+  await zoomInterface(page, zoom);
+  const css = { width: Math.floor(width / zoom), height: Math.floor(height / zoom) };
+  // Why the window is short, when its screen holds it so: as last read.
+  let held: string | undefined;
+  try {
+    await expect(async () => {
+      held = undefined;
+      await app.evaluate(
+        ({ BrowserWindow }, size) => {
+          const main = BrowserWindow.getAllWindows()[0];
+          main?.unmaximize();
+          main?.setMinimumSize(600, 400);
+          main?.setContentSize(size.width, size.height);
+        },
+        { width, height },
+      );
+      const inner = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }));
+      // Read once the page has its size: a window manager resizes the window after the call.
+      const placed = await app.evaluate(({ BrowserWindow, screen }) => {
         const main = BrowserWindow.getAllWindows()[0];
-        main?.unmaximize();
-        main?.setMinimumSize(600, 400);
-        main?.setContentSize(size.width, size.height);
-      },
-      { width, height },
-    );
-    const inner = await page.evaluate(() => window.innerWidth);
-    expect(Math.abs(inner - css)).toBeLessThanOrEqual(1);
-  }).toPass();
+        if (main === undefined) return undefined;
+        const [contentWidth = 0, contentHeight = 0] = main.getContentSize();
+        // On Windows the outer bounds can include the window's invisible resize borders, which
+        // makes the frame `heldShort` works out a few px larger than it shows.
+        const bounds = main.getBounds();
+        return {
+          content: { width: contentWidth, height: contentHeight },
+          bounds,
+          workArea: screen.getDisplayMatching(bounds).workArea,
+        };
+      });
+      held =
+        placed === undefined
+          ? undefined
+          : heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
+      expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: timeForRun(20_000) });
+  } catch (error) {
+    if (held !== undefined) throw new Error(held, { cause: error });
+    throw error;
+  }
   return page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+}
+
+/** A size in px. */
+type Size = { readonly width: number; readonly height: number };
+
+/** A rectangle on the screen in px: a window's outer bounds, or a screen's work area. */
+type Rect = Size & { readonly x: number; readonly y: number };
+
+/**
+ * Why a window whose content was asked to be `asked` is `got`, when its screen holds it short: its
+ * frame (its outer `bounds` less its content) and the size asked for together are more than the
+ * screen's `workArea`, in the direction it's short. Undefined when it isn't short by more than a
+ * pixel, or would fit its screen, whatever made it short then (#2274). Only the window's size is
+ * compared, not where it is: a window that fits can be moved to fit.
+ */
+export function heldShort(
+  asked: Size,
+  got: Size,
+  bounds: Rect,
+  workArea: Rect,
+): string | undefined {
+  const reasons: string[] = [];
+  for (const [side, word] of [
+    ["width", "wide"],
+    ["height", "high"],
+  ] as const) {
+    const frame = bounds[side] - got[side];
+    if (got[side] < asked[side] - 1 && asked[side] + frame > workArea[side]) {
+      reasons.push(
+        `can't be ${asked[side]} px ${word}: with its frame's ${frame} px it would be ${asked[side] + frame}, and it's ${got[side]}`,
+      );
+    }
+  }
+  if (reasons.length === 0) return undefined;
+  return `The screen's work area is ${workArea.width} × ${workArea.height} px, so the window ${reasons.join("; and ")}. Ask for a size that fits the screen, or run on a larger one.`;
+}
+
+/** The interface's zoom, as main holds it (Settings' text size, 1.25 for 125%). */
+const interfaceZoomOf = (page: Page): Promise<number> =>
+  page.evaluate(
+    async () =>
+      (
+        await (
+          window as unknown as {
+            webforge: { prefs: { get(): Promise<{ interfaceZoom: number }> } };
+          }
+        ).webforge.prefs.get()
+      ).interfaceZoom,
+  );
+
+/**
+ * Zooms the interface to `zoom` with View's Zoom In and Zoom Out Interface keys, one step at a time,
+ * each step waited for in main and then in the page's own scale, so the window is at its zoom
+ * before anything is sized (#2256). A step that doesn't land fails at once, and isn't pressed
+ * again: the app takes every press, quick ones included, unless a menu or dialog is open. One is
+ * pressed only in a quiet window, and a window that isn't fails naming what's in the way (#2274).
+ */
+async function zoomInterface(page: Page, zoom: number): Promise<void> {
+  let now = await interfaceZoomOf(page);
+  while (now !== zoom) {
+    const inTheWay = await keepingKeysFrom(page);
+    if (inTheWay.length > 0) {
+      throw new Error(
+        `Zoom ${zoom} is pressed with View's keys, which do nothing with ${inTheWay.join(" and ")}: close it, or move the focus out of it, first`,
+      );
+    }
+    const direction = zoom > now ? "in" : "out";
+    const before = { zoom: now, scale: await page.evaluate(() => window.devicePixelRatio) };
+    await page.keyboard.press(
+      direction === "in" ? "ControlOrMeta+Alt+Equal" : "ControlOrMeta+Alt+Minus",
+    );
+    await expect
+      .poll(() => interfaceZoomOf(page), {
+        message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), or the zoom at its last level?`,
+        timeout: timeForRun(10_000),
+      })
+      .not.toBe(before.zoom);
+    now = await interfaceZoomOf(page);
+    if (direction === "in" ? now > zoom : now < zoom) {
+      throw new Error(
+        `Zoom ${zoom} isn't one of the interface's levels: it went from ${before.zoom} to ${now}`,
+      );
+    }
+    // Main has applied it once the page's scale has changed by the step.
+    const scale = (before.scale * now) / before.zoom;
+    await expect
+      .poll(() => page.evaluate(() => window.devicePixelRatio), {
+        timeout: timeForRun(10_000),
+      })
+      .toBeCloseTo(scale, 2);
+  }
+}
+
+/**
+ * What would keep View's keys from working in `page` (#2274), by the app's own rule
+ * (`isInDialog` in the renderer's `shell/commands.ts`): a modal dialog, an alert dialog or a menu
+ * open, not one closing, or the focus inside any dialog or menu. The focus in the canvas's frame
+ * doesn't stop them: the app installs its command keys in the frame's window too. `dialog-fit`'s
+ * `overlays` differs on purpose: it closes whatever shows, modal or not.
+ */
+function keepingKeysFrom(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const named = (element: Element) => {
+      const labelledBy = (element.getAttribute("aria-labelledby") ?? "").split(/\s+/);
+      const label =
+        element.getAttribute("aria-label") ??
+        labelledBy.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+      return `the ${element.getAttribute("role")} "${label.trim()}"`;
+    };
+    const open = [
+      '[role="dialog"][aria-modal="true"]',
+      '[role="alertdialog"]',
+      '[role="menu"]',
+    ].map((selector) => `${selector}:not([data-state="closed"])`);
+    const found = [...document.querySelectorAll(open.join(", "))].map(
+      (element) => `${named(element)} open`,
+    );
+    const focused = document.activeElement;
+    const holding = focused?.closest('[role="dialog"], [role="alertdialog"], [role="menu"]');
+    if (holding != null && !found.includes(`${named(holding)} open`)) {
+      found.push(`the focus in ${named(holding)}`);
+    }
+    return found;
+  });
 }
 
 /**
@@ -62,7 +219,7 @@ export async function openBothColumns(page: Page): Promise<void> {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
-  const strip = page.getByRole("navigation", { name: "Left panels, collapsed" });
+  const strip = editor(page).leftStrip;
   if (!(await strip.isVisible())) return;
   const edge = page.getByRole("separator", { name: "Resize the left panels", exact: true });
   const box = await edge.boundingBox();
@@ -78,8 +235,8 @@ export async function openBothColumns(page: Page): Promise<void> {
   await page.mouse.move(x + 2, y);
   await page.mouse.move(x + 264, y, { steps: 66 });
   await page.mouse.up();
-  await expect(page.getByRole("region", { name: "Left panels" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Right panels" })).toBeVisible();
+  await expect(editor(page).left).toBeVisible();
+  await expect(editor(page).right).toBeVisible();
 }
 
 /**
@@ -121,7 +278,7 @@ async function scrollAreasUnder(target: Locator): Promise<string[]> {
  *   opening), never landing on the dialog itself or leaving it (#1672, WCAG 2.1.2);
  * - 9: a select's choice cut short shows whole in its tooltip (`cutSelects`, #2050; UI rules §1).
  */
-export type FitRule = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type FitRule = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /** A rule broken, with what was measured, so a failure says what it saw (anti-pattern 20). */
 export type FitFault = {
@@ -203,6 +360,50 @@ const READ_MS = 100;
 
 /** How long a fit may take to read the same twice, on CI; longer on a slower machine (#1839). */
 const STEADY_MS = 5_000;
+
+/** `side`'s column, its edge and its width now. */
+function column(page: Page, side: "left" | "right") {
+  const region = editor(page)[side];
+  return {
+    edge: page.getByRole("separator", { name: `Resize the ${side} panels`, exact: true }),
+    width: async () => (await region.boundingBox())?.width ?? 0,
+  };
+}
+
+/**
+ * Narrows `side`'s column to its 200 px minimum (ShellLayout's `SIDE_MIN_PX`) with its edge's
+ * arrow key, as a keyboard can, and gives the width it had before (#1719, #2729), for
+ * {@link widenColumn} to put back. Stops at the minimum: an edge dragged past it folds the column
+ * to its strip, and the arrow key never does.
+ */
+export async function narrowestColumn(page: Page, side: "left" | "right"): Promise<number> {
+  const { edge, width } = column(page, side);
+  const before = await width();
+  await edge.focus();
+  const narrower = side === "left" ? "ArrowLeft" : "ArrowRight";
+  for (let step = 0; step < 40 && (await width()) > 201; step++) {
+    await page.keyboard.press(narrower);
+  }
+  const reached = await width();
+  expect(reached, `the ${side} column at its 200 px minimum`).toBeLessThanOrEqual(201);
+  // Not its 36 px strip.
+  expect(reached, `the ${side} column open, not folded`).toBeGreaterThan(150);
+  return before;
+}
+
+/**
+ * Widens `side`'s column with its edge's arrow key until it's `wide` px or as wide as it goes (its
+ * 360 px maximum, or the canvas's least): the layout a case found, put back for the cases after it
+ * ({@link narrowestColumn} gives the width it had). A press past the maximum does nothing.
+ */
+export async function widenColumn(page: Page, side: "left" | "right", wide: number): Promise<void> {
+  const { edge, width } = column(page, side);
+  await edge.focus();
+  const wider = side === "left" ? "ArrowRight" : "ArrowLeft";
+  for (let step = 0; step < 40 && (await width()) < wide - 1; step++) {
+    await page.keyboard.press(wider);
+  }
+}
 
 /**
  * The fields of two readings of a {@link Fit} that differ, each as `field: before → after`, for a
@@ -298,8 +499,10 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
 
 /**
  * The title bar's layout with Site Check showing `count`: whether any two of its controls are over
- * each other or anything is cut off, where Publish ends against the window's own buttons (Windows,
- * Linux), and how wide the search box is, which takes what's left (#1166).
+ * each other or anything is cut off, where the controls end against the window's own buttons on the
+ * right (Windows, Linux) and start against them on the left (macOS's traffic lights, #1549), and
+ * how wide the search box is, which takes what's left (#1166). `area` says whether the window
+ * controls' area was measured at all.
  */
 export function titleBarLayout(page: Page, count: string) {
   return page.getByRole("banner").evaluate((header, shown) => {
@@ -315,10 +518,11 @@ export function titleBarLayout(page: Page, count: string) {
         windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect };
       }
     ).windowControlsOverlay;
-    const room =
-      overlay?.visible === true
-        ? overlay.getTitlebarAreaRect().right
-        : document.documentElement.clientWidth;
+    // The page's room between the window's own buttons: after macOS's traffic lights on the left
+    // (#1549), before Windows' and Linux's buttons on the right.
+    const area = overlay?.visible === true ? overlay.getTitlebarAreaRect() : undefined;
+    const room = area?.right ?? document.documentElement.clientWidth;
+    const start = area?.left ?? 0;
     // Each control: a button, a menu's title or a choice, not one holding another.
     const controls = [
       ...header.querySelectorAll<HTMLElement>("button, [role='menuitem'], [role='radio']"),
@@ -337,7 +541,11 @@ export function titleBarLayout(page: Page, count: string) {
       }
     });
     const publish = controls.find((each) => each.textContent === "Publish");
-    const searchBox = header.querySelector("button[aria-haspopup='dialog']");
+    // By its name: other title bar buttons open dialogs too, a failed save's "Not saved" before it
+    // (#2447).
+    const searchBox = [...header.querySelectorAll("button")].find((button) =>
+      (button.textContent ?? "").startsWith("Search commands"),
+    );
     // The control that reaches furthest right, against the window controls' area.
     const furthest = controls.reduce<HTMLElement | undefined>(
       (far, each) =>
@@ -346,9 +554,21 @@ export function titleBarLayout(page: Page, count: string) {
           : far,
       undefined,
     );
+    // And the control that starts furthest left, against the area's left edge.
+    const leftmost = controls.reduce<HTMLElement | undefined>(
+      (near, each) =>
+        near === undefined || each.getBoundingClientRect().left < near.getBoundingClientRect().left
+          ? each
+          : near,
+      undefined,
+    );
     return {
       searchWidth: searchBox?.getBoundingClientRect().width ?? 0,
+      area: area !== undefined,
       room,
+      start,
+      furthestLeft: leftmost?.getBoundingClientRect().left ?? Number.POSITIVE_INFINITY,
+      leftmost: leftmost?.getAttribute("aria-label") ?? leftmost?.textContent ?? "",
       publishRight: publish?.getBoundingClientRect().right ?? Number.POSITIVE_INFINITY,
       furthestRight: furthest?.getBoundingClientRect().right ?? 0,
       furthest: furthest?.getAttribute("aria-label") ?? furthest?.textContent ?? "",
@@ -364,10 +584,22 @@ export type TitleBarLayout = Awaited<ReturnType<typeof titleBarLayout>>;
 
 /**
  * The faults of rule 6 in `layout`: controls over each other, the bar scrolling sideways, or a
- * control reaching into the window controls' area. Half a pixel for the zoom's rounding (#1195).
+ * control reaching into the window controls' area, on the right or, under macOS's traffic lights,
+ * on the left (#1549). On macOS, whose buttons are always drawn over the page, an area not measured
+ * is a fault too, as the left edge would check nothing. Half a pixel for the zoom's rounding
+ * (#1195).
  */
-export function titleBarFaults(layout: TitleBarLayout): FitFault[] {
+export function titleBarFaults(
+  layout: TitleBarLayout,
+  platform: NodeJS.Platform = process.platform,
+): FitFault[] {
   const faults: FitFault[] = [];
+  if (platform === "darwin" && !layout.area) {
+    faults.push({
+      rule: 6,
+      says: "no window controls' area measured, so nothing checks the traffic lights",
+    });
+  }
   if (layout.overlaps.length > 0) {
     faults.push({ rule: 6, says: `controls over each other: ${layout.overlaps.join(", ")}` });
   }
@@ -375,6 +607,12 @@ export function titleBarFaults(layout: TitleBarLayout): FitFault[] {
     faults.push({
       rule: 6,
       says: `the bar scrolls sideways: ${layout.scrollWidth} in ${layout.clientWidth}`,
+    });
+  }
+  if (layout.furthestLeft < layout.start - 0.5) {
+    faults.push({
+      rule: 6,
+      says: `${layout.leftmost} starts at ${layout.furthestLeft}, left of the window controls' area at ${layout.start}`,
     });
   }
   if (layout.furthestRight > layout.room + 0.5) {

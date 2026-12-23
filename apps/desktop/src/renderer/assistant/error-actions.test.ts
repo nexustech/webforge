@@ -1,7 +1,29 @@
 import { isMessageKey, t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
-import { ASSISTANT_ERRORS } from "../../shared/ipc/assistant.js";
-import { errorActions, errorKey } from "./error-actions.js";
+import { ASSISTANT_ERRORS, type AssistantStatus } from "../../shared/ipc/assistant.js";
+import { errorActions, errorMessage } from "./error-actions.js";
+
+type Provider = AssistantStatus["provider"];
+
+const OPENROUTER: Provider = { kind: "openrouter", signedIn: true };
+
+/** Another server on the internet, then each kind on this computer or the local network. */
+const INTERNET: Provider = {
+  kind: "server",
+  baseUrl: "https://ai.example.com/v1",
+  hasKey: true,
+  onLocalNetwork: false,
+};
+const NEARBY = {
+  lmstudio: { kind: "lmstudio", baseUrl: "http://192.168.1.101:1234/v1", onLocalNetwork: true },
+  ollama: { kind: "ollama", baseUrl: "http://localhost:11434/v1", onLocalNetwork: true },
+  server: {
+    kind: "server",
+    baseUrl: "http://macbook.local:8080/v1",
+    hasKey: false,
+    onLocalNetwork: true,
+  },
+} as const satisfies Record<string, Provider>;
 
 /** Each code's message and actions, from OpenRouter: the table in #1201. */
 const TABLE = {
@@ -26,30 +48,63 @@ describe("what the person can do about each of the assistant's errors (5.20, OL-
     expect(Object.keys(TABLE).sort()).toEqual([...ASSISTANT_ERRORS].sort());
     const messages = new Set<string>();
     for (const code of ASSISTANT_ERRORS) {
-      const key = errorKey(code, "openrouter");
-      expect(key).toBe(`assistant.error.${code}`);
+      const key = `assistant.error.${code}` as const;
       expect(isMessageKey(key), code).toBe(true);
-      messages.add(t(key));
-      expect(errorActions(code, "openrouter"), code).toEqual(TABLE[code]);
+      const message = errorMessage(code, OPENROUTER);
+      expect(message, code).toBe(t(key));
+      messages.add(message);
+      expect(errorActions(code, OPENROUTER), code).toEqual(TABLE[code]);
     }
     // No two codes share a message: each says its own reason.
     expect(messages.size).toBe(ASSISTANT_ERRORS.length);
   });
 
   it("words a code it doesn't know as failed, with Try Again", () => {
-    expect(errorKey("from-a-newer-main")).toBe("assistant.error.failed");
-    expect(errorActions(undefined, "openrouter")).toEqual(["retry"]);
+    expect(errorMessage("from-a-newer-main")).toBe(t("assistant.error.failed"));
+    expect(errorActions(undefined, OPENROUTER)).toEqual(["retry"]);
   });
 
   it("words another server's refusals as its own, and sends no one to OpenRouter for credit", () => {
-    for (const provider of ["server", "ollama", "lmstudio"] as const) {
-      expect(errorKey("unauthorized", provider)).toBe("assistant.error.unauthorized-server");
-      expect(errorKey("no-credit", provider)).toBe("assistant.error.no-credit-server");
-      expect(errorKey("offline", provider)).toBe("assistant.error.offline");
+    for (const provider of [INTERNET, ...Object.values(NEARBY)]) {
+      expect(errorMessage("unauthorized", provider)).toBe(t("assistant.error.unauthorized-server"));
+      expect(errorMessage("no-credit", provider)).toBe(t("assistant.error.no-credit-server"));
       expect(errorActions("no-credit", provider)).toEqual([]);
       expect(errorActions("unauthorized", provider)).toEqual(["settings"]);
     }
-    expect(t(errorKey("unauthorized", "server"))).not.toContain("OpenRouter");
-    expect(t(errorKey("no-credit", "server"))).not.toContain("OpenRouter");
+    expect(errorMessage("unauthorized", INTERNET)).not.toContain("OpenRouter");
+    expect(errorMessage("no-credit", INTERNET)).not.toContain("OpenRouter");
+  });
+
+  it("blames the internet only for a server on the internet (#2652)", () => {
+    expect(errorMessage("offline", OPENROUTER)).toBe(t("assistant.error.offline"));
+    expect(errorMessage("offline", INTERNET)).toBe(t("assistant.error.offline"));
+    // The address decides, not the kind: LM Studio on the internet is on the internet.
+    expect(
+      errorMessage("offline", {
+        kind: "lmstudio",
+        baseUrl: "https://lm.example.com/v1",
+        onLocalNetwork: false,
+      }),
+    ).toBe(t("assistant.error.offline"));
+  });
+
+  it("names a server on this computer or the local network that didn't answer, by its address (#2652)", () => {
+    expect(errorMessage("offline", NEARBY.lmstudio)).toMatch(
+      /^LM Studio at 192\.168\.1\.101:1234 didn't answer\. Check that its server is started, with “Serve on Local Network” on/,
+    );
+    expect(errorMessage("offline", NEARBY.ollama)).toMatch(
+      /^Ollama at localhost:11434 didn't answer\. Check that Ollama is running/,
+    );
+    expect(errorMessage("offline", NEARBY.server)).toMatch(
+      /^The server at macbook\.local:8080 didn't answer\. Check that it's running/,
+    );
+    for (const provider of Object.values(NEARBY)) {
+      const message = errorMessage("offline", provider);
+      // True whether it couldn't be reached or stalled once reached (#2650): "didn't answer".
+      expect(message).not.toMatch(/internet|couldn't be reached|http:/i);
+      expect(errorActions("offline", provider)).toEqual(["retry"]);
+      // Only `offline` is worded for the address: every other code reads as before.
+      expect(errorMessage("rate-limited", provider)).toBe(t("assistant.error.rate-limited"));
+    }
   });
 });

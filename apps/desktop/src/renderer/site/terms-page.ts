@@ -19,6 +19,7 @@ function contactLine(site: SiteDoc): string {
  */
 export function termsPageContent(site: SiteDoc): NodeDoc[] {
   // An address typed over several lines reads as one in a sentence.
+  // pieces: an address's lines, which a comma joins in a sentence of any language
   const address = (site.settings.contact.address ?? "")
     .split(/\s*\n\s*/)
     .filter((line) => line.trim() !== "")

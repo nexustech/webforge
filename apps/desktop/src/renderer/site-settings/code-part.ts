@@ -1,5 +1,5 @@
 import type { FormField, FormSchema, FormSpec } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import {
   allowListText,
   CODE_PARTS,
@@ -17,7 +17,7 @@ import {
   settingsPart,
 } from "../editor/settings-registry.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 
 /**
@@ -204,6 +204,14 @@ const hasOwnCode = ({ code, settings }: SiteDoc) =>
   [code.css, code.js, code.head, code.bodyEnd].some((part) => part.trim() !== "") ||
   settings.allowedExternalUrls.length > 0;
 
+/** What registering Custom Code takes besides Settings and the session. */
+type SiteCodeDeps = {
+  /** The editor level: Advanced mode shows Custom Code (T2). */
+  readonly preferences: Pick<PreferencesStore, "getState" | "subscribe">;
+  /** The command palette and menus. */
+  readonly commands: Pick<CommandRegistry, "register" | "update">;
+};
+
 /**
  * The open site's Custom Code in Settings, after Site Settings: shown in Advanced mode (T2), as
  * technical words are, and in Simple mode too once the site has code of its own, so a Site Check
@@ -212,8 +220,7 @@ const hasOwnCode = ({ code, settings }: SiteDoc) =>
 export function registerSiteCode(
   registry: SettingsRegistry,
   session: EditorSession,
-  preferences: Pick<PreferencesStore, "getState" | "subscribe">,
-  commands: Pick<CommandRegistry, "register" | "update">,
+  { preferences, commands }: SiteCodeDeps,
 ): () => void {
   /** Whether Settings shows Custom Code: in Advanced mode, or once the site has code of its own. */
   const shown = () =>
@@ -222,10 +229,11 @@ export function registerSiteCode(
   // *Custom Code…* (3.14): where the CSS tab sends CSS of the person's own, and the palette too.
   // On only while Settings shows it, as the mode or the site's code changes.
   let enabled = shown();
+  const state = () => availability(enabled ? undefined : reason("site.code.open.advanced"));
   const removeCommand = commands.register({
     id: COMMAND_IDS.customCode,
     label: t("site.code.open"),
-    enabled,
+    ...state(),
     run: async () => {
       await registry.show(CODE_SECTION, CODE_SECTION);
     },
@@ -233,7 +241,7 @@ export function registerSiteCode(
   const follow = () => {
     if (shown() === enabled) return;
     enabled = !enabled;
-    commands.update(COMMAND_IDS.customCode, { enabled });
+    commands.update(COMMAND_IDS.customCode, state());
   };
   const stops = disposers(
     preferences.subscribe(follow),

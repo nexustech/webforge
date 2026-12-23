@@ -42,7 +42,7 @@ function ElementMenu({ zoom }: { readonly zoom: number }) {
           Duplicate
           <DropdownMenuShortcut>Ctrl+D</DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuItem disabled {...reasonRow(HIDE)}>
+        <DropdownMenuItem unavailable={HIDE}>
           <LabelWithReason name="Leave Off the Website" reason={HIDE} />
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -50,7 +50,7 @@ function ElementMenu({ zoom }: { readonly zoom: number }) {
           Copy Style
           <DropdownMenuShortcut>Ctrl+Alt+C</DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuItem disabled {...reasonRow(PASTE)}>
+        <DropdownMenuItem unavailable={PASTE}>
           <LabelWithReason name="Paste Style" reason={PASTE} />
           <DropdownMenuShortcut>Ctrl+Alt+V</DropdownMenuShortcut>
         </DropdownMenuItem>

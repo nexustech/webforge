@@ -1,22 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { createPreferencesStore } from "../shell/preferences-store.js";
+import { appSettingsDepsForTest, preferencesForTest } from "../testing/fixtures.js";
 import { registerAppSettings } from "./app-settings.js";
 
 /** The part `id` of Settings › App as the window opens it, for an app at `version`. */
 function appPart(
   id: string,
   version: string,
-  preferences = createPreferencesStore(),
+  preferences = preferencesForTest(),
   automatic: boolean | undefined = undefined,
 ) {
   const registry = createSettingsRegistry();
   registerAppSettings(
     registry,
-    preferences,
-    () => undefined,
-    version,
-    () => automatic,
+    appSettingsDepsForTest({ preferences, appVersion: version, updatesAutomatic: () => automatic }),
   );
   const part = registry
     .list()
@@ -32,7 +29,7 @@ function fieldsOf({ form }: ReturnType<typeof appPart>["part"]) {
 }
 
 /** Settings › App › Updates as the window opens it, for an app at `version`. */
-const updatesPart = (version: string, preferences = createPreferencesStore()) =>
+const updatesPart = (version: string, preferences = preferencesForTest()) =>
   appPart("updates", version, preferences);
 
 describe("Settings › App › Interface › Text size (#1015)", () => {
@@ -44,7 +41,7 @@ describe("Settings › App › Interface › Text size (#1015)", () => {
   };
 
   it("offers the interface zoom's levels, starting at the one in use", () => {
-    const preferences = createPreferencesStore();
+    const preferences = preferencesForTest();
     preferences.change({ interfaceZoom: 1.25 });
     const { part } = appPart("interface", "1.0.0", preferences);
     expect(part.form.initial).toMatchObject({ textSize: "1.25" });
@@ -83,10 +80,37 @@ describe("Settings › App › Interface › Text size (#1015)", () => {
   });
 });
 
+describe("Settings › App › Interface › Ask before changes that reach beyond this page (#2543)", () => {
+  it("shows the person's choice, saves a change to it at once, and nothing when it's kept", () => {
+    const preferences = preferencesForTest();
+    const { part } = appPart("interface", "1.0.0", preferences);
+    expect(part.form.initial).toMatchObject({ askFirst: true });
+    expect(fieldsOf(part).find((each) => each.name === "askFirst")).toMatchObject({
+      kind: "toggle",
+      label: "Ask before changes that reach beyond this page",
+    });
+    let changes = 0;
+    preferences.subscribe(() => {
+      changes += 1;
+    });
+
+    part.save({ ...part.form.initial, textSize: 1 });
+    expect(changes).toBe(0);
+    part.save({ ...part.form.initial, textSize: 1, askFirst: false });
+    expect(preferences.getState().preferences.askFirst).toBe(false);
+    expect(preferences.saved).toContainEqual({ askFirst: false });
+
+    // Opened again, it shows the choice as it is now.
+    expect(appPart("interface", "1.0.0", preferences).part.form.initial).toMatchObject({
+      askFirst: false,
+    });
+  });
+});
+
 describe("Settings › App › Updates says whether it looks for them itself (#1746)", () => {
   /** The channel's help, in a build that looks for updates by itself or not, or not said yet. */
   const help = (automatic: boolean | undefined) => {
-    const [field] = fieldsOf(appPart("updates", "1.0.0", createPreferencesStore(), automatic).part);
+    const [field] = fieldsOf(appPart("updates", "1.0.0", preferencesForTest(), automatic).part);
     return field?.help;
   };
 

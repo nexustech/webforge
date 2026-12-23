@@ -1,27 +1,19 @@
 import { t } from "@webforge/i18n";
-import { describe, expect, it, vi } from "vitest";
-import type { EditorContext } from "../editor/areas.js";
-import { createPreviewStore } from "../editor/edit-previews.js";
-import { createEngineHost } from "../editor/engine-host.js";
-import { createImagePickRequests } from "../editor/image-picks.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
-import { fakePreloadApi } from "../testing/preload.js";
+import { describe, expect, it } from "vitest";
+import { OwnThemes, SiteWide } from "../editor/window-services.js";
+import { editorContextForTest } from "../testing/editor-context.js";
+import { registriesForTest } from "../testing/fixtures.js";
+import { servicesForTest } from "../testing/services.js";
+import { ownThemesForTest } from "../testing/theme-fixtures.js";
 import { editPanelArea } from "./area.js";
 
 describe("editPanelArea (#668)", () => {
   it("registers the Edit panel in the right column's top, and removes it", () => {
     const registries = registriesForTest();
-    const ctx: EditorContext = {
+    const ctx = editorContextForTest({
       ...registries,
-      api: fakePreloadApi(),
-      session: sessionWith(),
-      engine: createEngineHost(),
-      compileCss: async () => ({ status: "failed" }),
-      sectionPreviews: () => null,
-      editPreviews: createPreviewStore(),
-      dialogs: { nameSharedSection: vi.fn(), rename: vi.fn(), pickImage: vi.fn() },
-      imagePicks: createImagePickRequests(),
-    };
+      ...servicesForTest([SiteWide, registries.siteWide], [OwnThemes, ownThemesForTest()]),
+    });
 
     const remove = editPanelArea.register(ctx);
 

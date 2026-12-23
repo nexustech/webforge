@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { recentSiteIdSchema } from "../shared/ipc/project.js";
+import { createPerMinute } from "../shared/per-minute.js";
 import type { AppFeature } from "./app-feature.js";
 import { createJsonStore } from "./json-store.js";
 import { logFailure } from "./log.js";
-import { siteFileId } from "./site-paths.js";
+import { siteFileId } from "./site/site-paths.js";
 
 /** How many sites the start screen lists, besides those pinned, which stay however many there are. */
 const MAX_SITES = 12;
@@ -75,8 +76,8 @@ export function createRecentSites(options: {
   const file = join(options.dir, "recent.json");
   const thumbnails = join(options.dir, "recent-thumbnails");
   const thumbnailPath = (id: string) => join(thumbnails, `${id}.jpg`);
-  /** When each site's edit time was last written, so most saves don't even read the file. */
-  const editWritten = new Map<string, number>();
+  /** Each site's edit time written in the last minute, so most saves don't even read the file. */
+  const editWritten = createPerMinute(1, () => now().getTime());
 
   // A damaged or unknown file is written over: the list is rebuilt as sites are opened.
   const store = createJsonStore(file, fileSchema, { empty: EMPTY, onDamaged: "reset" });
@@ -130,14 +131,13 @@ export function createRecentSites(options: {
     async edited(path: string): Promise<void> {
       const time = now();
       const id = recentSiteId(path);
-      if (time.getTime() - (editWritten.get(id) ?? Number.NEGATIVE_INFINITY) < 60_000) {
-        return;
-      }
+      if (editWritten.full(id)) return;
       await update(path, (existing) => {
         if (existing === undefined) return undefined;
         const last = existing.lastEdited === null ? 0 : Date.parse(existing.lastEdited);
         if (time.getTime() - last < 60_000) return undefined;
-        editWritten.set(id, time.getTime());
+        // Counted from the time written, not when the file was read.
+        editWritten.count(id, time.getTime());
         return { ...existing, lastEdited: time.toISOString() };
       });
     },

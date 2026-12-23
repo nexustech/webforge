@@ -2,6 +2,8 @@
 export const help = {
   "command.help": "{appName} Help",
   "command.helpForElement": "Help for This Element",
+  // Why it's off for an element whose kind has no help page (#2187).
+  "help.forElement.none": "No help page for this kind of element.",
   "help.button": "Help: {topic}",
   "help.window.title": "{appName} Help",
   "help.topic": "Help: {title}",
@@ -19,7 +21,7 @@ export const help = {
     "{appName} {version} ({channel}) on {platform} {osVersion}, {arch}, {memory} GB of memory, display at {scale}%, in {language}",
   "diagnostics.none": "Nothing counted yet: it fills in as you use {appName}.",
   "diagnostics.counted": "What's counted",
-  "diagnostics.row": "{words}: {count}",
+  "diagnostics.row": "{words}: {number}",
   "diagnostics.byName": "{words} › {name}",
   "diagnostics.section.sites": "The path to a finished site",
   "diagnostics.section.quickStart": "Start a Site",
@@ -119,6 +121,7 @@ export const help = {
   "diagnostics.name.tool.fields": "Reading an element's options",
   "diagnostics.name.tool.icons": "Looking at the icons",
   "diagnostics.name.tool.styleFields": "Reading the style options",
+  "diagnostics.name.tool.valueSchemas": "Reading where a link can go",
   "diagnostics.name.tool.settings": "Reading Site Settings",
   "diagnostics.name.tool.components": "Looking at the sections and elements",
   "diagnostics.name.tool.media": "Looking at Media",
@@ -164,7 +167,9 @@ export const help = {
   "diagnostics.timing.openSite": "Opening a site",
   "diagnostics.timing.export": "Exporting",
   "diagnostics.timing.preview": "Getting the Preview ready",
-  "diagnostics.timing": "{words}: {seconds} s in the middle of {samples} times",
+  // The median of the times it was timed.
+  "diagnostics.timing.one": "{words}: {seconds} s, timed once",
+  "diagnostics.timing.other": "{words}: {seconds} s in the middle of {count} times",
   "diagnostics.timing.none": "{words}: not timed yet",
   "diagnostics.save": "Save Report…",
   "diagnostics.openFolder": "Open the Folder",

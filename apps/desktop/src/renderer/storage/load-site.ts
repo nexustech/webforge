@@ -1,9 +1,5 @@
 import type { SiteDoc } from "@webforge/model";
-import {
-  type ComponentLibrary,
-  siteLibrary,
-  siteWithCleanRichText,
-} from "@webforge/site-components";
+import { type ComponentLibrary, siteWithCleanRichText } from "@webforge/site-components";
 import type { ProjectApi } from "../../shared/ipc/project.js";
 import { setSiteSession } from "./site-session.js";
 
@@ -20,14 +16,15 @@ export type LoadedSite =
  * still starts, with `newSite()` in memory, until the start screen (1.8) opens or creates one.
  * The open site's session is remembered for the calls that change it (`siteSession`, R6).
  *
- * The file's rich text is cleaned as the editor's is (S23), as anything could have written it.
+ * The file's rich text is cleaned as the editor's is (S23), as anything could have written it, by
+ * the fields of `library`'s components (#2158).
  * What was cleaned is written with the next edit of its page, part or section, as the editor
  * now holds it; a file that needs nothing cleaned stays as it is.
  */
 export async function loadSite(
   project: Pick<ProjectApi, "getCurrent" | "readSite">,
   newSite: () => SiteDoc,
-  library: ComponentLibrary = siteLibrary,
+  library: ComponentLibrary,
 ): Promise<LoadedSite> {
   const current = await project.getCurrent();
   setSiteSession(current?.sessionId);

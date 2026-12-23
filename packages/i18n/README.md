@@ -5,7 +5,7 @@ UI strings (English for the MVP) and the `t()` lookup used by every user-facing 
 ## Public API
 
 - `t(key, params?)`: returns the string for `key`, replacing `{placeholder}`s with `params`.
-- `MessageKey`, `MessageParams`: types for keys and params. Unknown keys are type errors.
+- `MessageKey`: the type of a key. Unknown keys, and missing or unknown params, are type errors.
 
 ```ts
 import { t } from "@webforge/i18n";

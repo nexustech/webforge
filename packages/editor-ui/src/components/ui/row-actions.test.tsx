@@ -1,8 +1,23 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DropdownMenuItem } from "./dropdown-menu.js";
-import { menuPointOf, QUIET_CONTROL_CLASSES, RowActions, useRowMenus } from "./row-actions.js";
+import { menusFadeOut } from "../../testing.js";
+import { useMenuDialog } from "../form/use-menu-dialog.js";
+import { Dialog, DialogContent, DialogTitle } from "./dialog.js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./dropdown-menu.js";
+import {
+  menuPointOf,
+  PointMenu,
+  QUIET_CONTROL_CLASSES,
+  RowActions,
+  useRowMenus,
+} from "./row-actions.js";
 
 afterEach(cleanup);
 
@@ -136,5 +151,259 @@ describe("a row's items", () => {
     expect(items).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Actions for “About”" }));
     expect(items).toHaveBeenCalled();
+  });
+});
+
+/** Two things with a right-click menu and no "…" button, as the Add panel's items are. */
+function Items({ onFavour = () => {} }: { readonly onFavour?: (name: string) => void }) {
+  const menus = useRowMenus();
+  return (
+    <>
+      <input aria-label="Search" />
+      {/* Another menu beside them, as a row's "…" is. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger>More</DropdownMenuTrigger>
+        <DropdownMenuContent aria-label="More">
+          <DropdownMenuItem>Rename…</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {["FAQ", "Hero"].map((name) => (
+        <div key={name}>
+          <button type="button" onContextMenu={menus.of(name).onContextMenu}>
+            {name}
+          </button>
+          <PointMenu
+            menu={menus.of(name)}
+            label={name}
+            items={() => (
+              <DropdownMenuItem onSelect={() => onFavour(name)}>Add to Favourites</DropdownMenuItem>
+            )}
+          />
+        </div>
+      ))}
+    </>
+  );
+}
+
+describe("a right-click's menu with no button (#1975)", () => {
+  it("opens at the pointer, named for what was right-clicked, and runs the item chosen", async () => {
+    const user = userEvent.setup();
+    const onFavour = vi.fn();
+    render(<Items onFavour={onFavour} />);
+
+    // No button of its own: only the other menu's and the two things are buttons.
+    expect(screen.getAllByRole("button").map((each) => each.textContent)).toEqual([
+      "More",
+      "FAQ",
+      "Hero",
+    ]);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Hero" }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
+    expect(screen.getByRole("menu", { name: "Hero" })).toBeTruthy();
+    await user.click(screen.getByRole("menuitem", { name: "Add to Favourites" }));
+
+    expect(onFavour).toHaveBeenCalledExactlyOnceWith("Hero");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("opens one at a time, from the keyboard too, and gives the focus back as it closes", async () => {
+    const user = userEvent.setup();
+    render(<Items />);
+    const faq = screen.getByRole("button", { name: "FAQ" });
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Hero" }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
+    faq.focus();
+
+    // Shift+F10 on FAQ: its menu replaces Hero's.
+    fireEvent.contextMenu(faq, { button: 0, clientX: 0, clientY: 0 });
+    expect(screen.getAllByRole("menu").map((menu) => menu.getAttribute("aria-label"))).toEqual([
+      "FAQ",
+    ]);
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(faq);
+  });
+
+  it("leaves the focus where a press outside put it, rather than taking it back (#1975)", async () => {
+    const user = userEvent.setup();
+    const onFavour = vi.fn();
+    render(<Items onFavour={onFavour} />);
+    const hero = screen.getByRole("button", { name: "Hero" });
+    hero.focus();
+    fireEvent.contextMenu(hero, { button: 2, clientX: 40, clientY: 12 });
+    expect(screen.getByRole("menu", { name: "Hero" })).toBeTruthy();
+
+    // A click in the search box closes the menu, and the typing goes there.
+    const search = screen.getByRole("textbox", { name: "Search" });
+    await user.click(search);
+    await user.keyboard("faq");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(search);
+    expect((search as HTMLInputElement).value).toBe("faq");
+    expect(onFavour).not.toHaveBeenCalled();
+  });
+
+  it("leaves another menu opened after it open, rather than taking the focus from it (#1975)", async () => {
+    const user = userEvent.setup();
+    render(<Items />);
+    const hero = screen.getByRole("button", { name: "Hero" });
+    hero.focus();
+    fireEvent.contextMenu(hero, { button: 2, clientX: 40, clientY: 12 });
+
+    await user.click(screen.getByRole("button", { name: "More" }));
+    // Past the closing menu's own focus handling, which runs as its content goes.
+    await new Promise((settled) => setTimeout(settled, 50));
+
+    expect(screen.queryByRole("menu", { name: "Hero" })).toBeNull();
+    const more = screen.getByRole("menu", { name: "More" });
+    expect(more.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(hero);
+  });
+});
+
+describe("a row's actions that open dialogs, while a closed menu fades out (#2397, #689)", () => {
+  const { fadeIn, endFade } = menusFadeOut("dropdown-menu-content");
+
+  /** Rows whose Rename… and Delete… open dialogs, with one menu dialog, as the panels' do. */
+  function DialogRows({ opened }: { readonly opened: (dialog: string) => void }) {
+    const menus = useRowMenus();
+    const [dialog, setDialog] = useState<string | null>(null);
+    const menuDialog = useMenuDialog<string>((chosen) => {
+      opened(chosen);
+      setDialog(chosen);
+    });
+    return (
+      <>
+        <ul>
+          {["About", "Contact"].map((name) => {
+            const menu = menus.of(name);
+            return (
+              <li key={name} className="group relative" onContextMenu={menu.onContextMenu}>
+                <button type="button">{name}</button>
+                <RowActions
+                  label={`Actions for “${name}”`}
+                  menu={menu}
+                  menuDialog={menuDialog}
+                  items={() => (
+                    <>
+                      <DropdownMenuItem onSelect={() => menuDialog.choose(`rename ${name}`)}>
+                        Rename…
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => menuDialog.choose(`delete ${name}`)}>
+                        Delete…
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        <Dialog open={dialog !== null} onOpenChange={(open) => open || setDialog(null)}>
+          <DialogContent>
+            <DialogTitle>{dialog}</DialogTitle>
+            <input aria-label="Name" />
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
+  const button = () => screen.getByRole("button", { name: "Actions for “About”" });
+  const openMenu = () =>
+    document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]');
+  const rightClick = (name: string) =>
+    fireEvent.contextMenu(screen.getByRole("button", { name }), {
+      button: 2,
+      clientX: 40,
+      clientY: 12,
+    });
+
+  it("opens a dialog chosen at once when its menu is opened again during the fade", async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    render(<DialogRows opened={opened} />);
+    await user.click(button());
+    await fadeIn();
+    await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    expect(opened).not.toHaveBeenCalled();
+
+    await user.click(button());
+
+    expect(opened.mock.calls).toEqual([["rename About"]]);
+    // The menu opened again closes as the dialog takes the focus (#2397).
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    expect(openMenu()).toBeNull();
+  });
+
+  it("opens a dialog chosen at once when another row's menu opens during the fade", async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    render(<DialogRows opened={opened} />);
+    rightClick("About");
+    await fadeIn();
+    await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    expect(opened).not.toHaveBeenCalled();
+
+    rightClick("Contact");
+    await act(async () => undefined);
+
+    expect(opened.mock.calls).toEqual([["rename About"]]);
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    expect(openMenu()).toBeNull();
+
+    // A choice in the next menu still opens its dialog.
+    await endFade();
+    await user.keyboard("{Escape}");
+    rightClick("Contact");
+    await fadeIn();
+    await user.click(screen.getByRole("menuitem", { name: "Delete…" }));
+    await endFade();
+    expect(opened.mock.calls).toEqual([["rename About"], ["delete Contact"]]);
+  });
+
+  it("opens a dialog once for a double-click on its item", async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    render(<DialogRows opened={opened} />);
+    await user.click(button());
+    await fadeIn();
+    await user.dblClick(screen.getByRole("menuitem", { name: "Rename…" }));
+    await endFade();
+
+    expect(opened.mock.calls).toEqual([["rename About"]]);
+  });
+
+  it("ignores a different second choice made during the fade", async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    render(<DialogRows opened={opened} />);
+    await user.click(button());
+    await fadeIn();
+    await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete…" }));
+    await endFade();
+
+    expect(opened.mock.calls).toEqual([["rename About"]]);
+  });
+
+  it("opens a dialog once for a double-click in the right-click menu too", async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    render(<DialogRows opened={opened} />);
+    rightClick("About");
+    await fadeIn();
+    await user.dblClick(screen.getByRole("menuitem", { name: "Rename…" }));
+    await endFade();
+
+    expect(opened.mock.calls).toEqual([["rename About"]]);
   });
 });

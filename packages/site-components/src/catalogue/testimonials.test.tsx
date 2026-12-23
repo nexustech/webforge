@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
-import { EDITOR_RENDER_CONTEXT } from "../library.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 
 const photo: ResolvedImage = {

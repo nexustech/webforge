@@ -7,14 +7,7 @@ import {
   responsiveBoxOf,
   type TextStyle,
 } from "@webforge/model";
-import {
-  type ComponentType,
-  cloneElement,
-  createElement,
-  Fragment,
-  isValidElement,
-  type ReactNode,
-} from "react";
+import { cloneElement, createElement, Fragment, isValidElement, type ReactNode } from "react";
 import {
   APPEARANCE_FIELDS,
   appearanceBoxClasses,
@@ -23,14 +16,10 @@ import {
   DIALOG_FIELDS,
 } from "./appearance.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
+import { textValue } from "./bindings.js";
+import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
 import type { BusinessFact } from "./component-facts.js";
 import { isIconName } from "./icons.js";
-import {
-  type ComponentDef,
-  type ComponentLibrary,
-  type ComponentRenderProps,
-  textValue,
-} from "./library.js";
 import type {
   BehaviourName,
   ComponentPlace,
@@ -40,6 +29,7 @@ import type {
   RenderPropsOf,
   ValuesOf,
 } from "./schema.js";
+import { slotComponent } from "./slots.js";
 import { PageHeadingHere, SectionTitleAppearance } from "./typography.js";
 
 /**
@@ -248,8 +238,6 @@ function valueReader(field: FieldDef, initial: unknown): (value: unknown) => unk
   if (field.kind === "box") return (value) => responsiveBoxOf(value);
   return field.responsive === true ? (value) => eachDevice(value, one) : one;
 }
-
-const EmptySlot: ComponentType = () => null;
 
 /** Whether `type` only passes its one child through: a fragment, or a context's provider. */
 function passesThrough(type: unknown): boolean {
@@ -541,7 +529,7 @@ function build<const F extends Fields, const Variant extends string = never>(
         id: props.id,
         values,
         slots: Object.fromEntries(
-          slotNames.map((slot) => [slot, props.slots[slot] ?? EmptySlot]),
+          slotNames.map((slot) => [slot, slotComponent(props, slot)]),
         ) as RenderPropsOf<F, Variant>["slots"],
         context: props.context,
       });
@@ -595,4 +583,15 @@ export function createLibrary(
     components[type] = { ...def, fields };
   }
   return { components };
+}
+
+/**
+ * `library` with `added` too (#2158): a new list, each slot that accepts a place taking the added
+ * components of that place as well. A site's own components (ADR 0028) are added this way.
+ */
+export function withComponents(
+  library: ComponentLibrary,
+  added: Readonly<Record<string, ComponentDef>>,
+): ComponentLibrary {
+  return createLibrary(library.components, added);
 }

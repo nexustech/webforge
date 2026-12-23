@@ -1,32 +1,29 @@
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
-import { launchDesktopApp, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { stubFileDialogs } from "./sites.js";
+import { expect, test as fixture } from "./test.js";
 
 // Help › Diagnostics… (5.41, BD-2): the usage summary in words, saved as one file with the newest
 // crash reports, to attach to a report. Nothing is sent.
 
 let dir: string;
-let app: WebforgeApp | undefined;
 
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-diagnostics-"));
+/**
+ * The fixture (test.ts), each test's app given its user data in the test's folder, where the report
+ * is saved too, which the fixture removes once the app has closed: the report must name neither.
+ */
+const test = fixture.extend({
+  launch: async ({ launch, folder }, use) => {
+    dir = folder;
+    await use({ ...launch, userDataDir: join(folder, "user-data") });
+  },
 });
 
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
-test("shows the usage summary in words and saves it as one file, nothing of the site in it (BD-2)", async () => {
-  const launched = await launchDesktopApp({ userDataDir: join(dir, "user-data") });
-  app = launched;
-  const page = await launched.firstWindow();
-  await waitForCanvas(page);
+test("shows the usage summary in words and saves it as one file, nothing of the site in it (BD-2)", async ({
+  app: launched,
+  page,
+}) => {
   const saved = join(dir, "diagnostics.json");
   await stubFileDialogs(launched, saved);
 

@@ -14,7 +14,7 @@ import type { SiteDoc } from "./site-doc.js";
 import { eachElement } from "./site-elements.js";
 
 /** A kind of detail shaped like a fact. */
-export type FactKind = "email" | "web" | "phone" | "price" | "time" | "day" | "postcode";
+type FactKind = "email" | "web" | "phone" | "price" | "time" | "day" | "postcode";
 
 /** One detail found in a text: its kind, as written there, and its key for comparing. */
 export type FactDetail = {

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { hexToOklch } from "@webforge/themes";
 import { ThemeColorField } from "./ThemeColorField.js";
 
@@ -64,4 +65,6 @@ export const Simple: Story = {
 };
 
 /** In Content mode. */
-export const Disabled: Story = { args: { disabled: true } };
+export const Disabled: Story = {
+  args: { disabled: true, disabledReason: reason("shell.disabled.layoutLocked") },
+};

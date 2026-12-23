@@ -1,12 +1,13 @@
 import { toast } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { pluralRefusal, t } from "@webforge/i18n";
 import { mediaItem, type PublishDestination, type SiteDoc, withKeptCode } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
+import { callMain } from "../call-main.js";
 import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
-import { reportFailure } from "../log.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
 export function publishProgressText(progress: PublishProgress): string {
@@ -77,6 +78,8 @@ export function publishFailure(
 export type PublishFlow = {
   /** The open site, as it is now. */
   readonly site: () => SiteDoc;
+  /** The site's components as data, its own included, as the session has them now (#2158). */
+  readonly catalogue: () => Catalogue;
   /** Ends the canvas's edit in progress, so the publish has what the person sees (A4). */
   readonly flushCanvas: () => void;
   /** Asks about the site's code its owner hasn't written here or confirmed (#649). */
@@ -167,15 +170,21 @@ async function publishChecked(
       case "must-fix":
         if (versionId !== undefined) {
           // Site Check shows the open site, not the version: it's restored to be fixed.
-          fail(plural("publish.republish.mustFix", result.count));
+          fail(pluralRefusal("publish.republish.mustFix", result.count));
           return;
         }
         // Main's own gate found what this window's didn't: the code it trusts may differ.
-        fail(plural("siteCheck.publishBlocked", result.count));
+        fail(pluralRefusal("siteCheck.publishBlocked", result.count));
         flow.showSiteCheck();
         return;
       case "sign-in-needed":
-        fail(t("publish.failed.signInNeeded"));
+        fail(
+          t(
+            versionId === undefined
+              ? "publish.failed.signInNeeded"
+              : "publish.failed.republishSignInNeeded",
+          ),
+        );
         flow.showDestinations();
         return;
       case "failed":
@@ -203,22 +212,23 @@ export async function publishTo(flow: PublishFlow, destination: PublishDestinati
   const site = flow.site();
   // Whether it got as far as publishing: before, nothing was sent (#1014).
   let started = false;
-  try {
-    const code = await flow.confirmCode(site);
-    if (!code.go) return;
-    const gate = {
-      blocked: (count: number) => plural("siteCheck.publishBlocked", count),
-      showSiteCheck: flow.showSiteCheck,
-      allowListConfirmed: code.allowListConfirmed,
-      host: destination.kind === "netlify" ? ("netlify" as const) : undefined,
-    };
-    if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "publish", gate)) return;
-    started = true;
-    await publishChecked(flow, destination, { site });
-  } catch (error) {
-    reportFailure("publish", error);
-    toast.error(t(started ? "publish.failed.unknown" : "publish.failed.start"));
-  }
+  await callMain(
+    async () => {
+      const code = await flow.confirmCode(site);
+      if (!code.go) return;
+      const gate = {
+        blocked: (count: number) => pluralRefusal("siteCheck.publishBlocked", count),
+        showSiteCheck: flow.showSiteCheck,
+        allowListConfirmed: code.allowListConfirmed,
+        host: destination.kind === "netlify" ? ("netlify" as const) : undefined,
+        catalogue: flow.catalogue(),
+      };
+      if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "publish", gate)) return;
+      started = true;
+      await publishChecked(flow, destination, { site });
+    },
+    { context: "publish", failed: () => failedAt(started) },
+  );
 }
 
 /** Version `versionId`'s site, read from the file; none, said why, when it can't be read. */
@@ -251,15 +261,19 @@ export async function republishTo(
   version: VersionToRepublish,
 ): Promise<void> {
   let started = false;
-  try {
-    const site = await versionSite(flow, version.id);
-    if (site === undefined) return;
-    const code = await flow.confirmCode(site);
-    if (!code.go) return;
-    started = true;
-    await publishChecked(flow, destination, { site, versionId: version.id });
-  } catch (error) {
-    reportFailure("publish", error);
-    toast.error(t(started ? "publish.failed.unknown" : "publish.failed.start"));
-  }
+  await callMain(
+    async () => {
+      const site = await versionSite(flow, version.id);
+      if (site === undefined) return;
+      const code = await flow.confirmCode(site);
+      if (!code.go) return;
+      started = true;
+      await publishChecked(flow, destination, { site, versionId: version.id });
+    },
+    { context: "publish", failed: () => failedAt(started) },
+  );
 }
+
+/** What went wrong with a publish, by whether it had `started`: before, nothing was sent (#1014). */
+const failedAt = (started: boolean) =>
+  t(started ? "publish.failed.unknown" : "publish.failed.start");

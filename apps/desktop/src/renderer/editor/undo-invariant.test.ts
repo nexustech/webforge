@@ -41,6 +41,7 @@ import {
   similarTo,
   toggleSelectedHidden,
 } from "./bulk-layers.js";
+import { applyListChange, editableList, listItems } from "./editing/list-edit.js";
 import {
   connectEngine,
   type EditorSession,
@@ -49,7 +50,6 @@ import {
   TEXT_SESSION_GRACE_MS,
 } from "./editor-session.js";
 import { copyLayer, setLayerNote, setLayerShown } from "./layers.js";
-import { applyListChange, editableList, listItems } from "./list-edit.js";
 import { withoutOverride, withValueAt } from "./responsive-value.js";
 import {
   deleteSharedSection,

@@ -10,15 +10,23 @@ import { afterEach } from "vitest";
 /** The stand-in for pnpm (tools/test/fixtures/heavy-run/pnpm.cjs): what it records. */
 export const PROBE_PNPM = join(import.meta.dirname, "../../test/fixtures/heavy-run/pnpm.cjs");
 
-/** What the stand-in for pnpm recorded. */
+/** What the stand-in for pnpm recorded of one call. */
 export type Probe = {
   readonly argv: readonly string[];
   readonly heavyRun: string | null;
   readonly portHeld: boolean;
 };
 
+/** Every call the stand-in for pnpm recorded, in order. */
+export function readProbes(file: string): Probe[] {
+  return JSON.parse(readFileSync(file, "utf8")) as Probe[];
+}
+
+/** The last call the stand-in for pnpm recorded. */
 export function readProbe(file: string): Probe {
-  return JSON.parse(readFileSync(file, "utf8")) as Probe;
+  const last = readProbes(file).at(-1);
+  if (last === undefined) throw new Error(`${file} records no call`);
+  return last;
 }
 
 /** Ports nothing listens on, each a different one, from the system's own pick. */

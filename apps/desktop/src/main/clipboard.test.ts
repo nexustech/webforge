@@ -7,6 +7,7 @@ import {
   type MediaId,
   type MediaMeta,
   type NodeDoc,
+  OLDEST_SITE_FORMAT,
   SITE_FORMAT_VERSION,
 } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -16,12 +17,13 @@ import {
   type ClipboardMediaImport,
   type ClipboardSite,
   createElementClipboard,
+  elementClipboardFeature,
   filePaths,
   type SystemClipboard,
   systemClipboard,
   webAddress,
 } from "./clipboard.js";
-import type { ImportFile } from "./media-import.js";
+import type { ImportFile } from "./media/media-import.js";
 
 const bytes = new Uint8Array([0xff, 0xd8, 0xff, 7]);
 const photo: ImageMeta = {
@@ -162,16 +164,17 @@ describe("element clipboard (1.25)", () => {
     });
   });
 
-  it("pastes elements copied in an older format as this one has them, and refuses a newer one (ADR 0012)", async () => {
+  it("pastes elements copied at the floor's format, and refuses older and newer ones in words (ADR 0012, 5.53)", async () => {
     const clipboard = elementClipboard(fakeSite().site);
-    // A Section of format 5, whose padding was one size.
-    const old = { type: "Section", props: { id: "s", padding: "large", content: [] } };
-    held = JSON.stringify({ formatVersion: 5, nodes: [old], media: [] });
-    const read = await clipboard.read();
-    expect(read.status === "elements" && read.elements.nodes[0]?.props.padding).toEqual({
-      top: "l",
-      bottom: "l",
+    held = JSON.stringify({ formatVersion: OLDEST_SITE_FORMAT, nodes: [hero], media: [] });
+    expect(await clipboard.read()).toMatchObject({
+      status: "elements",
+      elements: { nodes: [hero] },
     });
+
+    // Copied in an early version: refused, never pasted as something else.
+    held = JSON.stringify({ formatVersion: OLDEST_SITE_FORMAT - 1, nodes: [hero], media: [] });
+    expect(await clipboard.read()).toEqual({ status: "failed", reason: "older-format" });
 
     held = JSON.stringify({ formatVersion: SITE_FORMAT_VERSION + 1, nodes: [hero], media: [] });
     expect(await clipboard.read()).toEqual({ status: "failed", reason: "newer-format" });
@@ -317,7 +320,7 @@ describe("element clipboard (1.25)", () => {
 
     it("prefers copied elements, needs an open site, and passes on a failed import", async () => {
       notElements = { kind: "files", paths: ["a.jpg"] };
-      held = JSON.stringify({ nodes: [hero], media: [] });
+      held = JSON.stringify({ formatVersion: SITE_FORMAT_VERSION, nodes: [hero], media: [] });
       expect((await elementClipboard(fakeSite().site).read()).status).toBe("elements");
       held = undefined;
 
@@ -463,5 +466,23 @@ describe("systemClipboard", () => {
       kind: "image",
       png: undefined,
     });
+  });
+});
+
+describe("elementClipboardFeature (#2003)", () => {
+  it("forgets copied images before the site closes, as the running Webforge quits", async () => {
+    const forgetKept = vi.fn();
+
+    await elementClipboardFeature({ forgetKept }, true).closing?.();
+
+    expect(forgetKept).toHaveBeenCalledOnce();
+  });
+
+  it("forgets none on a second launch's quit: they're the running Webforge's", async () => {
+    const forgetKept = vi.fn();
+
+    await elementClipboardFeature({ forgetKept }, false).closing?.();
+
+    expect(forgetKept).not.toHaveBeenCalled();
   });
 });

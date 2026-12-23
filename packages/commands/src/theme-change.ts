@@ -6,10 +6,11 @@ import {
   type ThemeTokens,
   themeTokensSchema,
 } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { droppedOwnColourInUse } from "./command-checks.js";
-import { type Failure, fail } from "./plan.js";
+import { type Invalid, invalidInput, type Refused } from "./plan.js";
 
 /** What `setThemeTokens` takes, and `checkThemeTokens` checks without changing anything (AS-6). */
 export const themeTokensInput = z.strictObject({
@@ -70,11 +71,15 @@ const withTokens = (theme: object, tokens: Record<string, unknown>) =>
  * when it isn't a theme, or drops one of the person's colours the site still uses (#1308): its
  * uses would draw nothing.
  */
-export function nextTheme(site: SiteDoc, tokens: Record<string, unknown>): ThemeTokens | Failure {
+export function nextTheme(
+  catalogue: Catalogue,
+  site: SiteDoc,
+  tokens: Record<string, unknown>,
+): ThemeTokens | Invalid | Refused {
   const theme = themeTokensSchema.safeParse(withTokens(site.theme, tokens), APP_PARSE);
-  if (!theme.success) return fail("invalid", z.prettifyError(theme.error));
-  const dropped = droppedOwnColourInUse(site, theme.data);
-  return dropped === undefined ? theme.data : fail("refused", dropped);
+  if (!theme.success) return invalidInput(theme.error);
+  const dropped = droppedOwnColourInUse(catalogue, site, theme.data);
+  return dropped ?? theme.data;
 }
 
 /** One theme value a change sets: where it is, as setThemeTokens names it, and its value either side. */

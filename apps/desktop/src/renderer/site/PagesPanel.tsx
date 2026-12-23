@@ -1,13 +1,6 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  ConfirmDialog,
   cn,
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -18,6 +11,9 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  LabelWithReason,
+  type MenuDialogHandlers,
+  moveReasons,
   RowActions,
   type RowMenu,
   ScrollArea,
@@ -51,6 +47,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { type AskFirst, useAsksFirst } from "../editor/ask-first.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { blogFolderFor, canDeleteBlog, renameMovesBlog } from "./blog-actions.js";
 import { offersCookiePolicy } from "./cookie-page.js";
@@ -112,6 +109,11 @@ export type PagesPanelProps = {
   /** Whether the site has been published: renaming a page then keeps its old address by default. */
   readonly published?: boolean;
   readonly actions: PagesPanelActions;
+  /**
+   * The person's *Ask before changes…* (#2543): off, Delete Blog is made at once, with a notice
+   * that offers Undo. The window's (`AskingFirst`), `askFirstForTest()` in tests and stories.
+   */
+  readonly askFirst: AskFirst;
   /**
    * Beside the heading, before Add Page: what the panel says for a moment, such as a change
    * waiting for its version (#1949), in a row of its own height so nothing below it moves.
@@ -186,6 +188,7 @@ export function PagesPanel({
   shownPageId,
   published = false,
   actions,
+  askFirst,
   headingAside,
 }: PagesPanelProps) {
   // A page's file is named in Advanced mode only: Simple mode shows no file names (UI rules §8.3,
@@ -203,9 +206,17 @@ export function PagesPanel({
   };
   // The page menu's dialogs open once the menu has closed, so their field keeps the focus.
   // Delete asks through the shared site-wide confirmation (D7), which `actions.remove` opens.
-  const menuDialog = useMenuDialog((next: OpenDialog | { kind: "delete"; pageId: PageId }) =>
-    next.kind === "delete" ? actions.remove(next.pageId) : openDialog(next),
-  );
+  // Whether Delete Page and Delete Blog ask first (#2543): their "…" says so (T8).
+  const asks = useAsksFirst(askFirst);
+  const menuDialog = useMenuDialog((next: OpenDialog | { kind: "delete"; pageId: PageId }) => {
+    if (next.kind === "delete") actions.remove(next.pageId);
+    else if (next.kind === "deleteBlog" && !askFirst.asks()) {
+      // Not asked, as the person chose: its notice offers Undo. Once the menu has closed, as
+      // Delete Page's change is made.
+      askFirst.skip(t("blog.deleteDialog.description.done"));
+      actions.removeBlog(next.collectionId);
+    } else openDialog(next);
+  });
   // A right-click on a page or blog opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();
   const close = () => setOpen(false);
@@ -239,8 +250,10 @@ export function PagesPanel({
         >
           <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
           <span className="min-w-0 break-words">{page.title}</span>
-          {home && <span className="sr-only">({t("pages.home")})</span>}
-          {notFound && <span className="sr-only">({t("pages.notFound")})</span>}
+          {home && <span className="sr-only">{t("ui.aside", { aside: t("pages.home") })}</span>}
+          {notFound && (
+            <span className="sr-only">{t("ui.aside", { aside: t("pages.notFound") })}</span>
+          )}
           {isDraft && (
             // A draft (G37, #864): kept in the site, not on the website.
             <span className="ml-auto shrink-0 rounded-sm border border-border px-1 text-2xs leading-[14px] text-muted-foreground">
@@ -256,7 +269,9 @@ export function PagesPanel({
                   !isDraft && "ml-auto",
                 )}
               />
-              <span className="sr-only">({t("pages.hiddenFromNavigation")})</span>
+              <span className="sr-only">
+                {t("ui.aside", { aside: t("pages.hiddenFromNavigation") })}
+              </span>
             </>
           )}
         </button>
@@ -268,7 +283,8 @@ export function PagesPanel({
           onRename={() => menuDialog.choose({ kind: "rename", pageId: page.id })}
           onNewFolder={() => menuDialog.choose({ kind: "folder", pageId: page.id })}
           onDelete={() => menuDialog.choose({ kind: "delete", pageId: page.id })}
-          onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+          asksFirst={asks}
+          menuDialog={menuDialog}
           menu={rowMenus.of(page.id)}
         />
       </li>
@@ -280,7 +296,7 @@ export function PagesPanel({
       <div className="flex h-7 shrink-0 items-center justify-between pr-1 pl-2">
         <h2 className="text-xs font-medium text-muted-foreground">{t("pages.title")}</h2>
         {headingAside}
-        <DropdownMenu modal={false}>
+        <DropdownMenu modal={false} onOpenChange={menuDialog.onOpenChange}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
@@ -359,7 +375,10 @@ export function PagesPanel({
                     variant="ghost"
                     size="icon-sm"
                     className="ml-auto size-7"
-                    aria-label={`${t("blog.newPost")} (${row.collection.name})`}
+                    aria-label={t("ui.withAside", {
+                      label: t("blog.newPost"),
+                      aside: row.collection.name,
+                    })}
                     tooltip={t("blog.newPost")}
                     onClick={() => actions.addPost(row.collection.id)}
                   >
@@ -368,7 +387,7 @@ export function PagesPanel({
                   <RowActions
                     label={t("pages.actions", { name: row.collection.name })}
                     menu={rowMenus.of(`collection:${row.collection.id}`)}
-                    onCloseAutoFocus={menuDialog.onCloseAutoFocus}
+                    menuDialog={menuDialog}
                     className=""
                     items={() => (
                       <>
@@ -399,7 +418,7 @@ export function PagesPanel({
                               })
                             }
                           >
-                            {t("blog.delete")}
+                            {t(asks ? "blog.delete" : "blog.deleteAtOnce")}
                           </DropdownMenuItem>
                         )}
                       </>
@@ -520,33 +539,20 @@ export function PagesPanel({
         }}
         onCancel={close}
       />
-      <AlertDialog
+      <ConfirmDialog
         open={open && dialog?.kind === "deleteBlog" && dialogBlog !== undefined}
-        onOpenChange={(next) => {
-          if (!next) close();
+        title={t("blog.deleteDialog.title", { name: dialogBlog?.name ?? "" })}
+        description={t("blog.deleteDialog.description")}
+        confirm={t("blog.deleteDialog.confirm")}
+        cancel={t("blog.deleteDialog.cancel")}
+        // Undo brings it back: the ordinary button, not red (#1445).
+        onConfirm={() => {
+          if (dialogBlog !== undefined) actions.removeBlog(dialogBlog.id);
+          close();
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("blog.deleteDialog.title", { name: dialogBlog?.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t("blog.deleteDialog.description")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("blog.deleteDialog.cancel")}</AlertDialogCancel>
-            {/* Undo brings it back: the ordinary button, not red (#1445). */}
-            <AlertDialogAction
-              onClick={() => {
-                if (dialogBlog !== undefined) actions.removeBlog(dialogBlog.id);
-                close();
-              }}
-            >
-              {t("blog.deleteDialog.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onCancel={close}
+        dontAskAgain={askFirst.dontAskAgain}
+      />
       <PageSettingsDialog
         open={open && dialog?.kind === "settings"}
         site={site}
@@ -572,8 +578,10 @@ type PageMenuProps = {
   readonly onRename: () => void;
   readonly onNewFolder: () => void;
   readonly onDelete: () => void;
-  /** Where focus goes as the menu closes: into the dialog it opened, if any. */
-  readonly onCloseAutoFocus: (event: Event) => void;
+  /** Whether Delete asks first (#2543), which its "…" says (T8). */
+  readonly asksFirst: boolean;
+  /** Opens the dialog chosen once the menu has closed, and where the focus goes then. */
+  readonly menuDialog: MenuDialogHandlers;
 };
 
 /**
@@ -581,12 +589,12 @@ type PageMenuProps = {
  * row too (#1446).
  */
 function PageMenu(props: PageMenuProps & { readonly menu: RowMenu }) {
-  const { page, menu, onCloseAutoFocus } = props;
+  const { page, menu, menuDialog } = props;
   return (
     <RowActions
       label={t("pages.actions", { name: page.title })}
       menu={menu}
-      onCloseAutoFocus={onCloseAutoFocus}
+      menuDialog={menuDialog}
       items={() => <PageMenuItems {...props} />}
     />
   );
@@ -601,8 +609,14 @@ function PageMenuItems({
   onRename,
   onNewFolder,
   onDelete,
+  asksFirst,
 }: PageMenuProps) {
   const folders = foldersOf(site).filter((folder) => folder !== page.folder);
+  // Why Move Up or Down is off, at an end of the list (#2251).
+  const { up: upOff, down: downOff } = moveReasons(
+    neighbour(site, page.id, -1) === undefined,
+    neighbour(site, page.id, 1) === undefined,
+  );
   return (
     <>
       <DropdownMenuItem onSelect={onSettings}>{t("pageSettings.open")}</DropdownMenuItem>
@@ -616,17 +630,11 @@ function PageMenuItems({
       {page.collection === undefined && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={neighbour(site, page.id, -1) === undefined}
-            onSelect={() => actions.move(page.id, -1)}
-          >
-            {t("pages.moveUp")}
+          <DropdownMenuItem unavailable={upOff} onSelect={() => actions.move(page.id, -1)}>
+            <LabelWithReason name={t("pages.moveUp")} reason={upOff} />
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={neighbour(site, page.id, 1) === undefined}
-            onSelect={() => actions.move(page.id, 1)}
-          >
-            {t("pages.moveDown")}
+          <DropdownMenuItem unavailable={downOff} onSelect={() => actions.move(page.id, 1)}>
+            <LabelWithReason name={t("pages.moveDown")} reason={downOff} />
           </DropdownMenuItem>
         </>
       )}
@@ -675,7 +683,7 @@ function PageMenuItems({
         <>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-            {t("pages.delete")}
+            {t(asksFirst ? "pages.delete" : "pages.deleteAtOnce")}
           </DropdownMenuItem>
         </>
       )}

@@ -13,15 +13,24 @@ export const aiApps = {
   "aiApps.enabled": "Let AI apps connect",
   "aiApps.enabledHint":
     "When off, nothing can connect. When on, {appName} listens on this computer only.",
+  // What anyone on the computer can do while it's on (AIA-19, UI rules §9.2): no key is asked for.
+  "aiApps.anyProgram":
+    "While this is on, any program on this computer can read and change the site you have open, without being added here. While one is connected, the title bar shows it as Unlisted AI app, and {appName} asks you before each of its changes.",
   // Under Let AI apps connect while it's on (#1624): where apps reach it, to copy.
   "aiApps.address": "Address for AI apps",
+  // What it's still for once each added app's row shows its own address (#2665).
   "aiApps.address.hint":
-    "An app you set up by hand connects here. The address can change if another program takes it, so if an app stops connecting, check it uses this one.",
+    "An app set up at this address without being added connects as Unlisted AI app, and {appName} asks you before each of its changes. An app you've added has its own address, in its row below: use that one. Claude Desktop uses its extension instead.",
+  // The button beside the address under the switch, apart from an added app's own (#2653).
+  "aiApps.address.copy": "Copy the address",
+  // The name of the button beside an added app's own address in its row (#2665), which shows
+  // aiApps.added.copyAddress: named with its app, as each row has one (UI rules §8.3).
+  "aiApps.row.copyAddress": "Copy this app's address: {name}",
   // On, but with no address: the port couldn't be had (#1624).
   "aiApps.notListening":
     "{appName} couldn't start listening for AI apps, so nothing can connect. Turn “Let AI apps connect” off, then on again.",
   "aiApps.moved":
-    "{appName}'s address for AI apps has changed, as another program was using the old one: an app set up with the old address needs the new one. To keep your site safe, apps other than Claude Desktop were removed: add them again. Remove Claude Desktop and add it again too, then install its new extension.",
+    "{appName}'s address for AI apps has changed, as another program was using the old one: an app set up with the old address needs the new one. Apps other than Claude Desktop were removed: add them again. Remove Claude Desktop and add it again too, then install its new extension.",
   // At start, until AI apps has been opened (S27, #794).
   "aiApps.movedToast":
     "{appName}'s address for AI apps has changed. Open AI apps to connect your apps again.",
@@ -31,11 +40,20 @@ export const aiApps = {
   "aiApps.list": "Your AI apps",
   "aiApps.status.connected": "Connected",
   "aiApps.status.idle": "Not connected",
-  "aiApps.status.waiting": "Waiting for its key",
+  "aiApps.status.waiting": "Not connected yet",
+  // An app added with a key before AIA-19 (#2653): it connects as Unlisted AI app until it's set
+  // up with its own address, in its row while AI apps listens (#2665).
+  "aiApps.status.addedWithKey":
+    "Added before this version: set it up with its own address to see when it connects",
+  // Whatever reaches {appName} without a listed app's address or extension (AIA-19).
+  "aiApps.unlisted": "Unlisted AI app",
+  // What an app Webforge doesn't have is told, which its app may show (#2651).
+  "aiApps.notPaired":
+    "{appName} doesn't have this app in AI apps: it was removed. In {appName}, open AI apps and add it again.",
   "aiApps.remove": "Remove “{name}”…",
   "aiApps.removeTitle": "Remove “{name}”?",
   "aiApps.removeDescription":
-    "“{name}” can't reach your sites any more. To use it again, add it again with a new key.",
+    "{appName} stops answering “{name}” at once. To use it again, add it again.",
   "aiApps.removeConfirm": "Remove",
   "aiApps.add": "Add AI App…",
   // Why Add AI App is off, while it is (#1451).
@@ -46,12 +64,10 @@ export const aiApps = {
     "{appName} makes an extension for Claude Desktop to install, which checks it's {appName} it talks to.",
   // Named plainly, with no logos (5.13, AIA-13).
   "aiApps.client.claudeCode.label": "Claude Code",
-  "aiApps.client.claudeCode.hint":
-    "{appName} gives you a command that adds it to Claude Code. The key stays out of the command.",
+  "aiApps.client.claudeCode.hint": "{appName} gives you a command that adds it to Claude Code.",
   "aiApps.client.vscode.label": "VS Code (GitHub Copilot)",
   "aiApps.client.vscode.name": "VS Code",
-  "aiApps.client.vscode.hint":
-    "{appName} opens VS Code to add it, for GitHub Copilot to use. VS Code asks for the key and keeps it safe.",
+  "aiApps.client.vscode.hint": "{appName} opens VS Code to add it, for GitHub Copilot to use.",
   "aiApps.client.other.label": "Another app",
   "aiApps.client.other.hint":
     "An app that connects to an MCP server at an address, such as Cursor.",
@@ -64,95 +80,60 @@ export const aiApps = {
   "aiApps.add.failed.name-taken": "Another AI app has that name. Give this one another.",
   "aiApps.add.failed.off": "AI apps can't connect: turn on “Let AI apps connect” first.",
   "aiApps.add.failed.failed":
-    "{appName} couldn't keep the app's key safe on this computer, so the app wasn't added. Unlock your system's keyring (Keychain on a Mac; GNOME Keyring or KWallet on Linux), then add the app again.",
-  "aiApps.key.title": "“{name}” is added",
+    "{appName} couldn't use your system's keyring, so the app wasn't added. Unlock it (Keychain on a Mac; GNOME Keyring or KWallet on Linux), then add the app again.",
+  "aiApps.added.title": "“{name}” is added",
+  "aiApps.added.address": "Address",
+  "aiApps.added.copyAddress": "Copy this app's address",
+  "aiApps.added.copied": "Copied",
+  "aiApps.added.how":
+    "In the app's settings for MCP servers, add one at this address. It's this app's own: {appName} names the app's changes by it.",
+  "aiApps.added.risk":
+    "While {appName} is closed, another program on this computer could answer at this address and read what the app sends. Turn this server off in the app while {appName} is closed.",
+  "aiApps.added.done": "Done",
+  // While the dialog shows a new app (#1245): waiting for it, then connected.
   // names: the AI app doing it (T7)
-  "aiApps.key.once":
-    "Copy its key into {name} now. You won't see it again, and it stops working if {name} doesn't use it within 5 minutes.",
-  "aiApps.key.address": "Address",
-  "aiApps.key.key": "Key",
-  "aiApps.key.copyAddress": "Copy the address",
-  "aiApps.key.copyKey": "Copy the key",
-  "aiApps.key.copied": "Copied",
-  "aiApps.key.cleared": "The key is cleared from the clipboard in a minute, once you've pasted it.",
-  "aiApps.key.how":
-    "In the app's settings for MCP servers, add one at this address, with the header Authorization: Bearer followed by the key.",
-  "aiApps.key.risk":
-    "While {appName} is closed, another program on this computer could answer at this address and get the key. Turn this server off in the app while {appName} is closed.",
-  "aiApps.key.done": "Done",
-  // While the dialog shows a new app's key (#1245): waiting for it, then connected, or run out.
-  // names: the AI app doing it (T7)
-  "aiApps.shown.waiting": "Waiting for {name} to connect. The key works for {time} more.",
+  "aiApps.shown.waiting": "Waiting for {name} to connect.",
   // names: the AI app doing it (T7)
   "aiApps.shown.connected": "{name} is connected.",
+  // Connected before, not now.
   // names: the AI app doing it (T7)
-  "aiApps.shown.used": "{name} has used its key.",
-  // The app's removed, so it's in quotes (T7).
-  "aiApps.shown.expired":
-    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again.",
+  "aiApps.shown.claimed": "{name} has connected.",
   "aiApps.client.claude.steps": "To connect Claude Desktop",
-  "aiApps.client.claude.step1": "Copy the key.",
-  "aiApps.client.claude.step2":
+  "aiApps.client.claude.step1":
     "Choose Install in Claude Desktop. Claude Desktop opens the extension.",
-  "aiApps.client.claude.step3":
-    "In Claude Desktop, paste the key into Key, and install the extension.",
+  "aiApps.client.claude.step2": "In Claude Desktop, install the extension.",
   "aiApps.client.claude.install": "Install in Claude Desktop",
-  "aiApps.client.claude.opened":
-    "Claude Desktop is opening the extension. Paste the key into Key there.",
+  "aiApps.client.claude.opened": "Claude Desktop is opening the extension. Install it there.",
   "aiApps.client.claude.shown":
     "Nothing opened the extension. If Claude Desktop is installed, open the file shown in its folder with it.",
   "aiApps.client.claude.failed": "{appName} couldn't make the extension. Try again.",
   // The app's removed, so it's in quotes (T7).
   "aiApps.client.claude.unknown":
-    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again, then install its new extension.",
+    "“{name}” isn't in AI apps any more. Add it again, then install its new extension.",
   "aiApps.client.claudeCode.steps": "To connect Claude Code",
-  // Three steps, each with what it copies (#1245).
+  // Two steps, the first with what it copies (#1245).
   "aiApps.client.claudeCode.step1":
     "Add {appName} to Claude Code: run this command in a terminal. It adds {appName} for all your projects.",
   "aiApps.client.claudeCode.step2":
-    "In the same terminal, give it the key: run this command, then copy the key, paste it when the terminal waits for it, and press {key}. The key doesn't show as you paste it.",
-  // The key that ends the line, as the computer's keyboard names it (#1268 review).
-  "aiApps.client.claudeCode.returnKey": "Return",
-  "aiApps.client.claudeCode.enterKey": "Enter",
-  "aiApps.client.claudeCode.step3":
-    "Start Claude Code in that terminal before the key runs out. In Claude Code, /mcp lists webforge once it's connected.",
-  // On Windows, the same steps in PowerShell: its commands are PowerShell's, and cmd.exe splits the
-  // add command's header at its spaces (#1367).
-  "aiApps.client.claudeCode.step1PowerShell":
-    "Add {appName} to Claude Code: run this command in PowerShell. It adds {appName} for all your projects.",
-  "aiApps.client.claudeCode.step2PowerShell":
-    "In the same PowerShell window, give it the key: run this command, then copy the key, paste it when PowerShell waits for it, and press {key}. The key doesn't show as you paste it.",
-  "aiApps.client.claudeCode.step3PowerShell":
-    "Start Claude Code in that PowerShell window before the key runs out. In Claude Code, /mcp lists webforge once it's connected.",
-  "aiApps.client.claudeCode.keyWhere":
-    "Why the key isn't in the commands: Claude Code reads it from {variable} as it connects, so it isn't in your terminal's history or in Claude Code's settings. {variable} lasts as long as that terminal.",
+    "Start Claude Code. In Claude Code, /mcp lists webforge once it's connected.",
   "aiApps.client.claudeCode.copyCommand": "Copy the add command",
-  "aiApps.client.claudeCode.copyKeyCommand": "Copy the key command",
   "aiApps.client.vscode.steps": "To connect VS Code",
-  "aiApps.client.vscode.step1": "Copy the key.",
-  "aiApps.client.vscode.step2":
+  "aiApps.client.vscode.step1":
     "Choose Install in VS Code. VS Code shows {appName}'s server: install it there.",
-  "aiApps.client.vscode.step3":
-    "When VS Code starts the server and asks for {appName}'s key, paste the key. VS Code keeps it safe.",
+  "aiApps.client.vscode.step2": "In VS Code, start the server, for GitHub Copilot to use.",
   "aiApps.client.vscode.install": "Install in VS Code",
-  "aiApps.client.vscode.opened":
-    "VS Code is opening {appName}'s server. Install it there, and paste the key when VS Code asks for it.",
+  "aiApps.client.vscode.opened": "VS Code is opening {appName}'s server. Install it there.",
   "aiApps.client.vscode.failed":
     "VS Code didn't open. If it isn't installed, install it, then choose Install in VS Code again.",
   // The app's removed, so it's in quotes (T7).
-  "aiApps.client.vscode.unknown":
-    "Its key wasn't used within 5 minutes, so “{name}” was removed. Add it again.",
-  // What VS Code asks for the key with, in its own window.
-  "aiApps.client.vscode.prompt": "The key {appName} showed when you added VS Code in AI apps",
+  "aiApps.client.vscode.unknown": "“{name}” isn't in AI apps any more. Add it again.",
   "aiApps.extension.description": "Lets Claude work on the site you have open in {appName}.",
-  "aiApps.extension.key": "Key",
-  "aiApps.extension.keyHint": "The key {appName} showed when you added Claude Desktop in AI apps.",
   "aiApps.bridge.unreachable":
     "{appName} isn't answering. Open {appName}, and in AI apps turn on “Let AI apps connect”. If AI apps says its address has changed, add Claude Desktop again there, and install its new extension.",
   "aiApps.bridge.notWebforge":
-    "{appName} didn't answer as it should, so the key wasn't sent. If Claude Desktop was removed from {appName}'s AI apps, add it again there, and install its new extension. If not, another program may be answering at {appName}'s address: open {appName}, then try again.",
-  "aiApps.bridge.keyRefused":
-    "{appName} didn't take the key. In {appName}'s AI apps, remove Claude Desktop and add it again, then paste the new key into the extension's settings in Claude Desktop.",
+    "{appName} didn't answer as it should, so nothing was sent. Another program may be answering at {appName}'s address: open {appName}, then try again.",
+  "aiApps.bridge.notPaired":
+    "{appName} doesn't have this Claude Desktop in AI apps: it was removed. In {appName}'s AI apps, add Claude Desktop again, and install its new extension.",
   "aiApps.bridge.failed": "{appName} couldn't answer. Try again.",
   // What the tools answer an AI app when the window can't, which the app may show (#1004).
   "aiApps.answer.noSite": "No site is open in {appName}.",
@@ -177,14 +158,11 @@ export const aiApps = {
     "{appName} has no change of yours by that changeId: its outcome was given over half an hour ago, or {appName} was closed.",
   "aiApps.cancel": "Cancel",
   "aiApps.indicator": "Connected AI apps: {names}. Open AI apps.",
-  // Whether an app works without asking on the open site (5.35, UA-2), in AI apps.
-  "aiApps.unasked.label": "Work without asking:",
-  "aiApps.unasked.for": "Work without asking: {name}",
-  "aiApps.unasked.asks": "No, ask first",
-  "aiApps.unasked.until": "Yes, until {time}",
-  "aiApps.unasked.minutes": "For {count} minutes",
-  "aiApps.unasked.hour": "For an hour",
-  "aiApps.unasked.hours": "For {count} hours",
+  // Whether an app works without asking on the open site, until it's unticked (UA-9), in AI apps.
+  "aiApps.unasked.label": "Work without asking on this site",
+  "aiApps.unasked.for": "Work without asking on this site: {name}",
+  "aiApps.unasked.failed":
+    "{appName} couldn't save whether “{name}” works without asking, so nothing changed. Try again.",
   // An app working without asking on the open site (5.35, UA-2), in the title bar.
   "aiApps.indicatorUnasked": "Working without asking: {names}. Open AI apps.",
   "aiApps.failed": "{appName} couldn't reach AI apps. Try again.",

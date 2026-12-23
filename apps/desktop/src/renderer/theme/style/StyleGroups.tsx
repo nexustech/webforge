@@ -1,6 +1,6 @@
 import { type FieldRenderers, FieldRenderersProvider } from "@webforge/editor-ui";
 import { useState } from "react";
-import { EditPanelHost } from "../../editor/EditPanelHost.js";
+import { EditPanelHost } from "../../editor/editing/EditPanelHost.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { colourField } from "../../fields/index.js";
 import { STYLE_DIALOG_GROUPS } from "./style-groups.js";

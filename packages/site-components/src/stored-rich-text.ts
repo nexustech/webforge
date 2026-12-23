@@ -1,5 +1,5 @@
 import { isChildList, type NodeDoc, type SiteDoc } from "@webforge/model";
-import type { ComponentLibrary } from "./library.js";
+import type { ComponentLibrary } from "./component-def.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /** `node` with its rich text cleaned, slots included; `node` itself when nothing changed. */

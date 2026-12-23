@@ -1,9 +1,8 @@
 import { t } from "@webforge/i18n";
-import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
-import { disposers } from "../editor/disposers.js";
+import { registerCommandDialog } from "../shell/command-dialog.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { AssistantExamplesDialog } from "./AssistantExamplesDialog.js";
 
@@ -17,35 +16,21 @@ export function registerAssistantExamples(
   dialogs: Pick<WindowDialogRegistry, "register">,
   tryExample: (text: string) => void,
 ): { readonly open: () => void; readonly remove: () => void } {
-  const shown = createStore(() => false);
-  const open = () => shown.setState(true, true);
-  function Dialog() {
-    const isOpen = useStore(shown);
-    return (
-      <AssistantExamplesDialog
-        open={isOpen}
-        onOpenChange={(next) => shown.setState(next, true)}
-        onTry={tryExample}
-      />
-    );
-  }
-  const stops = disposers(
-    dialogs.register({
+  const request = createDialogRequest();
+  const remove = registerCommandDialog(
+    { commands, windowDialogs: dialogs },
+    {
       id: "assistantExamples",
-      component: Dialog,
-      close: () => shown.setState(false, true),
-    }),
-    commands.register({
-      id: COMMAND_IDS.assistantExamples,
-      label: t("command.assistantExamples"),
-      menu: "help",
-      run: open,
-    }),
-  );
-  return {
-    open,
-    remove: () => {
-      stops.dispose();
+      command: {
+        id: COMMAND_IDS.assistantExamples,
+        label: t("command.assistantExamples"),
+        menu: "help",
+      },
+      request,
+      render: ({ open, onOpenChange }) => (
+        <AssistantExamplesDialog open={open} onOpenChange={onOpenChange} onTry={tryExample} />
+      ),
     },
-  };
+  );
+  return { open: () => request.open(), remove };
 }

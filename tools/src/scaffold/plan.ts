@@ -71,6 +71,7 @@ export const STRINGS_FILES: Readonly<Record<string, string>> = {
   site: "panels",
   "site-settings": "site",
   start: "site",
+  toolbars: "shell",
   "undo-history": "shell",
 };
 
@@ -165,10 +166,8 @@ export function areaExport(
     `/** ${doc} */`,
     `export const ${name}: Area<${CONTEXT[scope]}> = {`,
     `  id: "${id}",`,
-    // What the window's areas share goes through services, not a new field on the context (#984).
-    ...(scope === "window"
-      ? ["  // State shared with other areas: `provides` and `uses` (editor/window-services.ts)."]
-      : []),
+    // What areas share goes through services, not a new field on the context (#984, #2006).
+    "  // State shared with other areas: `provides` and `uses` (editor/window-services.ts).",
     `  register: ${register},`,
     "};",
     "",

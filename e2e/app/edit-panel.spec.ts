@@ -1,48 +1,44 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { UNTIL_SAVED } from "./budget.js";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { cutSelects, cutText } from "./cut-text.js";
-import { openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
-import { launchDesktopApp, newUserDataDir, removeWhenFree, waitForCanvas } from "./launch.js";
+import { editor } from "./editor.js";
+import {
+  narrowestColumn,
+  openBothColumns,
+  scrollingSideways,
+  sizeWindow,
+  widenColumn,
+} from "./fits.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
+import { UNDO_STEP } from "./selectors.js";
+import { expect, test } from "./test.js";
 
 // The Edit panel (1.14): the selected element's fields, each change one labelled undo step.
 
-let app: ElectronApplication;
+/** The test's window: the fixture's (test.ts), or the relaunched app's after UX-13's restart. */
 let page: Page;
-/** The app's user data, its own for each test: UX-13 restarts the app with it. */
-let userDataDir: string;
 
-test.beforeEach(async () => {
-  userDataDir = newUserDataDir();
-  app = await launchDesktopApp({ userDataDir });
-  page = await app.firstWindow();
-  // Undo History is the left column's second tab, after Add.
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
-  await waitForCanvas(page);
+// The fixture's window, its app launched and closed for each test; Undo History, the left
+// column's second tab after Add, shown.
+test.beforeEach(async ({ page: window }) => {
+  page = window;
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
 });
 
-test.afterEach(async () => {
-  await app.close();
-  void removeWhenFree(userDataDir);
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
+const canvas = () => editor(page).canvas;
 /** The editor's right-hand panels, where the Edit panel is (not Puck's own field UI). */
-const panel = () => page.getByRole("region", { name: "Right panels" });
-const steps = () => page.locator(".undo-history__step");
+const panel = () => editor(page).right;
+const steps = () => editor(page).undoSteps;
 /** The Heading's own colour field, apart from the Appearance group's colours (2.22). */
 const headingColour = () => panel().locator('[data-field="color"]');
 /** A device view in the canvas toolbar (1.15). */
 /** Each field label's cell (#1719), which `cutText` measures. */
 const LABELS = "[data-field-label]";
 const deviceView = (name: "Desktop" | "Tablet" | "Mobile") =>
-  page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name });
+  editor(page).toolbar.getByRole("radio", { name });
 
 /**
  * Every tab of the right column's strip lies inside the strip, left of the panel's search button
@@ -71,10 +67,7 @@ async function expectTabsClear(where: string): Promise<void> {
  * bottom edge: once it is selected, its quick actions sit over its top edge, below the Header.
  */
 async function selectHeading(): Promise<void> {
-  const heading = canvas().locator(".site-heading");
-  const box = await heading.boundingBox();
-  if (box === null) throw new Error("Heading not visible");
-  await clickOnCanvas(heading, { position: { x: box.width * 0.97, y: box.height - 2 } });
+  await editor(page).selectHeading();
 }
 
 test.describe("Edit panel", () => {
@@ -83,19 +76,15 @@ test.describe("Edit panel", () => {
     { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
     { name: "1440 × 900 at 150% text", width: 1440, height: 900, zoom: 1.5 },
   ]) {
-    test(`cuts no field label short at ${size.name}, wrapping a long one between its words (#1719)`, async () => {
+    test(`cuts no field label short at ${size.name}, wrapping a long one between its words (#1719)`, async ({
+      app,
+    }) => {
       await sizeWindow(app, page, size);
       await openBothColumns(page);
       // The right column at its narrowest (ShellLayout's 200 px): the labels' least room.
-      const column = page.getByRole("separator", { name: "Resize the right panels", exact: true });
-      const width = async () => (await panel().boundingBox())?.width ?? 0;
-      await column.focus();
-      for (let step = 0; step < 40 && (await width()) > 201; step++) {
-        await page.keyboard.press("ArrowRight");
-      }
-      expect(await width(), "the right column at its 200 px minimum").toBeLessThanOrEqual(201);
+      await narrowestColumn(page, "right");
 
-      const left = page.getByRole("region", { name: "Left panels" });
+      const left = editor(page).left;
       /** Each row's columns as laid out, for the report at the end. */
       const columns: string[] = [];
       /**
@@ -184,21 +173,19 @@ test.describe("Edit panel", () => {
       );
 
       // Wide again, the names come back (#1781).
-      await column.focus();
-      for (let step = 0; step < 40 && (await width()) < 420; step++) {
-        await page.keyboard.press("ArrowLeft");
-      }
+      await widenColumn(page, "right", 420);
       await expect(panel().getByRole("tab", { name: "Theme", exact: true })).toHaveText("Theme");
       await expectTabsClear(`${size.name}, wide again`);
     });
   }
 
-  test("fails a label cut short or split inside a word, and a cut select without its tooltip, so the checks above catch them (#1719, #2050)", async () => {
+  test("fails a label cut short or split inside a word, and a cut select without its tooltip, so the checks above catch them (#1719, #2050)", async ({
+    app,
+  }) => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await openBothColumns(page);
-    await page
-      .getByRole("region", { name: "Left panels" })
-      .getByRole("tree", { name: "Layers" })
+    await editor(page)
+      .left.getByRole("tree", { name: "Layers" })
       .getByRole("treeitem", { name: /^Section/ })
       .first()
       .click();
@@ -372,7 +359,9 @@ test.describe("Edit panel", () => {
     ).toBeVisible();
   });
 
-  test("lists a one-off in Theme Studio, goes to its use, and adds it to your colours (TC-4)", async () => {
+  test("lists a one-off in Theme Studio, goes to its use, and adds it to your colours (TC-4)", async ({
+    app,
+  }) => {
     await selectHeading();
     await panel().getByRole("tab", { name: "Style" }).click();
     await headingColour().getByRole("radio", { name: "Another colour…" }).click();
@@ -406,7 +395,9 @@ test.describe("Edit panel", () => {
     await expect(steps().first()).toHaveText("Made “Brick” one of your colours");
   });
 
-  test("copies a heading's style onto another heading, as one step (1.37, UX-14)", async () => {
+  test("copies a heading's style onto another heading, as one step (1.37, UX-14)", async ({
+    app,
+  }) => {
     await selectHeading();
     await page.keyboard.press("ControlOrMeta+d");
     await expect(canvas().locator(".site-heading")).toHaveCount(2);
@@ -429,7 +420,9 @@ test.describe("Edit panel", () => {
     await expect(canvas().locator("h3.site-heading")).toHaveCount(1);
   });
 
-  test("gives every heading on the page one heading's look, as one step (2.27, ST-4)", async () => {
+  test("gives every heading on the page one heading's look, as one step (2.27, ST-4)", async ({
+    app,
+  }) => {
     await selectHeading();
     await page.keyboard.press("ControlOrMeta+d");
     await expect(canvas().locator(".site-heading")).toHaveCount(2);
@@ -473,7 +466,7 @@ test("undoes with Ctrl/Cmd+Z in a panel field through the site's history (ADR 00
 
   await expect(field).toHaveValue("Welcome to our business");
   await expect(canvas().locator(".site-heading")).toHaveText("Welcome to our business");
-  await expect(page.locator('.undo-history__step[aria-current="step"]')).toHaveText("Opened page");
+  await expect(page.locator(`${UNDO_STEP}[aria-current="step"]`)).toHaveText("Opened page");
 });
 
 /**
@@ -551,7 +544,7 @@ test("reverses a section's colours, on the canvas too, as one step (2.4, F-DS-3)
 
 test("underlines a section's title from its Appearance group, as one step (2.22, ST-1)", async () => {
   const title = canvas().locator(".site-hero h1");
-  const left = page.getByRole("region", { name: "Left panels" });
+  const left = editor(page).left;
   // Added with nothing selected, a Hero goes at the end of the page, and is selected.
   await left.getByRole("tab", { name: "Add" }).click();
   await left.getByRole("button", { name: "Hero", exact: true }).click();
@@ -568,16 +561,15 @@ test("underlines a section's title from its Appearance group, as one step (2.22,
   await expect
     .poll(() => title.evaluate((element) => getComputedStyle(element).textDecorationLine))
     .toBe("underline");
-  await page
-    .getByRole("region", { name: "Left panels" })
-    .getByRole("tab", { name: "Undo History" })
-    .click();
+  await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
   await expect(steps().first()).toHaveText("Changed Hero underline");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(title).not.toHaveClass(/underline!/);
 });
 
-test("remembers the option groups closed for a kind of element, after a restart (UX-13)", async () => {
+test("remembers the option groups closed for a kind of element, after a restart (UX-13)", async ({
+  relaunch,
+}) => {
   // Two launches and a close: on a busy machine each launch takes about 20 s (#1099).
   test.slow();
   await selectHeading();
@@ -587,10 +579,7 @@ test("remembers the option groups closed for a kind of element, after a restart 
   await expect(appearance).toHaveAttribute("aria-expanded", "false");
 
   // The same user data, so the same preferences.
-  await app.close();
-  app = await launchDesktopApp({ userDataDir });
-  page = await app.firstWindow();
-  await waitForCanvas(page);
+  page = (await relaunch()).page;
   await selectHeading();
   await panel().getByRole("tab", { name: "Style" }).click();
   await expect(panel().getByRole("button", { name: "Appearance", exact: true })).toHaveAttribute(

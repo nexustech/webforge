@@ -15,6 +15,7 @@ import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandSpec, createCommandRegistry } from "./commands.js";
 import { ModeToggle } from "./ModeToggle.js";
+import { createPanelControls, registerPanelCommands } from "./panel-commands.js";
 import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type Panel } from "./panels.js";
 import { ShellLayout } from "./ShellLayout.js";
@@ -145,6 +146,12 @@ function Window({
     for (const command of COMMANDS) registry.register(command);
     return registry;
   });
+  // The panel toggles, as the shell's panel commands register them (#2007).
+  const [controls] = useState(() => {
+    const made = createPanelControls();
+    registerPanelCommands(commands, made);
+    return made;
+  });
   const [panels] = useState(() => {
     const registry = createPanelRegistry();
     for (const panel of PANELS) registry.register(panel);
@@ -180,6 +187,7 @@ function Window({
               layout={layout}
               onLayoutChange={noop}
               editorLevel="simple"
+              controls={controls}
               center={
                 // The page flush at the top of the flat backdrop, with no shadow (LF-2).
                 <div className="flex h-full items-start justify-center px-6">

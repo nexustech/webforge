@@ -1,15 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  FormDialog,
-  type FormSpec,
-} from "@webforge/editor-ui";
+import { ConfirmDialog, FormDialog, type FormSpec } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { THEME_NAME_MAX, type ThemeTokens } from "@webforge/model";
 import { THEME_PRESETS } from "@webforge/themes";
@@ -77,13 +66,9 @@ function NewThemeDialog({
     ],
     schema,
     toModel: (values) => values,
-    // A name is all it needs, within the limit: own themes may share one (#1756).
-    holdSave: ({ name }, problems) => {
-      if (problems.length === 0) return false;
-      return name.trim() === ""
-        ? reason("form.held.noName")
-        : reason("form.held.tooLong", { label: t("theme.own.name"), max: THEME_NAME_MAX });
-    },
+    // A name is all it needs: own themes may share one (#1756). Too long is said by the form, from
+    // the schema's limit (#2231).
+    holdSave: (_values, problems) => (problems.length === 0 ? false : reason("form.held.noName")),
   };
   return (
     <FormDialog
@@ -127,33 +112,22 @@ export function OwnThemeDialogs({
         onSubmit={(name) => ownThemes.answer(name)}
         onCancel={() => ownThemes.answer(undefined)}
       />
-      <AlertDialog
+      <ConfirmDialog
         open={question?.kind === "delete"}
-        onOpenChange={(open) => {
-          if (!open) ownThemes.answer(false);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {question?.kind === "delete"
-                ? t("theme.own.deleteTitle", { name: question.name })
-                : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {question?.kind === "delete" && question.inUse
-                ? t("theme.own.deleteInUse")
-                : t("theme.own.deleteDescription")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("confirm.siteWide.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => ownThemes.answer(true)}>
-              {t("theme.own.deleteButton")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          question?.kind === "delete" ? t("theme.own.deleteTitle", { name: question.name }) : ""
+        }
+        description={
+          question?.kind === "delete" && question.inUse
+            ? t("theme.own.deleteInUse")
+            : t("theme.own.deleteDescription")
+        }
+        confirm={t("theme.own.deleteButton")}
+        cancel={t("confirm.siteWide.cancel")}
+        destructive
+        onConfirm={() => ownThemes.answer(true)}
+        onCancel={() => ownThemes.answer(false)}
+      />
       {question?.kind === "new" ? (
         <NewThemeDialog
           site={site}

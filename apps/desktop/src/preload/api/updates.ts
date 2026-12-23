@@ -1,13 +1,8 @@
-import { type UpdatesApi, updatesEvents } from "../../shared/ipc/updates.js";
-import type { Call, Subscribe } from "./call.js";
+import { type UpdatesApi, updatesChannels, updatesEvents } from "../../shared/ipc/updates.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
-/** `window.webforge.updates`. */
-export const updatesApi = (call: Call, subscribe: Subscribe): UpdatesApi => ({
-  status: () => call("updatesStatus"),
-  automatic: () => call("updatesAutomatic"),
-  onStatus: (listener) =>
-    subscribe(updatesEvents.status.channel, (...args) => {
-      const parsed = updatesEvents.status.args.safeParse(args);
-      if (parsed.success) listener(parsed.data[0]);
-    }),
+/** `window.webforge.updates`: its calls, and the status main sends as it changes. */
+export const updatesApi = (call: CallEntry, listen: Listen): UpdatesApi => ({
+  ...callsOf(call, updatesChannels),
+  onStatus: (listener) => listen(updatesEvents.status, listener),
 });

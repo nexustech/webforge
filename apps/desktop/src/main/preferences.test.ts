@@ -2,11 +2,14 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
+import { DEFAULT_PREFERENCES, prefsChannels } from "../shared/ipc/prefs.js";
+import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { IPC_FAILED } from "./ipc.js";
 import {
   openPreferencesStore,
+  type PreferencesStore,
   parsePreferences,
-  registerPreferencesHandlers,
+  preferencesFeature,
 } from "./preferences.js";
 
 describe("parsePreferences", () => {
@@ -44,6 +47,7 @@ describe("parsePreferences", () => {
       onboarding: { tour: "new", tipsSeen: [], showTips: true },
       interfaceZoom: 1,
       reportDraft: "",
+      askFirst: true,
     });
     expect(parsePreferences({ panelLayout: { group: { panel: 250 } } }).panelLayout).toEqual({});
     // Versions kept (P3): 5 to 100, else the default 20.
@@ -63,6 +67,16 @@ describe("parsePreferences", () => {
     expect(parsePreferences({ reportDraft: "The menu froze" }).reportDraft).toBe("The menu froze");
     expect(parsePreferences({ reportDraft: "x".repeat(6001) }).reportDraft).toBe("");
     expect(parsePreferences({}).reportDraft).toBe("");
+  });
+
+  it("asks first unless the person turned it off, and asks for anything else (#2543)", () => {
+    expect(parsePreferences({ askFirst: false }).askFirst).toBe(false);
+    expect(parsePreferences({ askFirst: true }).askFirst).toBe(true);
+    // A file from before the preference, or one that isn't a yes or no: the questions stay.
+    for (const raw of [{}, { askFirst: "no" }, { askFirst: 0 }, { askFirst: null }]) {
+      expect(parsePreferences(raw).askFirst).toBe(true);
+    }
+    expect(DEFAULT_PREFERENCES.askFirst).toBe(true);
   });
 
   it("keeps the update channel the person chose, and leaves it out if none or invalid (5.2)", () => {
@@ -199,24 +213,83 @@ describe("openPreferencesStore", () => {
   });
 });
 
-describe("registerPreferencesHandlers", () => {
+describe("preferencesFeature's calls", () => {
   it("serves prefs:get and prefs:set to the app's own page, and reports changes", async () => {
-    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>();
-    const ipc = { handle: vi.fn((channel: string, handler) => handlers.set(channel, handler)) };
+    const fake = fakeIpc();
     const store = {
       get: vi.fn(() => DEFAULT_PREFERENCES),
       set: vi.fn(async () => ({ ...DEFAULT_PREFERENCES, theme: "light" as const })),
+      idle: async () => undefined,
     };
     const onChange = vi.fn();
-    registerPreferencesHandlers(ipc, (url) => url === "app://", store, onChange);
-    const event = { senderFrame: { url: "app://" } };
+    preferencesFeature({
+      preferences: () => store,
+      follow: () => () => undefined,
+      onChange,
+    }).register?.(fake.ipc, trustedSender);
 
-    await expect(handlers.get("prefs:get")?.(event)).resolves.toEqual(DEFAULT_PREFERENCES);
-    await expect(handlers.get("prefs:set")?.(event, { theme: "light" })).resolves.toMatchObject({
+    await expect(fake.invoke(prefsChannels.get)).resolves.toEqual(DEFAULT_PREFERENCES);
+    await expect(fake.invoke(prefsChannels.set, { theme: "light" })).resolves.toMatchObject({
       theme: "light",
     });
     expect(store.set).toHaveBeenCalledWith({ theme: "light" });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ theme: "light" }));
-    await expect(handlers.get("prefs:set")?.(event, { theme: "blue" })).rejects.toThrow();
+    // A request the contract refuses, sent as it is.
+    await expect(fake.invokeRaw(prefsChannels.set, { theme: "blue" })).rejects.toThrow(IPC_FAILED);
+  });
+});
+
+describe("preferencesFeature (#2003)", () => {
+  /** A store whose writes are recorded, and a feature built on it once it's read. */
+  function setUp(read: boolean) {
+    const calls: string[] = [];
+    const store: PreferencesStore = {
+      get: () => DEFAULT_PREFERENCES,
+      set: async (change) => {
+        calls.push(`set ${JSON.stringify(change)}`);
+        return { ...DEFAULT_PREFERENCES, ...change } as typeof DEFAULT_PREFERENCES;
+      },
+      idle: async () => void calls.push("idle"),
+    };
+    const feature = preferencesFeature({
+      preferences: () => (read ? store : undefined),
+      follow: (initial) => {
+        calls.push(`follow from ${initial.theme}`);
+        return (next) => void calls.push(`windows follow ${next.theme}`);
+      },
+      onChange: (next) => void calls.push(`changed ${next.theme}`),
+    });
+    return { calls, feature };
+  }
+
+  it("registers the calls once read, the windows following from the read preferences", async () => {
+    const { calls, feature } = setUp(true);
+    const fake = fakeIpc();
+
+    feature.register?.(fake.ipc, trustedSender);
+    await fake.invoke(prefsChannels.set, { theme: "light" });
+
+    expect(calls).toEqual([
+      `follow from ${DEFAULT_PREFERENCES.theme}`,
+      'set {"theme":"light"}',
+      "changed light",
+      "windows follow light",
+    ]);
+  });
+
+  it("refuses to register before the preferences are read", () => {
+    const { feature } = setUp(false);
+
+    expect(() => feature.register?.(fakeIpc().ipc, trustedSender)).toThrow(
+      "The preferences' calls were registered before the preferences were read",
+    );
+  });
+
+  it("waits for their last writes as Webforge quits, and has none if never read", async () => {
+    const read = setUp(true);
+    await read.feature.quit?.();
+    expect(read.calls).toEqual(["idle"]);
+
+    await expect(setUp(false).feature.quit?.()).resolves.toBeUndefined();
   });
 });

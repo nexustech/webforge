@@ -8,22 +8,26 @@ export type ErrorActionsProps = {
   readonly actions: readonly ErrorAction[];
   /** Sends the message again; without it, no Try Again (a reply under way, or an older one). */
   readonly onRetry?: (() => void) | undefined;
-  readonly onSettings: () => void;
-  readonly onCredits: () => void;
+  /** Opens *Settings › Assistant*; without it, no *Assistant Settings…* (Settings itself). */
+  readonly onSettings?: (() => void) | undefined;
+  /** Opens OpenRouter's credit page; without it, no *Add Credit on OpenRouter*. */
+  readonly onCredits?: (() => void) | undefined;
 };
 
 /**
  * What the person can do about an error of the assistant's (5.20, OL-5), under its message: Try
  * Again, *Assistant Settings…*, *Add Credit on OpenRouter*. Nothing where there's nothing to do.
+ * An action with no handler isn't drawn: the panel passes all three, and its tests hold each one;
+ * Settings' model list passes only Try Again (#2666).
  */
 export function ErrorActions({ actions, onRetry, onSettings, onCredits }: ErrorActionsProps) {
-  const shown = actions.filter((action) => action !== "retry" || onRetry !== undefined);
-  if (shown.length === 0) return null;
   const handlers: Readonly<Record<ErrorAction, (() => void) | undefined>> = {
     retry: onRetry,
     settings: onSettings,
     credits: onCredits,
   };
+  const shown = actions.filter((action) => handlers[action] !== undefined);
+  if (shown.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {shown.map((action, index) => (

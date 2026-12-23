@@ -140,7 +140,7 @@ export function boxWithSides(
 
 /**
  * The box a stored value holds; nothing set (every side its default) for anything else. A
- * Section's padding saved before 1.32 as one size is migrated by format 6 (`MIGRATIONS[5]`).
+ * Section's padding saved before 1.32 as one size was migrated by format 6, before the floor (5.53).
  */
 export function boxValueOf(value: unknown): BoxValue {
   const parsed = boxValueSchema.safeParse(value);

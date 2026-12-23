@@ -71,7 +71,7 @@ describe("the privacy page (#855, PH5-1)", () => {
       email: "hello@rosas.example",
     });
 
-    const content = privacyPageContent(site);
+    const content = privacyPageContent(site, CATALOGUE);
     expect(content[0]).toEqual(opening);
     expect(sectionsOf(content)).toEqual([
       { title: t("privacyPage.title"), text: [t("legalPage.note")] },
@@ -95,7 +95,7 @@ describe("the privacy page (#855, PH5-1)", () => {
 
   it("says how Google Analytics counts visits, with the banner asking first or without cookies", () => {
     const asked = sectionsOf(
-      privacyPageContent(siteWith([newsletter], { measurementId: "G-ABC123DEF4" })),
+      privacyPageContent(siteWith([newsletter], { measurementId: "G-ABC123DEF4" }), CATALOGUE),
     );
     expect(asked[2]?.text).toEqual([
       t("privacyPage.collectsSignups"),
@@ -110,13 +110,14 @@ describe("the privacy page (#855, PH5-1)", () => {
 
     const cookieless = privacyPageContent(
       siteWith([], { measurementId: "G-ABC123DEF4", consentBanner: false }),
+      CATALOGUE,
     );
     expect(sectionsOf(cookieless)[2]?.text).toEqual([t("privacyPage.collectsVisitsCookieless")]);
   });
 
   it("falls back to the site's name, says nothing is collected, and asks to be contacted on the site", () => {
     const site = siteWith([]);
-    const sections = sectionsOf(privacyPageContent(site));
+    const sections = sectionsOf(privacyPageContent(site, CATALOGUE));
 
     expect(sections.map((section) => section.title)).toEqual([
       t("privacyPage.title"),
@@ -133,7 +134,7 @@ describe("the privacy page (#855, PH5-1)", () => {
   });
 
   it("writes a business name with & or < as text, not HTML", () => {
-    const [, who] = privacyPageContent(siteWith([], { businessName: "Fish & <Chips>" }));
+    const [, who] = privacyPageContent(siteWith([], { businessName: "Fish & <Chips>" }), CATALOGUE);
     expect(who?.props.text).toBe("<p>This website is run by Fish &amp; &lt;Chips&gt;.</p>");
   });
 

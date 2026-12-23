@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
+import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
@@ -117,7 +118,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
   it("reads the list again for a new server address, never offering the old one's", async () => {
     const at = (baseUrl: string): AssistantStatus => ({
       ...FAKE_STATUS,
-      provider: { kind: "server", baseUrl, hasKey: false },
+      provider: { kind: "server", baseUrl, hasKey: false, onLocalNetwork: false },
       model: null,
     });
     let answer: (models: AssistantModel[]) => void = () => undefined;
@@ -137,12 +138,44 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     rerender(<ModelSection status={at("http://localhost:9090/v1")} api={api} onStatus={vi.fn()} />);
     expect(api.models).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByText("Loading…")).toBeDefined();
+    // Being read: the shared loading line, which says so once a second has passed (#2009).
+    expect(screen.getByRole("status")).toBeDefined();
     answer([PRICEY]);
     const list = await screen.findByRole("combobox", { name: "The model that answers" });
     expect([...(list as HTMLSelectElement).options].map((option) => option.value)).toEqual([
       "",
       "example/model-large",
+    ]);
+  });
+
+  it("drops the old provider's list that comes after the change, loading the new one's (#2532)", async () => {
+    const answers: ((models: AssistantModel[]) => void)[] = [];
+    const api = {
+      models: vi.fn<AssistantApi["models"]>(
+        () => new Promise((resolve) => answers.push((models) => resolve({ status: "ok", models }))),
+      ),
+      update: vi.fn<AssistantApi["update"]>(),
+      setKey: vi.fn<AssistantApi["setKey"]>(),
+    };
+    const { rerender } = render(<ModelSection status={FAKE_STATUS} api={api} onStatus={vi.fn()} />);
+    const local: AssistantStatus = {
+      ...FAKE_STATUS,
+      provider: { kind: "lmstudio", baseUrl: "http://localhost:1234/v1", onLocalNetwork: false },
+      model: null,
+    };
+    // OpenRouter's list is still being read when LM Studio is picked.
+    rerender(<ModelSection status={local} api={api} onStatus={vi.fn()} />);
+    expect(api.models).toHaveBeenCalledTimes(2);
+    // The late answer, with what it sets settled.
+    await act(async () => answers[0]?.([PRICEY]));
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByRole("status")).toBeDefined();
+
+    answers[1]?.([FAKE_MODEL]);
+    const list = await screen.findByRole("combobox", { name: "The model that answers" });
+    expect([...(list as HTMLSelectElement).options].map((option) => option.value)).toEqual([
+      "",
+      FAKE_MODEL.id,
     ]);
   });
 
@@ -170,5 +203,139 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     };
     render(<ModelSection status={FAKE_STATUS} api={offline} onStatus={vi.fn()} />);
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't be reached/);
+  });
+});
+
+describe("the model list's Try Again (#2666)", () => {
+  /** LM Studio on another computer of the network, whose list didn't answer. */
+  const NEARBY: AssistantStatus = {
+    ...FAKE_STATUS,
+    provider: { kind: "lmstudio", baseUrl: "http://192.168.1.101:1234/v1", onLocalNetwork: true },
+  };
+
+  /** Main for the section: its list answered in turn by each of `answers`, a code or the models. */
+  function answering(...answers: (string | AssistantModel[])[]) {
+    let release: () => void = () => undefined;
+    const api = {
+      models: vi.fn<AssistantApi["models"]>(async () => {
+        const answer = answers.shift() ?? [FAKE_MODEL];
+        // The second read waits, so the loading line can be seen.
+        if (api.models.mock.calls.length > 1) await new Promise<void>((go) => (release = go));
+        if (answer === "rejected") throw new Error("IPC down");
+        return typeof answer === "string"
+          ? ({ status: answer } as Awaited<ReturnType<AssistantApi["models"]>>)
+          : { status: "ok", models: answer };
+      }),
+      update: vi.fn<AssistantApi["update"]>(),
+      setKey: vi.fn<AssistantApi["setKey"]>(),
+    };
+    return { api, release: () => release() };
+  }
+
+  /** The section, its list answered in turn by each of `answers`: a code, or the models. */
+  function failing(status: AssistantStatus, ...answers: (string | AssistantModel[])[]) {
+    const { api, release } = answering(...answers);
+    render(<ModelSection status={status} api={api} onStatus={vi.fn()} />);
+    return { api, release, user: userEvent.setup({ delay: null }) };
+  }
+
+  for (const [code, status, message] of [
+    ["offline", NEARBY, /LM Studio at 192\.168\.1\.101:1234 didn't answer/],
+    ["failed", FAKE_STATUS, /Something went wrong/],
+    ["rate-limited", FAKE_STATUS, /Too many messages at once/],
+  ] as const) {
+    it(`reads the list again after ${code}, showing it loading, then the models`, async () => {
+      const { api, release, user } = failing(status, code, [FAKE_MODEL]);
+      expect((await screen.findByRole("alert")).textContent).toMatch(message);
+
+      await user.click(screen.getByRole("button", { name: "Try Again" }));
+      expect(api.models).toHaveBeenCalledTimes(2);
+      // Being read: the shared loading line, and Try Again gone, so it can't be pressed twice.
+      expect(screen.getByRole("status")).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      release();
+      const list = await screen.findByRole("combobox", { name: "The model that answers" });
+      // The focus moves to the list that took Try Again's place.
+      await waitFor(() => expect(document.activeElement).toBe(list));
+    });
+  }
+
+  it("shows the message and Try Again again when the list fails a second time", async () => {
+    const { api, release, user } = failing(NEARBY, "offline", "offline");
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    release();
+
+    const again = await screen.findByRole("button", { name: "Try Again" });
+    expect(screen.getByRole("alert").textContent).toMatch(/didn't answer/);
+    expect(api.models).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
+  it("moves the focus to Try Again pressed before the first failure's effects ran (#2716)", async () => {
+    const { api, release } = answering("offline", "offline");
+    // Pressed between the commit that draws Try Again and its effects. Shown on React 19.3.1: the
+    // compiled run (ADR 0010) leaves those effects to the scheduler, so such a press comes first;
+    // the uncompiled run flushes them with the commit (a child's update in it is sync), so there
+    // this passes either way. A React that flushed them with every commit would make it pass on the
+    // old code too.
+    const pressed = new Promise<void>((done) => {
+      let once = false;
+      const committed = () => {
+        if (once) return;
+        const button = screen.queryByRole("button", { name: "Try Again" });
+        if (button === null) return;
+        once = true;
+        void Promise.resolve().then(() => {
+          fireEvent.click(button);
+          done();
+        });
+      };
+      render(
+        <Profiler id="model-section" onRender={committed}>
+          <ModelSection status={NEARBY} api={api} onStatus={vi.fn()} />
+        </Profiler>,
+      );
+    });
+    await pressed;
+    expect(api.models).toHaveBeenCalledTimes(2);
+    release();
+
+    const again = await screen.findByRole("button", { name: "Try Again" });
+    await waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
+  it("leaves the focus where the person put it while the list was read again", async () => {
+    const { api, release, user } = failing(NEARBY, "offline", [FAKE_MODEL]);
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    await user.click(screen.getByText("Advanced"));
+    const review = screen.getByRole("checkbox", { name: /Review/ });
+    review.focus();
+    expect(api.models).toHaveBeenCalledTimes(2);
+    release();
+
+    expect(await screen.findByRole("combobox", { name: "The model that answers" })).toBeDefined();
+    expect(document.activeElement).toBe(review);
+  });
+
+  it("offers Try Again when the list couldn't be asked for at all", async () => {
+    // The rejection is logged, as every failed call to main is.
+    const logs = watchLogs();
+    const { api, release, user } = failing(FAKE_STATUS, "rejected", [FAKE_MODEL]);
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    release();
+
+    expect(await screen.findByRole("combobox", { name: "The model that answers" })).toBeDefined();
+    expect(api.models).toHaveBeenCalledTimes(2);
+    logs.stop();
+  });
+
+  it("shows no action the panel would offer elsewhere: Settings is where the person is", async () => {
+    failing(FAKE_STATUS, "unauthorized");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/didn't accept the sign-in/);
+
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assistant Settings…" })).toBeNull();
   });
 });

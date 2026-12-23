@@ -2,7 +2,7 @@ import type { ReadonlyStore } from "@webforge/history";
 import type { EditorMode } from "@webforge/model";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { createStore } from "zustand/vanilla";
-import { applyPreferencesChange, DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import { applyPreferencesChange } from "../../shared/ipc/prefs.js";
 import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { reportFailure } from "../log.js";
 
@@ -25,19 +25,25 @@ export type PreferencesStore = ReadonlyStore<EditorPreferences> & {
   changeMode(mode: EditorMode): void;
 };
 
-/** Where {@link createPreferencesStore} saves changes; nowhere unless given. */
+/**
+ * Where {@link createPreferencesStore} saves changes: the preferences always, the mode with the open
+ * site, and nowhere without one (the start window).
+ */
 export type PreferencesSaving = {
-  readonly preferences?: (change: PreferencesChange) => Promise<unknown>;
+  readonly preferences: (change: PreferencesChange) => Promise<unknown>;
   readonly mode?: (mode: EditorMode) => Promise<unknown>;
 };
 
-/** A store for `initial` (the defaults, in Design mode, unless given) that saves with `save`. */
+/**
+ * A store for `initial`, in Design mode unless it says, that saves with `save`. Tests and stories
+ * take `preferencesForTest()` (#2011).
+ */
 export function createPreferencesStore(
-  initial: Partial<EditorPreferences> = {},
-  save: PreferencesSaving = {},
+  initial: { readonly preferences: Preferences; readonly mode?: EditorMode | undefined },
+  save: PreferencesSaving,
 ): PreferencesStore {
   const store = createStore<EditorPreferences>()(() => ({
-    preferences: initial.preferences ?? DEFAULT_PREFERENCES,
+    preferences: initial.preferences,
     mode: initial.mode ?? "design",
   }));
   return {
@@ -47,7 +53,7 @@ export function createPreferencesStore(
     change(update) {
       const { preferences } = store.getState();
       store.setState({ preferences: applyPreferencesChange(preferences, update) });
-      save.preferences?.(update).catch((error: unknown) => {
+      save.preferences(update).catch((error: unknown) => {
         reportFailure("preferences.save", error);
       });
     },

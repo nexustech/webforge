@@ -1,7 +1,8 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
 import { bindingOf } from "@webforge/model";
 import type { ReactNode } from "react";
+import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { type Embed, mapEmbed, videoEmbed } from "../embed.js";
 import { EmbedFrame, type EmbedKind, EmptyEmbedFrame } from "../embed-frame.js";
@@ -12,8 +13,9 @@ import {
   MARGIN_FIELD,
   marginClasses,
   narrowerWidth,
+  TEXT_FIELD,
+  TITLE_FIELD,
 } from "../frame.js";
-import type { ComponentDef } from "../library.js";
 import {
   ENTRANCE_FIELDS,
   entranceAttributes,
@@ -21,13 +23,10 @@ import {
   entranceClasses,
 } from "../motion.js";
 import type { ElementHint, RenderContext } from "../schema.js";
-import { SectionIntro, SectionTitle } from "../typography.js";
+import { SectionHeader } from "../typography.js";
 
 const EMBED_LAYOUTS = ["stacked", "split"] as const;
-const layoutVariants = EMBED_LAYOUTS.map((value) => ({
-  label: t(`field.embedLayout.${value}`),
-  value,
-}));
+const layoutVariants = optionsOf("field.embedLayout.", EMBED_LAYOUTS);
 
 /** `value` as text, if it is some: what a plain text field holds in the export. */
 const plainText = (value: unknown) =>
@@ -66,10 +65,7 @@ function EmbedSection({
       <div
         className={`mx-auto grid ${contentWidthClass(width)} items-center gap-10 md:grid-cols-2`}
       >
-        <div>
-          <SectionTitle>{title}</SectionTitle>
-          <SectionIntro className="mt-4">{text}</SectionIntro>
-        </div>
+        <SectionHeader title={title} text={text} />
         {frame}
       </div>
     );
@@ -78,10 +74,7 @@ function EmbedSection({
     <div
       className={`mx-auto ${contentWidthClass(layout === "split" ? narrowerWidth(width, "medium") : width)} space-y-8`}
     >
-      <div className="text-center">
-        <SectionTitle>{title}</SectionTitle>
-        <SectionIntro className="mt-4">{text}</SectionIntro>
-      </div>
+      <SectionHeader title={title} text={text} align="centre" />
       {frame}
     </div>
   );
@@ -100,8 +93,8 @@ const video = defineSection({
   category: t("category.media"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     address: {
       kind: "text",
       label: t("field.videoAddress"),
@@ -115,7 +108,6 @@ const video = defineSection({
     // Beside the text, its embed was Wide before 3.21; format 10 keeps those saved then.
     contentWidth: "medium",
   },
-  frame: () => "bg-base-100",
   behaviours: ["embed"],
   render: ({ values, context }) => (
     <EmbedSection
@@ -151,8 +143,8 @@ const map = defineSection({
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
-    title: { kind: "text", label: t("field.title"), inline: true },
-    text: { kind: "richtext", label: t("field.text"), inline: true },
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
     address: {
       kind: "text",
       label: t("field.mapAddress"),
@@ -167,7 +159,6 @@ const map = defineSection({
     // Beside the text, its embed was Wide before 3.21; format 10 keeps those saved then.
     contentWidth: "medium",
   },
-  frame: () => "bg-base-100",
   behaviours: ["embed"],
   render: ({ values, context }) => (
     <EmbedSection

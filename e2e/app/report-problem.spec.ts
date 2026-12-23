@@ -1,32 +1,16 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, removeWhenFree, type WebforgeApp, waitForCanvas } from "./launch.js";
+import type { Page } from "@playwright/test";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
+import { expect, test } from "./test.js";
 
 // Help › Report a Problem (5.23, OL-10): the person's report opens in their browser for them to
 // send; Webforge makes no request itself, and the message is kept until it's cleared.
 
-let dir: string;
-let app: WebforgeApp | undefined;
-
-test.beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "webforge-report-"));
-});
-
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-  void removeWhenFree(dir);
-});
-
-/** The editor's window with its site, the browser stood in for, and its requests counted. */
-async function opened(userDataDir: string) {
-  const launched = await launchDesktopApp({ userDataDir });
-  app = launched;
-  const page = await launched.firstWindow();
-  await waitForCanvas(page);
+/**
+ * The app and its editor's window, `page`, the fixture's with the canvas waited for, once the
+ * browser is stood in for: the addresses it would open are kept.
+ */
+async function opened(launched: WebforgeApp, page: Page) {
   await launched.evaluate(({ shell }) => {
     const urls: string[] = [];
     Object.assign(globalThis, { urls });
@@ -41,9 +25,12 @@ async function opened(userDataDir: string) {
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Report a Problem" });
 
-test("opens a report in the browser, filled in, and keeps the message until it's cleared (OL-10)", async () => {
-  const userDataDir = join(dir, "user-data");
-  const first = await opened(userDataDir);
+test("opens a report in the browser, filled in, and keeps the message until it's cleared (OL-10)", async ({
+  app,
+  page: window,
+  relaunch,
+}) => {
+  const first = await opened(app, window);
   const { page } = first;
   // Every request the window makes from here: the dialog must make none.
   const requests: string[] = [];
@@ -70,9 +57,8 @@ test("opens a report in the browser, filled in, and keeps the message until it's
   // Closed and opened again: the message is still there, until it's cleared.
   await page.keyboard.press("Escape");
   await expect(report).toBeHidden();
-  await first.launched.close();
-  app = undefined;
-  const second = await opened(userDataDir);
+  const relaunched = await relaunch();
+  const second = await opened(relaunched.app, relaunched.page);
   await chooseFromMenu(second.launched, second.page, "Help", "Report a Problem…");
   const again = dialog(second.page);
   await expect(again.getByRole("textbox", { name: "What happened?" })).toHaveValue(
@@ -82,8 +68,11 @@ test("opens a report in the browser, filled in, and keeps the message until it's
   await expect(again.getByRole("textbox", { name: "What happened?" })).toHaveValue("");
 });
 
-test("takes a screenshot of the window only when asked, and shows it first (OL-10)", async () => {
-  const { launched, page } = await opened(join(dir, "user-data"));
+test("takes a screenshot of the window only when asked, and shows it first (OL-10)", async ({
+  app,
+  page: window,
+}) => {
+  const { launched, page } = await opened(app, window);
   await chooseFromMenu(launched, page, "Help", "Report a Problem…");
   const report = dialog(page);
   await expect(report.getByRole("img")).toHaveCount(0);

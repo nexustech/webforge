@@ -1,7 +1,7 @@
 import type { ProjectStore } from "@webforge/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBackupSchedule } from "./backup-schedule.js";
-import type { SiteStoreAccess } from "./project-session.js";
+import type { SiteStoreAccess } from "./project-session-events.js";
 
 const store = { info: { projectId: "p" } } as unknown as ProjectStore;
 /** The store as the session hands it on: through the gate (R13b). */

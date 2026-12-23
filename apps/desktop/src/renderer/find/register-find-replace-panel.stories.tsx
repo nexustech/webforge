@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { createCommandRegistry } from "../shell/commands.js";
 import { panelStory } from "../testing/stories.js";
 import { registerFindReplacePanel } from "./register-find-replace-panel.js";
 
@@ -10,13 +9,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** As the area registers it, before anything is typed. */
-export const FindReplace: Story = panelStory((panels, session) =>
+export const FindReplace: Story = panelStory((panels, session, { commands, siteWide }) =>
   registerFindReplacePanel({
     session,
     panels,
-    commands: createCommandRegistry(),
+    commands,
     settings: createSettingsRegistry(),
     pageSettings: { show: () => undefined },
-    siteWide: { confirmSiteWide: async () => true },
+    siteWide,
   }),
 );

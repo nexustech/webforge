@@ -2,10 +2,12 @@ import { toast } from "@webforge/editor-ui";
 import { createItemPreviews, ownItemContexts, previewContext } from "../add/index.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
+import { itemCssThrough } from "../editor/editing/ItemCssView.js";
 import { whenClosed } from "../editor/first-tips.js";
-import { itemCssThrough } from "../editor/ItemCssView.js";
+import { createOwnThemes } from "../editor/own-themes.js";
+import { provide } from "../editor/services.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
-import { TipPlaces } from "../editor/window-services.js";
+import { OwnThemes, SiteWide, TipPlaces } from "../editor/window-services.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
 import { registerOwnThemes } from "./register-own-themes.js";
 import { registerThemePanel } from "./register-theme-panel.js";
@@ -22,19 +24,17 @@ import { registerThemeCommands } from "./theme-commands.js";
  */
 export const themePanelArea: Area<WindowContext> = {
   id: "themePanel",
-  uses: [TipPlaces],
-  register: ({
-    api,
-    panels,
-    commands,
-    windowDialogs,
-    session,
-    preferences,
-    siteWide,
-    ownThemes,
-    use,
-  }) => {
+  uses: [TipPlaces, SiteWide],
+  // My themes (2.23): one list for the window, which the Theme tab and a colour field both change.
+  provides: [
+    provide(OwnThemes, ({ api }) =>
+      createOwnThemes(() => api.themes, { notify: (message) => toast.error(message) }),
+    ),
+  ],
+  register: ({ api, panels, commands, windowDialogs, session, preferences, use }) => {
     const tips = use(TipPlaces);
+    const siteWide = use(SiteWide);
+    const ownThemes = use(OwnThemes);
     // The previews at the top of *Style this ‹kind›…* and Theme Studio (3.13a, CT-11), drawn by the
     // canvas's CSS compiler, as the Add panel's are: made once, as the window's areas register once.
     const previewSource: Parameters<typeof createItemPreviews>[0] = {
@@ -62,39 +62,30 @@ export const themePanelArea: Area<WindowContext> = {
       () => studio.getState().open,
       () => tips.reached("themeStudio"),
     );
-    const removePanel = registerThemePanel(
-      panels,
-      session,
+    const removePanel = registerThemePanel(panels, session, {
       siteWide,
       studio,
       ownThemes,
-      () => api.fonts,
+      fonts: () => api.fonts,
       preferences,
-    );
+    });
     const removeCommands = registerThemeCommands(commands, panels, studio);
-    const removeStudio = registerThemeStudio(windowDialogs, session, studio, {
+    const removeStudio = registerThemeStudio(windowDialogs, session, {
+      studio,
       siteWide,
       ownThemes,
       itemPreviews: studioPreviews,
     });
-    const removeOwn = registerOwnThemes(windowDialogs, session, ownThemes);
-    const removeStyle = registerStyleDialog(
-      windowDialogs,
+    const removeOwn = registerOwnThemes(windowDialogs, session, { ownThemes, unload: window });
+    const removeStyle = registerStyleDialog(windowDialogs, session, {
       commands,
-      session,
       preferences,
-      createStyleDialog(),
-      {
-        asks: {
-          siteWide,
-          theme: { siteWide, names: ownThemes, notify: (message) => toast(message) },
-          notify: (message) => toast(message),
-        },
-        // The first device shown says what the previews show, once (#1785).
-        itemPreviews: (node, device, note) => itemPreviews(node, device, undefined, note),
-        itemCss: itemCssThrough(api),
-      },
-    );
+      state: createStyleDialog(),
+      asks: { siteWide, names: ownThemes, notify: (message) => toast(message) },
+      // The first device shown says what the previews show, once (#1785).
+      itemPreviews: (node, device, note) => itemPreviews(node, device, undefined, note),
+      itemCss: itemCssThrough(api),
+    });
     return disposers(removePanel, removeCommands, removeStudio, removeOwn, removeStyle, stopTip)
       .dispose;
   },

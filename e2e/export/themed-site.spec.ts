@@ -1,11 +1,11 @@
-import { themedPageUrl } from "./exported-site.js";
-import { expect, test } from "./test.js";
+import { THEMED_SITE } from "./sites/themed.js";
+import { expect, openSite, test } from "./test.js";
 
-// The fixture site exported in a theme of its own (#423, export.setup.ts): square, large, outline
+// The fixture site exported in a theme of its own (#423, sites/themed.ts): square, large, outline
 // buttons, strong shadows and links underlined only on hover, each as the browser draws it.
 
 test("draws its buttons, shadows and links as the theme says (#423)", async ({ page }) => {
-  await page.goto(themedPageUrl("index.html"));
+  await openSite(page, THEMED_SITE, "index.html");
 
   // A main button at the default size: outline, square and the theme's large height.
   const button = await page
@@ -65,7 +65,7 @@ test("draws its buttons, shadows and links as the theme says (#423)", async ({ p
 test("draws a Hero's second button as a link beside the theme's outlined buttons (HH-5)", async ({
   page,
 }) => {
-  await page.goto(themedPageUrl("index.html"));
+  await openSite(page, THEMED_SITE, "index.html");
   const hero = page.locator(".site-hero");
 
   // Each colour's opacity, read as a pixel: browsers write colours in different spaces.

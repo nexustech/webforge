@@ -31,8 +31,12 @@ export const siteCheck = {
   "siteCheck.show.label": "Show {item}",
   "siteCheck.restore.one": "Show 1 ignored item again",
   "siteCheck.restore.other": "Show {count} ignored items again",
+  "siteCheck.ignore.failed":
+    "{appName} couldn't remember what you ignored in Site Check, so the list is back as it was. Try again.",
+  "siteCheck.ignore.readOnly":
+    "This site is read-only, so what you ignore in Site Check is forgotten when you close it: update {appName}, then open the site again.",
   "siteCheck.status.pass": "Passed",
-  "siteCheck.passed": "Passed ({count})",
+  "siteCheck.passed": "Passed ({number})",
 
   // Each rule: its name, the verdict when it passes, and when it doesn't.
   "siteCheck.rule.deviceNames": "Page names",
@@ -309,7 +313,8 @@ export const siteCheck = {
     "This image is a link, and without alt text its link has no name",
   "siteCheck.detail.insecure": "{url}: change it to https://, or remove it",
   "siteCheck.detail.noHeading": "No main heading: add a large Heading or a Hero",
-  "siteCheck.detail.headings": "{count} main headings: keep one large Heading or Hero",
+  "siteCheck.detail.headings.one": "{count} main heading: keep one large Heading or Hero",
+  "siteCheck.detail.headings.other": "{count} main headings: keep one large Heading or Hero",
   "siteCheck.detail.sameAs": "The same as “{file}”",
   // Simple mode names the page, not its file (UI rules §8.3, #1738).
   "siteCheck.detail.sameAsPage": "The same as “{page}”",

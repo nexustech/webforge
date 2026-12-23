@@ -1,43 +1,53 @@
 import type { DisabledReasonText } from "@webforge/i18n";
 import type { ReactNode } from "react";
-import type { FieldSpec } from "../edit/field-spec.js";
+import type { FieldAvailability, FieldSpec } from "../edit/field-spec.js";
 
 /** A form's values by field name, as the person edits them: text as typed, lists with ids. */
 export type FormValues = Readonly<Record<string, unknown>>;
 
 /** One field of a form (2.21): what it is, as an Edit panel field is, and where its value lives. */
-export type FormField = FieldSpec & {
-  /** Its value's key in the form's values. */
-  readonly name: string;
-  /**
-   * Where the schema checks it, dotted, with `*` for a list's position (`social.profiles.*.url`);
-   * its name when left out. The schema's issues at this path are the field's.
-   */
-  readonly path?: string;
-  /** The group (tab) it shows in, one of the form's `groups`; none when the form has none. */
-  readonly group?: string;
-  /** How wide its control is: a few characters, half the form, or the form's width (the default). */
-  readonly width?: "sm" | "md" | "full";
-  /**
-   * Under the form's **More Options**, folded until the person opens it, or a check finds a problem
-   * in it: what most people can leave as it is (#1172).
-   */
-  readonly more?: boolean;
-  readonly disabled?: boolean;
-  /**
-   * Whether it may be left empty, marked so after its label (UR-4, #1757), as it says each time
-   * the fields are drawn. Left out, the form finds it from the schema for a field you type in
-   * ({@link optionalOf}), once, from the values it's first drawn with. Set it where that can't
-   * tell: when it's needed or not by what other fields hold, or for a field whose `path` is `""`
-   * (the whole value), which every problem is about. A disabled field is never marked.
-   */
-  readonly optional?: boolean;
-  /** A list's new item's values, when the person adds one (an id is added). */
-  readonly newItem?: () => FormValues;
-};
+export type FormField = FieldSpec &
+  FieldAvailability & {
+    /** Its value's key in the form's values. */
+    readonly name: string;
+    /**
+     * Where the schema checks it, dotted, with `*` for a list's position (`social.profiles.*.url`);
+     * its name when left out. The schema's issues at this path are the field's.
+     */
+    readonly path?: string;
+    /** The group (tab) it shows in, one of the form's `groups`; none when the form has none. */
+    readonly group?: string;
+    /** How wide its control is: a few characters, half the form, or the form's width (the default). */
+    readonly width?: "sm" | "md" | "full";
+    /**
+     * Under the form's **More Options**, folded until the person opens it, or a check finds a problem
+     * in it: what most people can leave as it is (#1172).
+     */
+    readonly more?: boolean;
+    /**
+     * Whether it may be left empty, marked so after its label (UR-4, #1757), as it says each time
+     * the fields are drawn. Left out, the form finds it from the schema for a field you type in
+     * ({@link optionalOf}), once, from the values it's first drawn with. Set it where that can't
+     * tell: when it's needed or not by what other fields hold, or for a field whose `path` is `""`
+     * (the whole value), which every problem is about. A disabled field is never marked.
+     */
+    readonly optional?: boolean;
+    /** A list's new item's values, when the person adds one (an id is added). */
+    readonly newItem?: () => FormValues;
+  };
 
-/** Why a value isn't acceptable: the schema path it is about, and a translated message. */
-export type FormIssue = { readonly path: readonly PropertyKey[]; readonly message: string };
+/**
+ * Why a value isn't acceptable: the schema path it is about, and a translated message. A text
+ * longer than the schema allows also says its limit (`maxLength`), so a held Save can say "too
+ * long" from the schema's own number (#2231). A schema that rewrites its issues (a message of the
+ * form's own) keeps the rest of each, as `{ ...issue, message }`: without its `code` and `maximum`
+ * the limit is lost, and Save falls back to the form's own reason.
+ */
+export type FormIssue = {
+  readonly path: readonly PropertyKey[];
+  readonly message: string;
+  readonly maxLength?: number;
+};
 
 /** What a schema's check gives: the checked value, or what is wrong with it. */
 export type FormSchemaResult<Out> =
@@ -97,9 +107,11 @@ export type FormSpec<V extends FormValues, Out> = {
   /**
    * Why Save is off while the values can't be saved, from `reason(key)` (UR-11), or `false` while
    * they can (#1756): given `problems`, every problem the values have now, shown or not, so it
-   * names the first. Only a small dialog holds Save (the Link, Device, Name and own theme
-   * dialogs); every other form lets Save be pressed and shows what's wrong. A field's own problem
-   * shows as the focus leaves it, whichever kind.
+   * names the first. A first problem that is a text too long, of a field the form shows, is
+   * said by the form itself, from the schema's limit, and this isn't asked (#2231): a form says
+   * only what's its own. Only a small dialog holds Save (the Link, Device, canvas width, Name and
+   * own theme dialogs); every other form lets Save be pressed and shows what's wrong.
+   * A field's own problem shows as the focus leaves it, whichever kind.
    */
   readonly holdSave?: (values: V, problems: readonly FormIssue[]) => false | DisabledReasonText;
   /**

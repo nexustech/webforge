@@ -1,15 +1,6 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@webforge/editor-ui";
+import { ConfirmDialog, type ConfirmDialogProps } from "@webforge/editor-ui";
 import type { HistoryCommand } from "@webforge/engine";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { useSyncExternalStore } from "react";
 import type { CommandRegistry } from "./commands.js";
@@ -29,6 +20,13 @@ export type SiteWideAction = {
   readonly destructive: boolean;
   /** How many pages it changes, which the dialog states ("6 pages of your site will change."). */
   readonly affectedPages: number;
+  /**
+   * Whether the person may have it made without this question, as Settings › Interface's *Ask
+   * before changes that reach beyond this page* lets them (D7, #2543): a change they asked for
+   * themselves, which Undo reverses in one step. Never an AI app's (UA-2, S18). Required, so each
+   * caller decides; a `destructive` one is asked whatever this says.
+   */
+  readonly skippable: boolean;
   /** The version's name, saved once confirmed, if not "Before: {confirm}" (an AI app's plan). */
   readonly version?: string;
   /**
@@ -43,13 +41,16 @@ export type SiteWideAction = {
   readonly pictures?: readonly { readonly label: string; readonly src: string }[];
 };
 
+/** A change to every page made with no question to skip: {@link SiteWideConfirm.beforeUnaskedChange}'s. */
+export type UnaskedAction = Omit<SiteWideAction, "skippable">;
+
 /**
- * Runs before every confirmed site-wide action, and before a change to every page that asks no
- * question (`asked` false, {@link SiteWideConfirm.beforeUnaskedChange}): Version History (4.6) saves
- * a version here.
+ * Runs before every confirmed site-wide action, its question answered or skipped as the person
+ * chose (#2543), and before a change to every page that asks no question (`asked` false,
+ * {@link SiteWideConfirm.beforeUnaskedChange}): Version History (4.6) saves a version here.
  */
 type BeforeSiteWideAction = (
-  action: SiteWideAction,
+  action: UnaskedAction,
   options: { readonly asked: boolean },
 ) => void | Promise<void>;
 
@@ -67,8 +68,17 @@ export type SiteWideConfirm = {
    * Confirmed, the caller makes the change as this resolves, with nothing awaited between: the
    * keys pressed meanwhile run in the next task (see {@link SiteWideConfirm.afterChange}), and
    * would land before a change made later.
+   *
+   * A {@link SiteWideAction.skippable} question, with the person's *Ask before changes…* off, isn't
+   * shown: it resolves `true` as if confirmed, after the same {@link BeforeSiteWideAction}, and
+   * {@link SiteWideConfirm.onSkipped} listeners hear of it first.
    */
   confirmSiteWide(action: SiteWideAction): Promise<boolean>;
+  /**
+   * Calls `listener` for each question skipped, just before its change is made (#2543): the editor
+   * says what the question would have, with Undo. Returns what stops it.
+   */
+  onSkipped(listener: (action: SiteWideAction) => void): () => void;
   /** Sets what runs before every confirmed action (nothing until Version History); returns undo. */
   setBeforeSiteWideAction(hook: BeforeSiteWideAction): () => void;
   /**
@@ -77,7 +87,7 @@ export type SiteWideConfirm = {
    * never blocks the change. As with {@link SiteWideConfirm.confirmSiteWide}, the caller makes the
    * change as this resolves, with nothing awaited between.
    */
-  beforeUnaskedChange(action: SiteWideAction): Promise<void>;
+  beforeUnaskedChange(action: UnaskedAction): Promise<void>;
   /** The question shown, if any; for the dialog. */
   current(): SiteWideAction | null;
   /**
@@ -108,8 +118,25 @@ export type SiteWideConfirm = {
 
 const nothingBefore: BeforeSiteWideAction = () => undefined;
 
-/** Creates the window's site-wide confirmations; show them with {@link SiteWideConfirmDialog}. */
-export function createSiteWideConfirm(): SiteWideConfirm {
+/**
+ * Whether the person's *Ask before changes that reach beyond this page* can skip `action` (#2543):
+ * it's marked skippable, and Undo brings it back (never red).
+ */
+const skippable = (action: SiteWideAction): boolean => action.skippable && !action.destructive;
+
+/** Whether `action` is asked, with the person's *Ask before changes…* `askFirst` (#2543). */
+const asksFirst = (action: SiteWideAction, askFirst: boolean): boolean =>
+  askFirst || !skippable(action);
+
+/**
+ * Creates the window's site-wide confirmations; show them with {@link SiteWideConfirmDialog}.
+ * `askFirst` reads the person's preference as each question comes (on unless they turned it off).
+ */
+export function createSiteWideConfirm({
+  askFirst,
+}: {
+  readonly askFirst: () => boolean;
+}): SiteWideConfirm {
   let open: { action: SiteWideAction; settle: (confirmed: boolean) => void } | null = null;
   let last: SiteWideAction | null = null;
   let before = nothingBefore;
@@ -118,6 +145,7 @@ export function createSiteWideConfirm(): SiteWideConfirm {
   // What runs once they have been (`afterChange`).
   let after: (() => void)[] = [];
   const listeners = emitter();
+  const skippedListeners = new Set<(action: SiteWideAction) => void>();
   const changed = () => {
     listeners.emit();
   };
@@ -134,7 +162,7 @@ export function createSiteWideConfirm(): SiteWideConfirm {
     }, 0);
   };
   /** Runs the hook for `action`, counted as {@link SiteWideConfirm.busy} until it has. */
-  const runBefore = async (action: SiteWideAction, asked: boolean): Promise<void> => {
+  const runBefore = async (action: UnaskedAction, asked: boolean): Promise<void> => {
     waiting += 1;
     changed();
     try {
@@ -150,6 +178,13 @@ export function createSiteWideConfirm(): SiteWideConfirm {
   return {
     confirmSiteWide(action) {
       open?.settle(false);
+      if (!asksFirst(action, askFirst())) {
+        // As if confirmed: the same version first (4.6), then the change, with its notice.
+        return runBefore(action, true).then(() => {
+          for (const listener of skippedListeners) listener(action);
+          return true;
+        });
+      }
       return new Promise<boolean>((resolve) => {
         const asked = {
           action,
@@ -172,6 +207,12 @@ export function createSiteWideConfirm(): SiteWideConfirm {
       });
     },
     beforeUnaskedChange: (action) => runBefore(action, false),
+    onSkipped(listener) {
+      skippedListeners.add(listener);
+      return () => {
+        skippedListeners.delete(listener);
+      };
+    },
     setBeforeSiteWideAction(hook) {
       before = hook;
       return () => {
@@ -266,80 +307,68 @@ export function pauseCommandsWhileAsking(
   };
 }
 
-/** The dialog that asks {@link SiteWideConfirm}'s questions, stating how many pages change. */
-export function SiteWideConfirmDialog({ confirm }: { readonly confirm: SiteWideConfirm }) {
+/**
+ * The dialog that asks {@link SiteWideConfirm}'s questions, stating how many pages change. A
+ * skippable one offers `dontAskAgain` (#2543), the person's *Don't ask me again*.
+ */
+export function SiteWideConfirmDialog({
+  confirm,
+  dontAskAgain,
+}: {
+  readonly confirm: SiteWideConfirm;
+  readonly dontAskAgain: NonNullable<ConfirmDialogProps["dontAskAgain"]>;
+}) {
   const asked = useSyncExternalStore(confirm.subscribe, confirm.current, confirm.current);
   // The last question stays shown while the dialog fades out.
   const action = useSyncExternalStore(confirm.subscribe, confirm.last, confirm.last);
+  const pages = action === null ? "" : plural("confirm.siteWide.affects", action.affectedPages);
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={asked !== null}
-      onOpenChange={(open) => {
-        if (!open) confirm.answer(false);
-      }}
-    >
-      {/* Never taller than the window: a long question scrolls, and the buttons stay (S30). */}
-      <AlertDialogContent className="flex flex-col">
-        <AlertDialogHeader className="min-h-0">
-          <AlertDialogTitle>{action?.action}</AlertDialogTitle>
-          {/*
-           * An AI app's question names whole web addresses, which wrap anywhere (S18), and a plan's
-           * comes in paragraphs. It scrolls, reachable from the keyboard.
-           */}
-          <AlertDialogDescription
-            // A region that scrolls takes focus, so the keyboard can scroll it (axe).
-            tabIndex={0}
-            className="min-h-0 overflow-y-auto whitespace-pre-line [overflow-wrap:anywhere]"
-          >
-            {action?.description === undefined
-              ? ""
-              : // After a plan's paragraphs, the pages it changes are one of their own.
-                `${action.description}${action.description.includes("\n") ? "\n\n" : " "}`}
-            {action === null
-              ? ""
-              : action.affectedPages === 1
-                ? t("confirm.siteWide.affectsOne")
-                : t("confirm.siteWide.affectsMany", { count: action.affectedPages })}
-          </AlertDialogDescription>
-          {action?.pictures === undefined || action.pictures.length === 0 ? null : (
-            <div className="flex flex-wrap gap-3">
-              {action.pictures.map(({ label, src }) => (
-                <figure key={`${label} ${src}`} className="m-0 flex flex-col items-center gap-1">
-                  {/* As Site Settings shows it (`ImageField`); named by its caption and the question. */}
-                  <img
-                    src={src}
-                    alt=""
-                    className="size-16 rounded-md border border-border bg-input object-contain"
-                  />
-                  <figcaption className="text-muted-foreground text-xs">{label}</figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
-        </AlertDialogHeader>
-        {/* The other answer, then Cancel, then the primary (#1444); Cancel still has the focus. */}
-        <AlertDialogFooter>
-          {action?.allowAlways === undefined ? null : (
-            <AlertDialogAction
+      title={action?.action ?? ""}
+      // An AI app's question names whole web addresses, and a plan's comes in paragraphs, after
+      // which the pages it changes are one of their own. Never taller than the window: it scrolls,
+      // and the buttons stay (S30).
+      description={
+        action?.description === undefined
+          ? pages
+          : `${action.description}${action.description.includes("\n") ? "\n\n" : " "}${pages}`
+      }
+      long
+      confirm={action?.confirm ?? ""}
+      cancel={t("confirm.siteWide.cancel")}
+      destructive={action?.destructive === true}
+      onConfirm={() => confirm.answer(true)}
+      onCancel={() => confirm.answer(false)}
+      dontAskAgain={action !== null && skippable(action) ? dontAskAgain : undefined}
+      alternative={
+        action?.allowAlways === undefined
+          ? undefined
+          : {
               // Quieter than Allow: the change asked about is the one to weigh (5.35).
-              variant="outline"
-              onClick={() => {
+              label: t("confirm.siteWide.allowAlways"),
+              onSelect: () => {
                 action.allowAlways?.();
                 confirm.answer(true);
-              }}
-            >
-              {t("confirm.siteWide.allowAlways")}
-            </AlertDialogAction>
-          )}
-          <AlertDialogCancel>{t("confirm.siteWide.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            variant={action?.destructive === true ? "destructive" : "default"}
-            onClick={() => confirm.answer(true)}
-          >
-            {action?.confirm}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+              },
+            }
+      }
+    >
+      {action?.pictures === undefined || action.pictures.length === 0 ? null : (
+        <div className="flex flex-wrap gap-3">
+          {action.pictures.map(({ label, src }) => (
+            <figure key={`${label} ${src}`} className="m-0 flex flex-col items-center gap-1">
+              {/* As Site Settings shows it (`ImageField`); named by its caption and the question. */}
+              <img
+                src={src}
+                alt=""
+                className="size-16 rounded-md border border-border bg-input object-contain"
+              />
+              <figcaption className="text-muted-foreground text-xs">{label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </ConfirmDialog>
   );
 }

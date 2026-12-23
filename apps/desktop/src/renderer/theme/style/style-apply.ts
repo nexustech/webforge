@@ -1,10 +1,9 @@
-import { t } from "@webforge/i18n";
+import { refusal, t } from "@webforge/i18n";
 import { componentLookSchema, type SiteDoc, sameJson } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { applyLookToAll, lookChange, lookFieldsOf } from "../../clipboard/index.js";
 import type { EditorSelection, EditorSession } from "../../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../../editor/field-target.js";
-import type { SiteWideConfirm } from "../../shell/confirm-site-wide.js";
 import { setLook, type ThemeAsks } from "../theme-edits.js";
 
 /**
@@ -68,26 +67,20 @@ function itemName(session: StyleSession): string {
   return styledItem(session)?.component.label ?? t("style.item");
 }
 
-/** What applying asks with: before a change beyond the page (D7), and a theme's name (2.23). */
-export type StyleAsks = {
-  readonly siteWide?: Pick<SiteWideConfirm, "confirmSiteWide"> | undefined;
-  readonly theme?: ThemeAsks;
-  /** Says why nothing more changed ("Every Feature on this page has this look already."). */
-  readonly notify?: ((message: string) => void) | undefined;
-};
-
 /**
  * Applies what the dialog changed, in `scope` (3.13a, CT-2), as one labelled step with its own
  * changes: to the item alone; to every other one of its kind on the page or the site, with the
  * count and D7's question beyond the page (2.27); or as the theme's look for its kind, which the
  * item then follows, D7 asking when it restyles others (3.12). Resolves false when a question was
- * declined, so the dialog stays open with its changes; true when it is done.
+ * declined, so the dialog stays open with its changes; true when it is done. `asks` asks the
+ * theme's way, D7 beyond the page and a theme's name (2.23), and says why nothing more changed
+ * ("Every Feature on this page has this look already.").
  */
 export async function applyStyle(
   session: StyleSession,
   since: string | null,
   scope: StyleScope,
-  asks: StyleAsks = {},
+  asks: ThemeAsks,
 ): Promise<boolean> {
   session.cancelGesture();
   const item = styledItem(session);
@@ -100,12 +93,12 @@ export async function applyStyle(
   if (scope === "page" || scope === "site") {
     const change = lookChange(session, scope);
     if (change === undefined || change.targets.length === 0) {
-      asks.notify?.(t(`look.same.${scope}`, { item: name }));
+      asks.notify(refusal(`look.same.${scope}`, { item: name }));
       return done("this");
     }
-    return (await applyLookToAll(session, scope, asks.siteWide)) ? done(scope) : false;
+    return (await applyLookToAll(session, scope, asks.siteWide, asks.notify)) ? done(scope) : false;
   }
-  return (await makeThemeLook(session, item, asks.theme)) ? done("theme") : false;
+  return (await makeThemeLook(session, item, asks)) ? done("theme") : false;
 }
 
 /**

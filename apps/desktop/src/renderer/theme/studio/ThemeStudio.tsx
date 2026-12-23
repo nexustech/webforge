@@ -24,30 +24,31 @@ import { canShowElement, showElement } from "../../editor/show-element.js";
 import { endThemePreview, followThemeChange, previewTheme } from "../../editor/theme-preview.js";
 import { useDocument } from "../../editor/use-document.js";
 import { addFontPreviews, ColourField, type ThemeColorPreview } from "../../fields/index.js";
-import { SavingFirstNote, savingFirstOf } from "../../shell/SavingFirstNote.js";
-import { useOwnThemeList } from "../own-themes-list.js";
-import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
-import { TOKEN_CONTROLS, tokenKey } from "../theme-controls.js";
+import { SavingFirstNote, SavingFirstShownAbove } from "../../shell/SavingFirstNote.js";
 import {
   addOneOffToOwnColors,
   addOwnColor,
   applyNearestOwnColor,
   colorFieldsOf,
-  createOwnTheme,
   deleteOwnColor,
   ownColorUseCount,
   renameOwnColor,
-  renameOwnTheme,
+  setOwnColor,
+  withOwnColor,
+} from "../own-colours.js";
+import { createOwnTheme, renameOwnTheme } from "../own-themes-edits.js";
+import { useOwnThemeList } from "../own-themes-list.js";
+import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
+import { TOKEN_CONTROLS, tokenKey } from "../theme-controls.js";
+import {
   setBrandColours,
   setLook,
-  setOwnColor,
   setPaletteColor,
   setTextStep,
   setToken,
   switchPreset,
   type ThemeAsks,
   type ThemeSiteWide,
-  withOwnColor,
   withPaletteColor,
 } from "../theme-edits.js";
 import { changeDraft, draftChange, draftChanges, themeWithDraft } from "./look-draft.js";
@@ -92,17 +93,17 @@ export type ThemeStudioProps = {
   readonly session: EditorSession;
   readonly studio: StoreApi<StudioState>;
   /** Asks before another theme changes every page (D7); a kind's look says so after (M1). */
-  readonly siteWide?: ThemeSiteWide | undefined;
+  readonly siteWide: ThemeSiteWide;
   /**
-   * My themes (2.23): listed first, with New theme, Rename and Delete, and asked for a name before
-   * the first change to a built-in theme, which is read-only.
+   * My themes (2.23): listed first, with New theme, Rename and Delete; the first change to a
+   * built-in theme, which is read-only, saves the person's own under a name clear of theirs.
    */
-  readonly ownThemes?: OwnThemes | undefined;
+  readonly ownThemes: OwnThemes;
   /**
    * Draws a section or element on Desktop or Mobile, in the site's theme or another (3.13a, 4.10):
-   * the preview strip's. No strip without it (no CSS compiler).
+   * the preview strip's, by the canvas's CSS compiler.
    */
-  readonly itemPreviews?: ItemPreviews | undefined;
+  readonly itemPreviews: ItemPreviews;
 };
 
 /**
@@ -225,12 +226,12 @@ export function ThemeStudio({
   useEffect(() => {
     if (!open) return;
     addFontPreviews(document);
-    void ownThemes?.refresh();
+    void ownThemes.refresh();
   }, [open, ownThemes]);
 
   /** The strip at the top: none for Themes, whose cards show each theme in full. */
   const preview = (() => {
-    if (itemPreviews === undefined || section === "themes") return undefined;
+    if (section === "themes") return undefined;
     if (section === "components") {
       if (shown === undefined) return undefined;
       const node = previewNode(library, previewTypeOf(library, shown));
@@ -323,144 +324,143 @@ export function ThemeStudio({
                 </>
               ) : null}
               {/* A change waiting for a version to be saved first, after a second (#1949). */}
-              <SavingFirstNote
-                siteWide={savingFirstOf(siteWide)}
-                className="ml-auto flex-row text-xs"
-              />
+              <SavingFirstNote siteWide={siteWide} className="ml-auto flex-row text-xs" />
             </>
           }
           preview={preview}
         >
-          <TabsContent value="themes" className="min-h-0 overflow-auto pr-1">
-            <StudioThemes
-              theme={theme}
-              own={own}
-              onChoose={(chosen) => void switchPreset(session, asks, chosen)}
-              {...(ownThemes === undefined
-                ? {}
-                : {
-                    onNew: async () => {
-                      const created = await ownThemes.askNew();
-                      if (created !== undefined) {
-                        await createOwnTheme(session, asks, created.base, created.name);
-                      }
-                    },
-                    onRename: async (mine) => {
-                      const name = await ownThemes.askName({
-                        title: t("theme.own.renameTitle"),
-                        initial: mine.own.name,
-                        confirm: t("theme.own.renameButton"),
-                      });
-                      if (name !== undefined) {
-                        renameOwnTheme(session, mine, name, (kept) => ownThemes.keep(kept));
-                      }
-                    },
-                    onDelete: async (mine) => {
-                      const inUse = theme.own?.id === mine.own.id;
-                      if (await ownThemes.confirmDelete(mine.own.name, inUse)) {
-                        ownThemes.remove(mine.own.id);
-                      }
-                    },
-                  })}
-            />
-          </TabsContent>
-          <TabsContent value="colors" className="min-h-0 overflow-auto pr-1">
-            <StudioImagePalette
-              media={media}
-              theme={theme}
-              onUse={(proposal, image) => setBrandColours(session, asks, proposal, image.fileName)}
-            />
-            <StudioOwnColours
-              colors={theme.ownColors ?? []}
-              startColor={theme.colors.primary}
-              issues={ownColorIssues(theme)}
-              onAdd={(name, color) => void addOwnColor(session, asks, name, color)}
-              onRename={(id, name) => void renameOwnColor(session, asks, id, name)}
-              onSetColor={(id, color) =>
-                void followThemeChange(session, setOwnColor(session, asks, id, color))
-              }
-              usesOf={(id) => ownColorUseCount(session, id, colorFieldsOf(session.library))}
-              onDelete={(id, uses) =>
-                void deleteOwnColor(session, asks, id, uses, colorFieldsOf(session.library))
-              }
-              preview={(id) =>
-                previewOf((tokens, color) => withOwnColor(tokens, id, color), session)
-              }
-            />
-            <StudioOneOffColours
-              colours={oneOffs.map(({ hex, uses }) => ({
-                hex,
-                uses: uses.map((use) => ({
-                  key: keyOfUse(use),
-                  where:
-                    doc === undefined ? "" : elementPlaceName(doc, library, use.on, use.nodeId),
-                  canShow: canShowElement(session, use.on, use.nodeId),
-                })),
-              }))}
-              own={theme.ownColors ?? []}
-              nearest={(hex) => nearestColour(hexToOklch(hex), theme.ownColors ?? [])}
-              onAdd={async (hex, name) =>
-                (await addOneOffToOwnColors(session, asks, hex, name, isColorField)) !== undefined
-              }
-              onUseNearest={(hex) =>
-                void applyNearestOwnColor(session, asks, hex, isColorField, advanced)
-              }
-              onShow={(hex, key) => {
-                const use = oneOffs
-                  .find((each) => each.hex === hex)
-                  ?.uses.find((each) => keyOfUse(each) === key);
-                if (use !== undefined && canShowElement(session, use.on, use.nodeId)) {
-                  closeThen(() => showElement(session, use.on, use.nodeId));
-                }
-              }}
-            />
-            <StudioColours
-              theme={theme}
-              onChange={(palette, role, color) =>
-                void followThemeChange(
-                  session,
-                  setPaletteColor(session, asks, palette, role, color),
-                )
-              }
-              preview={(palette, role) =>
-                previewOf(
-                  (tokens, color) => withPaletteColor(tokens, palette, role, color),
-                  session,
-                )
-              }
-            />
-          </TabsContent>
-          <TabsContent value="text" className="min-h-0 overflow-auto pr-1">
-            <StudioText
-              theme={theme}
-              onStep={(style, change) => void setTextStep(session, asks, style, change)}
-              onLinks={(underline) => {
-                if (LINKS !== undefined) void setToken(session, asks, LINKS, underline);
-              }}
-            />
-          </TabsContent>
-          <TabsContent value="styles" className="min-h-0 overflow-auto pr-1">
-            <StudioStyles
-              theme={theme}
-              onChange={(control, value) => void setToken(session, asks, control, value)}
-            />
-          </TabsContent>
-          {/* The kind's look, its tokens and its fields scroll here, as one (H3): a field the focus
-                moves to scrolls clear of its group's heading, which stays in view. */}
-          <TabsContent value="components" className="min-h-0 scroll-pt-8 overflow-auto pr-1">
-            {shown === undefined ? null : (
-              <StudioComponents
+          {/* Theme Studio's bar says Saving a version first, so its sections don't again. */}
+          <SavingFirstShownAbove siteWide={siteWide}>
+            <TabsContent value="themes" className="min-h-0 overflow-auto pr-1">
+              <StudioThemes
                 theme={theme}
-                library={library}
-                shown={shown}
-                draft={drafted}
-                onChange={changeLook}
-                onCommit={() => void apply()}
-                onToken={(control, value) => void setToken(session, asks, control, value)}
-                renderers={renderers}
+                own={own}
+                onChoose={(chosen) => void switchPreset(session, asks, chosen)}
+                onNew={async () => {
+                  const created = await ownThemes.askNew();
+                  if (created !== undefined) {
+                    await createOwnTheme(session, asks, created.base, created.name);
+                  }
+                }}
+                onRename={async (mine) => {
+                  const name = await ownThemes.askName({
+                    title: t("theme.own.renameTitle"),
+                    initial: mine.own.name,
+                    confirm: t("theme.own.renameButton"),
+                  });
+                  if (name !== undefined) {
+                    renameOwnTheme(session, mine, name, (kept) => ownThemes.keep(kept));
+                  }
+                }}
+                onDelete={async (mine) => {
+                  const inUse = theme.own?.id === mine.own.id;
+                  if (await ownThemes.confirmDelete(mine.own.name, inUse)) {
+                    ownThemes.remove(mine.own.id);
+                  }
+                }}
               />
-            )}
-          </TabsContent>
+            </TabsContent>
+            <TabsContent value="colors" className="min-h-0 overflow-auto pr-1">
+              <StudioImagePalette
+                media={media}
+                theme={theme}
+                onUse={(proposal, image) =>
+                  setBrandColours(session, asks, proposal, image.fileName)
+                }
+              />
+              <StudioOwnColours
+                colors={theme.ownColors ?? []}
+                startColor={theme.colors.primary}
+                issues={ownColorIssues(theme)}
+                onAdd={(name, color) => void addOwnColor(session, asks, name, color)}
+                onRename={(id, name) => void renameOwnColor(session, asks, id, name)}
+                onSetColor={(id, color) =>
+                  void followThemeChange(session, setOwnColor(session, asks, id, color))
+                }
+                usesOf={(id) => ownColorUseCount(session, id, colorFieldsOf(session.library))}
+                onDelete={(id, uses) =>
+                  void deleteOwnColor(session, asks, id, uses, colorFieldsOf(session.library))
+                }
+                preview={(id) =>
+                  previewOf((tokens, color) => withOwnColor(tokens, id, color), session)
+                }
+              />
+              <StudioOneOffColours
+                colours={oneOffs.map(({ hex, uses }) => ({
+                  hex,
+                  uses: uses.map((use) => ({
+                    key: keyOfUse(use),
+                    where:
+                      doc === undefined ? "" : elementPlaceName(doc, library, use.on, use.nodeId),
+                    canShow: canShowElement(session, use.on, use.nodeId),
+                  })),
+                }))}
+                own={theme.ownColors ?? []}
+                saving={siteWide}
+                nearest={(hex) => nearestColour(hexToOklch(hex), theme.ownColors ?? [])}
+                onAdd={async (hex, name) =>
+                  (await addOneOffToOwnColors(session, asks, hex, name, isColorField)) !== undefined
+                }
+                onUseNearest={(hex) =>
+                  void applyNearestOwnColor(session, asks, hex, isColorField, advanced)
+                }
+                onShow={(hex, key) => {
+                  const use = oneOffs
+                    .find((each) => each.hex === hex)
+                    ?.uses.find((each) => keyOfUse(each) === key);
+                  if (use !== undefined && canShowElement(session, use.on, use.nodeId)) {
+                    closeThen(() => showElement(session, use.on, use.nodeId));
+                  }
+                }}
+              />
+              <StudioColours
+                theme={theme}
+                onChange={(palette, role, color) =>
+                  void followThemeChange(
+                    session,
+                    setPaletteColor(session, asks, palette, role, color),
+                  )
+                }
+                preview={(palette, role) =>
+                  previewOf(
+                    (tokens, color) => withPaletteColor(tokens, palette, role, color),
+                    session,
+                  )
+                }
+              />
+            </TabsContent>
+            <TabsContent value="text" className="min-h-0 overflow-auto pr-1">
+              <StudioText
+                theme={theme}
+                onStep={(style, change) => void setTextStep(session, asks, style, change)}
+                onLinks={(underline) => {
+                  if (LINKS !== undefined) void setToken(session, asks, LINKS, underline);
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="styles" className="min-h-0 overflow-auto pr-1">
+              <StudioStyles
+                theme={theme}
+                onChange={(control, value) => void setToken(session, asks, control, value)}
+              />
+            </TabsContent>
+            {/* The kind's look, its tokens and its fields scroll here, as one (H3): a field the focus
+                  moves to scrolls clear of its group's heading, which stays in view. */}
+            <TabsContent value="components" className="min-h-0 scroll-pt-8 overflow-auto pr-1">
+              {shown === undefined ? null : (
+                <StudioComponents
+                  theme={theme}
+                  library={library}
+                  shown={shown}
+                  draft={drafted}
+                  onChange={changeLook}
+                  onCommit={() => void apply()}
+                  onToken={(control, value) => void setToken(session, asks, control, value)}
+                  renderers={renderers}
+                />
+              )}
+            </TabsContent>
+          </SavingFirstShownAbove>
         </StylingFrame>
       </Tabs>
     </Dialog>

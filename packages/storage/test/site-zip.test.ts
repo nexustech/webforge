@@ -4,7 +4,10 @@ import {
   createSite,
   type MediaId,
   migrateSite,
+  OLDEST_SITE_FORMAT,
+  SITE_FORMAT_VERSION,
   type SiteDoc,
+  SiteFormatError,
   siteFromDocuments,
   VERSION_NAME_MAX,
   VERSION_REASONS,
@@ -42,11 +45,18 @@ const siteOf = (store: ProjectStore) => migrateSite(siteFromDocuments(store.read
  * its Media and the project's choices.
  */
 function contents(store: ProjectStore) {
-  // Not the site format it was saved in: a ZIP holds each version migrated to the current one.
-  const versions = store.listVersions().map(({ siteFormat: _format, ...version }) => ({
-    version,
-    site: migrateSite(siteFromDocuments(store.readVersion(version.id) ?? [])),
-  }));
+  // Not the site format it was saved in: a ZIP holds each version migrated to the current one,
+  // and none from before the floor, which no build opens any more (5.53).
+  const versions = store.listVersions().flatMap(({ siteFormat: _format, ...version }) => {
+    try {
+      return [
+        { version, site: migrateSite(siteFromDocuments(store.readVersion(version.id) ?? [])) },
+      ];
+    } catch (error) {
+      if (error instanceof SiteFormatError && error.code === "older-format") return [];
+      throw error;
+    }
+  });
   const assets = store.listAssets().map((asset) => ({
     ...asset,
     bytes: [...(store.readBlob(asset.hash)?.data ?? [])],
@@ -228,11 +238,14 @@ describe("a site's ZIP (4.7)", () => {
     );
   }, 120_000);
 
-  it("opens the format 1 fixture's site again with nothing lost", async () => {
+  it("opens the format 1 fixture's site again, leaving out its version from before the floor (5.53)", async () => {
     const store = ProjectStore.open(copyWforgeFixture(1, tempDir()));
     const copy = await roundTrip(store);
 
     expect(contents(copy)).toEqual(contents(store));
+    // Its one version was saved at site format 1, which no build opens any more.
+    expect(store.listVersions()).toHaveLength(1);
+    expect(copy.listVersions()).toEqual([]);
     store.close();
     copy.close();
   });
@@ -513,6 +526,50 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
         }),
       ),
     ).toBe("newer-format");
+  });
+
+  it("writes a site saved at an older format brought up to date, so the ZIP opens (5.53's route)", () => {
+    // As 0.6.0 does for a site it migrated: Save a Copy as ZIP… writes the site, and each version,
+    // at the format of the build that writes it, so a build that no longer reads the old one opens it.
+    const store = bakeryWithPhoto(join(tempDir(), "site.wforge"), "a.jpg");
+    store.saveVersion("First", "manual");
+    const stored = store.readDocument("site");
+    store.commit([
+      {
+        type: "put",
+        id: "site",
+        kind: "site",
+        content: { ...(stored?.content as object), formatVersion: OLDEST_SITE_FORMAT },
+      },
+    ]);
+    expect(store.storedSiteFormat()).toBe(OLDEST_SITE_FORMAT);
+    const entries = Object.fromEntries(siteZipEntries(store));
+    store.close();
+
+    const written = JSON.parse(new TextDecoder().decode(entries["site.json"]));
+    expect(written.formatVersion).toBe(SITE_FORMAT_VERSION);
+    const zip = readSiteZip(zipSync(entries));
+    expect(zip.sitePackage.site.formatVersion).toBe(SITE_FORMAT_VERSION);
+    expect(zip.versions.map(({ version }) => version.name)).toEqual(["First"]);
+  });
+
+  it("refuses one whose site is from before the floor, and leaves out such a version (5.53)", () => {
+    const older = (entries: Record<string, Uint8Array>, path: string) => {
+      const site = JSON.parse(new TextDecoder().decode(entries[path]));
+      entries[path] = strToU8(JSON.stringify({ ...site, formatVersion: OLDEST_SITE_FORMAT - 1 }));
+    };
+    expect(codeOf(changedZip((entries) => older(entries, "site.json")))).toBe("older-format");
+
+    const zip = readSiteZip(
+      changedZip((entries) => {
+        const version = Object.keys(entries).find((path) => path.startsWith("versions/"));
+        if (version === undefined) throw new Error("No version in the ZIP");
+        older(entries, version);
+      }),
+    );
+    // The site opens; the version no build opens any more is left out, nothing else lost.
+    expect(zip.versions).toEqual([]);
+    expect(zip.sitePackage.site.formatVersion).toBe(SITE_FORMAT_VERSION);
   });
 
   it("refuses one with a changed or missing file, or a site or version that isn't one", () => {

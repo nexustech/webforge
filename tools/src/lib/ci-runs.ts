@@ -47,7 +47,7 @@ const jobSchema = z.object({ id: z.number(), name: z.string(), conclusion: z.str
 export type Job = z.infer<typeof jobSchema>;
 
 /** The jobs a page of a run's job list holds at most. */
-export const JOBS_PAGE = 100;
+const JOBS_PAGE = 100;
 
 /**
  * One page of a run's jobs, as `gh api …/jobs?per_page=100&page=<n> --jq '{total: .total_count,

@@ -126,7 +126,7 @@ export const templates = {
   "quickStart.step.look": "A look",
   "quickStart.step.pages": "Pages",
   "quickStart.step.details": "Colours and details",
-  "quickStart.stepOf": "Step {step} of {count}",
+  "quickStart.stepOf": "Step {step} of {total}",
   "quickStart.back": "Back",
   "quickStart.next": "Next",
   "quickStart.create": "Create Site",

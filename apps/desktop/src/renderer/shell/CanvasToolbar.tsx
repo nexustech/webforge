@@ -9,9 +9,9 @@ import {
   DropdownMenuTrigger,
   FIELD_SELECT_CHROME_PX,
   fieldControlClass,
+  Input,
   isSelectTextCut,
   LabelWithReason,
-  reasonRow,
   Select,
   ToggleGroup,
   ToggleGroupItem,
@@ -20,7 +20,7 @@ import {
   WithTooltip,
 } from "@webforge/editor-ui";
 import type { CanvasSize, Viewport } from "@webforge/engine";
-import { reason, t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { PageId } from "@webforge/model";
 import {
   ChevronDownIcon,
@@ -116,24 +116,30 @@ export function CanvasToolbar({
   const pageId = useId();
   const zoomId = useId();
   const toolbar = useRef<HTMLDivElement>(null);
-  const fit = useFitLevel(toolbar, FIT.zoom);
-  // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
-  const pageSelect = useRef<HTMLSelectElement>(null);
   // One page for the title it measures, the tooltip and the value, as the select shows it: the
   // first where the shown one isn't listed (#2150), none while the site has no pages.
   const shown = pages.find((page) => page.id === shownPageId) ?? pages[0];
   const shownTitle = shown?.title ?? "";
+  // The page picker: as wide as its page's title, up to TITLE_CHARACTERS (#1769).
+  const pageSelect = useRef<HTMLSelectElement>(null);
   const title = useSelectTextFit(pageSelect, shownTitle, FIELD_SELECT_CHROME_PX, TITLE_CHARACTERS);
   // Cut where the picker has less room than its title: past TITLE_CHARACTERS, or at the toolbar's
   // last fold, where nothing else can give way and it shrinks again (#1769).
   const cutTitle = isSelectTextCut(title);
   const needed =
     title === null ? null : Math.ceil(Math.min(title.text, title.limit)) + FIELD_SELECT_CHROME_PX;
+  // The page picker's width and the size read-out: fitted in the render that draws them, before
+  // paint, so another page's longer title never shows the device buttons cut (#2488). The picker's
+  // width, not its title: the title is measured in a layout effect, and the wider picker drawn in
+  // the render after, still before paint.
+  const fit = useFitLevel(toolbar, FIT.zoom, { shown: `${needed ?? ""}|${readoutOf(size) ?? ""}` });
   // At the last fold, Desktop, Tablet and Mobile come first: the picker may be narrower.
   const keptWide = needed !== null && fit < FIT.zoom;
   const scale = typeof zoom === "number" ? zoom : (size?.zoom ?? 1);
   const width = widthOf(viewport, size?.width);
   const rotated = rotatedWidth(width, canvas.devices);
+  // Off for a width that's no device's, saying why: the button's and the View menu's (#2251).
+  const rotateOff = rotated === undefined ? reason("canvasToolbar.rotate.noDevice") : undefined;
   const rotate = () => {
     if (rotated !== undefined) onViewportChange(viewportFor(rotated));
   };
@@ -149,7 +155,7 @@ export function CanvasToolbar({
       {/* LF-4: the zoom, Rotate, Fit, View and the size on the left; page and device on the right. */}
       {fit < FIT.zoom && (
         <>
-          {zoomSteps(scale).map(({ direction, label, tooltip, Icon, next, disabled }) => (
+          {zoomSteps(scale).map(({ direction, label, tooltip, Icon, next, unavailable }) => (
             <Button
               key={direction}
               type="button"
@@ -157,7 +163,7 @@ export function CanvasToolbar({
               variant="ghost"
               aria-label={label}
               tooltip={tooltip}
-              disabled={disabled}
+              unavailable={unavailable ?? false}
               onClick={() => onZoomChange(next)}
             >
               <Icon />
@@ -169,7 +175,7 @@ export function CanvasToolbar({
             variant="ghost"
             aria-label={t("canvasToolbar.rotate")}
             tooltip={t("canvasToolbar.rotate")}
-            disabled={rotated === undefined}
+            unavailable={rotateOff ?? false}
             onClick={rotate}
           >
             <RotateCwIcon />
@@ -209,7 +215,7 @@ export function CanvasToolbar({
         onCanvasChange={onCanvasChange}
         moved={{
           ...(fit >= FIT.zoom
-            ? { zoom: { scale, onZoomChange }, rotate: { rotated, rotate } }
+            ? { zoom: { scale, onZoomChange }, rotate: { unavailable: rotateOff, rotate } }
             : {}),
           ...(fit >= FIT.width ? { width: true } : {}),
         }}
@@ -311,7 +317,11 @@ function zoomSteps(scale: number) {
       tooltip: withShortcut(label, direction === "in" ? COMMAND_IDS.zoomIn : COMMAND_IDS.zoomOut),
       Icon: direction === "in" ? ZoomInIcon : ZoomOutIcon,
       next,
-      disabled: Math.abs(next - scale) < 0.005,
+      // Off at its end, saying why (#2187), on the toolbar and in the View menu alike.
+      unavailable:
+        Math.abs(next - scale) < 0.005
+          ? reason(direction === "in" ? "command.zoomIn.most" : "command.zoomOut.most")
+          : undefined,
     };
   });
 }
@@ -320,7 +330,10 @@ function zoomSteps(scale: number) {
 type MovedControls = {
   readonly zoom?: { readonly scale: number; readonly onZoomChange: (zoom: CanvasZoom) => void };
   /** Rotate (F-ED-25, UX-8): off for a width that is no device's. */
-  readonly rotate?: { readonly rotated: number | undefined; readonly rotate: () => void };
+  readonly rotate?: {
+    readonly unavailable: DisabledReasonText | undefined;
+    readonly rotate: () => void;
+  };
   /** The width box, as *Canvas width…*. */
   readonly width?: true;
 };
@@ -348,7 +361,8 @@ function ViewMenu({
   const { zoom, rotate } = moved;
   return (
     <>
-      <DropdownMenu>
+      {/* Not modal, as the panels' menus: the editor stays as it is behind it (#2251). */}
+      <DropdownMenu modal={false} onOpenChange={dialog.onOpenChange}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
@@ -371,10 +385,10 @@ function ViewMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" onCloseAutoFocus={dialog.onCloseAutoFocus}>
           {zoom !== undefined &&
-            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, disabled }) => (
+            zoomSteps(zoom.scale).map(({ direction, label, Icon, next, unavailable }) => (
               <DropdownMenuItem
                 key={direction}
-                disabled={disabled}
+                unavailable={unavailable}
                 // Kept open, to zoom again.
                 onSelect={(event) => {
                   event.preventDefault();
@@ -382,13 +396,13 @@ function ViewMenu({
                 }}
               >
                 <Icon aria-hidden />
-                {label}
+                <LabelWithReason name={label} reason={unavailable} />
               </DropdownMenuItem>
             ))}
           {rotate !== undefined && (
-            <DropdownMenuItem disabled={rotate.rotated === undefined} onSelect={rotate.rotate}>
+            <DropdownMenuItem unavailable={rotate.unavailable} onSelect={rotate.rotate}>
               <RotateCwIcon aria-hidden />
-              {t("canvasToolbar.rotate")}
+              <LabelWithReason name={t("canvasToolbar.rotate")} reason={rotate.unavailable} />
             </DropdownMenuItem>
           )}
           {moved.width && (
@@ -424,6 +438,17 @@ function ViewMenu({
   );
 }
 
+/** The size read-out: the page's size and scale, as the device menu's button shows it. */
+function readoutOf(size: CanvasToolbarProps["size"]): string | undefined {
+  return size === null
+    ? undefined
+    : t("canvasToolbar.size", {
+        width: Math.round(size.width),
+        height: Math.round(size.height),
+        zoom: percent(size.zoom),
+      });
+}
+
 /**
  * The page's size and scale; a click lists the devices to show the page at (F-ED-25, UX-8):
  * Desktop, Tablet and Mobile, the person's own, and *Add device…*.
@@ -445,14 +470,7 @@ function DeviceMenu({
     canvas.devices.length >= MAX_DEVICES
       ? reason("canvasToolbar.addDevice.full", { max: MAX_DEVICES })
       : undefined;
-  const readout =
-    size === null
-      ? undefined
-      : t("canvasToolbar.size", {
-          width: Math.round(size.width),
-          height: Math.round(size.height),
-          zoom: percent(size.zoom),
-        });
+  const readout = readoutOf(size);
   const add = (device: NewDevice) => {
     setAdding(false);
     onCanvasChange({
@@ -463,7 +481,9 @@ function DeviceMenu({
   };
   return (
     <>
-      <DropdownMenu>
+      {/* Not modal: a menu that opens its dialog as it opens again (#2397) has to close as the
+          dialog takes the focus, which a modal one doesn't. */}
+      <DropdownMenu modal={false} onOpenChange={dialog.onOpenChange}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
@@ -510,11 +530,7 @@ function DeviceMenu({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={full !== undefined}
-            {...reasonRow(full)}
-            onSelect={() => dialog.choose("add")}
-          >
+          <DropdownMenuItem unavailable={full} onSelect={() => dialog.choose("add")}>
             <LabelWithReason name={t("canvasToolbar.addDevice")} reason={full} />
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -551,13 +567,13 @@ function CustomWidth({
       <label htmlFor={id} className="sr-only">
         {t("canvasToolbar.width")}
       </label>
-      <input
+      <Input
         id={id}
         type="number"
         inputMode="numeric"
         min={DEVICE_SIZE.min}
         max={DEVICE_SIZE.max}
-        className={cn(fieldControlClass, "w-20 text-right")}
+        className="w-20 text-right"
         value={value}
         onChange={(event) => setValue(event.currentTarget.value)}
         onBlur={commit}

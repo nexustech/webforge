@@ -1,0 +1,29 @@
+// #1994: knip refuses an export of a workspace package's entry that nothing imports
+// (`includeEntryExports`), and it can only see what an import names. One that takes a whole package
+// counts every export as used, so the gate passes over all of them: it hid 63 in publish and
+// site-check. biome.json gives this to apps/ and packages/. It reports:
+// - an `import("@webforge/…")` that doesn't name what it takes, as `const { a } = await import(…)`
+//   or `import(…).then(({ a }) => …)` do: one awaited alone, kept in a variable, returned or passed
+//   on (tests included, as knip reads them);
+// - `import * as x from "@webforge/…"`. A test that counts a package's calls under a hoisted
+//   `vi.mock` takes the named import: it is already the mock's `vi.fn`.
+// `typeof import("@webforge/…")`, a type, isn't an import. A syntactic guard can't follow what
+// isn't written out, and review catches these: a destructured import whose names are then passed
+// on whole, or one nested inside another call's destructured result.
+language js
+
+or {
+  `import($source)` as $import where {
+    $source <: r"[\"'`]@webforge/.*",
+    // A destructuring, matched by its text: `{ $names }` would take one name only.
+    not $import <: within or {
+      `const $taken = await $_` where { $taken <: r"\{[\s\S]*\}" },
+      `$_.then(($taken) => $_)` where { $taken <: r"\{[\s\S]*\}" }
+    },
+    register_diagnostic(span=$import, severity="error", message="Name what the import of a @webforge package takes, as const { a } = await import(...) or .then(({ a }) => ...) do: knip counts a whole package as used, and its entry gate passes over every export (#1994).")
+  },
+  `import * as $name from $source` as $import where {
+    $source <: r"[\"']@webforge/.*",
+    register_diagnostic(span=$import, severity="error", message="Import the names you use from a @webforge package, not all of it: knip counts a whole package as used, and its entry gate passes over every export (#1994).")
+  }
+}

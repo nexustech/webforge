@@ -1,8 +1,9 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   type Claimant,
   claim,
@@ -29,6 +30,7 @@ import {
   type Waiting,
   waitAndClaim,
   waitingLine,
+  worktreeState,
 } from "./heavy-run-lock.js";
 import {
   claimingEnv,
@@ -37,6 +39,7 @@ import {
   freePorts,
   PROBE_PNPM,
   readProbe,
+  readProbes,
   serverFactory,
 } from "./heavy-run-lock.test-helper.js";
 import type { HeavyRun } from "./heavy-run-scan.js";
@@ -590,19 +593,35 @@ describe("a port that accepts connections but never answers", () => {
   const other: HeavyRun = { run: "e2e", worktree: "/home/sam/stream-a", started: undefined };
   // Longer than a claim's three tries at a silent port (about half a second here).
   const GRACE = 1_500;
+  // Each wait below runs past the grace, claim by claim, so its time grows with the machine's load.
+  const LONG = { timeout: scaledTestTimeout(30_000) };
+
+  /**
+   * What a wait tells, each with how long after `started` (#2620). Whether "it hasn't answered"
+   * comes first depends on the load: it's told only if a claim of the silent port ends within the
+   * grace, and a claim's three tries take longer on a busy machine. So `past` leaves it out.
+   */
+  const notices = () => {
+    const started = Date.now();
+    const told: { readonly waiting: Waiting; readonly after: number }[] = [];
+    return {
+      onWait: (waiting: Waiting) => told.push({ waiting, after: Date.now() - started }),
+      past: () => told.filter((each) => each.waiting.kind !== "unanswered"),
+      last: () => told.at(-1)?.waiting,
+    };
+  };
 
   it("is a minute's grace by default", () => {
     expect(UNKNOWN_PORT_GRACE_MS).toBe(60_000);
   });
 
-  it("is skipped once it has been silent past the grace and the scan is clear", async () => {
+  it("is skipped once it has been silent past the grace and the scan is clear", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
-    const told: Waiting[] = [];
-    const started = Date.now();
+    const told = notices();
     const lock = await waitAndClaim(claimant("check"), {
       ports: [first, second],
-      onWait: (each) => told.push(each),
+      onWait: told.onWait,
       pollMs: 20,
       answerMs: 50,
       unknownGraceMs: GRACE,
@@ -610,14 +629,11 @@ describe("a port that accepts connections but never answers", () => {
     });
     locks.push(lock);
     expect(lock.port).toBe(second);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
-    expect(told).toEqual([
-      { kind: "unanswered", port: first },
-      { kind: "skipping", port: first },
-    ]);
+    expect(told.past().map((each) => each.waiting)).toEqual([{ kind: "skipping", port: first }]);
+    expect(told.past()[0]?.after).toBeGreaterThanOrEqual(GRACE);
   });
 
-  it("is skipped past the grace with no scan, as nothing shows a run", async () => {
+  it("is skipped past the grace with no scan, as nothing shows a run", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     const lock = await waitAndClaim(claimant("check"), {
@@ -631,15 +647,19 @@ describe("a port that accepts connections but never answers", () => {
     expect(lock.port).toBe(second);
   });
 
-  it("is waited on, past the grace too, while the scan finds a heavy run", async () => {
+  it("is waited on, past the grace too, while the scan finds a heavy run", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     let busy = true;
-    const told: Waiting[] = [];
+    // A failed check below would leave the wait going: it ends with the test.
+    onTestFinished(() => {
+      busy = false;
+    });
+    const told = notices();
     let lock: Lock | undefined;
     const waiting = waitAndClaim(claimant("check"), {
       ports: [first, second],
-      onWait: (each) => told.push(each),
+      onWait: told.onWait,
       pollMs: 20,
       answerMs: 50,
       unknownGraceMs: GRACE,
@@ -650,18 +670,22 @@ describe("a port that accepts connections but never answers", () => {
       locks.push(claimed);
       return claimed;
     });
-    await new Promise((done) => setTimeout(done, GRACE + 1_000));
+    // The grace is first seen as past when a claim of the silent port ends, and only then does the
+    // scan find the run: waited for, not a fixed time, since on a busy machine each claim's three
+    // tries take longer than the half second they take here (#2620).
+    // Waited on, not skipped: a timeout says what it was told instead (anti-pattern 20).
+    await expect
+      .poll(() => told.past().map((each) => each.waiting), { timeout: 20_000 })
+      .toEqual([{ kind: "running", runs: [other] }]);
+    // And only once the grace was past.
+    expect(told.past()[0]?.after).toBeGreaterThanOrEqual(GRACE);
     expect(lock).toBeUndefined();
-    expect(told).toEqual([
-      { kind: "unanswered", port: first },
-      { kind: "running", runs: [other] },
-    ]);
     busy = false;
     expect((await waiting).port).toBe(second);
-    expect(told.at(-1)).toEqual({ kind: "skipping", port: first });
+    expect(told.last()).toEqual({ kind: "skipping", port: first });
   });
 
-  it("makes a claimer that holds another port let go only within the grace", async () => {
+  it("makes a claimer that holds another port let go only within the grace", LONG, async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(second, undefined);
     // Within the grace, a claim that gets the first port lets go of it.
@@ -703,7 +727,7 @@ describe("a port that accepts connections but never answers", () => {
     ]);
   });
 
-  it("stops the claim when it's the only port: every port is unusable", async () => {
+  it("stops the claim when it's the only port: every port is unusable", LONG, async () => {
     const port = await freePort();
     await server(port, undefined);
     const waiting = waitAndClaim(claimant("check"), {
@@ -899,6 +923,198 @@ describe("runClaimed", () => {
     // The machine was held by another: it ran anyway, and claimed nothing.
     expect(readProbe(out)).toMatchObject({ heavyRun: "1", portHeld: true });
     expect(await holderOf(port)).toEqual({ kind: "held", holder: holding.holder });
+  });
+});
+
+describe("runClaimed with a first step (#2722)", () => {
+  const tempDir = tempDirFactory("webforge-heavy-run-");
+
+  /** A run of the stand-in for pnpm, from `cwd`, after a first step of it with `stepArgs`. */
+  const withFirst = (port: number, cwd: string, more: NodeJS.ProcessEnv = {}) => {
+    const lines: string[] = [];
+    const running = runClaimed({
+      run: "check:quick",
+      worktree: "stream-b",
+      cwd,
+      command: process.execPath,
+      args: [PROBE_PNPM, "full"],
+      first: {
+        command: process.execPath,
+        args: [PROBE_PNPM, "static"],
+        state: async () => "same",
+        passedArgs: [PROBE_PNPM, "skipping"],
+      },
+      // A relative file: it lands in the folder the steps run from.
+      env: claimingEnv(port, { PROBE_OUT: "probe.json", ...more }),
+      platform: process.platform,
+      log: (line) => lines.push(line),
+      pollMs: 20,
+    });
+    return { running, lines };
+  };
+
+  it("takes the step unclaimed, then claims for the run without it, both from cwd", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const { running, lines } = withFirst(port, cwd);
+    expect(await running).toBe(0);
+    expect(readProbes(join(cwd, "probe.json"))).toEqual([
+      { argv: ["static"], heavyRun: null, portHeld: false },
+      { argv: ["skipping"], heavyRun: "1", portHeld: true },
+    ]);
+    expect(lines).toEqual(["The static checks first, before check:quick claims the machine."]);
+  });
+
+  it("never claims, nor waits, when the step fails", async () => {
+    const port = await freePort();
+    const holding = await claimed("e2e", port);
+    const cwd = tempDir();
+    const { running, lines } = withFirst(port, cwd, { PROBE_FAIL: "static" });
+    expect(await running).toBe(1);
+    expect(readProbes(join(cwd, "probe.json")).map((call) => call.argv)).toEqual([["static"]]);
+    expect(lines.at(-1)).toBe(
+      "The static checks failed, so check:quick never claimed the machine.",
+    );
+    expect(lines.some((line) => line.startsWith("Waiting"))).toBe(false);
+    expect(await holderOf(port)).toEqual({ kind: "held", holder: holding.holder });
+  });
+
+  it("reads what the step checks before the step starts", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const seen: boolean[] = [];
+    const code = await runClaimed({
+      run: "check:quick",
+      worktree: "stream-b",
+      cwd,
+      command: process.execPath,
+      args: [PROBE_PNPM, "full"],
+      first: {
+        command: process.execPath,
+        args: [PROBE_PNPM, "static"],
+        // It waits for the step's record a while (under a second: well beyond a spawn and a write,
+        // well within the test's budget) before it looks, so a step started alongside it, rather
+        // than after it, is seen.
+        state: async () => {
+          const record = join(cwd, "probe.json");
+          for (let waited = 0; waited < 750 && !existsSync(record); waited += 50) {
+            await new Promise((done) => setTimeout(done, 50));
+          }
+          seen.push(existsSync(record));
+          return "same";
+        },
+        passedArgs: [PROBE_PNPM, "skipping"],
+      },
+      env: claimingEnv(port, { PROBE_OUT: "probe.json" }),
+      platform: process.platform,
+      log: () => {},
+      pollMs: 20,
+    });
+    expect(code).toBe(0);
+    // Before the step, and again once claimed.
+    expect(seen).toEqual([false, true]);
+  });
+
+  it("runs in full, saying the worktree couldn't be read, when its state can't be", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const lines: string[] = [];
+    let reads = 0;
+    const code = await runClaimed({
+      run: "check:quick",
+      worktree: "stream-b",
+      cwd,
+      command: process.execPath,
+      args: [PROBE_PNPM, "full"],
+      first: {
+        command: process.execPath,
+        args: [PROBE_PNPM, "static"],
+        state: async () => `unread ${++reads}`,
+        passedArgs: [PROBE_PNPM, "skipping"],
+      },
+      env: claimingEnv(port, { PROBE_OUT: "probe.json" }),
+      platform: process.platform,
+      log: (line) => lines.push(line),
+      pollMs: 20,
+    });
+    expect(code).toBe(0);
+    expect(readProbes(join(cwd, "probe.json")).map((call) => call.argv)).toEqual([
+      ["static"],
+      ["full"],
+    ]);
+    expect(lines).toContain(
+      "The worktree couldn't be read, so check:quick runs in full, the static checks included, " +
+        "holding the machine.",
+    );
+  });
+
+  it("takes the step on CI too, then the run without it, claiming nothing", async () => {
+    const port = await freePort();
+    const cwd = tempDir();
+    const { running } = withFirst(port, cwd, { CI: "true" });
+    expect(await running).toBe(0);
+    expect(readProbes(join(cwd, "probe.json"))).toEqual([
+      { argv: ["static"], heavyRun: null, portHeld: false },
+      { argv: ["skipping"], heavyRun: "1", portHeld: false },
+    ]);
+  });
+});
+
+describe("worktreeState (#2722)", () => {
+  const tempDir = tempDirFactory("webforge-worktree-state-");
+  const git = (cwd: string, ...args: string[]) =>
+    expect(spawnSync("git", args, { cwd }).status).toBe(0);
+
+  it("changes with a tracked file's content and an untracked file's name or content", async () => {
+    const cwd = tempDir();
+    git(cwd, "init", "-q");
+    writeFileSync(join(cwd, "a.ts"), "export const a = 1;\n");
+    git(cwd, "add", "a.ts");
+    const start = await worktreeState(cwd);
+    expect(start).toMatch(/^[0-9a-f]{64}$/);
+    expect(await worktreeState(cwd)).toBe(start);
+
+    writeFileSync(join(cwd, "a.ts"), "export const a = 2;\n");
+    const edited = await worktreeState(cwd);
+    expect(edited).not.toBe(start);
+    writeFileSync(join(cwd, "a.ts"), "export const a = 1;\n");
+    expect(await worktreeState(cwd)).toBe(start);
+
+    writeFileSync(join(cwd, "b.ts"), "export {};\n");
+    const added = await worktreeState(cwd);
+    expect(added).not.toBe(start);
+    writeFileSync(join(cwd, "b.ts"), "export const b = 1;\n");
+    expect(await worktreeState(cwd)).not.toBe(added);
+  });
+
+  it("leaves out what git ignores", async () => {
+    const cwd = tempDir();
+    git(cwd, "init", "-q");
+    writeFileSync(join(cwd, ".gitignore"), "dist/\n");
+    const start = await worktreeState(cwd);
+    mkdirSync(join(cwd, "dist"));
+    writeFileSync(join(cwd, "dist", "x.js"), "x\n");
+    expect(await worktreeState(cwd)).toBe(start);
+  });
+
+  it("never matches itself when a read fails, as outside a git checkout", async () => {
+    const missing = join(tempDir(), "missing");
+    const first = await worktreeState(missing);
+    expect(first).toMatch(/^unread /);
+    expect(await worktreeState(missing)).not.toBe(first);
+  });
+
+  it("never matches itself with an untracked nested repository, which git can't hash", async () => {
+    const cwd = tempDir();
+    git(cwd, "init", "-q");
+    // Sorted first, it fails git at once, with more names than a pipe holds still to write.
+    git(join(cwd), "init", "-q", "a-nested");
+    for (let index = 0; index < 1500; index++) {
+      writeFileSync(join(cwd, `z-${String(index).padStart(4, "0")}-${"x".repeat(40)}.ts`), "");
+    }
+    const first = await worktreeState(cwd);
+    expect(first).toMatch(/^unread /);
+    expect(await worktreeState(cwd)).not.toBe(first);
   });
 });
 

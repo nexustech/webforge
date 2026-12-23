@@ -1,19 +1,24 @@
-import { type PreviewApi, previewEvents } from "../../shared/ipc/preview.js";
-import type { Call, Subscribe } from "./call.js";
+import {
+  type PreviewApi,
+  previewChannels,
+  previewEvents,
+  previewInternalChannels,
+} from "../../shared/ipc/preview.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
-/** `window.webforge.preview`. */
-export const previewApi = (call: Call, subscribe: Subscribe): PreviewApi => ({
-  open: (sessionId, site, page) => call("previewOpen", sessionId, site, page),
-  nextOpened: (sessionId) => call("previewNextOpened", sessionId),
-  cancelNext: (sessionId) => call("previewCancelNext", sessionId),
-  openVersion: (sessionId, site, page) => call("previewVersion", sessionId, site, page),
-  update: (sessionId, site) => call("previewUpdate", sessionId, site),
-  show: (page) => call("previewShow", page),
-  phone: (sessionId, site, page) => call("previewPhone", sessionId, site, page),
-  stopPhone: () => call("previewStopPhone"),
-  savePage: (sessionId, site, page) => call("previewSavePage", sessionId, site, page),
-  onPhoneStopped: (listener) =>
-    subscribe(previewEvents.phoneStopped.channel, (...args) => {
-      if (previewEvents.phoneStopped.args.safeParse(args).success) listener();
+/** `window.webforge.preview`: its calls, and what main sends it. */
+export const previewApi = (call: CallEntry, listen: Listen): PreviewApi => ({
+  ...callsOf(call, previewChannels),
+  onPhoneStopped: (listener) => listen(previewEvents.phoneStopped, listener),
+  onSitePicture: (give) =>
+    listen(previewEvents.sitePicture, (id) => {
+      const answer = previewInternalChannels.sitePictureContent;
+      // Answer even if giving the home page failed, or main refused what was given: none, at once,
+      // and main takes no picture (#2129).
+      void give()
+        .catch(() => null)
+        .then((given) => call(answer, id, given))
+        .catch(() => call(answer, id, null))
+        .catch(() => undefined);
     }),
 });

@@ -1,5 +1,5 @@
 import { createUsePuck } from "@puckeditor/core";
-import { APPEARANCE_FIELDS, type ComponentLibrary } from "@webforge/site-components";
+import { APPEARANCE_GROUP, type ComponentLibrary } from "@webforge/site-components";
 import { type ComponentProps, useSyncExternalStore } from "react";
 import type { ElementRequest, Unsubscribe } from "../canvas-engine.js";
 import { type ElementActions, QuickActionBar } from "./chrome.js";
@@ -13,7 +13,7 @@ import { findNode } from "./tree.js";
 const usePuck = createUsePuck();
 
 /** The Appearance group's id (3.12), which every look field is in. */
-const APPEARANCE_GROUP_ID = APPEARANCE_FIELDS.lookShadow.optionGroup.id;
+const APPEARANCE_GROUP_ID = APPEARANCE_GROUP.id;
 
 /** What the selected element's bar needs from the engine. */
 export type ActionBarOptions = {

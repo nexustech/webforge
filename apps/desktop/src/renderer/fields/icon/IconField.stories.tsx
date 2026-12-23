@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { IconField } from "./IconField.js";
 
 const meta = {
@@ -35,4 +36,6 @@ export const Empty: Story = {};
 export const Chosen: Story = { args: { value: "phone" } };
 
 /** In Content mode, or on a locked element. */
-export const Disabled: Story = { args: { value: "phone", disabled: true } };
+export const Disabled: Story = {
+  args: { value: "phone", disabled: true, disabledReason: reason("shell.disabled.layoutLocked") },
+};

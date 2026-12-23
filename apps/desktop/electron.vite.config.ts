@@ -295,6 +295,13 @@ export default defineConfig(({ command }) => {
         bundleBridge(bundled),
         thirdPartyNotices(bundled),
       ],
+      // Main is a server-side build, so vite leaves `process.env.NODE_ENV` to be read when it runs,
+      // and nothing sets it: the shipped export worker took React's development build, and its
+      // checks (#2539). Built, it's production, as the renderer's is; `pnpm dev` keeps React's
+      // development build and its warnings. A JSON string: a define's value is code.
+      ...(command === "build"
+        ? { define: { "process.env.NODE_ENV": JSON.stringify("production") } }
+        : {}),
       build: {
         rolldownOptions: {
           // The export worker runs in its own utility process (07); it bundles the pipeline. The

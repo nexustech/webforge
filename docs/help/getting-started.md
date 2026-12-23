@@ -4,7 +4,7 @@ id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
 related: [the-editor, templates, pages, themes, preview, publish, export, what-you-get, moving-from-another-builder]
-updated: 2026-12-06
+updated: 2026-12-17
 ---
 
 # Getting started
@@ -34,10 +34,11 @@ On the right, **Recent sites** lists the sites you've opened, newest first.
 
 - Each site's card shows the top of its home page as your visitors see it, taken when you last closed the site or opened another one.
 - A name or a folder too long for its card ends in **…**: point at the card, or reach it with **Tab**, to see the site's name and where its file is, whole.
-- Click a card to open its site. If it takes more than a second, the card says **Opening…**, and the rest of the screen waits until the site is open. A site opened another way, such as with **Open a Site…** or Ctrl+O, says **Opening your site…** at the top once you've chosen its file, in the editor too. While one site opens, nothing else does.
+- Click a card to open its site. If it takes more than a second, the card says **Opening…**, and the rest of the screen waits until the site is open. A site opened another way, such as with **Open a Site…** or Ctrl+O, says **Opening your site…** at the top once you've chosen its file, in the editor too. While one site opens, nothing else does. If its page can't be shown with its theme within 15 seconds, the editor says so, with **Try Again**: your work is saved, and closing the site and opening it again also tries again.
 - **Search sites** finds one by its name, file name or folder.
 - The pin, beside the site's name, keeps a site at the top of the list.
 - The **×** takes a site off the list. It doesn't delete the site's file.
+- If the list of recent sites can't be read, a message at the bottom of the window says so, and the list stays empty. Open your site with **Open a Site…** instead.
 
 If a file can't be opened, such as one that isn't a site, a message above the list says why and what to choose instead, with **Choose Another File…**. A site you double-clicked that can't be opened says the same in a message of its own, with **Choose Another File…** and **Close**; a site saved by a newer version of {appName} has **Close** only, as updating {appName} is what opens it.
 

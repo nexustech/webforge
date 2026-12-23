@@ -1,6 +1,7 @@
 import { changedDocuments, createSite, DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
+import { fakeSubscribe } from "./api/call.test-helper.js";
 import { createWebforgeApi, type Invoke, type Subscribe } from "./api.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
@@ -196,11 +197,14 @@ describe("createWebforgeApi site export", () => {
     const files = [{ fileName: "shop.jpg", data: new Uint8Array([0xff, 0xd8]) }];
 
     await expect(api.media.import(SESSION, files)).resolves.toEqual(result);
-    await expect(api.media.choose(SESSION)).resolves.toEqual(result);
+    await expect(api.media.choose(SESSION, OPERATION)).resolves.toEqual(result);
     expect(invoke).toHaveBeenNthCalledWith(1, "media:import", SESSION, files);
-    expect(invoke).toHaveBeenNthCalledWith(2, "media:choose", SESSION);
+    expect(invoke).toHaveBeenNthCalledWith(2, "media:choose", SESSION, OPERATION);
     await expect(
-      apiWith(async () => ({ ...result, items: [{ ...item, hash: "x" }] })).media.choose(SESSION),
+      apiWith(async () => ({ ...result, items: [{ ...item, hash: "x" }] })).media.choose(
+        SESSION,
+        OPERATION,
+      ),
     ).rejects.toThrow();
   });
 
@@ -269,11 +273,7 @@ describe("createWebforgeApi site export", () => {
 
 describe("createWebforgeApi app events", () => {
   function withEvents() {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const subscribe: Subscribe = (channel, listener) => {
-      listeners.set(channel, listener);
-      return () => listeners.delete(channel);
-    };
+    const { subscribe, listeners } = fakeSubscribe();
     const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => null);
     return { api: createWebforgeApi(invoke, subscribe), invoke, listeners };
   }
@@ -289,6 +289,41 @@ describe("createWebforgeApi app events", () => {
     expect(save).toHaveBeenCalledTimes(1);
     stop();
     expect(listeners.has("app:flush")).toBe(false);
+  });
+
+  it("gives main the home page to picture, with the request's id (#2129)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const given = { sessionId: SESSION, content: { media: [] }, page: "index.html" };
+    const give = vi.fn(async () => given as never);
+    const stop = api.preview.onSitePicture(give);
+
+    listeners.get("preview:site-picture")?.(4);
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("preview:site-picture-content", 4, given),
+    );
+    stop();
+    expect(listeners.has("preview:site-picture")).toBe(false);
+  });
+
+  it("answers none when giving the home page fails, or main refuses what was given (#2129)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    api.preview.onSitePicture(async () => {
+      throw new Error("no library");
+    });
+    listeners.get("preview:site-picture")?.(5);
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("preview:site-picture-content", 5, null),
+    );
+
+    // Main refuses an answer outside its contract: the preload then answers none, at once.
+    const refused = withEvents();
+    refused.invoke.mockImplementationOnce(async () => {
+      throw new Error("refused");
+    });
+    refused.api.preview.onSitePicture(async () => ({ page: "../secret.html" }) as never);
+    refused.listeners.get("preview:site-picture")?.(6);
+    await vi.waitFor(() => expect(refused.invoke).toHaveBeenCalledTimes(2));
+    expect(refused.invoke.mock.calls[1]).toEqual(["preview:site-picture-content", 6, null]);
   });
 
   it("says when the person has chosen a file in main's dialog, and nothing malformed (#1745)", () => {
@@ -313,6 +348,18 @@ describe("createWebforgeApi app events", () => {
     expect(asking).toHaveBeenCalledOnce();
     stop();
     expect(listeners.has("project:asking")).toBe(false);
+  });
+
+  it("logs a malformed event by its channel, never its content, and doesn't act on it (#1986)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const save = vi.fn(async () => undefined);
+    api.app.onFlushRequest(save);
+
+    listeners.get("app:flush")?.("/home/sam/Bakery.wforge");
+
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(invoke.mock.calls).toEqual([["app:log-failure", "ipc.event", "dropped app:flush"]]);
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("answers even when saving fails, and ignores malformed requests", async () => {
@@ -344,15 +391,27 @@ describe("createWebforgeApi app events", () => {
     stop();
     expect(listeners.has("site:export-progress")).toBe(false);
   });
+
+  it("passes on a choose's progress with its operation, ignoring malformed messages, and cancels it (#2748)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const listener = vi.fn();
+    const stop = api.media.onChooseProgress(listener);
+
+    listeners.get("media:choose-progress")?.(OPERATION, { done: 1, total: 2 });
+    listeners.get("media:choose-progress")?.(OPERATION, { done: 1, total: 2, path: "/home/sam" });
+    listeners.get("media:choose-progress")?.({ done: 1, total: 2 });
+    await api.media.cancelChoose(OPERATION);
+
+    expect(listener.mock.calls).toEqual([[OPERATION, { done: 1, total: 2 }]]);
+    expect(invoke).toHaveBeenCalledWith("media:cancel-choose", OPERATION);
+    stop();
+    expect(listeners.has("media:choose-progress")).toBe(false);
+  });
 });
 
 describe("createWebforgeApi AI requests (4.8)", () => {
   function withEvents() {
-    const listeners = new Map<string, (...args: unknown[]) => void>();
-    const subscribe: Subscribe = (channel, listener) => {
-      listeners.set(channel, listener);
-      return () => listeners.delete(channel);
-    };
+    const { subscribe, listeners } = fakeSubscribe();
     const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => null);
     return { api: createWebforgeApi(invoke, subscribe), invoke, listeners };
   }

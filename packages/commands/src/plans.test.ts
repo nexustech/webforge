@@ -1,12 +1,9 @@
 import type { SiteDoc } from "@webforge/model";
 import { testImage } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 import { createCommandApi } from "./api.js";
 import { app, content, home, setup } from "./api.test-helper.js";
 import { COMMANDS } from "./commands.js";
-import { fail } from "./plan.js";
-import { planCommand } from "./plan-command.js";
 
 /** The test site's About page's id. */
 const aboutOf = (doc: SiteDoc) => {
@@ -47,8 +44,8 @@ describe("a plan (4.12a, AIB-6)", () => {
     expect(asked?.action).toBe("Allow Claude to Make These Changes: Build the Rapidfix site?");
     // The Allow saves the plan's one version, named after it (S26).
     expect(asked?.version).toBe("Before Claude's changes: Build the Rapidfix site");
-    expect(asked?.description).toContain("It adds the pages “Services”.");
-    expect(asked?.description).toContain("It deletes the pages “About”.");
+    expect(asked?.description).toContain("It adds the page “Services”.");
+    expect(asked?.description).toContain("It deletes the page “About”.");
     expect(asked?.description).toContain("It changes the theme.");
     expect(asked?.description).toContain(
       "Sections and elements: 1 added, 1 changed, 0 moved, 0 removed.",
@@ -148,8 +145,9 @@ describe("a plan (4.12a, AIB-6)", () => {
     const description = confirm.mock.calls[0]?.[0].description;
     expect(description).toContain("It renames the page “About” to “About us”.");
     expect(description).toContain("It renames the page “About us” to “Our story”.");
-    expect(description).toContain("It moves the pages “About us”.");
-    expect(description).toContain("It changes the Page Settings of “About us”, “Home”.");
+    // One page moved is "the page", as plural() picks it (#1754).
+    expect(description).toContain("It moves the page “About us”.");
+    expect(description).toContain("It changes the Page Settings of “About us” and “Home”.");
     // The switches that decide whether a page is found, from and to, by its title after.
     expect(description).toContain("“Home”: Hide this page from search engines, from no to yes.");
     expect(description).toContain("“Our story”: Hide in menu, from no to yes.");
@@ -275,9 +273,7 @@ describe("each command's part of a plan's summary (#981)", () => {
     for (const [name, command] of Object.entries(COMMANDS)) {
       if (name !== "plan") expect(command).toHaveProperty("summarize");
     }
-    const unsummarized = { input: z.strictObject({}), plan: () => fail("invalid", "Not yet.") };
-    // @ts-expect-error: a step must say what it adds to the plan's summary.
-    expect(planCommand({ unsummarized }).description).toContain("unsummarized");
+    // One written without it doesn't compile: define.test.ts.
   });
 });
 
@@ -410,6 +406,23 @@ describe("a long plan's question (S30, #795)", () => {
     expect(description).toContain("It renames 1 more page.");
     expect(description).toContain("It hides or shows 1 more page.");
     expect(description).toContain("And 1 more question like these.");
+  });
+
+  it("counts one more page in a list in the singular, and names one page added as one (#1754)", async () => {
+    const { host, confirm } = setup();
+    const pages = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({
+        name: "addPage",
+        input: { title: `Service ${at}` },
+      }));
+    const api = createCommandApi(host);
+
+    await api.run("plan", { title: "Add the services", commands: pages(11) }, app);
+    expect(confirm.mock.calls[0]?.[0].description ?? "").toContain("and 1 more.");
+
+    confirm.mockClear();
+    await api.run("plan", { title: "Add one", commands: pages(1) }, app);
+    expect(confirm.mock.calls[0]?.[0].description ?? "").toContain("It adds the page “Service 0”.");
   });
 
   it("never cuts a title inside an emoji", async () => {

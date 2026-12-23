@@ -67,7 +67,7 @@ export function PasswordInput({
         aria-pressed={shown}
         aria-controls={inputId}
         tooltip={label}
-        disabled={disabled}
+        // Available while the field is off too: showing what's there changes nothing.
         onClick={() => setShown((was) => !was)}
       >
         {shown ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}

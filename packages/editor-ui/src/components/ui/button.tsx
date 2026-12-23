@@ -25,7 +25,15 @@ export const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:bg-muted aria-disabled:bg-muted aria-disabled:hover:bg-muted",
         ghost: "hover:bg-hover aria-disabled:hover:bg-transparent",
-        link: "text-info underline-offset-4 hover:underline",
+        /**
+         * Text that looks like a link (#2695). It owns its height and padding: none of the size's
+         * padding, and its label's height, but never under 24.5 px, the target every control
+         * meets (LF-18). The size gives it only its text size. Inside a sentence, add
+         * `align-baseline` and a negative vertical margin of at least half of 24.5 px less the
+         * line's height, rounded up so the line never grows: `-my-1` in the editor's 18 px
+         * `text-xs` and `text-sm` lines (`theme.css`). The target then takes the line's own room.
+         */
+        link: "text-info underline-offset-4 hover:underline aria-disabled:hover:no-underline",
       },
       size: {
         default: "h-7 px-2.5",
@@ -33,20 +41,41 @@ export const buttonVariants = cva(
         icon: "size-7",
         "icon-sm": "size-7",
       },
+      /**
+       * A label that wraps rather than run past its button (#2678): for one that can be long (a
+       * person's or an AI's words, an app's name) where its column is too narrow to hold it. The
+       * size's height becomes its minimum, and a long word breaks too. Alignment and width stay
+       * with the caller (`text-left`, `w-full`, `max-w-1/2`).
+       */
+      wrap: { true: "h-auto whitespace-normal [overflow-wrap:anywhere]" },
     },
+    // Each size's height as a wrapping button's minimum, with room above and below its lines. An
+    // icon-only button holds no label to wrap, but keeps its square as a minimum too.
+    compoundVariants: [
+      { wrap: true, size: ["default", "sm"], className: "min-h-7 py-1" },
+      { wrap: true, size: ["icon", "icon-sm"], className: "size-auto min-h-7 min-w-7" },
+      // A link's height and padding, last so they win over its size's and over `wrap`'s room
+      // above and below (#2695): a wrapped link's lines sit as a sentence's do.
+      { variant: "link", className: "h-auto min-h-7 p-0" },
+    ],
     defaultVariants: { variant: "default", size: "default" },
   },
 );
 
 /** Props of {@link Button}. `asChild` renders the child element with the button's styles. */
-export type ButtonProps = Omit<ComponentProps<"button">, "title"> &
+export type ButtonProps = Omit<ComponentProps<"button">, "title" | "disabled"> &
   VariantProps<typeof buttonVariants> & {
     readonly asChild?: boolean;
+    /**
+     * Never: a button that's off says why, with {@link ButtonProps.unavailable} (#2187, UR-11). A
+     * bare `disabled` would turn it off with no reason, and out of the keyboard's reach too.
+     */
+    readonly disabled?: never;
     /**
      * What the button does, shown on hover and on keyboard focus, available or not (#1011). The
      * browser's `title` is slow, unstyled and never shown on focus, so a button has none. It
      * doesn't name the button: an icon-only one still needs its `aria-label`. Keep it (and
-     * `disabled`) given or not for good: adding or dropping either one remounts the button.
+     * `unavailable`) given or not for good: adding or dropping either one remounts the button.
      */
     readonly tooltip?: ReactNode;
     /**
@@ -61,6 +90,12 @@ export type ButtonProps = Omit<ComponentProps<"button">, "title"> &
      * coming and going keeps the button's tooltip wrapper.
      */
     readonly unavailable?: false | DisabledReasonText;
+    /**
+     * Where the button sits in its parent's layout (`self-start`, `ml-auto`, `w-full`): on its
+     * tooltip's wrapper while it has one (given `unavailable`), which takes its place in the
+     * layout, else on the button (#2187). Classes in `className` style the button inside it.
+     */
+    readonly place?: string;
   };
 
 /** The keys that press a button or open a menu from its trigger. */
@@ -71,10 +106,12 @@ export function Button({
   className,
   variant,
   size,
+  wrap,
   asChild = false,
   type = "button",
   tooltip,
   unavailable,
+  place,
   onClick,
   onPointerDown,
   onKeyDown,
@@ -88,7 +125,14 @@ export function Button({
       data-slot="button"
       // Its kind, for the footer rule's check (#1444): `default` when none is given.
       data-variant={variant ?? "default"}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({
+          variant,
+          size,
+          wrap,
+          className: unavailable === undefined ? cn(place, className) : className,
+        }),
+      )}
       {...(asChild ? {} : { type })}
       {...props}
       {...(unavailable === undefined ? {} : { "aria-disabled": off !== undefined })}
@@ -116,7 +160,8 @@ export function Button({
     <WithTooltip
       // What it does, then why it's off (UR-11), as every control's tooltip says it.
       tooltip={tipWithReason(tooltip, off)}
-      disableable={props.disabled !== undefined || unavailable !== undefined}
+      disableable={unavailable !== undefined}
+      {...(unavailable === undefined ? {} : { className: place })}
     >
       {button}
     </WithTooltip>

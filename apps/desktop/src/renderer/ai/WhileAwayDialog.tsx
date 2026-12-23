@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { AwayApp } from "./while-away.js";
 
 /** Props of {@link WhileAwayDialog}. */
@@ -61,7 +61,9 @@ export function WhileAwayDialog({
                       <Button
                         variant="link"
                         size="sm"
-                        className="h-auto p-0"
+                        // A page's title can be long: it wraps in the column (#2695).
+                        wrap
+                        className="text-left"
                         onClick={() => {
                           if (page.pageId !== null) onShowPage(page.pageId);
                         }}
@@ -72,7 +74,7 @@ export function WhileAwayDialog({
                   )}
                   <ul className="m-0 list-disc pl-5 text-sm">
                     {page.changes.map((change, index) => (
-                      // The same change can be made twice on a page.
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the same change can be made twice on a page; a finished visit's list never reorders, and a row is text alone.
                       <li key={`${index}:${change}`}>{change}</li>
                     ))}
                   </ul>
@@ -81,8 +83,8 @@ export function WhileAwayDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="self-start"
-                disabled={undoing !== undefined}
+                place="self-start"
+                unavailable={undoing !== undefined && reason("ai.away.undoing")}
                 onClick={() => onUndoAll(app)}
               >
                 {t("ai.away.undoAll", { app })}

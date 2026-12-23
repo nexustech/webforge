@@ -1,28 +1,13 @@
-import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { launchDesktopApp, waitForCanvas } from "./launch.js";
+import type { FrameLocator } from "@playwright/test";
+import { editor } from "./editor.js";
+import { expect, test } from "./test.js";
 
 // Columns (2.9): placed from the Add panel with two columns of their own, side by side on Desktop
 // and stacked on Mobile at first, on the canvas as in the export.
 
-let app: ElectronApplication;
-let page: Page;
-
-test.beforeEach(async () => {
-  app = await launchDesktopApp();
-  page = await app.firstWindow();
-  await waitForCanvas(page);
-});
-
-test.afterEach(async () => {
-  await app.close();
-});
-
-const canvas = () => page.frameLocator(".editor__canvas iframe");
-const left = () => page.getByRole("region", { name: "Left panels" });
-
-/** The tops and lefts of the canvas's columns, in order. */
-async function columnBoxes() {
-  const columns = canvas().locator(".site-column");
+/** The tops and lefts of the columns on `canvas`, in order. */
+async function columnBoxes(canvas: FrameLocator) {
+  const columns = canvas.locator(".site-column");
   await expect(columns).toHaveCount(2);
   const boxes = await Promise.all([0, 1].map((index) => columns.nth(index).boundingBox()));
   return boxes.map((box) => {
@@ -31,11 +16,12 @@ async function columnBoxes() {
   });
 }
 
-test("places two columns side by side on Desktop, stacked on Mobile", async () => {
-  await left().getByRole("tab", { name: "Elements" }).click();
-  await left().getByRole("button", { name: "Columns", exact: true }).click();
-  await expect(canvas().locator(".site-columns")).toHaveCount(1);
-  await expect(canvas().locator(".site-column")).toHaveText([
+test("places two columns side by side on Desktop, stacked on Mobile", async ({ page }) => {
+  const { canvas, left } = editor(page);
+  await left.getByRole("tab", { name: "Elements" }).click();
+  await left.getByRole("button", { name: "Columns", exact: true }).click();
+  await expect(canvas.locator(".site-columns")).toHaveCount(1);
+  await expect(canvas.locator(".site-column")).toHaveText([
     "Write something for this column.",
     "Write something for this column.",
   ]);
@@ -43,7 +29,7 @@ test("places two columns side by side on Desktop, stacked on Mobile", async () =
   // Side by side once the canvas has its styles, which it compiles a moment after the change.
   await expect
     .poll(async () => {
-      const [first, second] = await columnBoxes();
+      const [first, second] = await columnBoxes(canvas);
       return (
         Math.abs((second?.y ?? 0) - (first?.y ?? -1)) < 1 &&
         (second?.x ?? 0) >= (first?.x ?? 0) + (first?.width ?? 0) - 1
@@ -57,20 +43,23 @@ test("places two columns side by side on Desktop, stacked on Mobile", async () =
     .click();
   await expect
     .poll(async () => {
-      const [top, bottom] = await columnBoxes();
+      const [top, bottom] = await columnBoxes(canvas);
       return (bottom?.y ?? 0) >= (top?.y ?? 0) + (top?.height ?? 0) - 1;
     })
     .toBe(true);
 
   // One step, undone in one go.
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(canvas().locator(".site-columns")).toHaveCount(0);
+  await expect(canvas.locator(".site-columns")).toHaveCount(0);
 });
 
-test("lays columns out from the toolbar: add one, widen the first, outlines on the canvas only (2.17)", async () => {
-  await left().getByRole("tab", { name: "Elements" }).click();
-  await left().getByRole("button", { name: "Columns", exact: true }).click();
-  const columns = canvas().locator(".site-column");
+test("lays columns out from the toolbar: add one, widen the first, outlines on the canvas only (2.17)", async ({
+  page,
+}) => {
+  const { canvas, left, undoSteps } = editor(page);
+  await left.getByRole("tab", { name: "Elements" }).click();
+  await left.getByRole("button", { name: "Columns", exact: true }).click();
+  const columns = canvas.locator(".site-column");
   await expect(columns).toHaveCount(2);
   // Placed, the Columns is selected, and its toolbar is in the row under the canvas toolbar.
   const toolbar = page.getByRole("toolbar", { name: "Selected element" });
@@ -99,8 +88,8 @@ test("lays columns out from the toolbar: add one, widen the first, outlines on t
   await toolbar.getByRole("button", { name: "Show column outlines" }).click();
   await expect(columns.first()).not.toHaveAttribute("data-webforge-preview");
   // Each change one step; the outlines none.
-  await left().getByRole("tab", { name: "Undo History" }).click();
-  await expect(page.locator(".undo-history__step")).toHaveText([
+  await left.getByRole("tab", { name: "Undo History" }).click();
+  await expect(undoSteps).toHaveText([
     "Changed Columns column widths",
     "Added Column",
     "Added Columns",

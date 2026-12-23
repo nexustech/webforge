@@ -127,6 +127,11 @@ export type AssetInfo = {
 export type ProjectInfo = ValidatedProject & {
   /** Opened without write access: on request, or because a newer Webforge saved it. */
   readonly readOnly: boolean;
+  /**
+   * Its site saved by a prerelease before the site format's floor (`OLDEST_SITE_FORMAT`, 5.53),
+   * read as it opens: the app refuses it then, before anything can write to it.
+   */
+  readonly olderSiteFormat: boolean;
 };
 
 /** Options for {@link ProjectStore.open}. */
@@ -172,6 +177,9 @@ export type CreateProjectStep =
   | "make the file"
   // Its one flush: the stalls on Windows runners were in the flushes (#1625).
   | "flush the new file"
+  // A New Site file's images and documents, inserted in the same transaction (#2614, ADR 0029).
+  | "store the images"
+  | "save the site"
   | "move into place"
   | "check the new file";
 

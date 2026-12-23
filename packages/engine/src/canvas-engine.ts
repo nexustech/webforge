@@ -14,7 +14,6 @@ import type {
   ComponentLibrary,
   EditPreviews,
   RenderContext,
-  RenderedPage,
   ResolvedImage,
   SiteBindings,
 } from "@webforge/site-components";
@@ -103,7 +102,7 @@ export type ViewOptions = {
 export type Unsubscribe = () => void;
 
 /** A document change from outside the engine (undo, redo, jump) to show on the canvas. */
-export type DocChange = {
+type DocChange = {
   readonly page: PageDoc;
   /** The shared Header and Footer shown around it (F-ED-7); left as they are if left out. */
   readonly layout?: LayoutDoc;
@@ -293,7 +292,7 @@ export type GripPicker = {
 export type InsertPoint = { readonly index: number };
 
 /** Options of {@link CanvasEngine.mount}. */
-export type MountOptions = {
+type MountOptions = {
   readonly library: ComponentLibrary;
   readonly theme: Theme;
   /**
@@ -359,6 +358,13 @@ export interface CanvasEngine {
   showSelected(others: readonly string[]): void;
   /** Undo/redo shortcuts and Esc pressed inside the canvas (U4). */
   onHistoryCommand(cb: HistoryCommandHandler): Unsubscribe;
+  /**
+   * Runs `action` once the rich text being typed has all reached the document, as Undo and
+   * Alt + Enter wait for it (#146): the editor holds the last keystrokes back for a moment, and a
+   * save mustn't miss them (#2430). At once when none is held, and at most
+   * `RICH_TEXT_FLUSH_TIMEOUT_MS` later if they don't arrive.
+   */
+  whenTextSent(action: () => void): void;
   setViewport(v: Viewport): void;
   /**
    * The user switched the canvas to another device view with the canvas's own controls. A view
@@ -469,19 +475,6 @@ export interface CanvasEngine {
    * Called with none while the site has no Blog, and again when its posts change.
    */
   setPosts(posts: RenderContext["posts"]): void;
-  /**
-   * `page` with `layout` and `shared` around it as the export draws it (#1175): static HTML from
-   * what the canvas draws with (its navigation, images, settings, posts and looks), without its
-   * hints for what's empty, its edit previews or the post it shows. `navigation` is the page's own,
-   * where it isn't the page the canvas shows. For a picture of the site's home page; none before
-   * {@link mount} has given the library.
-   */
-  staticPage(
-    page: PageDoc,
-    layout: LayoutDoc,
-    shared?: SharedSectionsDoc,
-    navigation?: RenderContext["navigation"],
-  ): RenderedPage | undefined;
   /**
    * Does `action` to the selected element. Edits are reported through {@link onUserEdit} as one
    * step each, like the same action done with the mouse. Returns false if there is nothing to do:

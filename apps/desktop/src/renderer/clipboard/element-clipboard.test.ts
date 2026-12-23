@@ -25,6 +25,9 @@ import { addMedia } from "../media/index.js";
 import { PHOTO, PRICES as prices, sessionWith } from "../testing/fixtures.js";
 import { copySelected, pasteElements, pasteTarget } from "./element-clipboard.js";
 
+/** A cut, whose question before a cut from every page (D7) is answered yes. */
+const CUT = { confirmShared: async () => true };
+
 const photo: ImageMeta = { ...PHOTO, alt: "Our shop" };
 
 /** A clipboard that keeps what was copied, as the main process would; or holds `held`. */
@@ -195,7 +198,7 @@ describe("copy and paste (1.25)", () => {
     const clipboard = fakeClipboard();
     select(session, "text-1");
 
-    await copySelected(session, clipboard, vi.fn(), true);
+    await copySelected(session, clipboard, vi.fn(), CUT);
     expect(sectionContent(session).map((node) => node.type)).toEqual(["Heading"]);
     expect(session.ui.getState().nodeId).toBeNull();
 
@@ -384,12 +387,18 @@ describe("copy and paste (1.25)", () => {
       fakeClipboard({ status: "failed", reason: "newer-format" }),
       notify,
     );
+    await pasteElements(
+      session,
+      fakeClipboard({ status: "failed", reason: "older-format" }),
+      notify,
+    );
     await pasteElements(session, { read: vi.fn().mockRejectedValue(new Error("gone")) }, notify);
 
     expect(notify.mock.calls.map(([message]) => message)).toEqual([
       "Nothing copied yet: copy a section or element first.",
       "This site is read-only, so nothing can be pasted into it: update Webforge, then open the site again.",
       "That was copied in a newer version of Webforge. Update Webforge to paste it here.",
+      "That was copied in an early version of Webforge, which this one can't paste. Copy it again from a site open here.",
       "Webforge couldn't paste that. Copy it again, then paste.",
     ]);
   });
@@ -416,7 +425,7 @@ describe("copy and paste (1.25)", () => {
     expect(clipboard.write).not.toHaveBeenCalled();
 
     select(session, "heading-1");
-    expect(await copySelected(session, clipboard, notify, true)).toBe(false);
+    expect(await copySelected(session, clipboard, notify, CUT)).toBe(false);
     expect(notify).toHaveBeenCalledWith("Webforge couldn't copy that. Try again.");
     // A cut whose copy failed removes nothing.
     expect(sectionContent(session)).toHaveLength(2);
@@ -508,7 +517,7 @@ describe("copy and paste (1.25)", () => {
     });
     select(session, "text-1");
 
-    expect(await copySelected(session, fakeClipboard(), vi.fn(), true)).toBe(true);
+    expect(await copySelected(session, fakeClipboard(), vi.fn(), CUT)).toBe(true);
 
     expect(sectionContent(session).map((node) => node.props.id)).toEqual(["links", "heading-1"]);
   });
@@ -732,7 +741,7 @@ describe("copy and paste (1.25)", () => {
       const notify = vi.fn();
       select(session, "header");
 
-      expect(await copySelected(session, clipboard, notify, true)).toBe(false);
+      expect(await copySelected(session, clipboard, notify, CUT)).toBe(false);
 
       expect(clipboard.write).not.toHaveBeenCalled();
       expect(notify).toHaveBeenCalledWith(
@@ -746,7 +755,7 @@ describe("copy and paste (1.25)", () => {
       const clipboard = fakeClipboard();
       select(session, "notice");
 
-      expect(await copySelected(session, clipboard, vi.fn(), true)).toBe(true);
+      expect(await copySelected(session, clipboard, vi.fn(), CUT)).toBe(true);
 
       expect(bannerContent(session)).toEqual([]);
       expect(sectionContent(session)).toHaveLength(2);
@@ -763,14 +772,18 @@ describe("copy and paste (1.25)", () => {
       const confirmCut = vi.fn(async () => false);
       select(session, "notice");
 
-      expect(await copySelected(session, clipboard, vi.fn(), true, confirmCut)).toBe(false);
+      expect(await copySelected(session, clipboard, vi.fn(), { confirmShared: confirmCut })).toBe(
+        false,
+      );
 
       expect(confirmCut).toHaveBeenCalledWith("Heading", { region: "header" });
       expect(clipboard.write).not.toHaveBeenCalled();
       expect(bannerContent(session)).toHaveLength(1);
       // A page's own element is cut without asking.
       select(session, "heading-1");
-      expect(await copySelected(session, clipboard, vi.fn(), true, confirmCut)).toBe(true);
+      expect(await copySelected(session, clipboard, vi.fn(), { confirmShared: confirmCut })).toBe(
+        true,
+      );
       expect(confirmCut).toHaveBeenCalledOnce();
     });
 
@@ -799,7 +812,7 @@ describe("copy and paste (1.25)", () => {
       const clipboard = fakeClipboard();
       select(session, "notice");
 
-      expect(await copySelected(session, clipboard, vi.fn(), true)).toBe(false);
+      expect(await copySelected(session, clipboard, vi.fn(), CUT)).toBe(false);
       expect(clipboard.write).not.toHaveBeenCalled();
       expect(bannerContent(session)).toHaveLength(1);
     });
@@ -1045,7 +1058,7 @@ describe("copy and paste of shared sections (1.29, F-ED-23)", () => {
     const clipboard = fakeClipboard();
     select(session, copiedNodeId(copy.props.id, "heading-1"));
 
-    await copySelected(session, clipboard, vi.fn(), true);
+    await copySelected(session, clipboard, vi.fn(), CUT);
 
     const [, elements] = clipboard.write.mock.calls[0] ?? [];
     expect(elements?.nodes).toEqual([heading(shared.section)]);
@@ -1098,13 +1111,17 @@ describe("copy and paste of shared sections (1.29, F-ED-23)", () => {
     const confirmCut = vi.fn(async () => false);
     select(session, copiedNodeId(copy.props.id, "heading-1"));
 
-    expect(await copySelected(session, fakeClipboard(), vi.fn(), true, confirmCut)).toBe(false);
+    expect(
+      await copySelected(session, fakeClipboard(), vi.fn(), { confirmShared: confirmCut }),
+    ).toBe(false);
     expect(confirmCut).toHaveBeenCalledWith("Heading", { sharedSection: shared.id });
     expect(session.history.document.getState().sharedSections[shared.id]).toBe(shared);
 
     // The whole copy goes from this page only.
     select(session, copiedNodeId(copy.props.id, "section-1"));
-    expect(await copySelected(session, fakeClipboard(), vi.fn(), true, confirmCut)).toBe(true);
+    expect(
+      await copySelected(session, fakeClipboard(), vi.fn(), { confirmShared: confirmCut }),
+    ).toBe(true);
     expect(confirmCut).toHaveBeenCalledOnce();
   });
 
@@ -1112,7 +1129,7 @@ describe("copy and paste of shared sections (1.29, F-ED-23)", () => {
     const { session, shared, copy } = saved();
     select(session, copiedNodeId(copy.props.id, "section-1"));
 
-    await copySelected(session, fakeClipboard(), vi.fn(), true);
+    await copySelected(session, fakeClipboard(), vi.fn(), CUT);
 
     expect(content(session)).toEqual([]);
     expect(session.history.document.getState().sharedSections[shared.id]).toBe(shared);

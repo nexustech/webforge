@@ -1,5 +1,5 @@
 import type { FormSchema } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatList, t } from "@webforge/i18n";
 import {
   BUSINESS_KINDS,
   BUSINESS_TYPES,
@@ -457,7 +457,7 @@ function savedLabel(before: SiteSettings, after: SiteSettings): string {
   return sections.length === 0 || outside
     ? t("site.settings.history")
     : t("site.settings.historySections", {
-        sections: sections.map((section) => t(`site.settings.section.${section}`)).join(", "),
+        sections: formatList(sections.map((section) => t(`site.settings.section.${section}`))),
       });
 }
 

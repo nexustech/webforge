@@ -1,5 +1,5 @@
 import type { NodeDoc, SiteDoc } from "@webforge/model";
-import type { CatalogueComponent } from "@webforge/site-components/catalogue-data";
+import type { Catalogue, CatalogueComponent } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import {
@@ -13,7 +13,7 @@ import {
 } from "./command-checks.js";
 import { examplesInput, knownFacts, markWritten } from "./examples.js";
 import type { Location } from "./locations.js";
-import { type Failure, fail, failed, type Plan } from "./plan.js";
+import { type Failure, failed, invalid, type Plan } from "./plan.js";
 
 // A section's items given as it's added (#1249): a Features section's features, an FAQ's
 // questions, a Table's rows, a Section's elements. One plan builds a page, and the section gets
@@ -56,6 +56,7 @@ type Built = {
  */
 export function builtNode(
   site: SiteDoc,
+  catalogue: Catalogue,
   location: Location,
   type: string,
   component: CatalogueComponent,
@@ -66,7 +67,7 @@ export function builtNode(
 ): Built | Failure {
   count.added += 1;
   if (count.added > SLOT_NODES_MAX) {
-    return fail("invalid", `One command adds ${SLOT_NODES_MAX} elements and items at most.`);
+    return invalid(`One command adds ${SLOT_NODES_MAX} elements and items at most.`);
   }
   const isSlotField = (name: string) =>
     Object.hasOwn(component.fields, name) && component.fields[name]?.kind === "slot";
@@ -83,41 +84,39 @@ export function builtNode(
   ];
   for (const [slot, value] of Object.entries(given).filter(([name]) => isSlotField(name))) {
     if (depth + 1 >= SLOT_DEPTH_MAX) {
-      return fail(
-        "invalid",
+      return invalid(
         `${component.label}'s "${slot}" is too deep to fill here: add it, then add to it.`,
       );
     }
     const items = itemsSchema.safeParse(value, APP_PARSE);
     if (!items.success) {
-      return fail(
-        "invalid",
+      return invalid(
         `"${slot}" takes a list of items, each { type, values }: ${z.prettifyError(items.error)}`,
       );
     }
     const field = component.fields[slot];
     const most = field?.kind === "slot" ? field.max : undefined;
     if (most !== undefined && items.data.length > most) {
-      return fail("invalid", `${component.label}'s "${slot}" takes ${most} at most.`);
+      return invalid(`${component.label}'s "${slot}" takes ${most} at most.`);
     }
     const children: NodeDoc[] = [];
     // Placed as `addNode` places an element: in this slot, empty so far (its count checked above).
     const parent: NodeDoc = { type, props: { id: "", [slot]: [] } };
     for (const [at, item] of items.data.entries()) {
       // An unknown type, or one AI apps keep away from (Custom Code), says so (S19).
-      const child = componentOf(item.type);
+      const child = componentOf(catalogue, item.type);
       if (failed(child))
         return { ...child, message: `Item ${at + 1} of "${slot}": ${child.message}` };
-      const wrong = canGo(item.type, location, parent, slot);
+      const wrong = canGo(catalogue, item.type, location, parent, slot);
       if (wrong !== undefined) {
         const takes = field?.kind === "slot" ? field.allow?.join(", ") : undefined;
-        return fail(
-          "invalid",
-          `Item ${at + 1} of "${slot}": ${wrong}${takes === undefined ? "" : ` It takes ${takes}.`}`,
+        return invalid(
+          `Item ${at + 1} of "${slot}": ${wrong.message}${takes === undefined ? "" : ` It takes ${takes}.`}`,
         );
       }
       const built = builtNode(
         site,
+        catalogue,
         location,
         item.type,
         child,

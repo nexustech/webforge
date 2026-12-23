@@ -67,7 +67,7 @@ flowchart TB
   Main <-- "MessagePort" --> Worker
   Main <-- "webforge-component:// only: a job out, HTML back (2 MB at most)" --> Hidden
   PREV -- "HTML/CSS from worker cache" --> Browser[(Browsers / phones on LAN)]
-  AIAPP[(AI apps on this computer)] -- "MCP, local only, approved per app" --> MCP
+  AIAPP[(AI apps on this computer)] -- "MCP, local only, no key (AIA-19)" --> MCP
   MCP -- "commands via typed IPC" --> DOC
   AST -- "AI apps' tools, in memory" --> MCP
   AST -- "net.fetch, the person's own account" --> LLM[(Model provider: OpenRouter, a local or a named server)]
@@ -113,6 +113,7 @@ wforge/
 │   ├── editor-ui/               shadcn/ui-based editor components, panels, dialogs
 │   ├── help/                    The help pages in docs/help: read, checked (pnpm help-check) and searched for the Help window
 │   ├── i18n/                    UI strings (English for MVP), glossary terms
+│   ├── test-run/                What a Vitest run gives its tests (scaled timeouts), below every package (#2467)
 │   └── test-utils/              Fixtures (sample sites, .wforge files per format version), helpers
 ├── e2e/                         Playwright Electron tests
 ├── spec/  research/             Documentation
@@ -237,9 +238,10 @@ class ProjectStore {
   backupTo(path: string): Promise<void>;
   close(): void;
 }
-// Site zips are separate functions (site-zip.ts: writeSiteZip, readSiteZip, fillFromSiteZip).
+// Site zips are separate functions (packages/storage/src/site-zip.ts: writeSiteZip, readSiteZip,
+// fillFromSiteZip).
 
-// apps/desktop/src/main: site-store.ts. Main reaches the open site's store only through the store
+// apps/desktop/src/main/site/site-store.ts. Main reaches the open site's store only through the store
 // gate (ADR 0013), on its shared or exclusive side, checked against the opening it was given for.
 type SiteStore = {
   withStore<T>(
@@ -258,7 +260,7 @@ type SiteStore = {
   readonly writer: { readonly ask: WriterAsk<"prepare"> } & Pick<StorageWriter, "discard">; // prepare needs no gate
 };
 
-// packages/pipeline: pipeline.ts and build.ts
+// packages/pipeline: pipeline.ts and site-build/ (run.ts runs its stages, one module each)
 type Pipeline = {
   // createPipeline(library, options?): keeps caches between builds (3.1, R15)
   build(
@@ -336,15 +338,15 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
 ## 9. Security & privacy
 
 - **Secrets never in `.wforge`.** Publish credentials live in the OS keychain via `safeStorage` (08).
-  - Each destination's sign-in is encrypted as one record with what this computer trusts about it (the SFTP host key, plain FTP's warning seen) and the fingerprint of where it was typed for: protocol, host, port, user and host key; for Netlify, the site its token deploys to (S2, S32, 4.4a, `main/publish-secrets.ts`).
+  - Each destination's sign-in is encrypted as one record with what this computer trusts about it (the SFTP host key, plain FTP's warning seen) and the fingerprint of where it was typed for: protocol, host, port, user and host key; for Netlify, the site its token deploys to (S2, S32, 4.4a, `main/publish/publish-secrets.ts`).
   - Main gives it only to the destination as the site file names it now. An edited host gets nothing, and the person types the password again.
 - **Untrusted projects:** validate the SQLite schema, use SQLite defensive mode, and custom scripts are off in the editor by default. Code from someone else's site file goes into an export, a preview or a publish only once its owner has confirmed it on this computer ([ADR 0019](../docs/adr/0019-code-trust.md), #649).
 - **No script runs in the canvas iframe,** a same-origin frame the engine reaches into ([ADR 0023](../docs/adr/0023-app-scheme-and-canvas-boundary.md)); no Node access anywhere in renderer contexts.
 - **A custom component's code runs only in the hidden view** ([ADR 0028](../docs/adr/0028-custom-components.md)): no preload, no Node, no network, its own partition and scheme, a 3 s timeout and a memory limit for each view. A component whose draw fails is drawn again alone, and marked failing, not drawn again in the session, only if it fails there too. What comes back is HTML, at most 2 MB, through the same sanitiser for the canvas and the export.
 - **Network:** the editor makes no network calls except updates, publishing, Netlify OAuth, user-initiated "Download and bundle" (C8), downloading a font the user picks from "Browse all fonts" (2.2; fonts are cached locally and self-hosted in exports), and, when the assistant is on and the person sends it a message, that message and the site context it needs, to the provider they chose: OpenRouter, a server on this computer, or one they named. Nothing is sent in the background (AIA-10, [ADR 0026](../docs/adr/0026-assistant.md)).
 - **AI apps (MCP, F-AI-1):**
-  - Off by default. When on, an MCP server over Streamable HTTP listens on the literal `127.0.0.1` only, on a port drawn once and remembered, whenever Webforge runs ([ADR 0021](../docs/adr/0021-mcp-transport.md)). Developer tools connect to it directly. Claude Desktop connects through a Webforge `.mcpb` desktop extension that relays its stdio, and that checks the server's proof before it sends the key. ChatGPT isn't supported until it can reach local servers.
-  - **Pairing, not self-reported names:** Webforge issues a key per AI app, 256 random bits, shown once. The user pastes it into that app (into the extension's secure setting, for Claude Desktop), and the key is revoked unless it is used within 5 minutes. Webforge keeps only its hash, in the OS keychain. The app's name comes from the pairing dialog. Requests without a valid key are refused, and removing an app revokes it.
+  - Off by default. When on, an MCP server over Streamable HTTP listens on the literal `127.0.0.1` only, on a port drawn once and remembered, whenever Webforge runs ([ADR 0021](../docs/adr/0021-mcp-transport.md)). Developer tools connect to it directly. Claude Desktop connects through a Webforge `.mcpb` desktop extension that relays its stdio, and that checks the server's proof before it sends anything. ChatGPT's desktop app may be able to reach it, through its Codex host only; [#2656](https://github.com/nexustech/webforge/issues/2656) checks.
+  - **No key** (AIA-19, product owner, 19 Dec 2026; [ADR 0021's amendment](../docs/adr/0021-mcp-transport.md#amendment-2026-12-19-no-key-aia-19)): any program on this computer can use the tools. The name the person gave an app in _Add AI app_ names its changes: Claude Desktop's by the connection its bridge checked, a directly connected app's by the id in its address. Anything else is _Unlisted AI app_. An app's own `clientInfo` names nothing. **The accepted risk** is that another account's program, or one running as the person unseen, can read and change their sites, shown in the title bar only while it is connected. A program that learns a listed app's id takes that app's name, limits and _Work without asking_; the product owner accepted that too (S45). A same-account check and a first-time Allow are left for later (#2654).
   - An HTTP transport checks `Origin` and `Host` on every request (DNS-rebinding and browser protection, as the MCP specification requires).
   - Every tool call is validated with zod and becomes a document command through `HistoryManager`; the server holds no document state of its own.
   - No tools for publishing, credentials, Custom Code or files outside the site.
@@ -352,7 +354,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
     - **Custom components are the one exception** (MO-10, [ADR 0028](../docs/adr/0028-custom-components.md)): an AI may write one's code, behind the compile check, the hidden view and the review card. Its code is untrusted until its owner keeps it, and only then goes into an export, a preview or a publish (ADR 0019). Custom Code itself stays out of an AI's reach.
   - A change to where visitors' money or details go (a field marked `sensitive`: a Buy button's payment link, a Newsletter's form address) always waits for the person's D7 confirmation, on one page too and in Content mode. The question names where the field sends visitors now and where it would, as a browser reads the address (WHATWG URL: look-alike hosts in punycode, `../` resolved) (S18).
   - Main checks every request against the `ai` domain's zod contract before forwarding it, with a cap on its size, and lets only a few wait at once: one command per app. The others are answered `invalid` or `busy` straight away (S21).
-  - Site content goes only to the AI app the user paired; Webforge itself sends nothing.
+  - Site content goes only to the program that asks for it on this computer: the AI app the user added, or, under AIA-19's accepted risk, any other. Webforge itself sends nothing.
   - Tool calls are never logged with their content (same rule as crash reports).
 - **Assistant (designed in [ADR 0026](../docs/adr/0026-assistant.md), being built in 6.9a–d; AIA-6, AIA-7):**
   - Off by default. Turning it on asks for the app's consent, which says what is sent, to whom and who pays. Each site then asks once more, the first time, unless the model runs on this computer. Both answers are remembered on this computer, never in the site file. _Turn off_ deletes the key.
@@ -371,7 +373,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
 - **Crash reports (local only):**
   - Electron `crashReporter.start({ uploadToServer: false })` for native crashes (minidumps in `app.getPath('crashDumps')`).
   - Main, renderer and worker handlers for uncaught errors and unhandled rejections write a JSON report to `<userData>/crash-reports/crash-<YYYYMMDD-HHMMSS>-<process>.json` (UTC; Windows-safe filename).
-  - **Report contents** (`apps/desktop/src/main/crash-reports.ts`):
+  - **Report contents** (`apps/desktop/src/main/diagnostics/crash-reports.ts`):
     - the time, the process, and the kind (main's `uncaught-exception` or `unhandled-rejection`; the renderer's `render-error`, `uncaught-error` or `unhandled-rejection`; or Electron's reason a process went away, with its exit code)
     - whether it was fatal (an error the editor survived, such as a panel showing its fallback, is reported but not announced at the next launch)
     - app, Electron, Chrome, Node and OS versions
@@ -380,7 +382,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
   - **Never included:** the error's message (it can quote what the code was working on), breadcrumbs, site content, paths outside the app's own folder, credentials or personal data.
   - Retention: the newest 20 reports, none older than 30 days.
   - **No automatic upload.** Future enhancement: an in-app viewer and an optional, user-initiated "Share with support".
-- **Usage summary (local only, BD-1, BD-5, 5.40):** one file beside the crash reports, `<userData>/usage-summary.json`, written by the main process only (`apps/desktop/src/main/usage-summary.ts`). It is never sent: it makes no network request, and it leaves the computer only when the person saves it and attaches it themselves (BD-2, BD-3).
+- **Usage summary (local only, BD-1, BD-5, 5.40):** one file beside the crash reports, `<userData>/usage-summary.json`, written by the main process only (`apps/desktop/src/main/usage/usage-summary.ts`). It is never sent: it makes no network request, and it leaves the computer only when the person saves it and attaches it themselves (BD-2, BD-3).
   - **Contents:** counts and timings from a fixed list of events: sites started (blank, from a template, through the quick start, from an AI app's brief) and by template; first edits, previews, Site Check opened, exports and publishes by kind of host; where the quick start and the tour ended; each command run and each kind of section and element added; failures by code for exports, publishes, saves and adding files, previews that failed, and how many crash reports the folder holds; Site Check's rules by level; AI apps' requests by kind of app, tool and outcome; the Assistant's messages by outcome and its tool calls by tool; the newest 50 timings each of start-up, opening a site, exports and previews, with the pages and pictures; the computer: Webforge's version and channel, the platform, processor, OS version, memory, display scale and the editor's language; a random number for the install (BD-5), and when counting began.
   - **No place for free text:** its zod schema takes numbers, times, the install's random UUID and names from fixed lists in the code only (`usage-summary.test.ts` fails if a field of any other text is added). A site's or page's name, text, file names, pictures, web addresses, host names, email addresses, anything typed, an AI app's request or answer, the computer's or the person's name and paths have no field to go in (`usage-never-recorded.test.ts`).
   - Written in batches (at most every 30 s, and as Webforge exits), checked against its schema when read and written; a file that fails it is set aside and a new one begun, never counted. **Clear** removes everything it holds and draws a new install number.
@@ -399,7 +401,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
 | A first unasked change applied (median)     | < 1 s, measured in CI; reported, not failed, until a week of CI medians |
 | Installer size                              | ≤ 150 MB (templates/fonts beyond the core set downloadable)             |
 
-On `pnpm e2e:perf`'s large page (225 elements), the keystroke and drag row is enforced as long tasks: none over 120 ms while typing and none over 250 ms while dragging, set from CI's Windows and macOS runners ([ADR 0007](../docs/adr/0007-large-page-performance.md)'s addenda, `e2e/perf/large-page.perf.ts`). The editor's own handlers still keep to 16 ms per keystroke.
+On `pnpm e2e:perf`'s large page (225 elements), the keystroke and drag row is enforced as long tasks: none over 120 ms while typing and none over 250 ms while dragging, set from CI's Windows and macOS runners ([ADR 0007](../docs/adr/0007-large-page-performance.md)'s addenda, `e2e/perf/large-page.perf.ts`). The editor's own handlers still keep to 16 ms per keystroke. The budgets fail CI's Performance job on Windows; on macOS, whose runner's speed varies twofold, they're reported only (product owner, 14 Dec 2026, #2386; ADR 0007's last addendum).
 
 The autosave commit's 50 ms is the whole commit on a person's machine. CI checks our part of it: the commit's time less the disk's flush (BEGIN and COMMIT, whose fsync is most of a Windows runner's commit, 16 of 20 ms, and varies with the runner's disk), with a median under 15 ms over 15 commits (`e2e/perf/commit.perf.ts`, #1621, product owner, 27 Nov 2026). The flush and the time end to end are recorded and printed on every run, and noted against the 50 ms, not failed. The first change of an opening that asks nothing waits while Version History saves a version first (4.6): its median over five openings, from the change chosen to the change made, is measured by `e2e/perf/version-before-change.perf.ts` (#1949) against 1 s, the limit UR-2 takes before a person's flow breaks. It's reported on each run, not failed, until a week of CI's medians says where it sits; the control shows it's busy meanwhile. The 3 s opening of a site (F-SITE-1) is checked as the median of three openings of each template, each in a freshly launched app (`e2e/perf/open-site.perf.ts`), whose timed steps a miss prints.
 
