@@ -186,6 +186,53 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
       panel.dispose();
     },
   );
+
+  /** A panel whose `setSiteConsent` answers when the test says, one call at a time. */
+  const answeredLater = async () => {
+    const api = createFakeAssistant({ siteConsent: { asked: false, allowed: false } });
+    const panel = createAssistantPanel(api, "site-1");
+    await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
+    const answers: { keep: () => void; fail: () => void }[] = [];
+    vi.spyOn(api, "setSiteConsent").mockImplementation(
+      () =>
+        new Promise<null>((resolve, reject) => {
+          answers.push({ keep: () => resolve(null), fail: () => reject(new Error("disk")) });
+        }),
+    );
+    return { api, panel, answers };
+  };
+
+  it("doesn't say an earlier answer's failure once a later one is kept (#2749)", async () => {
+    const { panel, answers } = await answeredLater();
+    const first = panel.answerSite(true);
+    const second = panel.answerSite(false);
+    answers[1]?.keep();
+    await second;
+    answers[0]?.fail();
+    await first;
+    expect(panel.state.getState()).toMatchObject({
+      site: { asked: true, allowed: false },
+      siteFailed: undefined,
+    });
+    panel.dispose();
+  });
+
+  it("says a failure against the question as it was answered (#2749)", async () => {
+    const { api, panel, answers } = await answeredLater();
+    const answering = panel.answerSite(true);
+    // Requests go to a model on this computer while main is still answering.
+    const ollama = {
+      kind: "ollama",
+      baseUrl: "http://localhost:11434/v1",
+      onLocalNetwork: true,
+    } as const;
+    api.emit({ type: "status", status: { ...FAKE_STATUS, provider: ollama } });
+    await vi.waitFor(() => expect(panel.state.getState().status?.provider.kind).toBe("ollama"));
+    answers[0]?.fail();
+    await answering;
+    expect(panel.state.getState().siteFailed).toEqual({ kind: "openrouter", maker: "Example AI" });
+    panel.dispose();
+  });
 });
 
 describe("held changes in the panel (6.9e, Review before applying)", () => {

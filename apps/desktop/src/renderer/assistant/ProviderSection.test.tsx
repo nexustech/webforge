@@ -139,6 +139,21 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
+  it("says a second failure again, taking the first away as it's asked (#2696)", async () => {
+    const { api, user } = shown();
+    const again = Promise.withResolvers<AssistantStatus>();
+    api.update.mockRejectedValueOnce(new Error("keychain")).mockReturnValueOnce(again.promise);
+    const ollama = screen.getByRole<HTMLInputElement>("radio", { name: /Ollama on this computer/ });
+
+    await user.click(ollama);
+    expect(await screen.findByRole("alert")).toBeDefined();
+    await user.click(ollama);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => again.reject(new Error("keychain")));
+    expect(screen.getByRole("alert")).toBeDefined();
+    expect(ollama.checked).toBe(false);
+  });
+
   it("shows the last provider picked when an earlier change fails after it (#2696)", async () => {
     const { api, user } = shown();
     const ollama = Promise.withResolvers<AssistantStatus>();

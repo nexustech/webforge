@@ -13,6 +13,7 @@ import {
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
+import { sameJson } from "@webforge/model";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ASSISTANT_CONSENT_VERSION,
@@ -23,7 +24,7 @@ import { callMain } from "../call-main.js";
 import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 import { useOpeningState } from "../shell/command-dialog.js";
-import { AppConsentDialog, reachOf } from "./Consent.js";
+import { AppConsentDialog, type ConsentReach, reachOf } from "./Consent.js";
 import { ModelSection } from "./ModelSection.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { ProviderSection } from "./ProviderSection.js";
@@ -108,20 +109,30 @@ export function AssistantSettingsDialog({
   const [limit, setLimit] = useState("");
   const id = useId();
   /**
-   * Turn Off, or Delete Key, came back failed (#2696), in this opening; said until one doesn't or
-   * the assistant is on again. What it says is read from the status: off means only a key
-   * couldn't be deleted, so it stays on this computer.
+   * Where requests went when Turn Off, or Delete Key, came back failed (#2696), in this opening;
+   * said until one doesn't or the assistant is on again. What it says is read from the status: off
+   * means only a key couldn't be deleted, so it stays on this computer.
    */
-  const [offFailed, setOffFailed] = useOpeningState<boolean>(opened);
+  const [offFailed, setOffFailed] = useOpeningState<ConsentReach | null>(opened);
+  const reach = status === undefined ? undefined : reachOf(status);
+  // Said only while requests go where they went: a change of where they go, or of the model's
+  // maker, turns the assistant off too (its consent doesn't cover them), and that off isn't Turn
+  // Off's, nor is a key kept because of it.
+  const failedAt = offFailed ?? null;
+  const offFailedHere = failedAt !== null && reach !== undefined && sameJson(failedAt, reach);
   const enabled = status?.enabled;
   const wasEnabled = useRef(enabled);
   useEffect(() => {
     // Turned on again, here or in the panel: a key it couldn't delete then is the one it uses.
-    if (wasEnabled.current === false && enabled === true && offFailed === true) {
-      setOffFailed(false);
+    // Gone elsewhere: coming back asks afresh.
+    const turnedOn = wasEnabled.current === false && enabled === true;
+    if (failedAt !== null && (turnedOn || !offFailedHere)) {
+      setOffFailed(null);
     }
     wasEnabled.current = enabled;
-  }, [enabled, offFailed, setOffFailed]);
+  }, [enabled, failedAt, offFailedHere, setOffFailed]);
+  /** Counts Turn Off's and Delete Key's asks, so only the latest one's answer is said. */
+  const offAsks = useRef(0);
   /** Calls main, keeping what it answers; a failure is logged without content. */
   const act = (call: Promise<AssistantStatus>, context: string) =>
     void call.then(setStatus).catch((error: unknown) => reportFailure(context, error));
@@ -132,13 +143,16 @@ export function AssistantSettingsDialog({
    * neither could be done, or both were and only telling the window failed: Try Again does them.
    */
   const turnOff = () => {
+    const ask = ++offAsks.current;
+    // Where requests went as it was asked: the status's own buttons are shown only once it's read.
+    const asked = reach ?? null;
     // Cleared as it's asked again, so a second failure is said, and read out, again.
-    setOffFailed(false);
+    setOffFailed(null);
     void callMain(() => api.setEnabled(false, ASSISTANT_CONSENT_VERSION), {
       context: "assistant.off",
     }).then((off) => {
-      setOffFailed(off === undefined);
       if (off !== undefined) setStatus(off);
+      if (ask === offAsks.current) setOffFailed(off === undefined ? asked : null);
     });
   };
   const typed = Number(limit);
@@ -177,7 +191,7 @@ export function AssistantSettingsDialog({
               <p className="m-0 w-full text-xs text-muted-foreground">
                 {t(status.enabled ? "assistant.settings.onHint" : "assistant.settings.offHint")}
               </p>
-              {offFailed === true ? (
+              {offFailedHere ? (
                 status.enabled ? (
                   <ErrorText role="alert" message={t("assistant.settings.turnOff.failed")} />
                 ) : (

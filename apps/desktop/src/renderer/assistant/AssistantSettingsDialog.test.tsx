@@ -102,6 +102,60 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
       expect(dialog.queryByRole("alert")).toBeNull();
     });
 
+    it("says a second failure again, taking the first away as it's asked", async () => {
+      const { api, dialog, user } = shown();
+      const again = Promise.withResolvers<typeof FAKE_STATUS>();
+      vi.spyOn(api, "setEnabled")
+        .mockRejectedValueOnce(new Error("disk"))
+        .mockReturnValueOnce(again.promise);
+      await user.click(await dialog.findByRole("button", { name: "Turn Off" }));
+      expect((await dialog.findByRole("alert")).textContent).toBe(NOT_OFF);
+
+      await user.click(dialog.getByRole("button", { name: "Turn Off" }));
+      expect(dialog.queryByRole("alert")).toBeNull();
+      await act(async () => again.reject(new Error("disk")));
+      expect(dialog.getByRole("alert").textContent).toBe(NOT_OFF);
+    });
+
+    it("doesn't say an earlier Turn Off's failure once a later one has turned it off", async () => {
+      const { api, dialog, user } = shown();
+      const first = Promise.withResolvers<typeof FAKE_STATUS>();
+      const turnOff = api.setEnabled.bind(api);
+      vi.spyOn(api, "setEnabled")
+        .mockReturnValueOnce(first.promise)
+        .mockImplementationOnce((enabled, version) => turnOff(enabled, version));
+      await user.click(await dialog.findByRole("button", { name: "Turn Off" }));
+      await user.click(dialog.getByRole("button", { name: "Turn Off" }));
+      expect(await dialog.findByText("The assistant is off")).toBeDefined();
+
+      await act(async () => first.reject(new Error("disk")));
+      expect(dialog.queryByRole("alert")).toBeNull();
+    });
+
+    it("doesn't say a key was kept when a change of where requests go turns it off", async () => {
+      const { api, dialog, update, user } = shown();
+      vi.spyOn(api, "setEnabled").mockRejectedValueOnce(new Error("disk"));
+      await user.click(await dialog.findByRole("button", { name: "Turn Off" }));
+      expect((await dialog.findByRole("alert")).textContent).toBe(NOT_OFF);
+
+      // The consent doesn't cover a model on this computer, so main says the assistant is off:
+      // that isn't Turn Off's, and no key was kept by it.
+      const ollama = {
+        kind: "ollama",
+        baseUrl: "http://localhost:11434/v1",
+        onLocalNetwork: true,
+      } as const;
+      update.mockImplementationOnce(async () => {
+        const moved = { ...FAKE_STATUS, enabled: false, provider: ollama };
+        api.emit({ type: "status", status: moved });
+        return moved;
+      });
+      await user.click(dialog.getByRole("radio", { name: /Ollama on this computer/ }));
+      expect(await dialog.findByText("The assistant is off")).toBeDefined();
+      expect(dialog.queryByRole("alert")).toBeNull();
+      expect(dialog.queryByRole("button", { name: "Delete Key" })).toBeNull();
+    });
+
     it("says nothing of it once the assistant is on again", async () => {
       const { api, dialog, user } = shown();
       offButKeyKept(api);

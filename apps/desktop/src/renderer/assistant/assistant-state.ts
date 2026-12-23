@@ -188,6 +188,8 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
   };
   /** What the person sent, until its reply's first event names it. */
   let sending: string | undefined;
+  /** Counts the site's answers given, so only the latest one's failure is said. */
+  let siteAnswers = 0;
   /**
    * Replies loaded while under way: words streamed between main's copy and the panel's may be
    * missing, so each is read again once it ends (#993 review).
@@ -449,19 +451,28 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
       });
     },
     answerSite: async (allowed) => {
-      if (state.getState().siteFailed !== undefined) state.setState({ siteFailed: undefined });
+      const answer = ++siteAnswers;
+      const { status, siteFailed } = state.getState();
+      // The question as it was answered, not as it is when main says no.
+      const asked = status === undefined ? undefined : reachOf(status);
+      if (siteFailed !== undefined) state.setState({ siteFailed: undefined });
       // Recorded only once main has it: a yes the panel shows is one main keeps.
-      if (
-        (await api.setSiteConsent(session, allowed).then(() => true, failed("assistant.site"))) !==
-        true
-      ) {
-        // Said where the answer was given (#2749), not only logged: it can be given again.
-        state.setState(({ status }) => ({
-          siteFailed: status === undefined ? undefined : reachOf(status),
-        }));
+      const kept =
+        (await api.setSiteConsent(session, allowed).then(() => true, failed("assistant.site"))) ===
+        true;
+      const latest = answer === siteAnswers;
+      if (!kept) {
+        // Said where the answer was given (#2749), not only logged: it can be given again. An
+        // earlier answer's failure, coming after a later answer, is that one's to say.
+        if (latest) state.setState({ siteFailed: asked });
         return;
       }
-      state.setState({ site: { asked: true, allowed }, siteFailed: undefined, refused: undefined });
+      // An earlier answer kept after a later one failed: main has it, and the failure stays said.
+      state.setState({
+        site: { asked: true, allowed },
+        refused: undefined,
+        ...(latest ? { siteFailed: undefined } : {}),
+      });
     },
     openLink: async (replyId, href) => {
       try {
