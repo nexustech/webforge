@@ -17,10 +17,10 @@ import {
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
-import { pngHeader } from "@webforge/model/testing";
+import { pngHeader, withOrientation } from "@webforge/model/testing";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
-import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
+import { heroPhoto, imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
@@ -321,6 +321,20 @@ describe("buildEvents: a picture's build (#2129)", () => {
       await expect(pictureOf(site, "drafts/unseen")).rejects.toMatchObject({
         code: "invalid-site",
       });
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "sizes a photo stored turned as it's shown, its bytes as they are (#2597)",
+    async () => {
+      const site = sampleSite();
+      const data = withOrientation(heroPhoto(), 6);
+      const media = site.media.map((item) => (item.id === "hero-photo" ? { ...item, data } : item));
+      const picture = await pictureOf({ ...site, media }, "index");
+
+      expect(picture.files.get("assets/img/hero-1000.jpg")).toEqual(data);
+      expect(text(picture, "index.html")).toContain('width="1000" height="1600"');
     },
     scaledTestTimeout(60_000),
   );
@@ -1056,9 +1070,8 @@ describe("buildSite: checks (X5)", () => {
   });
 
   it("warns once for each picture deleted from Media, however its component draws it (#1642)", async () => {
-    // A guard: a component that asks whether it has a picture before drawing it (a Buy button, for
-    // its link's description; Image & text, for its grid) asks Media once. Each ask for a picture
-    // gone from Media adds a warning, so asking twice would list it twice in the report.
+    // A component may ask whether it has a picture before drawing it (a Buy button, for its link's
+    // description; Image & text, for its grid): the report lists one gone from Media once.
     const site = siteWith([
       {
         type: "BuyButton",
@@ -1080,6 +1093,48 @@ describe("buildSite: checks (X5)", () => {
     expect(built.report.warnings.filter((warning) => warning.code === "missing-image")).toEqual([
       { code: "missing-image", page: "index", detail: "gone-buy" },
       { code: "missing-image", page: "index", detail: "gone-text" },
+    ]);
+  });
+
+  it("warns once on each page for a picture deleted from Media, however often it's asked for (#2561)", async () => {
+    // A Gallery with its first image large asks for its images to find the first it can show, then
+    // draws each.
+    const gallery: NodeDoc = {
+      type: "Gallery",
+      props: {
+        ...siteLibrary.components.Gallery?.defaults,
+        id: "g",
+        variant: "featured",
+        images: ["gone-1", "gone-2"].map((mediaId) => ({
+          type: "GalleryImage",
+          props: { id: `image-${mediaId}`, image: { mediaId } },
+        })),
+      },
+    };
+    const again: NodeDoc = { type: "Image", props: { id: "i", image: { mediaId: "gone-1" } } };
+    const page = (path: string, content: NodeDoc[]) => ({
+      id: path,
+      path,
+      title: path,
+      doc: { root: { props: {} }, content },
+    });
+    const site = siteWith([], {
+      // In the shared Header too, above the same picture on the page.
+      layout: {
+        ...starterLayout("Bakery"),
+        header: [{ type: "Image", props: { id: "h", image: { mediaId: "gone-1" } } }],
+      },
+      pages: [page("index", [gallery, again]), page("about", [again])],
+    });
+
+    const built = await buildSite(site, siteLibrary, resources);
+
+    const missing = built.report.warnings.filter((warning) => warning.code === "missing-image");
+    // The Header first, then the Gallery; the other page has its own.
+    expect(missing).toEqual([
+      { code: "missing-image", page: "index", detail: "gone-1" },
+      { code: "missing-image", page: "index", detail: "gone-2" },
+      { code: "missing-image", page: "about", detail: "gone-1" },
     ]);
   });
 });
@@ -2489,6 +2544,10 @@ describe("buildSite: a Blog's own pages and feed (6.10b)", () => {
       expect(text(exported, "index.html")).toContain('src="assets/img/post-photo-1600.jpg"');
       expect(text(exported, "blog/index.html")).toContain(
         'src="../assets/img/post-photo-1600.jpg"',
+      );
+      // In WebP too, at the width it shows in a card, three across: 384 px, widened for its 16:10 (#2558).
+      expect(text(exported, "index.html")).toMatch(
+        /<source type="image\/webp" srcSet="assets\/img\/post-photo-640\.webp 640w, [^"]*" sizes="\(min-width: 1024px\) 410px, /,
       );
       expect(exported.report.warnings.filter((each) => each.code === "missing-image")).toEqual([]);
     },

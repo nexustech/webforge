@@ -1,6 +1,7 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { decodableImage, MAX_IMAGE_PIXELS, sniffImage } from "./image-size.js";
-import { pngHeader } from "./testing.js";
+import { EXIF_LENGTH, pngHeader, withOrientation } from "./testing.js";
 
 /** The first bytes of a JPEG of `width` × `height`: a comment segment, then its frame header. */
 const jpegHeader = (width: number, height: number) =>
@@ -55,5 +56,166 @@ describe("sniffImage and decodableImage (S12)", () => {
     expect(decodableImage(pngHeader(10_000, 5_001), "image/png")).toBeUndefined();
     expect(decodableImage(pngHeader(10, 10), "image/jpeg")).toBeUndefined();
     expect(decodableImage(jpegHeader(30_000, 30_000), "image/jpeg")).toBeUndefined();
+  });
+});
+
+describe("sniffImage on a photo stored turned (#2597)", () => {
+  const sizeOf = (bytes: Uint8Array) => {
+    const image = sniffImage(bytes);
+    return image && [image.width, image.height];
+  };
+  /** A 1600 × 1000 photo with orientation 6, `changes` written over its bytes by position. */
+  const damaged = (changes: Readonly<Record<number, readonly number[]>>) => {
+    const bytes = withOrientation(jpegHeader(1600, 1000), 6);
+    for (const [at, values] of Object.entries(changes)) bytes.set(values, Number(at));
+    return bytes;
+  };
+
+  it.each([false, true])(
+    "gives the size as shown for all eight orientations (little-endian: %s)",
+    (littleEndian) => {
+      for (let orientation = 1; orientation <= 8; orientation += 1) {
+        const photo = withOrientation(jpegHeader(1600, 1000), orientation, littleEndian);
+        expect(sizeOf(photo), `${orientation}`).toEqual(
+          orientation >= 5 ? [1000, 1600] : [1600, 1000],
+        );
+      }
+    },
+  );
+
+  it("takes the first EXIF, past segments that hold something else", () => {
+    // An APP0 (JFIF's) and an APP1 with other data (XMP's) before the photo's EXIF.
+    const others = [0xff, 0xe0, 0, 4, 0x4a, 0x46, 0xff, 0xe1, 0, 6, 0x68, 0x74, 0x74, 0x70];
+    const turned = withOrientation(withOrientation(jpegHeader(1600, 1000), 1), 6);
+    const photo = new Uint8Array([...turned.subarray(0, 2), ...others, ...turned.subarray(2)]);
+
+    expect(sizeOf(photo)).toEqual([1000, 1600]);
+  });
+
+  it("finds the EXIF after the frame header too", () => {
+    const plain = jpegHeader(1600, 1000);
+    const frameEnd = 8 + 2 + 0x11;
+    const exif = withOrientation(plain, 6).subarray(2, 2 + EXIF_LENGTH);
+    // Its frame header filled out to its length, then the EXIF, then the scan.
+    const photo = new Uint8Array(frameEnd + exif.length + 12);
+    photo.set(plain.subarray(0, frameEnd));
+    photo.set(exif, frameEnd);
+    photo.set([0xff, 0xda], frameEnd + exif.length);
+
+    expect(sizeOf(photo)).toEqual([1000, 1600]);
+  });
+
+  it("takes the next EXIF when the first gives no orientation", () => {
+    const second = withOrientation(jpegHeader(1600, 1000), 6);
+    const sizeWithFirst = (orientation: number) => sizeOf(withOrientation(second, orientation));
+
+    expect(sizeWithFirst(0)).toEqual([1000, 1600]);
+    // An orientation, though not one there is.
+    expect(sizeWithFirst(9)).toEqual([1600, 1000]);
+  });
+
+  /** `photo`, and how it's read: the furthest byte, and whether through a view or a copy. */
+  const watched = (photo: Uint8Array) => {
+    const read = { furthest: 0, views: 0 };
+    const bytes = new Proxy(photo, {
+      get(target, key) {
+        if (typeof key === "string" && /^\d+$/.test(key)) {
+          read.furthest = Math.max(read.furthest, Number(key));
+        } else if (key !== "length") {
+          read.views += 1;
+        }
+        const value = Reflect.get(target, key, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    return { bytes, read };
+  };
+  /** `count` copies of `segment`, end to end. */
+  const repeated = (segment: ArrayLike<number>, count: number) => {
+    const all = new Uint8Array(segment.length * count);
+    for (let index = 0; index < count; index += 1) all.set(segment, index * segment.length);
+    return all;
+  };
+
+  it("makes no view of a segment, so a file of millions of them is read in one light pass", () => {
+    const photo = jpegHeader(1600, 1000);
+    for (const [name, segment] of Object.entries({
+      "not EXIF": [0xff, 0xe1, 0, 2],
+      "an EXIF without an orientation": withOrientation(photo, 0).subarray(2, 2 + EXIF_LENGTH),
+    })) {
+      const segments = repeated(segment, 1000);
+      const { bytes, read } = watched(
+        new Uint8Array([...photo.subarray(0, 2), ...segments, ...photo.subarray(2)]),
+      );
+
+      expect(sizeOf(bytes), name).toEqual([1600, 1000]);
+      expect(read.views, name).toBe(0);
+    }
+  });
+
+  it("stops soon after the frame header, whatever follows it", () => {
+    const frameEnd = 8 + 2 + 0x11;
+    const header = new Uint8Array(frameEnd);
+    header.set(jpegHeader(1600, 1000).subarray(0, frameEnd));
+    for (const [name, segment] of Object.entries({
+      "empty segments": [0xff, 0xe1, 0, 2],
+      "fill bytes": [0xff],
+    })) {
+      const { bytes, read } = watched(new Uint8Array([...header, ...repeated(segment, 5000)]));
+
+      expect(sizeOf(bytes), name).toEqual([1600, 1000]);
+      expect(read.furthest, name).toBeLessThan(frameEnd + 500);
+    }
+  });
+
+  it("takes a photo as stored when its EXIF is damaged or says nothing it knows", () => {
+    expect(sizeOf(damaged({}))).toEqual([1000, 1600]);
+    const asStored: Readonly<Record<string, Uint8Array>> = {
+      "orientation 0": withOrientation(jpegHeader(1600, 1000), 0),
+      "orientation 9": withOrientation(jpegHeader(1600, 1000), 9),
+      "no byte order": damaged({ 12: [0, 0] }),
+      "a directory past the segment": damaged({ 16: [0xff, 0xff, 0xff, 0xff] }),
+      "another tag, and more entries than it holds": damaged({ 20: [0xff, 0xff, 0x01, 0x0f] }),
+      "not TIFF's number, 42": damaged({ 14: [0, 43] }),
+    };
+    for (const [name, photo] of Object.entries(asStored)) {
+      expect(sizeOf(photo), name).toEqual([1600, 1000]);
+    }
+    // An EXIF segment cut short, its length saying so: after "Exif", and inside its directory.
+    for (const length of [8, 12, 20]) {
+      const whole = withOrientation(jpegHeader(1600, 1000), 6);
+      const cut = new Uint8Array([
+        ...whole.subarray(0, 4),
+        0,
+        length,
+        ...whole.subarray(6, 4 + length),
+        ...whole.subarray(2 + EXIF_LENGTH),
+      ]);
+      expect(sizeOf(cut), `${length} bytes`).toEqual([1600, 1000]);
+    }
+  });
+
+  it("never throws, whatever the bytes", () => {
+    const whole = withOrientation(jpegHeader(1600, 1000), 6);
+    const bytes = fc.oneof(
+      fc.uint8Array({ maxLength: 200 }),
+      fc
+        .tuple(
+          fc.boolean(),
+          fc.nat(whole.length),
+          fc.array(fc.tuple(fc.integer({ min: 3, max: whole.length - 1 }), fc.nat(255))),
+        )
+        .map(([littleEndian, length, changes]) => {
+          const photo = withOrientation(jpegHeader(1600, 1000), 6, littleEndian);
+          for (const [at, value] of changes) photo[at] = value;
+          return photo.subarray(0, length);
+        }),
+    );
+    fc.assert(
+      fc.property(bytes, (photo) => {
+        const image = sniffImage(photo);
+        expect(image === undefined || (image.width > 0 && image.height > 0)).toBe(true);
+      }),
+    );
   });
 });
