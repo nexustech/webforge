@@ -1,13 +1,19 @@
 import { basename, isAbsolute } from "node:path";
-import { MAX_MEDIA_FILES, mediaChannels, mediaInternalChannels } from "../../shared/ipc/media.js";
+import {
+  type ChooseProgress,
+  MAX_MEDIA_FILES,
+  mediaChannels,
+  mediaInternalChannels,
+} from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
+import { createOperations } from "../operations.js";
 import type { ProjectSession } from "../project-session.js";
 import type { SessionSite } from "../session-site.js";
 import { recordUsage } from "../usage/usage.js";
 import { staleFailure, withSite } from "../with-site.js";
-import { importMediaFiles } from "./media-import.js";
+import { type ImportMediaOptions, importMediaFiles } from "./media-import.js";
 
 /**
  * Counts in the usage summary (5.40) the files an import left out and why, or why it failed: by
@@ -35,6 +41,8 @@ export type MediaDialogs = {
 export type MediaCallsDeps = {
   readonly session: Pick<ProjectSession, "staleReason" | "forSession">;
   readonly dialogs: MediaDialogs;
+  /** Tells the editor's window how far a `choose` has come (#2748). */
+  readonly sendProgress: (operationId: string, progress: ChooseProgress) => void;
 };
 
 /**
@@ -46,13 +54,19 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
       const { session, dialogs } = deps;
+      // The chooser's imports under way, by operation (A14, #2748): a cancel stops its own.
+      const operations = createOperations();
       // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the
       // media feature (media-feature.ts), which keeps the thumbnails' work.
       // Into the site the renderer was loaded for only (R6), checked again as each file is stored.
       registerDomain(
         ipc,
         isTrustedSender,
-        { import: mediaChannels.import, choose: mediaChannels.choose },
+        {
+          import: mediaChannels.import,
+          choose: mediaChannels.choose,
+          cancelChoose: mediaChannels.cancelChoose,
+        },
         {
           import: withSite(
             session,
@@ -60,19 +74,36 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
             (reason) => counted(staleFailure(reason)),
           ),
           // No dialog without the site to import into.
+          // Under way from the start, the id with it; one name, one dialog.
           choose: withSite(
             session,
-            async (sessionId) => {
-              const paths = await dialogs.chooseMediaFiles();
-              if (paths === undefined || paths.length === 0) {
-                return { status: "canceled" };
-              }
-              // The dialog may have stayed open while a hand-off opened another site: stored only
-              // if not (R6), as each file is stored.
-              return counted(importFilesAt(session.forSession(sessionId), paths));
-            },
+            (sessionId, operationId) =>
+              operations.run(
+                operationId,
+                (): MediaImportResult => ({ status: "canceled" }),
+                async (signal) => {
+                  const paths = await dialogs.chooseMediaFiles();
+                  if (paths === undefined || paths.length === 0) {
+                    return { status: "canceled" };
+                  }
+                  // Told at once, so the window can show the files being added, and stop them.
+                  const total = Math.min(paths.length, MAX_MEDIA_FILES);
+                  deps.sendProgress(operationId, { done: 0, total });
+                  // The dialog may have stayed open while a hand-off opened another site: stored
+                  // only if not (R6), as each file is stored.
+                  return counted(
+                    importFilesAt(session.forSession(sessionId), paths, {
+                      signal,
+                      onProgress: (done) => deps.sendProgress(operationId, { done, total }),
+                    }),
+                  );
+                },
+              ),
             staleFailure,
           ),
+          cancelChoose: (operationId) => {
+            operations.cancel(operationId);
+          },
         },
       );
       // Dropped files by the paths the preload found for them (R13b): read in the storage writer,
@@ -103,11 +134,13 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
 export function importFilesAt(
   session: Pick<SessionSite, "importFile">,
   paths: readonly string[],
+  options?: Pick<ImportMediaOptions, "onProgress" | "signal">,
 ): Promise<MediaImportResult> {
   return importMediaFiles(
     session,
     paths
       .slice(0, MAX_MEDIA_FILES)
       .map((path) => ({ fileName: basename(path).slice(0, 255) || "file", path })),
+    options,
   );
 }

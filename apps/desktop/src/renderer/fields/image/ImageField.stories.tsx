@@ -44,7 +44,11 @@ const meta = {
     onChange: () => undefined,
     onCommit: () => undefined,
     session: sessionWithImages(),
-    media: { choose: async () => ({ status: "canceled" }) as const },
+    media: {
+      choose: async () => ({ status: "canceled" }) as const,
+      cancelChoose: async () => null,
+      onChooseProgress: () => () => undefined,
+    },
     notify: () => undefined,
     imageUrl: placeholder,
   },

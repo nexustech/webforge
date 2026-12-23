@@ -2,9 +2,10 @@ import {
   type MediaApi,
   type MediaImportResult,
   mediaChannels,
+  mediaEvents,
   mediaInternalChannels,
 } from "../../shared/ipc/media.js";
-import { type CallEntry, callsOf } from "./call.js";
+import { type CallEntry, callsOf, type Listen } from "./call.js";
 
 /**
  * The path of a dropped file on the user's computer (Electron's `webUtils.getPathForFile`), or
@@ -15,9 +16,10 @@ export type PathOfFile = (file: File) => string;
 /** What importing no files gives. */
 const nothingImported = (): MediaImportResult => ({ status: "imported", items: [], rejected: [] });
 
-/** `window.webforge.media`. */
-export const mediaApi = (call: CallEntry, pathOf: PathOfFile): MediaApi => ({
+/** `window.webforge.media`: its calls, and what main sends it. */
+export const mediaApi = (call: CallEntry, listen: Listen, pathOf: PathOfFile): MediaApi => ({
   ...callsOf(call, mediaChannels),
+  onChooseProgress: (listener) => listen(mediaEvents.chooseProgress, listener),
   async importFiles(sessionId, files) {
     // The paths stay here and in the main process: the renderer only learns which files had none.
     const paths = files.map((file) => {

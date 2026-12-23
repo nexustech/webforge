@@ -8,7 +8,7 @@ import {
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import {
   clearsDescription,
   type ImageMeta,
@@ -17,20 +17,20 @@ import {
   isImageMeta,
 } from "@webforge/model";
 import { ImagePlusIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { ImagePickRequests } from "../editor/image-picks.js";
 import { useDocument } from "../editor/use-document.js";
-import { siteSession } from "../storage/index.js";
-import { importItems } from "./import-media.js";
+import { chooseAndImport, chosenNotice } from "./choose-media.js";
 import { addMedia } from "./media-commands.js";
+import { useRunning } from "./use-running.js";
 
 /** What the image field needs besides its field's props. */
 export type ImageFieldContext = {
   readonly session: EditorSession;
   /** The preload API's Media calls; injectable for tests and stories. */
-  readonly media?: Pick<MediaApi, "choose">;
+  readonly media?: Pick<MediaApi, "choose" | "cancelChoose" | "onChooseProgress">;
   readonly notify?: (message: string) => void;
   readonly imageUrl?: (item: ImageMeta, size: "thumbnail") => string;
   /** Requests to open the picker from the canvas (*Edit* on an image, F-ED-25). */
@@ -73,6 +73,20 @@ export function ImageField({
     open();
     return picks.subscribe(open);
   }, [picks, session, id]);
+  // This opening of the picker, ended as it closes or the field goes (#2583): an image added from
+  // it is placed only while it's still the one open, so an answer that comes after it isn't
+  // placed in a later opening, or on whatever is selected by then (anti-pattern 35).
+  const opening = useRef<object>(undefined);
+  useEffect(() => {
+    if (!picking) return undefined;
+    const now = {};
+    opening.current = now;
+    return () => {
+      if (opening.current === now) opening.current = undefined;
+    };
+  }, [picking]);
+  // *Add a New Image…* while the images chosen with it are added (#2748): off, saying why.
+  const [adding, whileAdding] = useRunning();
   const altId = useId();
   const actionId = useId();
   const altHintId = useId();
@@ -115,11 +129,25 @@ export function ImageField({
     cleared.mediaId === current.mediaId &&
     cleared.nodeId === session.ui.getState().nodeId &&
     (current.alt ?? "") === "";
+  /**
+   * Adds the images chosen to Media, and places the first, unless the notice's Cancel stopped it,
+   * or the picker it was added from has closed or the selection has moved since (#2583): Media
+   * keeps what came in either way.
+   */
   const addNew = async () => {
-    const added = (await importItems(() => api.choose(siteSession()), notify)).filter(isImageMeta);
-    addMedia(session, added);
+    const from = opening.current;
+    const { pageId, nodeId } = session.ui.getState();
+    const chosen = await chooseAndImport(api, notify);
+    const added = chosen.items.filter(isImageMeta);
+    addMedia(session, added, chosenNotice({ ...chosen, items: added }));
     const [first] = added;
-    if (first !== undefined) pick(first);
+    const now = session.ui.getState();
+    const still =
+      from !== undefined &&
+      opening.current === from &&
+      now.pageId === pageId &&
+      now.nodeId === nodeId;
+    if (first !== undefined && !chosen.stopped && still) pick(first);
   };
 
   return (
@@ -196,7 +224,13 @@ export function ImageField({
         )}
         onChoose={(candidate) => pick(candidate.image)}
         actions={
-          <Button type="button" size="sm" variant="outline" onClick={() => void addNew()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            unavailable={adding ? reason("site.media.adding.busy") : false}
+            onClick={() => whileAdding(addNew)}
+          >
             <ImagePlusIcon />
             {t("site.media.field.addNew")}
           </Button>

@@ -1,7 +1,9 @@
 import { mediaMetaSchema, sha256HexSchema } from "@webforge/model";
 import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
+import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema, siteFailure } from "./project.js";
+import { operationIdSchema } from "./site.js";
 
 /** The most thumbnails one `media:prepare-thumbnails` asks for: as many as main keeps (#1682). */
 export const MAX_PREPARED_THUMBNAILS = 300;
@@ -96,12 +98,23 @@ export const mediaChannels = {
   },
   /**
    * Asks for images or PDFs with a native dialog, then imports them, as `import` does: only if the
-   * open site is still the opening `sessionId` names.
+   * open site is still the opening `sessionId` names. As operation `operationId` (A14, #2748): its
+   * progress (`chooseProgress`) and its cancel (`cancelChoose`) name it, and an id already under
+   * way is refused (`canceled`).
    */
   choose: {
     channel: "media:choose",
-    request: z.tuple([sessionIdSchema]),
+    request: z.tuple([sessionIdSchema, operationIdSchema]),
     response: importResultSchema,
+  },
+  /**
+   * Stops adding the files of `choose` `operationId`, if it is under way: before its next file, and
+   * it answers `imported` with the files that came in before then. No other operation stops.
+   */
+  cancelChoose: {
+    channel: "media:cancel-choose",
+    request: z.tuple([operationIdSchema]),
+    response: z.null(),
   },
   /**
    * Makes the thumbnails of the open site's images, by hash and newest first, in the background
@@ -134,10 +147,32 @@ export const mediaInternalChannels = {
   },
 } as const;
 
+/** How far adding the chosen files has come: `done` of `total`, told from 0 once they're chosen. */
+export const chooseProgressSchema = z.strictObject({
+  done: z.number().int().min(0).max(MAX_MEDIA_FILES),
+  total: z.number().int().min(1).max(MAX_MEDIA_FILES),
+});
+
+/** How far adding the chosen files has come. */
+export type ChooseProgress = z.infer<typeof chooseProgressSchema>;
+
+/** Messages the main process sends to the renderer in the `media` domain. */
+export const mediaEvents = {
+  /** How far `choose` `operationId` has come, from the moment the files are chosen (#2748). */
+  chooseProgress: {
+    channel: "media:choose-progress",
+    args: z.tuple([operationIdSchema, chooseProgressSchema]),
+  },
+} as const satisfies Record<string, IpcEvent>;
+
 /** `window.webforge.media`. One method for each of its calls (#1987). */
 export type MediaApi = DomainApi<
   typeof mediaChannels,
   {
+    /** Calls `listener` with each `choose`'s progress, by its operation. Returns a stop function. */
+    readonly onChooseProgress: (
+      listener: (operationId: string, progress: ChooseProgress) => void,
+    ) => () => void;
     /**
      * Imports dropped `files` by their paths on this computer (R13b): the preload reads each one's
      * path, and main reads the files. `withoutPath` lists the files that had none, by index.

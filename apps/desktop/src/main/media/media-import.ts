@@ -77,18 +77,30 @@ function createMediaImport(
   };
 }
 
+/** How an import is followed and stopped (#2748): by the chooser's *Add…*, as its notice shows. */
+export type ImportMediaOptions = {
+  /** Makes each item's id: a test names them. */
+  readonly createId?: () => MediaId;
+  /** Told after each file, with how many of the files are done. */
+  readonly onProgress?: (done: number, total: number) => void;
+  /** Stops before the next file: what came in by then is still the answer, as `imported`. */
+  readonly signal?: AbortSignal;
+};
+
 /** Imports `files`, one at a time; see {@link createMediaImport}. */
 export async function importMediaFiles(
   session: Pick<SessionSite, "importFile">,
   files: readonly ImportFile[],
-  createId?: () => MediaId,
+  options: ImportMediaOptions = {},
 ): Promise<MediaImportResult> {
-  const running = createMediaImport(session, createId);
-  for (const file of files) {
+  const running = createMediaImport(session, options.createId);
+  for (const [index, file] of files.entries()) {
+    if (options.signal?.aborted === true) break;
     const failed = await running.add(file);
     if (failed !== undefined) {
       return failed;
     }
+    options.onProgress?.(index + 1, files.length);
   }
   return running.result();
 }

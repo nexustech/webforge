@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { StoryToaster } from "@webforge/editor-ui/stories";
 import type { ImageMeta, MediaId, MediaMeta, SharedSectionId } from "@webforge/model";
-import { userEvent, within } from "storybook/test";
+import { screen, userEvent, within } from "storybook/test";
+import type { ChooseProgress } from "../../shared/ipc/media.js";
 import { askFirstForTest, sessionWith } from "../testing/fixtures.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
@@ -55,6 +57,34 @@ function sessionWithMedia(items: readonly MediaMeta[]) {
 
 const noImport = async () => ({ status: "canceled" }) as const;
 
+/** Media's dialog with nothing chosen: its import never starts. */
+const noChooser = {
+  choose: noImport,
+  cancelChoose: async () => null,
+  onChooseProgress: () => () => undefined,
+};
+
+/**
+ * Media's dialog with five files chosen, two of them in (#2748): the import never ends, so the
+ * story holds the moment its notice counts them.
+ */
+const addingFive = {
+  choose: (_sessionId: string, operationId: string) => {
+    queueMicrotask(() => {
+      for (const listener of listening) listener(operationId, { done: 2, total: 5 });
+    });
+    return new Promise<never>(() => undefined);
+  },
+  cancelChoose: async () => null,
+  onChooseProgress: (listener: (operationId: string, progress: ChooseProgress) => void) => {
+    listening.add(listener);
+    return () => {
+      listening.delete(listener);
+    };
+  },
+};
+const listening = new Set<(operationId: string, progress: ChooseProgress) => void>();
+
 const meta = {
   title: "Panels/Media",
   component: MediaPanel,
@@ -64,7 +94,7 @@ const meta = {
     media: {
       import: noImport,
       importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }),
-      choose: noImport,
+      ...noChooser,
     },
     notify: () => undefined,
     imageUrl: placeholder,
@@ -157,4 +187,35 @@ export const DeletingOneInSharedSections: Story = {
     })(),
   },
   play: deleteShopFront,
+};
+
+/**
+ * Files chosen with *Add Images or Files…* coming in (#2748): after the editor's one delay the
+ * notice counts them, with Cancel, and *Add Images or Files…* and *Replace…* are off until they're
+ * in, saying why. `StoryToaster` mounts the `Toaster` as `App.tsx` does.
+ */
+export const Adding: Story = {
+  tags: ["short-window"],
+  args: {
+    session: sessionWithMedia(ITEMS),
+    media: {
+      import: noImport,
+      importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }),
+      ...addingFive,
+    },
+  },
+  render: (args, { globals }) => (
+    <>
+      <div className="h-[460px] w-60 border border-border-strong bg-panel">
+        <MediaPanel {...args} />
+      </div>
+      <StoryToaster globals={globals} />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    await userEvent.click(await panel.findByRole("button", { name: "Shop front.jpg" }));
+    await userEvent.click(panel.getByRole("button", { name: "Add Images or Files…" }));
+    await screen.findByText("2 of 5 added", {}, { timeout: 5_000 });
+  },
 };

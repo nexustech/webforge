@@ -15,7 +15,7 @@ import {
   TrustedCode,
   VersionHistory,
 } from "../editor/window-services.js";
-import { addMedia, importItems } from "../media/index.js";
+import { addMedia, chooseAndImport } from "../media/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { siteSession } from "../storage/index.js";
 import { readPixels } from "../theme/index.js";
@@ -108,11 +108,8 @@ export const aiRequestsArea: Area<WindowContext> = {
           // Unanswered for a minute: the question closes, and nothing is added.
           signal.addEventListener("abort", () => answer(false), { once: true });
         }),
-      choose: () =>
-        importItems(
-          () => api.media.choose(siteSession()),
-          (message) => toast(message),
-        ),
+      // Stopped partway, what came in is still added, as in Media.
+      choose: async () => (await chooseAndImport(api.media, (message) => toast(message))).items,
       add: (items) => addMedia(session, items),
       busy: () => textSessionOpen(session.history) || session.held() || siteWide.busy(),
     });

@@ -147,6 +147,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "preview:site-picture-content":
     "the window's answer to main's request for the home page to picture as it closes, naming its opening inside the answer, which main checks is still open (#2129)",
   "site:cancel-export": "cancels whichever export is under way",
+  "media:cancel-choose": "stops adding the files of a choose by its operation, nothing of the site",
   "templates:list": "the app's templates",
   "themes:list": "My themes, the app's",
   "themes:keep": "My themes, the app's",

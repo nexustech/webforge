@@ -5,31 +5,30 @@ import {
   EmptyState,
   FileName,
   Input,
-  LOADING_DELAY_MS,
   ScrollArea,
   ToggleGroup,
   ToggleGroupItem,
   toast,
   WithTooltip,
 } from "@webforge/editor-ui";
-import { formatFileSize, formatList, plural, t } from "@webforge/i18n";
+import {
+  type DisabledReasonText,
+  formatFileSize,
+  formatList,
+  plural,
+  reason,
+  t,
+} from "@webforge/i18n";
 import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
 import type { AskFirst } from "../editor/ask-first.js";
-import { runWithProgress } from "../editor/build-flow.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
-import { siteSession } from "../storage/index.js";
+import { addWithProgress, chooseAndImport, chosenNotice } from "./choose-media.js";
 import { documentFacts, documentIcon } from "./document-types.js";
-import {
-  type ImportProgress,
-  importDrop,
-  importItems,
-  importOutcome,
-  quarterly,
-} from "./import-media.js";
+import { importDrop, importOutcome } from "./import-media.js";
 import {
   addMedia,
   CROP_PRESETS,
@@ -41,6 +40,7 @@ import {
 } from "./media-commands.js";
 import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
 import { useGesture } from "./use-gesture.js";
+import { useRunning } from "./use-running.js";
 
 /** Props of {@link MediaPanel}. */
 export type MediaPanelProps = {
@@ -51,7 +51,10 @@ export type MediaPanelProps = {
    */
   readonly askFirst: AskFirst;
   /** The preload API's Media calls (`ctx.api.media`), or a stand-in in tests and stories. */
-  readonly media: Pick<MediaApi, "import" | "importFiles" | "choose">;
+  readonly media: Pick<
+    MediaApi,
+    "import" | "importFiles" | "choose" | "cancelChoose" | "onChooseProgress"
+  >;
   /** Shows a message, e.g. why a file wasn't added; a toast by default. */
   readonly notify?: (message: string) => void;
   /** Where an image shows; the `webforge-media:` scheme by default, data URLs in stories. */
@@ -136,10 +139,15 @@ export function MediaPanel({
   // Undo or another change can take the chosen item away.
   const selected = selectedId === undefined ? undefined : items[selectedId];
 
-  const importWith = async (request: Parameters<typeof importItems>[0]) => {
-    const added = await importItems(request, notify);
-    addMedia(session, added);
-    const [first] = added;
+  // Add… and Replace… while the files chosen with either are added (#2748): off, saying why.
+  const [adding, whileAdding] = useRunning();
+  const busy = adding ? reason("site.media.adding.busy") : false;
+
+  /** Adds the files chosen in Media's dialog, choosing the first: stopped, what came in stays. */
+  const addChosen = async () => {
+    const chosen = await chooseAndImport(media, notify);
+    addMedia(session, chosen.items, chosenNotice(chosen));
+    const [first] = chosen.items;
     if (first !== undefined) setSelectedId(first.id);
   };
 
@@ -152,30 +160,15 @@ export function MediaPanel({
    */
   const dropFiles = async (files: readonly File[]) => {
     const stop = new AbortController();
-    const { result, progress } = await runWithProgress<
-      ImportProgress,
-      { readonly items: readonly MediaMeta[]; readonly complete: boolean }
-    >({
-      working: t("site.media.adding"),
-      describe: (reached) => t("site.media.adding.count", { ...reached }),
-      cancelLabel: t("site.media.adding.cancel"),
-      cancelling: t("site.media.adding.stopping"),
+    const result = await addWithProgress({
       cancel: async () => stop.abort(),
       run: (onProgress) =>
-        importOutcome(
-          () =>
-            importDrop(files, media, { onProgress: quarterly(onProgress), signal: stop.signal }),
-          notify,
-        ),
-      failed: { items: [], complete: false },
-      failureKey: "media.import",
-      after: LOADING_DELAY_MS,
+        importOutcome(() => importDrop(files, media, { onProgress, signal: stop.signal }), notify),
     });
     const added = result.items;
-    // The progress notice goes. Stopped, or a later request failed, the step's Undo notice says
+    // The progress notice has gone. Stopped, or a later request failed, the step's Undo notice says
     // how many came in: a notice of its own, drawn as every Undo notice is, not the progress
     // notice's quiet Cancel restyled.
-    toast.dismiss(progress);
     const stopped = (stop.signal.aborted || !result.complete) && added.length > 0;
     addMedia(
       session,
@@ -219,7 +212,8 @@ export function MediaPanel({
           type="button"
           size="sm"
           variant="outline"
-          onClick={() => void importWith(() => media.choose(siteSession()))}
+          unavailable={busy}
+          onClick={() => whileAdding(addChosen)}
         >
           <ImagePlusIcon />
           {t("site.media.add")}
@@ -272,10 +266,16 @@ export function MediaPanel({
             item={selected}
             session={session}
             imageUrl={imageUrl}
+            replacing={busy}
             onReplace={() =>
-              // The first chosen file takes the item's place; it isn't added as an item of its own.
-              void importItems(() => media.choose(siteSession()), notify).then(([replacement]) => {
-                if (replacement !== undefined) replaceMedia(session, selected.id, replacement);
+              whileAdding(async () => {
+                // The first chosen file takes the item's place; it isn't added as an item of its
+                // own. Stopped, nothing takes it.
+                const chosen = await chooseAndImport(media, notify);
+                const [replacement] = chosen.items;
+                if (replacement !== undefined && !chosen.stopped) {
+                  replaceMedia(session, selected.id, replacement);
+                }
               })
             }
             onDelete={() => {
@@ -333,12 +333,14 @@ type DetailsProps = {
   readonly item: MediaMeta;
   readonly session: EditorSession;
   readonly imageUrl: NonNullable<MediaPanelProps["imageUrl"]>;
+  /** Why *Replace…* is off while chosen files are added (#2748), or `false`. */
+  readonly replacing: false | DisabledReasonText;
   readonly onReplace: () => void;
   readonly onDelete: () => void;
 };
 
 /** The chosen item's details and actions. */
-function MediaDetails({ item, session, imageUrl, onReplace, onDelete }: DetailsProps) {
+function MediaDetails({ item, session, imageUrl, replacing, onReplace, onDelete }: DetailsProps) {
   return (
     <section
       aria-label={t("site.media.details", { name: item.fileName })}
@@ -350,7 +352,13 @@ function MediaDetails({ item, session, imageUrl, onReplace, onDelete }: DetailsP
         <p className="m-0 text-xs text-muted-foreground">{documentFacts(item)}</p>
       )}
       <div className="flex gap-1.5">
-        <Button type="button" size="sm" variant="outline" onClick={onReplace}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          unavailable={replacing}
+          onClick={onReplace}
+        >
           {t("site.media.replace")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDelete}>

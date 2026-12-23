@@ -21,6 +21,7 @@ import {
   sessionWith,
 } from "../testing/fixtures.js";
 import { spokenText } from "../testing/spoken.test-helper.js";
+import { type ChooserForTest, chooserForTest } from "./chooser.test-helper.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
 
@@ -47,7 +48,7 @@ const imported = (items: MediaMeta[]): MediaImportResult => ({
 });
 
 async function render(
-  api: Partial<{ import: () => Promise<MediaImportResult> }> = {},
+  api: Partial<{ import: () => Promise<MediaImportResult>; chooser: ChooserForTest }> = {},
   askFirst: AskFirst = askFirstForTest(),
 ) {
   const media = {
@@ -57,7 +58,7 @@ async function render(
       result: imported([]),
       withoutPath: files.map((_, index) => index),
     })),
-    choose: vi.fn(async () => imported([photo])),
+    ...(api.chooser ?? chooserForTest(imported([photo]))).media,
   };
   const notify = vi.fn();
   await act(async () =>
@@ -86,14 +87,22 @@ const media = () => session.history.document.getState().media;
 
 describe("MediaPanel", () => {
   it("draws without calling Media's API, which only its actions use (Storybook, 2.16)", async () => {
-    const api = { import: vi.fn(), importFiles: vi.fn(), choose: vi.fn() };
+    const api = {
+      import: vi.fn(),
+      importFiles: vi.fn(),
+      choose: vi.fn(),
+      cancelChoose: vi.fn(),
+      onChooseProgress: vi.fn(() => () => undefined),
+    };
     await act(async () =>
       root.render(<MediaPanel session={session} askFirst={askFirstForTest()} media={api} />),
     );
 
     expect(container.textContent).toContain("No images or files yet.");
     expect(
-      [api.import, api.importFiles, api.choose].some((call) => call.mock.calls.length > 0),
+      [api.import, api.importFiles, api.choose, api.cancelChoose].some(
+        (call) => call.mock.calls.length > 0,
+      ),
     ).toBe(false);
   });
 
@@ -172,6 +181,89 @@ describe("MediaPanel", () => {
       expect(Object.keys(media())).toEqual([photo.id, prices.id]);
       // One step, said with Undo, as every step's Undo notice is.
       expect(announced).toEqual(["Added 2 of 3 to Media"]);
+    } finally {
+      loading.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("holds Add… and Replace… off, saying why, while chosen files come in, opening no second dialog (#2748)", async () => {
+    addMedia(session, [photo]);
+    const chooser = chooserForTest();
+    const { media: api } = await render({ chooser });
+    await act(async () => button("shop.jpg")?.click());
+    await act(async () => button("Add Images or Files")?.click());
+
+    for (const name of ["Add Images or Files", "Replace"]) {
+      expect(button(name)?.getAttribute("aria-disabled")).toBe("true");
+      await act(async () => button(name)?.click());
+    }
+    expect(api.choose).toHaveBeenCalledTimes(1);
+
+    await act(async () => chooser.finish(imported([prices])));
+    expect(Object.keys(media())).toEqual([photo.id, prices.id]);
+    for (const name of ["Add Images or Files", "Replace"]) {
+      expect(button(name)?.getAttribute("aria-disabled")).toBe("false");
+    }
+  });
+
+  it("counts chosen files in once they're chosen, and Cancel keeps what came in, with Undo (#2748)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const loading = vi.spyOn(toast, "loading");
+    try {
+      const chooser = chooserForTest();
+      const { media: api } = await render({ chooser });
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      await act(async () => button("Add Images or Files")?.click());
+      // The dialog is open until the files are chosen: no notice over it, however long.
+      await act(async () => vi.advanceTimersByTime(10 * LOADING_DELAY_MS));
+      expect(loading).not.toHaveBeenCalled();
+
+      await act(async () => chooser.tell({ done: 1, total: 3 }));
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      const [title, shown] = loading.mock.calls[0] ?? [];
+      expect(title).toBe("Adding to Media…");
+      expect(shown).toMatchObject({ description: "1 of 3 added", action: { label: "Cancel" } });
+      (shown as { action: { onClick(event: { preventDefault(): void }): void } }).action.onClick({
+        preventDefault: () => undefined,
+      });
+      expect(api.cancelChoose).toHaveBeenCalledWith(api.choose.mock.calls[0]?.[1]);
+      await act(async () => chooser.finish(imported([photo])));
+
+      expect(Object.keys(media())).toEqual([photo.id]);
+      expect(announced).toEqual(["Added 1 of 3 to Media"]);
+    } finally {
+      loading.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("replaces nothing once the notice's Cancel has stopped the chosen file (#2748)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const loading = vi.spyOn(toast, "loading");
+    try {
+      addMedia(session, [photo]);
+      const chooser = chooserForTest();
+      await render({ chooser });
+      await act(async () => button("shop.jpg")?.click());
+      await act(async () => button("Replace")?.click());
+      await act(async () => chooser.tell({ done: 0, total: 1 }));
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      const [, shown] = loading.mock.calls[0] ?? [];
+      (shown as { action: { onClick(event: { preventDefault(): void }): void } }).action.onClick({
+        preventDefault: () => undefined,
+      });
+      const before = session.history.state.getState().entries.length;
+
+      await act(async () =>
+        chooser.finish(
+          imported([{ ...photo, id: "new" as MediaId, hash: "c".repeat(64), fileName: "new.jpg" }]),
+        ),
+      );
+
+      expect(session.history.state.getState().entries.length).toBe(before);
+      expect(media()[photo.id]).toEqual(photo);
     } finally {
       loading.mockRestore();
       vi.useRealTimers();

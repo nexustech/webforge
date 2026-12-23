@@ -33,6 +33,13 @@ import { placedOverlay } from "../placed-overlay.js";
 import { saveAsSharedSection } from "../shared-sections.js";
 import { EditPanelHost } from "./EditPanelHost.js";
 
+/** Media's dialog with nothing chosen, for the image fields here. */
+const NO_CHOOSER = {
+  choose: async () => ({ status: "canceled" }) as const,
+  cancelChoose: async () => null,
+  onChooseProgress: () => () => undefined,
+};
+
 afterEach(cleanup);
 
 /** The starter page plus a Hero, which has several text fields. */
@@ -1069,7 +1076,7 @@ describe("EditPanelHost", () => {
       const { session, labels, user } = setup("hero", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: NO_CHOOSER,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1102,7 +1109,7 @@ describe("EditPanelHost", () => {
       const { session, user } = setup("hero", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: NO_CHOOSER,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1137,7 +1144,7 @@ describe("EditPanelHost", () => {
       const { session, labels, user } = setup("faq", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: NO_CHOOSER,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1180,7 +1187,7 @@ describe("EditPanelHost", () => {
       const { session, user } = setup("faq", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: NO_CHOOSER,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1213,7 +1220,7 @@ describe("EditPanelHost with a layout that leaves fields out (#311)", () => {
     const { session, user } = setup("hero", (session) => ({
       image: imageFieldRenderer({
         session,
-        media: { choose: async () => ({ status: "canceled" }) },
+        media: NO_CHOOSER,
         imageUrl: (item) => `test://${item.name}`,
       }),
     }));

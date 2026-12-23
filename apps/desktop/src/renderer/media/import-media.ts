@@ -278,11 +278,3 @@ export async function importOutcome(
     ? { items: result.items, complete: result.status === "imported" }
     : { items: [], complete: false };
 }
-
-/** {@link importOutcome}'s items alone. */
-export async function importItems(
-  request: () => Promise<DropImportResult>,
-  notify: (message: string) => void,
-): Promise<readonly MediaMeta[]> {
-  return (await importOutcome(request, notify)).items;
-}

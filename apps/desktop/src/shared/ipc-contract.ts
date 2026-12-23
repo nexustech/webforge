@@ -6,7 +6,7 @@ import { clipboardChannels } from "./ipc/clipboard.js";
 import { fontsChannels } from "./ipc/fonts.js";
 import { helpChannels, helpEvents, helpWindowChannels } from "./ipc/help.js";
 import { mcpChannels } from "./ipc/mcp.js";
-import { mediaChannels, mediaInternalChannels } from "./ipc/media.js";
+import { mediaChannels, mediaEvents, mediaInternalChannels } from "./ipc/media.js";
 import { netlifyChannels } from "./ipc/netlify.js";
 import { postsChannels } from "./ipc/posts.js";
 import { prefsChannels } from "./ipc/prefs.js";
@@ -108,6 +108,7 @@ export const ipcEvents = {
   app: appEvents,
   assistant: assistantEvents,
   help: helpEvents,
+  media: mediaEvents,
   preview: previewEvents,
   project: projectEvents,
   publish: publishEvents,

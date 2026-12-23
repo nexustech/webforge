@@ -216,7 +216,7 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Why it hurts:** the dialog says something happened in this opening that didn't, or puts out what this opening read. Every test of one opening passes.
 - **Instead:** tie each answer to its opening. A controller with its own store takes a setter from `createGenerations` (`editor/generations.ts`) as its work starts, and ends the generation when its dialog goes; a read whose latest answer wins ends it as each read starts (#2499). Its `replace` sets the whole state, for a store that holds that one value alone. A dialog that keeps the answer in its own state uses `useOpeningState(opened)` (`shell/command-dialog.ts`), whose setter belongs to the opening it was drawn in. The work in main still happens: the person asked for it.
 - **The check a reviewer runs:** for each `.then` (or `await`) in a dialog that sets state, ask what happens if the dialog is closed and opened again before it answers. Its test holds the answer, closes and reopens the dialog, then lets it come, and expects nothing from it.
-- **Found by:** the author's review of PR 2520 (#2474) and of PR 2527 (#2528).
+- **Found by:** the author's review of PR 2520 (#2474) and of PR 2527 (#2528); then #2583, the image field's _Add a New Image…_, whose image was placed after its picker had closed, on whatever was selected by then. A field that writes the selected element ties its answer to the picker's opening and to the selection it was asked from (a ref set as the picker opens, as `ImageField` does).
 
 ### 37. A button whose label changes width as it's pressed
 

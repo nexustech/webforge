@@ -14,6 +14,8 @@ export const site = {
   "site.media.adding.count": "{done} of {total} added",
   "site.media.adding.cancel": "Cancel",
   "site.media.adding.stopping": "Stopping…",
+  // Add… and Replace… while chosen files are added (#2748): one adding at a time.
+  "site.media.adding.busy": "Adding to Media: wait for it to finish.",
   // Stopped partway: what came in, with Undo.
   "site.media.addedSome": "Added {done} of {total} to Media",
   "site.media.empty": "No images or files yet.",
