@@ -31,7 +31,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@webforge/errors": "workspace:*",
     "@webforge/i18n": "workspace:*",
     "@webforge/model": "workspace:*",
     "lucide-static": "1.70.0",
