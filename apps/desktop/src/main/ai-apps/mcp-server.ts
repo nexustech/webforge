@@ -67,18 +67,6 @@ export type McpAsk = (
  */
 const PROGRESS_EVERY_MS = 10_000;
 
-/**
- * The catalogue resource's content with no site open (AIB-1): Webforge's own components, the same
- * for every connection, made once. With a site open, the window answers it (#2158).
- */
-let builtInCatalogueText: string | undefined;
-
-/** {@link builtInCatalogueText}, made the first time it's asked for. */
-function builtInCatalogue(): string {
-  builtInCatalogueText ??= catalogueResourceText(CATALOGUE);
-  return builtInCatalogueText;
-}
-
 /** A resource is read from the window, as a query is: no version is saved before it. */
 const RESOURCE_ROUTE = { answeredBy: "window", savesVersionFirst: false } as const;
 
@@ -201,7 +189,8 @@ function serve(
     const text =
       answer.status === "done" && "data" in answer && typeof answer.data === "string"
         ? answer.data
-        : builtInCatalogue();
+        : // Webforge's own, made once: `catalogueResourceText` keeps each list's text.
+          catalogueResourceText(CATALOGUE);
     return {
       contents: [{ uri: CATALOGUE_RESOURCE.uri, mimeType: CATALOGUE_RESOURCE.mimeType, text }],
     };

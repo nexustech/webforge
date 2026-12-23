@@ -44,7 +44,7 @@ export { POSTS_PER_PAGE } from "./catalogue/latest-posts.js";
 export { catalogueOf } from "./catalogue-of.js";
 export { hasElementRoot } from "./column-form.js";
 export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
-export { componentOf, fieldsHiddenBy, libraryFields } from "./component-def.js";
+export { fieldsHiddenBy, libraryFields } from "./component-def.js";
 export { componentLabel, labelInSentence } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
 export { videoEmbed } from "./embed.js";

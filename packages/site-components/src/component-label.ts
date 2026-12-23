@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { kindIn } from "./component-facts.js";
 
 /**
  * How the editor names a component of type `type` (Layers, the breadcrumbs, undo labels): its
@@ -9,10 +10,7 @@ export function componentLabel(
   components: Readonly<Record<string, { readonly label: string } | undefined>>,
   type: string,
 ): string {
-  return (
-    (Object.hasOwn(components, type) ? components[type]?.label : undefined) ??
-    t("canvas.cantShow.name")
-  );
+  return kindIn(components, type)?.label ?? t("canvas.cantShow.name");
 }
 
 /**

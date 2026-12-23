@@ -18,12 +18,12 @@ import {
 } from "@webforge/model";
 import {
   type ComponentLibrary,
-  componentOf,
   holdsOverfullSlot,
   overfillsSlots,
   videoEmbed,
   withCleanRichText,
 } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
 import type {
   ClipboardApi,
   ClipboardReadResult,
@@ -384,7 +384,7 @@ export async function pasteElements(
   const { nodes } = allowed;
   const [first] = nodes;
   // One the site's list lacks has no place it may go, and no name but words (#2158).
-  if (nodes.some((node) => componentOf(session.library, node.type) === undefined)) {
+  if (nodes.some((node) => kindIn(session.library.components, node.type) === undefined)) {
     notify(refusal("site.clipboard.cantShow"));
     return false;
   }

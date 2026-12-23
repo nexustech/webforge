@@ -87,15 +87,13 @@ export async function* renderStage(
     const { context, regions, warnings } = pageRender(renderSite, page, prefix, files);
     // An element of a component this list lacks is left out, and said so on its page (#2158):
     // once, however many it has, as the report names the page.
-    const unknown: BuildWarning[] = [];
-    const leftOut = () => {
-      if (unknown.length === 0)
-        unknown.push({ code: "item-left-out", page: page.path, detail: "" });
-    };
-    // The one static renderer (ADR 0005), whose render functions the canvas draws with too. The
-    // page's warnings are found as it's drawn.
-    const drawn = renderPage(regions, library, context, leftOut);
-    return { ...drawn, warnings: [...warnings, ...unknown] };
+    let leftOut = false;
+    // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
+    const drawn = renderPage(regions, library, context, () => {
+      leftOut = true;
+    });
+    const unknown: BuildWarning = { code: "item-left-out", page: page.path, detail: "" };
+    return { ...drawn, warnings: leftOut ? [...warnings, unknown] : warnings };
   };
   // No page cache (a picture's build, #2129): no keys to work out.
   const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, library, files);

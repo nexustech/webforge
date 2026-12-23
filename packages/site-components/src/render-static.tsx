@@ -14,12 +14,8 @@ import { withAdvanced } from "./advanced.js";
 import { stringValue } from "./bindings.js";
 import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
 import { FooterColumnContext } from "./column-form.js";
-import {
-  type ComponentDef,
-  type ComponentLibrary,
-  componentOf,
-  fieldsHiddenBy,
-} from "./component-def.js";
+import { type ComponentDef, type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
+import { kindIn } from "./component-facts.js";
 import { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
 import { withLook } from "./looks.js";
 import { pageHeadings } from "./main-heading.js";
@@ -53,7 +49,7 @@ const keeps =
   (options: NodeListOptions, library: ComponentLibrary) =>
   (node: NodeDoc): boolean => {
     if (options.includeHidden !== true && node.props.hidden === true) return false;
-    if (componentOf(library, node.type) !== undefined) return true;
+    if (kindIn(library.components, node.type) !== undefined) return true;
     options.onUnknown?.(node);
     return false;
   };
@@ -71,7 +67,7 @@ export function walkNodes(
   parent?: NodeDoc,
 ): void {
   for (const node of nodes.filter(keeps(options, library))) {
-    const def = componentOf(library, node.type);
+    const def = kindIn(library.components, node.type);
     if (def === undefined) continue;
     visit(node, def, parent);
     for (const [name, field] of Object.entries(def.fields)) {
@@ -204,7 +200,7 @@ type Rendering = {
 
 function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
   const { library, context } = rendering;
-  const def = componentOf(library, node.type);
+  const def = kindIn(library.components, node.type);
   if (def === undefined) return null;
   const { id, ...own } = node.props;
   // The theme's look for its kind under what it sets itself (3.12, CT-1).
@@ -373,14 +369,13 @@ export function renderNodesToHtml(
   context: RenderContext,
   options: NodeListOptions = {},
 ): string {
-  // Each node left out told of once, from the walk: the render leaves them out without telling.
-  if (options.onUnknown !== undefined) walkNodes(nodes, library, () => {}, options);
   // Edit-only previews are the canvas's: a site never shows one (UX-26).
   const { previews: _previews, ...exported } = context;
   const rendering: Rendering = {
     library,
     context: exported,
-    keep: keeps({ ...options, onUnknown: undefined }, library),
+    // Every list drawn is filtered by it, so each node left out is told of as the render meets it.
+    keep: keeps(options, library),
   };
   const drawn = renderNodes(nodes, rendering);
   return renderToStaticMarkup(

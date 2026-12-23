@@ -1,7 +1,7 @@
 import { ActionBar, createUsePuck, useGetPuck } from "@puckeditor/core";
 import { t } from "@webforge/i18n";
 import type { Breakpoint } from "@webforge/model";
-import { HIDDEN_ATTRIBUTE, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, isKeyOf, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { PREVIEW_ATTRIBUTE } from "@webforge/site-components";
 import {
   ArrowDownIcon,
@@ -705,8 +705,14 @@ export function QuickActionBar({
   // Puck names an element of a component the list lacks by its type: the bar names it in words
   // instead (#2158), as Layers does.
   const cantShow = usePuck((state) => {
-    const item = id === null ? undefined : state.getItemById(id);
-    return item !== undefined && !Object.hasOwn(state.config.components, item.type);
+    if (id === null) return false;
+    try {
+      const item = state.getItemById(id);
+      return item !== undefined && !isKeyOf(state.config.components, item.type);
+    } catch {
+      // Puck's lookup throws for an id it no longer has, as while a deleted element's bar goes.
+      return false;
+    }
   });
   const label = cantShow ? t("canvas.cantShow.name") : puckLabel;
   const [size, setSize] = useState<string | undefined>(undefined);

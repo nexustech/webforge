@@ -4,7 +4,6 @@ import { catalogueOf, menuLinksToSections as linksToSections } from "@webforge/s
 import { PuzzleIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { EditorSession } from "../editor-session.js";
-import { selectedCantShow } from "../field-target.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
 import { useComponents, useDocument, useUi } from "../use-document.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
@@ -78,13 +77,11 @@ export function EditPanelHost({
   // The Advanced tab: classes, attributes and the anchor (Advanced mode, F-ED-11).
   const advanced = useEditorLevel() === "advanced";
   const { pageId, nodeId, viewport, others = [] } = useUi(session, (ui) => ui);
-  const { target, anchors } = useDocument(
+  const { target, anchors, cantShow } = useDocument(
     session,
     (site) => panelSlice(site, library, { pageId, nodeId }, advanced),
     (a, b) => sameSlice(a, b, library),
   );
-  // An element of a component the site's list lacks: nothing to edit, and the panel says why (#2158).
-  const cantShow = useDocument(session, (site) => selectedCantShow(site, library, pageId, nodeId));
   // The theme the section's overlay warning checks its text against (2.26).
   const theme = useDocument(session, (site) => site.theme);
   // Whether the Header offers *Highlight the section in view* (5.10b).
@@ -119,7 +116,8 @@ export function EditPanelHost({
       </p>
     );
   }
-  if (target === undefined && cantShow) {
+  // An element of a component the site's list lacks: nothing to edit, and the panel says why (#2158).
+  if (cantShow) {
     // The panel's own empty state, as with nothing selected (§8.1 of the UI rules).
     return (
       <EmptyState icon={PuzzleIcon} className="h-full justify-center">
