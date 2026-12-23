@@ -599,6 +599,9 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
     // Undo restores the document before the selection, so this shows the change on the page the
     // canvas has; a change on another page arrives with the page switch below.
     history.document.subscribe((site) => {
+      // The site's components first (#2158), as the page may have components only they have: the
+      // session's own listener has the new list by now. The engine draws nothing for the same one.
+      engine.setLibrary(session.library);
       const page = pageDoc(site, ui.getState().pageId);
       if (page !== undefined) {
         // With the shared Header and Footer: undoing an edit of one shows on every page (F-ED-7).

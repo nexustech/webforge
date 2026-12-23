@@ -1,12 +1,18 @@
 import type { NodeDoc, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
-import { renderNodesToHtml as renderNodesToHtmlMock } from "@webforge/site-components";
+import {
+  type ComponentLibrary,
+  renderNodesToHtml as renderNodesToHtmlMock,
+  siteLibrary,
+} from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
+import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
+import { createEditorSession } from "./editor-session.js";
 import {
   classesOfHtml,
   connectSiteCss,
@@ -268,6 +274,37 @@ describe("siteClasses", () => {
     const classes = siteClasses(session.history.document.getState(), session);
 
     expect(classes).toEqual(expect.arrayContaining(["bg-[#1f6feb]", "text-[#abcdef]/50"]));
+  });
+
+  it("collects every list again with another list of components, its nodes the same (#2158)", () => {
+    // The list `listFor` answers; another once the site's components are said to change.
+    let library: ComponentLibrary = siteLibrary;
+    const session = createEditorSession(() => library, siteWithShared());
+    const before = siteClasses(session.history.document.getState(), session);
+    expect(before).toContain("pt-[13px]");
+    const section = siteLibrary.components.Section;
+    if (section === undefined) throw new Error("no Section");
+    // A Section with no space fields, drawn with a class of its own.
+    const { padding: _padding, ...fields } = section.fields;
+    library = {
+      components: {
+        ...siteLibrary.components,
+        Section: {
+          ...section,
+          fields,
+          render: () => createElement("div", { className: "other-section" }),
+        },
+      },
+    };
+
+    // A change to the site that leaves every page's nodes the same objects.
+    session.history.run("Renamed site", (draft) => {
+      draft.settings.general.name = "Another name";
+    });
+    const after = siteClasses(session.history.document.getState(), session);
+
+    expect(after).toContain("other-section");
+    expect(after).not.toContain("pt-[13px]");
   });
 
   it("keeps the classes of elements hidden in Layers, which the canvas still shows (#142)", () => {

@@ -96,6 +96,27 @@ describe("connectEngine", () => {
     vi.useRealTimers();
   });
 
+  it("gives the canvas another list of components before the page drawn with it (#2158)", () => {
+    const session = createEditorSession(
+      (site) => (site.settings.general.name === "Own" ? extraLibrary : siteLibrary),
+      starterSite(),
+    );
+    const engine = createFakeEngine();
+    connectEngine(engine, session);
+    const order: string[] = [];
+    vi.mocked(engine.setLibrary).mockImplementation((library) => {
+      order.push(library === extraLibrary ? "extra list" : "built-in list");
+    });
+    vi.mocked(engine.applyChange).mockImplementation(() => order.push("page"));
+
+    session.history.run("Renamed", (draft) => {
+      draft.settings.general.name = "Own";
+    });
+    session.history.undo();
+
+    expect(order).toEqual(["extra list", "page", "built-in list", "page"]);
+  });
+
   it("records an edit of the shared Footer in the site's layout, for every page (F-ED-7)", () => {
     const { session, engine, doc, labels, about } = setup();
     const layout = session.history.document.getState().layout;
