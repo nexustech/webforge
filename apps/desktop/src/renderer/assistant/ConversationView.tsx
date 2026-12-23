@@ -86,6 +86,8 @@ function ToolSummary({ tools }: { readonly tools: readonly ToolView[] }) {
       )}
       {problems.map((tool) => (
         <p key={tool.callId} className="m-0">
+          {/* `assistant.tool.refused` is a refusal, held to UR-11 in `REFUSAL_KEYS`; the other states
+              aren't, so this stays `t` (#2033). */}
           {t(`assistant.tool.${tool.state as Exclude<ToolState, "running" | "done">}`)}
         </p>
       ))}

@@ -1,5 +1,5 @@
 import type { EditorLevel } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { plural, pluralRefusal, refusal, t } from "@webforge/i18n";
 import {
   clearsDescription,
   copiedNodeId,
@@ -129,7 +129,7 @@ export async function copySelected(
   // the elements inside them can be copied and cut.
   const { layout } = session.history.document.getState();
   if (region !== undefined && layout[region].some((top) => top.props.id === node.props.id)) {
-    notify(t("site.clipboard.sharedRegion", { item: itemName(session, node) }));
+    notify(refusal("site.clipboard.sharedRegion", { item: itemName(session, node) }));
     return false;
   }
   // Cut from the shared Header or Footer, or from inside a linked copy's shared section, changes
@@ -293,8 +293,8 @@ function pasteSelection(session: ClipboardSession): string | null {
 
 /** What the user is told when the clipboard has nothing to paste or couldn't be read. */
 function readMessage(result: Extract<ClipboardReadResult, { status: "empty" | "failed" }>): string {
-  if (result.status === "empty") return t("site.clipboard.nothing");
-  if (result.reason === "read-only") return t("site.clipboard.readOnly");
+  if (result.status === "empty") return refusal("site.clipboard.nothing");
+  if (result.reason === "read-only") return refusal("site.clipboard.readOnly");
   if (result.reason === "newer-format") return t("site.clipboard.newerFormat");
   if (result.reason === "older-format") return t("site.clipboard.olderFormat");
   return t("site.clipboard.pasteFailed");
@@ -358,7 +358,7 @@ export async function pasteElements(
   }
   if (result.status === "elements" || result.status === "media") {
     if (linked && (result.status === "media" || result.elements.sharedSectionId === undefined)) {
-      notify(t("site.clipboard.onlySharedLinked"));
+      notify(refusal("site.clipboard.onlySharedLinked"));
       return false;
     }
   }
@@ -367,7 +367,7 @@ export async function pasteElements(
   }
   if (result.status === "address") {
     if (!linked) return pasteVideo(session, result.address, notify);
-    notify(t("site.clipboard.onlySharedLinked"));
+    notify(refusal("site.clipboard.onlySharedLinked"));
     return false;
   }
   if (result.status !== "elements") {
@@ -379,7 +379,7 @@ export async function pasteElements(
     level === "advanced"
       ? { nodes: result.elements.nodes, left: 0 }
       : withoutAdvancedOnly(result.elements.nodes, session.library);
-  if (allowed.left > 0) notify(plural("site.clipboard.advancedLeftOut", allowed.left));
+  if (allowed.left > 0) notify(pluralRefusal("site.clipboard.advancedLeftOut", allowed.left));
   const { nodes } = allowed;
   const [first] = nodes;
   const page = currentPage(session);
@@ -400,8 +400,8 @@ export async function pasteElements(
     // Over the limit itself (a Columns of five, from an old file), no place takes it (#384).
     notify(
       holdsOverfullSlot(session.library, nodes)
-        ? t("bulk.overfull")
-        : t("site.clipboard.cantPaste", { item: itemName(session, first) }),
+        ? refusal("bulk.overfull")
+        : refusal("site.clipboard.cantPaste", { item: itemName(session, first) }),
     );
     return false;
   }
@@ -411,7 +411,9 @@ export async function pasteElements(
       : undefined;
   if (shared !== undefined && target.parentId !== null) {
     // A linked copy goes on the page itself only: pasting it unlinked here isn't what was asked.
-    notify(t("site.clipboard.cantPaste", { item: t("history.namedItem", { name: shared.name }) }));
+    notify(
+      refusal("site.clipboard.cantPaste", { item: t("history.namedItem", { name: shared.name }) }),
+    );
     return false;
   }
   if (shared !== undefined) {
@@ -486,7 +488,7 @@ function pasteVideo(
   const page = currentPage(session)?.doc;
   // Checked again here, as the canvas will: main only knows it's a web address.
   if (videoEmbed(address) === null || defaults === undefined || page === undefined) {
-    notify(t("site.clipboard.nothing"));
+    notify(refusal("site.clipboard.nothing"));
     return false;
   }
   const ui = session.ui.getState();
@@ -494,7 +496,7 @@ function pasteVideo(
   const node: NodeDoc = { type, props: { ...structuredClone(defaults), id, address } };
   const target = addTarget(session.library, page.content, type, pasteSelection(session));
   if (target === undefined) {
-    notify(t("site.clipboard.cantPaste", { item: itemName(session, node) }));
+    notify(refusal("site.clipboard.cantPaste", { item: itemName(session, node) }));
     return false;
   }
   const label = labelFor(

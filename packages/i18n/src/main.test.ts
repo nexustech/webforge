@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { main } from "./en/main.js";
-import { t as appT, isMessageKey as isAppKey } from "./index.js";
-import { isMessageKey, t, template } from "./main.js";
+import { t as appT, isMessageKey as isAppKey, type RefusalText } from "./index.js";
+import { isMessageKey, refusal, t, template } from "./main.js";
 
 describe("main's strings (#1317)", () => {
   it("are the app's, word for word, the app's name filled in", () => {
@@ -23,5 +23,14 @@ describe("main's strings (#1317)", () => {
       appT("ai.version.before", { app: "Claude" }),
     );
     expect(t("app.name")).toBe(appT("app.name"));
+  });
+
+  it("makes a refusal of main's from a listed key only (#2033)", () => {
+    expect(refusal("aiApps.add.failed.off")).toBe(appT("aiApps.add.failed.off"));
+    expectTypeOf(refusal("aiApps.add.failed.off")).toEqualTypeOf<RefusalText>();
+    // @ts-expect-error: a key of main's that isn't one of REFUSAL_KEYS makes no refusal.
+    expect(refusal("app.name")).toBeTypeOf("string");
+    // @ts-expect-error: a refusal main doesn't hold isn't main's to make.
+    expect(refusal("site.clipboard.nothing")).toBeTypeOf("string");
   });
 });

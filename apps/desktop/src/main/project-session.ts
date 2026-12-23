@@ -258,10 +258,12 @@ export class ProjectSession {
    * Creates a site at `path` (adding `.wforge` if missing), named after the file, and opens it.
    * An existing file at `path` is replaced; the save dialog has already asked the user.
    *
-   * New Site (2.14a) gives `newSite`: the site's name as typed, and `fill`, which writes its
-   * pages, theme and Media into the new file before it opens, its images through the storage
-   * writer, under a temporary name it is moved from only once filled: a fill that fails leaves a
-   * file at `path` as it was, and the open site stays open (#1870).
+   * New Site (2.14a) gives `newSite`: the site's name as typed, and `build`, which has the storage
+   * writer build the whole file, pages, theme and Media, off the main thread, before it opens
+   * (#2614). A site's ZIP and a version opened as a new site give `fill`, which writes into a
+   * staged file on main. Either way the file is made under a temporary name it is moved from only
+   * once whole: one that fails leaves a file at `path` as it was, and the open site stays open
+   * (#1870).
    */
   async create(path: string, newSite?: NewSiteFill): Promise<ProjectResult> {
     const target = withProjectExtension(path);
