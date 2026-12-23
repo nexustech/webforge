@@ -187,7 +187,7 @@ export const canvas = {
   // As a sentence names it: "Deleted item that can’t be shown" (D2).
   "canvas.cantShow.inSentence": "item that can’t be shown",
   "editPanel.cantShow":
-    "This version of {appName} can’t show this item, so there’s nothing in it to edit. It’s kept in your site, as it was.",
+    "This version of {appName} can’t show this item, so there’s nothing in it to edit. It’s kept in your site, as it was: to edit it, open the site in the version it came from.",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
   "editPanel.headerBackground": "Header",
   "editPanel.headerBackground.own": "The Header has a band of its own above this section.",

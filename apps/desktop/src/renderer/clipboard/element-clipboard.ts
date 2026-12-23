@@ -141,6 +141,12 @@ export async function copySelected(
       : copy !== undefined && !whole
         ? { sharedSection: copy.shared.id }
         : undefined;
+  // An item this version can't show is copied as it is, but never cut: this version could only
+  // refuse to paste it back, so Undo alone would bring it back (#2158).
+  if (cut !== undefined && kindIn(session.library.components, node.type) === undefined) {
+    notify(refusal("site.clipboard.cantCut"));
+    return false;
+  }
   if (cut !== undefined && place !== undefined) {
     if (!(await cut.confirmShared(itemName(session, node), place))) return false;
   }

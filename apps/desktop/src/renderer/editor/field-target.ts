@@ -6,6 +6,7 @@ import {
   collectionById,
   findNode,
   findParent,
+  isSharedCopy,
   type NodeDoc,
   type PageDoc,
   type PageId,
@@ -139,7 +140,12 @@ export function selectedCantShow(
   nodeId: string | null,
 ): boolean {
   const selected = selectedOn(site, pageId, nodeId);
-  return selected !== undefined && kindIn(library.components, selected.node.type) === undefined;
+  // A linked copy is never a component of the list: the panel edits it through its section.
+  return (
+    selected !== undefined &&
+    !isSharedCopy(selected.node) &&
+    kindIn(library.components, selected.node.type) === undefined
+  );
 }
 
 /**

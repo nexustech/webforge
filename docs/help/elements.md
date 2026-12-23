@@ -163,4 +163,4 @@ Your own HTML, for things like a booking widget a service gave you. It's only in
 
 A site made or changed in a newer version of {appName} can hold a section or an element this version doesn't have. On the page it's a box saying this version can't show it, in its place, and in [Layers](layers.md) it's an **Item that can't be shown**. You can select it, move it or delete it, and undo that, but the Edit panel has nothing in it to edit. What it holds is kept in your site, as it was, so opening the site in the newer version shows it again.
 
-It's left out of your website when you [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one; publishing leaves it out without a message.
+It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one; publishing leaves it out without a message.

@@ -12,6 +12,21 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
+
+/**
+ * The files `value` holds where its field is unknown, in an item of a component the list lacks
+ * (#2158): a picture, a file link, or rich text linking to files. The item is kept as it was, so
+ * none of its files may be counted as unused and removed without a question.
+ */
+function anyFileIn(value: unknown, into: Set<string>): void {
+  const placed = imageValueSchema.safeParse(value);
+  if (placed.success) into.add(placed.data.mediaId);
+  const link = linkValueSchema.safeParse(value);
+  if (link.success && link.data.kind === "file") into.add(link.data.mediaId);
+  if (typeof value === "string")
+    for (const each of richTextFileLinks(value)) into.add(each.mediaId);
+}
 
 /**
  * The Media ids that `nodes` place in `media` fields or link to (documents, 1.28) in `link`
@@ -21,9 +36,14 @@ import type { ComponentLibrary } from "@webforge/site-components";
  */
 function placedIn(nodes: readonly NodeDoc[], library: ComponentLibrary, into: Set<string>): void {
   for (const node of nodes) {
-    const fields = library.components[node.type]?.fields ?? {};
+    const def = kindIn(library.components, node.type);
+    const fields = def?.fields ?? {};
     for (const [name, value] of Object.entries(node.props)) {
       const kind = fields[name]?.kind;
+      if (def === undefined) {
+        anyFileIn(value, into);
+        if (Array.isArray(value)) for (const each of value) anyFileIn(each, into);
+      }
       if (kind === "media") {
         const placed = imageValueSchema.safeParse(value);
         if (placed.success) into.add(placed.data.mediaId);

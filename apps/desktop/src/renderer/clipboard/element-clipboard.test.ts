@@ -1181,4 +1181,23 @@ describe("pasting an item this version can't show (#2158)", () => {
     expect(JSON.stringify(notify.mock.calls)).not.toContain("LeakedTypeName");
     expect(labels(session)).toEqual([]);
   });
+
+  it("refuses to cut one, saying why, and leaves it on the page", async () => {
+    const site = starterSite();
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "LeakedTypeName",
+      props: { id: "gone" },
+    });
+    const session = sessionWith(site);
+    session.select("gone");
+    const notify = vi.fn();
+    const clipboard = fakeClipboard();
+
+    expect(await copySelected(session, clipboard, notify, CUT)).toBe(false);
+
+    expect(notify).toHaveBeenCalledWith(refusal("site.clipboard.cantCut"));
+    expect(clipboard.write).not.toHaveBeenCalled();
+    expect(currentPage(session)?.doc.content.some((node) => node.props.id === "gone")).toBe(true);
+    expect(labels(session)).toEqual([]);
+  });
 });

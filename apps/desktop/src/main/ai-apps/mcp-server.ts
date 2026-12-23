@@ -113,8 +113,8 @@ function toolResult(response: AiResponse, steps: boolean): CallToolResult {
 /**
  * The MCP server for one connection of `app` (4.9, AIA-4): {@link TOOLS} as its tools, each call
  * asked of the open site through `ask`, a command on `app`'s behalf; the catalogue as its one
- * resource (AIB-1), which is Webforge's, not the site's, so needs no site open; and *Build a site
- * from a description* as its one prompt (AIB-8). It holds no state of its own,
+ * resource (AIB-1), the open site's list, asked of the window, or Webforge's own with no site open
+ * (#2158); and *Build a site from a description* as its one prompt (AIB-8). It holds no state of its own,
  * so any transport can carry it: the loopback HTTP one for AI apps (ADR 0021), or an in-memory one
  * for an in-app assistant. Nothing of a call or its answer is logged, the SDK's errors included.
  */

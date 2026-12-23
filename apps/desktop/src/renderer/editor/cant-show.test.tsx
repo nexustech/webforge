@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import { t } from "@webforge/i18n";
-import type { NodeDoc } from "@webforge/model";
+import { type NodeDoc, SHARED_COPY_TYPE, type SharedSectionId } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { selectionPath } from "./breadcrumbs.js";
-import { deleteSelected } from "./bulk-layers.js";
+import { deleteSelected, moveSelected } from "./bulk-layers.js";
 import { EditPanelHost } from "./editing/EditPanelHost.js";
 import { currentPage } from "./editor-session.js";
 import { pageLayers } from "./layers.js";
@@ -87,5 +87,35 @@ describe("an item of a component the list lacks (#2158)", () => {
     session.history.undo();
     // Its values and the element in its slot, as they were.
     expect(currentPage(session)?.doc.content).toEqual(before);
+  });
+
+  it("starts a sentence with its capital: moved past the end, it is already last", () => {
+    const session = setup();
+
+    expect(moveSelected(session, "down")).toEqual({ refused: `${NAME} is already last.` });
+  });
+
+  it("is never a linked copy, which no list has: one is named by its section and edited", () => {
+    const HOURS = "shared-hours" as SharedSectionId;
+    const site = starterSite();
+    site.sharedSections[HOURS] = {
+      id: HOURS,
+      name: "Opening hours",
+      section: { type: "Section", props: { id: "s", content: [] } },
+    };
+    site.pages[site.homePageId]?.doc.content.push({
+      type: SHARED_COPY_TYPE,
+      props: { id: "copy", sharedSectionId: HOURS },
+    });
+    const session = sessionWith(site);
+    // As the assistant's Show selects a copy an app moved: by the copy's own id.
+    session.select("copy");
+    const { pageId } = session.ui.getState();
+
+    expect(selectionPath(site, pageId, "copy", session.library).at(-1)?.label).toBe(
+      "Opening hours",
+    );
+    render(<EditPanelHost session={session} flush={vi.fn()} />);
+    expect(screen.queryByText(t("editPanel.cantShow"))).toBeNull();
   });
 });

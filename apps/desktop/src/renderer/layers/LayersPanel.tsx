@@ -34,7 +34,7 @@ import {
   useState,
 } from "react";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
-import { type Layer, layerItem } from "../editor/layers.js";
+import { type Layer, layerItem, layerItemFirst } from "../editor/layers.js";
 import { useFitLevel } from "../shell/toolbar-fit.js";
 import { LayerRow, type LayerRowEvents } from "./LayerRow.js";
 import type { LayersPanelActions } from "./layer-rows.js";
@@ -247,7 +247,7 @@ export function LayersPanel({
       {/* While a layer is over a row it can't go to, why: browsers show no tooltips in a drag. */}
       <p role="status" className="shrink-0 px-2 text-xs text-destructive-text empty:hidden">
         {dragging !== null && drag.rowDrag.drop?.allowed === false
-          ? refusal("layers.dropNotAllowed", { item: layerItem(dragging.layer) })
+          ? refusal("layers.dropNotAllowed", { item: layerItemFirst(dragging.layer) })
           : ""}
       </p>
 
