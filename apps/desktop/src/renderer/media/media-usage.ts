@@ -6,6 +6,7 @@ import {
   isSharedCopy,
   itemValues,
   linkValueSchema,
+  mediaIdSchema,
   menuFileLinks,
   type NodeDoc,
   richTextFileLinks,
@@ -16,16 +17,20 @@ import { kindIn } from "@webforge/site-components/catalogue-data";
 
 /**
  * The files `value` holds where its field is unknown, in an item of a component the list lacks
- * (#2158): a picture, a file link, or rich text linking to files. The item is kept as it was, so
- * none of its files may be counted as unused and removed without a question.
+ * (#2158): at any depth, whatever else beside them, any value's Media id (a picture's or a file
+ * link's) and rich text linking to files. The item is kept as it was, so none of its files may be
+ * counted as unused and removed without a question. Its slots' elements are counted as elements.
  */
 function anyFileIn(value: unknown, into: Set<string>): void {
-  const placed = imageValueSchema.safeParse(value);
-  if (placed.success) into.add(placed.data.mediaId);
-  const link = linkValueSchema.safeParse(value);
-  if (link.success && link.data.kind === "file") into.add(link.data.mediaId);
-  if (typeof value === "string")
+  if (typeof value === "string") {
     for (const each of richTextFileLinks(value)) into.add(each.mediaId);
+  } else if (Array.isArray(value)) {
+    for (const each of value) anyFileIn(each, into);
+  } else if (typeof value === "object" && value !== null && !isNodeDoc(value)) {
+    const mediaId = mediaIdSchema.safeParse((value as { mediaId?: unknown }).mediaId);
+    if (mediaId.success) into.add(mediaId.data);
+    for (const each of Object.values(value)) anyFileIn(each, into);
+  }
 }
 
 /**
@@ -40,10 +45,7 @@ function placedIn(nodes: readonly NodeDoc[], library: ComponentLibrary, into: Se
     const fields = def?.fields ?? {};
     for (const [name, value] of Object.entries(node.props)) {
       const kind = fields[name]?.kind;
-      if (def === undefined) {
-        anyFileIn(value, into);
-        if (Array.isArray(value)) for (const each of value) anyFileIn(each, into);
-      }
+      if (def === undefined) anyFileIn(value, into);
       if (kind === "media") {
         const placed = imageValueSchema.safeParse(value);
         if (placed.success) into.add(placed.data.mediaId);

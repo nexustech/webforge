@@ -682,11 +682,6 @@ export function hoveredSize(document: Document, id: string): string | undefined 
 }
 
 /**
- * The selected element's bar (UI1 §3, F-ED-25): its label chip, select-parent, move up and down,
- * *Edit* and *Hide*, and Puck's own duplicate and delete (and the rich-text format menu while text
- * is edited). Every action is one step, reaching the history through the usual edit path.
- */
-/**
  * Whether element `id` is of a component Puck's config lacks (#2158). Puck's lookup throws for an
  * id it no longer has, as while a deleted element's bar goes: that's no such element. Outside the
  * bar, as the React Compiler doesn't compile a try that holds a condition.
@@ -701,6 +696,11 @@ function isUnknownItem(state: PuckApi, id: string): boolean {
   return type !== undefined && !isKeyOf(state.config.components, type);
 }
 
+/**
+ * The selected element's bar (UI1 §3, F-ED-25): its label chip, select-parent, move up and down,
+ * *Edit* and *Hide*, and Puck's own duplicate and delete (and the rich-text format menu while text
+ * is edited). Every action is one step, reaching the history through the usual edit path.
+ */
 export function QuickActionBar({
   label: puckLabel,
   children,
