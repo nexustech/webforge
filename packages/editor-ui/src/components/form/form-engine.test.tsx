@@ -71,6 +71,16 @@ const spec: FormSpec<Values, z.infer<typeof schema>> = {
 
 const initial: Values = { name: "Rosa", phone: "", open: false, service: "formspree", value: "x1" };
 
+/** The row of a list's item `id`: the button that opens and closes it. */
+function rowOf(id: string): HTMLElement {
+  const row = document.querySelector<HTMLElement>(`[data-list-row="${id}"]`);
+  if (row === null) throw new Error(`No row ${id}`);
+  return row;
+}
+
+/** Whether the row of a list's item `id` is marked at fault: its edge (#2629). */
+const marked = (id: string) => rowOf(id).closest("li")?.className.includes("border-destructive");
+
 /** The form in a host with a Save button, which reports what saving gave to `saved`. */
 function setUp(form: FormSpec<Values, z.infer<typeof schema>> = spec, start: Values = initial) {
   const saved = vi.fn<(result: FormSubmit<z.infer<typeof schema>>) => void>();
@@ -831,7 +841,7 @@ describe("FormDialog (2.21, B4)", () => {
     }
   });
 
-  it("marks every problem a refused Save points to, one about a whole item too (#2612)", async () => {
+  it("marks every problem a refused Save points to, one about a whole item on its row (#2612, #2629)", async () => {
     type Hours = { readonly hours: readonly { id: string; opens: string; closes: string }[] };
     // A problem about the item itself, which has two fields: it doesn't say which.
     const hoursSpec: FormSpec<Hours, Hours> = {
@@ -857,8 +867,6 @@ describe("FormDialog (2.21, B4)", () => {
       toModel: (values) => values,
     };
     const onSave = vi.fn();
-    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
-    onTestFinished(() => scrolled.mockRestore());
     render(
       <FormDialog
         open
@@ -873,14 +881,14 @@ describe("FormDialog (2.21, B4)", () => {
     await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).not.toHaveBeenCalled();
-    const said = screen.getAllByRole("alert").map((alert) => alert.textContent);
-    expect(said).toContain(t("ui.form.fixErrors"));
-    // Once, above the fields: it doesn't say which of the item's fields, so none is marked.
-    expect(said.filter((text) => text === "These hours overlap")).toHaveLength(1);
-    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
-    // With nothing to focus, Save brings the problems above the fields into view.
-    await waitFor(() => expect(scrolled).toHaveBeenCalled());
-    expect(scrolled.mock.contexts.at(-1)).toHaveProperty("textContent", "These hours overlap");
+    expect(screen.getByRole("alert").textContent).toBe(t("ui.form.fixErrors"));
+    // Once, under the item's row, which is marked and takes the focus: not above the fields.
+    expect(screen.getAllByText("These hours overlap")).toHaveLength(1);
+    expect(document.querySelector("[data-form-problems]")).toBeNull();
+    const row = rowOf("a");
+    expect(row.closest("li")?.className).toContain("border-destructive");
+    expect(row.getAttribute("aria-describedby")).toBe(screen.getByText("These hours overlap").id);
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it("says a text too long itself, from the schema's limit, before the form's own reason (#2231)", async () => {
@@ -1405,6 +1413,113 @@ describe("a list item's problem as its field is left (UR-3, #2617)", () => {
   });
 });
 
+describe("a problem about a whole item, on its row (#2629)", () => {
+  type Hours = {
+    readonly hours: readonly { id: string; opens: string; closes: string }[];
+    readonly note: string;
+  };
+  const OVERLAP = "These hours overlap the ones above.";
+  // Each item's hours start once the ones above close, and the item must say when it opens; a
+  // note after the list must be filled in.
+  const hoursSpec: FormSpec<Hours, Hours> = {
+    fields: [
+      {
+        kind: "list",
+        name: "hours",
+        label: "Opening hours",
+        itemLabel: "Hours",
+        addLabel: "Add Hours",
+        removeLabel: (name) => `Remove ${name}`,
+        itemFields: [
+          { kind: "text", name: "opens", label: "Opens" },
+          { kind: "text", name: "closes", label: "Closes" },
+        ],
+      },
+      { kind: "text", name: "note", label: "Note" },
+    ],
+    schema: {
+      "~standard": {
+        validate: (value) => {
+          const { hours, note } = value as Hours;
+          const issues = [
+            ...hours.flatMap((each, index) => {
+              if (each.opens === "") {
+                return [{ path: ["hours", index, "opens"], message: "Say when it opens" }];
+              }
+              const above = hours[index - 1];
+              return above !== undefined && each.opens < above.closes
+                ? [{ path: ["hours", index], message: OVERLAP }]
+                : [];
+            }),
+            ...(note === "" ? [{ path: ["note"], message: "Add a note" }] : []),
+          ];
+          return issues.length === 0 ? { value: value as Hours } : { issues };
+        },
+      },
+    },
+    toModel: (values) => values,
+  };
+  const weekdays = { id: "weekdays", opens: "09:00", closes: "17:00" };
+  const friday = { id: "friday", opens: "16:00", closes: "20:00" };
+
+  const save = async (hours: Hours["hours"], note = "Closed on holidays") => {
+    render(
+      <FormDialog
+        open
+        title="Opening Hours"
+        confirm="Save"
+        spec={hoursSpec}
+        initial={{ hours, note }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    return user;
+  };
+
+  it("marks the item's row, says why under it, and focuses it after a Save", async () => {
+    await save([weekdays, friday]);
+
+    expect(screen.getByRole("alert").textContent).toBe(t("ui.form.fixErrors"));
+    expect(marked("friday")).toBe(true);
+    expect(marked("weekdays")).toBe(false);
+    expect(document.querySelector("[data-form-problems]")).toBeNull();
+    expect(rowOf("friday").getAttribute("aria-describedby")).toBe(screen.getByText(OVERLAP).id);
+    await waitFor(() => expect(document.activeElement).toBe(rowOf("friday")));
+  });
+
+  it("clears the row's mark once a change ends the problem, with no second Save", async () => {
+    const user = await save([weekdays, friday]);
+    // The first item at fault opened on Save: its fields are there to change.
+    const opens = screen.getByLabelText("Opens");
+    await user.clear(opens);
+    await user.type(opens, "17:00");
+
+    expect(screen.queryByText(OVERLAP)).toBeNull();
+    expect(marked("friday")).toBe(false);
+  });
+
+  it("focuses a field at fault that comes before the item's row", async () => {
+    // The first item's Opens is empty, and the second overlaps it: the first opens on Save.
+    await save([{ id: "early", opens: "", closes: "10:00" }, { ...weekdays }]);
+
+    expect(marked("early")).toBe(true);
+    expect(marked("weekdays")).toBe(true);
+    const opens = screen.getByLabelText("Opens");
+    expect(opens.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(opens));
+  });
+
+  it("focuses the item's row when it comes before a field at fault", async () => {
+    await save([weekdays, friday], "");
+
+    expect(screen.getByLabelText("Note").getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(rowOf("friday")));
+  });
+});
+
 describe("FormPane (#1456)", () => {
   /** The pane as a step of another dialog, whose Esc closes it. */
   const setUpPane = () => {
@@ -1634,6 +1749,11 @@ describe("a form's list (2.21, PH2-13)", () => {
     await user.click(row);
     expect(screen.queryByRole("textbox", { name: "Profile address" })).toBeNull();
     expect(row.getAttribute("aria-describedby")).toBe(screen.getByText("Use a web address").id);
+    // An item at fault is marked, a field's problem as well as one with the whole item (#2629).
+    expect(row.closest("li")?.className).toContain("border-destructive");
+    expect(
+      screen.getByRole("button", { name: "https://instagram.com/rosas" }).closest("li")?.className,
+    ).toContain("border-border");
     // Each row's remove button carries the row's name, so the two are told apart (#1736).
     expect(
       screen

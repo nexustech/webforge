@@ -4,7 +4,7 @@ id: site-settings
 title: Site Settings
 summary: Your site's name, web address, business details, social profiles, search engine and analytics settings, and form service.
 related: [settings, forms, pages, site-check, custom-code, moving-from-another-builder]
-updated: 2026-12-03
+updated: 2026-12-23
 ---
 
 # Site Settings
@@ -12,6 +12,8 @@ updated: 2026-12-03
 **Site Settings** hold the details your whole site shares. Change them here, once, and every page that shows them updates. Open them with **Site › Site Settings…**.
 
 They're in the same **Settings** window as {appName}'s own preferences, under **This site**. Click **Save** to keep your changes, as one step you can undo.
+
+If something can't be saved yet, {appName} marks it and says what to change: a field, or in a list such as **Opening hours**, the row at fault, outlined, with the reason under it.
 
 ## General
 

@@ -237,6 +237,11 @@ export type FieldRendererProps<K extends FieldKind = FieldKind> = FieldAvailabil
    */
   readonly itemErrors?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
+   * A list's problems about whole items (#2629): by the item's id, a translated message to show on
+   * its row, such as hours that overlap the ones above.
+   */
+  readonly itemOwnErrors?: Readonly<Record<string, string>>;
+  /**
    * How many times its form has shown every problem (a Save, or a check before an action): as it
    * changes, a list opens its first item at fault. A problem shown as a field is left opens
    * nothing, or it would undo the click that left it (#2617).

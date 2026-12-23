@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { FormField, FormSpec, FormValues } from "./form-spec.js";
+import type { FormField, FormIssue, FormSpec, FormValues } from "./form-spec.js";
 import {
   applyListChange,
   changedGroups,
@@ -12,6 +12,8 @@ import {
   issueOf,
   itemFieldAt,
   itemIssuesOf,
+  itemOwnIssuesOf,
+  itemsOf,
   unplacedIssues,
   useForm,
   valuesChanged,
@@ -293,17 +295,106 @@ describe("a field's problems (2.21)", () => {
       expect(itemIssuesOf(list("url"), items, [own, atItem])).toEqual({ b: { url: "Too long" } });
     });
 
-    it("shows above the fields when the item has several, as when no field or item matches", () => {
-      expect(itemIssuesOf(list("url", "note"), items, [atItem])).toEqual({});
+    it("shows on the item's row when the item has several, or at a field it doesn't have (#2629)", () => {
+      const several = list("url", "note");
+      const noSuchField = { path: ["allowed", 0, "colour"], message: "No such field" };
+      expect(itemIssuesOf(several, items, [atItem, noSuchField])).toEqual({});
+      expect(itemOwnIssuesOf(several, items, [atItem, noSuchField])).toEqual({
+        a: "No such field",
+        b: "Enter a web address",
+      });
+      expect(unplacedIssues([several], { allowed: items }, [atItem, noSuchField])).toEqual([]);
+      // An item's field shows its own, not the row.
+      expect(itemOwnIssuesOf(list("url"), items, [atItem])).toEqual({});
+    });
+
+    it("shows above the fields when no item or field matches", () => {
+      const several = list("url", "note");
       const nowhere = [
-        { path: ["allowed", 1], message: "Several fields" },
         { path: ["allowed", 5, "url"], message: "Past the end" },
-        { path: ["allowed", 0, "colour"], message: "No such field" },
+        { path: ["allowed", 5], message: "An item past the end" },
         { path: ["allowed", "footer.copyright"], message: "A record's key" },
         { path: ["allowed", "1"], message: "A position as text" },
       ];
-      expect(unplacedIssues([list("url", "note")], { allowed: items }, nowhere)).toEqual(nowhere);
+      expect(itemOwnIssuesOf(several, items, nowhere)).toEqual({});
+      expect(unplacedIssues([several], { allowed: items }, nowhere)).toEqual(nowhere);
     });
+  });
+});
+
+describe("a problem about a whole item (#2629)", () => {
+  type Hours = { readonly hours: readonly { id: string; days: string; opens: string }[] };
+  const OVERLAP = "These hours overlap the ones above.";
+  // Friday's hours overlap Monday to Friday's, wherever Friday is in the list.
+  const hoursSpec: FormSpec<Hours, Hours> = {
+    fields: [
+      {
+        kind: "list",
+        name: "hours",
+        label: "Opening hours",
+        itemLabel: "Hours",
+        itemFields: [
+          { kind: "text", name: "days", label: "Days" },
+          { kind: "text", name: "opens", label: "Opens" },
+        ],
+      },
+    ],
+    schema: {
+      "~standard": {
+        validate: (value) => {
+          const { hours } = value as Hours;
+          const issues = hours.flatMap((each, index) =>
+            each.days === "Friday" && each.opens < "17:00"
+              ? [{ path: ["hours", index], message: OVERLAP }]
+              : [],
+          );
+          return issues.length === 0 ? { value: value as Hours } : { issues };
+        },
+      },
+    },
+    toModel: (values) => values,
+  };
+  const sunday = { id: "sunday", days: "Sunday", opens: "10:00" };
+  const weekdays = { id: "weekdays", days: "Monday to Friday", opens: "09:00" };
+  const friday = { id: "friday", days: "Friday", opens: "16:00" };
+  const shown = (form: {
+    readonly fields: readonly FormField[];
+    readonly values: Hours;
+    readonly issues: readonly FormIssue[];
+  }) => {
+    const [field] = form.fields;
+    if (field === undefined) throw new Error("No list");
+    return itemOwnIssuesOf(field, itemsOf(form.values.hours), form.issues);
+  };
+
+  it("stays on its item's row when an item above it is removed", () => {
+    const { result } = renderHook(() => useForm(hoursSpec, { hours: [sunday, weekdays, friday] }));
+    act(() => {
+      result.current.submit();
+    });
+    expect(shown(result.current)).toEqual({ friday: OVERLAP });
+
+    act(() => result.current.change("hours", { type: "remove", id: "sunday" }));
+
+    expect(shown(result.current)).toEqual({ friday: OVERLAP });
+  });
+
+  it("shows once one of its item's changed fields is left, and clears once a change ends it", () => {
+    const { result } = renderHook(() =>
+      useForm(hoursSpec, { hours: [weekdays, { ...friday, opens: "18:00" }] }),
+    );
+    act(() =>
+      result.current.change("hours", { type: "edit", id: "friday", name: "opens", value: "16:00" }),
+    );
+    expect(shown(result.current)).toEqual({});
+
+    act(() => result.current.leaveItem("hours", "friday", "opens"));
+    expect(shown(result.current)).toEqual({ friday: OVERLAP });
+
+    act(() =>
+      result.current.change("hours", { type: "edit", id: "friday", name: "opens", value: "17:00" }),
+    );
+    expect(shown(result.current)).toEqual({});
   });
 });
 

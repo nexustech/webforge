@@ -31,6 +31,7 @@ import {
   type FormState,
   issueOf,
   itemIssuesOf,
+  itemOwnIssuesOf,
   itemsOf,
   optionalOf,
   unplacedIssues,
@@ -148,7 +149,11 @@ export function Form<V extends FormValues, Out>({
   useEffect(() => {
     if (attempts === 0) return undefined;
     const frame = requestAnimationFrame(() => {
-      const marked = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      // The first in the form's order: a field at fault, or the row of a list's item at fault as a
+      // whole, which no field of it shows (#2629).
+      const marked = root.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"], [data-item-problem]',
+      );
       // With none marked, the first problem shown where nothing can be focused is where the person
       // looks: those no field shows (#2612), or a list's own (#2617).
       if (marked) marked.focus();
@@ -209,6 +214,7 @@ export function Form<V extends FormValues, Out>({
       {...(field.kind === "list"
         ? {
             itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues),
+            itemOwnErrors: itemOwnIssuesOf(field, itemsOf(form.values[field.name]), issues),
             problemsRevealed: form.attempts,
           }
         : {})}
@@ -553,6 +559,7 @@ function FormFieldRow({
   error,
   reserveError,
   itemErrors,
+  itemOwnErrors,
   problemsRevealed,
   renderers,
   optional,
@@ -568,6 +575,7 @@ function FormFieldRow({
   readonly error: string | undefined;
   readonly reserveError: boolean;
   readonly itemErrors?: FieldRendererProps["itemErrors"];
+  readonly itemOwnErrors?: FieldRendererProps["itemOwnErrors"];
   readonly problemsRevealed?: number;
   readonly renderers: FieldRenderers;
   /** Whether it may be left empty, which its label says ({@link optionalOf}). */
@@ -592,6 +600,7 @@ function FormFieldRow({
         ...props,
         ...fieldOff(field.disabledReason),
         ...(itemErrors === undefined ? {} : { itemErrors }),
+        ...(itemOwnErrors === undefined ? {} : { itemOwnErrors }),
         ...(problemsRevealed === undefined ? {} : { problemsRevealed }),
         field,
         value,
