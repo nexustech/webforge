@@ -1,0 +1,48 @@
+// #2158: a site has one list of its components, which can change with the site (ADR 0028), so app
+// code never reads Webforge's own fixed list: `siteLibrary` from @webforge/site-components, or
+// `CATALOGUE` from its catalogue-data. The renderer asks the session (`session.library`,
+// `session.catalogue()`), the worker each job's list (`builtInComponents`), and main the file's.
+// biome.json gives this to app code and the core packages, leaving out tests, test helpers,
+// stories, bench/, e2e/ and the modules that make the lists (`catalogue-of.ts`, the catalogue's
+// index, `builtInComponents`' module). It reports:
+// - a static import that names either, renamed too (`import { CATALOGUE as fixed }`);
+// - a dynamic import that takes either, as `const { CATALOGUE } = await import(…)` or
+//   `import(…).then(({ CATALOGUE }) => …)` do.
+// A place that keeps the fixed list on purpose (the usage summary and Diagnostics, which never
+// count or name a site's own component; main's publish gate until #2159) says why in a
+// `biome-ignore lint/plugin/no-fixed-component-list` comment.
+language js
+
+// From the package or its catalogue-data, in any quotes.
+pattern component_list_module() {
+  or {
+    r"[\"'`]@webforge/site-components[\"'`]",
+    r"[\"'`]@webforge/site-components/catalogue-data[\"'`]"
+  }
+}
+
+// What names the fixed list, renamed too.
+pattern names_fixed_list() {
+  or {
+    r"[\s\S]*\bCATALOGUE\b[\s\S]*",
+    r"[\s\S]*\bsiteLibrary\b[\s\S]*"
+  }
+}
+
+or {
+  `import $clause from $source` as $import where {
+    $source <: component_list_module(),
+    $clause <: names_fixed_list(),
+    register_diagnostic(span=$import, severity="error", message="Don't import Webforge's fixed list of components: read the site's (session.library or session.catalogue() in the renderer, builtInComponents in the worker), which can change with the site (#2158).")
+  },
+  `const $taken = await import($source)` as $import where {
+    $source <: component_list_module(),
+    $taken <: names_fixed_list(),
+    register_diagnostic(span=$import, severity="error", message="Don't import Webforge's fixed list of components: read the site's (session.library or session.catalogue() in the renderer, builtInComponents in the worker), which can change with the site (#2158).")
+  },
+  `import($source).then(($taken) => $_)` as $import where {
+    $source <: component_list_module(),
+    $taken <: names_fixed_list(),
+    register_diagnostic(span=$import, severity="error", message="Don't import Webforge's fixed list of components: read the site's (session.library or session.catalogue() in the renderer, builtInComponents in the worker), which can change with the site (#2158).")
+  }
+}

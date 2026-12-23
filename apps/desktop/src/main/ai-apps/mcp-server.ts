@@ -20,6 +20,7 @@ import {
   toMcpTool,
 } from "@webforge/commands";
 import { t } from "@webforge/i18n";
+// biome-ignore lint/plugin/no-fixed-component-list: with no site open, the resource is Webforge's own list (AIB-1)
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../../shared/ai-tools.js";
 import {

@@ -1,4 +1,5 @@
 import { isMessageKey, type MessageKey, t } from "@webforge/i18n";
+// biome-ignore lint/plugin/no-fixed-component-list: Diagnostics never names a site's own component, the person's content (#2158)
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IDS } from "@webforge/templates";
 import { AI_CLIENTS } from "../../shared/ai-clients/index.js";
