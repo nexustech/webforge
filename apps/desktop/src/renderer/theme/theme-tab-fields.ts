@@ -27,10 +27,10 @@ import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { themeFieldName } from "../editor/theme-field-name.js";
 import { followThemeChange } from "../editor/theme-preview.js";
+import { pairingAbout, pairingName, presetAbout, presetName } from "../shell/theme-names.js";
 import { contrastWarnings } from "./contrast-warnings.js";
 import { groupLabel, settingLabel, tokenHelp, tokenOptions } from "./theme-controls.js";
 import {
-  presetName,
   setColor,
   setFont,
   setPairing,
@@ -40,7 +40,6 @@ import {
   switchPreset,
   type ThemeAsks,
 } from "./theme-edits.js";
-import { named } from "./theme-words.js";
 
 /**
  * The Theme tab's fields, drawn from the theme's settings as `@webforge/themes` describes them
@@ -136,13 +135,17 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
     label: settingLabel(setting),
   };
   switch (setting.kind) {
-    case "theme":
+    case "theme": {
+      // The person's own may no longer look as the theme it began from: no words for it (#2109).
+      const about = theme.own === undefined ? presetAbout(theme.preset) : undefined;
       return {
         kind: "select",
         ...common,
+        ...(about === undefined ? {} : { help: about }),
         options: presetOptions(context),
         value: theme.own === undefined ? theme.preset : ownValue({ own: theme.own }),
       };
+    }
     case "colour": {
       const { role } = setting;
       if (setting.palette !== "colors" || !isEssentialColour(role)) return undefined;
@@ -160,14 +163,13 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
     }
     case "pairing": {
       const pairing = pairingOf(theme);
+      const about = pairing === undefined ? undefined : pairingAbout(pairing.id);
       return {
         kind: "select",
         ...common,
+        ...(about === undefined ? {} : { help: about }),
         options: [
-          ...FONT_PAIRINGS.map((each) => ({
-            label: named(`fonts.pairing.${each.id}`) ?? each.id,
-            value: each.id,
-          })),
+          ...FONT_PAIRINGS.map((each) => ({ label: pairingName(each.id), value: each.id })),
           ...(pairing === undefined ? [{ label: t("theme.fonts.own"), value: OWN_PAIRING }] : []),
         ],
         value: pairing?.id ?? OWN_PAIRING,

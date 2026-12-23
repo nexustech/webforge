@@ -4,6 +4,7 @@ exports[`the Theme tab's fields (5.57: pinned before the description) > draws a 
 [
   {
     "group": "content",
+    "help": "Plain and bright, a neutral start for any business",
     "kind": "select",
     "label": "Theme",
     "name": "preset",
@@ -171,6 +172,7 @@ exports[`the Theme tab's fields (5.57: pinned before the description) > draws a 
   },
   {
     "group": "content",
+    "help": "Plain and clear, for any business",
     "kind": "select",
     "label": "Font pairing",
     "name": "fonts.pairing",
@@ -1163,6 +1165,7 @@ exports[`the Theme tab's fields (5.57: pinned before the description) > draws a 
 [
   {
     "group": "content",
+    "help": "Plain and bright, a neutral start for any business",
     "kind": "select",
     "label": "Theme",
     "name": "preset",
@@ -1330,6 +1333,7 @@ exports[`the Theme tab's fields (5.57: pinned before the description) > draws a 
   },
   {
     "group": "content",
+    "help": "Plain and clear, for any business",
     "kind": "select",
     "label": "Font pairing",
     "name": "fonts.pairing",
@@ -4021,6 +4025,7 @@ exports[`the Theme tab's fields (5.57: pinned before the description) > draws on
   },
   {
     "group": "content",
+    "help": "Plain and clear, for any business",
     "kind": "select",
     "label": "Font pairing",
     "name": "fonts.pairing",

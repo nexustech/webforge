@@ -29,6 +29,7 @@ import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { BUSINESS_ABOUT_MAX, type NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { QUICK_START_STEPS } from "../../shared/usage.js";
+import { presetName } from "../shell/theme-names.js";
 import { recipeName } from "../site/index.js";
 import { readPixels } from "../theme/index.js";
 import { recordUsage } from "../usage.js";
@@ -55,7 +56,7 @@ import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
 import { ThemeList, ThemeSwatches } from "./ThemeList.js";
-import { presetLabel, TEMPLATE_GRID, templateName } from "./template-labels.js";
+import { TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** One of {@link QUICK_START_STEPS}. */
 export type QuickStartStep = (typeof QUICK_START_STEPS)[number];
@@ -574,7 +575,7 @@ function DetailsStep({
     { colours: { kind: "theme" }, label: t("quickStart.colours.theme") },
     ...palettesFor(answers.theme).map((preset) => ({
       colours: { kind: "palette", preset } as const,
-      label: presetLabel(preset),
+      label: presetName(preset),
     })),
     ...(logo === null
       ? []

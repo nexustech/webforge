@@ -102,3 +102,9 @@ export {
   tokenValue,
   WEIGHTS,
 } from "./theme-settings.js";
+export {
+  pairingAboutKey,
+  pairingNameKey,
+  themeAboutKey,
+  themeNameKey,
+} from "./theme-words.js";

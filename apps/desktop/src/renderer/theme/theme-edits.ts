@@ -1,9 +1,4 @@
-import {
-  type ComponentMessageKey,
-  isComponentMessageKey,
-  plural,
-  t,
-} from "@webforge/i18n/components";
+import { type ComponentMessageKey, plural, t } from "@webforge/i18n/components";
 import {
   type ColorRole,
   colorFieldsIn,
@@ -42,6 +37,7 @@ import {
 } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
+import { presetName } from "../shell/theme-names.js";
 
 /** What the theme's edits change the site through: its history, as labelled undo steps. */
 export type ThemeSession = Pick<EditorSession, "edit" | "library"> & {
@@ -152,12 +148,6 @@ const COLOR_HISTORY: Readonly<Record<EssentialColour, ComponentMessageKey>> = {
   "base-100": "theme.history.color.surface",
   "base-content": "theme.history.color.text",
 };
-
-/** A preset's name (`theme.preset.<name>`); its own name for one the catalogue hasn't named yet. */
-export function presetName(preset: string): string {
-  const key = `theme.preset.${preset}`;
-  return isComponentMessageKey(key) ? t(key) : preset;
-}
 
 /** A theme's name: the person's own name for it (2.23), or its preset's. */
 export const themeName = (tokens: ThemeTokens): string =>
