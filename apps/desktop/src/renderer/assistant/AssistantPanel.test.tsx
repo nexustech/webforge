@@ -106,6 +106,61 @@ describe("the assistant's panel (6.9c)", () => {
     expect(screen.queryByRole("textbox", { name: "Message the assistant" })).toBeNull();
   });
 
+  const KEPT = "Webforge couldn't keep your answer for this site. Try again.";
+  it.each([
+    ["Use on This Site", { asked: false, allowed: false }, KEPT],
+    ["Not Now", { asked: false, allowed: false }, KEPT],
+    ["Use on This Site", { asked: true, allowed: false }, KEPT],
+    [
+      "Stop Using on This Site",
+      { asked: true, allowed: true },
+      "Webforge couldn't stop using the assistant on this site, so it's still in use here. Try again.",
+    ],
+  ] as const)(
+    "says where it was given that %s couldn't be kept, until it's given again (#2749)",
+    async (name, siteConsent, said) => {
+      const { api, user } = shown({ siteConsent });
+      const keep = vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
+      const button = await screen.findByRole("button", { name });
+
+      await user.click(button);
+      expect((await screen.findByRole("alert")).textContent).toBe(said);
+      // Where it was: the same question, its button still there to answer again.
+      expect(screen.getByRole("button", { name })).toBe(button);
+
+      await user.click(button);
+      await waitFor(() => expect(keep).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    },
+  );
+
+  it("says nothing of an answer it couldn't keep once requests go somewhere else (#2749)", async () => {
+    const { api, user } = shown({ siteConsent: { asked: false, allowed: false } });
+    vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
+    await user.click(await screen.findByRole("button", { name: "Use on This Site" }));
+    expect(await screen.findByRole("alert")).toBeDefined();
+
+    // The month's spend: the same question, still not answered.
+    const spent = { ...FAKE_STATUS.month, spentUsd: 1 };
+    act(() => api.emit({ type: "status", status: { ...FAKE_STATUS, month: spent } }));
+    expect(screen.getByRole("alert")).toBeDefined();
+
+    // Another server: the question names it, asked afresh.
+    const server = {
+      ...FAKE_STATUS,
+      provider: {
+        kind: "server" as const,
+        baseUrl: "https://ai.example.org/v1",
+        hasKey: false,
+        onLocalNetwork: false,
+      },
+      reach: "server" as const,
+    };
+    act(() => api.emit({ type: "status", status: server }));
+    expect(await screen.findByText(/sent to ai\.example\.org/)).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("opens a reply's link through main, as the reply wrote it", async () => {
     const { api, user } = shown({
       reply: { text: "See [our hours](HTTPS://Bakery.example/hours)." },

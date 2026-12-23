@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Check, Field, TextInput } from "./form.js";
+import { Check, ErrorText, Field, TextInput } from "./form.js";
 
 afterEach(cleanup);
 
@@ -44,6 +44,17 @@ describe("Field (R10)", () => {
 
     expect(input.hasAttribute("aria-invalid")).toBe(false);
     expect(input.hasAttribute("aria-describedby")).toBe(false);
+  });
+});
+
+describe("ErrorText", () => {
+  it("is read out as it comes when it's an alert, and only then (#2696)", () => {
+    render(<ErrorText message="Nothing typed." />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    cleanup();
+
+    render(<ErrorText role="alert" message="Webforge couldn't do it. Try again." />);
+    expect(screen.getByRole("alert").textContent).toBe("Webforge couldn't do it. Try again.");
   });
 });
 

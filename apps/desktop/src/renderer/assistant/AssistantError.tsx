@@ -1,3 +1,4 @@
+import { ErrorText } from "@webforge/editor-ui";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { errorMessage } from "./error-actions.js";
 
@@ -15,8 +16,10 @@ type AssistantErrorProps = {
  */
 export function AssistantError({ code, provider }: AssistantErrorProps) {
   return (
-    <p role="alert" className="m-0 text-xs text-destructive-text [overflow-wrap:anywhere]">
-      {errorMessage(code, provider)}
-    </p>
+    <ErrorText
+      role="alert"
+      message={errorMessage(code, provider)}
+      className="[overflow-wrap:anywhere]"
+    />
   );
 }
