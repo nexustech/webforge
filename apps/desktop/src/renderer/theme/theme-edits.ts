@@ -28,6 +28,7 @@ import type {
 } from "@webforge/themes";
 import {
   brandedTheme,
+  COLOUR_ROLE_KEYS,
   catalogueFont,
   fontRefOf,
   inverseColors,
@@ -152,33 +153,6 @@ export const COLOR_WORDS: Readonly<
   accent: { name: "colour.role.secondAccent", history: "theme.history.color.secondAccent" },
   "base-100": { name: "colour.role.surface", history: "theme.history.color.surface" },
   "base-content": { name: "colour.role.text", history: "theme.history.color.text" },
-};
-
-/**
- * Every colour role's name, as Theme Studio's palette rows show it: the glossary's Brand, Accent,
- * Second accent, Surface and Text, the surfaces after them, and each colour's text.
- */
-export const ROLE_NAMES: Readonly<Record<ColorRole, ComponentMessageKey>> = {
-  "base-100": "colour.role.surface",
-  "base-200": "theme.role.surface2",
-  "base-300": "theme.role.surface3",
-  "base-content": "colour.role.text",
-  primary: "colour.role.brand",
-  "primary-content": "theme.role.onBrand",
-  secondary: "colour.role.accent",
-  "secondary-content": "theme.role.onAccent",
-  accent: "colour.role.secondAccent",
-  "accent-content": "theme.role.onSecondAccent",
-  neutral: "theme.role.neutral",
-  "neutral-content": "theme.role.onNeutral",
-  info: "theme.role.info",
-  "info-content": "theme.role.onInfo",
-  success: "theme.role.success",
-  "success-content": "theme.role.onSuccess",
-  warning: "theme.role.warning",
-  "warning-content": "theme.role.onWarning",
-  error: "theme.role.error",
-  "error-content": "theme.role.onError",
 };
 
 /** A preset's name (`theme.preset.<name>`); its own name for one the catalogue hasn't named yet. */
@@ -493,7 +467,7 @@ export async function setPaletteColor(
   const tokens = theme(session);
   const now = (palette === "colors" ? tokens.colors : inverseColors(tokens))[role];
   if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
-  const name = t(ROLE_NAMES[role]);
+  const name = t(COLOUR_ROLE_KEYS[role]);
   const reversed = palette === "inverse";
   return changeTheme(
     session,

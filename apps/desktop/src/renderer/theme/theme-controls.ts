@@ -1,11 +1,10 @@
-import { t } from "@webforge/i18n/components";
 import {
   isTokenSetting,
+  settingLabelKey,
   THEME_SETTINGS,
   type ThemeSetting,
   type TokenSetting,
 } from "@webforge/themes";
-import { ROLE_NAMES } from "./theme-edits.js";
 import { named } from "./theme-words.js";
 
 /**
@@ -21,28 +20,9 @@ export const TOKEN_CONTROLS: readonly TokenSetting[] = THEME_SETTINGS.filter(isT
 /** A group's name: Buttons, Corners; its own id where it has none yet. */
 export const groupLabel = (group: string): string => named(`theme.group.${group}`) ?? group;
 
-/** A setting's name, as its row shows it. */
-export function settingLabel(setting: ThemeSetting): string {
-  switch (setting.kind) {
-    case "theme":
-      return t("theme.preset.label");
-    case "colour":
-      return t(ROLE_NAMES[setting.role]);
-    case "ownColours":
-      return t("theme.studio.own.title");
-    case "pairing":
-      return t("theme.fonts.pairing");
-    case "font":
-      return t(`theme.fonts.${setting.role}`);
-    case "textScale":
-      return t("theme.textScale");
-    case "textStep":
-      return t(`theme.textStyle.${setting.style}`);
-    case "choice":
-    case "toggle":
-      return named(`theme.token.${setting.id}`) ?? setting.id;
-  }
-}
+/** A setting's name, as its row shows it: the words of its key; its own id where it has none yet. */
+export const settingLabel = (setting: ThemeSetting): string =>
+  named(settingLabelKey(setting)) ?? setting.id;
 
 /** One of a token's values, in words. */
 export const valueLabel = (setting: TokenSetting, value: string): string =>

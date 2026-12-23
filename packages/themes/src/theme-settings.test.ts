@@ -1,3 +1,4 @@
+import { isComponentMessageKey } from "@webforge/i18n/components";
 import {
   COLOR_ROLES,
   copyTheme,
@@ -13,11 +14,13 @@ import { z } from "zod";
 import { FONT_PAIRINGS } from "./fonts/catalogue.js";
 import { themePreset } from "./presets.js";
 import {
+  COLOUR_ROLE_KEYS,
   ESSENTIAL_COLOURS,
   isTokenSetting,
   LEADINGS,
   LEFT_OUT,
   setTokenValue,
+  settingLabelKey,
   TEXT_PARTS,
   THEME_SETTING_GROUPS,
   THEME_SETTINGS,
@@ -210,6 +213,21 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
       "textScale",
       ...TOKEN_IDS,
     ]);
+  });
+
+  it("names each setting by a key the words have, for the renderer and help-check (5.57)", () => {
+    const unnamed = THEME_SETTINGS.filter(
+      (setting) => !isComponentMessageKey(settingLabelKey(setting)),
+    );
+    expect(unnamed.map((setting) => setting.id)).toEqual([]);
+    expect(settingLabelKey(token("buttons.style"))).toBe("theme.token.buttons.style");
+    expect(
+      THEME_SETTINGS.filter((setting) => setting.kind === "textStep").map(settingLabelKey),
+    ).toEqual(TEXT_STYLES.flatMap((style) => TEXT_PARTS.map(() => `theme.textStyle.${style}`)));
+    // A reversed colour is named as its page colour is, under Theme Studio's Reversed heading.
+    const reversed = THEME_SETTINGS.find((setting) => setting.id === "inverse.primary");
+    if (reversed === undefined) throw new Error("no inverse.primary");
+    expect(settingLabelKey(reversed)).toBe(COLOUR_ROLE_KEYS.primary);
   });
 
   it("marks the site's own choices, which a theme taken keeps (5.44)", () => {

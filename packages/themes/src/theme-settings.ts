@@ -1,3 +1,4 @@
+import type { ComponentMessageKey } from "@webforge/i18n/components";
 import {
   COLOR_ROLES,
   type ColorRole,
@@ -20,6 +21,34 @@ import { themePreset } from "./presets.js";
  * only: its words are the renderer's (`theme.token.*`, `theme.group.*`), and an AI's are the command
  * layer's.
  */
+
+/**
+ * Each colour role's name, by its key (the words are the renderer's): the glossary's Brand, Accent,
+ * Second accent, Surface and Text, the surfaces after them, and each colour's text, as Theme
+ * Studio's palette rows show them.
+ */
+export const COLOUR_ROLE_KEYS: Readonly<Record<ColorRole, ComponentMessageKey>> = {
+  "base-100": "colour.role.surface",
+  "base-200": "theme.role.surface2",
+  "base-300": "theme.role.surface3",
+  "base-content": "colour.role.text",
+  primary: "colour.role.brand",
+  "primary-content": "theme.role.onBrand",
+  secondary: "colour.role.accent",
+  "secondary-content": "theme.role.onAccent",
+  accent: "colour.role.secondAccent",
+  "accent-content": "theme.role.onSecondAccent",
+  neutral: "theme.role.neutral",
+  "neutral-content": "theme.role.onNeutral",
+  info: "theme.role.info",
+  "info-content": "theme.role.onInfo",
+  success: "theme.role.success",
+  "success-content": "theme.role.onSuccess",
+  warning: "theme.role.warning",
+  "warning-content": "theme.role.onWarning",
+  error: "theme.role.error",
+  "error-content": "theme.role.onError",
+};
 
 /** The colours the Theme tab offers by the glossary's names (23 Oct 2026): the essential ones. */
 export const ESSENTIAL_COLOURS = [
@@ -325,6 +354,33 @@ export const THEME_SETTING_GROUPS: readonly string[] = [
   ...OWN_GROUPS,
   ...new Set(TOKENS.map((setting) => setting.group)),
 ];
+
+/**
+ * The key of `setting`'s name, as its row shows it (5.57): the words are the renderer's (`t()` of
+ * it) and help-check's, never this package's. A token's is `theme.token.<id>`, which its words test
+ * holds to a message.
+ */
+export function settingLabelKey(setting: ThemeSetting): string {
+  switch (setting.kind) {
+    case "theme":
+      return "theme.preset.label";
+    case "colour":
+      return COLOUR_ROLE_KEYS[setting.role];
+    case "ownColours":
+      return "theme.studio.own.title";
+    case "pairing":
+      return "theme.fonts.pairing";
+    case "font":
+      return `theme.fonts.${setting.role}`;
+    case "textScale":
+      return "theme.textScale";
+    case "textStep":
+      return `theme.textStyle.${setting.style}`;
+    case "choice":
+    case "toggle":
+      return `theme.token.${setting.id}`;
+  }
+}
 
 /** Whether `setting` is a token's: a choice or a toggle. */
 export const isTokenSetting = (setting: ThemeSetting): setting is TokenSetting =>

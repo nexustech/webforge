@@ -86,12 +86,14 @@ export type {
   TokenSetting,
 } from "./theme-settings.js";
 export {
+  COLOUR_ROLE_KEYS,
   ESSENTIAL_COLOURS,
   FONT_ROLES,
   isTokenSetting,
   LEADINGS,
   LEFT_OUT,
   setTokenValue,
+  settingLabelKey,
   TEXT_PARTS,
   TEXT_SCALES,
   THEME_SETTING_GROUPS,
