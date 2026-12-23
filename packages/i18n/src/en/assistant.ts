@@ -138,6 +138,11 @@ export const assistant = {
   "assistant.site.allow": "Use on This Site",
   "assistant.site.deny": "Not Now",
   "assistant.site.stop": "Stop Using on This Site",
+  // This site's answer couldn't be kept (#2749), said where it was given.
+  "assistant.site.failed": "{appName} couldn't keep your answer for this site. Try again.",
+  // Stop Using on This Site couldn't be kept (#2749): the assistant is still used here.
+  "assistant.site.stop.failed":
+    "{appName} couldn't stop using the assistant on this site, so it's still in use here. Try again.",
   // OpenRouter's sign-in (ADR 0026 §3): the key's label in the person's account, never the
   // computer's name, and the page the browser shows after it.
   "assistant.signIn.keyLabel": "{appName}, {date}",
@@ -248,6 +253,12 @@ export const assistant = {
     "Turning it on shows what it sends, and to whom, before anything is sent.",
   "assistant.settings.turnOn": "Turn On…",
   "assistant.settings.turnOff": "Turn Off",
+  // Turn Off came back failed with the assistant still on (#2696).
+  "assistant.settings.turnOff.failed": "{appName} couldn't turn the assistant off. Try again.",
+  // Turned off, but a key couldn't be deleted (#2696): it stays on this computer until it is.
+  "assistant.settings.keyKept.failed":
+    "The assistant is off, but {appName} couldn't delete its key from this computer. Click Delete Key to try again.",
+  "assistant.settings.deleteKey": "Delete Key",
   "assistant.settings.limit": "Monthly limit",
   "assistant.settings.limitField": "Limit in US dollars",
   "assistant.settings.setLimit": "Set Limit",
@@ -270,6 +281,8 @@ export const assistant = {
     "A model running on this computer with LM Studio: nothing leaves it.",
   "assistant.provider.server": "Another server",
   "assistant.provider.server.hint": "A server you name that offers AI models.",
+  // A change of provider main couldn't make (#2696): requests still go where they went.
+  "assistant.provider.failed": "{appName} couldn't change where requests go. Try again.",
   "assistant.provider.address": "Server address",
   "assistant.provider.addressPlaceholder": "https://",
   "assistant.provider.addressHint": "Enter the server's web address, starting with https://.",

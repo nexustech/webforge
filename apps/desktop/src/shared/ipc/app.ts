@@ -1,7 +1,11 @@
 import { languageTagSchema } from "@webforge/model";
 import { z } from "zod";
 import { diagnosticsSavedSchema, diagnosticsSchema } from "../diagnostics.js";
-import { errorDetailsSchema, rendererErrorKindSchema } from "../error-details.js";
+import {
+  errorDetailsSchema,
+  failureCodeSchema,
+  rendererErrorKindSchema,
+} from "../error-details.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { editorUsageSchema } from "../usage.js";
@@ -17,9 +21,6 @@ export type AppInfo = z.infer<typeof appInfoSchema>;
 
 /** Where a handled failure happened, by area and action: `clipboard.paste`, `command.edit.undo`. */
 export const failureContextSchema = z.string().regex(/^[a-z][a-zA-Z0-9.-]{0,63}$/);
-
-/** An error as `errorCode` gives it: a name, and maybe a code (`Error ENOENT`), or a type. */
-const failureCodeSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,64}(?: [A-Za-z0-9_.:-]{1,64})?$/);
 
 /** A command's id, as the renderer's registry names it (`edit.undo`, `site.settings`). */
 const commandIdSchema = z.string().regex(/^[a-z][a-zA-Z0-9.-]{0,63}$/);

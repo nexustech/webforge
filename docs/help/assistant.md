@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-22
+updated: 2026-12-23
 status: partial
 ---
 
@@ -18,11 +18,12 @@ It's off until you turn it on, and {appName} shows what it sends, and to whom, b
 
 Open [Settings](settings.md#assistant) and click **Assistant Settings…**, or click **Set Up the Assistant…** in the assistant's panel. What you change there happens at once, without **Save**.
 
-- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer.
+- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer. If the key can't be deleted, {appName} says so, and the key stays on this computer until it is: click **Delete Key** to try again.
 - **Where requests go:**
   - _OpenRouter_, an online service with many AI models. Your own OpenRouter account pays. Click **Sign In with OpenRouter…** and finish in your browser, or **Sign In with a Code…** and paste the code OpenRouter shows.
   - _Ollama on this computer_ or _LM Studio on this computer_: a model running on this computer. Nothing leaves it.
   - _Another server_: a server you name that offers AI models. Enter its **Server address**, starting with `https://`, and click **Use This Server**. If it needs a key, enter it and click **Save Key**. An address starting with `http://` on another computer is unencrypted, so no key is sent to it.
+  - If {appName} can't change where requests go, it says so, and they still go where they went before.
 - **Model:** choose **The model that answers**. Each shows about what a reply costs, and the ones {appName} has tested say _tested_. A model that costs more than most asks first. If the list can't be read, such as when your server isn't answering, {appName} says why: click **Try Again** to read it again.
 - **Monthly limit:** between $1 and $1,000 ($5 at first). {appName} tells you at 80%, and the assistant stops at the limit until next month. A suggestion you cancel, or a reply you stop, still counts toward it: the provider may charge for what it wrote before you stopped it. {appName} counts that as nearly as OpenRouter lets it tell, which may be more than it cost.
 
@@ -36,7 +37,7 @@ Each of these buttons, and **Set Limit**, waits for what it needs: until then it
 
 ## Each site asks first
 
-The first time you use the assistant on a site, {appName} asks whether to use it there, and says who will receive the site's content. Click **Use on This Site** or **Not Now**. Your answer stays on this computer, never in the site file. A model on this computer doesn't ask, because nothing leaves it. If your answer can't be kept when you've asked for a rewrite or new words, {appName} says so: click **Try Again** to be asked again.
+The first time you use the assistant on a site, {appName} asks whether to use it there, and says who will receive the site's content. Click **Use on This Site** or **Not Now**. Your answer stays on this computer, never in the site file. A model on this computer doesn't ask, because nothing leaves it. If your answer can't be kept, {appName} says so where you gave it: give it again. If **Stop Using on This Site** can't be kept, {appName} says the assistant is still in use on the site. When you've asked for a rewrite or new words, click **Try Again** to be asked again.
 
 **Stop Using on This Site**, at the top of the panel, takes your yes back. **Use on This Site** gives it again.
 

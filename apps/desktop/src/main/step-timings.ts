@@ -15,10 +15,9 @@ import { e2eSwitch } from "./e2e-hooks.js";
 /** The steps, by name. Images are numbered, never named: an image's name is the site's content. */
 export type StepName =
   | CreateProjectStep
-  // A new site's template images: each read, checked and hashed, then all stored at once (#1852).
+  // A new site's template images, each read, checked and hashed (#1852); the storage writer then
+  // builds the file, its steps among `CreateProjectStep`'s (#2614).
   | `prepare image ${number} of ${number}`
-  | "store the images"
-  | "save the site"
   | "open the session"
   | "a frame finished loading"
   // Each committed write's two parts (#1621), for the commit's budget: ours, and the disk's flush.
@@ -48,7 +47,12 @@ function record(step: StepName, start: number): void {
 
 /** Records `step` as having taken `ms`, ending now: to a tenth of a ms, as a write's parts are a few. */
 function recordTook(step: StepName, ms: number): void {
-  steps.push({ step, ms: Math.round(ms * 10) / 10, at: Date.now() });
+  keep({ step, ms, at: Date.now() });
+}
+
+/** Keeps `timed`, to a tenth of a ms, and only the latest {@link MAX_STEPS}. */
+function keep({ step, ms, at }: TimedStep): void {
+  steps.push({ step, ms: Math.round(ms * 10) / 10, at });
   if (steps.length > MAX_STEPS) steps.splice(0, steps.length - MAX_STEPS);
 }
 
@@ -83,6 +87,14 @@ export async function timeStepLater<T>(step: StepName, run: () => Promise<T>): P
   } finally {
     record(step, start);
   }
+}
+
+/**
+ * Records steps another thread ran and timed, each as it took and when it ended: the storage
+ * writer's build of a New Site file (#2614), under the names main gave them when it ran them.
+ */
+export function recordSteps(timed: readonly TimedStep[]): void {
+  if (ON) for (const each of timed) keep(each);
 }
 
 /** Notes that `step` happened now, taking no time of its own: a frame that finished loading. */

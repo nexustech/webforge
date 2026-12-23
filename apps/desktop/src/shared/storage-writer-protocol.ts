@@ -1,5 +1,6 @@
-import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, sha256HexSchema } from "@webforge/model";
+import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, sha256HexSchema, siteDocSchema } from "@webforge/model";
 import { z } from "zod";
+import { failureCodeSchema } from "./error-details.js";
 
 // Messages between the main process and the storage writer thread (R13b, ADR 0013). An import
 // takes two steps: the thread prepares it (reads, checks and hashes the file) while the main
@@ -60,11 +61,15 @@ const storeRequestSchema = z.strictObject({
 });
 
 /**
- * Store the bytes prepared under each `prepared` as its Media item's asset in `sitePath`, in one
- * transaction, all or none, in the order given: a new site's template images (#1852).
+ * Build a New Site file at `sitePath`, whole, named `name`: the bytes prepared under each item's
+ * `prepared` as its Media item's asset, in the order given, and `site`'s documents, then moved
+ * into place over whatever was there (#2614, ADR 0029). The file isn't the open site's, and
+ * nothing else has it open. The Blank template has no images.
  */
-const storeAllRequestSchema = z.strictObject({
+const buildSiteRequestSchema = z.strictObject({
   sitePath: z.string().min(1),
+  name: z.string().min(1).max(200),
+  site: siteDocSchema,
   items: z
     .array(
       z.strictObject({
@@ -73,7 +78,6 @@ const storeAllRequestSchema = z.strictObject({
         originalName: z.string().min(1).max(255),
       }),
     )
-    .min(1)
     .max(MAX_FILES),
 });
 
@@ -153,6 +157,38 @@ const storeOutcomeSchema = z.discriminatedUnion("status", [
 /** See {@link storeOutcomeSchema}. */
 export type StoreOutcome = z.infer<typeof storeOutcomeSchema>;
 
+/** The steps of building a New Site file the writer times, under the names main records them by. */
+const BUILD_SITE_STEPS = [
+  "make the file",
+  "store the images",
+  "save the site",
+  "flush the new file",
+  "move into place",
+] as const;
+
+/**
+ * What came of building a New Site file: built, with each step's time and when it ended (ms since
+ * 1970), for the E2E tests' step times (#1560); or not, with the error's code when there was one.
+ */
+const buildSiteOutcomeSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("built"),
+    steps: z
+      .array(
+        z.strictObject({
+          step: z.enum(BUILD_SITE_STEPS),
+          ms: z.number().nonnegative(),
+          at: z.number().nonnegative(),
+        }),
+      )
+      .max(BUILD_SITE_STEPS.length),
+  }),
+  z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
+]);
+
+/** See {@link buildSiteOutcomeSchema}. */
+export type BuildSiteOutcome = z.infer<typeof buildSiteOutcomeSchema>;
+
 /** What came of storing files' bytes: their hashes, in order, or not stored. */
 const putBlobsOutcomeSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("put"), hashes: z.array(hashSchema).max(MAX_FILES) }),
@@ -194,9 +230,9 @@ export type CleanUpOutcome = z.infer<typeof cleanUpOutcomeSchema>;
 export const WRITER_JOBS = {
   prepare: { request: prepareRequestSchema, outcome: prepareOutcomeSchema },
   store: { request: storeRequestSchema, outcome: storeOutcomeSchema },
-  "store-all": { request: storeAllRequestSchema, outcome: storeOutcomeSchema },
   "put-blobs": { request: putBlobsRequestSchema, outcome: putBlobsOutcomeSchema },
   "clean-up": { request: cleanUpRequestSchema, outcome: cleanUpOutcomeSchema },
+  "build-site": { request: buildSiteRequestSchema, outcome: buildSiteOutcomeSchema },
 } as const;
 
 /** The kinds of job the storage writer takes. */
@@ -216,9 +252,9 @@ export type WriterOutcomeOf<T extends WriterJobType> = z.infer<(typeof WRITER_JO
 export const storageWriterMessageSchema = z.discriminatedUnion("type", [
   WRITER_JOBS.prepare.request.extend({ id: idSchema, type: z.literal("prepare") }),
   WRITER_JOBS.store.request.extend({ id: idSchema, type: z.literal("store") }),
-  WRITER_JOBS["store-all"].request.extend({ id: idSchema, type: z.literal("store-all") }),
   WRITER_JOBS["put-blobs"].request.extend({ id: idSchema, type: z.literal("put-blobs") }),
   WRITER_JOBS["clean-up"].request.extend({ id: idSchema, type: z.literal("clean-up") }),
+  WRITER_JOBS["build-site"].request.extend({ id: idSchema, type: z.literal("build-site") }),
   /** Forget the bytes prepared under `prepared`: the import goes no further. Never answered. */
   z.strictObject({ id: idSchema, type: z.literal("discard"), prepared: idSchema }),
 ]);

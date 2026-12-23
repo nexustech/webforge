@@ -8,7 +8,7 @@ Decisions made **during implementation** are recorded here, one file per decisio
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | [0001](0001-monorepo-tooling.md)               | Monorepo tooling setup                                                                                     | Accepted                          |
 | [0002](0002-licence-check.md)                  | Licence check with pnpm's built-in report                                                                  | Accepted                          |
-| [0003](0003-wforge-sqlite-storage.md)          | `.wforge` storage on better-sqlite3: packaging, journal mode and untrusted files                           | Accepted; amended by 0020         |
+| [0003](0003-wforge-sqlite-storage.md)          | `.wforge` storage on better-sqlite3: packaging, journal mode and untrusted files                           | Accepted; amended by 0020, 0029   |
 | [0004](0004-puck-with-webforge-history.md)     | Puck runs under Webforge's own undo history: go                                                            | Accepted                          |
 | [0005](0005-export-pipeline-spike.md)          | Export pipeline: site components, static build and file:// output                                          | Accepted                          |
 | [0006](0006-publishing.md)                     | Publishing: publisher core, Netlify, credentials                                                           | Accepted                          |
@@ -18,7 +18,7 @@ Decisions made **during implementation** are recorded here, one file per decisio
 | [0010](0010-react-compiler.md)                 | The React Compiler memoizes the editor, and a check keeps it compilable                                    | Accepted                          |
 | [0011](0011-layers-always-visible.md)          | Layers is always visible, under the left column's tabs                                                     | Accepted; amends 0008             |
 | [0012](0012-site-format-migrations.md)         | Every change to a stored shape bumps the site format                                                       | Accepted; amended by 0028         |
-| [0013](0013-store-gate.md)                     | A second connection writes large blobs, behind a store gate                                                | Accepted                          |
+| [0013](0013-store-gate.md)                     | A second connection writes large blobs, behind a store gate                                                | Accepted; amended by 0029         |
 | [0014](0014-time-budgets-under-load.md)        | Time in tests, on a busy machine                                                                           | Accepted                          |
 | [0015](0015-preview-server.md)                 | The preview server: where it listens, who can open it, what it builds                                      | Accepted                          |
 | [0016](0016-site-check-in-the-renderer.md)     | Site Check's rules run in the renderer, from their own package                                             | Accepted; amended by 0018         |
@@ -34,6 +34,7 @@ Decisions made **during implementation** are recorded here, one file per decisio
 | [0026](0026-assistant.md)                      | The assistant: one OpenAI-compatible client in main, OpenRouter sign-in, consent, and the panel's contract | Accepted                          |
 | [0027](0027-main-strings.md)                   | Main's strings: a catalogue of its own, made from the keys it names                                        | Accepted                          |
 | [0028](0028-custom-components.md)              | Custom components: compiled in the worker, drawn in a hidden view, kept in the site file                   | Accepted                          |
+| [0029](0029-the-writer-builds-a-new-site.md)   | The storage writer builds a new site's file, documents included                                            | Accepted; amends 0003, 0013       |
 
 ## Template
 

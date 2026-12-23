@@ -53,6 +53,8 @@ export type FakeAssistantOptions = {
   readonly delayMs?: number;
   /** Each site's consent: `asked`, `allowed`. */
   readonly siteConsent?: { readonly asked: boolean; readonly allowed: boolean };
+  /** A site's answer can't be kept, as when main can't write it (#2749): each one throws. */
+  readonly siteConsentFails?: true;
   /** What each draft is answered with (#873); by default, a text for each one asked. */
   readonly draft?: DraftResult | ((request: DraftRequest) => DraftResult);
   /**
@@ -283,6 +285,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     siteConsent: async (session) =>
       consent.get(session) ?? options.siteConsent ?? { asked: true, allowed: true },
     setSiteConsent: async (session, allowed) => {
+      if (options.siteConsentFails) throw new Error("The site's answer couldn't be written.");
       consent.set(session, { asked: true, allowed });
       return null;
     },

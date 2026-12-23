@@ -19,7 +19,7 @@ import type { Backups } from "./backups.js";
 import { releasesThatOpen } from "./format-releases.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
-import { fillNewSite, type TemplateReader } from "./new-site.js";
+import { makeNewSite, type TemplateReader } from "./new-site.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
@@ -237,7 +237,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             about = undefined;
             const result = await session.create(path, {
               name: request.name,
-              fill: (target) => fillNewSite(target, request, template),
+              build: (writer, at) => makeNewSite(writer, at, request, template),
             });
             if (result.status === "opened" && request.about !== undefined) {
               about = { sessionId: result.project.sessionId, text: request.about };

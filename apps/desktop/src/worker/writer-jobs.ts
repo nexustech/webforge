@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { type FileHandle, open, stat } from "node:fs/promises";
+import type { MessagePort } from "node:worker_threads";
+import { errorCode } from "@webforge/errors";
 import { MAX_IMAGE_PIXELS } from "@webforge/model";
 import {
   type BlobAsset,
+  buildSiteFile,
   type CleanUpOptions,
+  type CreateStepTimer,
+  type NewAsset,
   type NewBlob,
   SiteFileWriter,
   VacuumFailedError,
@@ -12,15 +17,18 @@ import {
 import { isTextName } from "../shared/document-files.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { sniffMedia } from "../shared/media-files.js";
-import type {
-  CleanUpOutcome,
-  ImportSource,
-  PrepareOutcome,
-  PutBlobsOutcome,
-  StoreOutcome,
-  WriterJobType,
-  WriterOutcomeOf,
-  WriterRequestOf,
+import {
+  type BuildSiteOutcome,
+  type CleanUpOutcome,
+  type ImportSource,
+  idOf,
+  type PrepareOutcome,
+  type PutBlobsOutcome,
+  type StoreOutcome,
+  storageWriterMessageSchema,
+  type WriterJobType,
+  type WriterOutcomeOf,
+  type WriterRequestOf,
 } from "../shared/storage-writer-protocol.js";
 
 /** How much of a file is read at a time. */
@@ -86,6 +94,33 @@ type Prepared = {
   readonly media: Exclude<ReturnType<typeof sniffMedia>, undefined>;
 };
 
+/** A prepared import to store, and the Media item it's the asset of. */
+type PreparedItem = {
+  readonly prepared: number;
+  readonly mediaId: string;
+  readonly originalName: string;
+};
+
+/** A prepared import as the Media item's asset it's stored as, with the hash it was prepared with. */
+function assetOf({ item, data, hash, media }: Prepared & { readonly item: PreparedItem }): {
+  asset: NewAsset;
+  hash: string;
+} {
+  return {
+    asset: {
+      mediaId: item.mediaId,
+      data,
+      mime: media.mimeType,
+      ...(media.kind === "image" ? { width: media.width, height: media.height } : {}),
+      originalName: item.originalName,
+    },
+    hash,
+  };
+}
+
+/** A step of a build the writer times, as its answer names it. */
+type BuildSiteStep = Extract<BuildSiteOutcome, { status: "built" }>["steps"][number];
+
 /** What the jobs write a site's file with: a {@link SiteFileWriter}, or a fake in tests. */
 type FileWriter = Pick<SiteFileWriter, "putAll" | "putBlobs" | "cleanUp" | "close">;
 
@@ -99,9 +134,14 @@ type FileWriter = Pick<SiteFileWriter, "putAll" | "putBlobs" | "cleanUp" | "clos
  *   file through a connection of its own, while the main process waits at the store gate.
  * Prepared bytes are kept by id until stored or discarded. `putBlobs` stores pasted or downloaded
  * files, and `cleanUp` cleans a closing site's file up, each in one step, while the main process
- * waits at the gate (#664). `openWriter` is for tests.
+ * waits at the gate (#664). `buildSite` builds a New Site file whole (#2614). `openWriter` is for
+ * tests, and so is `aroundStep`, which runs each step of a build: a test thread stalls one there, as
+ * a stalled disk would.
  */
-export function createWriterJobs(openWriter: (path: string) => FileWriter = SiteFileWriter.open) {
+export function createWriterJobs(
+  openWriter: (path: string) => FileWriter = SiteFileWriter.open,
+  aroundStep: CreateStepTimer = (_step, run) => run(),
+) {
   /** `work` with a writer to the file at `sitePath`, closed after it; `undefined` if either fails. */
   const withWriter = <T>(sitePath: string, work: (writer: FileWriter) => T): T | undefined => {
     let writer: FileWriter;
@@ -120,42 +160,66 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
   };
   const prepared = new Map<number, Prepared>();
   /**
-   * Stores the imports prepared under each item's `prepared` id in one transaction, in their
-   * order, all or none (#1852). Every item's prepared bytes are forgotten, stored or not.
+   * The bytes prepared under each item's `prepared` id, each forgotten as it's taken; `undefined`
+   * when any is missing (discarded, or prepared by a thread that has ended).
    */
-  const storeAll = (
-    sitePath: string,
-    items: readonly {
-      readonly prepared: number;
-      readonly mediaId: string;
-      readonly originalName: string;
-    }[],
-  ): StoreOutcome => {
+  const take = (items: readonly PreparedItem[]) => {
     const ready = items.flatMap((item) => {
       const bytes = prepared.get(item.prepared);
       prepared.delete(item.prepared);
       return bytes === undefined ? [] : [{ item, ...bytes }];
     });
-    if (ready.length !== items.length) {
+    return ready.length === items.length ? ready : undefined;
+  };
+  /**
+   * Stores the imports prepared under each item's `prepared` id in one transaction, in their
+   * order, all or none (#1852). Every item's prepared bytes are forgotten, stored or not.
+   */
+  const storeAll = (sitePath: string, items: readonly PreparedItem[]): StoreOutcome => {
+    const ready = take(items);
+    if (ready === undefined) {
       return { status: "failed" };
     }
-    const stored = withWriter(sitePath, (writer) =>
-      writer.putAll(
-        ready.map(({ item, data, hash, media }) => ({
-          asset: {
-            mediaId: item.mediaId,
-            data,
-            mime: media.mimeType,
-            ...(media.kind === "image" ? { width: media.width, height: media.height } : {}),
-            originalName: item.originalName,
-          },
-          hash,
-        })),
-      ),
-    );
+    const stored = withWriter(sitePath, (writer) => writer.putAll(ready.map(assetOf)));
     return stored === undefined
       ? { status: "failed" }
       : { status: "stored", hashes: ready.map(({ hash }) => hash) };
+  };
+  /**
+   * Builds a New Site file whole, at `sitePath` (#2614, ADR 0029): the prepared images as their
+   * Media items' assets and the site's documents, in one transaction with one flush, then moved
+   * into place. Every item's prepared bytes are forgotten, built or not. Answers each step's time,
+   * or the error's code, never its message.
+   */
+  const buildSite = ({
+    sitePath,
+    name,
+    site,
+    items,
+  }: WriterRequestOf<"build-site">): BuildSiteOutcome => {
+    const ready = take(items);
+    if (ready === undefined) {
+      return { status: "failed" };
+    }
+    const steps: BuildSiteStep[] = [];
+    const timed: CreateStepTimer = (step, run) => {
+      const start = performance.now();
+      try {
+        return aroundStep(step, run);
+      } finally {
+        // Every step `buildSiteFile` takes: one storage adds that the answer can't name fails to
+        // compile here, rather than leave the step times. Main rounds the times (`recordSteps`).
+        if (step !== "check the new file") {
+          steps.push({ step, ms: performance.now() - start, at: Date.now() });
+        }
+      }
+    };
+    try {
+      buildSiteFile(sitePath, name, { assets: ready.map(assetOf), site }, timed);
+    } catch (error) {
+      return { status: "failed", code: errorCode(error) };
+    }
+    return { status: "built", steps };
   };
   return {
     async prepare(id: number, fileName: string, source: ImportSource): Promise<PrepareOutcome> {
@@ -185,7 +249,7 @@ export function createWriterJobs(openWriter: (path: string) => FileWriter = Site
         { prepared: id, mediaId: at.mediaId, originalName: at.originalName },
       ]);
     },
-    storeAll,
+    buildSite,
     discard(id: number): void {
       prepared.delete(id);
     },
@@ -235,8 +299,40 @@ export function writerHandlers(jobs: WriterJobs): WriterHandlers {
   return {
     prepare: ({ fileName, source }, id) => jobs.prepare(id, fileName, source),
     store: ({ prepared, ...target }) => jobs.store(prepared, target),
-    "store-all": ({ sitePath, items }) => jobs.storeAll(sitePath, items),
     "put-blobs": ({ sitePath, blobs, asset }) => jobs.putBlobs(sitePath, blobs, asset),
     "clean-up": ({ sitePath, ...options }) => jobs.cleanUp(sitePath, options),
+    "build-site": (request) => jobs.buildSite(request),
   };
+}
+
+/**
+ * Answers the main process's messages on `port` with `jobs` (ADR 0013): the thread's loop, and a
+ * test thread's, whose jobs stall a step on purpose (#2614).
+ */
+export function serveWriter(port: MessagePort, jobs: WriterJobs): void {
+  const handlers = writerHandlers(jobs);
+  port.on("message", (message: unknown) => {
+    const parsed = storageWriterMessageSchema.safeParse(message);
+    if (!parsed.success) {
+      // Answer what can be answered: a job the main process waits for would otherwise hold the
+      // store gate for ever (#664), as a put-blobs past the protocol's limits would.
+      const id = idOf(message);
+      if (id !== undefined) port.postMessage({ id, outcome: { status: "failed" } });
+      return;
+    }
+    if (parsed.data.type === "discard") {
+      jobs.discard(parsed.data.prepared);
+      return;
+    }
+    const { id, type, ...request } = parsed.data;
+    // TypeScript can't link the handler looked up to its request; `WriterHandlers` types each one.
+    const handle = handlers[type] as (each: typeof request, id: number) => unknown;
+    // A job that throws, sync or not, is answered as failed, as one that can't be read is.
+    void Promise.resolve()
+      .then(() => handle(request, id))
+      .then(
+        (outcome) => port.postMessage({ id, outcome }),
+        () => port.postMessage({ id, outcome: { status: "failed" } }),
+      );
+  });
 }
