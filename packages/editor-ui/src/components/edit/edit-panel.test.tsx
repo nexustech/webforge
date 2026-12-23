@@ -779,7 +779,7 @@ describe("disabled fields and fields with an error (R11)", () => {
       value: [{ id: "a", quote: "Hi" }],
     },
   ];
-  const draw = (state: FieldAvailability & Pick<EditPanelField, "error">) =>
+  const draw = (state: FieldAvailability & Pick<EditPanelField, "error" | "help">) =>
     render(
       <EditPanel
         kind="Section"
@@ -804,6 +804,35 @@ describe("disabled fields and fields with an error (R11)", () => {
       const off = control.matches(":disabled, [aria-disabled='true']");
       expect(off, control.outerHTML).toBe(!opens);
     }
+  });
+
+  it("says why a disabled field is off once, in place of its help, and describes it so (#2272)", () => {
+    const why = reason("shell.disabled.layoutLocked");
+    // Those on screen, not a button's hidden description.
+    const reasonsIn = (row: Element | null) =>
+      [...(row?.querySelectorAll('[data-slot="disabled-reason"]') ?? [])].filter(
+        (each) => each.closest("[hidden]") === null,
+      );
+    for (const help of [{}, { help: "What it does." }]) {
+      draw({ disabled: true, disabledReason: why, ...help });
+      for (const { name } of every) {
+        const row = document.querySelector(`[data-field="${name}"]`);
+        const shown = reasonsIn(row);
+        expect(
+          shown.map((each) => each.textContent),
+          name,
+        ).toEqual([why]);
+        const line = shown[0]?.closest("[id]");
+        expect(line?.id, name).toMatch(/-help$/);
+        expect(row?.querySelector(`[aria-describedby~="${line?.id}"]`), name).not.toBeNull();
+      }
+      expect(screen.queryByText("What it does.")).toBeNull();
+      cleanup();
+    }
+    // Its help again, once it can change.
+    draw({ help: "What it does." });
+    expect(screen.getAllByText("What it does.")).toHaveLength(every.length);
+    for (const row of document.querySelectorAll("[data-field]")) expect(reasonsIn(row)).toEqual([]);
   });
 
   it("resets no disabled field, from its menu, its group or its device dot", async () => {

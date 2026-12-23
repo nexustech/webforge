@@ -361,8 +361,7 @@ function FormDialogBody<V extends FormValues, Out>({
         {/* Off, saying why, while a form that holds Save can't be saved (#1756). Unavailable, it
             ignores its click, Enter's in a field included, so nothing is sent; but that click is
             still a Save tried, so every problem shows, the first focused, and the footer says why
-            (ui-rules 9.3). Given only to such a form, and then for good, so no other Save gains a
-            tooltip's wrapper. */}
+            (ui-rules 9.3). Given only to such a form, and then for good, so it never remounts. */}
         <Button
           type="submit"
           // Busy, not off: nothing for the person to fix, so it keeps its look and its width, the

@@ -16,6 +16,6 @@ export const fieldControlClass = cn(
   "aria-invalid:border-destructive",
 );
 
-/** A control's `aria-describedby`: the ids given (its error, then its help), or none. */
+/** A control's `aria-describedby`: the ids given (its error, then its help), or none. An empty one is none. */
 export const describedBy = (...ids: readonly (string | undefined)[]): string | undefined =>
-  ids.filter((id) => id !== undefined).join(" ") || undefined;
+  ids.filter((id) => id !== undefined && id !== "").join(" ") || undefined;

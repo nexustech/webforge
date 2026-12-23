@@ -412,7 +412,7 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
     const stored = storedOr(name, own);
     const responsive = field.responsive === true;
     const unavailable = field.unavailable?.(values);
-    const help = unavailable ?? helpOf(field, options.advanced);
+    const help = helpOf(field, options.advanced);
     const warning = overlayWarning(field, values, theme, component, options.advanced);
     // A text field that can show a Site Settings value gets a choice of what it shows (1.17); in a
     // Blog's design, a text or picture that can show the post's (6.10a).

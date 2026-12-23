@@ -209,7 +209,7 @@ export type ListChange =
 
 /**
  * Whether a field can be changed now (#2187, UR-11): it can, or it can't and says why. There's no
- * off without a reason, so one doesn't compile. The field's row shows the reason; its controls
+ * off without a reason, so one doesn't compile. The field's row shows the reason in place of its help; its controls
  * are shown greyed out, Tab skips them, and a button among them takes it as its `unavailable`.
  */
 export type FieldAvailability =

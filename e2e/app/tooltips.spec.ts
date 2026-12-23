@@ -52,8 +52,8 @@ test("shows a toolbar's tooltips with their shortcuts, on hover and on the keybo
 test("says why a greyed-out Layers button is off", async () => {
   const moveUp = layersTools().getByRole("button", { name: "Move up" });
   await expect(moveUp).toBeDisabled();
-  // A disabled button takes no pointer: its wrapper shows the tooltip.
-  await hoverUntilShown(moveUp.locator(".."), tooltip(), editor(page).right);
+  // It keeps the pointer while it's off: pointing at the button itself shows why (#2266).
+  await hoverUntilShown(moveUp, tooltip(), editor(page).right);
   await expect(tooltip()).toContainText("Move up");
   await expect(tooltip()).toContainText("Nothing selected: select an element first.");
 });

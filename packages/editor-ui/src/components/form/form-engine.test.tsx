@@ -9,7 +9,7 @@ import { z } from "zod";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import { FormDialog, FormPane, type FormSaveReturn } from "./form-dialog.js";
 import { Form } from "./form-engine.js";
-import type { FormSpec } from "./form-spec.js";
+import type { FormField, FormSpec } from "./form-spec.js";
 import { type FormSubmit, useForm } from "./use-form.js";
 
 afterEach(cleanup);
@@ -538,6 +538,59 @@ describe("Form (2.21)", () => {
       expect(radio).toHaveProperty("disabled", true);
     }
     expect(screen.getByRole("radio", { name: "shop" })).toHaveProperty("checked", true);
+  });
+
+  it("says why a disabled field is off once, in place of its help, and describes it so (#2272)", () => {
+    const why = reason("shell.disabled.layoutLocked");
+    const options = [{ label: "S", value: "s" }];
+    const kinds: readonly FormField[] = [
+      { kind: "text", name: "text", label: "Text" },
+      { kind: "number", name: "number", label: "Number" },
+      { kind: "time", name: "time", label: "Time" },
+      { kind: "select", name: "select", label: "Select", options },
+      { kind: "toggle", name: "toggle", label: "Toggle" },
+      { kind: "choice", name: "choice", label: "Choice", options },
+      { kind: "multiChoice", name: "multiChoice", label: "Several", options },
+      {
+        kind: "list",
+        name: "list",
+        label: "List",
+        itemLabel: "Item",
+        itemFields: [{ kind: "text", name: "words", label: "Words" }],
+      },
+    ];
+    function Host({ state }: { readonly state: object }) {
+      const form = useForm(
+        {
+          fields: kinds.map((field) => ({ ...field, ...state }) as FormField),
+          schema: z.unknown(),
+          toModel: (values) => values,
+        },
+        { text: "", number: "", time: "", select: "s", choice: "s", multiChoice: [], list: [] },
+      );
+      return <Form form={form} />;
+    }
+    for (const help of [{}, { help: "What it does." }]) {
+      render(<Host state={{ disabled: true, disabledReason: why, ...help }} />);
+      for (const { name } of kinds) {
+        const row = document.querySelector(`[data-field="${name}"]`);
+        // Those on screen, not a button's hidden description.
+        const shown = [...(row?.querySelectorAll('[data-slot="disabled-reason"]') ?? [])].filter(
+          (each) => each.closest("[hidden]") === null,
+        );
+        expect(
+          shown.map((each) => each.textContent),
+          name,
+        ).toEqual([why]);
+        const line = shown[0]?.closest("[id]");
+        expect(row?.querySelector(`[aria-describedby~="${line?.id}"]`), name).not.toBeNull();
+      }
+      expect(screen.queryByText("What it does.")).toBeNull();
+      cleanup();
+    }
+    render(<Host state={{ help: "What it does." }} />);
+    expect(screen.getAllByText("What it does.")).toHaveLength(kinds.length);
+    expect(document.querySelector('[data-slot="disabled-reason"]')).toBeNull();
   });
 
   it("puts every field's label above it, in one column, short and wide alike (UR-4, #1757)", () => {
