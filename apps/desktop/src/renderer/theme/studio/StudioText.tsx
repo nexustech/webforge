@@ -1,5 +1,5 @@
 import { Check, cn, Message, Select } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { type MessageKey, t } from "@webforge/i18n";
 import { optionsOf } from "@webforge/i18n/components";
 import { TEXT_SIZES, type TextStyle, type ThemeTokens } from "@webforge/model";
 import {
@@ -35,6 +35,13 @@ const STYLES = [...new Set(STEPS.map((setting) => setting.style))];
 
 /** The table's columns: size, weight and line height. */
 const PARTS = [...new Set(STEPS.map((setting) => setting.part))];
+
+/** Each column's heading. */
+const PART_HEADINGS: Readonly<Record<TextPart, MessageKey>> = {
+  size: "theme.studio.size",
+  weight: "theme.studio.weight",
+  leading: "theme.studio.leading",
+};
 
 /** The tokens shown with the text: links' underline. */
 const TOKENS = STUDIO_SETTINGS.text.filter(isTokenSetting);
@@ -172,7 +179,7 @@ export function StudioText({
                 scope="col"
                 className={cn("pb-1 text-left font-medium", index === 0 ? "w-24" : "w-28 pl-2")}
               >
-                {t(`theme.studio.${part}`)}
+                {t(PART_HEADINGS[part])}
               </th>
             ))}
           </tr>
