@@ -70,6 +70,10 @@ function createMediaImport(
       );
       return undefined;
     },
+    /** How many files came in so far: a file left out isn't counted. */
+    imported(): number {
+      return items.length;
+    },
     /** What was imported and what wasn't. */
     result(): MediaImportResult {
       return { status: "imported", items: [...items], rejected: [...rejected] };
@@ -81,7 +85,10 @@ function createMediaImport(
 export type ImportMediaOptions = {
   /** Makes each item's id: a test names them. */
   readonly createId?: () => MediaId;
-  /** Told before the first file, then after each one, with how many of the files are done. */
+  /**
+   * Told before the first file, then after each one, with how many of the files came in: one left
+   * out isn't counted, so the count and the end agree, as a drop's do.
+   */
   readonly onProgress?: (done: number, total: number) => void;
   /** Stops before the next file: what came in by then is still the answer, as `imported`. */
   readonly signal?: AbortSignal;
@@ -95,13 +102,13 @@ export async function importMediaFiles(
 ): Promise<MediaImportResult> {
   const running = createMediaImport(session, options.createId);
   options.onProgress?.(0, files.length);
-  for (const [index, file] of files.entries()) {
+  for (const file of files) {
     if (options.signal?.aborted === true) break;
     const failed = await running.add(file);
     if (failed !== undefined) {
       return failed;
     }
-    options.onProgress?.(index + 1, files.length);
+    options.onProgress?.(running.imported(), files.length);
   }
   return running.result();
 }

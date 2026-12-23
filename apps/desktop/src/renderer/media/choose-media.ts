@@ -94,7 +94,8 @@ export async function chooseAndImport(
  * none. A drop passes its own files in the same shape.
  */
 export function addedSomeNotice(added: ChosenFiles): string | undefined {
-  return added.stopped && added.items.length > 0
+  // Stopped once all of them were in, nothing was left out: the usual notice says so.
+  return added.stopped && added.items.length > 0 && added.items.length < added.total
     ? t("site.media.addedSome", { done: added.items.length, total: added.total })
     : undefined;
 }

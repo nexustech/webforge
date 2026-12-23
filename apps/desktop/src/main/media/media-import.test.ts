@@ -171,6 +171,34 @@ describe("importMediaFiles", () => {
     });
   });
 
+  it("counts only the files that came in, as a drop does (#2748)", async () => {
+    const session = await openSession();
+    const told: [number, number][] = [];
+
+    const result = await importMediaFiles(
+      scoped(session),
+      [
+        { fileName: "one.jpg", data: heroPhoto() },
+        // Too large to read: left out, and not counted.
+        { fileName: "big.pdf", data: undefined },
+        { fileName: "two.pdf", data: pdf },
+      ],
+      { onProgress: (done, total) => told.push([done, total]) },
+    );
+
+    expect(told).toEqual([
+      [0, 3],
+      [1, 3],
+      [1, 3],
+      [2, 3],
+    ]);
+    expect(result).toMatchObject({
+      status: "imported",
+      items: [{ fileName: "one.jpg" }, { fileName: "two.pdf" }],
+      rejected: [{ fileName: "big.pdf", reason: "too-large" }],
+    });
+  });
+
   it("fails without an open site", async () => {
     expect(
       await importMediaFiles(scoped(sessionForTest()), [{ fileName: "prices.pdf", data: pdf }]),

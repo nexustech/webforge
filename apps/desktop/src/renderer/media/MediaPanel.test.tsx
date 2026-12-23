@@ -251,6 +251,30 @@ describe("MediaPanel", () => {
     }
   });
 
+  it("says no count when Cancel came once every chosen file was in (#2748)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const loading = vi.spyOn(toast, "loading");
+    try {
+      const chooser = chooserForTest();
+      await render({ chooser });
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      await act(async () => button("Add Images or Files")?.click());
+      await act(async () => chooser.tell({ done: 1, total: 1 }));
+      await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      // Pressed as the last file came in: main had nothing left to stop.
+      pressCancel(loading.mock.calls[0]?.[1]);
+      await act(async () => chooser.finish(imported([photo])));
+
+      expect(Object.keys(media())).toEqual([photo.id]);
+      expect(announced).toHaveLength(1);
+      expect(announced).not.toContain("Added 1 of 1 to Media");
+    } finally {
+      loading.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("replaces nothing once the notice's Cancel has stopped the chosen file (#2748)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const loading = vi.spyOn(toast, "loading");
