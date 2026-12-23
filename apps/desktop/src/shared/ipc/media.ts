@@ -148,7 +148,7 @@ export const mediaInternalChannels = {
 } as const;
 
 /** How far adding the chosen files has come: `done` of `total`, told from 0 once they're chosen. */
-export const chooseProgressSchema = z.strictObject({
+const chooseProgressSchema = z.strictObject({
   done: z.number().int().min(0).max(MAX_MEDIA_FILES),
   total: z.number().int().min(1).max(MAX_MEDIA_FILES),
 });
