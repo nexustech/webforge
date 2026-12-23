@@ -75,6 +75,7 @@ export const aiRequestsArea: Area<WindowContext> = {
       site: (stage) =>
         (stage === undefined ? undefined : stages.site(stage)) ??
         session.history.document.getState(),
+      catalogue: host.catalogue,
       allowListConfirmed: () => codeTrust.allowListConfirmed.getState(),
       onNetlify: () => onNetlify.getState(),
       ignored: () => siteCheckIgnored.initial,

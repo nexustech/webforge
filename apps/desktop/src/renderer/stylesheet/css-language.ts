@@ -10,7 +10,7 @@ import {
   unusedCssRules,
   withCodeWords,
 } from "@webforge/site-check";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { themeCss } from "@webforge/themes";
 
 /**
@@ -97,6 +97,8 @@ export type CssLintData = {
   readonly used?: UsedSelectors | undefined;
   /** Whether the owner has confirmed the addresses Settings allow (#649). */
   readonly allowListConfirmed: boolean;
+  /** The site's components as data, its own included (#2158): what writes the code they hold. */
+  readonly components: Catalogue;
 };
 
 /**
@@ -147,7 +149,7 @@ export function cssDiagnostics(css: string, tree: Tree, data: CssLintData): Diag
     });
   }
   if (data.used !== undefined) {
-    for (const rule of unusedCssRules(css, withCodeWords(data.site, data.used, CATALOGUE))) {
+    for (const rule of unusedCssRules(css, withCodeWords(data.site, data.used, data.components))) {
       found.push({
         from: rule.from,
         to: rule.to,

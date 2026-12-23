@@ -7,7 +7,7 @@ import {
   siteToSnapshot,
   withKeptCode,
 } from "@webforge/model";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
 import type { ExportChoices, ExportProgress, ExportRequest } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
@@ -128,7 +128,8 @@ export type ExportSite = (
 export type ExportFlow = {
   /** The open site, as it is now. */
   readonly site: () => SiteDoc;
-  readonly library: ComponentLibrary;
+  /** The site's components, as the session has them when the export starts (#2158). */
+  readonly library: () => ComponentLibrary;
   /** Advanced mode: developer files are offered (T2). */
   readonly advanced: () => boolean;
   readonly exportSite: ExportSite;
@@ -174,7 +175,7 @@ function exportWithProgress(
     cancel: () => flow.cancel(operationId),
     run: (onProgress) =>
       flow.exportSite(
-        exportRequestFor(site, flow.library, choices, output),
+        exportRequestFor(site, flow.library(), choices, output),
         operationId,
         onProgress,
       ),
@@ -207,6 +208,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
             blocked: (count: number) => plural("siteCheck.exportBlocked", count),
             showSiteCheck: flow.showSiteCheck,
             allowListConfirmed: code.allowListConfirmed,
+            catalogue: catalogueOf(flow.library()),
           };
           if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
           // A site whose choices can't be read exports from the defaults.

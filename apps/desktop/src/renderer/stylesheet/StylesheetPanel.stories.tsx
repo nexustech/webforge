@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DEFAULT_THEME } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { fn } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { themeVariables } from "./css-language.js";
@@ -43,6 +44,7 @@ const meta = {
       variables: themeVariables(DEFAULT_THEME),
       used: { classes: new Set(["opening-times"]), ids: new Set(["hours"]) },
       allowListConfirmed: false,
+      components: CATALOGUE,
     }),
     hasSelection: true,
     onTarget: fn(),

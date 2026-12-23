@@ -84,7 +84,9 @@ export function createCommandApi(host: CommandHost): CommandApi {
       const query = QUERIES[name];
       const checked = query.check(input);
       if (failed(checked)) return checked;
-      const read = query.read(host.history.document.getState(), checked);
+      const read = query.read(host.history.document.getState(), checked, {
+        catalogue: host.catalogue(),
+      });
       return failed(read) ? read : { status: "done", data: read.data };
     },
 
@@ -98,7 +100,10 @@ export function createCommandApi(host: CommandHost): CommandApi {
       if (failed(checked)) return checked;
       /** The command planned against the site as it is now. */
       const planNow = () =>
-        command.plan(host.history.document.getState(), checked, { published: host.published() });
+        command.plan(host.history.document.getState(), checked, {
+          published: host.published(),
+          catalogue: host.catalogue(),
+        });
       const first = planNow();
       if (failed(first)) return first;
       if (busy(host)) return { status: "busy", message: BUSY };

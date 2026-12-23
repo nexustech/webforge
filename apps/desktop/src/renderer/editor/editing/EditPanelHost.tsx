@@ -1,6 +1,6 @@
 import { EditPanel, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
-import { menuLinksToSections as linksToSections } from "@webforge/site-components";
+import { catalogueOf, menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { EditorSession } from "../editor-session.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
@@ -89,7 +89,7 @@ export function EditPanelHost({
   // A Hero that opens its page leads to the Header's Background (HH-1).
   const headerLine = useDocument(
     session,
-    (site) => headerBackgroundLine(site, pageId, nodeId),
+    (site) => headerBackgroundLine(site, pageId, nodeId, catalogueOf(library)),
     sameLine,
   );
   const breakpoint = breakpointOf(viewport);

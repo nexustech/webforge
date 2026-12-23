@@ -1,6 +1,5 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { siteLibrary } from "@webforge/site-components";
 import type { SiteApi } from "../../shared/ipc/site.js";
 import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
@@ -80,7 +79,7 @@ export const exportCommandArea: Area<WindowContext> = {
     });
     const removeCommand = registerExportCommand(commands, {
       site: () => session.history.document.getState(),
-      library: siteLibrary,
+      library: () => session.library,
       advanced: () => preferences.getState().preferences.editorLevel === "advanced",
       exportSite: exportThrough(api.site),
       cancel: (operationId) => api.site.cancelExport(operationId),

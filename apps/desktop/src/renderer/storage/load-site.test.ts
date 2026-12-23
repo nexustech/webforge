@@ -1,4 +1,5 @@
 import { createSite } from "@webforge/model";
+import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import type { ReadSiteResult } from "../../shared/ipc-contract.js";
 import { loadSite } from "./load-site.js";
@@ -32,13 +33,16 @@ describe("loadSite", () => {
   it("edits the starter site in memory when no site file is open", async () => {
     const api = project(null, { status: "none" });
 
-    await expect(loadSite(api, () => starter)).resolves.toEqual({ kind: "memory", site: starter });
+    await expect(loadSite(api, () => starter, siteLibrary)).resolves.toEqual({
+      kind: "memory",
+      site: starter,
+    });
     expect(api.readSite).not.toHaveBeenCalled();
   });
 
   it("edits the open site as the file holds it", async () => {
     await expect(
-      loadSite(project(summary, { status: "ok", site }), () => starter),
+      loadSite(project(summary, { status: "ok", site }), () => starter, siteLibrary),
     ).resolves.toEqual({ kind: "file", site, saved: site });
   });
 
@@ -61,7 +65,11 @@ describe("loadSite", () => {
       },
     };
 
-    const loaded = await loadSite(project(summary, { status: "ok", site: hostile }), () => starter);
+    const loaded = await loadSite(
+      project(summary, { status: "ok", site: hostile }),
+      () => starter,
+      siteLibrary,
+    );
 
     if (loaded.kind !== "file") throw new Error("Not loaded from the file");
     expect(loaded.site.pages[home.id]?.doc.content).toEqual([
@@ -72,16 +80,18 @@ describe("loadSite", () => {
   });
 
   it("remembers the open site's session for the calls that change it, and none without a site (R6)", async () => {
-    await loadSite(project(summary, { status: "ok", site }), () => starter);
+    await loadSite(project(summary, { status: "ok", site }), () => starter, siteLibrary);
     expect(siteSession()).toBe(summary.sessionId);
 
-    await loadSite(project(null, { status: "none" }), () => starter);
+    await loadSite(project(null, { status: "none" }), () => starter, siteLibrary);
     expect(siteSession()).not.toBe(summary.sessionId);
     expect(siteSession()).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("gives a new, empty site file the starter site, still unsaved", async () => {
-    await expect(loadSite(project(summary, { status: "empty" }), () => starter)).resolves.toEqual({
+    await expect(
+      loadSite(project(summary, { status: "empty" }), () => starter, siteLibrary),
+    ).resolves.toEqual({
       kind: "file",
       site: starter,
       saved: undefined,
@@ -93,7 +103,7 @@ describe("loadSite", () => {
     { status: "failed", reason: "invalid" },
     { status: "none" },
   ])("never saves over a site it couldn't read (%j)", async (result) => {
-    await expect(loadSite(project(summary, result), () => starter)).resolves.toEqual({
+    await expect(loadSite(project(summary, result), () => starter, siteLibrary)).resolves.toEqual({
       kind: "memory",
       site: starter,
     });

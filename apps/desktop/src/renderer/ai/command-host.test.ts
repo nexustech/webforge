@@ -1,6 +1,7 @@
 import { createCommandApi } from "@webforge/commands";
 import { type ImageMeta, insertPage, type MediaId, newId } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import { EXTRA_LABEL, EXTRA_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { describe, expect, it, vi } from "vitest";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -8,8 +9,8 @@ import { createEditorSession, textSessionKey } from "../editor/editor-session.js
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { answerRequest, commandHost } from "./command-host.js";
 
-function setup(mode: "design" | "content" = "design") {
-  const session = createEditorSession(siteLibrary, starterSite());
+function setup(mode: "design" | "content" = "design", library: ComponentLibrary = siteLibrary) {
+  const session = createEditorSession(library, starterSite());
   const siteWide = createSiteWideConfirm({ askFirst: () => true });
   const host = commandHost(session, { getState: () => ({ mode }) as never }, siteWide);
   return { session, siteWide, host, api: createCommandApi(host) };
@@ -24,6 +25,22 @@ const confirmation = {
 };
 
 describe("commandHost (4.8)", () => {
+  it("lists and adds the session's own components, not only Webforge's (#2158)", async () => {
+    const { session, api } = setup("design", extraLibrary);
+    const listed = api.query("components", { place: "element" });
+    expect(JSON.stringify(listed)).toContain(EXTRA_LABEL);
+    const home = { kind: "page" as const, pageId: session.history.document.getState().homePageId };
+    const section = api.query("pageTree", { location: home });
+    const sectionId =
+      section.status === "done" ? (section.data as { id: string }[])[0]?.id : undefined;
+    const added = await api.run(
+      "addNode",
+      { location: home, type: EXTRA_TYPE, parentId: sectionId, slot: "content" },
+      { app: "Claude" },
+    );
+    expect(added).toMatchObject({ status: "done" });
+  });
+
   it("shows the Home page when an AI app deletes the page shown, and undo shows it again (4.11)", async () => {
     const { session, siteWide, api } = setup();
     const home = session.history.document.getState().homePageId;

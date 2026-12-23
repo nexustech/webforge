@@ -19,6 +19,7 @@ import {
   toMcpTool,
 } from "@webforge/commands";
 import { t } from "@webforge/i18n";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../../shared/ai-tools.js";
 import {
   type AiRequest,
@@ -157,7 +158,9 @@ function serve(
     if (params.uri !== CATALOGUE_RESOURCE.uri) {
       throw new McpError(ErrorCode.InvalidParams, "There is no such resource.");
     }
-    catalogueText ??= catalogueResourceText();
+    // Webforge's own components: the window's list, a site's own included, answers it once its
+    // components can change (#2158), as a tool call is answered there.
+    catalogueText ??= catalogueResourceText(CATALOGUE);
     return {
       contents: [
         { uri: CATALOGUE_RESOURCE.uri, mimeType: CATALOGUE_RESOURCE.mimeType, text: catalogueText },

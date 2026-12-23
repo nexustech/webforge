@@ -276,6 +276,9 @@ export default {
           // Declared subpath export: @webforge/site-components/catalogue-data (the catalogue as
           // plain data, without React, for the command layer, 4.8).
           "^packages/site-components/src/catalogue-data\\.(ts|json)$",
+          // Declared subpath export: @webforge/site-components/testing (a list with one more
+          // component, #2158), for tests only (`site-components-testing-only-in-tests`).
+          "^packages/site-components/src/testing\\.ts$",
           // Declared subpath export: @webforge/engine/puck-dom (Puck's DOM contract, without React or
           // Puck, for the canvas styles worker and the E2E tests, A19 and A20).
           "^packages/engine/src/puck/puck-dom\\.ts$",
@@ -553,6 +556,26 @@ export default {
         ],
       },
       to: { path: "^packages/model/src/testing\\.ts$" },
+    },
+    {
+      name: "site-components-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/site-components/testing (#2158) is a list with one more component for tests: " +
+        "tests, their helpers and stories, test-utils and the E2E suite may take it, and nothing " +
+        "the app ships.",
+      from: {
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "\\.test-helper\\.tsx?$",
+          "\\.stories\\.tsx?$",
+          "(^|/)vitest\\.[^/]+\\.ts$",
+          "^packages/test-utils/",
+          "^e2e/",
+          "^packages/site-components/src/testing\\.ts$",
+        ],
+      },
+      to: { path: "^packages/site-components/src/testing\\.ts$" },
     },
     {
       name: "site-check-testing-only-in-tests",

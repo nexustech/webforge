@@ -584,3 +584,14 @@ export function createLibrary(
   }
   return { components };
 }
+
+/**
+ * `library` with `added` too (#2158): a new list, each slot that accepts a place taking the added
+ * components of that place as well. A site's own components (ADR 0028) are added this way.
+ */
+export function withComponents(
+  library: ComponentLibrary,
+  added: Readonly<Record<string, ComponentDef>>,
+): ComponentLibrary {
+  return createLibrary(library.components, added);
+}

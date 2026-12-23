@@ -25,7 +25,7 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import {
-  CATALOGUE,
+  type Catalogue,
   type CatalogueComponent,
   type CatalogueField,
   fieldValueSchema,
@@ -48,14 +48,15 @@ export function isContent(field: CatalogueField): boolean {
 }
 
 /**
- * The component of `type`, or why there's none an AI app may use. For a type there isn't, `goes`
- * lists the types that would do (AIB-1).
+ * The component of `type` in `catalogue` (the site's, #2158), or why there's none an AI app may
+ * use. For a type there isn't, `goes` lists the types that would do (AIB-1).
  */
 export function componentOf(
+  catalogue: Catalogue,
   type: string,
   goes?: () => readonly string[],
 ): CatalogueComponent | Failure {
-  const component = Object.hasOwn(CATALOGUE, type) ? CATALOGUE[type] : undefined;
+  const component = Object.hasOwn(catalogue, type) ? catalogue[type] : undefined;
   if (component === undefined) {
     const valid = goes?.() ?? [];
     return invalid(
@@ -75,10 +76,10 @@ export function componentOf(
  * Why AI apps can't move or remove `node`: it, or something in its slots at any depth, is a
  * component they keep away from (S19). `undefined` when they can.
  */
-export function untouchable(node: NodeDoc): Failure | undefined {
+export function untouchable(catalogue: Catalogue, node: NodeDoc): Failure | undefined {
   const pending: NodeDoc[] = [node];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const component = CATALOGUE[next.type];
+    const component = catalogue[next.type];
     if (component !== undefined && offLimits(component)) {
       return refused(
         next === node
@@ -223,8 +224,17 @@ function missingOwnColour(
   return undefined;
 }
 
-/** Which catalogue fields hold colours: a `color` field, or a list item's (#1308). */
-const isCatalogueColorField = colorFieldsIn(CATALOGUE);
+/** Which of a catalogue's fields hold colours: a `color` field, or a list item's (#1308). */
+const colorFields = new WeakMap<Catalogue, ReturnType<typeof colorFieldsIn>>();
+
+/** {@link colorFields}' answer for `catalogue`, worked out once for each. */
+function colorFieldsOf(catalogue: Catalogue): ReturnType<typeof colorFieldsIn> {
+  const known = colorFields.get(catalogue);
+  if (known !== undefined) return known;
+  const made = colorFieldsIn(catalogue);
+  colorFields.set(catalogue, made);
+  return made;
+}
 
 /**
  * The first of the person's own colours (TC-1a) that `next`, the theme a change sets, leaves out
@@ -233,12 +243,16 @@ const isCatalogueColorField = colorFieldsIn(CATALOGUE);
  * one, and a look it moves onto it is. Dropping it would leave each use drawing nothing (#1308):
  * Theme Studio's Delete asks what its uses become instead.
  */
-export function droppedOwnColourInUse(site: SiteDoc, next: ThemeTokens): Refused | undefined {
+export function droppedOwnColourInUse(
+  catalogue: Catalogue,
+  site: SiteDoc,
+  next: ThemeTokens,
+): Refused | undefined {
   const ids = new Set((next.ownColors ?? []).map(({ id }) => id));
   const changed = { ...site, theme: next };
   for (const { id, name } of site.theme.ownColors ?? []) {
     if (ids.has(id)) continue;
-    const uses = countOwnColorUses(changed, id, isCatalogueColorField);
+    const uses = countOwnColorUses(changed, id, colorFieldsOf(catalogue));
     if (uses > 0) {
       return refused(
         `The theme's colour "${name}" (${id}) is used ${uses === 1 ? "once" : `${uses} times`}: ` +
@@ -250,9 +264,11 @@ export function droppedOwnColourInUse(site: SiteDoc, next: ThemeTokens): Refused
   return undefined;
 }
 
-/** A component's fields in the catalogue, for `@webforge/model`'s {@link slotFieldsOf}. */
-export const catalogueFields: FieldKindsOf = (type) =>
-  Object.hasOwn(CATALOGUE, type) ? CATALOGUE[type]?.fields : undefined;
+/** A component's fields in `catalogue`, for `@webforge/model`'s {@link slotFieldsOf}. */
+export const catalogueFields =
+  (catalogue: Catalogue): FieldKindsOf =>
+  (type) =>
+    Object.hasOwn(catalogue, type) ? catalogue[type]?.fields : undefined;
 
 /** `node` and everything in its slots, with new ids: a component's defaults keep theirs. */
 export function withNewIds(node: NodeDoc): NodeDoc {
@@ -272,6 +288,7 @@ export function withNewIds(node: NodeDoc): NodeDoc {
  * holds one of (the Footer's one Menu links).
  */
 export function canGo(
+  catalogue: Catalogue,
   type: string,
   location: Location,
   parent: NodeDoc | null,
@@ -279,7 +296,7 @@ export function canGo(
   moving?: string,
   within?: { readonly nodes: readonly NodeDoc[]; readonly node: NodeDoc },
 ): Failure | undefined {
-  const component = CATALOGUE[type];
+  const component = catalogue[type];
   const place = component?.place ?? "element";
   if (parent === null || slot === null) {
     if (location.kind === "page" && place === "section") return undefined;
@@ -289,7 +306,7 @@ export function canGo(
         : "Elements go in a section's slot here, not at the top.",
     );
   }
-  const field = CATALOGUE[parent.type]?.fields[slot];
+  const field = catalogue[parent.type]?.fields[slot];
   if (field?.kind !== "slot") return refused(`${parent.type} has no slot "${slot}".`);
   const allowed =
     field.allow !== undefined ? field.allow.includes(type) : (field.accepts ?? "element") === place;
@@ -299,7 +316,7 @@ export function canGo(
   const held = parent.props[slot];
   if (
     held !== undefined &&
-    !slotFieldsOf(parent, catalogueFields).some(([name]) => name === slot)
+    !slotFieldsOf(parent, catalogueFields(catalogue)).some(([name]) => name === slot)
   ) {
     return refused(
       `${parent.type}'s ${slot} holds something other than elements, so nothing can go in it.`,
@@ -314,7 +331,7 @@ export function canGo(
   // One of a kind where it's held once at most (the Footer's one Menu links), as the editor.
   if (within === undefined) return undefined;
   const second = secondOfOne(
-    catalogueFields,
+    catalogueFields(catalogue),
     within.nodes,
     String(parent.props.id),
     within.node,
@@ -323,7 +340,7 @@ export function canGo(
   return second === undefined
     ? undefined
     : refused(
-        `There's a ${CATALOGUE[second]?.label ?? second} there already, and it takes one at most.`,
+        `There's a ${catalogue[second]?.label ?? second} there already, and it takes one at most.`,
       );
 }
 
@@ -644,13 +661,16 @@ export const pageId = pageIdSchema.describe("A page's id, as the outline gives i
  * which is left as it is.
  */
 export function childrenOf(
+  catalogue: Catalogue,
   nodes: NodeDoc[],
   parentId: string,
   slot: string,
 ): NodeDoc[] | undefined {
   const parent = locate(nodes, parentId)?.node;
   if (parent === undefined) return undefined;
-  const list = slotFieldsOf(parent, catalogueFields).find(([name]) => name === slot)?.[1];
+  const list = slotFieldsOf(parent, catalogueFields(catalogue)).find(
+    ([name]) => name === slot,
+  )?.[1];
   if (list !== undefined) return list;
   if (parent.props[slot] !== undefined) return undefined;
   const made: NodeDoc[] = [];
