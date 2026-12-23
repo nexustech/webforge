@@ -188,7 +188,12 @@ describe("makeNewSite (2.14a)", () => {
 
   it("keeps the paragraph's limit through the storage writer (AS-1, #2614)", async () => {
     const long = "a".repeat(STYLE_BRIEF_MAX + 1);
-    const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe", about: long };
+    const request = {
+      name: "Rosa's Bakery",
+      theme: "atelier",
+      template: "cafe" as const,
+      about: long,
+    };
     // The window's call is refused, as it was before the writer built the file.
     expect(projectChannels.create.request.safeParse([request]).success).toBe(false);
     expect(
