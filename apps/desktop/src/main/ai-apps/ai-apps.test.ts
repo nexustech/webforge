@@ -497,10 +497,7 @@ describe("an app working without asking, by site (UA-9, #2659)", () => {
     const { app } = await pair(apps, "Cursor");
     const sites = Array.from({ length: UNASKED_SITES_MAX }, () => randomUUID());
     // Filled with one save, not one a site: 201 saves time out on a busy Windows machine (#2789).
-    await file.update((current) => ({
-      ...current,
-      apps: current.apps.map((each) => ({ ...each, unaskedSites: sites })),
-    }));
+    await file.update((current) => ({ ...current, apps: [{ ...app, unaskedSites: sites }] }));
 
     await apps.setUnasked(app.id, ROSA, true);
 
