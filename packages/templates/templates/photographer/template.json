@@ -3,7 +3,7 @@
   "category": "creative",
   "example": false,
   "site": {
-    "formatVersion": 25,
+    "formatVersion": 26,
     "settings": {
       "general": {
         "name": "Rowan Hale Photography",
@@ -946,6 +946,7 @@
       ]
     },
     "sharedSections": {},
-    "collections": {}
+    "collections": {},
+    "components": {}
   }
 }

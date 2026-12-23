@@ -22,6 +22,21 @@ export type NodeAdvanced = {
 };
 
 /**
+ * The props of every node that are Webforge's, never a component's field (see {@link NodeDoc}): a
+ * site's own component (ADR 0028) can't name a field after one.
+ */
+export const RESERVED_NODE_PROPS: ReadonlySet<string> = new Set([
+  "id",
+  "layerName",
+  "hidden",
+  "editorHidden",
+  "note",
+  "examples",
+  "advanced",
+  "bindings",
+]);
+
+/**
  * An element or section on a page: its component type and its props (always with an `id`).
  * Slots (e.g. a Section's content) are arrays of nodes inside `props`. `id`, `layerName`, `hidden`,
  * `editorHidden`, `note`, `examples` and `advanced` are reserved for Webforge (as is `bindings`,

@@ -138,6 +138,8 @@ Site (.wforge)
 ├── layout            Header, Footer (C5): Puck data, stored once, rendered on every page
 ├── sharedSections[]  Shared sections (F-ED-23): named section data stored once; pages hold linked copies by ID
 ├── collections[]     Collections (6.10a, ADR 0025): the Blog, its fields and its design drawn around each post
+├── components[]      The site's own components (C1, ADR 0028): each one's source, its fields and defaults, its
+│                     contract version and whether it's kept; whether its code runs is decided on this computer
 ├── pages[]           Page: slug → about.html (X1), Page Settings, Puck data (sections → elements); a Blog's
 │                     post is a page with its collection and field values
 ├── media[]           Originals (images, fonts, files: F-ED-24) as content-addressed blobs

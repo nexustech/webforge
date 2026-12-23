@@ -71,7 +71,18 @@ const PARTS = [
   "menu",
   "sharedSections",
   "collections",
+  "components",
 ] as const;
+
+/** A site's own component with id `id` (C1), its type `type`. */
+const component = (id: string, type = `custom:${id}`) => ({
+  id,
+  type,
+  source: "export default () => null;",
+  descriptor: { label: "Price card", place: "section", fields: {}, defaults: {} },
+  contract: 1,
+  kept: false,
+});
 
 /**
  * Changes to `of`, valid and not: what the editor sends, and what a broken or hostile renderer
@@ -143,6 +154,15 @@ function changeArbitrary(of: SiteDoc): fc.Arbitrary<SiteDocumentChange> {
       { type: "put", id: "theme", kind: "theme", content: nested(205) },
       { type: "put", id: "layout", kind: "layout", content: { header: [copy], footer: [] } },
       { type: "put", id: "layout", kind: "layout", content: { header: [], footer: [nestedCopy] } },
+      // A component kept under another's id, and one whose type isn't made of its id (C1).
+      { type: "put", id: "components", kind: "components", content: { a: component("b") } },
+      {
+        type: "put",
+        id: "components",
+        kind: "components",
+        content: { a: component("a", "Heading") },
+      },
+      { type: "put", id: "components", kind: "components", content: { a: component("a") } },
     ),
     fc.constant<SiteDocumentChange>({
       type: "put",

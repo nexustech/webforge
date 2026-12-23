@@ -62,6 +62,15 @@ export {
 } from "./collections.js";
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
+export {
+  COMPONENT_LABEL_MAX,
+  COMPONENT_SOURCE_MAX,
+  type ComponentDescriptor,
+  type ComponentsDoc,
+  isStoredComponentType,
+  type StoredComponent,
+  storedComponentType,
+} from "./components.js";
 export { cssVariablesUsed } from "./css-variables.js";
 export { csvRecords } from "./csv.js";
 export type {
@@ -110,6 +119,7 @@ export {
   settingsFactKeys,
   siteFactKeys,
 } from "./facts.js";
+export { type FieldData, fieldDataSchema } from "./field-data.js";
 export { safeFileName } from "./file-names.js";
 export type {
   FileTransferDestination,
@@ -141,6 +151,7 @@ export {
 export { SHA256_HEX, sha256HexSchema } from "./hashes.js";
 export type {
   CollectionId,
+  ComponentId,
   MediaId,
   MenuItemId,
   PageId,
@@ -149,6 +160,7 @@ export type {
 } from "./ids.js";
 export {
   collectionIdSchema,
+  componentIdSchema,
   ID_FORM,
   isIdFormIssue,
   mediaIdSchema,

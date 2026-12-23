@@ -1,3 +1,4 @@
+import { isStoredComponentType } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { APPEARANCE_TEXT_FIELD_NAMES } from "./appearance.js";
 import { siteLibrary } from "./catalogue/index.js";
@@ -18,6 +19,12 @@ describe("the catalogue as data (4.8)", () => {
     const data = catalogueFileOf(siteLibrary);
     expect(catalogueFileSchema.safeParse(data).success).toBe(true);
     await expect(`${JSON.stringify(data, null, 2)}\n`).toMatchFileSnapshot("catalogue-data.json");
+  });
+
+  it("has no type a site's own component could have, `custom:<id>` (C1, ADR 0028 point 6)", () => {
+    const types = [...Object.keys(siteLibrary.components), ...Object.keys(CATALOGUE)];
+    expect(types.length).toBeGreaterThan(0);
+    expect(types.filter(isStoredComponentType)).toEqual([]);
   });
 
   it("puts the Appearance group back in each component, as the library has it (2.22b)", () => {

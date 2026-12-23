@@ -18,6 +18,8 @@ export type SharedSectionId = Brand<string, "SharedSectionId">;
 export type ThemeId = Brand<string, "ThemeId">;
 /** Identifies a collection (6.10a, ADR 0025): its items' pages point at it. */
 export type CollectionId = Brand<string, "CollectionId">;
+/** Identifies one of a site's own components (ADR 0028): its type, `custom:<id>`, is made of it. */
+export type ComponentId = Brand<string, "ComponentId">;
 
 type IdTypes = {
   page: PageId;
@@ -29,6 +31,7 @@ type IdTypes = {
   sharedSection: SharedSectionId;
   theme: ThemeId;
   collection: CollectionId;
+  component: ComponentId;
 };
 
 /** The kinds of id {@link newId} creates. */
@@ -103,3 +106,5 @@ export const sharedSectionIdSchema = idString().brand<"SharedSectionId">();
 export const themeIdSchema = idString().brand<"ThemeId">();
 /** Validates a {@link CollectionId}. */
 export const collectionIdSchema = idString().brand<"CollectionId">();
+/** Validates a {@link ComponentId}. */
+export const componentIdSchema = idString().brand<"ComponentId">();
