@@ -204,46 +204,49 @@ export function Form<V extends FormValues, Out>({
       ]),
     );
   }
-  const row = (field: FormField) => (
-    <FormFieldRow
-      key={field.name}
-      field={field}
-      value={form.values[field.name]}
-      error={issueOf(field, issues)}
-      reserveError={form.spec.reserveErrorRoom === true && field.kind !== "toggle"}
-      {...(field.kind === "list"
-        ? {
-            itemErrors: itemIssuesOf(field, itemsOf(form.values[field.name]), issues),
-            itemOwnErrors: itemOwnIssuesOf(field, itemsOf(form.values[field.name]), issues),
-            problemsRevealed: form.attempts,
+  const row = (field: FormField) => {
+    const items = field.kind === "list" ? itemsOf(form.values[field.name]) : [];
+    return (
+      <FormFieldRow
+        key={field.name}
+        field={field}
+        value={form.values[field.name]}
+        error={issueOf(field, issues)}
+        reserveError={form.spec.reserveErrorRoom === true && field.kind !== "toggle"}
+        {...(field.kind === "list"
+          ? {
+              itemErrors: itemIssuesOf(field, items, issues),
+              itemOwnErrors: itemOwnIssuesOf(field, items, issues),
+              problemsRevealed: form.attempts,
+            }
+          : {})}
+        renderers={renderers}
+        // As the field says now, where it says: that can follow other fields. Else as first found.
+        // Never while it's disabled.
+        optional={field.disabled !== true && (field.optional ?? optional.get(field.name) === true)}
+        onChange={(value) => {
+          form.change(field.name, value);
+          if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
+          // An item's field chosen whole, as a plain one's is, counts as left at once (#2617).
+          if (field.kind === "list") {
+            const edit = value as ListChange;
+            const sub =
+              edit.type === "edit"
+                ? field.itemFields.find((each) => each.name === edit.name)
+                : undefined;
+            if (edit.type === "edit" && sub !== undefined && !TYPED[sub.kind as FieldKind]) {
+              form.leaveItem(field.name, edit.id, edit.name);
+            }
           }
-        : {})}
-      renderers={renderers}
-      // As the field says now, where it says: that can follow other fields. Else as first found.
-      // Never while it's disabled.
-      optional={field.disabled !== true && (field.optional ?? optional.get(field.name) === true)}
-      onChange={(value) => {
-        form.change(field.name, value);
-        if (!TYPED[field.kind as FieldKind]) form.leave(field.name);
-        // An item's field chosen whole, as a plain one's is, counts as left at once (#2617).
-        if (field.kind === "list") {
-          const edit = value as ListChange;
-          const sub =
-            edit.type === "edit"
-              ? field.itemFields.find((each) => each.name === edit.name)
-              : undefined;
-          if (edit.type === "edit" && sub !== undefined && !TYPED[sub.kind as FieldKind]) {
-            form.leaveItem(field.name, edit.id, edit.name);
-          }
-        }
-      }}
-      onLeave={() => leave(field.name)}
-      onLeaveItem={(id, name) => leaveItem({ list: field.name, id, name })}
-      onEnter={() => setQuiet((before) => new Set(before).add(field.name))}
-      announce={form.attempts === 0 && !quiet.has(field.name)}
-      after={after[field.name]}
-    />
-  );
+        }}
+        onLeave={() => leave(field.name)}
+        onLeaveItem={(id, name) => leaveItem({ list: field.name, id, name })}
+        onEnter={() => setQuiet((before) => new Set(before).add(field.name))}
+        announce={form.attempts === 0 && !quiet.has(field.name)}
+        after={after[field.name]}
+      />
+    );
+  };
   /** The fields `shown` (a tab's, `key`): those marked `more` folded under **More Options**. */
   const draw = (shown: readonly FormField[], key = UNGROUPED) => {
     const more = shown.filter((field) => field.more === true);

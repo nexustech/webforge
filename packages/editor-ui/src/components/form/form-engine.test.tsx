@@ -886,7 +886,7 @@ describe("FormDialog (2.21, B4)", () => {
     expect(screen.getAllByText("These hours overlap")).toHaveLength(1);
     expect(document.querySelector("[data-form-problems]")).toBeNull();
     const row = rowOf("a");
-    expect(row.closest("li")?.className).toContain("border-destructive");
+    expect(marked("a")).toBe(true);
     expect(row.getAttribute("aria-describedby")).toBe(screen.getByText("These hours overlap").id);
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
@@ -1211,9 +1211,7 @@ describe("a list item's problem as its field is left (UR-3, #2617)", () => {
     return userEvent.setup({ delay: null });
   };
   const openRow = async (user: ReturnType<typeof userEvent.setup>, id: string) => {
-    const row = document.querySelector<HTMLElement>(`[data-list-row="${id}"]`);
-    if (row === null) throw new Error(`No row ${id}`);
-    await user.click(row);
+    await user.click(rowOf(id));
   };
 
   it("shows a changed field's problem as the focus leaves it for the next in its item", async () => {

@@ -208,6 +208,7 @@ export function ListField({
             const name = buttonNameOf(summary);
             const contentId = `${id}-${entry.id}`;
             const problems = itemErrors?.[entry.id];
+            const faulty = atFault(entry);
             // Under its row: the item's own problem, then a closed item's first field's.
             const underRow = [
               itemOwnErrors?.[entry.id],
@@ -219,10 +220,7 @@ export function ListField({
             return (
               <li
                 key={entry.id}
-                className={cn(
-                  "rounded-sm border",
-                  atFault(entry) ? "border-destructive" : "border-border",
-                )}
+                className={cn("rounded-sm border", faulty ? "border-destructive" : "border-border")}
               >
                 <div className="flex items-center gap-0.5 pr-0.5">
                   <button
