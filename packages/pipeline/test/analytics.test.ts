@@ -103,9 +103,11 @@ describe("Google Analytics and its consent banner (3.8, B4, B7)", () => {
   it(
     "leaves Google Analytics out of a preview, so the owner's own visits aren't counted",
     async () => {
-      const pipeline = createPipeline(siteLibrary);
+      const pipeline = createPipeline();
       let site: BuiltSite | undefined;
-      for await (const event of pipeline.build(withAnalytics(), resources, { mode: "preview" })) {
+      for await (const event of pipeline.build(withAnalytics(), siteLibrary, resources, {
+        mode: "preview",
+      })) {
         if (event.stage === "done") site = event.site;
       }
       if (site === undefined) throw new Error("The preview didn't finish");

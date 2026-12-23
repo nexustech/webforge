@@ -98,7 +98,7 @@ function channel(make: typeof publisherFor, signal = new AbortController().signa
   return {
     readMedia: async () => undefined,
     signal,
-    pipeline: createPipeline(siteLibrary),
+    pipeline: createPipeline(),
     library: siteLibrary,
     publisherFor: make,
   };
@@ -247,7 +247,7 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
   it(
     "builds for Netlify when the destination is Netlify's, so its forms can send (4.2)",
     async () => {
-      const pipeline = createPipeline(siteLibrary);
+      const pipeline = createPipeline();
       const build = vi.spyOn(pipeline, "build");
       const netlify: PublishDestination = {
         id: destination.id,
@@ -266,7 +266,10 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
         pipeline,
       });
 
-      expect(build.mock.calls.map(([, , options]) => options.host)).toEqual(["netlify", undefined]);
+      expect(build.mock.calls.map(([, , , options]) => options.host)).toEqual([
+        "netlify",
+        undefined,
+      ]);
     },
     scaledTestTimeout(60_000),
   );

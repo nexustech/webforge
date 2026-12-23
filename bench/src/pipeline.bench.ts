@@ -30,7 +30,7 @@ async function build(
   mode: "export" | "preview",
   using: PipelineResources = resources,
 ): Promise<void> {
-  for await (const event of pipeline.build(snapshot, using, {
+  for await (const event of pipeline.build(snapshot, siteLibrary, using, {
     mode,
     signal: new AbortController().signal,
   })) {
@@ -48,12 +48,12 @@ describe(`export, ${PAGES} pages (§10)`, () => {
     // The images are encoded once, as the export worker's cache keeps them between exports.
     const imageCache = createMemoryImageCache(512 * 1024 * 1024);
     const cached = { ...resources, imageCache };
-    await build(createPipeline(siteLibrary), site, "export", cached);
+    await build(createPipeline(), site, "export", cached);
     await measure(
       bench,
       "export-full",
       // A new pipeline each time: no page or stylesheet kept from the export before.
-      () => build(createPipeline(siteLibrary), site, "export", cached),
+      () => build(createPipeline(), site, "export", cached),
       { budgetMs: 5000, iterations: 5, time: 0, warmupIterations: 1 },
     );
   });
@@ -62,7 +62,7 @@ describe(`export, ${PAGES} pages (§10)`, () => {
 describe(`preview, ${PAGES} pages (§10)`, () => {
   // The preview's builder keeps its pages and stylesheet between builds, as the app's does.
   test("a page edited: its build for the preview", async ({ bench }) => {
-    const pipeline = createPipeline(siteLibrary);
+    const pipeline = createPipeline();
     await build(pipeline, site, "preview");
     let edit = 0;
     await measure(
@@ -77,7 +77,7 @@ describe(`preview, ${PAGES} pages (§10)`, () => {
   });
 
   test("a theme colour changed: its build for the preview", async ({ bench }) => {
-    const pipeline = createPipeline(siteLibrary);
+    const pipeline = createPipeline();
     await build(pipeline, site, "preview");
     let edit = 0;
     await measure(
@@ -109,10 +109,15 @@ describe(`the page cache's key, ${PAGES} pages (#1996)`, () => {
       bundled: [],
       cookieSettings: false,
     };
-    await measure(bench, "pipeline-preview-key", () => renderKeyOf(renderSiteOf(site), files), {
-      iterations: 200,
-      time: 0,
-      warmupIterations: 10,
-    });
+    await measure(
+      bench,
+      "pipeline-preview-key",
+      () => renderKeyOf(renderSiteOf(site), siteLibrary, files),
+      {
+        iterations: 200,
+        time: 0,
+        warmupIterations: 10,
+      },
+    );
   });
 });

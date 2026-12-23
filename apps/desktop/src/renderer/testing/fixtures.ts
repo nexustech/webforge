@@ -6,12 +6,12 @@ import {
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
+import { builtInComponents } from "../../shared/component-list.js";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { type AskFirst, announceSkipped, askFirstFor } from "../editor/ask-first.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
-import { builtInComponents } from "../editor/component-list.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";

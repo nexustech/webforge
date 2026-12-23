@@ -156,10 +156,13 @@ describe("forms with nowhere to send (3.7, X5)", () => {
 
 describe("Netlify Forms (4.2)", () => {
   /** The site built by one pipeline, for `host`: its pages' render cache kept between builds. */
-  const pipeline = createPipeline(siteLibrary);
+  const pipeline = createPipeline();
   const built = async (site: SiteSnapshot, host?: "netlify") => {
     let done: BuiltSite | undefined;
-    for await (const event of pipeline.build(site, resources, { mode: "publish", host })) {
+    for await (const event of pipeline.build(site, siteLibrary, resources, {
+      mode: "publish",
+      host,
+    })) {
       if (event.stage === "done") done = event.site;
     }
     if (done === undefined) throw new Error("The build didn't finish");
