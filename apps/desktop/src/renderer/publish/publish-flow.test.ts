@@ -1,4 +1,5 @@
 import { createSite, type MediaId, type PublishDestination, type SiteDoc } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { ReadVersionSiteResult, VersionsApi } from "../../shared/ipc/versions.js";
@@ -98,6 +99,7 @@ function flowOf({
   };
   const flow = {
     site: () => site,
+    catalogue: () => CATALOGUE,
     flushCanvas: vi.fn(() => {
       order.push("flush");
     }),

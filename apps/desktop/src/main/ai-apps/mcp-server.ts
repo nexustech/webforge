@@ -11,6 +11,7 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  AI_APP_INSTRUCTIONS,
   AI_TOOLS,
   CATALOGUE_RESOURCE,
   catalogueResourceText,
@@ -19,6 +20,7 @@ import {
   toMcpTool,
 } from "@webforge/commands";
 import { t } from "@webforge/i18n";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../../shared/ai-tools.js";
 import {
   type AiRequest,
@@ -120,7 +122,7 @@ export function createMcpServer(
   ask: McpAsk,
   progressEveryMs = PROGRESS_EVERY_MS,
 ): Server {
-  return serve(info, app, ask, TOOLS, false, progressEveryMs);
+  return serve(info, app, ask, TOOLS, false, AI_APP_INSTRUCTIONS, progressEveryMs);
 }
 
 /**
@@ -129,22 +131,40 @@ export function createMcpServer(
  * each command's undo step and what it changed.
  */
 export function createAssistantMcpServer(info: McpServerInfo, ask: McpAsk, stage?: string): Server {
-  return serve(info, assistantApp(), ask, ASSISTANT_TOOLS, true, PROGRESS_EVERY_MS, stage);
+  // No instructions: the assistant reads the same rule and guidance in its system text (SYSTEM_TEXT).
+  return serve(
+    info,
+    assistantApp(),
+    ask,
+    ASSISTANT_TOOLS,
+    true,
+    undefined,
+    PROGRESS_EVERY_MS,
+    stage,
+  );
 }
 
-/** A server for `app` with `tools`, its commands' undo steps told to it when `steps`. */
+/**
+ * A server for `app` with `tools`, its commands' undo steps told to it when `steps`, and
+ * `instructions` given to each app on connecting (DG-1, 5.49), whether or not it uses the build
+ * prompt.
+ */
 function serve(
   info: McpServerInfo,
   app: McpApp,
   ask: McpAsk,
   tools: readonly ToolDef[],
   steps: boolean,
+  instructions: string | undefined,
   progressEveryMs: number,
   /** The reply whose changes are held (6.9e): each request goes to its draft of the site. */
   stage?: string,
 ): Server {
   const held = stage === undefined ? {} : { stage };
-  const server = new Server(info, { capabilities: { tools: {}, resources: {}, prompts: {} } });
+  const server = new Server(info, {
+    capabilities: { tools: {}, resources: {}, prompts: {} },
+    ...(instructions === undefined ? {} : { instructions }),
+  });
   // The SDK reports a transport's or handler's errors here; they may quote a request.
   server.onerror = () => undefined;
   server.setRequestHandler(ListToolsRequestSchema, () => ({
@@ -157,7 +177,9 @@ function serve(
     if (params.uri !== CATALOGUE_RESOURCE.uri) {
       throw new McpError(ErrorCode.InvalidParams, "There is no such resource.");
     }
-    catalogueText ??= catalogueResourceText();
+    // Webforge's own components: the window's list, a site's own included, answers it once its
+    // components can change (#2158), as a tool call is answered there.
+    catalogueText ??= catalogueResourceText(CATALOGUE);
     return {
       contents: [
         { uri: CATALOGUE_RESOURCE.uri, mimeType: CATALOGUE_RESOURCE.mimeType, text: catalogueText },

@@ -6,7 +6,7 @@ import {
   slotFieldsOf,
 } from "@webforge/model";
 import {
-  CATALOGUE,
+  type Catalogue,
   fieldValueSchema,
   ICON_NAMES_TAKEN,
 } from "@webforge/site-components/catalogue-data";
@@ -48,9 +48,9 @@ type TreeNode = {
   readonly slots?: Readonly<Record<string, readonly TreeNode[]>>;
 };
 
-/** `node` and what its slots hold, as a page tree shows them. */
-function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
-  const component = CATALOGUE[node.type];
+/** `node` and what its slots hold, as a page tree shows them, by `catalogue`'s names. */
+function treeNode(node: NodeDoc, site: SiteDoc, catalogue: Catalogue): TreeNode {
+  const component = catalogue[node.type];
   const named = typeof node.props.layerName === "string" ? node.props.layerName : undefined;
   if (isSharedCopy(node)) {
     const shared = site.sharedSections[node.props.sharedSectionId];
@@ -62,8 +62,9 @@ function treeNode(node: NodeDoc, site: SiteDoc): TreeNode {
       sharedSectionId: node.props.sharedSectionId,
     };
   }
-  const slots = slotFieldsOf(node, catalogueFields).map(
-    ([name, children]) => [name, children.map((child) => treeNode(child, site))] as const,
+  const slots = slotFieldsOf(node, catalogueFields(catalogue)).map(
+    ([name, children]) =>
+      [name, children.map((child) => treeNode(child, site, catalogue))] as const,
   );
   const anchor = node.props.advanced?.anchorId;
   return {
@@ -111,9 +112,11 @@ export const QUERIES = {
     description:
       'The elements at a location, as a tree of ids and types: a page\'s content (kind "page"), the Header or Footer every page shares ("layout"), or a shared section ("shared"). An element with an anchor gives it: a link goes to it as webforge:page/<pageId>#<anchor> in rich text, or a page link with that anchor.',
     input: z.strictObject({ location: locationSchema }),
-    read: (site, { location }) => {
+    read: (site, { location }, { catalogue }) => {
       const nodes = nodesAt(site, location);
-      return nodes === undefined ? NOT_THERE : { data: nodes.map((node) => treeNode(node, site)) };
+      return nodes === undefined
+        ? NOT_THERE
+        : { data: nodes.map((node) => treeNode(node, site, catalogue)) };
     },
   }),
   /** An element's fields: their kinds, labels and value schemas, and what each holds now. */
@@ -125,12 +128,12 @@ export const QUERIES = {
       /** The shared styling fields in full too, as each own field is (#1250). */
       styles: z.boolean().optional(),
     }),
-    read: (site, { location, nodeId, styles = false }) => {
+    read: (site, { location, nodeId, styles = false }, { catalogue }) => {
       const nodes = nodesAt(site, location);
       const placed = nodes === undefined ? undefined : locate(nodes, nodeId);
       if (placed === undefined) return NOT_THERE;
       const { node } = placed;
-      const component = CATALOGUE[node.type];
+      const component = catalogue[node.type];
       // What the element draws with, as the export draws it (#670).
       const drawn = effectiveValues(
         node.type,
@@ -225,13 +228,13 @@ export const QUERIES = {
       /** With a type: its shared styling fields in full too (#1250). */
       styles: z.boolean().optional(),
     }),
-    read: (_site, { type, place, styles }) => {
-      if (type === undefined) return { data: componentSummaries(place) };
-      const detail = componentDetail(type, { styles: styles === true });
+    read: (_site, { type, place, styles }, { catalogue }) => {
+      if (type === undefined) return { data: componentSummaries(catalogue, place) };
+      const detail = componentDetail(catalogue, type, { styles: styles === true });
       return detail === undefined
         ? // pieces: an answer to an AI app, in English
           invalid(
-            `There is no component "${type}". There are: ${usableComponents()
+            `There is no component "${type}". There are: ${usableComponents(catalogue)
               .map(([each]) => each)
               .join(", ")}.`,
           )
@@ -287,8 +290,8 @@ export const QUERIES = {
   checkThemeTokens: defineQuery({
     description: `Checks a theme change without making it: it takes what setThemeTokens takes, changes nothing and asks the person nothing. Answers with changes, each theme value the change would set (its path, its value now and after; null where there is none), and contrast, when the theme would leave colours hard to read: the pairs that fail WCAG AA, as Site Check finds them, at most ${MOST_CONTRAST_PAIRS} with those this change would make first (total counts them all, and more says some aren't listed). The fixes are meant to be sent together, merged into one setThemeTokens call or one after another: each is a shade of one colour, whose tokens setThemeTokens takes as they are, and a pair's fix names the one that makes it read once all are sent. On a theme without reversed colours of its own, a fix for a reversed colour gives it them all, so they stop following the page's colours. Your own colours (ownColors) aren't checked here: Site Check checks one where an element uses it as text. Tokens setThemeTokens would refuse (not a theme, or dropping one of your colours still in use) get the same refusal; it doesn't check Content mode or whether the person would allow the change.`,
     input: themeTokensInput,
-    read: (site, input) => {
-      const next = nextTheme(site, input.tokens);
+    read: (site, input, { catalogue }) => {
+      const next = nextTheme(catalogue, site, input.tokens);
       if (failed(next)) return next;
       const contrast = themeContrast(site.theme, next);
       return {

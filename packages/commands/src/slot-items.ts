@@ -1,5 +1,5 @@
 import type { NodeDoc, SiteDoc } from "@webforge/model";
-import type { CatalogueComponent } from "@webforge/site-components/catalogue-data";
+import type { Catalogue, CatalogueComponent } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import {
@@ -56,6 +56,7 @@ type Built = {
  */
 export function builtNode(
   site: SiteDoc,
+  catalogue: Catalogue,
   location: Location,
   type: string,
   component: CatalogueComponent,
@@ -103,10 +104,10 @@ export function builtNode(
     const parent: NodeDoc = { type, props: { id: "", [slot]: [] } };
     for (const [at, item] of items.data.entries()) {
       // An unknown type, or one AI apps keep away from (Custom Code), says so (S19).
-      const child = componentOf(item.type);
+      const child = componentOf(catalogue, item.type);
       if (failed(child))
         return { ...child, message: `Item ${at + 1} of "${slot}": ${child.message}` };
-      const wrong = canGo(item.type, location, parent, slot);
+      const wrong = canGo(catalogue, item.type, location, parent, slot);
       if (wrong !== undefined) {
         const takes = field?.kind === "slot" ? field.allow?.join(", ") : undefined;
         return invalid(
@@ -115,6 +116,7 @@ export function builtNode(
       }
       const built = builtNode(
         site,
+        catalogue,
         location,
         item.type,
         child,

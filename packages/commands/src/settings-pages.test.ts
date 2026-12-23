@@ -117,7 +117,7 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
 
   it("holds every type as a resource, the same as the query gives, and the styling fields once", () => {
     const api = createCommandApi(setup().host);
-    const resource = JSON.parse(catalogueResourceText()) as {
+    const resource = JSON.parse(catalogueResourceText(CATALOGUE)) as {
       styleFields: Record<string, unknown>;
       valueSchemas: Record<string, unknown>;
       components: Record<string, unknown>;
@@ -1033,10 +1033,11 @@ describe("a link's value schema, defined once (#1480)", () => {
     expect(hero.fields.secondButtonLink?.schema).toMatchObject(LINK);
     expect(JSON.stringify(fields)).toContain(JSON.stringify(LINK.$ref));
     expect(JSON.stringify(fields)).not.toContain(LINK_BODY);
-    for (const [type] of usableComponents()) {
-      expect(JSON.stringify(componentDetail(type, { styles: true })), type).not.toContain(
-        LINK_BODY,
-      );
+    for (const [type] of usableComponents(CATALOGUE)) {
+      expect(
+        JSON.stringify(componentDetail(CATALOGUE, type, { styles: true })),
+        type,
+      ).not.toContain(LINK_BODY);
     }
   });
 
@@ -1081,7 +1082,7 @@ describe("a link's value schema, defined once (#1480)", () => {
   });
 
   it("defines it once, where the reference points, as the link schema itself", () => {
-    const resource = JSON.parse(catalogueResourceText()) as unknown;
+    const resource = JSON.parse(catalogueResourceText(CATALOGUE)) as unknown;
     const [uri, pointer] = LINK.$ref.split("#");
     const resolved = (pointer ?? "")
       .split("/")

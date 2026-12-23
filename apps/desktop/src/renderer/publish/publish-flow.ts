@@ -1,6 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import { mediaItem, type PublishDestination, type SiteDoc, withKeptCode } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
 import { callMain } from "../call-main.js";
@@ -77,6 +78,8 @@ export function publishFailure(
 export type PublishFlow = {
   /** The open site, as it is now. */
   readonly site: () => SiteDoc;
+  /** The site's components as data, its own included, as the session has them now (#2158). */
+  readonly catalogue: () => Catalogue;
   /** Ends the canvas's edit in progress, so the publish has what the person sees (A4). */
   readonly flushCanvas: () => void;
   /** Asks about the site's code its owner hasn't written here or confirmed (#649). */
@@ -212,6 +215,7 @@ export async function publishTo(flow: PublishFlow, destination: PublishDestinati
         showSiteCheck: flow.showSiteCheck,
         allowListConfirmed: code.allowListConfirmed,
         host: destination.kind === "netlify" ? ("netlify" as const) : undefined,
+        catalogue: flow.catalogue(),
       };
       if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "publish", gate)) return;
       started = true;

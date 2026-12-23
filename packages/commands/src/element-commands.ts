@@ -1,6 +1,5 @@
 import { t } from "@webforge/i18n";
 import { clearsDescription } from "@webforge/model";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { usableComponents } from "./catalogue.js";
 import {
@@ -46,20 +45,23 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.added += 1;
     },
-    plan(site, input) {
+    plan(site, input, { catalogue }) {
       const nodes = nodesAt(site, input.location);
       if (nodes === undefined) return notFound("That page or shared section isn't there.");
       const parent = input.parentId === null ? null : locate(nodes, input.parentId)?.node;
       if (parent === undefined) return notFound(`There is no element "${input.parentId}" there.`);
-      const component = componentOf(input.type, () =>
-        usableComponents()
+      const component = componentOf(catalogue, input.type, () =>
+        usableComponents(catalogue)
           .map(([type]) => type)
-          .filter((type) => canGo(type, input.location, parent, input.slot) === undefined),
+          .filter(
+            (type) => canGo(catalogue, type, input.location, parent, input.slot) === undefined,
+          ),
       );
       if (failed(component)) return component;
       // Its values, and the items of each slot they name in place of its samples (#1249).
       const built = builtNode(
         site,
+        catalogue,
         input.location,
         input.type,
         component,
@@ -67,7 +69,7 @@ export const ELEMENT_COMMANDS = {
         input.examples,
       );
       if (failed(built)) return built;
-      const wrong = canGo(input.type, input.location, parent, input.slot, undefined, {
+      const wrong = canGo(catalogue, input.type, input.location, parent, input.slot, undefined, {
         nodes,
         node: built.node,
       });
@@ -85,7 +87,9 @@ export const ELEMENT_COMMANDS = {
           const top = nodesAt(draft, location);
           if (top === undefined) return;
           const into =
-            parent === null || slot === null ? top : childrenOf(top, parent.props.id, slot);
+            parent === null || slot === null
+              ? top
+              : childrenOf(catalogue, top, parent.props.id, slot);
           if (into === undefined) return;
           into.splice(index ?? into.length, 0, node);
         },
@@ -99,10 +103,10 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.changed += 1;
     },
-    plan(site, input) {
+    plan(site, input, { catalogue }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
-      const component = componentOf(placed.node.type);
+      const component = componentOf(catalogue, placed.node.type);
       if (failed(component)) return component;
       const stored = storedValues(site, component, input.values);
       if (failed(stored)) return stored;
@@ -164,10 +168,10 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.changed += 1;
     },
-    plan(site, input) {
+    plan(site, input, { catalogue }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
-      const component = componentOf(placed.node.type);
+      const component = componentOf(catalogue, placed.node.type);
       if (failed(component)) return component;
       const field = component.fields[input.field];
       if (field?.kind !== "text" && field?.kind !== "richtext") {
@@ -217,10 +221,10 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.moved += 1;
     },
-    plan(site, input) {
+    plan(site, input, { catalogue }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
-      const kept = untouchable(placed.node);
+      const kept = untouchable(catalogue, placed.node);
       if (kept !== undefined) return kept;
       const nodes = nodesAt(site, input.location) ?? [];
       const parent = input.parentId === null ? null : locate(nodes, input.parentId)?.node;
@@ -231,13 +235,21 @@ export const ELEMENT_COMMANDS = {
       ) {
         return refused("An element can't go inside itself.");
       }
-      const wrong = canGo(placed.node.type, input.location, parent, input.slot, input.nodeId, {
-        nodes,
-        node: placed.node,
-      });
+      const wrong = canGo(
+        catalogue,
+        placed.node.type,
+        input.location,
+        parent,
+        input.slot,
+        input.nodeId,
+        {
+          nodes,
+          node: placed.node,
+        },
+      );
       if (wrong !== undefined) return wrong;
       const { location, nodeId: id, slot, index } = input;
-      const label = CATALOGUE[placed.node.type]?.label ?? placed.node.type;
+      const label = catalogue[placed.node.type]?.label ?? placed.node.type;
       return {
         action: t("history.moved", { item: label }),
         structural: true,
@@ -250,7 +262,9 @@ export const ELEMENT_COMMANDS = {
           if (top === undefined || from === undefined) return;
           // Where it goes first, so a node with nowhere to go stays where it was.
           const into =
-            parent === null || slot === null ? top : childrenOf(top, parent.props.id, slot);
+            parent === null || slot === null
+              ? top
+              : childrenOf(catalogue, top, parent.props.id, slot);
           if (into === undefined) return;
           const [node] = from.list.splice(from.index, 1);
           if (node !== undefined) into.splice(Math.min(index, into.length), 0, node);
@@ -266,7 +280,7 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.removed += 1;
     },
-    plan(site, input) {
+    plan(site, input, { catalogue }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       if (input.location.kind === "shared" && placed.parent === null) {
@@ -275,13 +289,13 @@ export const ELEMENT_COMMANDS = {
         );
       }
       // The site's Header and Footer: the catalogue's layout components (#982).
-      if (CATALOGUE[placed.node.type]?.place === "layout") {
+      if (catalogue[placed.node.type]?.place === "layout") {
         return refused("The Header and Footer can't be removed.");
       }
-      const kept = untouchable(placed.node);
+      const kept = untouchable(catalogue, placed.node);
       if (kept !== undefined) return kept;
       const { location, nodeId: id } = input;
-      const label = CATALOGUE[placed.node.type]?.label ?? placed.node.type;
+      const label = catalogue[placed.node.type]?.label ?? placed.node.type;
       return {
         action: t("history.deleted", { item: label }),
         structural: true,

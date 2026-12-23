@@ -11,7 +11,7 @@ import {
   SITE_CHECK_RULES,
   type UsedSelectors,
 } from "@webforge/site-check";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { createStore } from "zustand/vanilla";
 import { createGenerations } from "../editor/generations.js";
@@ -67,6 +67,8 @@ export type SiteCheck = {
 
 /** What Site Check reads and where it remembers what is ignored. */
 type SiteCheckOptions = {
+  /** The site's components as data, its own included (#2158): the session's list's, when asked. */
+  readonly catalogue: () => Catalogue;
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
   /**
@@ -115,6 +117,7 @@ type SiteCheckOptions = {
 export function createSiteCheck(
   document: ReadonlyStore<SiteDoc>,
   {
+    catalogue,
     ignored: initial,
     saveIgnored,
     onPutBack,
@@ -138,7 +141,7 @@ export function createSiteCheck(
     const used = selectors(site);
     return {
       site,
-      catalogue: CATALOGUE,
+      catalogue: catalogue(),
       allowListConfirmed: allowListConfirmed?.getState() ?? false,
       templateImages: TEMPLATE_IMAGE_HASHES,
       today: today(),

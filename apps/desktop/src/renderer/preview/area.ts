@@ -1,6 +1,5 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { siteLibrary } from "@webforge/site-components";
 import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
 import type { Area, WindowContext } from "../editor/areas.js";
@@ -39,7 +38,7 @@ export const previewArea: Area<WindowContext> = {
     });
     const removeCommands = registerPreviewCommands(commands, {
       session,
-      library: siteLibrary,
+      library: () => session.library,
       api: api.preview,
       sessionId: siteSession,
       phone,
@@ -68,7 +67,7 @@ export const previewArea: Area<WindowContext> = {
     // The home page to picture for the Recent list whenever the site is left (#1175, #2129).
     const stopPictures = giveSitePictures(api.preview, {
       site: () => session.history.document.getState(),
-      library: siteLibrary,
+      library: () => session.library,
       sessionId: siteSession,
     });
     return disposers(removeDialog, removeCommands, stopPictures).dispose;

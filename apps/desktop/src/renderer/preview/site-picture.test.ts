@@ -57,7 +57,11 @@ describe("giveSitePictures (#1175, #2129)", () => {
     // The site as it stands when asked, not as it was when the window opened.
     let now = structuredClone(site);
     const { app, ask } = fakeApp();
-    giveSitePictures(app, { site: () => now, library: siteLibrary, sessionId: () => SESSION });
+    giveSitePictures(app, {
+      site: () => now,
+      library: () => siteLibrary,
+      sessionId: () => SESSION,
+    });
     now = structuredClone(site);
     now.settings.general.name = "Renamed Bakery";
 
@@ -76,7 +80,7 @@ describe("giveSitePictures (#1175, #2129)", () => {
     const { app, stop } = fakeApp();
     const stopGiving = giveSitePictures(app, {
       site: () => site,
-      library: siteLibrary,
+      library: () => siteLibrary,
       sessionId: () => SESSION,
     });
 

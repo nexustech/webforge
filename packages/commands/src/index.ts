@@ -1,5 +1,6 @@
 export type { McpTool, ToolDef } from "./ai-tools.js";
 export {
+  AI_APP_INSTRUCTIONS,
   AI_TOOLS,
   DESIGN_GUIDANCE,
   EXAMPLES_RULE,

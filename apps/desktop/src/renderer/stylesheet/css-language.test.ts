@@ -3,6 +3,7 @@ import { css, cssLanguage } from "@codemirror/lang-css";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { DEFAULT_THEME, type SiteDoc } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import {
@@ -69,6 +70,7 @@ describe("cssDiagnostics (CT-8)", () => {
       variables: ["--color-primary"],
       used,
       allowListConfirmed: false,
+      components: CATALOGUE,
     }).map((each) => ({
       text: text.slice(each.from, each.to),
       severity: each.severity,
@@ -114,6 +116,7 @@ describe("cssDiagnostics (CT-8)", () => {
       variables: ["--color-primary", "--text-xl", "--text-xl--line-height"],
       used: { classes: new Set(["heading"]), ids: new Set<string>() },
       allowListConfirmed: false,
+      components: CATALOGUE,
     });
 
     expect(found).toEqual([]);

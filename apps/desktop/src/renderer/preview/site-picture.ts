@@ -13,12 +13,13 @@ export function giveSitePictures(
   preview: Pick<PreviewApi, "onSitePicture">,
   deps: {
     readonly site: () => SiteDoc;
-    readonly library: ComponentLibrary;
+    /** The site's components, as the session has them when the picture is drawn (#2158). */
+    readonly library: () => ComponentLibrary;
     readonly sessionId: () => string;
   },
 ): () => void {
   return preview.onSitePicture(async (): Promise<SitePictureContent> => {
     const site = deps.site();
-    return { sessionId: deps.sessionId(), ...contentToDraw(site, deps.library, site.homePageId) };
+    return { sessionId: deps.sessionId(), ...contentToDraw(site, deps.library(), site.homePageId) };
   });
 }

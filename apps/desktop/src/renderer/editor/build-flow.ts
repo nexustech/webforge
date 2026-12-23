@@ -2,7 +2,7 @@ import { QUIET_ACTION_TOAST, toast } from "@webforge/editor-ui";
 import type { RefusalText } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { blockingCount, type CheckMode, checkSite } from "@webforge/site-check";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { reportFailure } from "../log.js";
 
 /**
@@ -27,6 +27,8 @@ type GateOptions = {
   readonly allowListConfirmed: boolean;
   /** For a publish to Netlify, whose forms send only there (4.2). */
   readonly host?: "netlify" | undefined;
+  /** The site's components as data, its own included (#2158): the session's list's. */
+  readonly catalogue: Catalogue;
 };
 
 /**
@@ -39,7 +41,7 @@ export function gateOnSiteCheck(site: SiteDoc, mode: CheckMode, options: GateOpt
     checkSite(
       {
         site,
-        catalogue: CATALOGUE,
+        catalogue: options.catalogue,
         allowListConfirmed: options.allowListConfirmed,
         ...(options.host === undefined ? {} : { host: options.host }),
       },

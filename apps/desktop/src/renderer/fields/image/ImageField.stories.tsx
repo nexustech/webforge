@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ImageMeta, MediaId } from "@webforge/model";
 import { addMedia, ImageField } from "../../media/index.js";
 import { sessionWith } from "../../testing/fixtures.js";
+import { storyPreloadApi } from "../../testing/story-preload.js";
 
 const image = (id: string, fileName: string, alt: string): ImageMeta => ({
   id: id as MediaId,
@@ -44,7 +45,8 @@ const meta = {
     onChange: () => undefined,
     onCommit: () => undefined,
     session: sessionWithImages(),
-    media: { choose: async () => ({ status: "canceled" }) as const },
+    // Media's dialog with nothing chosen.
+    media: storyPreloadApi({ media: { choose: async () => ({ status: "canceled" }) } }).media,
     notify: () => undefined,
     imageUrl: placeholder,
   },

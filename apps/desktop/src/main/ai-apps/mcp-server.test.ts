@@ -1,7 +1,13 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { AI_TOOLS, DESIGN_GUIDANCE, EXAMPLES_RULE, toMcpTool } from "@webforge/commands";
+import {
+  AI_APP_INSTRUCTIONS,
+  AI_TOOLS,
+  DESIGN_GUIDANCE,
+  EXAMPLES_RULE,
+  toMcpTool,
+} from "@webforge/commands";
 import { t } from "@webforge/i18n";
 import { usablePort } from "@webforge/publish/ports";
 import { TEMPLATE_IDS } from "@webforge/templates";
@@ -26,6 +32,15 @@ const ask = vi.fn(
 async function inMemory(): Promise<Client> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createMcpServer(INFO, CLAUDE, ask).connect(serverSide);
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(clientSide);
+  return client;
+}
+
+/** A client connected to the in-app assistant's server through an in-memory pair (6.9b). */
+async function assistantInMemory(): Promise<Client> {
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await createAssistantMcpServer(INFO, ask).connect(serverSide);
   const client = new Client({ name: "test", version: "1" });
   await client.connect(clientSide);
   return client;
@@ -107,6 +122,37 @@ describe("the MCP server's prompt (4.12b, AIB-8)", () => {
   });
 });
 
+describe("the MCP server's instructions (DG-1, 5.49)", () => {
+  it("are the rule on examples and the design guidance, through either transport, for an app that skips the prompt", async () => {
+    // As the prompt and the assistant's system text carry both (the tests above and in
+    // assistant-loop.test.ts), from the same constants.
+    for (const instructions of [
+      (await inMemory()).getInstructions(),
+      (await overHttp()).getInstructions(),
+    ]) {
+      expect(instructions).toBe(AI_APP_INSTRUCTIONS);
+      expect(instructions).toContain(EXAMPLES_RULE);
+      expect(instructions).toContain(DESIGN_GUIDANCE);
+    }
+  });
+
+  it("aren't given to the in-app assistant, which reads the guidance in its system text", async () => {
+    expect((await assistantInMemory()).getInstructions()).toBeUndefined();
+  });
+
+  it("name only tools an AI app has, and the assistant all but one", async () => {
+    const tools = (await (await inMemory()).listTools()).tools.map((tool) => tool.name);
+    // Every name in it that reads as a tool's (siteChoices, setThemeTokens, checkThemeTokens).
+    const named = AI_APP_INSTRUCTIONS.match(/\b[a-z]+[A-Z]\w*\b/g) ?? [];
+    expect(named.filter((name) => !tools.includes(name))).toEqual([]);
+    // The assistant has them all but siteChoices, which only the line on making a new site names:
+    // it works on a site that has its theme already.
+    expect(named.filter((name) => !ASSISTANT_TOOL_NAMES.includes(name))).toEqual(["siteChoices"]);
+    const newSite = AI_APP_INSTRUCTIONS.split("\n").find((line) => line.includes("siteChoices"));
+    expect(newSite).toMatch(/^- A new site:/);
+  });
+});
+
 describe("the MCP server (4.9)", () => {
   it("lists every AI tool, the same through either transport (AIA-4)", async () => {
     const memory = await (await inMemory()).listTools();
@@ -158,10 +204,7 @@ describe("the MCP server (4.9)", () => {
     await expect(`${JSON.stringify(shown, null, 2)}\n`).toMatchFileSnapshot(
       "./__snapshots__/mcp-tools.json.snap",
     );
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await createAssistantMcpServer(INFO, ask).connect(serverSide);
-    const assistant = new Client({ name: "test", version: "1" });
-    await assistant.connect(clientSide);
+    const assistant = await assistantInMemory();
     // The assistant's are a few of the same (AIA-9), in the same order.
     expect((await assistant.listTools()).tools).toEqual(
       tools.filter((tool) => ASSISTANT_TOOL_NAMES.includes(tool.name)),
@@ -247,10 +290,7 @@ describe("the MCP server (4.9)", () => {
     // An AI app: what it should put right, without the assistant's undo step (6.9b).
     const { entryId: _entry, ...forApps } = changed;
     expect(await shown(await inMemory())).toEqual(forApps);
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await createAssistantMcpServer(INFO, ask).connect(serverSide);
-    const assistant = new Client({ name: "test", version: "1" });
-    await assistant.connect(clientSide);
+    const assistant = await assistantInMemory();
     expect(await shown(assistant)).toEqual(changed);
 
     // Checking a change is a query the window answers, with no version saved first.

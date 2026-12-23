@@ -22,6 +22,7 @@ import { classesFieldRenderer, codeField } from "../../fields/index.js";
 import { linkFieldRenderer } from "../../links/index.js";
 import { addMedia, imageFieldRenderer } from "../../media/index.js";
 import { addMenuItem } from "../../menu/index.js";
+import { chooserForTest } from "../../testing/chooser.test-helper.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import {
   createEditorSession,
@@ -1069,7 +1070,7 @@ describe("EditPanelHost", () => {
       const { session, labels, user } = setup("hero", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: chooserForTest({ status: "canceled" }).media,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1097,12 +1098,48 @@ describe("EditPanelHost", () => {
       expect(hero()?.image).toEqual({ mediaId: "shop" });
     });
 
+    it("places an image added after the selection moved on neither Hero, keeping it in Media (#2583)", async () => {
+      const chooser = chooserForTest();
+      const { session, user } = setup("hero", (session) => ({
+        image: imageFieldRenderer({
+          session,
+          media: chooser.media,
+          imageUrl: (item) => `test://${item.name}`,
+        }),
+      }));
+      act(() =>
+        session.edit("insert", "Added Hero", (draft) => {
+          draft.pages[draft.homePageId]?.doc.content.push({
+            type: "Hero",
+            props: {
+              id: "hero-2",
+              ...structuredClone(siteLibrary.components.Hero?.defaults ?? {}),
+            },
+          });
+        }),
+      );
+      const heroes = () =>
+        currentPage(session)
+          ?.doc.content.slice(1)
+          .map((each) => each.props.image);
+      const before = heroes();
+
+      await user.click(screen.getByRole("tab", { name: "Content" }));
+      await user.click(screen.getByRole("button", { name: "Image Choose an Image…" }));
+      await user.click(screen.getByRole("button", { name: "Add a New Image…" }));
+      act(() => session.select("hero-2"));
+      await act(async () => chooser.finish({ status: "imported", items: [shop], rejected: [] }));
+
+      expect(heroes()).toEqual(before);
+      expect(session.history.document.getState().media[shop.id]).toEqual(shop);
+    });
+
     it("says when a new picture cleared the alt text that described the old one (#1371)", async () => {
       const door = { ...shop, id: "door" as MediaId, name: "door", fileName: "door.jpg", alt: "" };
       const { session, user } = setup("hero", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: chooserForTest({ status: "canceled" }).media,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1137,7 +1174,7 @@ describe("EditPanelHost", () => {
       const { session, labels, user } = setup("faq", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: chooserForTest({ status: "canceled" }).media,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1180,7 +1217,7 @@ describe("EditPanelHost", () => {
       const { session, user } = setup("faq", (session) => ({
         image: imageFieldRenderer({
           session,
-          media: { choose: async () => ({ status: "canceled" }) },
+          media: chooserForTest({ status: "canceled" }).media,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1213,7 +1250,7 @@ describe("EditPanelHost with a layout that leaves fields out (#311)", () => {
     const { session, user } = setup("hero", (session) => ({
       image: imageFieldRenderer({
         session,
-        media: { choose: async () => ({ status: "canceled" }) },
+        media: chooserForTest({ status: "canceled" }).media,
         imageUrl: (item) => `test://${item.name}`,
       }),
     }));

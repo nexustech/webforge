@@ -10,7 +10,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./catalogue-data": "./src/catalogue-data.ts"
+    "./catalogue-data": "./src/catalogue-data.ts",
+    "./testing": "./src/testing.ts"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "10.6.6",

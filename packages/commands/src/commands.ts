@@ -25,8 +25,8 @@ const STEPS = {
     summarize(summary) {
       summary.theme = true;
     },
-    plan(site, input) {
-      const next = nextTheme(site, input.tokens);
+    plan(site, input, { catalogue }) {
+      const next = nextTheme(catalogue, site, input.tokens);
       if (failed(next)) return next;
       // What it leaves hard to read, and a shade that reads, for the app to put right (AS-6).
       const contrast = themeContrast(site.theme, next);

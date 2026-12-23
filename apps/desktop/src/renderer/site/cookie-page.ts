@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n";
 import { siteTextFor } from "@webforge/i18n/site-text";
 import { type NodeDoc, type PageId, type SiteDoc, siteLabelsOf } from "@webforge/model";
 import { siteEmbeds } from "@webforge/site-check";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { insertPolicyPage, openingSection, textSection } from "./policy-sections.js";
 
 /**
@@ -24,9 +24,10 @@ export const offersCookiePolicy = (site: SiteDoc): boolean =>
  *   all in the banner, and may set their own cookies.
  * It opens with the page's main heading and the note to the owner ({@link openingSection}). Its
  * sentences are starter text, in the app's language; the banner's and the Footer's buttons it
- * names are as the site writes them: in its language, or the owner's words (6.12).
+ * names are as the site writes them: in its language, or the owner's words (6.12). What embeds
+ * another site's content is `catalogue`'s word, the site's own components' included (#2158).
  */
-export function cookiePageContent(site: SiteDoc): NodeDoc[] {
+export function cookiePageContent(site: SiteDoc, catalogue: Catalogue): NodeDoc[] {
   const { analytics, contact } = site.settings;
   const counted = analytics.measurementId !== undefined;
   // The banner shows only while Google Analytics counts visits.
@@ -40,7 +41,7 @@ export function cookiePageContent(site: SiteDoc): NodeDoc[] {
     textSection("cookies-what", t("cookiePage.whatTitle"), [t("cookiePage.what")]),
     textSection("cookies-ours", t("cookiePage.oursTitle"), ours),
   ];
-  if (siteEmbeds(site, CATALOGUE)) {
+  if (siteEmbeds(site, catalogue)) {
     sections.push(
       textSection("cookies-embeds", t("cookiePage.embedsTitle"), [
         asks
@@ -69,10 +70,10 @@ export function cookiePageContent(site: SiteDoc): NodeDoc[] {
  * Adds the cookie policy to `draft` (an undo step's) as page `id`: named *Cookies*, its sections
  * written from the site as it is ({@link cookiePageContent}).
  */
-export function insertCookiePage(draft: SiteDoc, id: PageId): void {
+export function insertCookiePage(draft: SiteDoc, id: PageId, catalogue: Catalogue): void {
   insertPolicyPage(draft, id, {
     title: t("cookiePage.title"),
     description: t("cookiePage.description"),
-    content: cookiePageContent(draft),
+    content: cookiePageContent(draft, catalogue),
   });
 }

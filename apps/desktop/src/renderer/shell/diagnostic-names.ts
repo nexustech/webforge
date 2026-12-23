@@ -68,6 +68,8 @@ function wordsOf(
       return keyed(`diagnostics.name.commandArea.${name.split(".")[0] ?? ""}`);
     }
     case "used.added":
+      // Webforge's own components only: the summary never names a site's own (#2158), which is
+      // the person's content.
       return name === "shared" ? t("diagnostics.name.sharedSection") : CATALOGUE[name]?.label;
     case "failures.export":
     case "failures.publish":

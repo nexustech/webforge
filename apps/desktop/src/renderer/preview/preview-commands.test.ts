@@ -86,7 +86,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
   };
   const remove = registerPreviewCommands(registry, {
     session,
-    library: siteLibrary,
+    library: () => siteLibrary,
     api,
     confirmCode,
     onCodeTrusted: (listener) => {
@@ -195,7 +195,7 @@ describe("registerPreviewCommands: the site's code (#649)", () => {
     };
     const remove = registerPreviewCommands(registry, {
       session,
-      library: siteLibrary,
+      library: () => siteLibrary,
       api,
       sessionId: () => SESSION,
       phone: createStore<PhoneState>(() => ({ status: "closed" })),
@@ -321,7 +321,7 @@ describe("registerPreviewCommands (3.2)", () => {
     const commands = createCommandRegistry();
     const remove = registerPreviewCommands(commands, {
       session,
-      library: siteLibrary,
+      library: () => siteLibrary,
       api,
       confirmCode,
       onCodeTrusted: () => () => undefined,
