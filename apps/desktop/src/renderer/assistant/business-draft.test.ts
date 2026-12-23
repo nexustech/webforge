@@ -66,7 +66,7 @@ describe("the quick start's business words (QS-7, #873)", () => {
   });
 
   it("keeps the words as one undo step, a paragraph each in rich text, an empty one unchanged", () => {
-    const session = createEditorSession(siteLibrary, bakery());
+    const session = createEditorSession(() => siteLibrary, bakery());
     const site = session.history.document.getState();
     const texts = businessTexts(site, siteLibrary);
     keepBusinessWords(session, texts, [
@@ -107,7 +107,7 @@ describe("the quick start's business words (QS-7, #873)", () => {
 describe("a business draft's examples (#1228, WN-3)", () => {
   /** The words kept as the stand-in model drafted them, with its flags, and what was told. */
   function kept(drafted: string[], examples: boolean[], told: string, words = drafted) {
-    const session = createEditorSession(siteLibrary, bakery());
+    const session = createEditorSession(() => siteLibrary, bakery());
     session.edit("props", "Phone", (draft) => {
       draft.settings.contact.phone = "0113 496 0000";
     });

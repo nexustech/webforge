@@ -2,7 +2,6 @@ import { useEditorLevel } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import type { SearchGuide } from "@webforge/site-check";
-import { catalogueOf } from "@webforge/site-components";
 import { ListChecksIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
@@ -92,7 +91,7 @@ export function registerSiteCheckPanel(
   }: SiteCheckPanelOptions,
 ): () => void {
   const siteCheck = createSiteCheck(session.history.document, {
-    catalogue: () => catalogueOf(session.library),
+    catalogue: session.catalogue,
     ignored,
     saveIgnored,
     ...(onIgnoredPutBack === undefined ? {} : { onPutBack: onIgnoredPutBack }),

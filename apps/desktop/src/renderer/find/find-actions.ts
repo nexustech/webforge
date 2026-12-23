@@ -210,9 +210,8 @@ export async function replaceAll(
   replacement: string,
 ): Promise<number> {
   session.flush();
-  const { library } = session;
   const before = session.history.document.getState();
-  const found = spotsOf(before, library, options);
+  const found = spotsOf(before, session.library, options);
   if (found.length === 0) return 0;
   const pages = pagesChanged(before, placesOf(found));
   const quotes = { find: quoted(options.query), replace: quoted(replacement) };
@@ -226,9 +225,11 @@ export async function replaceAll(
     });
     if (!confirmed) return 0;
   }
-  // Found again, as the site is now: it may have changed while the question was open. Tried on a
-  // copy first, so the label counts the places that change, not those a replacement skips.
+  // Found again, as the site and its components are now: either may have changed while the
+  // question was open (#2158). Tried on a copy first, so the label counts the places that change,
+  // not those a replacement skips.
   const site = session.history.document.getState();
+  const { library } = session;
   const spots = spotsOf(site, library, options);
   const changed = placesOf(
     replaceInSite(structuredClone(site), library, options, replacement, spots),

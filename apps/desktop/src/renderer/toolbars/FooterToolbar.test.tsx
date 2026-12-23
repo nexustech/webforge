@@ -22,7 +22,7 @@ function setUp(columns: NodeDoc[] = []) {
   const footer = site.layout.footer.find((node) => node.type === "Footer");
   if (footer === undefined) throw new Error("no Footer");
   footer.props.columns = columns;
-  const session = createEditorSession(siteLibrary, site);
+  const session = createEditorSession(() => siteLibrary, site);
   const toolbars = createContextualToolbars();
   toolbars.register(footerToolbar({ session, flush: vi.fn() }));
   const preferences = preferencesForTest();

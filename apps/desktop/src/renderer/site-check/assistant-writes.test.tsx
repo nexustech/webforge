@@ -38,7 +38,7 @@ function WriteOne({
 }
 
 function setUp(options: FakeAssistantOptions = {}) {
-  const session = createEditorSession(siteLibrary, starterSite({ name: "Rise Bakery" }));
+  const session = createEditorSession(() => siteLibrary, starterSite({ name: "Rise Bakery" }));
   const home = session.history.document.getState().homePageId;
   const api = createFakeAssistant({ delayMs: 0, ...options });
   render(

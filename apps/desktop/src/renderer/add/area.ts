@@ -25,7 +25,8 @@ export const addPanelArea: Area<EditorContext> = {
   provides: [
     provide(SectionPreviews, ({ api, session }) =>
       createSectionPreviews({
-        library: session.library,
+        // The site's components when a preview is drawn (#2158).
+        library: () => session.library,
         theme: () => session.history.document.getState().theme,
         sharedSection: (id) => sharedSection(session.history.document.getState(), id)?.section,
         compileCss: (request) => api.canvas.compileCss(request),

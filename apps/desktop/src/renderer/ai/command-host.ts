@@ -1,6 +1,5 @@
 import type { CommandApi, CommandHost, ConfirmPicture } from "@webforge/commands";
 import { mediaItem, type SiteDoc } from "@webforge/model";
-import { catalogueOf } from "@webforge/site-components";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { type EditorSession, textSessionOpen } from "../editor/editor-session.js";
@@ -33,7 +32,7 @@ function shownPictures(
  * Its catalogue is the session's list of components as data, asked on each call (#2158).
  */
 export function commandHost(
-  session: Pick<EditorSession, "history" | "edit" | "held" | "ui" | "library">,
+  session: Pick<EditorSession, "history" | "edit" | "held" | "ui" | "catalogue">,
   preferences: Pick<PreferencesStore, "getState">,
   siteWide: Pick<
     SiteWideConfirm,
@@ -61,7 +60,7 @@ export function commandHost(
     editing: () => textSessionOpen(session.history) || session.held() || siteWide.busy(),
     mode: () => preferences.getState().mode,
     published,
-    catalogue: () => catalogueOf(session.library),
+    catalogue: session.catalogue,
     confirm(confirmation, signal, options) {
       const { pictures, ...asked } = confirmation;
       const action: SiteWideAction = {

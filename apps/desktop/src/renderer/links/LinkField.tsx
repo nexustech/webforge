@@ -92,7 +92,7 @@ export function linkFieldRenderer({
 }: {
   readonly session: EditorSession;
 }): FieldRenderer<"link"> {
-  const targetsOf = createLinkTargets(session.library);
+  const targetsOf = createLinkTargets(() => session.library);
   return function SessionLinkField(props: FieldRendererProps<"link">) {
     // What the field shows: the pages and sections it can name, and the documents (R9). Typing on
     // the canvas changes neither, so it doesn't redraw the field.
