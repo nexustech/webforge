@@ -12,6 +12,7 @@ import type {
   ReplyStep,
 } from "../../shared/ipc/assistant.js";
 import { reportFailure } from "../log.js";
+import { type ConsentReach, reachOf } from "./Consent.js";
 import type { TurnView } from "./ConversationView.js";
 import type { HeldOutcome } from "./HeldCard.js";
 
@@ -43,6 +44,12 @@ type AssistantPanelState = {
   readonly status: AssistantStatus | undefined;
   /** This site's consent (ADR 0026 §4); unknown until it has loaded. */
   readonly site: { readonly asked: boolean; readonly allowed: boolean } | undefined;
+  /**
+   * Where requests went when the site's answer couldn't be kept (#2749): said where it was given
+   * until it's given again and kept, and only while the question is about the same place, as a
+   * change of where requests go asks it afresh ({@link reachOf}, which words the question).
+   */
+  readonly siteFailed: ConsentReach | undefined;
   readonly turns: readonly PanelTurn[];
   /** The reply under way, if any: one at a time per site. */
   readonly replying: string | undefined;
@@ -161,6 +168,7 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
   const state = createStore<AssistantPanelState>(() => ({
     status: undefined,
     site: undefined,
+    siteFailed: undefined,
     turns: [],
     replying: undefined,
     refused: undefined,
@@ -180,6 +188,8 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
   };
   /** What the person sent, until its reply's first event names it. */
   let sending: string | undefined;
+  /** Counts the site's answers given, so only the latest one's failure is said. */
+  let siteAnswers = 0;
   /**
    * Replies loaded while under way: words streamed between main's copy and the panel's may be
    * missing, so each is read again once it ends (#993 review).
@@ -441,14 +451,28 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
       });
     },
     answerSite: async (allowed) => {
+      const answer = ++siteAnswers;
+      const { status, siteFailed } = state.getState();
+      // The question as it was answered, not as it is when main says no.
+      const asked = status === undefined ? undefined : reachOf(status);
+      if (siteFailed !== undefined) state.setState({ siteFailed: undefined });
       // Recorded only once main has it: a yes the panel shows is one main keeps.
-      if (
-        (await api.setSiteConsent(session, allowed).then(() => true, failed("assistant.site"))) !==
-        true
-      ) {
+      const kept =
+        (await api.setSiteConsent(session, allowed).then(() => true, failed("assistant.site"))) ===
+        true;
+      const latest = answer === siteAnswers;
+      if (!kept) {
+        // Said where the answer was given (#2749), not only logged: it can be given again. An
+        // earlier answer's failure, coming after a later answer, is that one's to say.
+        if (latest) state.setState({ siteFailed: asked });
         return;
       }
-      state.setState({ site: { asked: true, allowed }, refused: undefined });
+      // An earlier answer kept after a later one failed: main has it, and the failure stays said.
+      state.setState({
+        site: { asked: true, allowed },
+        refused: undefined,
+        ...(latest ? { siteFailed: undefined } : {}),
+      });
     },
     openLink: async (replyId, href) => {
       try {

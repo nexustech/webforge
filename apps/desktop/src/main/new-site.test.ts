@@ -1,22 +1,24 @@
 import { createHash } from "node:crypto";
-import { cpSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_THEME } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
-import { NEW_SITE_ANIMATIONS } from "@webforge/templates";
+import { fileRows } from "@webforge/storage/testing";
+import { NEW_SITE_ANIMATIONS, siteFromTemplate } from "@webforge/templates";
 import { readTemplates, TEMPLATES_DIR, type TemplateFolder } from "@webforge/templates/node";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { themePreset } from "@webforge/themes";
-import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PreparedImport } from "../shared/storage-writer-protocol.js";
-import {
-  fillNewSite,
-  type ImportItem,
-  newSiteImporter,
-  shippedTemplateReader,
-} from "./new-site.js";
+import { createWriterJobs } from "../worker/writer-jobs.js";
+import { makeNewSite, newSiteWriter, shippedTemplateReader } from "./new-site.js";
+import { recordSteps } from "./step-timings.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
+
+// The writer's steps, as main records them for the E2E tests' step times (#1560, #2614).
+vi.mock("./step-timings.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./step-timings.js")>()),
+  recordSteps: vi.fn(),
+}));
 
 const tempDir = tempDirFactory("webforge-new-site-");
 /** A folder with no templates in it. */
@@ -25,7 +27,7 @@ const emptyTemplatesDir = tempDirFactory("webforge-no-templates-");
 const damagedTemplatesDir = tempDirFactory("webforge-damaged-templates-");
 let dir: string;
 let sitePath: string;
-let store: ProjectStore;
+const opened: ProjectStore[] = [];
 const templates = readTemplates();
 
 /** Reads the shipped templates, as main does. */
@@ -42,39 +44,46 @@ const only =
 beforeEach(() => {
   dir = tempDir();
   sitePath = join(dir, "Site.wforge");
-  store = ProjectStore.create(sitePath, { name: "Site" });
 });
 
 afterEach(() => {
-  store.close();
+  for (const store of opened.splice(0)) store.close();
 });
 
-/** The new file as the session hands it to the fill: its images stored as the writer stores them. */
-const target = (into: ProjectStore = store, path: string = sitePath) => {
-  const imports = newSiteImporter(inlineStorageWriter(), path);
+/** The new site's file, opened as main opens it once it's made. */
+const made = (path: string = sitePath) => {
+  const store = ProjectStore.open(path);
+  opened.push(store);
+  return store;
+};
+
+/** How New Site has the storage writer make the file, each step spied on: the thread's own jobs. */
+const writer = (jobs = createWriterJobs()) => {
+  const through = newSiteWriter(inlineStorageWriter(jobs));
   return {
-    store: into,
-    prepare: vi.fn(imports.prepare),
-    storeAll: vi.fn(imports.storeAll),
-    discard: vi.fn(imports.discard),
+    prepare: vi.fn(through.prepare),
+    build: vi.fn(through.build),
+    discard: vi.fn(through.discard),
   };
 };
 
-describe("fillNewSite (2.14a)", () => {
+describe("makeNewSite (2.14a)", () => {
   // Its eight photos through the storage writer: 0.3–1.8 s on CI's Windows runners, and twice 3–4.2 s,
   // in 95 runs of 26–28 Oct 2026. One runner stalled for 18.3 s with no more work (#561), past the
   // 15 s default; the E2E test that makes the same site stalled for 21.5 s that hour.
   it(
     "writes a template's site, named and in the chosen theme, its images in Media",
     async () => {
-      const into = target();
+      const into = writer();
 
-      await fillNewSite(
+      await makeNewSite(
         into,
+        sitePath,
         { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
         shipped,
       );
 
+      const store = made();
       const site = store.readSite();
       const [{ template, images, imagesDir }] = templates as [TemplateFolder];
       expect(site.settings.general.name).toBe("Rosa's Bakery");
@@ -85,14 +94,15 @@ describe("fillNewSite (2.14a)", () => {
       expect(Object.keys(site.media).toSorted()).toEqual(
         images.map((image) => image.mediaId).toSorted(),
       );
-      // Each read through the storage writer, by path, off the main thread (R13b); then all of
-      // them stored at once, in the manifest's order, in one transaction (#1852).
+      // Each read through the storage writer, by path, off the main thread (R13b); then the whole
+      // file built by it, the images in the manifest's order, in one transaction (#1852, #2614).
       expect(into.prepare.mock.calls).toEqual(
         images.map((image) => [image.file, join(imagesDir, image.file)]),
       );
-      expect(into.storeAll).toHaveBeenCalledOnce();
+      expect(into.build).toHaveBeenCalledOnce();
+      expect(into.build.mock.calls[0]?.slice(0, 2)).toEqual([sitePath, "Rosa's Bakery"]);
       expect(
-        into.storeAll.mock.calls[0]?.[0].map((item) => [
+        into.build.mock.calls[0]?.[3].map((item) => [
           item.mediaId,
           item.originalName,
           item.prepared.hash,
@@ -114,7 +124,6 @@ describe("fillNewSite (2.14a)", () => {
   );
 
   it("makes the site in the quick start's own colours, on the preset it names (3.11b)", async () => {
-    const into = target();
     const preset = themePreset("atelier");
     if (preset === undefined) throw new Error("no preset");
     const themeTokens = {
@@ -122,22 +131,22 @@ describe("fillNewSite (2.14a)", () => {
       colors: { ...preset.colors, primary: { l: 0.5, c: 0.2, h: 25 } },
     };
 
-    await fillNewSite(
-      into,
+    await makeNewSite(
+      writer(),
+      sitePath,
       { name: "Rosa's Bakery", theme: "atelier", template: "cafe", themeTokens },
       shipped,
     );
 
     // The quick start's theme as it sent it, with Animations on Subtle, as a brief's site gets too
     // (it's made by the quick start's request): MO-2.
-    expect(store.readSite().theme).toEqual({ ...themeTokens, animations: NEW_SITE_ANIMATIONS });
+    expect(made().readSite().theme).toEqual({ ...themeTokens, animations: NEW_SITE_ANIMATIONS });
   });
 
   it("puts the person's business in place of the template's sample, when it is given (QS-2)", async () => {
-    const into = target();
-
-    await fillNewSite(
-      into,
+    await makeNewSite(
+      writer(),
+      sitePath,
       {
         name: "Rosa's Bakery",
         theme: "atelier",
@@ -147,7 +156,7 @@ describe("fillNewSite (2.14a)", () => {
       shipped,
     );
 
-    const site = store.readSite();
+    const site = made().readSite();
     expect(site.settings.contact).toMatchObject({
       businessName: "Rosa's Bakery",
       phone: "+44 1234 567890",
@@ -162,98 +171,113 @@ describe("fillNewSite (2.14a)", () => {
     // A re-encoded or stale copy of the file: stored under another hash than the Media item names.
     const changed = { ...folder, images: [{ ...first, hash: "0".repeat(64) }] };
 
-    const into = target();
-    await expect(
-      fillNewSite(into, { name: "Bakery", theme: "light", template: "cafe" }, only(changed)),
-    ).rejects.toThrow(`image ${first.file} isn't as its manifest says (another hash)`);
-    // Checked before anything is written: no image either, and the one prepared is let go.
-    expect(store.isEmpty()).toBe(true);
-    expect(store.listAssets()).toEqual([]);
-    expect(into.storeAll).not.toHaveBeenCalled();
+    const into = writer();
+    const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
+    await expect(makeNewSite(into, sitePath, request, only(changed))).rejects.toThrow(
+      `image ${first.file} isn't as its manifest says (another hash)`,
+    );
+    // Checked before anything is written: no file, and the one prepared is let go.
+    expect(readdirSync(dir)).toEqual([]);
+    expect(into.build).not.toHaveBeenCalled();
     expect(into.discard).toHaveBeenCalledOnce();
 
-    const unread = { ...target(), prepare: async () => ({ status: "failed" }) as const };
-    await expect(
-      fillNewSite(unread, { name: "Bakery", theme: "light", template: "cafe" }, shipped),
-    ).rejects.toThrow("(failed)");
+    const unread = { ...writer(), prepare: async () => ({ status: "failed" }) as const };
+    await expect(makeNewSite(unread, sitePath, request, shipped)).rejects.toThrow("(failed)");
 
-    const unstored = { ...target(), storeAll: async () => ({ status: "failed" }) as const };
-    await expect(
-      fillNewSite(unstored, { name: "Bakery", theme: "light", template: "cafe" }, shipped),
-    ).rejects.toThrow("Template cafe's images couldn't be stored");
-    expect(store.isEmpty()).toBe(true);
-    expect(store.listAssets()).toEqual([]);
+    const unbuilt = {
+      ...writer(),
+      build: async () => ({ status: "failed", code: "SqliteError SQLITE_FULL" }) as const,
+    };
+    // The writer's error, named as main would have named it, for the log.
+    await expect(makeNewSite(unbuilt, sitePath, request, shipped)).rejects.toMatchObject({
+      message: "Template cafe's site couldn't be built",
+      name: "SqliteError",
+      code: "SQLITE_FULL",
+    });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("lets every prepared image go when the writer refuses the build", async () => {
+    const [folder] = templates as [TemplateFolder];
+    const into = writer();
+    // Longer than the build's request allows: the thread refuses it before it takes an image.
+    const request = { name: "B".repeat(201), theme: "light", template: "cafe" } as const;
+    await expect(makeNewSite(into, sitePath, request, only(folder))).rejects.toThrow(
+      "Template cafe's site couldn't be built",
+    );
+    expect(into.build).toHaveBeenCalledOnce();
+    expect(into.discard).toHaveBeenCalledTimes(folder.images.length);
+    expect(into.discard.mock.calls.map(([prepared]) => prepared)).toEqual(
+      await Promise.all(into.prepare.mock.results.map(({ value }) => value)),
+    );
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("prepares no image for a template that can't become a site", async () => {
+    const [folder] = templates as [TemplateFolder];
+    // A template with no site to copy: siteFromTemplate throws on it.
+    const broken = { ...folder, template: { ...folder.template, site: undefined as never } };
+
+    const into = writer();
+    const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
+    await expect(makeNewSite(into, sitePath, request, only(broken))).rejects.toThrow(TypeError);
+    // Nothing held in the writer to let go, and nothing written.
+    expect(into.prepare).not.toHaveBeenCalled();
+    expect(into.build).not.toHaveBeenCalled();
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   // The café's eight photos twice, through the storage writer: as slow as the first test.
   it(
-    "makes the same site as storing its images one by one did, in the same order (#1852)",
+    "makes the same site as staging it, storing its images and saving it on main did (#1852, #2614)",
     async () => {
-      // The old way: each prepared image stored in a transaction of its own.
+      // The old way: a staged file, each prepared image stored through the writer, the site saved
+      // on main's connection, then placed. As a site's ZIP still fills one (#1870).
+      const [folder] = templates as [TemplateFolder];
       const oldPath = join(dir, "Old.wforge");
-      const old = ProjectStore.create(oldPath, { name: "Site" });
-      const writer = inlineStorageWriter();
-      const oneByOne = {
-        store: old,
-        prepare: (fileName: string, path: string) =>
-          writer.ask("prepare", { fileName, source: { path } }),
-        discard: (prepared: PreparedImport) => writer.discard(prepared),
-        storeAll: async (items: readonly ImportItem[]) => {
-          const hashes: string[] = [];
-          for (const { prepared, mediaId, originalName } of items) {
-            const target = { sitePath: oldPath, mediaId, originalName };
-            const outcome = await writer.ask("store", { prepared: prepared.token, ...target });
-            if (outcome.status !== "stored") return outcome;
-            hashes.push(...outcome.hashes);
-          }
-          return { status: "stored", hashes } as const;
-        },
-      };
-      const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe" } as const;
-      await fillNewSite(oneByOne, request, shipped);
-      old.close();
-      await fillNewSite(target(), request, shipped);
-      store.close();
-
-      // Every row of every table, but a new file's random id and the time it was made.
-      const contentOf = (path: string) => {
-        const db = new Database(path, { readonly: true });
-        try {
-          const rows = (sql: string) => db.prepare(sql).raw().all();
-          return {
-            blobs: rows("SELECT hash, mime, size, data FROM blobs ORDER BY rowid"),
-            assets: rows(
-              "SELECT media_id, blob_hash, mime, width, height, original_name FROM assets ORDER BY media_id",
-            ),
-            documents: rows("SELECT id, kind, blob_hash FROM documents ORDER BY id"),
-            versions: rows("SELECT * FROM versions"),
-            meta: rows(
-              "SELECT key, value FROM meta WHERE key NOT IN ('project_id', 'created_at') ORDER BY key",
-            ),
-            stamp: db.pragma("user_version", { simple: true }),
-          };
-        } finally {
-          db.close();
-        }
-      };
-      const made = contentOf(sitePath);
-      expect(made).toEqual(contentOf(oldPath));
-      expect(made.assets).toHaveLength(templates[0]?.images.length ?? -1);
-      // The blobs stored in the manifest's order, the images before the site's documents.
-      const hashes = made.blobs.map((row) => (Array.isArray(row) ? row[0] : undefined));
-      expect(hashes.slice(0, made.assets.length)).toEqual(
-        templates[0]?.images.map((image) => image.hash),
+      const staged = ProjectStore.stage(oldPath, { name: "Rosa's Bakery" });
+      const inline = inlineStorageWriter();
+      for (const image of folder.images) {
+        const prepared = await inline.ask("prepare", {
+          fileName: image.file,
+          source: { path: join(folder.imagesDir, image.file) },
+        });
+        if (prepared.status !== "prepared") throw new Error(`${image.file} wasn't prepared`);
+        const stored = await inline.ask("store", {
+          prepared: prepared.token,
+          sitePath: staged.tempPath,
+          mediaId: image.mediaId,
+          originalName: image.file,
+        });
+        expect(stored.status).toBe("stored");
+      }
+      const theme = themePreset("atelier") ?? DEFAULT_THEME;
+      staged.store.saveSite(
+        siteFromTemplate(folder.template, folder.images, { name: "Rosa's Bakery", theme }),
       );
-      store = ProjectStore.open(sitePath);
+      staged.place().close();
+      // The new way: the writer builds it whole.
+      const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe" } as const;
+      await makeNewSite(writer(), sitePath, request, shipped);
+
+      const built = fileRows(sitePath);
+      expect(built).toEqual(fileRows(oldPath));
+      expect(built.assets).toHaveLength(folder.images.length);
+      // The blobs stored in the manifest's order, the images before the site's documents.
+      const hashes = built.blobs.map((row) => (Array.isArray(row) ? row[0] : undefined));
+      expect(hashes.slice(0, built.assets.length)).toEqual(
+        folder.images.map((image) => image.hash),
+      );
     },
     scaledTestTimeout(60_000),
   );
 
   it("writes the Blank template without a template chosen, named and in the chosen theme (2.15c)", async () => {
-    const into = target();
+    const into = writer();
 
-    await fillNewSite(into, { name: "Hightown Plumbing", theme: "workshop" }, shipped);
+    await makeNewSite(into, sitePath, { name: "Hightown Plumbing", theme: "workshop" }, shipped);
 
+    const store = made();
     const site = store.readSite();
     expect(site.settings.general.name).toBe("Hightown Plumbing");
     // The Header shows the site's name from its settings.
@@ -267,17 +291,30 @@ describe("fillNewSite (2.14a)", () => {
       ),
     ).toEqual(["Home", "About", "Contact"]);
     expect(into.prepare).not.toHaveBeenCalled();
-    expect(into.storeAll).not.toHaveBeenCalled();
+    expect(into.build.mock.calls[0]?.[3]).toEqual([]);
     expect(store.listAssets()).toEqual([]);
+    // Each of the writer's steps recorded under the name main gave it when it ran them.
+    expect(vi.mocked(recordSteps).mock.lastCall?.[0].map(({ step }) => step)).toEqual([
+      "make the file",
+      "store the images",
+      "save the site",
+      "flush the new file",
+      "move into place",
+    ]);
     expect(site.media).toEqual({});
   });
 
   it("refuses when the Blank template is missing", async () => {
     const empty = emptyTemplatesDir();
     await expect(
-      fillNewSite(target(), { name: "Bakery", theme: "light" }, shippedTemplateReader(empty)),
+      makeNewSite(
+        writer(),
+        sitePath,
+        { name: "Bakery", theme: "light" },
+        shippedTemplateReader(empty),
+      ),
     ).rejects.toThrow();
-    expect(store.isEmpty()).toBe(true);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it("makes Blank when another template is damaged, reading only the one it makes", async () => {
@@ -287,17 +324,24 @@ describe("fillNewSite (2.14a)", () => {
     writeFileSync(join(copy, "cafe", "template.json"), "{ not json");
     const reader = shippedTemplateReader(copy);
 
-    await fillNewSite(target(), { name: "Hightown Plumbing", theme: "light" }, reader);
+    await makeNewSite(writer(), sitePath, { name: "Hightown Plumbing", theme: "light" }, reader);
 
-    expect(store.readSite().settings.general.name).toBe("Hightown Plumbing");
+    expect(made().readSite().settings.general.name).toBe("Hightown Plumbing");
+    const cafe = join(dir, "Cafe.wforge");
     await expect(
-      fillNewSite(target(), { name: "Bakery", theme: "light", template: "cafe" }, reader),
+      makeNewSite(writer(), cafe, { name: "Bakery", theme: "light", template: "cafe" }, reader),
     ).rejects.toThrow();
+    expect(existsSync(cafe)).toBe(false);
   });
 
   it("starts in the default theme for a preset this build doesn't have", async () => {
-    await fillNewSite(target(), { name: "Bakery", theme: "from-a-newer-webforge" }, shipped);
+    await makeNewSite(
+      writer(),
+      sitePath,
+      { name: "Bakery", theme: "from-a-newer-webforge" },
+      shipped,
+    );
 
-    expect(store.readSite().theme).toEqual(DEFAULT_THEME);
+    expect(made().readSite().theme).toEqual(DEFAULT_THEME);
   });
 });

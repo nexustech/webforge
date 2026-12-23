@@ -53,6 +53,7 @@ The spike adds a minimal `ProjectStore` in `packages/storage` and wires it throu
   - `createProjectFile` builds a new site's file under a temporary name with `journal_mode=OFF` and `synchronous=OFF`, on that connection only, in one transaction. It closes it, flushes it once (`fsync`), and renames it into place; on macOS and Linux it also flushes the folder, so the rename is kept.
   - Nothing opens the temporary file until it's renamed, and a failure deletes it, so it needs no journal to roll back and no flush on every write. Neither setting is stored in the file, so the next connection writes with `DELETE` and `FULL`.
   - Why: on Windows runners, the new file's two flushes, each with a journal made and deleted, now and then took 0.2–3.5 s (18 of 475 openings).
+  - Since [ADR 0029](0029-the-writer-builds-a-new-site.md) (#2614), New Site's file is filled whole in that one transaction, images and documents included, by the storage writer (`buildSiteFile`): still no journal, one flush, then the rename.
 
 **Measured on Windows 11** (dev machine, Node 24, rowid `blobs` table):
 

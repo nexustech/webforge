@@ -29,7 +29,8 @@ import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { CLEAN_UP_WAIT_MS } from "./clean-up.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import type { NewSiteTarget } from "./new-site.js";
+import { log } from "./log.js";
+import { makeNewSite, shippedTemplateReader } from "./new-site.js";
 import { projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
@@ -125,19 +126,18 @@ describe("ProjectSession", () => {
 
     const photo = join(TEMPLATES_DIR, "cafe", "images", "hero.jpg");
     let hash = "";
-    let stored: Awaited<ReturnType<NewSiteTarget["storeAll"]>> | undefined;
 
     const result = await session.create(join(dir, "bakery.wforge"), {
       name: "Rosa's Bakery",
-      fill: async ({ store, prepare, storeAll }) => {
-        // Into the new file, through the storage writer, before it opens.
-        const prepared = await prepare("hero.jpg", photo);
+      build: async (writer, at) => {
+        // The whole file, built by the storage writer at the site's path, before it opens (#2614).
+        const prepared = await writer.prepare("hero.jpg", photo);
         if (prepared.status !== "prepared") throw new Error("The photo wasn't prepared");
         hash = prepared.hash;
-        stored = await storeAll([
+        const built = await writer.build(at, "Rosa's Bakery", site, [
           { prepared, mediaId: "photo00000000000", originalName: "hero.jpg" },
         ]);
-        store.saveSite(site);
+        if (built.status !== "built") throw new Error("The site wasn't built");
       },
     });
 
@@ -146,10 +146,46 @@ describe("ProjectSession", () => {
       project: { name: "Rosa's Bakery", fileName: "bakery.wforge" },
     });
     expect(await session.readSite()).toEqual({ status: "ok", site });
-    expect(stored).toEqual({ status: "stored", hashes: [hash] });
     const sessionId = session.current()?.sessionId ?? "";
     const media = await session.forSession(sessionId).readMedia(hash);
     expect(new Uint8Array(media?.data ?? [])).toEqual(new Uint8Array(readFileSync(photo)));
+    expect(readdirSync(dir)).toEqual(["bakery.wforge"]);
+  });
+
+  it("says a New Site the writer couldn't build failed as before, logging only its code (#2614)", async () => {
+    const full = Object.assign(new Error("ENOSPC: no space left on device, write"), {
+      code: "ENOSPC",
+    });
+    const writer = inlineStorageWriter(
+      createWriterJobs(undefined, (step, run) => {
+        if (step === "flush the new file") throw full;
+        return run();
+      }),
+    );
+    const hurried = sessionForTest({}, { writer });
+    const error = vi.spyOn(log, "error");
+    try {
+      const result = await hurried.create(join(dir, "bakery.wforge"), {
+        name: "Rosa's Bakery",
+        build: (built, at) =>
+          makeNewSite(
+            built,
+            at,
+            { name: "Rosa's Bakery", theme: "light" },
+            shippedTemplateReader(TEMPLATES_DIR),
+          ),
+      });
+
+      // The start screen's message for a create that failed, as when main built the file.
+      expect(result).toEqual({ status: "failed", reason: "unknown" });
+      expect(error).toHaveBeenCalledWith("Webforge could not create or open a site", {
+        code: "Error ENOSPC",
+      });
+      expect(readdirSync(dir)).toEqual([]);
+      expect(hurried.current()).toBeNull();
+    } finally {
+      await hurried.close();
+    }
   });
 
   /** A site as New Site would fill a new one with (#1870). */

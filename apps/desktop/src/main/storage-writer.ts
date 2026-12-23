@@ -34,9 +34,10 @@ export type WriterAsk<K extends WriterJobType = WriterJobType> = <T extends K>(
  * - `prepare` reads, checks and hashes a file, keeping its bytes for `store`: no gate needed, as
  *   it doesn't touch the site's file;
  * - `store` stores a prepared import, while its caller holds the store gate alone;
- * - `store-all` stores several prepared imports in one transaction, in their order, all or none: a
- *   new site's template images (#1852). Each is used up, stored or not. While its caller holds the
- *   store gate alone, or has the file to itself;
+ * - `build-site` builds a New Site's whole file beside its path, its prepared template images as
+ *   Media items' assets and its site, in one transaction with one flush, then moves it into place
+ *   (#2614, ADR 0029). No gate: no site has the file open. Each prepared image is used up, built
+ *   or not;
  * - `put-blobs` stores files' bytes, all or none, hashing them on the thread: a pasted Media item's
  *   (with its asset, when `asset` says so), or files the site's code downloaded. A file with a
  *   `hash` fails the lot, storing nothing, unless its bytes have it. While its caller holds the

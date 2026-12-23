@@ -66,6 +66,53 @@ export const Off: Story = story({
 /** The first time on a site: its own yes first. */
 export const SiteNotAsked: Story = story({ siteConsent: { asked: false, allowed: false } });
 
+/**
+ * The site's yes couldn't be kept (#2749): said in the question, which stays to answer again, in
+ * the app's smallest window.
+ */
+export const SiteAnswerFailed: Story = {
+  ...story({ siteConsent: { asked: false, allowed: false }, siteConsentFails: true }),
+  tags: ["short-window"],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Use on This Site" }));
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't keep your answer/);
+    expect(canvas.getByRole("button", { name: "Use on This Site" })).toBeVisible();
+  },
+};
+
+/**
+ * Stop Using on This Site couldn't be kept (#2749): said under the panel's controls, which stay
+ * where they were; the conversation moves down by its line, no more.
+ */
+export const StopUsingFailed: Story = {
+  // A conversation from before, so Stop Using isn't off while a reply is under way.
+  ...story({
+    siteConsentFails: true,
+    conversation: [
+      earlierTurn(
+        "Say we open on Saturdays",
+        "I've rewritten the Hero's heading to say you open on Saturdays.",
+      ),
+    ],
+  }),
+  tags: ["short-window"],
+  play: async ({ canvas, userEvent }) => {
+    const stop = await canvas.findByRole("button", { name: "Stop Using on This Site" });
+    // The conversation: the panel's scrolling region, reached by keyboard.
+    const conversation = canvas.getByText("Say we open on Saturdays").closest('[tabindex="0"]');
+    expect(conversation).not.toBeNull();
+    const conversationTop = () => conversation?.getBoundingClientRect().top;
+    const before = { stop: stop.getBoundingClientRect().top, conversation: conversationTop() };
+
+    await userEvent.click(stop);
+    const alert = await canvas.findByRole("alert");
+    expect(alert.textContent).toMatch(/still in use here/);
+    expect(stop.getBoundingClientRect().top).toBe(before.stop);
+    const line = alert.parentElement?.getBoundingClientRect().height ?? 0;
+    expect((conversationTop() ?? 0) - (before.conversation ?? 0)).toBeCloseTo(line, 0);
+  },
+};
+
 /** A reply that changed the site: its text, its cost and the review card. */
 export const Replied: Story = story({}, "Say we open on Saturdays");
 

@@ -23,15 +23,22 @@ export const Server: Story = app({ kind: "server", host: "ai.example.org" });
 /** To a model on this computer: nothing leaves it. */
 export const ThisComputer: Story = app({ kind: "this-computer" });
 
-/** A site's yes, asked in the panel the first time. */
-export const Site: Story = {
+/** A site's yes, asked in the panel the first time; `failed` once an answer couldn't be kept. */
+const site = (failed?: true): Story => ({
   render: () => (
     <div className="w-80 rounded-md border border-border bg-panel">
       <SiteConsent
         site="Rosie's Bakery"
         reach={{ kind: "openrouter", maker: "Anthropic" }}
         onAnswer={() => undefined}
+        failed={failed}
       />
     </div>
   ),
-};
+});
+
+/** A site's yes, asked in the panel the first time. */
+export const Site: Story = site();
+
+/** The answer couldn't be kept (#2749): said above the buttons, to answer again. */
+export const SiteFailed: Story = site(true);

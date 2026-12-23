@@ -6,6 +6,7 @@ import {
   configureWrites,
   connect,
   INSERT_BLOB,
+  insertAssets,
   sha256,
   UPSERT_ASSET,
 } from "./connection.js";
@@ -114,14 +115,7 @@ export class SiteFileWriter {
    * commit flushes the file, and on Windows a flush now and then waits a second or more.
    */
   putAll(assets: readonly { readonly asset: NewAsset; readonly hash?: string }[]): string[] {
-    return stamped(this.#db, () => {
-      const insert = this.#db.prepare(INSERT_BLOB);
-      return assets.map(({ asset, hash = sha256(asset.data) }) => {
-        insert.run(...blobRow(hash, asset.mime, asset.data));
-        this.#upsertAsset(asset, hash);
-        return hash;
-      });
-    });
+    return stamped(this.#db, () => insertAssets(this.#db, assets));
   }
 
   /**

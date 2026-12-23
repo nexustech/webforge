@@ -25,6 +25,78 @@ export const Off: Story = {
   ),
 };
 
+/**
+ * Turned off, but a key couldn't be deleted (#2696): it stays on this computer, said with Delete
+ * Key to try again, in the app's smallest window.
+ */
+export const KeyNotDeleted: Story = {
+  tags: ["short-window"],
+  render: () => {
+    const fake = createFakeAssistant();
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{
+          ...fake,
+          // Turned off and said so, as main does, then the key's delete fails (`changedAfter`):
+          // still signed in, as the key is still here.
+          setEnabled: async () => {
+            fake.emit({ type: "status", status: { ...FAKE_STATUS, enabled: false } });
+            throw new Error("The key couldn't be deleted.");
+          },
+        }}
+      />
+    );
+  },
+  play: async () => {
+    const dialog = await screen.findByRole("dialog", { name: "Assistant" });
+    // Measured once it has finished opening, as it zooms in, and turned off.
+    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0));
+    await userEvent.click(await screen.findByRole("button", { name: "Turn Off" }));
+    await screen.findByText("The assistant is off");
+    const top = dialog.getBoundingClientRect().top;
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't delete its key/);
+    expect(screen.getByRole("button", { name: "Delete Key" })).toBeVisible();
+    // The line comes in below: the dialog's top edge stays where it was (UI rules §1).
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+  },
+};
+
+/**
+ * A change of where requests go that main couldn't make (#2696): the choice goes back to where
+ * they still go, and says so.
+ */
+export const ProviderNotChanged: Story = {
+  tags: ["short-window"],
+  render: () => {
+    const fake = createFakeAssistant();
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{
+          ...fake,
+          update: async () => {
+            throw new Error("The old key couldn't be deleted.");
+          },
+        }}
+      />
+    );
+  },
+  play: async () => {
+    const dialog = await screen.findByRole("dialog", { name: "Assistant" });
+    // Measured once it has finished opening, as it zooms in.
+    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0));
+    const top = dialog.getBoundingClientRect().top;
+    await userEvent.click(await screen.findByRole("radio", { name: /Ollama on this computer/ }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't change where/);
+    expect(screen.getByRole("radio", { name: /OpenRouter/ })).toBeChecked();
+    // The line comes in below: the dialog's top edge stays where it was (UI rules §1).
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+  },
+};
+
 /** On, past 80% of this month's limit. */
 export const On: Story = {
   render: () => (
