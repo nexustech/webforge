@@ -9,10 +9,15 @@ import { localDay } from "./page-updated.js";
 /** A session on the starter site whose days are `2026-10-01`, `2026-10-02`… one per change. */
 function setUp() {
   let day = 0;
-  const session = createEditorSession(siteLibrary, starterSite(), undefined, () => {
-    day += 1;
-    return `2026-10-${String(day).padStart(2, "0")}`;
-  });
+  const session = createEditorSession(
+    () => siteLibrary,
+    starterSite(),
+    undefined,
+    () => {
+      day += 1;
+      return `2026-10-${String(day).padStart(2, "0")}`;
+    },
+  );
   const home = session.history.document.getState().homePageId;
   const doc = () => session.history.document.getState();
   return { session, home, doc };

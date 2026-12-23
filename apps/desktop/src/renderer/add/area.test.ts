@@ -1,5 +1,10 @@
+import type { SiteDoc } from "@webforge/model";
+import { siteLibrary } from "@webforge/site-components";
+import { EXTRA_LABEL, EXTRA_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { describe, expect, it, vi } from "vitest";
+import { starterSite } from "../../shared/starter-site.js";
+import { createEditorSession } from "../editor/editor-session.js";
 import { createEngineHost } from "../editor/engine-host.js";
 import { SectionPreviews, SiteWide } from "../editor/window-services.js";
 import { editorContextForTest } from "../testing/editor-context.js";
@@ -7,11 +12,12 @@ import { registriesForTest } from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
 import { addPanelArea } from "./area.js";
 
-function setUp() {
+function setUp(session = createEditorSession(() => siteLibrary, starterSite())) {
   const registries = registriesForTest();
   const engine = createEngineHost();
   const ctx = editorContextForTest({
     ...registries,
+    session,
     ...servicesForTest([SiteWide, registries.siteWide], [SectionPreviews, () => null]),
     engine,
   });
@@ -96,5 +102,27 @@ describe("addPanelArea (2.20, B1)", () => {
     canvas.requestAdd({ index: 0 });
 
     expect(show).not.toHaveBeenCalled();
+  });
+});
+
+describe("the site's own components (#2158)", () => {
+  /** The site's list: one more component while the site is called "Own". */
+  const listFor = (site: SiteDoc) =>
+    site.settings.general.name === "Own" ? extraLibrary : siteLibrary;
+
+  it("lists the site's components again when its list is another", () => {
+    const session = createEditorSession(listFor, starterSite());
+    const { ctx, registries } = setUp(session);
+    addPanelArea.register(ctx);
+    const command = () => registries.commands.get(`add.item.${EXTRA_TYPE}`);
+    expect(command()).toBeUndefined();
+
+    session.edit("props", "Renamed", (draft) => {
+      draft.settings.general.name = "Own";
+    });
+    expect(command()?.label).toBe(`Add ${EXTRA_LABEL}`);
+
+    session.history.undo();
+    expect(command()).toBeUndefined();
   });
 });

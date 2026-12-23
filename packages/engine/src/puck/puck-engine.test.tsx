@@ -323,6 +323,45 @@ describe("createPuckEngine", () => {
     expect(element.querySelector("[data-puck-component='b']")).not.toBeNull();
   });
 
+  it("draws with another list of components, keeping the page and the selection (#2158)", async () => {
+    const selections = vi.fn();
+    engine.onSelectionChange(selections);
+    await act(async () => engine.select("b"));
+    await settle();
+    const heading = library.components.Heading;
+    if (heading === undefined) throw new Error("No Heading");
+    const another: ComponentLibrary = {
+      components: {
+        ...library.components,
+        Heading: {
+          ...heading,
+          render: ({ values }) => <p className="t-heading">Own {textValue(values.text)}</p>,
+        },
+      },
+    };
+
+    await act(async () => engine.setLibrary(another));
+    await settle();
+
+    expect(headings()).toEqual(["Own First", "Own Second"]);
+    expect(element.querySelectorAll('.wf-outline[data-state="selected"]')).toHaveLength(1);
+    expect(selections).not.toHaveBeenCalled();
+  });
+
+  it("draws nothing again for the list it has", async () => {
+    drawn.counted = 0;
+    await act(async () =>
+      engine.loadPage({ ...page, content: [{ type: "Counted", props: { id: "c" } }] }, NO_LAYOUT),
+    );
+    await settle();
+    const before = drawn.counted;
+
+    await act(async () => engine.setLibrary(library));
+    await settle();
+
+    expect(drawn.counted).toBe(before);
+  });
+
   it("clears the selection when the selected element disappears", async () => {
     const selections = vi.fn();
     engine.onSelectionChange(selections);

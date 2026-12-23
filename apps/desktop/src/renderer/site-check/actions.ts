@@ -18,7 +18,6 @@ import {
   uniqueSlug,
 } from "@webforge/model";
 import type { Finding, FindingPlace, SearchGuide } from "@webforge/site-check";
-import { catalogueOf } from "@webforge/site-components";
 import { type Catalogue, kindIn } from "@webforge/site-components/catalogue-data";
 import type { EditorSession } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
@@ -37,7 +36,7 @@ import { type BundleActions, canBundle, downloadAndBundle } from "./bundle.js";
 export type SiteCheckActions = {
   readonly session: Pick<
     EditorSession,
-    "history" | "ui" | "edit" | "showPage" | "select" | "library"
+    "history" | "ui" | "edit" | "showPage" | "select" | "library" | "catalogue"
   >;
   readonly panels: Pick<PanelRegistry, "show">;
   readonly settings: Pick<SettingsRegistry, "show">;
@@ -253,7 +252,7 @@ export function fixFor(
   }
   if (rule === "pageTitles" && place.kind === "page") {
     const title = firstHeading(
-      catalogueOf(actions.session.library),
+      actions.session.catalogue(),
       site.pages[place.pageId]?.doc.content ?? [],
     );
     return title === undefined ? undefined : () => giveTitle(actions, place.pageId, title);

@@ -31,7 +31,12 @@ const tempDir = tempDirFactory("webforge-run-export-");
 
 /** The main process's side of an export: no stored bytes, and a signal it may abort. */
 function channel(signal = new AbortController().signal): ExportChannel {
-  return { readMedia: async () => undefined, signal, pipeline: createPipeline(siteLibrary) };
+  return {
+    readMedia: async () => undefined,
+    signal,
+    pipeline: createPipeline(),
+    library: siteLibrary,
+  };
 }
 
 /** An export of `snapshot`, with the site's font files as the main process sends them (2.2). */

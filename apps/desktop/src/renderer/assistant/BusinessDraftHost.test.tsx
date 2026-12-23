@@ -15,7 +15,7 @@ const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 const ABOUT = "Sourdough and rye, baked in Leeds since 1990.";
 
 function setUp(options: FakeAssistantOptions = {}, about: string | null = ABOUT) {
-  const session = createEditorSession(siteLibrary, starterSite({ name: "Rise Bakery" }));
+  const session = createEditorSession(() => siteLibrary, starterSite({ name: "Rise Bakery" }));
   const asked: DraftRequest[] = [];
   const api = createFakeAssistant({
     delayMs: 0,

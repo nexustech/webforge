@@ -199,7 +199,7 @@ describe("link changes", () => {
 
 describe("createLinkTargets (R9, #296 review)", () => {
   it("works out each document once, and keeps the same list while its targets read the same", () => {
-    const targetsOf = createLinkTargets(siteLibrary);
+    const targetsOf = createLinkTargets(() => siteLibrary);
     const heading: NodeDoc = { type: "Heading", props: { id: "h", text: "Hello" } };
     const first = site([{ type: "Section", props: { id: "s", content: [heading] } }]);
     const list = targetsOf(first);
