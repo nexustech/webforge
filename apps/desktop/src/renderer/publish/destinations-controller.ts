@@ -184,6 +184,15 @@ type MadeSite = {
   readonly signIns: Set<string>;
 };
 
+/** A Netlify site main is saving a destination to, from then until it has answered. */
+type SavingTo = {
+  readonly siteId: string;
+  /** The destination being edited; none for a new one. */
+  readonly destination: string | undefined;
+  /** Settles, never failing, once main has answered and `madeSites` says what came of it. */
+  readonly over: Promise<void>;
+};
+
 /** Sets the state for a save while its form is still shown (see `forms`). */
 type FormSetter = ReturnType<Generations<DestinationsState>["setter"]>;
 
@@ -331,6 +340,8 @@ export function createDestinationsController(
   // making another (#2474, #2523).
   const makingSites = new Set<MakingSite>();
   let madeSites: readonly MadeSite[] = [];
+  // The sites being saved to, by forms since left too: not free for another destination until then.
+  const savingTo = new Set<SavingTo>();
 
   /** Runs a form's save, `context` naming its failure, unless one is under way in that form. */
   const saveOnce = async (context: string, run: (set: FormSetter) => Promise<void>) => {
@@ -347,10 +358,7 @@ export function createDestinationsController(
     }
   };
 
-  /**
-   * Makes a site named `asked` in `account` (`by`, as JSON), kept from then on, unless the same is
-   * being made already: every save that asks for it meanwhile shares that one.
-   */
+  /** Makes a site named `asked` in `account` (`by`, as JSON), kept from then on. */
   const make = async (account: NetlifyAccount, by: string, asked: string | undefined) => {
     const alive = setter();
     const start = async () => {
@@ -361,11 +369,8 @@ export function createDestinationsController(
       }
       return created;
     };
-    let making = [...makingSites].find((each) => each.asked === asked && each.signIn === by);
-    if (making === undefined) {
-      making = { asked, signIn: by, created: start() };
-      makingSites.add(making);
-    }
+    const making = { asked, signIn: by, created: start() };
+    makingSites.add(making);
     try {
       return await making.created;
     } finally {
@@ -374,27 +379,72 @@ export function createDestinationsController(
   };
 
   /**
-   * The new site named `asked` that a save in `account` goes to: one made before and never saved
-   * to, or else one made now. A site made under another sign-in is used if this one lists it, so
-   * signing in again makes no second site (#2523). Nothing once the save's form has gone, though
-   * a site made for it is kept.
+   * The latest site kept for `asked` that `reaches` takes, free for destination `id` (none for a
+   * new one). One another destination is being saved to is waited for: refused, it's free; saved,
+   * it's that one's, and the next is looked at. Looked for again after each wait. Nothing once the
+   * save's form has gone.
+   */
+  const keptSite = async (
+    set: FormSetter,
+    asked: string | undefined,
+    id: string | undefined,
+    reaches: (made: MadeSite) => boolean,
+  ): Promise<MadeSite | undefined> => {
+    while (set.live()) {
+      const found = madeSites.findLast((each) => each.asked === asked && reaches(each));
+      const busy = [...savingTo].find(
+        ({ siteId, destination }) =>
+          siteId === found?.site.id && (destination === undefined || destination !== id),
+      );
+      if (busy === undefined) return found;
+      await busy.over;
+    }
+    return undefined;
+  };
+
+  /**
+   * The new site named `asked` that a save of destination `id` in `account` goes to: one made
+   * before and never saved to, or else one made now. A site made under another sign-in is used if
+   * this one lists it, so signing in again makes no second site (#2523). Nothing once the save's
+   * form has gone, though a site made for it is kept.
+   *
+   * Only the form shown starts anything here, so while this waits, what forms since left had under
+   * way can only end: each is waited for before what it decides is looked at.
    */
   const newSiteFor = async (
     set: FormSetter,
     account: NetlifyAccount,
     asked: string | undefined,
+    id: string | undefined,
   ): Promise<NetlifySite | undefined> => {
     const by = JSON.stringify(account);
-    const own = madeSites.find((each) => each.asked === asked && each.signIns.has(by));
-    if (own !== undefined) return own.site;
+    const makeOne = async () => {
+      const created = await make(account, by, asked);
+      if (created.status === "failed") {
+        refuse(set, netlifyFailureMessage(created.reason));
+        return undefined;
+      }
+      // Its form has gone: the site is kept for trying again, and nothing is saved for a form
+      // the person left, which a save from the form shown now would overwrite.
+      return set.live() ? created.site : undefined;
+    };
+    const making = [...makingSites].filter((each) => each.asked === asked);
+    // The usual: none made or being made, so nothing to wait for.
+    if (making.length === 0 && !madeSites.some((each) => each.asked === asked)) return makeOne();
 
-    // One still being made under another sign-in may be this one's too. Its failure is its own
-    // form's to say: this save goes on without it.
-    const making = [...makingSites].filter((each) => each.asked === asked && each.signIn !== by);
-    if (making.length > 0) {
-      await Promise.allSettled(making.map((each) => each.created));
-      if (!set.live()) return undefined;
+    // Being made under this sign-in already, for a form since left: this save's too, or its failure.
+    const joined = await making.find((each) => each.signIn === by)?.created;
+    if (joined?.status === "failed") {
+      refuse(set, netlifyFailureMessage(joined.reason));
+      return undefined;
     }
+    const known = await keptSite(set, asked, id, (each) => each.signIns.has(by));
+    if (known !== undefined) return known.site;
+
+    // One being made under another sign-in may be one this reaches. Its failure is its own form's
+    // to say: this save goes on without it.
+    await Promise.allSettled(making.map((each) => each.created));
+    if (!set.live()) return undefined;
     if (madeSites.some((each) => each.asked === asked)) {
       const reached = await netlify.sites(account);
       if (!set.live()) return undefined;
@@ -403,24 +453,44 @@ export function createDestinationsController(
         refuse(set, netlifyFailureMessage(reached.reason));
         return undefined;
       }
-      const ids = new Set(reached.sites.map((each) => each.id));
-      // Of those kept now: one saved to while they were listed, by a form since left, is used.
-      const found = madeSites.findLast((each) => each.asked === asked && ids.has(each.site.id));
+      const listed = new Map(reached.sites.map((each) => [each.id, each]));
+      const found = await keptSite(set, asked, id, (each) => listed.has(each.site.id));
+      if (!set.live()) return undefined;
       if (found !== undefined) {
-        // Known under this sign-in too, so trying again asks Netlify nothing.
-        found.signIns.add(by);
-        return found.site;
+        // As Netlify has it now: its name or address may have changed since it was made. Known
+        // under this sign-in too, so trying again asks Netlify nothing.
+        const site = listed.get(found.site.id) ?? found.site;
+        const signIns = new Set([...found.signIns, by]);
+        madeSites = madeSites.map((each) => (each === found ? { asked, site, signIns } : each));
+        return site;
       }
     }
 
-    const created = await make(account, by, asked);
-    if (created.status === "failed") {
-      refuse(set, netlifyFailureMessage(created.reason));
-      return undefined;
+    return makeOne();
+  };
+
+  /**
+   * Saves `draft` through main, its site held from any other destination until main has answered
+   * (#2523): saved, it's never a later new site, whichever way it was chosen; refused, or failing,
+   * it's free again.
+   */
+  const saveToSite = async (
+    draft: Parameters<NetlifySaveCalls["save"]>[0],
+    signIn: NetlifySaved["signIn"],
+  ) => {
+    const { promise: over, resolve } = Promise.withResolvers<void>();
+    const saving: SavingTo = { siteId: draft.site.id, destination: draft.id, over };
+    savingTo.add(saving);
+    try {
+      const result = await netlify.save(draft, signIn);
+      if (result.status === "saved") {
+        madeSites = madeSites.filter((each) => each.site.id !== draft.site.id);
+      }
+      return result;
+    } finally {
+      savingTo.delete(saving);
+      resolve();
     }
-    // Its form has gone: the site is kept for trying again, and nothing is saved for a form
-    // the person left, which a save from the form shown now would overwrite.
-    return set.live() ? created.site : undefined;
   };
 
   const saveNetlifyNow = async (set: FormSetter, saved: NetlifySaved) => {
@@ -430,7 +500,7 @@ export function createDestinationsController(
     let site: NetlifySite;
     let name = saved.name;
     if ("create" in saved.site) {
-      const made = await newSiteFor(set, account, saved.site.create);
+      const made = await newSiteFor(set, account, saved.site.create, id);
       if (made === undefined) return;
       site = made;
       // Left unnamed, as the new site was: listed by the name Netlify gave it.
@@ -440,13 +510,11 @@ export function createDestinationsController(
     } else {
       site = saved.site;
     }
-    const result = await netlify.save(
+    const result = await saveToSite(
       { ...(id === undefined ? {} : { id }), name, site },
       saved.signIn,
     );
     if (result.status === "saved") {
-      // Used, whichever way it was chosen: a later new site is never this one.
-      madeSites = madeSites.filter((each) => each.site.id !== site.id);
       leaveSaved(set, result.destination);
       deps.onSaved(result.destination);
       return;
