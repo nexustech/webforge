@@ -19,7 +19,8 @@ import {
 import { t } from "@webforge/i18n";
 import type { PageDoc, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { createStore } from "zustand/vanilla";
 import { applyPatch, clearEditedIn, markedPlaceOf } from "./apply-patch.js";
 import { disposers } from "./disposers.js";
@@ -115,6 +116,8 @@ export type EditorSession = {
    * keep it, as it can change while the site is open (#2158).
    */
   readonly library: ComponentLibrary;
+  /** {@link library}'s components as data (`catalogueOf`), for what reads the catalogue (#2158). */
+  catalogue(): Catalogue;
   /** Changes the document as one labelled undo step and tells {@link onEntryAdded} listeners. */
   edit(kind: EditKind, label: string, recipe: Recipe<SiteDoc>, options?: EditOptions): void;
   /** Starts a gesture. A gesture still open from before is committed first. */
@@ -295,6 +298,7 @@ export function createEditorSession(
     get library() {
       return components.getState();
     },
+    catalogue: () => catalogueOf(components.getState()),
     edit(kind, label, recipe, options) {
       commitGesture();
       const { apply, announce, ...runOptions } = options ?? {};

@@ -27,7 +27,6 @@ import {
   tidyKeptAddresses,
   uniqueSlug,
 } from "@webforge/model";
-import { catalogueOf } from "@webforge/site-components";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { insertRecipePage, PAGE_RECIPES } from "@webforge/templates";
 import type { EditKind, EditorSelection, EditorSession } from "../editor/editor-session.js";
@@ -167,7 +166,7 @@ const POLICY_PAGES: Readonly<
  * undo step ("Added page “Terms”"). Returns its id.
  */
 export function addPolicyPage(
-  session: PagesSession & Pick<EditorSession, "library">,
+  session: PagesSession & Pick<EditorSession, "catalogue">,
   kind: PolicyPageKind,
   options: ShowingOptions = {},
 ): PageId {
@@ -179,7 +178,7 @@ export function addPolicyPage(
     t("history.added", { item: pageItem(page.title()) }),
     id,
     // What the site collects and embeds, by its own list of components (#2158).
-    (draft) => page.insert(draft, id, catalogueOf(session.library)),
+    (draft) => page.insert(draft, id, session.catalogue()),
     options,
   );
   return id;
