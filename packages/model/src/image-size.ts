@@ -34,7 +34,8 @@ const JPEG_FRAME_MARKERS = new Set([
 /**
  * Which way up a JPEG segment's EXIF says the photo is, 1 to 8 (1, as stored, for an EXIF it can't
  * read); `undefined` for a segment that isn't EXIF. Read from its first directory, which holds the
- * photo's own tags; nothing past the segment is read, whatever its offsets and counts claim.
+ * photo's own tags; nothing past the segment is read, whatever its offsets and counts claim. As
+ * lenient as jSquash's reader, which turns the pixels: it doesn't check the tag's type or count.
  */
 function exifOrientation(segment: Uint8Array): number | undefined {
   if (String.fromCharCode(...segment.subarray(0, 6)) !== "Exif\0\0") return undefined;
@@ -42,7 +43,7 @@ function exifOrientation(segment: Uint8Array): number | undefined {
   const littleEndian = u16(tiff, 0) === 0x4949; // "II"; "MM" is big-endian.
   if (!littleEndian && u16(tiff, 0) !== 0x4d4d) return 1;
   const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
-  if (view.byteLength < 8) return 1;
+  if (view.byteLength < 8 || view.getUint16(2, littleEndian) !== 42) return 1;
   const directory = view.getUint32(4, littleEndian);
   if (directory + 2 > view.byteLength) return 1;
   const count = view.getUint16(directory, littleEndian);
@@ -51,10 +52,8 @@ function exifOrientation(segment: Uint8Array): number | undefined {
     const at = directory + 2 + entry * 12;
     if (at + 12 > view.byteLength) return 1;
     if (view.getUint16(at, littleEndian) !== 0x0112) continue;
-    const isOneShort =
-      view.getUint16(at + 2, littleEndian) === 3 && view.getUint32(at + 4, littleEndian) === 1;
     const value = view.getUint16(at + 8, littleEndian);
-    return isOneShort && value >= 1 && value <= 8 ? value : 1;
+    return value >= 1 && value <= 8 ? value : 1;
   }
   return 1;
 }
@@ -66,33 +65,29 @@ function exifOrientation(segment: Uint8Array): number | undefined {
  */
 function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefined {
   let at = 2;
+  let stored: { width: number; height: number } | undefined;
   let orientation: number | undefined;
-  while (at + 9 < bytes.length) {
-    if (bytes[at] !== 0xff) {
-      return undefined;
-    }
+  while (at + 9 < bytes.length && bytes[at] === 0xff) {
     const marker = bytes[at + 1] ?? 0;
     if (marker === 0xff) {
       // Fill byte before a marker.
       at += 1;
       continue;
     }
+    // End of image, or the scan began: the header is over.
+    if (marker === 0xd9 || marker === 0xda) break;
     if (JPEG_FRAME_MARKERS.has(marker)) {
-      const height = u16(bytes, at + 5);
-      const width = u16(bytes, at + 7);
-      return (orientation ?? 1) >= 5 ? { width: height, height: width } : { width, height };
+      stored ??= { height: u16(bytes, at + 5), width: u16(bytes, at + 7) };
     }
-    if (marker === 0xd9 || marker === 0xda) {
-      // End of image, or the scan began without a frame header.
-      return undefined;
-    }
-    // Every other segment carries its length (which counts itself) after the marker.
+    // Every segment carries its length (which counts itself) after the marker.
     const end = at + 2 + u16(bytes, at + 2);
-    // EXIF is in an APP1 segment, as other data can be: the first that is EXIF counts.
+    // EXIF is in an APP1 segment, as other data can be: the first that is EXIF counts. It comes
+    // before the frame header as a rule, but may follow it.
     if (marker === 0xe1) orientation ??= exifOrientation(bytes.subarray(at + 4, end));
     at = end;
   }
-  return undefined;
+  if (stored === undefined || (orientation ?? 1) < 5) return stored;
+  return { width: stored.height, height: stored.width };
 }
 
 /**

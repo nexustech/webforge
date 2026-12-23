@@ -332,6 +332,19 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
     }
   });
 
+  it("is sized as it's decoded, however its EXIF is damaged", async () => {
+    // Each byte of the EXIF segment after its length, changed: the two readers still agree.
+    const photo = await turned(6);
+    for (let at = 6; at < 38; at += 1) {
+      for (const value of [0, 1, 8, 0x4d, 0xff]) {
+        const damaged = photo.slice();
+        damaged[at] = value;
+        const { width, height } = await decodeOriginal(damaged, "image/jpeg");
+        expect(sniffImage(damaged), `byte ${at} as ${value}`).toMatchObject({ width, height });
+      }
+    }
+  });
+
   it.each([6, 8])(
     "is exported upright, whole and cropped (orientation %i)",
     async (orientation) => {

@@ -64,8 +64,6 @@ describe("sniffImage on a photo stored turned (#2597)", () => {
     const image = sniffImage(bytes);
     return image && [image.width, image.height];
   };
-  /** Where a segment's directory entry starts in `withOrientation`'s photo, past its start of image. */
-  const ENTRY = 2 + 10 + 10;
   /** A 1600 × 1000 photo with orientation 6, `changes` written over its bytes by position. */
   const damaged = (changes: Readonly<Record<number, readonly number[]>>) => {
     const bytes = withOrientation(jpegHeader(1600, 1000), 6);
@@ -94,6 +92,19 @@ describe("sniffImage on a photo stored turned (#2597)", () => {
     expect(sizeOf(photo)).toEqual([1000, 1600]);
   });
 
+  it("finds the EXIF after the frame header too", () => {
+    const plain = jpegHeader(1600, 1000);
+    const frameEnd = 8 + 2 + 0x11;
+    const exif = withOrientation(plain, 6).subarray(2, 38);
+    // Its frame header filled out to its length, then the EXIF, then the scan.
+    const photo = new Uint8Array(frameEnd + exif.length + 12);
+    photo.set(plain.subarray(0, frameEnd));
+    photo.set(exif, frameEnd);
+    photo.set([0xff, 0xda], frameEnd + exif.length);
+
+    expect(sizeOf(photo)).toEqual([1000, 1600]);
+  });
+
   it("takes a photo as stored when its EXIF is damaged or says nothing it knows", () => {
     expect(sizeOf(damaged({}))).toEqual([1000, 1600]);
     const asStored: Readonly<Record<string, Uint8Array>> = {
@@ -102,8 +113,7 @@ describe("sniffImage on a photo stored turned (#2597)", () => {
       "no byte order": damaged({ 12: [0, 0] }),
       "a directory past the segment": damaged({ 16: [0xff, 0xff, 0xff, 0xff] }),
       "another tag, and more entries than it holds": damaged({ 20: [0xff, 0xff, 0x01, 0x0f] }),
-      "a value that isn't a short": damaged({ [ENTRY + 2]: [0, 4] }),
-      "two values": damaged({ [ENTRY + 4]: [0, 0, 0, 2] }),
+      "not TIFF's number, 42": damaged({ 14: [0, 43] }),
     };
     for (const [name, photo] of Object.entries(asStored)) {
       expect(sizeOf(photo), name).toEqual([1600, 1000]);
