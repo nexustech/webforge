@@ -126,8 +126,7 @@ export type PlacedPictureProps = Omit<PictureProps, "image" | "alt"> & {
  * here else Media's own (G15, an empty one kept, as a decorative picture's is). None while no
  * picture is placed, or once it has gone from Media.
  *
- * It asks Media once: in the export, asking for a picture that has gone adds a warning to the
- * report each time. A component that lays out the rest by whether there is one takes this, then
+ * It asks Media once. A component that lays out the rest by whether there is one takes this, then
  * draws `<Picture {...picture} />`.
  */
 export function pictureToDraw(

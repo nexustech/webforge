@@ -1060,9 +1060,8 @@ describe("buildSite: checks (X5)", () => {
   });
 
   it("warns once for each picture deleted from Media, however its component draws it (#1642)", async () => {
-    // A guard: a component that asks whether it has a picture before drawing it (a Buy button, for
-    // its link's description; Image & text, for its grid) asks Media once. Each ask for a picture
-    // gone from Media adds a warning, so asking twice would list it twice in the report.
+    // A component may ask whether it has a picture before drawing it (a Buy button, for its link's
+    // description; Image & text, for its grid): the report lists one gone from Media once.
     const site = siteWith([
       {
         type: "BuyButton",
@@ -1084,6 +1083,48 @@ describe("buildSite: checks (X5)", () => {
     expect(built.report.warnings.filter((warning) => warning.code === "missing-image")).toEqual([
       { code: "missing-image", page: "index", detail: "gone-buy" },
       { code: "missing-image", page: "index", detail: "gone-text" },
+    ]);
+  });
+
+  it("warns once on each page for a picture deleted from Media, however often it's asked for (#2561)", async () => {
+    // A Gallery with its first image large asks for its images to find the first it can show, then
+    // draws each.
+    const gallery: NodeDoc = {
+      type: "Gallery",
+      props: {
+        ...siteLibrary.components.Gallery?.defaults,
+        id: "g",
+        variant: "featured",
+        images: ["gone-1", "gone-2"].map((mediaId) => ({
+          type: "GalleryImage",
+          props: { id: `image-${mediaId}`, image: { mediaId } },
+        })),
+      },
+    };
+    const again: NodeDoc = { type: "Image", props: { id: "i", image: { mediaId: "gone-1" } } };
+    const page = (path: string, content: NodeDoc[]) => ({
+      id: path,
+      path,
+      title: path,
+      doc: { root: { props: {} }, content },
+    });
+    const site = siteWith([], {
+      // In the shared Header too, above the same picture on the page.
+      layout: {
+        ...starterLayout("Bakery"),
+        header: [{ type: "Image", props: { id: "h", image: { mediaId: "gone-1" } } }],
+      },
+      pages: [page("index", [gallery, again]), page("about", [again])],
+    });
+
+    const built = await buildSite(site, siteLibrary, resources);
+
+    const missing = built.report.warnings.filter((warning) => warning.code === "missing-image");
+    // The Header first, then the Gallery; the other page has its own.
+    expect(missing).toEqual([
+      { code: "missing-image", page: "index", detail: "gone-1" },
+      { code: "missing-image", page: "index", detail: "gone-2" },
+      { code: "missing-image", page: "about", detail: "gone-1" },
     ]);
   });
 });
