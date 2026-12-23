@@ -1,4 +1,4 @@
-import { cn, ScrollArea, WithTooltip } from "@webforge/editor-ui";
+import { CutText, cn, ScrollArea } from "@webforge/editor-ui";
 import type { HistoryManager, HistoryState } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import { CheckIcon } from "lucide-react";
@@ -99,9 +99,7 @@ export function UndoHistoryPanel({ history, state }: UndoHistoryPanelProps) {
                 />
                 {/* A long label (Site Settings' sections, #1754) is cut at the panel's width: its
                     tooltip says it whole. On the label, as the step sets `data-state` itself. */}
-                <WithTooltip tooltip={step.label} whenCut>
-                  <span className="truncate">{step.label}</span>
-                </WithTooltip>
+                <CutText text={step.label} />
               </button>
             </li>
           );

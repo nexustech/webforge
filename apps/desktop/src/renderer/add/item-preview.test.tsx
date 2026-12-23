@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render } from "@testing-library/react";
 import type { NodeDoc } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
@@ -23,7 +23,11 @@ const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout
 describe("createItemPreviews (3.13a)", () => {
   it("draws the item as it is, at each device's width, in a frame that runs no scripts", async () => {
     const { compileCss } = setUp();
-    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const previews = createItemPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      compileCss,
+    });
     const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
 
     const { container, rerender } = render(previews(button, "mobile"));
@@ -56,6 +60,34 @@ describe("createItemPreviews (3.13a)", () => {
     expect(compileCss).toHaveBeenCalledTimes(2);
   });
 
+  it("draws an item again with another list of components (#2158)", async () => {
+    const { compileCss } = setUp();
+    const buttonDef = siteLibrary.components.Button;
+    if (buttonDef === undefined) throw new Error("No Button");
+    let library: ComponentLibrary = siteLibrary;
+    const previews = createItemPreviews({
+      library: () => library,
+      theme: () => theme,
+      compileCss,
+    });
+    const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
+    const { container, rerender } = render(previews(button, "mobile"));
+    await wait(0);
+    const frame = () => container.querySelector("iframe");
+    expect(frame()?.getAttribute("srcdoc")).toContain("Book now");
+
+    library = {
+      components: {
+        ...siteLibrary.components,
+        Button: { ...buttonDef, render: () => <p>The site’s own button</p> },
+      },
+    };
+    rerender(previews(button, "mobile"));
+    await wait(SITE_CSS_DEBOUNCE_MS + 20);
+
+    expect(frame()?.getAttribute("srcdoc")).toContain("The site’s own button");
+  });
+
   it("draws the person's own item in the editor's context, and sample details only when given them (#1450)", async () => {
     const { compileCss } = setUp();
     const links: NodeDoc = { type: "SocialLinks", props: { id: "l" } };
@@ -67,7 +99,7 @@ describe("createItemPreviews (3.13a)", () => {
       cleanup();
       return page;
     };
-    const source = { library: siteLibrary, theme: () => theme, compileCss };
+    const source = { library: () => siteLibrary, theme: () => theme, compileCss };
 
     // Style This: the site's own profiles, never sample ones.
     expect(await drawn(createItemPreviews(source))).not.toContain("example.com");
@@ -81,7 +113,7 @@ describe("createItemPreviews (3.13a)", () => {
     const { compileCss } = setUp();
     const session = { history: {} };
     const previews = createItemPreviews({
-      library: siteLibrary,
+      library: () => siteLibrary,
       theme: () => theme,
       compileCss,
       themePreview: themePreviewOf(session),
@@ -118,7 +150,11 @@ describe("createItemPreviews (3.13a)", () => {
 
   it("draws both devices from one compile of the item as it is (3.13a review)", async () => {
     const { compileCss } = setUp();
-    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const previews = createItemPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      compileCss,
+    });
     const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
 
     const { container } = render(
@@ -136,7 +172,11 @@ describe("createItemPreviews (3.13a)", () => {
 
   it("draws a kind with its look, and again in a theme given anew (#613, CT-11)", async () => {
     const compileCss = vi.fn(async () => ({ status: "compiled" as const, css: "", bodyClass: "" }));
-    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const previews = createItemPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      compileCss,
+    });
     const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
     const looked = (lookCorners: string) => ({ ...theme, looks: { Button: { lookCorners } } });
 
@@ -154,7 +194,11 @@ describe("createItemPreviews (3.13a)", () => {
 
   it("draws a section as a page, never larger than the device, and shown at its place's width (CT-11)", async () => {
     const { compileCss } = setUp();
-    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const previews = createItemPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      compileCss,
+    });
     const hero: NodeDoc = { type: "Hero", props: { id: "h" } };
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
 
@@ -176,7 +220,11 @@ describe("createItemPreviews (3.13a)", () => {
 
   it("draws an element at its own size, in a box as wide as its place (#1712)", async () => {
     const { compileCss } = setUp();
-    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const previews = createItemPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      compileCss,
+    });
     const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
 
@@ -202,7 +250,11 @@ describe("createItemPreviews (3.13a)", () => {
 
   it("shows the last drawing as it was fitted until the next kind is drawn (#1712)", async () => {
     const { compileCss } = setUp();
-    const previews = createItemPreviews({ library: siteLibrary, theme: () => theme, compileCss });
+    const previews = createItemPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      compileCss,
+    });
     const hero: NodeDoc = { type: "Hero", props: { id: "h" } };
     const button: NodeDoc = { type: "Button", props: { id: "b", label: "Book now", link: "" } };
     const { container, rerender } = render(previews(hero, "desktop"));
@@ -266,7 +318,7 @@ describe("Style This… with the site's contact details (#1772, #1785)", () => {
     const context = ownItemContexts(current, canvasSettingsContext);
     const previews = createItemPreviews(
       {
-        library: siteLibrary,
+        library: () => siteLibrary,
         theme: () => theme,
         compileCss,
         subscribe: (listener) => {

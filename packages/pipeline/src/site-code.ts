@@ -8,7 +8,7 @@ import {
   ownCodeIn,
   type SiteSnapshot,
 } from "@webforge/model";
-import { sha256 } from "./hash.js";
+import { sha256 } from "@webforge/storage/hash";
 
 /**
  * The code of each element in `nodes`, and in their slots, with HTML, CSS and script of its own,

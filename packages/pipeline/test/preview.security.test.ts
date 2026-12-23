@@ -25,9 +25,11 @@ describe("security review servers-2: preview of an untrusted site's scripts", ()
           js: "fetch('http://127.0.0.1:3000/api', { method: 'POST', mode: 'no-cors' });",
         },
       };
-      const pipeline = createPipeline(siteLibrary);
+      const pipeline = createPipeline();
       let site: BuiltSite | undefined;
-      for await (const event of pipeline.build(snapshot, resources, { mode: "preview" })) {
+      for await (const event of pipeline.build(snapshot, siteLibrary, resources, {
+        mode: "preview",
+      })) {
         if (event.stage === "done") site = event.site;
       }
       if (site === undefined) throw new Error("The preview didn't finish");

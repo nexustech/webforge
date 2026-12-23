@@ -23,7 +23,7 @@ export function setUp(status: "compiled" | "failed" = "compiled") {
       : { status, retry: false },
   );
   const previews = createSectionPreviews({
-    library: siteLibrary,
+    library: () => siteLibrary,
     theme: () => theme,
     sharedSection: (id) => (id === HOURS ? HOURS_SECTION : undefined),
     compileCss,

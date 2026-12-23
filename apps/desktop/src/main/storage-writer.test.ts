@@ -3,7 +3,7 @@ import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { Worker } from "node:worker_threads";
-import { testSite } from "@webforge/model/testing";
+import { pngHeader, testSite } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto, TYPESCRIPT_HOOK } from "@webforge/test-utils";
@@ -390,11 +390,7 @@ describe("the storage writer thread (R13b)", () => {
 
   /** A 50 MB PNG: a real header claiming 2000 × 1500, then filler. */
   function bigPng(): Uint8Array {
-    const bytes = new Uint8Array(MAX_MEDIA_BYTES);
-    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
-    const view = new DataView(bytes.buffer);
-    view.setUint32(16, 2000);
-    view.setUint32(20, 1500);
+    const bytes = pngHeader(2000, 1500, MAX_MEDIA_BYTES);
     for (let at = 33; at < bytes.length; at += 4096) bytes[at] = at % 251;
     return bytes;
   }

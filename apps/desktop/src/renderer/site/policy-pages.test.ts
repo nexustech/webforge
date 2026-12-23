@@ -254,7 +254,7 @@ describe("the policy pages and the site's own components (#2158)", () => {
     props: { id: "own", content: [{ type: EXTRA_ENQUIRY_TYPE, props: { id: "enquiry" } }] },
   };
   const written = (library: ComponentLibrary, kind: "cookies" | "privacy") => {
-    const session = createEditorSession(library, siteWith([enquiry], analytics));
+    const session = createEditorSession(() => library, siteWith([enquiry], analytics));
     const id = addPolicyPage(session, kind);
     return sectionsOf(session.history.document.getState().pages[id]?.doc.content ?? []);
   };

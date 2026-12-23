@@ -4,7 +4,7 @@ import { catalogueOf, menuLinksToSections as linksToSections } from "@webforge/s
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { EditorSession } from "../editor-session.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
-import { useDocument, useUi } from "../use-document.js";
+import { useComponents, useDocument, useUi } from "../use-document.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import { type DialogGroups, fieldsFor, panelSlice, sameSlice } from "./edit-panel-fields.js";
 import { headerBackgroundField, headerBackgroundLine, sameLine } from "./header-background-line.js";
@@ -71,7 +71,8 @@ export function EditPanelHost({
   itemCss,
   stickyHeadings = false,
 }: EditPanelHostProps) {
-  const { library } = session;
+  // Drawn again when the site's list of components is another (#2158).
+  const library = useComponents(session);
   // The Advanced tab: classes, attributes and the anchor (Advanced mode, F-ED-11).
   const advanced = useEditorLevel() === "advanced";
   const { pageId, nodeId, viewport, others = [] } = useUi(session, (ui) => ui);

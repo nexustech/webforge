@@ -1,6 +1,5 @@
 import { componentHelp, helpComponentsOf } from "@webforge/help";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
-import { catalogueOf } from "@webforge/site-components";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { HelpTarget } from "../../shared/ipc/help.js";
 import type { Area, WindowContext } from "../editor/areas.js";
@@ -45,7 +44,7 @@ export const helpForElementArea: Area<WindowContext> = {
       const target = found();
       return target === undefined
         ? undefined
-        : elementHelp(catalogueOf(session.library)).get(target.node.type);
+        : elementHelp(session.catalogue()).get(target.node.type);
     };
     /**
      * Why it's off, while it is: an element found nowhere isn't on the page (#2251), and only one
@@ -55,7 +54,7 @@ export const helpForElementArea: Area<WindowContext> = {
       const target = found();
       const off = oneElementRefusal(session.ui.getState(), target !== undefined);
       if (off !== undefined || target === undefined) return off;
-      return elementHelp(catalogueOf(session.library)).has(target.node.type)
+      return elementHelp(session.catalogue()).has(target.node.type)
         ? undefined
         : reason("help.forElement.none");
     };

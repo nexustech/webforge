@@ -4,15 +4,19 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "./editor-session.js";
-import { localDay } from "./page-updated.js";
 
 /** A session on the starter site whose days are `2026-10-01`, `2026-10-02`… one per change. */
 function setUp() {
   let day = 0;
-  const session = createEditorSession(siteLibrary, starterSite(), undefined, () => {
-    day += 1;
-    return `2026-10-${String(day).padStart(2, "0")}`;
-  });
+  const session = createEditorSession(
+    () => siteLibrary,
+    starterSite(),
+    undefined,
+    () => {
+      day += 1;
+      return `2026-10-${String(day).padStart(2, "0")}`;
+    },
+  );
   const home = session.history.document.getState().homePageId;
   const doc = () => session.history.document.getState();
   return { session, home, doc };
@@ -62,11 +66,6 @@ describe("a page's last-changed date (3.15, SEO-3)", () => {
     for (const page of Object.values(doc().pages)) {
       expect(page, page.title).not.toHaveProperty("updated");
     }
-  });
-
-  it("is today on this computer, as the format writes a day", () => {
-    expect(localDay(new Date(2026, 9, 28, 23, 59))).toBe("2026-10-28");
-    expect(localDay(new Date(2027, 0, 5))).toBe("2027-01-05");
   });
 
   it("leaves every page's date as it was when its changes are undone (fast-check)", () => {

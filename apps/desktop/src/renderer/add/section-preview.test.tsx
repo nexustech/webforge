@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render } from "@testing-library/react";
-import type { SharedSectionId } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import type { NodeDoc, SharedSectionId } from "@webforge/model";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleNode } from "./preview-samples.js";
 import { createSectionPreviews, itemFit, textOf } from "./section-preview.js";
@@ -58,6 +58,42 @@ describe("createSectionPreviews (UX-10)", () => {
     expect(compileCss).toHaveBeenCalledTimes(1);
   });
 
+  it("draws a shared section again with another list of components (#2158)", async () => {
+    const { compileCss } = setUp();
+    const heading = siteLibrary.components.Heading;
+    if (heading === undefined) throw new Error("No Heading");
+    let library: ComponentLibrary = siteLibrary;
+    const section: NodeDoc = {
+      type: "Section",
+      props: { id: "s", content: [{ type: "Heading", props: { id: "t", text: "Opening hours" } }] },
+    };
+    const previews = createSectionPreviews({
+      library: () => library,
+      theme: () => theme,
+      sharedSection: () => section,
+      compileCss,
+    });
+    const item = {
+      type: HOURS,
+      label: "Hours",
+      category: "Shared sections",
+      sharedSectionId: HOURS,
+    };
+    await shown(previews(item));
+    cleanup();
+
+    library = {
+      components: {
+        ...siteLibrary.components,
+        Heading: { ...heading, render: () => <p>The site's own heading</p> },
+      },
+    };
+    const root = await shown(previews(item));
+
+    expect(root?.querySelector(".wf-preview")?.textContent).toContain("The site's own heading");
+    expect(compileCss).toHaveBeenCalledTimes(2);
+  });
+
   it("draws a section once, and again once the theme has changed", async () => {
     let current = theme;
     const compileCss = vi.fn(async () => ({
@@ -66,7 +102,7 @@ describe("createSectionPreviews (UX-10)", () => {
       bodyClass: "",
     }));
     const previews = createSectionPreviews({
-      library: siteLibrary,
+      library: () => siteLibrary,
       theme: () => current,
       sharedSection: () => undefined,
       compileCss,
@@ -105,7 +141,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     const { compileCss } = setUp();
     const empty = "shared-empty" as SharedSectionId;
     const previews = createSectionPreviews({
-      library: siteLibrary,
+      library: () => siteLibrary,
       theme: () => theme,
       // A shared section kept with nothing in it yet, drawn as the site holds it.
       sharedSection: (id) =>
@@ -136,7 +172,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     const { compileCss } = setUp();
     const shared = "shared-buttons" as SharedSectionId;
     const previews = createSectionPreviews({
-      library: siteLibrary,
+      library: () => siteLibrary,
       theme: () => theme,
       sharedSection: (id) =>
         id === shared ? (sampleNode(siteLibrary, "ContactButtons") ?? undefined) : undefined,

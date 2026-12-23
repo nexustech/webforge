@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { type FileHandle, open, stat } from "node:fs/promises";
 import type { MessagePort } from "node:worker_threads";
@@ -14,6 +13,7 @@ import {
   SiteFileWriter,
   VacuumFailedError,
 } from "@webforge/storage";
+import { sha256 } from "@webforge/storage/hash";
 import { isTextName } from "../shared/document-files.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { sniffMedia } from "../shared/media-files.js";
@@ -237,7 +237,7 @@ export function createWriterJobs(
       if (media.kind === "image" && media.width * media.height > MAX_IMAGE_PIXELS) {
         return { status: "rejected", reason: "too-large" };
       }
-      const hash = createHash("sha256").update(data).digest("hex");
+      const hash = sha256(data);
       prepared.set(id, { data, hash, media });
       return { status: "prepared", token: id, hash, size: data.byteLength, media: { ...media } };
     },

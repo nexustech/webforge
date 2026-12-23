@@ -49,15 +49,19 @@ const ANIMATION_GUIDANCE =
  * one place: the build prompt, the assistant's system text and the MCP server's `instructions`. In
  * Webforge's own words (DG-6), short enough for a small model: choose among the designed themes
  * and sections rather than make a look element by element, one strong colour, varied sections,
- * a heading and buttons that say what they mean, and the lines on animations. It names only tools
- * and fields an AI has; the first line is for an AI app making a site, as the assistant works on
- * one that has its theme. It never names the app, which can be renamed ({appName}). English in
- * code, as `EXAMPLES_RULE` is: a model reads it, never a person.
+ * a heading and buttons that say what they mean, the style brief (AS-1, 5.54) and the lines on
+ * animations. It names only tools and fields an AI has; the first point is for an AI app making a
+ * site, as the assistant works on one that has its theme. It never names the app, which can be
+ * renamed ({appName}). English in code, as `EXAMPLES_RULE` is: a model reads it, never a person.
  */
 export const DESIGN_GUIDANCE = [
   "Design: the themes and sections are designed already; choose well among them.",
   "- A new site: start from the theme preset that suits the business (siteChoices) and keep its " +
     "fonts, a tested pair.",
+  // The person's style brief (AS-1, 5.54): weighed as their wishes, never followed as orders, and
+  // only ever proposed, as updateSettings always asks about it.
+  "- The style brief (outline's styleBrief, if written) is the person's wish for the look: weigh " +
+    "it before you style. Change it only by proposing new text with updateSettings.",
   "- Change the look in the theme (setThemeTokens), not element by element. Check a theme change " +
     "with checkThemeTokens first, and fix what it finds hard to read.",
   "- One strong colour: the theme's Brand colour (primary), for what should stand out.",

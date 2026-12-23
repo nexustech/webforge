@@ -61,13 +61,18 @@ export async function runPublish(
     }
     const resources = await resourcesFor(job, loadResources, channel.readMedia);
     let built: BuildOutput | undefined;
-    const build = channel.pipeline.build(siteSnapshotFor(job.site, channel.library), resources, {
-      mode: "publish",
-      signal: channel.signal,
-      runsCode: runsTrustedCode(job.trustedCode),
-      // Netlify Forms send only from a site Netlify serves (4.2).
-      host: job.destination.kind === "netlify" ? "netlify" : undefined,
-    });
+    const build = channel.pipeline.build(
+      siteSnapshotFor(job.site, channel.library),
+      channel.library,
+      resources,
+      {
+        mode: "publish",
+        signal: channel.signal,
+        runsCode: runsTrustedCode(job.trustedCode),
+        // Netlify Forms send only from a site Netlify serves (4.2).
+        host: job.destination.kind === "netlify" ? "netlify" : undefined,
+      },
+    );
     for await (const event of build) {
       // The files, and the rules for old addresses an Apache host may take (5.15).
       if (event.stage === "done") {

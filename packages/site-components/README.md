@@ -4,7 +4,7 @@ The sections and elements users put on their pages: their fields, daisyUI 5 mark
 
 ## Public API
 
-`src/index.ts` is the main entry point; import the package as `@webforge/site-components`, never its internal files. `@webforge/site-components/catalogue-data` is the second: the catalogue as plain data, without React (below).
+`src/index.ts` is the main entry point; import the package as `@webforge/site-components`, never its internal files. `@webforge/site-components/catalogue-data` is the second: the catalogue as plain data, without React (below). `@webforge/site-components/testing` is for tests only: `extraLibrary`, Webforge's list with two components of a site's own (#2158).
 
 - **Library contract:** `ComponentLibrary`, `ComponentDef` (label, fields, defaults, `render`, optional `behaviours`) and `FieldDef` (`text`, `richtext`, `select`, `slot`, `media`). Helpers: `textValue`, `slotComponent`.
 - **`RenderContext`:** what components may need from outside their props: site navigation, page links and resolved images. `EDITOR_RENDER_CONTEXT` is the canvas version (no navigation, links go nowhere, no images yet).
@@ -12,6 +12,7 @@ The sections and elements users put on their pages: their fields, daisyUI 5 mark
 - **Catalogue:** `siteLibrary` (Header, Footer, Section, Hero, FAQ, FAQ item, Heading, Text), `starterPage()` and `starterLayout(siteName)`.
 - **Static rendering:** `renderNodesToHtml(nodes, library, context)` renders a page or the Header/Footer to HTML without editor wrappers. Rich text is sanitised. `walkNodes`, `mediaUsedBy` and `behavioursUsedBy` inspect a tree. `UnknownComponentError` is thrown for a type the library lacks.
 - **Catalogue as data** (`@webforge/site-components/catalogue-data`, 4.8): `CATALOGUE`, each component's label, place, fields and defaults as zod-checked JSON (`catalogue-data.json`, written from `siteLibrary` by `pnpm catalogue-data`; a test fails when it is stale), and `fieldValueSchema(field)`, the zod schema of a field's value. The command layer for AI apps (`@webforge/commands`) reads it.
+- **A list's catalogue** (#2158): `catalogueOf(library)` gives any list's components as data, as `catalogue-data.json` holds Webforge's: `CATALOGUE` itself for `siteLibrary`, any other list's worked out once. A site's list, which may hold components of its own (ADR 0028), is read through it, never through `CATALOGUE`.
 - **Behaviours:** `BEHAVIOUR_SCRIPTS`, the readable classic scripts behind `webforge.js` (currently the Header's mobile menu).
 
 ```ts

@@ -1,3 +1,4 @@
+import { pngHeader } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import { createMediaResponder } from "./media-protocol.js";
 
@@ -10,10 +11,7 @@ const jpegHeader = new Uint8Array([
   0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x0a, 0x00, 0x14, 0x03, 0, 0, 0, 0,
 ]);
 /** The start of a PNG claiming 30,000 × 30,000 pixels: a few bytes that decode to 3.6 GB. */
-const hugePng = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x75,
-  0x30, 0, 0, 0x75, 0x30, 8, 6, 0, 0, 0,
-]);
+const hugePng = pngHeader(30_000, 30_000, 29);
 const photo = { mime: "image/jpeg", data: jpegHeader };
 const blobs = new Map([
   [PHOTO, photo],

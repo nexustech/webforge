@@ -7,11 +7,13 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
+import { builtInComponents } from "../../shared/component-list.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { type ComponentListFor, createEditorSession } from "../editor/editor-session.js";
 import { insertBlog, insertPost } from "../site/index.js";
-import { sessionWith, siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
+import { siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import {
   type FindActions,
   groupName,
@@ -27,7 +29,10 @@ const SMITH: FindOptions = { query: "Smith", matchCase: false, wholeWords: false
 const heading = (id: string, text: string): NodeDoc => ({ type: "Heading", props: { id, text } });
 
 /** A site with Smith on two pages and in a shared section placed on both, and its session. */
-function setUp(edit?: (draft: SiteDoc, about: PageId, shared: SharedSectionId) => void) {
+function setUp(
+  edit?: (draft: SiteDoc, about: PageId, shared: SharedSectionId) => void,
+  listFor: ComponentListFor = builtInComponents,
+) {
   const about = newId("page");
   const shared = newId("sharedSection");
   const site = structuredClone(starterSite());
@@ -52,7 +57,7 @@ function setUp(edit?: (draft: SiteDoc, about: PageId, shared: SharedSectionId) =
     },
   };
   edit?.(site, about, shared);
-  const session = sessionWith(site);
+  const session = createEditorSession(listFor, site, site.homePageId);
   const siteWide = siteWideForTest();
   const actions: FindActions = {
     session,
@@ -119,6 +124,34 @@ describe("replaceAll", () => {
     ]);
     session.history.undo();
     expect(doc()).toEqual(before);
+  });
+
+  it("replaces with the site's components as they are once it's answered (#2158)", async () => {
+    let library: ComponentLibrary = siteLibrary;
+    const { actions, siteWide, session, doc, home } = setUp(undefined, () => library);
+    const headingDef = siteLibrary.components.Heading;
+    if (headingDef === undefined) throw new Error("no Heading");
+    // Another list while the question is open, whose Heading has no text to replace.
+    const { text: _text, ...fields } = headingDef.fields;
+    const answer = siteWide.confirmSiteWide;
+    const asking = {
+      ...actions,
+      siteWide: {
+        ...siteWide,
+        confirmSiteWide: (action: Parameters<typeof answer>[0]) => {
+          library = {
+            components: { ...siteLibrary.components, Heading: { ...headingDef, fields } },
+          };
+          session.history.run("Renamed site", (draft) => {
+            draft.settings.general.name = "Another name";
+          });
+          return answer(action);
+        },
+      },
+    };
+
+    expect(await replaceAll(asking, SMITH, "Smyth")).toBe(0);
+    expect(doc().pages[home]?.doc.content[0]?.props.text).toBe("Smith & Sons");
   });
 
   it("changes nothing when the question is cancelled, or nothing is found", async () => {

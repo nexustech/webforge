@@ -155,6 +155,9 @@ export async function makeNewSite(
     ...(request.business === undefined ? {} : { business: request.business }),
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
+  // The quick start's *Tell us about your business*, sent only with the assistant on, kept as the
+  // site's first style brief (AS-1, 5.54): the person sees and changes it in Site Settings.
+  if (request.about !== undefined) site.settings.general.styleBrief = request.about;
   const items = await prepareImages(writer, folder);
   const built = await writer.build(path, request.name, site, items);
   // A build that fails throws with the writer's error code, so the log says what it said when
