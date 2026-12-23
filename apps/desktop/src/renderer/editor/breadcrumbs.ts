@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import { copiedNodeId, eachNode, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
+import { elementName } from "./labels.js";
 import { sharedRegionOf, shownLayout } from "./shared-layout.js";
 import { copySelection } from "./shared-sections.js";
 
@@ -13,13 +14,6 @@ function pathTo(nodes: readonly NodeDoc[], id: string): NodeDoc[] | undefined {
     if (node.props.id === id) return [...ancestors, node];
   }
   return undefined;
-}
-
-/** An element's name, as Layers gives it: its own name if it has one, else its kind. */
-function nameOf(node: NodeDoc, library: ComponentLibrary): string {
-  const own = node.props.layerName;
-  if (typeof own === "string" && own.trim() !== "") return own;
-  return library.components[node.type]?.label ?? node.type;
 }
 
 /**
@@ -43,7 +37,10 @@ export function selectionPath(
   ];
   if (page === undefined || nodeId === null) return crumbs;
   const toCrumbs = (nodes: readonly NodeDoc[], shownId = (id: string) => id) =>
-    nodes.map((node) => ({ id: shownId(node.props.id), label: nameOf(node, library) }));
+    nodes.map((node) => ({
+      id: shownId(node.props.id),
+      label: elementName(node, library, site.sharedSections),
+    }));
 
   const layout = shownLayout(site, pageId);
   const region = sharedRegionOf(layout, nodeId);

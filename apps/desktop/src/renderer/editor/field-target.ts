@@ -6,6 +6,7 @@ import {
   collectionById,
   findNode,
   findParent,
+  isSharedCopy,
   type NodeDoc,
   type PageDoc,
   type PageId,
@@ -13,6 +14,7 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import type { ComponentDef, ComponentLibrary, FieldDef } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
 import { updateField } from "./apply-patch.js";
 import { deviceLabelFor, type FieldChange, labelFor } from "./labels.js";
 import {
@@ -103,16 +105,10 @@ export function nearestHolder(
 }
 
 /**
- * The element `nodeId` on page `pageId`: the page's own, one of the shared Header or Footer the
- * page shows (F-ED-7), or one of a linked copy on it (F-ED-23). Undefined if there is none, or the
- * library has no component for it.
+ * The element `nodeId` on page `pageId`, wherever it is kept: the page's own, one of the shared
+ * Header or Footer the page shows (F-ED-7), or one of a linked copy on it (F-ED-23).
  */
-export function fieldTarget(
-  site: SiteDoc,
-  library: ComponentLibrary,
-  pageId: PageId,
-  nodeId: string | null,
-): FieldTarget | undefined {
+function selectedOn(site: SiteDoc, pageId: PageId, nodeId: string | null) {
   const page = site.pages[pageId]?.doc;
   if (page === undefined || nodeId === null) {
     return undefined;
@@ -120,8 +116,6 @@ export function fieldTarget(
   const isSelected = (candidate: NodeDoc) => candidate.props.id === nodeId;
   const ownNode = findNode(page.content, isSelected);
   const home = ownNode === undefined ? sharedHomeOf(site, pageId, nodeId) : undefined;
-  const region = typeof home === "string" ? home : undefined;
-  const design = typeof home === "object" ? home : undefined;
   const inCopy =
     ownNode === undefined && home === undefined ? copySelection(site, pageId, nodeId) : undefined;
   // The nodes the element is kept among, where its parent is too.
@@ -132,12 +126,48 @@ export function fieldTarget(
         ? [inCopy.shared.section]
         : page.content;
   const node = home === undefined ? (ownNode ?? inCopy?.node) : findNode(tree, isSelected);
-  const component = node === undefined ? undefined : library.components[node.type];
-  if (node === undefined || component === undefined) {
+  return node === undefined ? undefined : { page, node, home, inCopy, tree, id: nodeId };
+}
+
+/**
+ * Whether the element `nodeId` on page `pageId` is one of a component `library` lacks (#2158): the
+ * canvas shows a stand-in for it, and the Edit panel says why it has nothing to edit.
+ */
+export function selectedCantShow(
+  site: SiteDoc,
+  library: ComponentLibrary,
+  pageId: PageId,
+  nodeId: string | null,
+): boolean {
+  const selected = selectedOn(site, pageId, nodeId);
+  // A linked copy is never a component of the list: the panel edits it through its section.
+  return (
+    selected !== undefined &&
+    !isSharedCopy(selected.node) &&
+    kindIn(library.components, selected.node.type) === undefined
+  );
+}
+
+/**
+ * The element `nodeId` on page `pageId` (see {@link selectedOn}), and how to change its fields.
+ * Undefined if there is none, or the library has no component for it.
+ */
+export function fieldTarget(
+  site: SiteDoc,
+  library: ComponentLibrary,
+  pageId: PageId,
+  nodeId: string | null,
+): FieldTarget | undefined {
+  const selected = selectedOn(site, pageId, nodeId);
+  const component =
+    selected === undefined ? undefined : kindIn(library.components, selected.node.type);
+  if (selected === undefined || component === undefined) {
     return undefined;
   }
+  const { page, node, home, inCopy, tree, id } = selected;
+  const region = typeof home === "string" ? home : undefined;
+  const design = typeof home === "object" ? home : undefined;
   const parent = findParent(tree, node.props.id);
-  const id = nodeId;
 
   // The theme's look for the element's kind (3.12, CT-1): what a field it doesn't set takes.
   const look = site.theme.looks?.[node.type] as Readonly<Record<string, unknown>> | undefined;

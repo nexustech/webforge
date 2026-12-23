@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
 import { clearsDescription } from "@webforge/model";
+import { itemInSentence } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { usableComponents } from "./catalogue.js";
 import {
@@ -249,7 +250,8 @@ export const ELEMENT_COMMANDS = {
       );
       if (wrong !== undefined) return wrong;
       const { location, nodeId: id, slot, index } = input;
-      const label = catalogue[placed.node.type]?.label ?? placed.node.type;
+      // A linked copy by its shared section, never as an item that can't be shown (#2158).
+      const label = itemInSentence(catalogue, placed.node, site.sharedSections);
       return {
         action: t("history.moved", { item: label }),
         structural: true,
@@ -295,7 +297,8 @@ export const ELEMENT_COMMANDS = {
       const kept = untouchable(catalogue, placed.node);
       if (kept !== undefined) return kept;
       const { location, nodeId: id } = input;
-      const label = catalogue[placed.node.type]?.label ?? placed.node.type;
+      // A linked copy by its shared section, never as an item that can't be shown (#2158).
+      const label = itemInSentence(catalogue, placed.node, site.sharedSections);
       return {
         action: t("history.deleted", { item: label }),
         structural: true,

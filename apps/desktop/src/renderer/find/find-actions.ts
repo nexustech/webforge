@@ -7,7 +7,7 @@ import {
   pageEntryOf,
   type SiteDoc,
 } from "@webforge/model";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, componentLabel } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { inDesign } from "../editor/shared-layout.js";
@@ -94,7 +94,7 @@ export function spotName(site: SiteDoc, library: ComponentLibrary, spot: TextSpo
         spot.item !== undefined && def?.kind === "list"
           ? (def.fields[spot.item.field]?.label ?? spot.item.field)
           : (def?.label ?? spot.field);
-      const element = elementName(site, spot) ?? component?.label ?? spot.type;
+      const element = elementName(site, spot) ?? componentLabel(library.components, spot.type);
       return t("findReplace.inField", { element, field });
     }
   }

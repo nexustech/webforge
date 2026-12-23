@@ -1,6 +1,7 @@
-import { EditPanel, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
+import { EditPanel, EmptyState, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import { catalogueOf, menuLinksToSections as linksToSections } from "@webforge/site-components";
+import { PuzzleIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { EditorSession } from "../editor-session.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
@@ -76,7 +77,7 @@ export function EditPanelHost({
   // The Advanced tab: classes, attributes and the anchor (Advanced mode, F-ED-11).
   const advanced = useEditorLevel() === "advanced";
   const { pageId, nodeId, viewport, others = [] } = useUi(session, (ui) => ui);
-  const { target, anchors } = useDocument(
+  const { target, anchors, cantShow } = useDocument(
     session,
     (site) => panelSlice(site, library, { pageId, nodeId }, advanced),
     (a, b) => sameSlice(a, b, library),
@@ -113,6 +114,15 @@ export function EditPanelHost({
       >
         {plural("editPanel.several", others.length + 1)}
       </p>
+    );
+  }
+  // An element of a component the site's list lacks: nothing to edit, and the panel says why (#2158).
+  if (cantShow) {
+    // The panel's own empty state, as with nothing selected (§8.1 of the UI rules).
+    return (
+      <EmptyState icon={PuzzleIcon} className="h-full justify-center">
+        {t("editPanel.cantShow")}
+      </EmptyState>
     );
   }
   if (target === undefined) {

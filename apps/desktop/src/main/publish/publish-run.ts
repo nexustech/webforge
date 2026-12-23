@@ -241,6 +241,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               // not with main at start-up (#892).
               const [publishGate, catalogue] = await Promise.all([
                 import("@webforge/site-check").then(({ publishGate }) => publishGate),
+                // biome-ignore lint/plugin/no-fixed-component-list: main reads the site from its file, whose own components C1 adds (#2159)
                 import("@webforge/site-components/catalogue-data").then(
                   ({ CATALOGUE }) => CATALOGUE,
                 ),

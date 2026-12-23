@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n";
 import {
   type CollectionId,
   copiedNodeId,
@@ -83,7 +84,7 @@ describe("layersOf (F-ED-12)", () => {
     expect(layerItem({ kind: "Heading", name: undefined })).toBe("Heading");
   });
 
-  it("names unknown components by their type, and treats a blank name as none", () => {
+  it("names a component by its display name, and treats a blank name as none", () => {
     const layers = layersOf(
       [{ type: "Gallery", props: { id: "g", layerName: "  " } }],
       siteLibrary,
@@ -91,6 +92,20 @@ describe("layersOf (F-ED-12)", () => {
 
     expect(layers).toEqual([
       { id: "g", kind: "Gallery", name: undefined, hidden: false, children: [] },
+    ]);
+  });
+
+  it("names a type the list lacks in words, an Object method's name too, with the theme's animations on (#2158)", () => {
+    const layers = layersOf(
+      [{ type: "constructor", props: { id: "odd" } }],
+      siteLibrary,
+      {},
+      undefined,
+      "subtle",
+    );
+
+    expect(layers).toEqual([
+      { id: "odd", kind: t("canvas.cantShow.name"), name: undefined, hidden: false, children: [] },
     ]);
   });
 

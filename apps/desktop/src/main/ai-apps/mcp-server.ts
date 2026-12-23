@@ -20,12 +20,14 @@ import {
   toMcpTool,
 } from "@webforge/commands";
 import { t } from "@webforge/i18n";
+// biome-ignore lint/plugin/no-fixed-component-list: with no site open, the resource is Webforge's own list (AIB-1)
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../../shared/ai-tools.js";
 import {
   type AiRequest,
   type AiResponse,
   ASSISTANT_APP_ID,
+  RESOURCE_QUERY,
   UNLISTED_APP_ID,
 } from "../../shared/ipc/ai.js";
 import { buildSitePrompt, buildSitePromptInfo } from "./mcp-prompts.js";
@@ -65,8 +67,8 @@ export type McpAsk = (
  */
 const PROGRESS_EVERY_MS = 10_000;
 
-/** The catalogue resource's content (AIB-1): the same for every connection, made once. */
-let catalogueText: string | undefined;
+/** A resource is read from the window, as a query is: no version is saved before it. */
+const RESOURCE_ROUTE = { answeredBy: "window", savesVersionFirst: false } as const;
 
 /**
  * The assistant's tools (AIA-9): those whose definition says so. The command layer's and Site
@@ -111,8 +113,8 @@ function toolResult(response: AiResponse, steps: boolean): CallToolResult {
 /**
  * The MCP server for one connection of `app` (4.9, AIA-4): {@link TOOLS} as its tools, each call
  * asked of the open site through `ask`, a command on `app`'s behalf; the catalogue as its one
- * resource (AIB-1), which is Webforge's, not the site's, so needs no site open; and *Build a site
- * from a description* as its one prompt (AIB-8). It holds no state of its own,
+ * resource (AIB-1), the open site's list, asked of the window, or Webforge's own with no site open
+ * (#2158); and *Build a site from a description* as its one prompt (AIB-8). It holds no state of its own,
  * so any transport can carry it: the loopback HTTP one for AI apps (ADR 0021), or an in-memory one
  * for an in-app assistant. Nothing of a call or its answer is logged, the SDK's errors included.
  */
@@ -173,17 +175,24 @@ function serve(
   server.setRequestHandler(ListResourcesRequestSchema, () => ({
     resources: [CATALOGUE_RESOURCE],
   }));
-  server.setRequestHandler(ReadResourceRequestSchema, ({ params }) => {
+  server.setRequestHandler(ReadResourceRequestSchema, async ({ params }, extra) => {
     if (params.uri !== CATALOGUE_RESOURCE.uri) {
       throw new McpError(ErrorCode.InvalidParams, "There is no such resource.");
     }
-    // Webforge's own components: the window's list, a site's own included, answers it once its
-    // components can change (#2158), as a tool call is answered there.
-    catalogueText ??= catalogueResourceText(CATALOGUE);
+    // The open site's components, a site's own included, as the window has them (#2158), where
+    // its tool calls are answered; Webforge's own with no site open, or none answering.
+    const answer = await ask(
+      { kind: "query", name: RESOURCE_QUERY, input: { uri: params.uri } },
+      RESOURCE_ROUTE,
+      extra.signal,
+    );
+    const text =
+      answer.status === "done" && "data" in answer && typeof answer.data === "string"
+        ? answer.data
+        : // Webforge's own, made once: `catalogueResourceText` keeps each list's text.
+          catalogueResourceText(CATALOGUE);
     return {
-      contents: [
-        { uri: CATALOGUE_RESOURCE.uri, mimeType: CATALOGUE_RESOURCE.mimeType, text: catalogueText },
-      ],
+      contents: [{ uri: CATALOGUE_RESOURCE.uri, mimeType: CATALOGUE_RESOURCE.mimeType, text }],
     };
   });
   // The one prompt (4.12b, AIB-8): the order that builds a site, in the app's prompt menu.

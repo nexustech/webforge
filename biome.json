@@ -157,6 +157,22 @@
       "plugins": ["./tools/biome/no-whole-package-import.grit"]
     },
     {
+      "includes": [
+        "apps/**/*.{ts,tsx}",
+        "packages/**/*.{ts,tsx}",
+        "!**/*.test.{ts,tsx}",
+        "!**/*.test-helper.{ts,tsx}",
+        "!**/test/**",
+        "!**/*.stories.tsx",
+        "!**/stories/**",
+        "!packages/site-components/src/testing.ts",
+        "!packages/site-components/src/catalogue-of.ts",
+        "!packages/site-components/src/catalogue/index.ts",
+        "!apps/desktop/src/shared/component-list.ts"
+      ],
+      "plugins": ["./tools/biome/no-fixed-component-list.grit"]
+    },
+    {
       "includes": ["e2e/**/*.ts", "!e2e/app/canvas-click.ts"],
       "plugins": ["./tools/biome/no-forced-click.grit"]
     },

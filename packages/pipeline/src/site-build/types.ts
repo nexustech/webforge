@@ -20,7 +20,6 @@ import type { RunsCode } from "../site-code.js";
  */
 export type BuildErrorCode =
   | "invalid-site"
-  | "unknown-component"
   | "missing-font"
   | "cancelled"
   | "reserved-name"

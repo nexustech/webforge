@@ -30,6 +30,7 @@ import {
   overfillsSlots,
   sectionEntrance,
 } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
 import type { EditorSession } from "../editor/editor-session.js";
 import { elementKind, givenElementName, quotedName } from "../editor/labels.js";
 import {
@@ -111,7 +112,8 @@ function animates(
   parent: NodeDoc | undefined,
   animations: ThemeAnimations | undefined,
 ): boolean {
-  const def = library.components[node.type];
+  // The list's own entries only: a type such as "constructor" is one it lacks (#2158).
+  const def = kindIn(library.components, node.type);
   const values = { ...def?.defaults, ...node.props };
   const follows =
     animations !== undefined && def !== undefined && followsThemeAnimations(def.fields);
@@ -255,6 +257,10 @@ function keptLayer(was: Layer, layer: Layer): Layer {
 /** How undo labels name a layer: its own name in quotes, else its component ("Heading"). */
 export const layerItem = (layer: Pick<Layer, "kind" | "name">) =>
   quotedName(layer.kind, layer.name);
+
+/** {@link layerItem} where it starts a sentence: "Item that can’t be shown is already first". */
+export const layerItemFirst = (layer: Pick<Layer, "kind" | "name">) =>
+  quotedName(layer.kind, layer.name, true);
 
 /** The node list holding the node `id`, and its index there, searching slots too. */
 export function placeOf(
