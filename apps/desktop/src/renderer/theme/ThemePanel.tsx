@@ -118,7 +118,7 @@ const ownValue = (theme: Pick<OwnTheme, "own">) => `own:${theme.own.id}`;
  * first (`own`, 2.23), then the built-in ones. Simple mode shows no codes (LF-16): each colour
  * without its hex code, and one text size for the site, not a size for each style.
  */
-function themeFields(
+export function themeFields(
   theme: ThemeTokens,
   own: readonly OwnTheme[],
   advanced: boolean,
