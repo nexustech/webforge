@@ -260,7 +260,7 @@ type SiteStore = {
   readonly writer: { readonly ask: WriterAsk<"prepare"> } & Pick<StorageWriter, "discard">; // prepare needs no gate
 };
 
-// packages/pipeline: pipeline.ts and build.ts
+// packages/pipeline: pipeline.ts and site-build/ (run.ts runs its stages, one module each)
 type Pipeline = {
   // createPipeline(library, options?): keeps caches between builds (3.1, R15)
   build(
