@@ -138,6 +138,11 @@ export const assistant = {
   "assistant.site.allow": "Use on This Site",
   "assistant.site.deny": "Not Now",
   "assistant.site.stop": "Stop Using on This Site",
+  // This site's answer couldn't be kept (#2749), said where it was given.
+  "assistant.site.failed": "{appName} couldn't keep your answer for this site. Try again.",
+  // Stop Using on This Site couldn't be kept (#2749): the assistant is still used here.
+  "assistant.site.stop.failed":
+    "{appName} couldn't stop using the assistant on this site, so it's still in use here. Try again.",
   // OpenRouter's sign-in (ADR 0026 §3): the key's label in the person's account, never the
   // computer's name, and the page the browser shows after it.
   "assistant.signIn.keyLabel": "{appName}, {date}",

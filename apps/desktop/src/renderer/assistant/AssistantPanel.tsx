@@ -1,4 +1,4 @@
-import { Button, Loading, Textarea } from "@webforge/editor-ui";
+import { Button, ErrorText, Loading, Textarea } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { reason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
@@ -144,7 +144,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
     return site.asked ? (
       <div className="flex flex-col gap-2 p-3 text-sm">
         <p className="m-0">{t("assistant.siteDenied")}</p>
-        {answerFailed ? <AssistantError code="failed" /> : null}
+        {answerFailed ? <ErrorText role="alert" message={t("assistant.site.failed")} /> : null}
         <Button size="sm" className="self-start" onClick={() => void model.answerSite(true)}>
           {t("assistant.site.allow")}
         </Button>
@@ -220,7 +220,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
       {/* Stop Using couldn't be kept (#2749): said under the controls, which stay where they are. */}
       {answerFailed ? (
         <div className="border-b border-border px-2 py-1.5">
-          <AssistantError code="failed" />
+          <ErrorText role="alert" message={t("assistant.site.stop.failed")} />
         </div>
       ) : null}
       <div

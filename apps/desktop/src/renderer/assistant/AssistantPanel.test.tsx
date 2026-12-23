@@ -106,22 +106,25 @@ describe("the assistant's panel (6.9c)", () => {
     expect(screen.queryByRole("textbox", { name: "Message the assistant" })).toBeNull();
   });
 
+  const KEPT = "Webforge couldn't keep your answer for this site. Try again.";
   it.each([
-    ["Use on This Site", { asked: false, allowed: false }],
-    ["Not Now", { asked: false, allowed: false }],
-    ["Use on This Site", { asked: true, allowed: false }],
-    ["Stop Using on This Site", { asked: true, allowed: true }],
+    ["Use on This Site", { asked: false, allowed: false }, KEPT],
+    ["Not Now", { asked: false, allowed: false }, KEPT],
+    ["Use on This Site", { asked: true, allowed: false }, KEPT],
+    [
+      "Stop Using on This Site",
+      { asked: true, allowed: true },
+      "Webforge couldn't stop using the assistant on this site, so it's still in use here. Try again.",
+    ],
   ] as const)(
     "says where it was given that %s couldn't be kept, until it's given again (#2749)",
-    async (name, siteConsent) => {
+    async (name, siteConsent, said) => {
       const { api, user } = shown({ siteConsent });
       const keep = vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
       const button = await screen.findByRole("button", { name });
 
       await user.click(button);
-      expect((await screen.findByRole("alert")).textContent).toBe(
-        "Something went wrong. Try again.",
-      );
+      expect((await screen.findByRole("alert")).textContent).toBe(said);
       // Where it was: the same question, its button still there to answer again.
       expect(screen.getByRole("button", { name })).toBe(button);
 

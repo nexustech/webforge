@@ -131,13 +131,16 @@ export function AssistantSettingsDialog({
    * failed, means a key is still here. One saying on means the consent couldn't be cleared,
    * neither could be done, or both were and only telling the window failed: Try Again does them.
    */
-  const turnOff = () =>
+  const turnOff = () => {
+    // Cleared as it's asked again, so a second failure is said, and read out, again.
+    setOffFailed(false);
     void callMain(() => api.setEnabled(false, ASSISTANT_CONSENT_VERSION), {
       context: "assistant.off",
     }).then((off) => {
       setOffFailed(off === undefined);
       if (off !== undefined) setStatus(off);
     });
+  };
   const typed = Number(limit);
   const limitValid =
     limit !== "" && Number.isFinite(typed) && typed >= LIMIT.min && typed <= LIMIT.max;

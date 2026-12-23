@@ -75,7 +75,7 @@ export const SiteAnswerFailed: Story = {
   tags: ["short-window"],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Use on This Site" }));
-    expect((await canvas.findByRole("alert")).textContent).toBe("Something went wrong. Try again.");
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't keep your answer/);
     expect(canvas.getByRole("button", { name: "Use on This Site" })).toBeVisible();
   },
 };
@@ -106,7 +106,7 @@ export const StopUsingFailed: Story = {
 
     await userEvent.click(stop);
     const alert = await canvas.findByRole("alert");
-    expect(alert.textContent).toBe("Something went wrong. Try again.");
+    expect(alert.textContent).toMatch(/still in use here/);
     expect(stop.getBoundingClientRect().top).toBe(before.stop);
     const line = alert.parentElement?.getBoundingClientRect().height ?? 0;
     expect((conversationTop() ?? 0) - (before.conversation ?? 0)).toBeCloseTo(line, 0);

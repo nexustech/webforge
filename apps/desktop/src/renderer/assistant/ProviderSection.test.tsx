@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { FAKE_STATUS } from "../testing/fake-assistant.js";
@@ -14,6 +15,26 @@ afterEach(cleanup);
 /** How a sign-in step came out. */
 type Outcome = Awaited<ReturnType<AssistantApi["signIn"]>>;
 
+/** A model on this computer, as main's status names it. */
+const OLLAMA = {
+  kind: "ollama",
+  baseUrl: "http://localhost:11434/v1",
+  onLocalNetwork: true,
+} as const;
+const LM_STUDIO = {
+  kind: "lmstudio",
+  baseUrl: "http://localhost:1234/v1",
+  onLocalNetwork: true,
+} as const;
+
+/** The section, keeping the status main answers, as Assistant settings does. */
+function Kept({ status, api }: { readonly status: AssistantStatus; readonly api: SectionApi }) {
+  const [now, setNow] = useState(status);
+  return <ProviderSection status={now} api={api} onStatus={setNow} />;
+}
+
+type SectionApi = Parameters<typeof ProviderSection>[0]["api"];
+
 function shown(provider: AssistantStatus["provider"] = { kind: "openrouter", signedIn: false }) {
   const status: AssistantStatus = { ...FAKE_STATUS, provider };
   const api = {
@@ -23,7 +44,7 @@ function shown(provider: AssistantStatus["provider"] = { kind: "openrouter", sig
     cancelSignIn: vi.fn<AssistantApi["cancelSignIn"]>(async () => null),
     setKey: vi.fn<AssistantApi["setKey"]>(),
   };
-  render(<ProviderSection status={status} api={api} onStatus={vi.fn()} />);
+  render(<Kept status={status} api={api} />);
   return { api, user: userEvent.setup({ delay: null }) };
 }
 
@@ -116,6 +137,42 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
     await user.click(ollama);
     expect(api.update).toHaveBeenCalledTimes(2);
     await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("shows the last provider picked when an earlier change fails after it (#2696)", async () => {
+    const { api, user } = shown();
+    const ollama = Promise.withResolvers<AssistantStatus>();
+    const lmstudio = Promise.withResolvers<AssistantStatus>();
+    api.update.mockReturnValueOnce(ollama.promise).mockReturnValueOnce(lmstudio.promise);
+    const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
+
+    await user.click(radio(/Ollama on this computer/));
+    await user.click(radio(/LM Studio on this computer/));
+    await act(async () => ollama.reject(new Error("keychain")));
+    // Not the last one asked for: it says nothing, and moves nothing.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(radio(/LM Studio on this computer/).checked).toBe(true);
+
+    await act(async () => lmstudio.resolve({ ...FAKE_STATUS, provider: LM_STUDIO }));
+    expect(radio(/LM Studio on this computer/).checked).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows where requests go when the last change fails after an earlier one was made (#2696)", async () => {
+    const { api, user } = shown();
+    const ollama = Promise.withResolvers<AssistantStatus>();
+    const lmstudio = Promise.withResolvers<AssistantStatus>();
+    api.update.mockReturnValueOnce(ollama.promise).mockReturnValueOnce(lmstudio.promise);
+    const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
+
+    await user.click(radio(/Ollama on this computer/));
+    await user.click(radio(/LM Studio on this computer/));
+    await act(async () => ollama.resolve({ ...FAKE_STATUS, provider: OLLAMA }));
+    await act(async () => lmstudio.reject(new Error("keychain")));
+
+    // Main kept Ollama: the choice goes back to where requests go now, not to where they went.
+    expect(screen.getByRole("alert")).toBeDefined();
+    expect(radio(/Ollama on this computer/).checked).toBe(true);
   });
 
   it("keeps another server's address typed when main can't change to it (#2696)", async () => {

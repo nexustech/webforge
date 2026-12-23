@@ -7,11 +7,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorText,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useId } from "react";
 import { type AssistantStatus, serverHost } from "../../shared/ipc/assistant.js";
-import { AssistantError } from "./AssistantError.js";
 
 /**
  * Where the assistant's requests go (ADR 0026 §2's `Reach`), and who receives them: OpenRouter and
@@ -128,7 +128,7 @@ export function SiteConsent({ site, reach, onAnswer, failed = false }: SiteConse
       </h3>
       <p className="m-0">{t("assistant.site.sent", { receivers: receiversOf(reach) })}</p>
       <p className="m-0 text-xs text-muted-foreground">{t("assistant.site.kept")}</p>
-      {failed ? <AssistantError code="failed" /> : null}
+      {failed ? <ErrorText role="alert" message={t("assistant.site.failed")} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={() => onAnswer(false)}>
           {t("assistant.site.deny")}

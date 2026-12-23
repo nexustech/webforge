@@ -39,9 +39,10 @@ export const KeyNotDeleted: Story = {
         onOpenChange={() => undefined}
         api={{
           ...fake,
-          // Turned off and said so, as main does, then the key's delete fails (`changedAfter`).
-          setEnabled: async (enabled, version) => {
-            await fake.setEnabled(enabled, version);
+          // Turned off and said so, as main does, then the key's delete fails (`changedAfter`):
+          // still signed in, as the key is still here.
+          setEnabled: async () => {
+            fake.emit({ type: "status", status: { ...FAKE_STATUS, enabled: false } });
             throw new Error("The key couldn't be deleted.");
           },
         }}
