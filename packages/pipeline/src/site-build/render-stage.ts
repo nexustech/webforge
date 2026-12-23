@@ -1,6 +1,7 @@
 // The site build's pages stage, and its page cache's key (#2637).
 import type { SitePage, SiteSnapshot } from "@webforge/model";
 import { type ComponentLibrary, renderPage } from "@webforge/site-components";
+import { sha256 } from "@webforge/storage/hash";
 import {
   type PageRenderFiles,
   pagePrefix,
@@ -8,7 +9,6 @@ import {
   type RenderSite,
   renderSiteOf,
 } from "../export-context.js";
-import { sha256 } from "../hash.js";
 import { stopIfCancelled } from "./shared.js";
 import type { BuildEvent, BuildState, DrawnPage, RenderedRegions } from "./types.js";
 

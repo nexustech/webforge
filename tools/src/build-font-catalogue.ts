@@ -13,8 +13,8 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
+import { sha256 } from "@webforge/storage/hash";
 import {
   FONTSOURCE_API,
   type FontCategory,
@@ -179,8 +179,7 @@ async function buildFamily(get: Fetch, choice: (typeof FAMILIES)[number]) {
   const files = await Promise.all(
     planned.files.map(async (file) => {
       const data = await fetchBytes(get, `${PACKAGE_FILES}/${name}@${version}/files/${file.file}`);
-      const sha256 = createHash("sha256").update(data).digest("hex");
-      return { ...file, bytes: data.byteLength, sha256 };
+      return { ...file, bytes: data.byteLength, sha256: sha256(data) };
     }),
   );
   return { ...planned, files };

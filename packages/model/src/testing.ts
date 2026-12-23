@@ -63,3 +63,18 @@ export function testFile(id: string, size: number, changes: Partial<FileMeta> = 
     ...changes,
   };
 }
+
+/**
+ * The start of a PNG claiming `width` × `height` pixels: its signature and IHDR chunk (8-bit
+ * RGBA), then zeros to `length` bytes. Enough for its size to be read, not to be decoded; a test
+ * that needs a broken header changes these bytes or writes its own, saying why (#2746).
+ */
+export function pngHeader(width: number, height: number, length = 33): Uint8Array {
+  const bytes = new Uint8Array(length);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  bytes.set([8, 6], 24);
+  return bytes;
+}

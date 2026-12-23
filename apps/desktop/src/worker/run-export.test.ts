@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
+import { pngHeader } from "@webforge/model/testing";
 import { createPipeline, type PipelineResources } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { siteLibrary } from "@webforge/site-components";
@@ -260,10 +261,7 @@ describe("runExport", () => {
       const destination = join(tempDir(), "site");
       const site = sampleSite();
       // The photo's first bytes, as a crafted site file could hold them: 30,000 × 30,000 pixels.
-      const claim = new Uint8Array([
-        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0,
-        0x75, 0x30, 0, 0, 0x75, 0x30, 8, 6, 0, 0, 0,
-      ]);
+      const claim = pngHeader(30_000, 30_000, 29);
       const huge = {
         ...site,
         media: site.media.map((item) =>

@@ -1,7 +1,7 @@
 // The site build's fonts stage (#2637).
 import type { SiteSnapshot } from "@webforge/model";
+import { sha256 } from "@webforge/storage/hash";
 import { fontFacesFor, usesAccentFont } from "@webforge/themes";
-import { sha256 } from "../hash.js";
 import type { PipelineResources } from "../resources.js";
 import { stopIfCancelled } from "./shared.js";
 import { BuildError, type BuildEvent, type BuildRun, type BuildState } from "./types.js";

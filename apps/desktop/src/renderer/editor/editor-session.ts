@@ -20,10 +20,11 @@ import { t } from "@webforge/i18n";
 import type { PageDoc, PageEntry, PageId, SiteDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import type { ComponentLibrary } from "@webforge/site-components";
+import { localDay } from "../../shared/local-day.js";
 import { applyPatch, clearEditedIn, markedPlaceOf } from "./apply-patch.js";
 import { disposers } from "./disposers.js";
 import { labelFor } from "./labels.js";
-import { datePages, localDay } from "./page-updated.js";
+import { datePages } from "./page-updated.js";
 import {
   createSelectionStore,
   type EditorSelection,

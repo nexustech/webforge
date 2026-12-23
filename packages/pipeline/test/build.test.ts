@@ -17,6 +17,7 @@ import {
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
+import { pngHeader } from "@webforge/model/testing";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
 import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
@@ -1013,10 +1014,7 @@ describe("buildSite: checks (X5)", () => {
 
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {
     // A PNG's first bytes claiming 30,000 × 30,000 pixels: the decoder never gets it.
-    const claim = new Uint8Array([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0,
-      0x75, 0x30, 0, 0, 0x75, 0x30, 8, 6, 0, 0, 0,
-    ]);
+    const claim = pngHeader(30_000, 30_000, 29);
     const site = siteWith(
       [{ type: "Hero", props: { id: "h", title: "Huge", image: { mediaId: "huge" } } }],
       { media: [{ id: "huge", name: "huge-photo", mimeType: "image/png", data: claim }] },
