@@ -311,6 +311,16 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **Not yet checked:** a syntax rule can't follow a question kept in a variable or a helper, which is how most are found. #2600 gives `questions.ts` every alert dialog lookup, with `answer()` the only way to click, and a Grit rule refusing `"alertdialog"` anywhere else.
 - **Found by:** #2216's investigation, 9 Dec 2026; #2598's, 17 Dec 2026.
 
+### 38. A library's timer that outlives its test file
+
+- **Looks like:** a library starts a timer as its component mounts or closes and doesn't clear it as the component unmounts, and a test ends within the timer's delay. The timer fires after the test environment's teardown, its `setState` reaches React, React reads `window.event`, and with no `window` the run fails on an uncaught `ReferenceError: window is not defined`, though every test passed:
+  - Sonner's 200 ms removal timer after a toast closed (#1477);
+  - Puck's 500 ms loader timer, started as its canvas mounts (#2781). Five test files waited 600 ms in an `afterAll` for it; `rich-text-library.test.tsx` didn't, and failed in CI.
+- **Why it hurts:** it fails only when the timer fires in the moments between the teardown and the worker's end, so it passes on a re-run, names a library's file rather than the test, and looks like noise. A wait in each test file is a copy every new file has to remember.
+- **Instead:** clear the timer where it starts. In a library, that's a patch (`patches/`, with a contract test that fails without it, as `patch-contract.test.tsx`'s item 13 does for Puck's). Where the library can't be patched, one shared end-of-test wait for it, as `settleToasts` is for Sonner's (#1487), not one in each file. To find one, record the timers a test starts with a `setTimeout` wrapper and see what is pending when the file ends, as #2781's investigation did: `vitest run --detectAsyncLeaks` finds some, but not a timer started in a React effect, whose stack doesn't pass through the test file.
+- **Not yet checked:** a check of every pending timer would have to wrap `setTimeout` in every test, and most timers left at a file's end are harmless (#1487's comment of 23 Dec 2026 gives the reasons).
+- **Found by:** #1477, 26 Nov 2026; #2781, 23 Dec 2026.
+
 ## Planning
 
 ### 23. A shared piece left to "whichever lands first"

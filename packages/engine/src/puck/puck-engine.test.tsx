@@ -11,7 +11,7 @@ import {
 } from "@webforge/model";
 import { boundText, type ComponentLibrary, textValue } from "@webforge/site-components";
 import { act, Component, type ReactNode } from "react";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasEngine, CanvasSize, EngineEdit, Unsubscribe } from "../canvas-engine.js";
 import { pageActions } from "./page-actions.js";
 import { CANVAS_ROOT } from "./puck-dom.js";
@@ -24,12 +24,6 @@ const english = siteTextFor("en");
 vi.mock("./page-actions.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./page-actions.js")>();
   return { ...actual, pageActions: vi.fn(actual.pageActions) };
-});
-
-// Puck's canvas starts a 500 ms timer when it mounts (to show its loader). One left from the last
-// test would fire after the test environment is gone, where React finds no `window`.
-afterAll(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 600));
 });
 
 /** How often each counted component was drawn (#727). */
