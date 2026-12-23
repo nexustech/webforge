@@ -8,9 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createImagePickRequests, type ImagePickRequests } from "../editor/image-picks.js";
+import { type ChooserForTest, chooserForTest } from "../testing/chooser.test-helper.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { spokenText } from "../testing/spoken.test-helper.js";
-import { type ChooserForTest, chooserForTest } from "./chooser.test-helper.js";
 import { ImageField } from "./ImageField.js";
 import { addMedia } from "./media-commands.js";
 
@@ -264,6 +264,36 @@ describe("ImageField, an image added after its picker has gone (#2583)", () => {
 
     expect(onChange).not.toHaveBeenCalled();
     expect(session.history.document.getState().media[fresh.id]).toEqual(fresh);
+  });
+
+  it("places it nowhere once the field has gone, as the Edit panel hides", async () => {
+    const chooser = chooserForTest();
+    const { onChange } = await render(undefined, chooser);
+    await act(async () => button("Choose an Image")?.click());
+    await act(async () => button("Add a New Image")?.click());
+
+    await act(async () => root.render(null));
+    await act(async () => chooser.finish(imported([fresh])));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(session.history.document.getState().media[fresh.id]).toEqual(fresh);
+  });
+
+  it("doesn't place it in the picker the canvas's Edit opened again meanwhile", async () => {
+    const picks = createImagePickRequests();
+    session.select("img");
+    const chooser = chooserForTest();
+    const { onChange } = await render(undefined, chooser, picks);
+    await act(async () => button("Choose an Image")?.click());
+    await act(async () => button("Add a New Image")?.click());
+    await act(async () => pickerButton("Cancel")?.click());
+    act(() => picks.request("img"));
+    expect(picker()).not.toBeNull();
+
+    await act(async () => chooser.finish(imported([fresh])));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(picker()).not.toBeNull();
   });
 
   it("places it from the picker the canvas opened at its first drawing, in Strict Mode", async () => {

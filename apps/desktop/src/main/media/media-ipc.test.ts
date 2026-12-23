@@ -194,6 +194,26 @@ describe("mediaCallsFeature", () => {
     expect(session.importFile).toHaveBeenCalledTimes(1);
   });
 
+  it("stops nothing at another operation's cancel (A14)", async () => {
+    const dir = tempDir();
+    const paths = ["One.pdf", "Two.pdf"].map((name) => {
+      const path = join(dir, name);
+      writeFileSync(path, pdf);
+      return path;
+    });
+    const { invoke, sendProgress } = setUp(paths);
+    sendProgress.mockImplementation((_id: string, progress: { done: number }) => {
+      if (progress.done === 1) {
+        void invoke(mediaChannels.cancelChoose, "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a");
+      }
+    });
+
+    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+      status: "imported",
+      items: [{ fileName: "One.pdf" }, { fileName: "Two.pdf" }],
+    });
+  });
+
   it("refuses a second choose under an id already under way, opening no second dialog", async () => {
     const { invoke, chooseMediaFiles } = setUp(undefined);
     let answer: (paths: readonly string[] | undefined) => void = () => undefined;
@@ -244,9 +264,12 @@ describe("mediaCallsFeature", () => {
   });
 
   it("does nothing when the user cancels, or without a site", async () => {
-    await expect(setUp(undefined).invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
+    const canceled = setUp(undefined);
+    await expect(canceled.invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
       status: "canceled",
     });
+    // Nothing was chosen: the window is told nothing, so shows nothing (#2748).
+    expect(canceled.sendProgress).not.toHaveBeenCalled();
     await expect(setUp([]).invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
       status: "canceled",
     });

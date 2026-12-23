@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { type ChooserForTest, chooserForTest } from "../testing/chooser.test-helper.js";
 import {
   askFirstForTest,
   PHOTO as photo,
@@ -21,7 +22,6 @@ import {
   sessionWith,
 } from "../testing/fixtures.js";
 import { spokenText } from "../testing/spoken.test-helper.js";
-import { type ChooserForTest, chooserForTest } from "./chooser.test-helper.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
 
@@ -205,6 +205,20 @@ describe("MediaPanel", () => {
     for (const name of ["Add Images or Files", "Replace"]) {
       expect(button(name)?.getAttribute("aria-disabled")).toBe("false");
     }
+  });
+
+  it("gives Add… back once chosen files failed to come in, saying why (#2748)", async () => {
+    const chooser = chooserForTest();
+    const { notify } = await render({ chooser });
+    await act(async () => button("Add Images or Files")?.click());
+    expect(button("Add Images or Files")?.getAttribute("aria-disabled")).toBe("true");
+
+    await act(async () => chooser.finish({ status: "failed", reason: "unknown" }));
+
+    expect(button("Add Images or Files")?.getAttribute("aria-disabled")).toBe("false");
+    expect(notify).toHaveBeenCalledWith(
+      "Webforge couldn't add the files. Try again, or add them one at a time.",
+    );
   });
 
   it("counts chosen files in once they're chosen, and Cancel keeps what came in, with Undo (#2748)", async () => {
