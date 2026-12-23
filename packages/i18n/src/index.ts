@@ -5,7 +5,6 @@ export { formatFacts, formatList, listParts } from "./list.js";
 export type {
   DisabledReasonKey,
   DisabledReasonText,
-  RefusalKey,
   RefusalText,
 } from "./reasons.js";
 export { pluralReason, pluralRefusal, reason, refusal } from "./reasons.js";

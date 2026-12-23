@@ -30,8 +30,8 @@ export function t<K extends MainMessageKey>(
 /**
  * `@webforge/i18n`'s `refusal`, for a refusal of main's catalogue (`aiApps.add.failed.off`, which
  * the AI apps' shared code says): why something tried didn't happen, from a key of `REFUSAL_KEYS`
- * only (UR-11, #2033). The one cast to a {@link RefusalText} outside `reasons.ts`: its `asRefusal`
- * would load the editor's catalogue with it.
+ * only (UR-11, #2033). The one cast to a {@link RefusalText} outside `reasons.ts`: anything taken
+ * from `reasons.ts` at run time would load the editor's catalogue with it.
  */
 export function refusal<K extends Extract<RefusalKey, MainMessageKey>>(
   key: K,

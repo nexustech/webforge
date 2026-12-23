@@ -324,7 +324,7 @@ declare const refusalBrand: unique symbol;
 export type RefusalText = string & { readonly [refusalBrand]: "RefusalText" };
 
 /** The text of a listed refusal as a {@link RefusalText}: the one place that says it is one. */
-export function asRefusal(text: string): RefusalText {
+function asRefusal(text: string): RefusalText {
   return text as RefusalText;
 }
 
