@@ -1,6 +1,6 @@
 import { linkValueSchema } from "@webforge/model";
 import {
-  CATALOGUE,
+  type Catalogue,
   type CatalogueComponent,
   type CatalogueField,
   fieldValueSchema,
@@ -55,7 +55,8 @@ export const isSharedStyleField = (name: string) => Object.hasOwn(SHARED_STYLE_F
 /** The styling fields components share, each once, as `fields` would give them (#1250). */
 export function styleFieldDetails(): Record<string, FieldDetail> {
   return Object.fromEntries(
-    Object.entries(SHARED_STYLE_FIELDS).map(([name, field]) => [name, fieldDetail(field)]),
+    // None is a slot, so no list of types is read from a catalogue.
+    Object.entries(SHARED_STYLE_FIELDS).map(([name, field]) => [name, fieldDetail({}, field)]),
   );
 }
 
@@ -119,9 +120,14 @@ export function jsonSchema(schema: z.ZodType): unknown {
   }
 }
 
-/** The types AI apps may add, in the catalogue's order: not the Header, Footer or Custom Code. */
-export function usableComponents(): readonly (readonly [string, CatalogueComponent])[] {
-  return Object.entries(CATALOGUE).filter(
+/**
+ * The types AI apps may add, in `catalogue`'s order (the site's, #2158): not the Header, Footer or
+ * Custom Code.
+ */
+export function usableComponents(
+  catalogue: Catalogue,
+): readonly (readonly [string, CatalogueComponent])[] {
+  return Object.entries(catalogue).filter(
     ([, component]) => component.place !== "layout" && !offLimits(component),
   );
 }
@@ -133,7 +139,7 @@ const summaryOf = (type: string, component: CatalogueComponent): ComponentSummar
   ...(component.category === undefined ? {} : { category: component.category }),
 });
 
-const fieldDetail = (field: CatalogueField): FieldDetail => ({
+const fieldDetail = (catalogue: Catalogue, field: CatalogueField): FieldDetail => ({
   kind: field.kind,
   label: field.label,
   ...(field.help === undefined ? {} : { help: field.help }),
@@ -141,16 +147,16 @@ const fieldDetail = (field: CatalogueField): FieldDetail => ({
     ? {
         takes:
           field.allow?.filter((type) => {
-            const component = CATALOGUE[type];
+            const component = catalogue[type];
             return component !== undefined && !offLimits(component);
           }) ?? ((field.accepts ?? "element") as Place),
       }
     : { schema: jsonSchema(fieldValueSchema(field)) }),
 });
 
-/** The usable components, at a glance, `place`'s only when given. */
-export function componentSummaries(place?: Place): ComponentSummary[] {
-  return usableComponents()
+/** `catalogue`'s usable components, at a glance, `place`'s only when given. */
+export function componentSummaries(catalogue: Catalogue, place?: Place): ComponentSummary[] {
+  return usableComponents(catalogue)
     .filter(([, component]) => place === undefined || component.place === place)
     .map(([type, component]) => summaryOf(type, component));
 }
@@ -160,10 +166,11 @@ export function componentSummaries(place?: Place): ComponentSummary[] {
  * it has by name; with `styles`, those in full too, as before #1250.
  */
 export function componentDetail(
+  catalogue: Catalogue,
   type: string,
   { styles = false }: { readonly styles?: boolean } = {},
 ): ComponentDetail | undefined {
-  const component = Object.hasOwn(CATALOGUE, type) ? CATALOGUE[type] : undefined;
+  const component = Object.hasOwn(catalogue, type) ? catalogue[type] : undefined;
   if (component === undefined || component.place === "layout" || offLimits(component)) {
     return undefined;
   }
@@ -172,7 +179,7 @@ export function componentDetail(
   const own = styles ? fields : fields.filter(([name]) => !isSharedStyleField(name));
   return {
     ...summaryOf(type, component),
-    fields: Object.fromEntries(own.map(([name, field]) => [name, fieldDetail(field)])),
+    fields: Object.fromEntries(own.map(([name, field]) => [name, fieldDetail(catalogue, field)])),
     ...(shared.length === 0 ? {} : { styleFields: shared.map(([name]) => name) }),
     ...(component.presets === undefined
       ? {}
@@ -198,13 +205,13 @@ export const CATALOGUE_RESOURCE = {
   mimeType: "application/json",
 } as const;
 
-/** {@link CATALOGUE_RESOURCE}'s content. */
-export function catalogueResourceText(): string {
+/** {@link CATALOGUE_RESOURCE}'s content, of `catalogue`: the open site's (#2158). */
+export function catalogueResourceText(catalogue: Catalogue): string {
   return JSON.stringify({
     styleFields: styleFieldDetails(),
     valueSchemas: valueSchemaDetails(),
     components: Object.fromEntries(
-      usableComponents().map(([type]) => [type, componentDetail(type)]),
+      usableComponents(catalogue).map(([type]) => [type, componentDetail(catalogue, type)]),
     ),
   });
 }

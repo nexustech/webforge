@@ -1,5 +1,6 @@
 import { createHistoryManager } from "@webforge/history";
 import { createSite, type SiteDoc } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
 import { createStages } from "./stages.js";
@@ -35,7 +36,12 @@ describe("the assistant's held changes in the window (6.9e)", () => {
   it("runs a reply's commands on a draft that its later steps read, leaving the site alone", async () => {
     const { history, home } = site();
     const before = history.document.getState();
-    const stages = createStages({ history, mode: () => "design", published: () => false });
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      catalogue: () => CATALOGUE,
+    });
 
     // A step builds on an earlier one: a Heading in the Hero the reply added.
     const hero = done(
@@ -91,7 +97,12 @@ describe("the assistant's held changes in the window (6.9e)", () => {
 
   it("starts another reply's stage from the site as it is", async () => {
     const { history, home } = site();
-    const stages = createStages({ history, mode: () => "design", published: () => false });
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      catalogue: () => CATALOGUE,
+    });
     await stages.answer({
       kind: "command",
       name: "addNode",
@@ -112,7 +123,12 @@ describe("the assistant's held changes in the window (6.9e)", () => {
 
   it("gives Site Check the current stage's draft, and none for another stage (5.18)", async () => {
     const { history, home } = site();
-    const stages = createStages({ history, mode: () => "design", published: () => false });
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      catalogue: () => CATALOGUE,
+    });
     expect(stages.site(STAGE)).toBeUndefined();
     await stages.answer({
       kind: "command",
@@ -129,7 +145,12 @@ describe("the assistant's held changes in the window (6.9e)", () => {
 
   it("refuses in the draft what the site would refuse: Content mode, a missing element", async () => {
     const { history, home } = site();
-    const stages = createStages({ history, mode: () => "content", published: () => false });
+    const stages = createStages({
+      history,
+      mode: () => "content",
+      published: () => false,
+      catalogue: () => CATALOGUE,
+    });
     const added = await stages.answer({
       kind: "command",
       name: "addNode",

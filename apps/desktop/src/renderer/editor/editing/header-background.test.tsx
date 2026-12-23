@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { siteLibrary } from "@webforge/site-components";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith } from "../../testing/fixtures.js";
@@ -98,14 +99,14 @@ describe("a Hero that opens its page (HH-1)", () => {
       });
     });
     const site = session.history.document.getState();
-    expect(headerBackgroundLine(site, site.homePageId, "hero")?.joined).toBe(true);
+    expect(headerBackgroundLine(site, site.homePageId, "hero", CATALOGUE)?.joined).toBe(true);
   });
 
   it("shows no line further down the page, or on a page whose Header is hidden", () => {
     const { session } = setup("hero");
     const site = session.history.document.getState();
     const second = site.pages[site.homePageId]?.doc.content[1]?.props.id;
-    expect(headerBackgroundLine(site, site.homePageId, second)).toBeUndefined();
+    expect(headerBackgroundLine(site, site.homePageId, second, CATALOGUE)).toBeUndefined();
     act(() => {
       session.history.run("Changed Page Settings", (draft) => {
         const page = draft.pages[draft.homePageId];
@@ -113,6 +114,6 @@ describe("a Hero that opens its page (HH-1)", () => {
       });
     });
     const hidden = session.history.document.getState();
-    expect(headerBackgroundLine(hidden, hidden.homePageId, "hero")).toBeUndefined();
+    expect(headerBackgroundLine(hidden, hidden.homePageId, "hero", CATALOGUE)).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { SiteCodePiece, SiteDoc } from "@webforge/model";
-import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import type { ComponentLibrary } from "@webforge/site-components";
 import { createElement } from "react";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { createCodeTrust } from "../editor/code-trust.js";
@@ -63,7 +63,7 @@ export const codeTrustArea: Area<WindowContext> = {
         createElement(CodeTrustDialog, {
           state: codeTrust.question,
           elementPlace: (piece) =>
-            codeElementPlace(piece, session.history.document.getState(), siteLibrary),
+            codeElementPlace(piece, session.history.document.getState(), session.library),
         }),
       close: () => codeTrust.question.getState().question?.answer("cancel"),
     });

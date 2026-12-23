@@ -9,6 +9,7 @@ import {
   type PlanContext,
   type PlanSummary,
   type QueryFailure,
+  type ReadContext,
 } from "./plan.js";
 
 declare const CHECKED: unique symbol;
@@ -66,13 +67,21 @@ export type CommandDef = Described<z.ZodType> & {
 /** A query as it's written: its `read` takes what its own schema gives. */
 type QuerySpec<I extends z.ZodType> = Described<I> & {
   /** What it reads of `site`, or why there's nothing to give. */
-  readonly read: (site: SiteDoc, input: z.output<I>) => { readonly data: unknown } | QueryFailure;
+  readonly read: (
+    site: SiteDoc,
+    input: z.output<I>,
+    context: ReadContext,
+  ) => { readonly data: unknown } | QueryFailure;
 };
 
 /** A query as the command layer runs it, whatever it takes (F-AI-1). */
 export type QueryDef = Described<z.ZodType> & {
   readonly check: (raw: unknown) => Checked | Invalid;
-  readonly read: (site: SiteDoc, input: Checked) => { readonly data: unknown } | QueryFailure;
+  readonly read: (
+    site: SiteDoc,
+    input: Checked,
+    context: ReadContext,
+  ) => { readonly data: unknown } | QueryFailure;
 };
 
 /** `schema`'s check of an app's input: what it gives, or why it's invalid, in zod's words. */
@@ -112,6 +121,6 @@ export function defineQuery<I extends z.ZodType>(spec: QuerySpec<I>): QueryDef {
     description: spec.description,
     input: spec.input,
     check: checkWith(spec.input),
-    read: (site, checked) => spec.read(site, inputOf<I>(checked)),
+    read: (site, checked, context) => spec.read(site, inputOf<I>(checked), context),
   };
 }

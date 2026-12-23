@@ -2,6 +2,7 @@ import { css } from "@codemirror/lang-css";
 import { syntaxTree, syntaxTreeAvailable } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { DEFAULT_THEME } from "@webforge/model";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { lintStylesheet } from "./css-editor.js";
@@ -11,6 +12,7 @@ const data: CssLintData = {
   site: starterSite(),
   variables: themeVariables(DEFAULT_THEME),
   allowListConfirmed: false,
+  components: CATALOGUE,
 };
 
 describe("lintStylesheet (#1096)", () => {

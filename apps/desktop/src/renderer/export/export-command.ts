@@ -7,7 +7,7 @@ import {
   siteToSnapshot,
   withKeptCode,
 } from "@webforge/model";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
 import type { ExportChoices, ExportProgress, ExportRequest } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
@@ -128,7 +128,11 @@ export type ExportSite = (
 export type ExportFlow = {
   /** The open site, as it is now. */
   readonly site: () => SiteDoc;
-  readonly library: ComponentLibrary;
+  /**
+   * The site's components, as the session has them when the export starts (#2158): read once, so
+   * Site Check passes the list the export is drawn with.
+   */
+  readonly library: () => ComponentLibrary;
   /** Advanced mode: developer files are offered (T2). */
   readonly advanced: () => boolean;
   readonly exportSite: ExportSite;
@@ -150,12 +154,14 @@ export type ExportFlow = {
 };
 
 /**
- * Exports `site` with `choices`, showing its progress as a toast whose Cancel button stops it
- * (3.1, `runWithProgress`); the outcome comes back for the report.
+ * Exports `site` with `choices`, drawn with `library`'s components, showing its progress as a
+ * toast whose Cancel button stops it (3.1, `runWithProgress`); the outcome comes back for the
+ * report.
  */
 function exportWithProgress(
   flow: ExportFlow,
   site: SiteDoc,
+  library: ComponentLibrary,
   choices: ExportChoices,
 ): Promise<{ readonly result: ExportResult; readonly progress: string | number }> {
   // Simple mode doesn't offer developer files, so it writes none, while the site keeps Advanced
@@ -173,11 +179,7 @@ function exportWithProgress(
     cancelling: t("export.cancelling"),
     cancel: () => flow.cancel(operationId),
     run: (onProgress) =>
-      flow.exportSite(
-        exportRequestFor(site, flow.library, choices, output),
-        operationId,
-        onProgress,
-      ),
+      flow.exportSite(exportRequestFor(site, library, choices, output), operationId, onProgress),
     failed: { status: "failed", reason: "build-failed" },
     failureKey: "export",
   });
@@ -203,10 +205,13 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
           // it won't be exported, and the allowed addresses count once they're confirmed.
           const code = await flow.confirmCode(flow.site());
           if (!code.go) return;
+          // One list for the whole export: what Site Check passes is what the worker draws.
+          const library = flow.library();
           const gate = {
             blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
             showSiteCheck: flow.showSiteCheck,
             allowListConfirmed: code.allowListConfirmed,
+            catalogue: catalogueOf(library),
           };
           if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
           // A site whose choices can't be read exports from the defaults.
@@ -229,7 +234,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
           if (chosen === undefined) return;
           // As it is now: Site Settings may have just been saved.
           const site = flow.site();
-          const { result, progress } = await exportWithProgress(flow, site, chosen);
+          const { result, progress } = await exportWithProgress(flow, site, library, chosen);
           if (result.status === "exported") {
             toast.dismiss(progress);
             flow.dialogs.showReport(exportReport(result, site, flow.toFix()));

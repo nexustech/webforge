@@ -6,6 +6,7 @@ import {
   type ThemeTokens,
   themeTokensSchema,
 } from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { droppedOwnColourInUse } from "./command-checks.js";
@@ -71,12 +72,13 @@ const withTokens = (theme: object, tokens: Record<string, unknown>) =>
  * uses would draw nothing.
  */
 export function nextTheme(
+  catalogue: Catalogue,
   site: SiteDoc,
   tokens: Record<string, unknown>,
 ): ThemeTokens | Invalid | Refused {
   const theme = themeTokensSchema.safeParse(withTokens(site.theme, tokens), APP_PARSE);
   if (!theme.success) return invalidInput(theme.error);
-  const dropped = droppedOwnColourInUse(site, theme.data);
+  const dropped = droppedOwnColourInUse(catalogue, site, theme.data);
   return dropped ?? theme.data;
 }
 

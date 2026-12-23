@@ -245,7 +245,7 @@ describe("registerExportCommand", () => {
     const dialogs = createExportDialogs();
     const flow = {
       site: () => site,
-      library: siteLibrary,
+      library: () => siteLibrary,
       advanced: () => false,
       exportSite: vi.fn(async (): Promise<ExportResult> => exported),
       cancel: vi.fn(async () => null),
@@ -477,6 +477,20 @@ describe("registerExportCommand", () => {
       expect.any(String),
       expect.any(Function),
     );
+  });
+
+  it("checks and exports with the session's list as it is when the export runs (#2158)", async () => {
+    const library = vi.fn(() => siteLibrary);
+    const { registry, flow, shown, finished } = setUp({ library }, withAddress(bakery()));
+    expect(library).not.toHaveBeenCalled();
+
+    registry.run(EXPORT_COMMAND_ID);
+    (await shown("options")).answer(LAST);
+    await finished();
+
+    // Once: Site Check's gate checks the list the export draws with.
+    expect(library).toHaveBeenCalledOnce();
+    expect(flow.exportSite).toHaveBeenCalled();
   });
 
   it("asks nothing when the site has a web address, or was told not to", async () => {

@@ -46,7 +46,10 @@ const EDITOR_LANGUAGES = ["en"] as const;
 
 /** The names the summary counts that only load with a site's code, after start-up (#892). */
 export type UsageLists = {
-  /** The catalogue's component types (`Hero`). */
+  /**
+   * Webforge's own component types (`Hero`), never a site's list: a component of the site's own
+   * (ADR 0028) is the person's content, so it's never counted or named (#2158).
+   */
   readonly components: readonly string[];
   /** Site Check's rule ids. */
   readonly rules: readonly string[];

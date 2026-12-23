@@ -41,6 +41,7 @@ export {
   starterPage,
 } from "./catalogue/index.js";
 export { POSTS_PER_PAGE } from "./catalogue/latest-posts.js";
+export { catalogueOf } from "./catalogue-of.js";
 export { hasElementRoot } from "./column-form.js";
 export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
 export { fieldsHiddenBy, libraryFields } from "./component-def.js";

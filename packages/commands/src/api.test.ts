@@ -1925,11 +1925,11 @@ describe("childrenOf (#1991)", () => {
 
   it("gives a slot's list as stored, and makes one where the slot has none", () => {
     const held: NodeDoc[] = [{ type: "Heading", props: { id: "h" } }];
-    expect(childrenOf(sectionWith(held), "s", "content")).toBe(held);
+    expect(childrenOf(CATALOGUE, sectionWith(held), "s", "content")).toBe(held);
     const empty: NodeDoc[] = [];
-    expect(childrenOf(sectionWith(empty), "s", "content")).toBe(empty);
+    expect(childrenOf(CATALOGUE, sectionWith(empty), "s", "content")).toBe(empty);
     const none = sectionWith();
-    const made = childrenOf(none, "s", "content");
+    const made = childrenOf(CATALOGUE, none, "s", "content");
     expect(made).toEqual([]);
     expect(none[0]?.props.content).toBe(made);
   });
@@ -1937,9 +1937,9 @@ describe("childrenOf (#1991)", () => {
   it("leaves a slot that holds something other than nodes as it is", () => {
     const mixed = [{ type: "Heading", props: { id: "h" } }, "x"];
     const nodes = sectionWith(mixed);
-    expect(childrenOf(nodes, "s", "content")).toBeUndefined();
+    expect(childrenOf(CATALOGUE, nodes, "s", "content")).toBeUndefined();
     expect(nodes[0]?.props.content).toBe(mixed);
-    expect(childrenOf(nodes, "gone", "content")).toBeUndefined();
+    expect(childrenOf(CATALOGUE, nodes, "gone", "content")).toBeUndefined();
   });
 });
 
