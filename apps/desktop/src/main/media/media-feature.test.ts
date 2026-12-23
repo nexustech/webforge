@@ -31,6 +31,7 @@ function setUp() {
     dialogs: { chooseMediaFiles: async () => undefined },
     protocol: () => ({ handle: vi.fn() }),
     whenFree,
+    mainWindow: () => undefined,
   });
   feature.register?.(fake.ipc, trustedSender);
   const prepare = (sessionId: string, hashes: string[]) =>

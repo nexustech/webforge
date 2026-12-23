@@ -147,6 +147,7 @@ export const DISABLED_REASON_KEYS = [
   "editPanel.resetToLook.same",
   "help.forElement.none",
   "shell.disabled.notOnPage",
+  "site.media.adding.busy",
 ] as const satisfies readonly (MessageKey | keyof typeof components)[];
 
 /**

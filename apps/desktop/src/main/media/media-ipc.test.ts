@@ -14,8 +14,20 @@ import type { ImportFileResult, ImportSource } from "../site/site-media.js";
 import { mediaCallsFeature } from "./media-ipc.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
+/** The operation each `choose` here runs as (A14). */
+const OP = "5f0c2b7a-1e3d-4c6b-9a8f-2d4e6f8a0b1c";
 const tempDir = tempDirFactory("webforge-media-ipc-");
 const pdf = new TextEncoder().encode("%PDF-1.7\nprice list");
+
+/** PDFs by `names` in a folder of their own, by path. */
+function pdfsNamed(...names: string[]): string[] {
+  const dir = tempDir();
+  return names.map((name) => {
+    const path = join(dir, name);
+    writeFileSync(path, pdf);
+    return path;
+  });
+}
 
 function setUp(chosen: readonly string[] | undefined, open = true) {
   const fake = fakeIpc();
@@ -51,11 +63,19 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
     forSession: vi.fn(() => session),
   } as unknown as Pick<ProjectSession, "staleReason" | "forSession">;
   const chooseMediaFiles = vi.fn(async () => chosen);
-  mediaCallsFeature({ session: withSession, dialogs: { chooseMediaFiles } }).register?.(
-    fake.ipc,
-    trustedSender,
-  );
-  return { invoke: fake.invoke, invokeRaw: fake.invokeRaw, session, chooseMediaFiles };
+  const sendProgress = vi.fn();
+  mediaCallsFeature({
+    session: withSession,
+    dialogs: { chooseMediaFiles },
+    sendProgress,
+  }).register?.(fake.ipc, trustedSender);
+  return {
+    invoke: fake.invoke,
+    invokeRaw: fake.invokeRaw,
+    session,
+    chooseMediaFiles,
+    sendProgress,
+  };
 }
 
 describe("mediaCallsFeature", () => {
@@ -111,16 +131,11 @@ describe("mediaCallsFeature", () => {
   });
 
   it("stores each chosen file before reading the next, and stops when storing fails", async () => {
-    const dir = tempDir();
-    const paths = ["One.pdf", "Two.pdf"].map((name) => {
-      const path = join(dir, name);
-      writeFileSync(path, pdf);
-      return path;
-    });
+    const paths = pdfsNamed("One.pdf", "Two.pdf");
     const { invoke, session } = setUp(paths);
     vi.mocked(session.importFile).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
 
-    await expect(invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
+    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
       status: "failed",
       reason: "read-only",
     });
@@ -136,11 +151,76 @@ describe("mediaCallsFeature", () => {
     truncateSync(big, MAX_MEDIA_BYTES + 1);
     const { invoke } = setUp([prices, big]);
 
-    await expect(invoke(mediaChannels.choose, SESSION)).resolves.toMatchObject({
+    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf", kind: "file" }],
       rejected: [{ fileName: "Big.pdf", reason: "too-large" }],
     });
+  });
+
+  it("tells the window how far the chosen files have come, from 0 once they're chosen (#2748)", async () => {
+    const paths = pdfsNamed("One.pdf", "Two.pdf");
+    const { invoke, sendProgress } = setUp(paths);
+
+    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+      status: "imported",
+      items: [{ fileName: "One.pdf" }, { fileName: "Two.pdf" }],
+    });
+    expect(sendProgress.mock.calls).toEqual([
+      [OP, { done: 0, total: 2 }],
+      [OP, { done: 1, total: 2 }],
+      [OP, { done: 2, total: 2 }],
+    ]);
+  });
+
+  it("stops adding the chosen files at a cancel, and answers with those that came in (#2748)", async () => {
+    const paths = pdfsNamed("One.pdf", "Two.pdf", "Three.pdf");
+    const { invoke, session, sendProgress } = setUp(paths);
+    // Cancelled as the first file is told done, as the notice's Cancel would be.
+    sendProgress.mockImplementation((_id: string, progress: { done: number }) => {
+      if (progress.done === 1) void invoke(mediaChannels.cancelChoose, OP);
+    });
+
+    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+      status: "imported",
+      items: [{ fileName: "One.pdf" }],
+      rejected: [],
+    });
+    expect(session.importFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops nothing at another operation's cancel (A14)", async () => {
+    const paths = pdfsNamed("One.pdf", "Two.pdf");
+    const { invoke, sendProgress } = setUp(paths);
+    sendProgress.mockImplementation((_id: string, progress: { done: number }) => {
+      if (progress.done === 1) {
+        void invoke(mediaChannels.cancelChoose, "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a");
+      }
+    });
+
+    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+      status: "imported",
+      items: [{ fileName: "One.pdf" }, { fileName: "Two.pdf" }],
+    });
+  });
+
+  it("refuses a second choose under an id already under way, opening no second dialog", async () => {
+    const { invoke, chooseMediaFiles } = setUp(undefined);
+    let answer: (paths: readonly string[] | undefined) => void = () => undefined;
+    chooseMediaFiles.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    const first = invoke(mediaChannels.choose, SESSION, OP);
+    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
+      status: "canceled",
+    });
+    expect(chooseMediaFiles).toHaveBeenCalledTimes(1);
+    answer(undefined);
+    await expect(first).resolves.toEqual({ status: "canceled" });
   });
 
   it("imports dropped files by the paths the preload found, absolute ones only (R13b)", async () => {
@@ -174,15 +254,18 @@ describe("mediaCallsFeature", () => {
   });
 
   it("does nothing when the user cancels, or without a site", async () => {
-    await expect(setUp(undefined).invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
+    const canceled = setUp(undefined);
+    await expect(canceled.invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
       status: "canceled",
     });
-    await expect(setUp([]).invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
+    // Nothing was chosen: the window is told nothing, so shows nothing (#2748).
+    expect(canceled.sendProgress).not.toHaveBeenCalled();
+    await expect(setUp([]).invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
       status: "canceled",
     });
 
     const closed = setUp(["/nowhere.pdf"], false);
-    await expect(closed.invoke(mediaChannels.choose, SESSION)).resolves.toEqual({
+    await expect(closed.invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
       status: "failed",
       reason: "no-site",
     });
@@ -198,7 +281,11 @@ describe("mediaCallsFeature", () => {
     mkdirSync(folder);
 
     await expect(
-      setUp([folder, join(dir, "Secret plans.pdf"), prices]).invoke(mediaChannels.choose, SESSION),
+      setUp([folder, join(dir, "Secret plans.pdf"), prices]).invoke(
+        mediaChannels.choose,
+        SESSION,
+        OP,
+      ),
     ).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf" }],
@@ -257,16 +344,17 @@ describe("mediaCallsFeature and a hand-off (R6)", () => {
         choose = resolve;
       });
     const fake = fakeIpc();
-    mediaCallsFeature({ session: project, dialogs: { chooseMediaFiles } }).register?.(
-      fake.ipc,
-      trustedSender,
-    );
+    mediaCallsFeature({
+      session: project,
+      dialogs: { chooseMediaFiles },
+      sendProgress: () => undefined,
+    }).register?.(fake.ipc, trustedSender);
     // Nothing reaches the file, whichever way the bytes would be stored.
     const store = vi.spyOn(ProjectStore.prototype, "putAsset");
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
     const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
-    const chosen = fake.invoke(mediaChannels.choose, opened.project.sessionId);
+    const chosen = fake.invoke(mediaChannels.choose, opened.project.sessionId, OP);
     await project.create(join(dir, "Florist.wforge"));
     choose([prices]);
 

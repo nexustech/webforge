@@ -26,7 +26,13 @@ type MediaWindow = {
         items?: ImportedItem[];
         rejected?: { fileName: string; reason: string }[];
       }>;
-      choose(sessionId: string): Promise<{ status: string; items?: ImportedItem[] }>;
+      choose(
+        sessionId: string,
+        operationId: string,
+      ): Promise<{ status: string; items?: ImportedItem[] }>;
+      onChooseProgress(
+        listener: (operationId: string, progress: { done: number; total: number }) => void,
+      ): () => void;
     };
   };
 };
@@ -163,17 +169,36 @@ test("imports a dropped photo unmodified and shows its thumbnail and original", 
   }
 });
 
-test("imports files chosen in the dialog", async ({ app, page, folder }) => {
+test("imports files chosen in the dialog, telling how far they've come (#2748)", async ({
+  app,
+  page,
+  folder,
+}) => {
   const prices = join(folder, "Prices.pdf");
   writeFileSync(prices, "%PDF-1.7\nprices");
   await stubFileDialogs(app, prices);
 
-  const result = await page.evaluate(async () => {
+  const { result, told } = await page.evaluate(async () => {
     const { project, media } = (window as unknown as MediaWindow).webforge;
-    return media.choose((await project.getCurrent())?.sessionId ?? "");
+    const operationId = crypto.randomUUID();
+    const told: unknown[] = [];
+    const stop = media.onChooseProgress((id, progress) => {
+      if (id === operationId) told.push(progress);
+    });
+    try {
+      const result = await media.choose((await project.getCurrent())?.sessionId ?? "", operationId);
+      return { result, told };
+    } finally {
+      stop();
+    }
   });
 
   expect(result).toMatchObject({ status: "imported", items: [{ kind: "file", name: "prices" }] });
+  // From main, through the preload, under the operation's own id.
+  expect(told).toEqual([
+    { done: 0, total: 1 },
+    { done: 1, total: 1 },
+  ]);
 });
 
 test("adds a photo in the Media panel, describes and crops it, and keeps it in the site", async ({

@@ -4,7 +4,8 @@
  */
 
 export type { ImagePickRequests } from "../editor/image-picks.js";
+export { chooseAndImport } from "./choose-media.js";
 export { ImageField, imageFieldRenderer } from "./ImageField.js";
-export { importItems, importMessages } from "./import-media.js";
+export { importMessages } from "./import-media.js";
 export { addMedia, putInMedia } from "./media-commands.js";
 export { filesPlacedIn } from "./media-usage.js";

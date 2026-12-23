@@ -51,7 +51,7 @@ describe("importMediaFiles", () => {
         { fileName: "Shop Front.JPG", data: photo },
         { fileName: "Prices.pdf", data: pdf },
       ],
-      ids("photo", "prices"),
+      { createId: ids("photo", "prices") },
     );
 
     expect(result).toEqual({
@@ -100,7 +100,7 @@ describe("importMediaFiles", () => {
         { fileName: "shop.jpg", data: photo },
         { fileName: "shop.jpg", data: photo },
       ],
-      ids("one", "two"),
+      { createId: ids("one", "two") },
     );
 
     expect(
@@ -134,6 +134,68 @@ describe("importMediaFiles", () => {
         { fileName: "huge.png", reason: "too-large" },
         { fileName: "notes.txt", reason: "not-text" },
       ],
+    });
+  });
+
+  it("tells how many files are done from 0, and a stop keeps what came in before it (#2748)", async () => {
+    const session = await openSession();
+    const photo = heroPhoto();
+    const stop = new AbortController();
+    const told: [number, number][] = [];
+
+    const result = await importMediaFiles(
+      scoped(session),
+      [
+        { fileName: "one.jpg", data: photo },
+        { fileName: "two.pdf", data: pdf },
+        { fileName: "three.pdf", data: pdf },
+      ],
+      {
+        signal: stop.signal,
+        onProgress: (done, total) => {
+          told.push([done, total]);
+          if (done === 2) stop.abort();
+        },
+      },
+    );
+
+    expect(told).toEqual([
+      [0, 3],
+      [1, 3],
+      [2, 3],
+    ]);
+    expect(result).toMatchObject({
+      status: "imported",
+      items: [{ fileName: "one.jpg" }, { fileName: "two.pdf" }],
+      rejected: [],
+    });
+  });
+
+  it("counts only the files that came in, as a drop does (#2748)", async () => {
+    const session = await openSession();
+    const told: [number, number][] = [];
+
+    const result = await importMediaFiles(
+      scoped(session),
+      [
+        { fileName: "one.jpg", data: heroPhoto() },
+        // Too large to read: left out, and not counted.
+        { fileName: "big.pdf", data: undefined },
+        { fileName: "two.pdf", data: pdf },
+      ],
+      { onProgress: (done, total) => told.push([done, total]) },
+    );
+
+    expect(told).toEqual([
+      [0, 3],
+      [1, 3],
+      [1, 3],
+      [2, 3],
+    ]);
+    expect(result).toMatchObject({
+      status: "imported",
+      items: [{ fileName: "one.jpg" }, { fileName: "two.pdf" }],
+      rejected: [{ fileName: "big.pdf", reason: "too-large" }],
     });
   });
 

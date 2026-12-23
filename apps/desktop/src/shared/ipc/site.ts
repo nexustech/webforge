@@ -118,11 +118,11 @@ export const exportWarningSchema = z.strictObject({
 });
 
 /**
- * One long-running operation the renderer starts (A14): an export now, a publish in 4.5. The
- * renderer names it as it starts it, its progress comes back under that name, and a cancel names
- * it, so cancelling one operation stops no other.
+ * One long-running operation the renderer starts (A14): an export, or adding files chosen in
+ * Media's dialog (#2748). The renderer names it as it starts it, its progress comes back under that
+ * name, and a cancel names it, so cancelling one operation stops no other.
  */
-const operationIdSchema = z.uuid();
+export const operationIdSchema = z.uuid();
 
 /** At most this many warnings reach the report; it says how many more there were. */
 export const MAX_REPORTED_WARNINGS = 500;
