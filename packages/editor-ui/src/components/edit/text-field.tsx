@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { cn } from "../../lib/cn.js";
 import { describedBy } from "../ui/field-control.js";
 import { Input } from "../ui/input.js";
@@ -63,7 +63,7 @@ export function TextField({
             stored.length > max ? "text-destructive-text" : "text-muted-foreground",
           )}
         >
-          {t("form.count", { count: stored.length, max })}
+          {plural("form.count", max, { length: stored.length })}
         </p>
       ) : null;
     // There before the count shows, so what it later says is read out.

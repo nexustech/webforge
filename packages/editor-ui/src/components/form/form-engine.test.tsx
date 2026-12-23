@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { reason, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
@@ -1727,10 +1727,10 @@ describe("a counted text (AS-1, 5.54)", () => {
 
   it("says how much of its limit it uses once it nears it, and describes the field by it", () => {
     render(<Host text={"a".repeat(79)} />);
-    expect(screen.queryByText(t("form.count", { count: 79, max: 100 }))).toBeNull();
+    expect(screen.queryByText(plural("form.count", 100, { length: 79 }))).toBeNull();
     cleanup();
     render(<Host text={"a".repeat(85)} />);
-    const count = screen.getByText(t("form.count", { count: 85, max: 100 }));
+    const count = screen.getByText(plural("form.count", 100, { length: 85 }));
     const field = screen.getByRole("textbox", { name: /Style brief/ });
     expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(count.id);
   });
@@ -1742,7 +1742,7 @@ describe("a counted text (AS-1, 5.54)", () => {
     fireEvent.change(field, { target: { value: "a".repeat(125) } });
     expect((field as HTMLTextAreaElement).value).toHaveLength(125);
     // Over the limit in the error's colour, as the words say it.
-    expect(screen.getByText(t("form.count", { count: 125, max: 100 })).className).toContain(
+    expect(screen.getByText(plural("form.count", 100, { length: 125 })).className).toContain(
       "text-destructive-text",
     );
   });
@@ -1767,7 +1767,7 @@ describe("a counted text (AS-1, 5.54)", () => {
 
   it("counts only in a text area, so a one-line field names no count that isn't there", () => {
     render(<Host text={"a".repeat(85)} multiline={false} />);
-    expect(screen.queryByText(t("form.count", { count: 85, max: 100 }))).toBeNull();
+    expect(screen.queryByText(plural("form.count", 100, { length: 85 }))).toBeNull();
     const field = screen.getByRole("textbox", { name: /Style brief/ });
     for (const described of field.getAttribute("aria-describedby")?.split(" ") ?? []) {
       expect(document.getElementById(described)).not.toBeNull();
