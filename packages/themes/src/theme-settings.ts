@@ -63,10 +63,10 @@ export const ESSENTIAL_COLOURS = [
 export type EssentialColour = (typeof ESSENTIAL_COLOURS)[number];
 
 /** The theme's fonts, by what each is for (3.22 adds the accent). */
-export const FONT_ROLES = ["heading", "body", "accent"] as const;
+const FONT_ROLES = ["heading", "body", "accent"] as const;
 
 /** One of {@link FONT_ROLES}. */
-export type FontRole = (typeof FONT_ROLES)[number];
+type FontRole = (typeof FONT_ROLES)[number];
 
 /** The weights a text style takes, lightest first: the type scale's 300 to 800, by hundreds. */
 export const WEIGHTS = [300, 400, 500, 600, 700, 800] as const;
@@ -78,7 +78,7 @@ export const LEADINGS = ["tight", "normal", "relaxed"] as const;
 export const TEXT_PARTS = ["size", "weight", "leading"] as const;
 
 /** One of {@link TEXT_PARTS}. */
-export type TextPart = (typeof TEXT_PARTS)[number];
+type TextPart = (typeof TEXT_PARTS)[number];
 
 /**
  * Simple mode's text sizes (LF-16): the theme's own, as its preset has them, or every style one size
@@ -111,7 +111,7 @@ export type TokenSetting = Described &
   );
 
 /** Where a token is in the theme: `["spacing"]`, `["buttons", "style"]`. */
-export type TokenPath = readonly [string] | readonly [string, string];
+type TokenPath = readonly [string] | readonly [string, string];
 
 /** One of the theme's settings, by its kind. */
 export type ThemeSetting =
