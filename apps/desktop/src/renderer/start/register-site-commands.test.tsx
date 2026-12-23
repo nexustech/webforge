@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BriefOutcome, SiteBrief } from "../../shared/ipc/ai.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
-import { COMMAND_IDS } from "../shell/command-ids.js";
+import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { FAKE_STATUS } from "../testing/fake-assistant.js";
@@ -114,7 +114,7 @@ function setUp({
       });
       await settle();
     },
-    run: async (id: string) => {
+    run: async (id: CommandId) => {
       registry.run(id);
       await settle();
     },
