@@ -6,7 +6,7 @@ import { DEFAULT_THEME, type PageDoc } from "@webforge/model";
 import { type ComponentLibrary, textValue } from "@webforge/site-components";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CanvasEngine } from "../canvas-engine.js";
 import {
   ACTION_BAR,
@@ -46,11 +46,6 @@ import { createPuckEngine } from "./puck-engine.js";
 
 // Puck's DOM contract (R8): every selector and private API the engine uses, checked against Puck
 // as it is installed. A Puck upgrade that renames one fails here, not in the E2E suite.
-
-// Puck's canvas starts a 500 ms timer when it mounts: let it end before the environment goes.
-afterAll(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 600));
-});
 
 const library: ComponentLibrary = {
   components: {
