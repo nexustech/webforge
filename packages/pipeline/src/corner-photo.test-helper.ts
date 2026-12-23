@@ -15,7 +15,7 @@ type Colour = keyof typeof COLOURS;
 export type Corners = readonly [Colour, Colour, Colour, Colour];
 
 /** How {@link cornerPhoto} is stored, before any turning. */
-export const STORED: Corners = ["red", "green", "blue", "yellow"];
+const STORED: Corners = ["red", "green", "blue", "yellow"];
 
 /** {@link STORED} as each EXIF orientation shows it, from the EXIF standard. */
 export const SHOWN: Readonly<Record<number, Corners>> = {
