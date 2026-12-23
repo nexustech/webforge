@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-06
+updated: 2026-12-23
 ---
 
 # Elements
@@ -158,3 +158,9 @@ Sells one thing: an image, a price and a button to a payment page you've set up 
 ### Custom Code
 
 Your own HTML, for things like a booking widget a service gave you. It's only in the Add panel in Advanced mode. See [Custom Code](custom-code.md).
+
+## An element that can't be shown
+
+A site made or changed in a newer version of {appName} can hold an element this version doesn't have. On the page it's a box saying it can't be shown, in its place. You can select it, move it or delete it, but there's nothing in it to edit. Its content is kept in your site's file, so opening the site in the newer version shows it again.
+
+It's left out of your website when you [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one.
