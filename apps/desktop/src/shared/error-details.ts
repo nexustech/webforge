@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+/**
+ * An error as `errorCode` gives it, and nothing else: a name, and maybe a code (`Error ENOENT`,
+ * `SqliteError SQLITE_FULL`), or a type; never its message or a path (CLAUDE.md, never log). The
+ * renderer's failures and the storage writer's carry it (#2614).
+ */
+export const failureCodeSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_.:-]{1,64}(?: [A-Za-z0-9_.:-]{1,64})?$/);
+
 /** At most this many stack frames go into a crash report. */
 export const MAX_FRAMES = 30;
 
