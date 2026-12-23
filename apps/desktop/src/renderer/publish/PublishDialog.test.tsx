@@ -9,7 +9,13 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListedDestination, SaveDestinationResult } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
-import { fakeNetlifySaves, fakePublish, HOST_KEY, SESSION } from "./destinations.test-helper.js";
+import {
+  fakeNetlifySaves,
+  fakePublish,
+  HOST_KEY,
+  MADE,
+  SESSION,
+} from "./destinations.test-helper.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
 
 afterEach(() => {
@@ -770,6 +776,47 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
         },
       },
       { handle: "8d2c1f0e-1111-4222-8333-444455556666" },
+    );
+  });
+
+  it("uses the site a refused Save made, signed in again in a new form after Back (#2523)", async () => {
+    const netlify = fakeNetlify();
+    const handles = ["first-handle", "second-handle"] as const;
+    for (const handle of handles) {
+      netlify.signInWithToken.mockResolvedValueOnce({ status: "signed-in", handle });
+    }
+    netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+    // The account lists the site once it's made, as Netlify does.
+    netlify.sites.mockImplementation(async () => ({
+      status: "listed",
+      sites: netlify.createSite.mock.calls.length === 0 ? [SITE] : [SITE, MADE],
+    }));
+    const { onSaved, user } = setUpNetlify([], netlify);
+
+    /** Adds a Netlify destination for a new site, signing in, as far as Save. */
+    const add = async () => {
+      await user.click(await screen.findByRole("radio", { name: "Netlify" }));
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      const dialog = await screen.findByRole("dialog", { name: "Add a Netlify Destination" });
+      await user.type(within(dialog).getByLabelText("Personal access token"), "nfp_token");
+      await user.click(within(dialog).getByRole("button", { name: "Connect" }));
+      await user.selectOptions(await within(dialog).findByLabelText("Netlify site"), "new");
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+      return dialog;
+    };
+    const dialog = await add();
+    await within(dialog).findByText(t("publish.destinations.failed.unknown"));
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    // Its sign-in isn't kept past its form.
+    await waitFor(() => expect(netlify.forgetSignIn).toHaveBeenCalledWith(handles[0]));
+
+    await add();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(netlify.createSite).toHaveBeenCalledOnce();
+    expect(netlify.save).toHaveBeenLastCalledWith(
+      { name: MADE.name, site: MADE },
+      { handle: handles[1] },
     );
   });
 
