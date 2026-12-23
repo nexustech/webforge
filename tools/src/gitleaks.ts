@@ -15,9 +15,12 @@
 // directory (`.git/gitleaks/<version>/`), so every worktree of a clone shares one copy. If it can't
 // be downloaded, or doesn't match, the push stops and says why: the hook is never skipped quietly.
 //
-// This file has no relative imports so Node can run it directly with type stripping.
+// This file has no relative imports so Node can run it directly with type stripping, and imports
+// nothing but Node's own modules: CI's Secrets job runs it on a checkout with no packages installed,
+// so it hashes with `node:crypto` itself, not with `@webforge/storage/hash` (#2746).
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -28,7 +31,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { sha256 } from "@webforge/storage/hash";
 
 /** The pinned release: a new one changes the version and every checksum below together. */
 export const GITLEAKS_VERSION = "8.30.1";
@@ -79,15 +81,15 @@ export function buildFor(
   };
 }
 
-/** Refuses `bytes` unless their SHA-256 is `expected`. */
-export function checked(bytes: Uint8Array, expected: string): void {
-  const actual = sha256(bytes);
-  if (actual !== expected) {
+/** Refuses `bytes` unless their SHA-256 is `sha256`. */
+export function checked(bytes: Uint8Array, sha256: string): void {
+  const actual = createHash("sha256").update(bytes).digest("hex");
+  if (actual !== sha256) {
     throw new GitleaksError(
       [
         `The Gitleaks ${GITLEAKS_VERSION} download didn't match its pinned SHA-256, so it wasn't run`,
         "and the push stopped.",
-        `Expected ${expected}, got ${actual}.`,
+        `Expected ${sha256}, got ${actual}.`,
         "Push again to download it again. If it keeps happening, don't push: tell the team, as the",
         "release may have been changed.",
       ].join("\n"),
