@@ -136,7 +136,7 @@ export async function newSiteStore(
  *
  * Nothing of it is written on the main thread (#2614): each image is read, checked and hashed by
  * the storage writer, then the writer builds the whole file, images and site, in one transaction
- * with one flush, and moves it into place ({@link buildFile}).
+ * with one flush, and moves it into place.
  */
 export async function makeNewSite(
   writer: NewSiteWriter,
@@ -147,14 +147,22 @@ export async function makeNewSite(
   // The quick start's own colours on the preset (3.11b), or the preset as it is.
   const theme = request.themeTokens ?? themePreset(request.theme) ?? DEFAULT_THEME;
   const folder = template(request.template ?? BLANK_TEMPLATE_ID);
-  const items = await prepareImages(writer, folder);
+  // Made before any image is prepared, so a template that can't become a site leaves nothing
+  // held in the writer.
   const site = siteFromTemplate(folder.template, folder.images, {
     name: request.name,
     theme,
     ...(request.business === undefined ? {} : { business: request.business }),
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
-  await buildFile(writer, path, request.name, site, items, folder);
+  const items = await prepareImages(writer, folder);
+  const built = await writer.build(path, request.name, site, items);
+  // A build that fails throws with the writer's error code, so the log says what it said when
+  // main built the file; one that succeeds records the steps it timed (#1560), under their names.
+  if (built.status !== "built") {
+    throw new SiteBuildError(`Template ${folder.template.id}'s site couldn't be built`, built.code);
+  }
+  recordSteps(built.steps);
 }
 
 /**
@@ -187,26 +195,6 @@ async function prepareImages(writer: NewSiteWriter, folder: TemplateFolder): Pro
     for (const item of items) writer.discard(item.prepared);
     throw error;
   }
-}
-
-/**
- * Has the writer build the file at `path`, with the prepared images and the site, and records the
- * steps it timed (#1560): their names as they were when main ran them. A build that fails throws
- * with the writer's error code, so the log says what it said when main built the file.
- */
-async function buildFile(
-  writer: NewSiteWriter,
-  path: string,
-  name: string,
-  site: SiteDoc,
-  items: readonly ImportItem[],
-  folder: TemplateFolder,
-): Promise<void> {
-  const built = await writer.build(path, name, site, items);
-  if (built.status !== "built") {
-    throw new SiteBuildError(`Template ${folder.template.id}'s site couldn't be built`, built.code);
-  }
-  recordSteps(built.steps);
 }
 
 /**

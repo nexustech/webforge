@@ -3,11 +3,11 @@ import { cpSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_THEME } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { fileRows } from "@webforge/storage/testing";
 import { NEW_SITE_ANIMATIONS, siteFromTemplate } from "@webforge/templates";
 import { readTemplates, TEMPLATES_DIR, type TemplateFolder } from "@webforge/templates/node";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { themePreset } from "@webforge/themes";
-import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { makeNewSite, newSiteWriter, shippedTemplateReader } from "./new-site.js";
@@ -197,6 +197,20 @@ describe("makeNewSite (2.14a)", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it("prepares no image for a template that can't become a site", async () => {
+    const [folder] = templates as [TemplateFolder];
+    // A template with no site to copy: siteFromTemplate throws on it.
+    const broken = { ...folder, template: { ...folder.template, site: undefined as never } };
+
+    const into = writer();
+    const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
+    await expect(makeNewSite(into, sitePath, request, only(broken))).rejects.toThrow(TypeError);
+    // Nothing held in the writer to let go, and nothing written.
+    expect(into.prepare).not.toHaveBeenCalled();
+    expect(into.build).not.toHaveBeenCalled();
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
   // The café's eight photos twice, through the storage writer: as slow as the first test.
   it(
     "makes the same site as staging it, storing its images and saving it on main did (#1852, #2614)",
@@ -230,29 +244,8 @@ describe("makeNewSite (2.14a)", () => {
       const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe" } as const;
       await makeNewSite(writer(), sitePath, request, shipped);
 
-      // Every row of every table, but a new file's random id and the time it was made.
-      const contentOf = (path: string) => {
-        const db = new Database(path, { readonly: true });
-        try {
-          const rows = (sql: string) => db.prepare(sql).raw().all();
-          return {
-            blobs: rows("SELECT hash, mime, size, data FROM blobs ORDER BY rowid"),
-            assets: rows(
-              "SELECT media_id, blob_hash, mime, width, height, original_name FROM assets ORDER BY media_id",
-            ),
-            documents: rows("SELECT id, kind, blob_hash FROM documents ORDER BY id"),
-            versions: rows("SELECT * FROM versions"),
-            meta: rows(
-              "SELECT key, value FROM meta WHERE key NOT IN ('project_id', 'created_at') ORDER BY key",
-            ),
-            stamp: db.pragma("user_version", { simple: true }),
-          };
-        } finally {
-          db.close();
-        }
-      };
-      const built = contentOf(sitePath);
-      expect(built).toEqual(contentOf(oldPath));
+      const built = fileRows(sitePath);
+      expect(built).toEqual(fileRows(oldPath));
       expect(built.assets).toHaveLength(folder.images.length);
       // The blobs stored in the manifest's order, the images before the site's documents.
       const hashes = built.blobs.map((row) => (Array.isArray(row) ? row[0] : undefined));

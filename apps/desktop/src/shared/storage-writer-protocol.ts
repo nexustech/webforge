@@ -1,5 +1,6 @@
 import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, sha256HexSchema, siteDocSchema } from "@webforge/model";
 import { z } from "zod";
+import { failureCodeSchema } from "./error-details.js";
 
 // Messages between the main process and the storage writer thread (R13b, ADR 0013). An import
 // takes two steps: the thread prepares it (reads, checks and hashes the file) while the main
@@ -157,19 +158,13 @@ const storeOutcomeSchema = z.discriminatedUnion("status", [
 export type StoreOutcome = z.infer<typeof storeOutcomeSchema>;
 
 /** The steps of building a New Site file the writer times, under the names main records them by. */
-export const BUILD_SITE_STEPS = [
+const BUILD_SITE_STEPS = [
   "make the file",
   "store the images",
   "save the site",
   "flush the new file",
   "move into place",
 ] as const;
-
-/**
- * An error's code as the log writes it, and nothing else: its name and its code, such as
- * `SqliteError SQLITE_FULL` or `Error ENOSPC`, never its message or a path (CLAUDE.md, never log).
- */
-const errorCodeSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,80}( [A-Za-z0-9_.:-]{1,80})?$/);
 
 /**
  * What came of building a New Site file: built, with each step's time and when it ended (ms since
@@ -188,7 +183,7 @@ const buildSiteOutcomeSchema = z.discriminatedUnion("status", [
       )
       .max(BUILD_SITE_STEPS.length),
   }),
-  z.strictObject({ status: z.literal("failed"), code: errorCodeSchema.exactOptional() }),
+  z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
 ]);
 
 /** See {@link buildSiteOutcomeSchema}. */

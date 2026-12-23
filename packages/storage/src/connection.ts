@@ -90,6 +90,25 @@ export const assetRow = (asset: Omit<NewAsset, "data">, hash: string) =>
 export const blobRow = (hash: string, mime: string, data: Uint8Array) =>
   [hash, mime, data.byteLength, data] as const;
 
+/**
+ * Stores imported files' original bytes, unmodified (X2), and records each as a Media item's
+ * asset, in the order given, inside the caller's transaction. Gives the bytes' hashes: each file's
+ * `hash`, when the caller has it already. `SiteFileWriter.putAll` stores imports with it, and
+ * `buildSiteFile` a new site's images, so both store them alike (#1852, #2614).
+ */
+export function insertAssets(
+  db: Database.Database,
+  assets: readonly { readonly asset: NewAsset; readonly hash?: string }[],
+): string[] {
+  const blob = db.prepare(INSERT_BLOB);
+  const record = db.prepare(UPSERT_ASSET);
+  return assets.map(({ asset, hash = sha256(asset.data) }) => {
+    blob.run(...blobRow(hash, asset.mime, asset.data));
+    record.run(...assetRow(asset, hash));
+    return hash;
+  });
+}
+
 /** A document's blob's type: its content as JSON text. */
 export const JSON_MIME = "application/json";
 

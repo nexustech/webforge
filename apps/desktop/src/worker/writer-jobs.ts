@@ -8,7 +8,6 @@ import {
   type BlobAsset,
   buildSiteFile,
   type CleanUpOptions,
-  type CreateProjectStep,
   type CreateStepTimer,
   type NewAsset,
   type NewBlob,
@@ -19,7 +18,6 @@ import { isTextName } from "../shared/document-files.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { sniffMedia } from "../shared/media-files.js";
 import {
-  BUILD_SITE_STEPS,
   type BuildSiteOutcome,
   type CleanUpOutcome,
   type ImportSource,
@@ -123,11 +121,6 @@ function assetOf({ item, data, hash, media }: Prepared & { readonly item: Prepar
 /** A step of a build the writer times, as its answer names it. */
 type BuildSiteStep = Extract<BuildSiteOutcome, { status: "built" }>["steps"][number];
 
-/** Whether `step` is one the writer's answer names: every step `buildSiteFile` takes is. */
-function isBuildStep(step: CreateProjectStep): step is BuildSiteStep["step"] {
-  return (BUILD_SITE_STEPS as readonly string[]).includes(step);
-}
-
 /** What the jobs write a site's file with: a {@link SiteFileWriter}, or a fake in tests. */
 type FileWriter = Pick<SiteFileWriter, "putAll" | "putBlobs" | "cleanUp" | "close">;
 
@@ -214,9 +207,10 @@ export function createWriterJobs(
       try {
         return aroundStep(step, run);
       } finally {
-        if (isBuildStep(step)) {
-          const ms = Math.round((performance.now() - start) * 10) / 10;
-          steps.push({ step, ms, at: Date.now() });
+        // Every step `buildSiteFile` takes: one storage adds that the answer can't name fails to
+        // compile here, rather than leave the step times. Main rounds the times (`recordSteps`).
+        if (step !== "check the new file") {
+          steps.push({ step, ms: performance.now() - start, at: Date.now() });
         }
       }
     };

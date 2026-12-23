@@ -364,10 +364,14 @@ describe("the storage writer thread (R13b)", () => {
     for (const thread of threads.splice(0)) await thread.terminate();
   });
 
-  /** The real thread, running the TypeScript sources. */
-  const startThread = () => {
-    const thread = new Worker(new URL("../worker/storage-writer.ts", import.meta.url), {
+  /** The real thread, running the TypeScript sources, or another thread's file with its data. */
+  const startThread = (
+    script = new URL("../worker/storage-writer.ts", import.meta.url),
+    workerData?: unknown,
+  ) => {
+    const thread = new Worker(script, {
       execArgv: ["--disable-warning=ExperimentalWarning", "--import", TYPESCRIPT_HOOK],
+      workerData,
     });
     threads.push(thread);
     return thread;
@@ -471,17 +475,11 @@ describe("the storage writer thread (R13b)", () => {
   it(
     "makes a site from a template while main's thread stays free, its build held 3 s (#2614)",
     async () => {
-      const stalledThread = () => {
-        const thread = new Worker(
-          new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url),
-          {
-            execArgv: ["--disable-warning=ExperimentalWarning", "--import", TYPESCRIPT_HOOK],
-            workerData: { step: "flush the new file", ms: STALL_MS },
-          },
-        );
-        threads.push(thread);
-        return thread;
-      };
+      const stalledThread = () =>
+        startThread(new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url), {
+          step: "flush the new file",
+          ms: STALL_MS,
+        });
       const session = new ProjectSession({}, { writer: createStorageWriter(stalledThread) });
       const sitePath = join(tempDir(), "Rosa's Bakery.wforge");
       // Nothing that writes the site's file runs on this thread.

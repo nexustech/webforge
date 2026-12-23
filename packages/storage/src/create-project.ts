@@ -12,14 +12,13 @@ import { basename, dirname, join } from "node:path";
 import { type SiteDoc, siteDocuments } from "@webforge/model";
 import type Database from "better-sqlite3";
 import {
-  assetRow,
   blobRow,
   connect,
   documentBytes,
   INSERT_BLOB,
+  insertAssets,
   JSON_MIME,
   sha256,
-  UPSERT_ASSET,
   UPSERT_DOCUMENT,
 } from "./connection.js";
 import { stampContent } from "./content-check.js";
@@ -158,6 +157,7 @@ function buildProjectFile(
     });
     const { db } = file;
     if (content !== undefined && db !== undefined) {
+      // The images' blobs before the documents', as they always were (#1852).
       timed("store the images", () => insertAssets(db, content.assets));
       timed("save the site", () => {
         insertDocuments(db, content.site);
@@ -174,19 +174,6 @@ function buildProjectFile(
 function finish(db: Database.Database): void {
   stampContent(db);
   db.exec("COMMIT");
-}
-
-/**
- * Stores the images' bytes, unmodified (X2), and their Media items' assets, in the order given, as
- * `SiteFileWriter.putAll` does: the blobs before the documents', as they always were (#1852).
- */
-function insertAssets(db: Database.Database, assets: NewSiteContent["assets"]): void {
-  const blob = db.prepare(INSERT_BLOB);
-  const asset = db.prepare(UPSERT_ASSET);
-  for (const { asset: each, hash = sha256(each.data) } of assets) {
-    blob.run(...blobRow(hash, each.mime, each.data));
-    asset.run(...assetRow(each, hash));
-  }
 }
 
 /** Stores the site's documents as `ProjectStore.saveSite` commits them to a new file. */

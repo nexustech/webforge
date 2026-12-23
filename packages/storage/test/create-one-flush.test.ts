@@ -10,6 +10,7 @@ import {
   type CreateStepTimer,
   ProjectStore,
 } from "../src/index.js";
+import { fileRows } from "../src/testing.js";
 
 // A new site's file is built with no journal and one flush (#1625, ADR 0003's one exception): the
 // temporary file nothing else opens, deleted on any failure, flushed once before its rename.
@@ -196,27 +197,6 @@ describe("buildSiteFile: a New Site file built whole, off main (#2614, ADR 0029)
   };
   const content = { assets: [{ asset: photo }], site };
 
-  /** Every row of every table, but a new file's random id and the time it was made, and its stamp. */
-  function contentOf(path: string) {
-    const db = new Database(path, { readonly: true });
-    try {
-      const rows = (sql: string) => db.prepare(sql).raw().all();
-      return {
-        blobs: rows("SELECT hash, mime, size, data FROM blobs ORDER BY rowid"),
-        assets: rows("SELECT * FROM assets ORDER BY media_id"),
-        documents: rows("SELECT id, kind, blob_hash FROM documents ORDER BY id"),
-        versions: rows("SELECT * FROM versions"),
-        meta: rows(
-          "SELECT key, value FROM meta WHERE key NOT IN ('project_id', 'created_at') ORDER BY key",
-        ),
-        stamp: db.pragma("user_version", { simple: true }),
-        applicationId: db.pragma("application_id", { simple: true }),
-      };
-    } finally {
-      db.close();
-    }
-  }
-
   it("makes the file staging it, putting its asset and saving its site made, row for row", () => {
     const dir = tempDir();
     const staged = ProjectStore.stage(join(dir, "Old.wforge"), { name: "Bakery" });
@@ -226,7 +206,7 @@ describe("buildSiteFile: a New Site file built whole, off main (#2614, ADR 0029)
 
     buildSiteFile(join(dir, "Bakery.wforge"), "Bakery", content);
 
-    expect(contentOf(join(dir, "Bakery.wforge"))).toEqual(contentOf(join(dir, "Old.wforge")));
+    expect(fileRows(join(dir, "Bakery.wforge"))).toEqual(fileRows(join(dir, "Old.wforge")));
     const store = ProjectStore.open(join(dir, "Bakery.wforge"));
     try {
       expect(store.readSite()).toEqual(site);

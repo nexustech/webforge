@@ -239,6 +239,9 @@ export default {
           // Declared subpath export: @webforge/site-check/testing (the fixture its read-count test and
           // the Site Check benchmarks share, #2324).
           "^packages/site-check/src/testing\\.ts$",
+          // Declared subpath export: @webforge/storage/testing (every row of a site's file, for the
+          // tests that compare a New Site file the writer built with one made the old way, #2614).
+          "^packages/storage/src/testing\\.ts$",
           // Declared subpath export: @webforge/editor-ui/simple-mode (what Simple mode never shows,
           // and a render or a story at either level, #1738), for tests and stories only.
           "^packages/editor-ui/src/simple-mode\\.ts$",
@@ -543,6 +546,17 @@ export default {
         pathNot: ["\\.test\\.tsx?$", "^packages/site-check/src/testing\\.ts$"],
       },
       to: { path: "^packages/site-check/src/testing\\.ts$" },
+    },
+    {
+      name: "storage-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/storage/testing (#2614) reads every row of a site's file, for the tests that " +
+        "compare two: tests may take it, and nothing the app ships.",
+      from: {
+        pathNot: ["\\.test\\.tsx?$", "^packages/storage/src/testing\\.ts$"],
+      },
+      to: { path: "^packages/storage/src/testing\\.ts$" },
     },
     {
       name: "test-helpers-only-in-tests",
