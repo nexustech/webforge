@@ -13,6 +13,7 @@ import { reason, t } from "@webforge/i18n";
 import { createElement, useId, useRef, useState } from "react";
 import { type AppApi, REPORT_TEXT_MAX, type ReportInfo } from "../../shared/ipc/app.js";
 import { type Loaded, loadedOr } from "../editor/loaded.js";
+import { useLatest } from "../editor/use-latest.js";
 import { useLoaded } from "../editor/use-loaded.js";
 import { reportFailure } from "../log.js";
 import {
@@ -236,6 +237,10 @@ function ReportProblem({
   // What became of the last action, in this opening only: one that answers after the dialog was
   // closed says nothing in the next (#2528).
   const [status, setStatus] = useOpeningState<ReportStatus | null>(opened);
+  // The opening drawn now (#2581). A screenshot lands in it, not in the one it was taken from: the
+  // dialog is hidden while it's taken, so its command may open it again meanwhile. With none (it
+  // was closed), main's copy goes.
+  const drawn = useLatest({ opened, setStatus });
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const keep = (next: string) => {
@@ -315,10 +320,15 @@ function ReportProblem({
           .then(() => api.captureWindow())
           .then(
             (taken) => {
+              const now = drawn.current;
+              if (now.opened === null) {
+                if (taken.status === "captured") discardCapture();
+                return;
+              }
               if (taken.status === "captured") setScreenshot(taken.preview);
-              setStatus(taken.status === "captured" ? "captured" : "capture-failed");
+              now.setStatus(taken.status === "captured" ? "captured" : "capture-failed");
             },
-            () => setStatus("capture-failed"),
+            () => drawn.current.setStatus("capture-failed"),
           )
           .finally(() => setCapturing(false));
       }}

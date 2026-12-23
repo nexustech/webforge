@@ -151,6 +151,19 @@ export const WithNetlify: Story = {
   },
 };
 
+/**
+ * A destination's Test Connection answered (#2581): its result shows under its row while Publish
+ * stays open, and is gone the next time it opens (`Destinations`).
+ */
+export const Tested: Story = {
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Test the connection to “Rosa's Bakery”" }),
+    );
+    await screen.findByText(/Connected\. .* can publish your site here\./);
+  },
+};
+
 /** Remove… asked about first: the saved password goes with it, outside Undo, so red (#1445). */
 export const RemoveDestination: Story = {
   play: async () => {

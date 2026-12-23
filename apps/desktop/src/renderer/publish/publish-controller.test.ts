@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { createSite, type PublishDestination } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -123,6 +125,47 @@ describe("Publish's controller (#2007)", () => {
     await vi.waitFor(() => {
       controller.publish(ROSAS);
       expect(api.publish.publish).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("a Republish that needs the password again (#2581)", () => {
+    /** Republishes `VERSION`, main's answer held: what settles it. */
+    async function republishing() {
+      const { api, requests, controller } = setUp();
+      let finish: (result: PublishResult) => void = () => undefined;
+      vi.mocked(api.publish.publish).mockImplementation(
+        () =>
+          new Promise((done) => {
+            finish = done;
+          }),
+      );
+      requests.republish(VERSION);
+      controller.publish(ROSAS);
+      await vi.waitFor(() => expect(api.publish.publish).toHaveBeenCalledOnce());
+      return { controller, finish: (result: PublishResult) => finish(result) };
+    }
+
+    it("opens Publish for the version again when it's closed", async () => {
+      const { controller, finish } = await republishing();
+      finish({ status: "sign-in-needed" });
+      await vi.waitFor(() =>
+        expect(controller.state.getState()).toMatchObject({ open: true, version: VERSION }),
+      );
+    });
+
+    it("leaves a Publish the person opened meanwhile as they opened it", async () => {
+      const { controller, finish } = await republishing();
+      const failed = vi.spyOn(toast, "error");
+      controller.open();
+      finish({ status: "sign-in-needed" });
+      // Once the flow has said it needs the password: what would open it for the version.
+      await vi.waitFor(() =>
+        expect(failed).toHaveBeenCalledWith(
+          t("publish.failed.republishSignInNeeded"),
+          expect.anything(),
+        ),
+      );
+      expect(controller.state.getState()).toMatchObject({ open: true, version: undefined });
     });
   });
 

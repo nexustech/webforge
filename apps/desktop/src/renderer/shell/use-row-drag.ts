@@ -1,4 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { useLatest } from "../editor/use-latest.js";
 
 /** Where a dragged row lands on another: before it, after it, or into it (a dropdown). */
 type RowDropPlace = "before" | "after" | "into";
@@ -116,10 +117,7 @@ export function useRowDrag<R>(options: RowDragOptions<R>): RowDrag<R> {
   const [dragging, setDragging] = useState<R | null>(null);
   const [drop, setDrop] = useState<RowDrop | null>(null);
   // The list's rows and callbacks as they are now: a drag outlives the render it started in.
-  const latest = useRef(options);
-  useEffect(() => {
-    latest.current = options;
-  });
+  const latest = useLatest(options);
   // Ends the drag going on: the window's listeners outlive a render.
   const stop = useRef<(() => void) | null>(null);
   // A drag still going when the list goes ends with it.

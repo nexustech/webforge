@@ -202,6 +202,11 @@ export function createDestinationsController(
   // on, or one a later read overtook, changes nothing. Ended by each new read, `close` and
   // `dispose`.
   const listReads = createGenerations(state);
+  // The dialog's openings (#2581): a test's result shows in the opening it was run in only, so a
+  // test the dialog closed on says nothing in the next. Not a list read's, which follows every
+  // save and removal and would drop a test still running on another row. Ended by `open`, `close`
+  // and `dispose`.
+  const openings = createGenerations(state);
   const read = () => {
     listReads.end();
     const set = listReads.setter();
@@ -392,12 +397,15 @@ export function createDestinationsController(
     state,
     open() {
       isOpen = true;
-      state.setState({ firstAnswer: USUAL_FIRST_ANSWER });
+      openings.end();
+      // Each opening tests afresh: a destination may have changed since the last.
+      state.setState({ firstAnswer: USUAL_FIRST_ANSWER, tests: {} });
       read();
     },
     close() {
       isOpen = false;
       listReads.end();
+      openings.end();
     },
     edit(next) {
       forms.end();
@@ -410,7 +418,8 @@ export function createDestinationsController(
       state.setState({ firstAnswer: answer });
     },
     test(listed) {
-      const set = setter();
+      // Main still tests it once the dialog has closed: its answer then sets nothing.
+      const set = openings.setter();
       const { destination, trust } = listed;
       const run = async () => {
         set((all) => ({ tests: { ...all.tests, [destination.id]: "testing" } }));
@@ -454,6 +463,7 @@ export function createDestinationsController(
       madeSites.clear();
       isOpen = false;
       listReads.end();
+      openings.end();
     },
   };
 }

@@ -40,7 +40,7 @@ function setUp(draft = "", info = INFO) {
     act(() => registry.run(COMMAND_IDS.reportProblem));
     return within(await screen.findByRole("dialog", { name: "Report a Problem" }));
   };
-  return { api, copyText, preferences, registry, open, user: userEvent.setup() };
+  return { api, copyText, preferences, registry, windowDialogs, open, user: userEvent.setup() };
 }
 
 describe("Help › Report a Problem (5.23, OL-10)", () => {
@@ -266,6 +266,54 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
 
       expect(api.saveWindowCapture).toHaveBeenCalledOnce();
       expect(again.getByRole("status").textContent).toBe("");
+    });
+  });
+
+  describe("a screenshot that comes while the dialog is hidden for it (#2581)", () => {
+    /** Opens it and takes a screenshot whose capture is held: what lets it come. */
+    async function capturing() {
+      const tools = setUp("It froze");
+      const dialog = await tools.open();
+      await dialog.findByText(/0\.3\.0/);
+      const capture = Promise.withResolvers<{ status: "captured"; preview: string }>();
+      vi.mocked(tools.api.captureWindow).mockReturnValueOnce(capture.promise);
+      await tools.user.click(
+        dialog.getByRole("button", { name: "Take a Screenshot of This Window" }),
+      );
+      await vi.waitFor(() => expect(tools.api.captureWindow).toHaveBeenCalledOnce());
+      const come = () =>
+        act(async () =>
+          capture.resolve({ status: "captured", preview: "data:image/jpeg;base64,BBBB" }),
+        );
+      return { ...tools, come };
+    }
+
+    it("shows it, and says so, in the opening its command made meanwhile", async () => {
+      const { registry, come } = await capturing();
+      act(() => registry.run(COMMAND_IDS.reportProblem));
+      await come();
+
+      const shown = within(await screen.findByRole("dialog", { name: "Report a Problem" }));
+      expect(shown.getByRole("img", { name: /screenshot of the/i }).getAttribute("src")).toBe(
+        "data:image/jpeg;base64,BBBB",
+      );
+      expect(shown.getByRole("status").textContent).not.toBe("");
+    });
+
+    it("shows nothing of it once the dialog has closed, and lets main's copy go", async () => {
+      const { api, windowDialogs, open, come } = await capturing();
+      act(() =>
+        windowDialogs
+          .list()
+          .find((dialog) => dialog.id === "reportProblem")
+          ?.close(),
+      );
+      vi.mocked(api.discardWindowCapture).mockClear();
+      await come();
+      expect(api.discardWindowCapture).toHaveBeenCalledOnce();
+
+      const again = await open();
+      expect(again.queryByRole("img", { name: /screenshot of the/i })).toBeNull();
     });
   });
 });

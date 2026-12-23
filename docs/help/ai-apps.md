@@ -69,7 +69,7 @@ You can ask an app to start a whole new site, such as "a site for my garage, Rap
 
 Nothing is made until you click **Create Site**. The site you have open is saved first, and the new one opens in its place. Click **Cancel** and nothing is made: the app is told you said no.
 
-An app can't start a new site while you're in [Content mode](the-editor.md#design-and-content-mode), or while you have **Start a Site** or **New Site** open yourself.
+An app can't start a new site while you're in [Content mode](the-editor.md#design-and-content-mode), or while you have **Start a Site** or **New Site** open yourself, or opening.
 
 ### Build a site from a description
 

@@ -49,7 +49,9 @@ export function registerWhileAway(deps: WhileAwayDeps): WhileAway {
   const shown = createStore<{ readonly changes: readonly AwayChange[]; readonly undoing?: string }>(
     () => ({ changes: [] }),
   );
-  const close = () => shown.setState({ changes: [] }, true);
+  // `undoing` outlasts a close (#2581): Keep can't stop a restore already asked for, so it's one
+  // restore at a time, whichever opening started it, every Undo All off until it ends.
+  const close = () => shown.setState({ changes: [] });
   const pageTitle = (pageId: string) =>
     pageEntryOf(deps.session.history.document.getState().pages, pageId)?.title;
 
@@ -58,7 +60,7 @@ export function registerWhileAway(deps: WhileAwayDeps): WhileAway {
       shown.getState().changes.filter((change) => change.app === app),
       pageTitle,
     );
-    if (group === undefined) return;
+    if (group === undefined || shown.getState().undoing !== undefined) return;
     shown.setState({ undoing: app });
     try {
       const listed = await deps.listVersions();

@@ -286,7 +286,9 @@ export const publish = {
   "publish.replace.confirm": "Replace It",
   // Why a publish didn't happen, and what to do; nothing on the host changed unless it says so.
   "publish.failed.signInNeeded":
-    "Type the password again: edit the destination to save it on this computer.",
+    "The site wasn't published, as this computer doesn't have the destination's password. Edit the destination to type it again, then publish.",
+  "publish.failed.republishSignInNeeded":
+    "The version wasn't republished, as this computer doesn't have the destination's password. Edit the destination to type it again, then republish the version.",
   "publish.failed.unauthorized":
     "Your host refused the user name or password. Edit the destination to check them.",
   "publish.failed.not-found":

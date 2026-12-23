@@ -12,6 +12,7 @@ import { DESTINATION_NAME_MAX, SECRET_MAX } from "@webforge/model";
 import { useEffect, useRef, useState } from "react";
 import { callMain } from "../call-main.js";
 import type { Loaded } from "../editor/loaded.js";
+import { useLatest } from "../editor/use-latest.js";
 import { useLoaded } from "../editor/use-loaded.js";
 import "../shell/form-messages.js";
 
@@ -175,10 +176,7 @@ export function NetlifyDestinationForm({
   const closed = useRef(false);
   // The sign-in made here, and the calls to let it go with, as they are when the form goes: a
   // Netlify API object made again on a render mustn't end a sign-in under way.
-  const last = useRef({ account, netlify });
-  useEffect(() => {
-    last.current = { account, netlify };
-  }, [account, netlify]);
+  const last = useLatest({ account, netlify });
   // However the form goes (Back, Esc or the X closing Publish, or Save), a browser sign-in still
   // waiting stops; one made here, main lets go now, not after its 30 minutes. After a Save, the
   // destination has its own copy in the keychain (#1456: Cancel did this before).

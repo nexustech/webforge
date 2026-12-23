@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 # Publish
@@ -91,7 +91,7 @@ Where your text uses `{year}`, your published site shows the year you published 
 Each destination has:
 
 - **Publish**.
-- **Test Connection:** says whether {appName} can sign in and reach the folder, or what's wrong.
+- **Test Connection:** says whether {appName} can sign in and reach the folder, or what's wrong. What it says shows until you close **Publish**: each time it opens, you test again.
 - **Edit…**.
 - **Remove…:** {appName} forgets the destination and its password. Nothing on your host changes.
 

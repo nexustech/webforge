@@ -158,8 +158,12 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
           .catch((error: unknown) => reportFailure("publish.netlify.access", error));
       }
     },
-    // Still for the version being republished, if it's one: its password is typed again there.
-    showDestinations: () => set({ open: true, version: running }),
+    // Still for the version being republished, if it's one: its password is typed again there. Not
+    // over a Publish the person has opened since, which is theirs (#2581): the toast says what to
+    // do, Republish again included.
+    showDestinations: () => {
+      if (!state.getState().open) set({ open: true, version: running });
+    },
   };
   const close = () => set({ open: false });
   const stopRepublish = requests.onRepublish((version) => {
