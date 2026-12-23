@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { type KnownFault, shown } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
@@ -15,14 +17,43 @@ import {
 } from "./fits.js";
 import { chooseFromMenu } from "./menus.js";
 
-// dialog-fit.spec.ts's own checks (#1433): every rule it holds fails when broken on purpose, a
-// known fault holds only where it's filed, and an unchecked case says why. Split out of
-// dialog-fit.spec.ts (#1984).
+// dialog-fit's own checks (#1433): every rule it holds fails when broken on purpose, a known fault
+// holds only where it's filed, an unchecked case says why, and every round has its spec file
+// (#2739). Split out of dialog-fit.spec.ts (#1984).
 // Its test and expect are Playwright's own, not app/test.ts's: like the rounds, it launches the
 // app through dialog-fit's start(), whose seeded site, user data and window size a fixture can't
 // give (dialog-fit/run.ts).
 
 test.afterAll(removeFolders);
+
+test("every round in ROUNDS has one spec file, and every round file runs its own round (#2739)", () => {
+  // Each round's file is dialog-fit/<slug>.spec.ts, the same two lines in each (dialog-fit/round.ts).
+  const folder = join(import.meta.dirname, "dialog-fit");
+  const files = readdirSync(folder).filter((file) => file.endsWith(".spec.ts"));
+  const wrong: string[] = [];
+  for (const round of ROUNDS) {
+    if (!files.includes(`${round.slug}.spec.ts`)) {
+      wrong.push(`${round.name} has no file: add dialog-fit/${round.slug}.spec.ts`);
+    }
+  }
+  for (const file of files) {
+    if (!ROUNDS.some((round) => `${round.slug}.spec.ts` === file)) {
+      wrong.push(
+        `dialog-fit/${file} has no round in ROUNDS with the slug "${basename(file, ".spec.ts")}"`,
+      );
+    }
+    if (
+      !/\bfitRound\(\s*import\.meta\.filename\s*\)/.test(readFileSync(join(folder, file), "utf8"))
+    ) {
+      wrong.push(
+        `dialog-fit/${file} doesn't run its round: it needs test(...fitRound(import.meta.filename))`,
+      );
+    }
+  }
+  const slugs = new Set(ROUNDS.map((round) => round.slug));
+  expect(slugs.size, "each round's slug is its own").toBe(ROUNDS.length);
+  expect(wrong).toEqual([]);
+});
 
 test("a known fault holds only after its change, and says when it's fixed (#1433)", () => {
   const round = ROUNDS[0];

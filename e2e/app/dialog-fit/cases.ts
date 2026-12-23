@@ -22,7 +22,7 @@ import { stubFileDialogs } from "../sites.js";
 import { ROUNDS, type Round } from "./rounds.js";
 import { closeAll, folders, sectionFaults } from "./state.js";
 
-// What dialog-fit.spec.ts opens (#1433): every dialog, panel, menu and title bar control, how it's
+// What dialog-fit's rounds open (#1433): every dialog, panel, menu and title bar control, how it's
 // opened, the changes of state it's driven through, and the faults known and filed. A dialog or
 // panel added later is added here, to CASES (docs/extending.md). Split out of dialog-fit.spec.ts
 // (#1984).

@@ -211,7 +211,7 @@ export function hotSwapBudgetMs(): number {
 /**
  * A time limit for this run: `ciMs` on CI, and on a local run that times the local factor, as the
  * CPU budgets are. For a test's or a wait's limit, where the work is the same and only the machine
- * differs: a development machine running other worktrees' checks ran `dialog-fit.spec.ts`'s rounds
+ * differs: a development machine running other worktrees' checks ran dialog-fit's rounds
  * 4–10 times slower than CI, where the slowest round takes 30% of its limit (#1690).
  */
 export function timeForRun(ciMs: number): number {
