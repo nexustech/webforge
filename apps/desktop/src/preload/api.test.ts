@@ -197,11 +197,14 @@ describe("createWebforgeApi site export", () => {
     const files = [{ fileName: "shop.jpg", data: new Uint8Array([0xff, 0xd8]) }];
 
     await expect(api.media.import(SESSION, files)).resolves.toEqual(result);
-    await expect(api.media.choose(SESSION)).resolves.toEqual(result);
+    await expect(api.media.choose(SESSION, OPERATION)).resolves.toEqual(result);
     expect(invoke).toHaveBeenNthCalledWith(1, "media:import", SESSION, files);
-    expect(invoke).toHaveBeenNthCalledWith(2, "media:choose", SESSION);
+    expect(invoke).toHaveBeenNthCalledWith(2, "media:choose", SESSION, OPERATION);
     await expect(
-      apiWith(async () => ({ ...result, items: [{ ...item, hash: "x" }] })).media.choose(SESSION),
+      apiWith(async () => ({ ...result, items: [{ ...item, hash: "x" }] })).media.choose(
+        SESSION,
+        OPERATION,
+      ),
     ).rejects.toThrow();
   });
 
@@ -387,6 +390,22 @@ describe("createWebforgeApi app events", () => {
     expect(invoke).toHaveBeenCalledWith("site:cancel-export", OPERATION);
     stop();
     expect(listeners.has("site:export-progress")).toBe(false);
+  });
+
+  it("passes on a choose's progress with its operation, ignoring malformed messages, and cancels it (#2748)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const listener = vi.fn();
+    const stop = api.media.onChooseProgress(listener);
+
+    listeners.get("media:choose-progress")?.(OPERATION, { done: 1, total: 2 });
+    listeners.get("media:choose-progress")?.(OPERATION, { done: 1, total: 2, path: "/home/sam" });
+    listeners.get("media:choose-progress")?.({ done: 1, total: 2 });
+    await api.media.cancelChoose(OPERATION);
+
+    expect(listener.mock.calls).toEqual([[OPERATION, { done: 1, total: 2 }]]);
+    expect(invoke).toHaveBeenCalledWith("media:cancel-choose", OPERATION);
+    stop();
+    expect(listeners.has("media:choose-progress")).toBe(false);
   });
 });
 

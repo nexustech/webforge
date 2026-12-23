@@ -213,6 +213,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
         }),
       } as never,
       dialogs: { chooseMediaFiles: async () => undefined },
+      sendProgress: () => undefined,
     }).register?.(ipc, trustedSender);
     await invoke(mediaChannels.import, SESSION, [
       { fileName: `${MARKER}.png`, data: new Uint8Array([1, 2, 3, 4]) },

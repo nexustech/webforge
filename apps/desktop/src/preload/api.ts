@@ -50,7 +50,7 @@ export function createWebforgeApi(
     canvas: callsOf(callEntry, canvasChannels),
     clipboard: callsOf(callEntry, clipboardChannels),
     fonts: callsOf(callEntry, fontsChannels),
-    media: mediaApi(callEntry, pathOf),
+    media: mediaApi(callEntry, listen, pathOf),
     prefs: callsOf(callEntry, prefsChannels),
     project: projectApi(callEntry, listen),
     site: siteApi(callEntry, listen),

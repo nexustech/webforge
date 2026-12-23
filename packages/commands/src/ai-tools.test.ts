@@ -16,6 +16,34 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
     expect(DESIGN_GUIDANCE).toContain("Less is more");
     expect(DESIGN_GUIDANCE).toContain("main heading or its first picture");
   });
+
+  it("gives DG-1's points, one a line, the animations last (5.49)", () => {
+    const lines = DESIGN_GUIDANCE.split("\n");
+    const points = [
+      "theme preset",
+      "keep its fonts",
+      "Change the look in the theme",
+      "checkThemeTokens",
+      "Brand colour",
+      "never two of a kind in a row",
+      'Reversed section (colors: "inverse")',
+      "what the business does and where",
+      "A button says what happens",
+    ];
+    for (const point of points) expect(DESIGN_GUIDANCE, point).toContain(point);
+    expect(lines.at(-1)).toMatch(/^- Animations:/);
+    expect(lines.slice(1).every((line) => line.startsWith("- "))).toBe(true);
+  });
+
+  it("stays short enough for a small model, and never names the app (DG-1)", () => {
+    expect(DESIGN_GUIDANCE.length).toBeLessThan(1200);
+    // The app can be renamed ({appName}): a model may repeat what it's told to the person.
+    expect(DESIGN_GUIDANCE).not.toMatch(/webforge/i);
+  });
+
+  it("names the query that checks a theme change as the tools have it", () => {
+    expect(Object.keys(QUERIES)).toContain("checkThemeTokens");
+  });
 });
 
 describe("AI apps' tools (4.9)", () => {

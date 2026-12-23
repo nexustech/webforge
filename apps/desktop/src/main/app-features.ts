@@ -177,6 +177,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       dialogs: dialogs.media,
       protocol: () => session.defaultSession.protocol,
       whenFree: () => output.export.runner.whenIdle(),
+      mainWindow: () => lifecycle.mainWindow(),
     }),
     canvasStyles: canvasStylesFeature({
       styles: canvasStyles,
