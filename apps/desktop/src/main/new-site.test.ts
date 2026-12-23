@@ -197,6 +197,22 @@ describe("makeNewSite (2.14a)", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it("lets every prepared image go when the writer refuses the build", async () => {
+    const [folder] = templates as [TemplateFolder];
+    const into = writer();
+    // Longer than the build's request allows: the thread refuses it before it takes an image.
+    const request = { name: "B".repeat(201), theme: "light", template: "cafe" } as const;
+    await expect(makeNewSite(into, sitePath, request, only(folder))).rejects.toThrow(
+      "Template cafe's site couldn't be built",
+    );
+    expect(into.build).toHaveBeenCalledOnce();
+    expect(into.discard).toHaveBeenCalledTimes(folder.images.length);
+    expect(into.discard.mock.calls.map(([prepared]) => prepared)).toEqual(
+      await Promise.all(into.prepare.mock.results.map(({ value }) => value)),
+    );
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
   it("prepares no image for a template that can't become a site", async () => {
     const [folder] = templates as [TemplateFolder];
     // A template with no site to copy: siteFromTemplate throws on it.

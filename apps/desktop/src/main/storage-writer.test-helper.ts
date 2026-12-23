@@ -5,12 +5,12 @@ import type { StorageWriter } from "./storage-writer.js";
 /**
  * A storage writer that runs on the calling thread, for tests (#1989): the thread's own handlers
  * (`writerHandlers`), each request checked against its job's schema first, as the thread checks
- * every message, and given what it parsed, so the protocol's limits hold here too (put-blobs' 1,000
- * files), and each outcome
- * against its job's, as main checks the thread's answers. A request that doesn't pass, or a job
- * that throws, is that job's `failed`, as the thread answers it. Same results as the thread, but it
- * holds up the calling thread while it reads and stores. `test-helpers-only-in-tests` keeps it out
- * of the app, whose sessions always have the thread's (`app.ts`).
+ * every message, and given what it parsed, so the protocol's limits hold here too (put-blobs'
+ * 1,000 files), and each outcome against its job's, as main checks the thread's answers. A request
+ * that doesn't pass, or a job that throws, is that job's `failed`, as the thread answers it. Same
+ * results as the thread, but it holds up the calling thread while it reads and stores.
+ * `test-helpers-only-in-tests` keeps it out of the app, whose sessions always have the thread's
+ * (`app.ts`).
  */
 export function inlineStorageWriter(jobs: WriterJobs = createWriterJobs()): StorageWriter {
   const handlers = writerHandlers(jobs);

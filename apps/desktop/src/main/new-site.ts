@@ -160,6 +160,9 @@ export async function makeNewSite(
   // A build that fails throws with the writer's error code, so the log says what it said when
   // main built the file; one that succeeds records the steps it timed (#1560), under their names.
   if (built.status !== "built") {
+    // A request the thread refused never took its images: let them go. One it took is gone
+    // already, and discarding it does nothing.
+    for (const item of items) writer.discard(item.prepared);
     throw new SiteBuildError(`Template ${folder.template.id}'s site couldn't be built`, built.code);
   }
   recordSteps(built.steps);

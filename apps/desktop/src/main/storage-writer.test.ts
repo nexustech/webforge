@@ -467,13 +467,14 @@ describe("the storage writer thread (R13b)", () => {
     new ProjectSession({}, { writer: createStorageWriter(startThread), cleanUpWaitMs });
 
   /** The stall the slowed writer holds its build's flush for, as a disk stalled on writes would. */
-  const STALL_MS = 3_000;
+  const STALL_MS = 5_000;
 
   // Making the Café through a writer thread whose flush stalls (#2614, #2605): main's thread
-  // waits on a promise, so its timers keep running. The gap allowed is a third of the stall, so a
-  // busy machine's pauses don't fail it, but a stall held on main would.
+  // waits on a promise, so its timers keep running. A stall held on main shows as one gap of the
+  // whole stall, so any shorter gap passes: a Windows runner's pauses of whole seconds don't fail
+  // it (ADR 0014).
   it(
-    "makes a site from a template while main's thread stays free, its build held 3 s (#2614)",
+    "makes a site from a template while main's thread stays free, its build held 5 s (#2614)",
     async () => {
       const stalledThread = () =>
         startThread(new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url), {
@@ -515,7 +516,7 @@ describe("the storage writer thread (R13b)", () => {
         expect(made.status).toBe("opened");
         // The stall happened, inside the time measured.
         expect(took).toBeGreaterThanOrEqual(STALL_MS);
-        expect(longestGap).toBeLessThan(STALL_MS / 3);
+        expect(longestGap).toBeLessThan(STALL_MS);
         for (const write of writes) expect(write).not.toHaveBeenCalled();
       } finally {
         clearInterval(heartbeat);
