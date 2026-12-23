@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   DEFAULT_PORTS,
   type FileTransferTrust,
@@ -9,6 +8,7 @@ import {
   sha256HexSchema,
 } from "@webforge/model";
 import type { PublishSignIn } from "@webforge/publish";
+import { sha256 } from "@webforge/storage/hash";
 import { z } from "zod";
 import type { SignInState } from "../../shared/ipc/publish.js";
 import { type CredentialStore, publishCredentialKey } from "../credential-store.js";
@@ -54,7 +54,7 @@ export function destinationFingerprint(
           destination.settings.user,
           destination.settings.protocol === "sftp" ? (trust.hostKey ?? null) : null,
         ];
-  return createHash("sha256").update(JSON.stringify(where)).digest("hex");
+  return sha256(JSON.stringify(where));
 }
 
 /** The open site's destinations' secrets, by its project id: on this computer only (ADR 0018). */

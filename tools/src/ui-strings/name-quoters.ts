@@ -15,7 +15,7 @@ import { sourceFiles } from "@webforge/tools/ui-strings/source-files";
  * template literal (`“${title}”`).
  */
 export const NAME_QUOTERS: Readonly<Record<string, string>> = {
-  "apps/desktop/src/renderer/editor/labels.ts":
+  "packages/site-components/src/component-label.ts":
     "quotedName: {item}, a kind word or a name in quotes (D2)",
   "apps/desktop/src/renderer/clipboard/element-clipboard.ts":
     "the {item} of cantPaste and of a cut copy",

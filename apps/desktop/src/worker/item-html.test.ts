@@ -22,14 +22,38 @@ describe("itemHtmlFor (3.14)", () => {
     });
   });
 
-  it("fails without details when the item can't be drawn", () => {
+  it("answers with nothing for an item this version can't show, as the export leaves it out (#2158)", () => {
     const site = sampleSite();
-    const broken = {
+    const unknown = {
       ...site,
       layout: { ...site.layout, header: [{ type: "NoSuchThing", props: { id: "x" } }] },
     };
 
-    expect(itemHtmlFor(job("home", "x", broken), siteLibrary)).toEqual({
+    expect(itemHtmlFor(job("home", "x", unknown), siteLibrary)).toEqual({
+      type: "item-html",
+      html: "",
+    });
+  });
+
+  it("fails without details when the item can't be drawn", () => {
+    const site = sampleSite();
+    const broken = {
+      ...site,
+      layout: { ...site.layout, header: [{ type: "Broken", props: { id: "x" } }] },
+    };
+    const library = {
+      components: {
+        ...siteLibrary.components,
+        Broken: {
+          ...siteLibrary.components.Heading!,
+          render: () => {
+            throw new Error("Can't draw this");
+          },
+        },
+      },
+    };
+
+    expect(itemHtmlFor(job("home", "x", broken), library)).toEqual({
       type: "item-html-failed",
     });
   });

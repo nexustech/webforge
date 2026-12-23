@@ -68,9 +68,9 @@ describe("names quoted before t() (#1941)", () => {
   it("lists the four files the app has, each with its reason", () => {
     expect(Object.keys(NAME_QUOTERS).toSorted()).toEqual([
       "apps/desktop/src/renderer/clipboard/element-clipboard.ts",
-      "apps/desktop/src/renderer/editor/labels.ts",
       "apps/desktop/src/renderer/media/MediaPanel.tsx",
       "packages/commands/src/plan-command.ts",
+      "packages/site-components/src/component-label.ts",
     ]);
     expect(Object.values(NAME_QUOTERS).every((why) => why.trim() !== "")).toBe(true);
   });

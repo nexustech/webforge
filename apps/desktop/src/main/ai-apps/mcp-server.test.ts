@@ -14,7 +14,7 @@ import { TEMPLATE_IDS } from "@webforge/templates";
 import { CURATED_THEMES, themeContrast } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../../shared/ai-tools.js";
-import { type AiResponse, ANSWER_WITHIN_MS } from "../../shared/ipc/ai.js";
+import { type AiResponse, ANSWER_WITHIN_MS, RESOURCE_QUERY } from "../../shared/ipc/ai.js";
 import { MCP_HOST, MCP_PATH } from "./mcp-address.js";
 import { type McpListener, startMcpListener } from "./mcp-listener.js";
 import { createAssistantMcpServer, createMcpServer, type McpApp } from "./mcp-server.js";
@@ -340,8 +340,10 @@ describe("the MCP server (4.9)", () => {
     );
   });
 
-  it("offers the catalogue as a resource, without asking the open site (AIB-1)", async () => {
+  it("offers the catalogue as a resource, Webforge's own with no site open (AIB-1)", async () => {
     const client = await inMemory();
+    ask.mockClear();
+    ask.mockResolvedValueOnce({ status: "not-found", message: "No site is open." });
 
     expect((await client.listResources()).resources).toEqual([
       expect.objectContaining({ uri: "webforge://catalogue", mimeType: "application/json" }),
@@ -374,7 +376,24 @@ describe("the MCP server (4.9)", () => {
     await expect(client.readResource({ uri: "webforge://site" })).rejects.toThrow(
       "There is no such resource.",
     );
-    expect(ask).not.toHaveBeenCalled();
+    // The open site was asked for its list, and the other address asked of no one.
+    expect(ask.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      { kind: "query", name: RESOURCE_QUERY, input: { uri: "webforge://catalogue" } },
+    ]);
+  });
+
+  it("reads the catalogue from the open site, its own components included (#2158)", async () => {
+    const client = await inMemory();
+    ask.mockResolvedValueOnce({ status: "done", data: '{"components":{"Extra":{}}}' });
+
+    const [content] = (await client.readResource({ uri: "webforge://catalogue" })).contents;
+
+    expect((content as { text: string }).text).toBe('{"components":{"Extra":{}}}');
+    expect(ask).toHaveBeenCalledWith(
+      { kind: "query", name: RESOURCE_QUERY, input: { uri: "webforge://catalogue" } },
+      { answeredBy: "window", savesVersionFirst: false },
+      expect.anything(),
+    );
   });
 
   it("answers what didn't happen as an error, and a tool it doesn't have without asking", async () => {

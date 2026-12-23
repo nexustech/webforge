@@ -15,7 +15,9 @@
 // directory (`.git/gitleaks/<version>/`), so every worktree of a clone shares one copy. If it can't
 // be downloaded, or doesn't match, the push stops and says why: the hook is never skipped quietly.
 //
-// This file has no relative imports so Node can run it directly with type stripping.
+// This file has no relative imports so Node can run it directly with type stripping, and imports
+// nothing but Node's own modules: CI's Secrets job runs it on a checkout with no packages installed,
+// so it hashes with `node:crypto` itself, not with `@webforge/storage/hash` (#2746).
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";

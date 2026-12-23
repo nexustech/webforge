@@ -43,6 +43,16 @@ export const ASSISTANT_APP_ID = "assistant";
 export const UNLISTED_APP_ID = "unlisted";
 
 /**
+ * The query main asks the window for a resource an AI app reads (AIB-1, #2158), `{ uri }` its
+ * input: the catalogue as the open site has it. Not a tool: only the server's resource handler
+ * sends it, and the window answers it from the command layer's `resource`.
+ */
+export const RESOURCE_QUERY = "readResource";
+
+/** {@link RESOURCE_QUERY}'s input. */
+export const resourceQueryInputSchema = z.strictObject({ uri: z.string().min(1).max(200) });
+
+/**
  * The assistant's reply whose changes are held (6.9e, _Review before applying_): its requests go
  * to a draft of the site in the window, never to the site. Only the assistant's server sets it.
  */

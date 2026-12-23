@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n";
 import {
   type CollectionId,
   type NodeDoc,
@@ -2261,5 +2262,22 @@ describe("a location finds its own kind of place only (#1990)", () => {
     }
     expect(confirm).not.toHaveBeenCalled();
     expect(history.state.getState().entries).toEqual([]);
+  });
+});
+
+describe("a linked copy in an undo label (#2158)", () => {
+  it("is named by its shared section when an app removes it, never as an item that can't be shown", async () => {
+    const { history, host } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const location = home(history);
+    const named = t("history.namedItem", { name: "Opening hours" });
+
+    expect((await api.run("removeNode", { location, nodeId: "copy-home" }, app)).status).toBe(
+      "done",
+    );
+    // After the app's name, as every app's change is labelled.
+    expect(history.entries().at(-1)?.label).toMatch(
+      new RegExp(`: ${t("history.deleted", { item: named })}$`),
+    );
   });
 });

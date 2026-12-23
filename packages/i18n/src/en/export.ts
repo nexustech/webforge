@@ -58,6 +58,9 @@ export const exportSite = {
     "Your site's script, custom.js, has a mistake on line {line}, so browsers will stop there. It was saved as you wrote it.",
   "export.report.missingKeptFile":
     "The copy of “{file}” kept with your site is missing from its file, so your site loads it from the other website again. Download and bundle it again from Site Check.",
+  // A section or element of a component the site's list lacks, as from a newer version (#2158).
+  "export.report.itemLeftOut":
+    "On “{page}”, an item this version of {appName} can’t show was left out.",
   "export.report.notMinified":
     "“{page}” wasn't made smaller: its Custom Code isn't valid HTML. It was saved as it is.",
   "export.report.more.one": "And {count} more.",

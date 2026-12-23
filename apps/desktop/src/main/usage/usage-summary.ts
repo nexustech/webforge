@@ -61,6 +61,7 @@ export type UsageLists = {
 export async function loadUsageLists(): Promise<UsageLists> {
   // Each import names what it takes, so knip sees what the package's entry is used for (#1994).
   const [components, rules, tools] = await Promise.all([
+    // biome-ignore lint/plugin/no-fixed-component-list: a site's own component is the person's content: never counted or named (#2158)
     import("@webforge/site-components/catalogue-data").then(({ CATALOGUE }) =>
       Object.keys(CATALOGUE),
     ),

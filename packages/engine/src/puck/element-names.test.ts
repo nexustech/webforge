@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
@@ -12,7 +13,7 @@ describe("elementNames (F-ED-25, R8)", () => {
     props: { id, ...(layerName === undefined ? {} : { layerName }) },
   });
 
-  it("names each element by its Layers name, else its component's, else its type", () => {
+  it("names each element by its Layers name, else its component's, else in words (#2158)", () => {
     const names = elementNames(
       {
         page: {
@@ -25,6 +26,10 @@ describe("elementNames (F-ED-25, R8)", () => {
       library,
     );
 
-    expect(Object.fromEntries(names)).toEqual({ h: "Mystery", a: "Welcome", b: "Heading" });
+    expect(Object.fromEntries(names)).toEqual({
+      h: t("canvas.cantShow.name"),
+      a: "Welcome",
+      b: "Heading",
+    });
   });
 });

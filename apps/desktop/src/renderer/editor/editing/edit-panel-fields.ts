@@ -30,7 +30,7 @@ import {
   withLook,
 } from "@webforge/site-components";
 import { fieldGroupOf } from "../field-group.js";
-import { type FieldTarget, fieldTarget } from "../field-target.js";
+import { type FieldTarget, fieldTarget, selectedCantShow } from "../field-target.js";
 import { overlayWarning } from "../overlay-warning.js";
 import { provenanceOf } from "../provenance.js";
 import {
@@ -184,8 +184,15 @@ function takenAnchors(site: SiteDoc, target: FieldTarget): string[] {
   return taken;
 }
 
-/** What the panel draws of the site: the selected element, and in Advanced mode the anchors taken. */
-export type PanelSlice = { readonly target: FieldTarget | undefined; readonly anchors: string[] };
+/**
+ * What the panel draws of the site: the selected element, and in Advanced mode the anchors taken;
+ * with none, whether it is one of a component the site's list lacks (#2158).
+ */
+export type PanelSlice = {
+  readonly target: FieldTarget | undefined;
+  readonly anchors: string[];
+  readonly cantShow: boolean;
+};
 
 /** The slice of `site` the panel draws for element `nodeId` of page `pageId`. */
 export function panelSlice(
@@ -195,7 +202,12 @@ export function panelSlice(
   advanced: boolean,
 ): PanelSlice {
   const target = fieldTarget(site, library, at.pageId, at.nodeId);
-  return { target, anchors: advanced && target ? takenAnchors(site, target) : [] };
+  return {
+    target,
+    anchors: advanced && target ? takenAnchors(site, target) : [],
+    // Looked for again only when there's nothing to edit, which is rare.
+    cantShow: target === undefined && selectedCantShow(site, library, at.pageId, at.nodeId),
+  };
 }
 
 /**
@@ -247,7 +259,9 @@ function sameParent(
 export function sameSlice(a: PanelSlice, b: PanelSlice, library: ComponentLibrary): boolean {
   const x = a.target;
   const y = b.target;
-  if (x === undefined || y === undefined) return x === y && sameJson(a.anchors, b.anchors);
+  if (x === undefined || y === undefined) {
+    return x === y && a.cantShow === b.cantShow && sameJson(a.anchors, b.anchors);
+  }
   return (
     x.id === y.id &&
     x.component === y.component &&

@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import Database from "better-sqlite3";
+import { sha256 } from "./hash.js";
 import type { NewAsset } from "./store-types.js";
 
 /**
@@ -54,11 +54,6 @@ export function connect(
     db.close();
     throw error;
   }
-}
-
-/** The SHA-256 of `data`, as blobs are named. */
-export function sha256(data: Uint8Array): string {
-  return createHash("sha256").update(data).digest("hex");
 }
 
 /** Records a Media item's asset: the blob of its original bytes and its facts. */

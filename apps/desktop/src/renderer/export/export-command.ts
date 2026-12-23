@@ -82,6 +82,7 @@ const WARNING_TEXTS = {
   "form-unset": "export.report.formUnset",
   "custom-script": "export.report.customScript",
   "missing-kept-file": "export.report.missingKeptFile",
+  "item-left-out": "export.report.itemLeftOut",
 } as const;
 
 /** The report of `result`, an export of `site` (07): each warning by the title of its page. */

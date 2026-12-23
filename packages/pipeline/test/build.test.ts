@@ -17,14 +17,15 @@ import {
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
+import { pngHeader } from "@webforge/model/testing";
 import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
+import { sha256 } from "@webforge/storage/hash";
 import { imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { tailwindLoaders } from "../src/css.js";
-import { sha256 } from "../src/hash.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
 import { buildEvents, buildSite } from "../src/site-build/run.js";
@@ -1003,20 +1004,27 @@ describe("buildSite: checks (X5)", () => {
     });
   });
 
-  it("fails for a component type the library does not have", async () => {
-    const site = siteWith([{ type: "NoSuchComponent", props: { id: "c" } }]);
+  it("leaves out a component type the list lacks, saying so once on its page (#2158)", async () => {
+    const site = siteWith([
+      {
+        type: "NoSuchComponent",
+        props: { id: "c", image: { mediaId: "held" }, content: [] },
+      },
+      { type: "Heading", props: { id: "h", text: "Still here" } },
+      // An Object method's name is a type the list lacks too, never one it has.
+      { type: "constructor", props: { id: "o" } },
+    ]);
 
-    await expect(buildSite(site, siteLibrary, resources)).rejects.toMatchObject({
-      code: "unknown-component",
-    });
+    const result = await buildSite(site, siteLibrary, resources);
+
+    expect(result.report.warnings).toEqual([{ code: "item-left-out", page: "index", detail: "" }]);
+    expect(text(result, "index.html")).toContain("Still here");
+    expect(text(result, "index.html")).not.toContain("NoSuchComponent");
   });
 
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {
     // A PNG's first bytes claiming 30,000 × 30,000 pixels: the decoder never gets it.
-    const claim = new Uint8Array([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0,
-      0x75, 0x30, 0, 0, 0x75, 0x30, 8, 6, 0, 0, 0,
-    ]);
+    const claim = pngHeader(30_000, 30_000, 29);
     const site = siteWith(
       [{ type: "Hero", props: { id: "h", title: "Huge", image: { mediaId: "huge" } } }],
       { media: [{ id: "huge", name: "huge-photo", mimeType: "image/png", data: claim }] },

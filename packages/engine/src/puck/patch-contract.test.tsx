@@ -4,7 +4,7 @@ import { useDragDropManager } from "@dnd-kit/react";
 import { type Config, createUsePuck, Puck, type PuckContext, useGetPuck } from "@puckeditor/core";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { puckPrivateApi } from "./puck-dom.js";
 
 // Our Puck patch (`patches/@puckeditor__core@<version>.patch`), item by item as ADR 0007 lists
@@ -26,6 +26,7 @@ import { puckPrivateApi } from "./puck-dom.js";
 //      Heading dropped at the foot of a Footer column in e2e/app/shared-layout.spec.ts (#1393).
 //  12. A page wider than the canvas once scaled starts at the canvas's left edge, and a zoom keeps
 //      the middle of what was shown: puck-engine.test.tsx; e2e/app/canvas-toolbar.spec.ts (#1829).
+//  13. The canvas's loader timer cleared as the canvas unmounts: below (#2781).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;
@@ -358,6 +359,29 @@ describe("our Puck patch (ADR 0007, A9)", () => {
       document.elementsFromPoint = elementsFromPoint;
       Element.prototype.getBoundingClientRect = box;
       await puck.unmount();
+    }
+  });
+
+  it("13. clears the canvas's loader timer as the canvas unmounts (#2781)", async () => {
+    const started = vi.spyOn(globalThis, "setTimeout");
+    const cleared = vi.spyOn(globalThis, "clearTimeout");
+    try {
+      const puck = await mounted();
+      // The canvas's timer that shows its loader, found by what it does rather than its delay.
+      const loaders = started.mock.calls.flatMap(([handler], index) =>
+        String(handler).includes("setShowLoader") ? [started.mock.results[index]?.value] : [],
+      );
+      // A Puck that renamed or moved the timer records none, and fails here rather than passing.
+      expect(loaders.length).toBeGreaterThan(0);
+
+      await puck.unmount();
+
+      // Each is cleared, so none fires after its canvas has gone, where React finds no `window`.
+      const clearedIds = cleared.mock.calls.map(([id]) => id);
+      for (const loader of loaders) expect(clearedIds).toContain(loader);
+    } finally {
+      started.mockRestore();
+      cleared.mockRestore();
     }
   });
 });

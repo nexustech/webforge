@@ -19,10 +19,10 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
+import { sha256 } from "@webforge/storage/hash";
 
 const DESKTOP = join(import.meta.dirname, "../../apps/desktop");
 /** The logo's masters: vector files with the letters outlined, never a font. */
@@ -167,9 +167,7 @@ export function sourcesRecord(paths: readonly string[] = SOURCES): string {
   const hashes = Object.fromEntries(
     paths.map((path) => [
       basename(path),
-      createHash("sha256")
-        .update(readFileSync(path, "utf8").replaceAll("\r\n", "\n"))
-        .digest("hex"),
+      sha256(readFileSync(path, "utf8").replaceAll("\r\n", "\n")),
     ]),
   );
   return `${JSON.stringify(hashes, null, 2)}\n`;

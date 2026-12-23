@@ -1,6 +1,6 @@
 // Helpers more than one stage of the site build uses (#2637), written once.
 import type { SitePage, SiteSnapshot } from "@webforge/model";
-import { sha256 } from "../hash.js";
+import { sha256 } from "@webforge/storage/hash";
 import type { PipelineResources } from "../resources.js";
 import { BuildError } from "./types.js";
 

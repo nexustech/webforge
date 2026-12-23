@@ -1,14 +1,15 @@
 // The site build's pages stage, and its page cache's key (#2637).
 import type { SitePage, SiteSnapshot } from "@webforge/model";
 import { type ComponentLibrary, renderPage } from "@webforge/site-components";
+import { sha256 } from "@webforge/storage/hash";
 import {
+  type BuildWarning,
   type PageRenderFiles,
   pagePrefix,
   pageRender,
   type RenderSite,
   renderSiteOf,
 } from "../export-context.js";
-import { sha256 } from "../hash.js";
 import { stopIfCancelled } from "./shared.js";
 import type { BuildEvent, BuildState, DrawnPage, RenderedRegions } from "./types.js";
 
@@ -83,9 +84,16 @@ export async function* renderStage(
   const renderSite = renderSiteOf(site);
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
   const render = (page: SitePage, prefix: string): RenderedRegions => {
-    const { context, regions, warnings: found } = pageRender(renderSite, page, prefix, files);
+    const { context, regions, warnings } = pageRender(renderSite, page, prefix, files);
+    // An element of a component this list lacks is left out, and said so on its page (#2158):
+    // once, however many it has, as the report names the page.
+    let leftOut = false;
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
-    return { ...renderPage(regions, library, context), warnings: found };
+    const drawn = renderPage(regions, library, context, () => {
+      leftOut = true;
+    });
+    const unknown: BuildWarning = { code: "item-left-out", page: page.path, detail: "" };
+    return { ...drawn, warnings: leftOut ? [...warnings, unknown] : warnings };
   };
   // No page cache (a picture's build, #2129): no keys to work out.
   const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, library, files);

@@ -1,6 +1,7 @@
 import type { SiteDoc } from "@webforge/model";
-import { type ComponentLibrary, siteWithCleanRichText } from "@webforge/site-components";
+import { siteWithCleanRichText } from "@webforge/site-components";
 import type { ProjectApi } from "../../shared/ipc/project.js";
+import type { ComponentListFor } from "../editor/editor-session.js";
 import { setSiteSession } from "./site-session.js";
 
 /** The site the editor starts with, and whether it is saved to a `.wforge` file. */
@@ -17,14 +18,14 @@ export type LoadedSite =
  * The open site's session is remembered for the calls that change it (`siteSession`, R6).
  *
  * The file's rich text is cleaned as the editor's is (S23), as anything could have written it, by
- * the fields of `library`'s components (#2158).
+ * the fields of the components `listFor` gives the site (#2158).
  * What was cleaned is written with the next edit of its page, part or section, as the editor
  * now holds it; a file that needs nothing cleaned stays as it is.
  */
 export async function loadSite(
   project: Pick<ProjectApi, "getCurrent" | "readSite">,
   newSite: () => SiteDoc,
-  library: ComponentLibrary,
+  listFor: ComponentListFor,
 ): Promise<LoadedSite> {
   const current = await project.getCurrent();
   setSiteSession(current?.sessionId);
@@ -34,7 +35,7 @@ export async function loadSite(
   const result = await project.readSite();
   switch (result.status) {
     case "ok": {
-      const site = siteWithCleanRichText(result.site, library);
+      const site = siteWithCleanRichText(result.site, listFor(result.site));
       return { kind: "file", site, saved: site };
     }
     case "empty":

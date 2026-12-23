@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { describe, expect, it } from "vitest";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { workspacesIn } from "./check-quick.js";
 
 // knip.jsonc lists every top-level file of tools/src as an entry, so knip checks a script's
@@ -116,21 +117,23 @@ function unreached(
 }
 
 describe("the scripts in tools/src (#2686)", () => {
-  // Quarantined on Windows (#2775): it timed out at 15 s in a local check:quick on a loaded
-  // machine, and passed when its file ran alone.
-  it.skipIf(process.platform === "win32")(
-    "are each run by a package.json script, a workflow or lefthook, or imported",
-    () => {
-      const left = unreached(topLevelFiles(), commands(), importedFiles(), subpathFiles());
-      expect(
-        left.filter((file) => !WITHOUT_A_COMMAND.has(file)),
-        "nothing runs or imports these but their own test: delete them, or run each from a package.json script or a workflow",
-      ).toEqual([]);
-    },
-  );
+  /**
+   * The files nothing runs, imports or exports, from one walk the first two tests share: it reads
+   * every package.json, workflow and module, and took 4.4 s on Windows with nothing cached (#2775).
+   */
+  let left: string[] = [];
+  beforeAll(() => {
+    left = unreached(topLevelFiles(), commands(), importedFiles(), subpathFiles());
+  }, scaledTestTimeout(30_000));
+
+  it("are each run by a package.json script, a workflow or lefthook, or imported", () => {
+    expect(
+      left.filter((file) => !WITHOUT_A_COMMAND.has(file)),
+      "nothing runs or imports these but their own test: delete them, or run each from a package.json script or a workflow",
+    ).toEqual([]);
+  });
 
   it("lists only files that still need it in WITHOUT_A_COMMAND", () => {
-    const left = unreached(topLevelFiles(), commands(), importedFiles(), subpathFiles());
     expect([...WITHOUT_A_COMMAND.keys()].filter((file) => !left.includes(file))).toEqual([]);
   });
 

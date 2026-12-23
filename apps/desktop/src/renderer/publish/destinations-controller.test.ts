@@ -72,6 +72,12 @@ const LIVE_SAVED = {
 /** What making a Netlify site answers. */
 type NetlifyCreated = Awaited<ReturnType<NetlifySaveCalls["createSite"]>>;
 
+/** What listing a sign-in's Netlify sites answers. */
+type NetlifyListed = Awaited<ReturnType<NetlifySaveCalls["sites"]>>;
+
+/** Another site Netlify makes on request, beside `MADE`. */
+const OTHER_MADE = { id: "7c6b5a49-1111-4222-8333-444455556666", name: "calm-fox-3c4d" };
+
 /** A new Netlify destination, saved to a new site of the account signed in with `HANDLE`. */
 const NEW_SITE = { name: "Shop", site: { create: undefined }, signIn: { handle: HANDLE } };
 
@@ -635,8 +641,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
     });
 
     it("keeps a site made, though its form has gone, for the same saved sign-in and name (#2474)", async () => {
-      // An edited destination asking for a new site, with its saved sign-in: its account is asked
-      // for again in a later form, as a new destination's sign-in (made in its form) never is.
+      // An edited destination asking for a new site, with its saved sign-in: the same in each form.
       const account = { saved: ON_NETLIFY.id };
       for (const leaving of ["leave", "reset"] as const) {
         const netlify = fakeNetlifySaves();
@@ -712,6 +717,8 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       void controller.saveNetlify(TO_NEW_SITE);
       await settle();
       // Saved to a site asked for by name: the unnamed one made before is still kept.
+      const named = { ...OTHER_MADE, name: "rosas-bakery" };
+      netlify.createSite.mockResolvedValueOnce({ status: "created", site: named });
       void controller.saveNetlify({ ...TO_NEW_SITE, site: { create: "rosas-bakery" } });
       await settle();
       expect(netlify.createSite).toHaveBeenCalledTimes(2);
@@ -748,19 +755,20 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       }
     });
 
+    // The same destination, to the same site: nothing to wait for (#2523).
     it("lets a form shown after one left saving save at once (#2474)", async () => {
       const netlify = fakeNetlifySaves();
       const saving = Promise.withResolvers<SaveDestinationResult>();
       netlify.save.mockReturnValueOnce(saving.promise);
-      const { controller } = await setUp([], { netlify });
-      controller.edit({ kind: "netlify", listed: undefined });
-      void controller.saveNetlify(NEW_SITE);
+      const { controller } = await setUp([LISTED_NETLIFY], { netlify });
+      controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+      void controller.saveNetlify(TO_NEW_SITE);
       await settle();
       expect(netlify.save).toHaveBeenCalledOnce();
 
       controller.reset();
-      controller.edit({ kind: "netlify", listed: undefined });
-      void controller.saveNetlify(NEW_SITE);
+      controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+      void controller.saveNetlify(TO_NEW_SITE);
       await settle();
       expect(netlify.save).toHaveBeenCalledTimes(2);
       saving.resolve({ status: "failed", reason: "unknown" });
@@ -808,6 +816,423 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       void controller.saveNetlify(NEW_SITE);
       await settle();
       expect(netlify.save).toHaveBeenCalledTimes(2);
+    });
+
+    describe("a site made under another sign-in (#2523)", () => {
+      const AGAIN = { ...NEW_SITE, signIn: { handle: OTHER_HANDLE } };
+
+      /** A new destination's save refused once its site was made, then its form left. */
+      async function refusedOnce(leaving: "leave" | "reset" = "leave") {
+        const netlify = fakeNetlifySaves();
+        netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+        netlify.sites.mockResolvedValue({ status: "listed", sites: [MADE] });
+        const all = await setUp([], { netlify });
+        all.controller.edit({ kind: "netlify", listed: undefined });
+        void all.controller.saveNetlify(NEW_SITE);
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        // Nothing was kept before it, so nothing was listed.
+        expect(netlify.sites).not.toHaveBeenCalled();
+        all.controller[leaving]();
+        all.controller.edit({ kind: "netlify", listed: undefined });
+        return all;
+      }
+
+      /** A new destination's form left while its site was still being made, and another shown. */
+      async function leftWhileMaking() {
+        const netlify = fakeNetlifySaves();
+        const creating = Promise.withResolvers<NetlifyCreated>();
+        netlify.createSite.mockReturnValueOnce(creating.promise);
+        const all = await setUp([], { netlify });
+        all.controller.edit({ kind: "netlify", listed: undefined });
+        void all.controller.saveNetlify(NEW_SITE);
+        all.controller.leave();
+        all.controller.edit({ kind: "netlify", listed: undefined });
+        return { creating, ...all };
+      }
+
+      it("is used by a later form whose sign-in reaches it, after Back or Publish closing", async () => {
+        for (const leaving of ["leave", "reset"] as const) {
+          const { controller, netlify } = await refusedOnce(leaving);
+          void controller.saveNetlify(AGAIN);
+          await settle();
+          expect(netlify.sites).toHaveBeenCalledExactlyOnceWith({ handle: OTHER_HANDLE });
+          expect(netlify.createSite).toHaveBeenCalledOnce();
+          expect(netlify.save).toHaveBeenLastCalledWith(
+            { name: "Shop", site: MADE },
+            { handle: OTHER_HANDLE },
+          );
+        }
+      });
+
+      it("is used after signing in again in the same form", async () => {
+        const netlify = fakeNetlifySaves();
+        netlify.save.mockResolvedValueOnce({ status: "sign-in-needed" });
+        netlify.sites.mockResolvedValue({ status: "listed", sites: [MADE] });
+        const { controller, onSaved } = await setUp([], { netlify });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        await settle();
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(onSaved).toHaveBeenCalledOnce();
+      });
+
+      it("isn't used by a sign-in that doesn't reach it, which makes its own", async () => {
+        const { controller, netlify } = await refusedOnce();
+        netlify.sites.mockResolvedValue({ status: "listed", sites: [OTHER_MADE] });
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledTimes(2);
+        expect(netlify.createSite).toHaveBeenLastCalledWith({ handle: OTHER_HANDLE }, undefined);
+      });
+
+      it("is remembered under the new sign-in, so another refusal lists nothing again", async () => {
+        const { controller, netlify, onSaved } = await refusedOnce();
+        netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(netlify.sites).toHaveBeenCalledOnce();
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(onSaved).toHaveBeenCalledOnce();
+      });
+
+      it("is the latest made of those the sign-in reaches, found with one listing", async () => {
+        const third = { ...NEW_SITE, signIn: { handle: "third-handle" } };
+        for (const [reached, used] of [
+          [[MADE, OTHER_MADE], OTHER_MADE],
+          [[MADE], MADE],
+        ] as const) {
+          const { controller, netlify } = await refusedOnce();
+          netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+          netlify.sites.mockResolvedValueOnce({ status: "listed", sites: [] });
+          netlify.createSite.mockResolvedValueOnce({ status: "created", site: OTHER_MADE });
+          void controller.saveNetlify(AGAIN);
+          await settle();
+          expect(netlify.createSite).toHaveBeenCalledTimes(2);
+
+          netlify.sites.mockClear();
+          netlify.sites.mockResolvedValue({ status: "listed", sites: reached });
+          void controller.saveNetlify(third);
+          await settle();
+          expect(netlify.sites).toHaveBeenCalledOnce();
+          expect(netlify.createSite).toHaveBeenCalledTimes(2);
+          expect(netlify.save).toHaveBeenLastCalledWith({ name: "Shop", site: used }, third.signIn);
+        }
+      });
+
+      it("is waited for while it's still being made", async () => {
+        const { controller, creating, netlify } = await leftWhileMaking();
+        netlify.sites.mockResolvedValue({ status: "listed", sites: [MADE] });
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(netlify.sites).not.toHaveBeenCalled();
+        creating.resolve({ status: "created", site: MADE });
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(netlify.save).toHaveBeenCalledExactlyOnceWith(
+          { name: "Shop", site: MADE },
+          { handle: OTHER_HANDLE },
+        );
+      });
+
+      it("that couldn't be made after all leaves this form to make its own, saying nothing in it", async () => {
+        const logs = watchLogs();
+        for (const fails of ["answers", "throws"] as const) {
+          const { controller, creating, netlify, state } = await leftWhileMaking();
+          const refusals: unknown[] = [];
+          controller.state.subscribe(({ refused }) => refusals.push(refused));
+          void controller.saveNetlify(AGAIN);
+          if (fails === "answers") creating.resolve({ status: "failed", reason: "network" });
+          else creating.reject(new Error("gone"));
+          await settle();
+          expect(netlify.createSite).toHaveBeenCalledTimes(2);
+          expect(netlify.save).toHaveBeenCalledOnce();
+          expect(refusals.every((refused) => refused === undefined)).toBe(true);
+          expect(state().editing).toBeUndefined();
+        }
+        logs.stop();
+      });
+
+      it("makes none for a form left while it waits for one that then couldn't be made", async () => {
+        const { controller, creating, netlify } = await leftWhileMaking();
+        void controller.saveNetlify(AGAIN);
+        controller.leave();
+        creating.resolve({ status: "failed", reason: "network" });
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(netlify.save).not.toHaveBeenCalled();
+      });
+
+      it("makes nothing, and says why, while the sign-in's sites can't be listed", async () => {
+        const { controller, netlify, state } = await refusedOnce();
+        netlify.sites.mockResolvedValueOnce({ status: "failed", reason: "network" });
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(state().refused).toEqual({ message: t("publish.netlify.failed.network") });
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(netlify.save).toHaveBeenCalledOnce();
+
+        // Listed on the next try: the site made is used.
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(netlify.save).toHaveBeenCalledTimes(2);
+      });
+
+      it("makes, saves and says nothing for a form left while the sites are listed", async () => {
+        const answers: NetlifyListed[] = [
+          { status: "listed", sites: [] },
+          { status: "listed", sites: [MADE] },
+          { status: "failed", reason: "network" },
+        ];
+        for (const answer of answers) {
+          const { controller, netlify, notify } = await refusedOnce();
+          const listing = Promise.withResolvers<NetlifyListed>();
+          netlify.sites.mockReturnValueOnce(listing.promise);
+          void controller.saveNetlify(AGAIN);
+          await settle();
+          controller.leave();
+          listing.resolve(answer);
+          await settle();
+          expect(netlify.createSite).toHaveBeenCalledOnce();
+          expect(netlify.save).toHaveBeenCalledOnce();
+          expect(notify).not.toHaveBeenCalled();
+        }
+      });
+
+      it("isn't used once a form since left saves to it while the sites are listed", async () => {
+        const netlify = fakeNetlifySaves();
+        const saving = Promise.withResolvers<SaveDestinationResult>();
+        netlify.save.mockReturnValueOnce(saving.promise);
+        const listing = Promise.withResolvers<NetlifyListed>();
+        netlify.sites.mockReturnValueOnce(listing.promise);
+        const { controller } = await setUp([], { netlify });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        await settle();
+        controller.leave();
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify({ ...AGAIN, name: "Second shop" });
+        await settle();
+        expect(netlify.sites).toHaveBeenCalledOnce();
+
+        saving.resolve({
+          status: "saved",
+          destination: { id: ON_NETLIFY.id, name: "Shop", kind: "netlify", siteId: MADE.id },
+        });
+        await settle();
+        netlify.createSite.mockResolvedValueOnce({ status: "created", site: OTHER_MADE });
+        listing.resolve({ status: "listed", sites: [MADE] });
+        await settle();
+        expect(netlify.save).toHaveBeenLastCalledWith(
+          { name: "Second shop", site: OTHER_MADE },
+          { handle: OTHER_HANDLE },
+        );
+      });
+
+      /** What main answers a save with, and whether the site it was for is then used again. */
+      const SAVED: SaveDestinationResult = {
+        status: "saved",
+        destination: { id: ON_NETLIFY.id, name: "Shop", kind: "netlify", siteId: MADE.id },
+      };
+      const OUTCOMES = [
+        ["saved", OTHER_MADE],
+        ["refused", MADE],
+        ["throws", MADE],
+      ] as const;
+
+      it("is waited for while a form since left saves to it, and used only if that's refused", async () => {
+        const logs = watchLogs();
+        // Under another sign-in, which lists it, and under the same one; made by that form, and
+        // picked by hand in it.
+        for (const signIn of [AGAIN.signIn, NEW_SITE.signIn]) {
+          for (const byHand of [false, true]) {
+            for (const [outcome, used] of OUTCOMES) {
+              const all = byHand ? await refusedOnce() : await setUp([]);
+              const { controller, netlify } = all;
+              const saving = Promise.withResolvers<SaveDestinationResult>();
+              netlify.save.mockClear();
+              netlify.save.mockReturnValueOnce(saving.promise);
+              netlify.sites.mockResolvedValue({ status: "listed", sites: [MADE] });
+              controller.edit({ kind: "netlify", listed: undefined });
+              void controller.saveNetlify(byHand ? { ...NEW_SITE, site: MADE } : NEW_SITE);
+              await settle();
+              controller.leave();
+              controller.edit({ kind: "netlify", listed: undefined });
+              netlify.createSite.mockResolvedValueOnce({ status: "created", site: OTHER_MADE });
+              void controller.saveNetlify({ ...NEW_SITE, name: "Second shop", signIn });
+              await settle();
+              // Listed by now, if it's another sign-in; not saved to while main hasn't answered.
+              expect(netlify.sites).toHaveBeenCalledTimes(signIn === AGAIN.signIn ? 1 : 0);
+              expect(netlify.save).toHaveBeenCalledOnce();
+
+              if (outcome === "saved") saving.resolve(SAVED);
+              else if (outcome === "refused")
+                saving.resolve({ status: "failed", reason: "unknown" });
+              else saving.reject(new Error("gone"));
+              await settle();
+              expect(netlify.save).toHaveBeenCalledTimes(2);
+              expect(netlify.save).toHaveBeenLastCalledWith(
+                { name: "Second shop", site: used },
+                signIn,
+              );
+            }
+          }
+        }
+        logs.stop();
+      });
+
+      it("isn't made twice for one sign-in while another's is kept for the name", async () => {
+        // Kept from an account the saved sign-in doesn't reach; then an edited destination's own.
+        const { controller, netlify } = await refusedOnce();
+        const creating = Promise.withResolvers<NetlifyCreated>();
+        netlify.sites.mockResolvedValueOnce({ status: "listed", sites: [] });
+        netlify.createSite.mockReturnValueOnce(creating.promise);
+        controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+        void controller.saveNetlify(TO_NEW_SITE);
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledTimes(2);
+
+        controller.leave();
+        controller.edit({ kind: "netlify", listed: LISTED_NETLIFY });
+        netlify.sites.mockResolvedValue({ status: "failed", reason: "network" });
+        void controller.saveNetlify(TO_NEW_SITE);
+        await settle();
+        creating.resolve({ status: "created", site: OTHER_MADE });
+        await settle();
+        // It's this sign-in's own, so nothing is listed for it again.
+        expect(netlify.sites).toHaveBeenCalledOnce();
+        expect(netlify.createSite).toHaveBeenCalledTimes(2);
+        expect(netlify.save).toHaveBeenLastCalledWith(
+          { id: ON_NETLIFY.id, name: "On Netlify", site: OTHER_MADE },
+          { keep: true },
+        );
+      });
+
+      it("is saved with the name and address Netlify lists it by now", async () => {
+        const { controller, netlify } = await refusedOnce();
+        const renamed = { ...MADE, name: "rosas", url: "https://rosas.netlify.app" };
+        netlify.sites.mockResolvedValue({ status: "listed", sites: [renamed] });
+        netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+        for (const time of [2, 3]) {
+          void controller.saveNetlify(AGAIN);
+          await settle();
+          expect(netlify.save).toHaveBeenCalledTimes(time);
+          expect(netlify.save).toHaveBeenLastCalledWith(
+            { name: "Shop", site: renamed },
+            AGAIN.signIn,
+          );
+        }
+        // Kept by them: the second time, nothing was listed.
+        expect(netlify.sites).toHaveBeenCalledOnce();
+      });
+
+      it("makes, saves and says nothing once the dialog has gone, whatever it waited for", async () => {
+        // Another form's site being made.
+        const making = await leftWhileMaking();
+        void making.controller.saveNetlify(AGAIN);
+        await settle();
+        making.controller.dispose();
+        making.creating.resolve({ status: "created", site: MADE });
+        await settle();
+        expect(making.netlify.sites).not.toHaveBeenCalled();
+        expect(making.netlify.createSite).toHaveBeenCalledOnce();
+        expect(making.netlify.save).not.toHaveBeenCalled();
+        expect(making.notify).not.toHaveBeenCalled();
+
+        // The sign-in's sites.
+        const listed = await refusedOnce();
+        const listing = Promise.withResolvers<NetlifyListed>();
+        listed.netlify.sites.mockReturnValueOnce(listing.promise);
+        void listed.controller.saveNetlify(AGAIN);
+        await settle();
+        listed.controller.dispose();
+        listing.resolve({ status: "listed", sites: [] });
+        await settle();
+        expect(listed.netlify.createSite).toHaveBeenCalledOnce();
+        expect(listed.netlify.save).toHaveBeenCalledOnce();
+        expect(listed.notify).not.toHaveBeenCalled();
+
+        // Another form's save to the site, under another sign-in and under the same one.
+        for (const again of [AGAIN, NEW_SITE]) {
+          const saved = await setUp([]);
+          const saving = Promise.withResolvers<SaveDestinationResult>();
+          saved.netlify.save.mockReturnValueOnce(saving.promise);
+          saved.netlify.sites.mockResolvedValue({ status: "listed", sites: [MADE] });
+          saved.controller.edit({ kind: "netlify", listed: undefined });
+          void saved.controller.saveNetlify(NEW_SITE);
+          await settle();
+          saved.controller.leave();
+          saved.controller.edit({ kind: "netlify", listed: undefined });
+          void saved.controller.saveNetlify(again);
+          await settle();
+          saved.controller.dispose();
+          saving.resolve({ status: "failed", reason: "unknown" });
+          await settle();
+          expect(saved.netlify.createSite).toHaveBeenCalledOnce();
+          expect(saved.netlify.save).toHaveBeenCalledOnce();
+          expect(saved.notify).not.toHaveBeenCalled();
+        }
+      });
+
+      it("isn't saved to for a form left while it waits for another form's save to it", async () => {
+        for (const again of [AGAIN, NEW_SITE]) {
+          const { controller, netlify, notify } = await setUp([]);
+          const saving = Promise.withResolvers<SaveDestinationResult>();
+          netlify.save.mockReturnValueOnce(saving.promise);
+          netlify.sites.mockResolvedValue({ status: "listed", sites: [MADE] });
+          controller.edit({ kind: "netlify", listed: undefined });
+          void controller.saveNetlify(NEW_SITE);
+          await settle();
+          controller.leave();
+          controller.edit({ kind: "netlify", listed: undefined });
+          void controller.saveNetlify(again);
+          await settle();
+          controller.leave();
+          saving.resolve({ status: "failed", reason: "unknown" });
+          await settle();
+          expect(netlify.createSite).toHaveBeenCalledOnce();
+          expect(netlify.save).toHaveBeenCalledOnce();
+          // The first form's refusal only.
+          expect(notify).toHaveBeenCalledOnce();
+        }
+      });
+
+      it("makes nothing, and says so, when the call to list the sign-in's sites fails", async () => {
+        const logs = watchLogs();
+        const { controller, netlify, state } = await refusedOnce();
+        netlify.sites.mockRejectedValueOnce(new Error("gone"));
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(state().refused).toEqual({ message: t("publish.destinations.failed.unknown") });
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(netlify.save).toHaveBeenCalledOnce();
+
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+        expect(netlify.save).toHaveBeenCalledTimes(2);
+        logs.stop();
+      });
+
+      it("isn't used again once it's picked from the account's sites and saved to", async () => {
+        const { controller, netlify } = await refusedOnce();
+        void controller.saveNetlify({ ...AGAIN, site: MADE });
+        await settle();
+        netlify.createSite.mockResolvedValueOnce({ status: "created", site: OTHER_MADE });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(AGAIN);
+        await settle();
+        expect(netlify.createSite).toHaveBeenCalledTimes(2);
+        expect(netlify.save).toHaveBeenLastCalledWith(
+          { name: "Shop", site: OTHER_MADE },
+          { handle: OTHER_HANDLE },
+        );
+      });
     });
   });
 
