@@ -80,7 +80,6 @@ export function nextTheme(
   const { preset } = tokens;
   if (typeof preset === "string" && preset !== site.theme.preset) {
     return refused(
-      // pieces: an answer to an AI app, in English
       `preset is only the theme's name: setting it to "${shortName(preset)}" would leave its look as it is. To change to another theme, use switchTheme; to change only these tokens, leave preset out.`,
     );
   }

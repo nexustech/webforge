@@ -30,7 +30,6 @@ export {
   FONT_BUDGET_BYTES,
   FONT_CATALOGUE,
   FONT_PAIRINGS,
-  fontRefOf,
 } from "./fonts/catalogue.js";
 export type { FontFace } from "./fonts/faces.js";
 export { fontFacesFor, previewFileOf, usesAccentFont } from "./fonts/faces.js";
