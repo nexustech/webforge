@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { reason, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
@@ -1694,5 +1694,83 @@ describe("a form's list (2.21, PH2-13)", () => {
     ]);
     expect(new Set(names).size).toBe(names.length);
     expect(screen.getByRole("button", { name: long })).toBeTruthy();
+  });
+});
+
+describe("a counted text (AS-1, 5.54)", () => {
+  function Host({
+    text,
+    multiline = true,
+  }: {
+    readonly text: string;
+    readonly multiline?: boolean;
+  }) {
+    const state = useForm(
+      {
+        fields: [
+          {
+            kind: "text",
+            name: "brief",
+            label: "Style brief",
+            multiline,
+            maxLength: 100,
+            counted: true,
+          },
+        ],
+        schema: z.unknown(),
+        toModel: (values) => values,
+      },
+      { brief: text },
+    );
+    return <Form form={state} />;
+  }
+
+  it("says how much of its limit it uses once it nears it, and describes the field by it", () => {
+    render(<Host text={"a".repeat(79)} />);
+    expect(screen.queryByText(plural("form.count", 100, { length: 79 }))).toBeNull();
+    cleanup();
+    render(<Host text={"a".repeat(85)} />);
+    const count = screen.getByText(plural("form.count", 100, { length: 85 }));
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(count.id);
+  });
+
+  it("keeps a paste longer than its limit whole, counting past it (§9.1)", () => {
+    render(<Host text="" />);
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    expect(field.hasAttribute("maxlength")).toBe(false);
+    fireEvent.change(field, { target: { value: "a".repeat(125) } });
+    expect((field as HTMLTextAreaElement).value).toHaveLength(125);
+    // Over the limit in the error's colour, as the words say it.
+    expect(screen.getByText(plural("form.count", 100, { length: 125 })).className).toContain(
+      "text-destructive-text",
+    );
+  });
+
+  it("reads out its count at 80%, 95% and over the limit, from a region there before (§8.5)", () => {
+    render(<Host text="" />);
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    const said = (length: number) => {
+      fireEvent.change(field, { target: { value: "a".repeat(length) } });
+      return status.textContent;
+    };
+    expect(said(79)).toBe("");
+    expect(said(80)).toBe(t("form.countUsed", { percent: 80, max: 100 }));
+    // The same words on each key within a step, so nothing more is read out.
+    expect(said(94)).toBe(t("form.countUsed", { percent: 80, max: 100 }));
+    expect(said(95)).toBe(t("form.countUsed", { percent: 95, max: 100 }));
+    expect(said(100)).toBe(t("form.countUsed", { percent: 95, max: 100 }));
+    expect(said(101)).toBe(t("form.countOver", { max: 100 }));
+  });
+
+  it("counts only in a text area, so a one-line field names no count that isn't there", () => {
+    render(<Host text={"a".repeat(85)} multiline={false} />);
+    expect(screen.queryByText(plural("form.count", 100, { length: 85 }))).toBeNull();
+    const field = screen.getByRole("textbox", { name: /Style brief/ });
+    for (const described of field.getAttribute("aria-describedby")?.split(" ") ?? []) {
+      expect(document.getElementById(described)).not.toBeNull();
+    }
   });
 });
