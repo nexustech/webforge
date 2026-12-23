@@ -31,6 +31,16 @@ let session: ProjectSession;
 const SHOP = "shop" as MediaId;
 const PHOTO = pngHeader(40, 30, 4096);
 
+/** Has every store say it's read-only, as the editor shows a newer format's once it can show one. */
+function storesReadOnly() {
+  const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
+  return vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
+    this: ProjectStore,
+  ) {
+    return { ...info?.call(this), readOnly: true };
+  });
+}
+
 /** `site` with an image Media item `id` of `hash`. */
 function withImage(site: SiteDoc, id: MediaId, hash: string): SiteDoc {
   return {
@@ -219,12 +229,7 @@ describe("Clean up while the site is open (4.6)", () => {
     await session.cleanUp("9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d");
     expect(keep).not.toHaveBeenCalled();
 
-    const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
-    const readOnly = vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
-      this: ProjectStore,
-    ) {
-      return { ...info?.call(this), readOnly: true };
-    });
+    const readOnly = storesReadOnly();
     expect(await session.cleanUp(sessionId())).toEqual({ status: "failed", reason: "read-only" });
     expect(keep).not.toHaveBeenCalled();
 
@@ -334,13 +339,7 @@ describe("the clean-up as the site closes (A1, #664)", () => {
   it("leaves a read-only site's file alone as it closes, without logging a failure", async () => {
     const path = join(dir, "site.wforge");
     await session.create(path);
-    // A store the editor shows read-only, as a newer format will be once it can show one.
-    const info = Object.getOwnPropertyDescriptor(ProjectStore.prototype, "info")?.get;
-    vi.spyOn(ProjectStore.prototype, "info", "get").mockImplementation(function (
-      this: ProjectStore,
-    ) {
-      return { ...info?.call(this), readOnly: true };
-    });
+    storesReadOnly();
     // The clean-up a site's close runs on the storage writer (#1992: the store has no collector).
     const cleanUp = vi.spyOn(SiteFileWriter.prototype, "cleanUp");
 

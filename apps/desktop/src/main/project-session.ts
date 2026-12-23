@@ -236,24 +236,24 @@ export class ProjectSession {
     work: (store: ProjectStore, path: string) => Promise<T>,
     none: (reason: StaleReason | "read-only") => T,
   ): Promise<T> {
-    return this.#gate.run("exclusive", async () => {
-      // Asked once the gate lets it in, not only before (R13b): a hand-off may have come first.
-      const reason = this.#staleFor(sessionId);
-      const store = this.#store;
-      const path = this.#path;
-      if (reason !== undefined || store === undefined || path === undefined) {
-        return none(reason ?? "no-site");
-      }
-      if (store.info.readOnly) return none("read-only");
-      // Its own token: an import a close stopped can't clear the mark of the one after it.
-      const writing = {};
-      this.#writing = writing;
-      try {
-        return await work(store, path);
-      } finally {
-        if (this.#writing === writing) this.#writing = undefined;
-      }
-    });
+    return this.#withStore(
+      "exclusive",
+      sessionId,
+      async (store) => {
+        const path = this.#path;
+        if (path === undefined) return none("no-site");
+        if (store.info.readOnly) return none("read-only");
+        // Its own token: an import a close stopped can't clear the mark of the one after it.
+        const writing = {};
+        this.#writing = writing;
+        try {
+          return await work(store, path);
+        } finally {
+          if (this.#writing === writing) this.#writing = undefined;
+        }
+      },
+      none,
+    );
   }
 
   /** Why work for opening `sessionId` (any, without one) can't use the open site now, if it can't. */
@@ -471,7 +471,7 @@ export class ProjectSession {
         // What Undo can bring back, asked only once the gate has let Clean up through.
         const keep = this.#reach.keep(store);
         if (keep === undefined) return { status: "failed", reason: "unknown" };
-        return await cleanUpOpen(this.#writer, store, path, keep);
+        return cleanUpOpen(this.#writer, store, path, keep);
       },
       (reason) => ({ status: "failed", reason }),
     );
