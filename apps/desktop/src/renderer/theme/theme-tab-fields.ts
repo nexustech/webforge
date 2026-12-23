@@ -30,7 +30,6 @@ import { followThemeChange } from "../editor/theme-preview.js";
 import { contrastWarnings } from "./contrast-warnings.js";
 import { groupLabel, settingLabel, tokenHelp, tokenOptions } from "./theme-controls.js";
 import {
-  COLOR_WORDS,
   presetName,
   setColor,
   setFont,
@@ -150,7 +149,6 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
       return {
         kind: "themeColor",
         ...common,
-        label: t(COLOR_WORDS[role].name),
         // The page colours only. Reversed sections' colours are Theme Studio's to check and change
         // (2.3b): the tab changes only their brand colours' hue (#200), and many presets have a
         // pair there below AA already (#312).

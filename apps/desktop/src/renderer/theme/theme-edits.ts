@@ -143,18 +143,13 @@ function setPageColor(tokens: ThemeTokens, role: ColorRole, color: Oklch): void 
   }
 }
 
-/** Each essential colour's name (glossary) and its undo step's. */
-export const COLOR_WORDS: Readonly<
-  Record<
-    EssentialColour,
-    { readonly name: ComponentMessageKey; readonly history: ComponentMessageKey }
-  >
-> = {
-  primary: { name: "colour.role.brand", history: "theme.history.color.brand" },
-  secondary: { name: "colour.role.accent", history: "theme.history.color.accent" },
-  accent: { name: "colour.role.secondAccent", history: "theme.history.color.secondAccent" },
-  "base-100": { name: "colour.role.surface", history: "theme.history.color.surface" },
-  "base-content": { name: "colour.role.text", history: "theme.history.color.text" },
+/** Each essential colour's undo step's name; its own name is `COLOUR_ROLE_KEYS`' (glossary). */
+const COLOR_HISTORY: Readonly<Record<EssentialColour, ComponentMessageKey>> = {
+  primary: "theme.history.color.brand",
+  secondary: "theme.history.color.accent",
+  accent: "theme.history.color.secondAccent",
+  "base-100": "theme.history.color.surface",
+  "base-content": "theme.history.color.text",
 };
 
 /** A preset's name (`theme.preset.<name>`); its own name for one the catalogue hasn't named yet. */
@@ -585,11 +580,11 @@ export async function setColor(
 ): Promise<boolean> {
   const now = theme(session).colors[role];
   if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
-  const name = t(COLOR_WORDS[role].name);
+  const name = t(COLOUR_ROLE_KEYS[role]);
   return changeTheme(
     session,
     asks,
-    t(COLOR_WORDS[role].history),
+    t(COLOR_HISTORY[role]),
     { toast: (pages) => plural("theme.changed.color", pages, { name }) },
     (tokens) => setPageColor(tokens, role, color),
   );
