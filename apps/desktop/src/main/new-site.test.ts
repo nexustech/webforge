@@ -88,6 +88,8 @@ describe("makeNewSite (2.14a)", () => {
       const site = store.readSite();
       const [{ template, images, imagesDir }] = templates as [TemplateFolder];
       expect(site.settings.general.name).toBe("Rosa's Bakery");
+      // No paragraph, as with the assistant off: no style brief (AS-1, 5.54).
+      expect(site.settings.general).not.toHaveProperty("styleBrief");
       // Every template but Blank starts with Animations on Subtle (MO-2).
       expect(site.theme).toEqual({ ...themePreset("atelier"), animations: NEW_SITE_ANIMATIONS });
       expect(site.pageOrder).toHaveLength(template.site.pageOrder.length);
@@ -174,16 +176,6 @@ describe("makeNewSite (2.14a)", () => {
       shipped,
     );
     expect(made().readSite().settings.general.styleBrief).toBe(about);
-
-    // With the assistant off, the quick start sends no paragraph: no brief.
-    const without = join(dir, "Without.wforge");
-    await makeNewSite(
-      writer(),
-      without,
-      { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
-      shipped,
-    );
-    expect(made(without).readSite().settings.general).not.toHaveProperty("styleBrief");
   });
 
   it("keeps the paragraph's limit through the storage writer (AS-1, #2614)", async () => {

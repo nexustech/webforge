@@ -58,7 +58,6 @@ export const ai = {
   // Where a field with no address sends visitors.
   "ai.confirm.noAddress": "no address",
   // A proposed style brief (AS-1, 5.54): the old and new texts, quoted, or "none".
-  "ai.confirm.styleBriefFromTo": "Style brief: from {from} to {to}.",
   "ai.confirm.styleBriefText": "“{text}”",
   "ai.confirm.styleBriefNone": "none",
   // A link to the site's own page, a section on one, a file or a list, by its name (#1366).

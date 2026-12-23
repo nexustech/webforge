@@ -7,10 +7,10 @@ import type { FieldRendererProps } from "./field-spec.js";
 import { PasswordInput } from "./password-input.js";
 import { useDraft } from "./use-draft.js";
 
-/** The share of a counted field's limit from which its count shows, and is first announced. */
-const COUNT_FROM = 0.8;
-/** The share from which it's announced again, as the text nears its limit. */
-const COUNT_NEARLY = 0.95;
+/** The percents of a counted field's limit it's announced at, highest first (UI rules §8.5). */
+const COUNT_STEPS = [95, 80] as const;
+/** The share of its limit from which its count shows: its lowest step. */
+const COUNT_FROM = Math.min(...COUNT_STEPS) / 100;
 
 /**
  * How near its limit a counted field's text is: what its status region announces, once each time
@@ -21,11 +21,8 @@ function countAnnouncement(length: number, max: number): string {
   // The limit as the count under the field writes it: "2,000".
   const limit = formatNumber(max);
   if (length > max) return t("form.countOver", { max: limit });
-  if (length >= max * COUNT_NEARLY)
-    return t("form.countUsed", { percent: Math.round(COUNT_NEARLY * 100), max: limit });
-  if (length >= max * COUNT_FROM)
-    return t("form.countUsed", { percent: Math.round(COUNT_FROM * 100), max: limit });
-  return "";
+  const step = COUNT_STEPS.find((percent) => length * 100 >= max * percent);
+  return step === undefined ? "" : t("form.countUsed", { percent: step, max: limit });
 }
 
 /**

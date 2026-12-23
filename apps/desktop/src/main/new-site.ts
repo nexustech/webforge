@@ -157,19 +157,9 @@ export async function makeNewSite(
   });
   // The quick start's *Tell us about your business*, sent only with the assistant on, kept as the
   // site's first style brief (AS-1, 5.54): the person sees and changes it in Site Settings.
-  const { about } = request;
-  const briefed =
-    about === undefined
-      ? site
-      : {
-          ...site,
-          settings: {
-            ...site.settings,
-            general: { ...site.settings.general, styleBrief: about },
-          },
-        };
+  if (request.about !== undefined) site.settings.general.styleBrief = request.about;
   const items = await prepareImages(writer, folder);
-  const built = await writer.build(path, request.name, briefed, items);
+  const built = await writer.build(path, request.name, site, items);
   // A build that fails throws with the writer's error code, so the log says what it said when
   // main built the file; one that succeeds records the steps it timed (#1560), under their names.
   if (built.status !== "built") {

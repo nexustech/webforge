@@ -5,6 +5,7 @@ import {
   siteCheckIgnoredSchema,
   siteDocSchema,
   siteDocumentChangeSchema,
+  siteSettingsSchema,
   themeTokensSchema,
 } from "@webforge/model";
 import { businessDetailsSchema, pageChoicesSchema, TEMPLATE_IDS } from "@webforge/templates";
@@ -289,9 +290,10 @@ const newSiteRequestSchema = z.strictObject({
    * The quick start's *Tell us about your business* (QS-7, #873), while the assistant is on: held in
    * main's memory for the new site's first opening, for the editor to take once with
    * `project:take-about` and draft the pages' words from, and written into the new site as its
-   * style brief (AS-1, 5.54), which the person sees and changes in Site Settings.
+   * style brief (AS-1, 5.54), which the person sees and changes in Site Settings: so the brief's
+   * own check.
    */
-  about: z.string().trim().min(1).max(BUSINESS_ABOUT_MAX).optional(),
+  about: siteSettingsSchema.shape.general.shape.styleBrief,
   /** Made from an AI app's brief (4.12a): counted as one in the usage summary (5.40). */
   fromBrief: z.literal(true).optional(),
 });

@@ -215,10 +215,11 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
         ? t("ai.confirm.styleBriefNone")
         : t("ai.confirm.styleBriefText", { text });
     lines.push(
-      t("ai.confirm.styleBriefFromTo", {
-        from: quoted(before.general.styleBrief),
-        to: quoted(after.general.styleBrief),
-      }),
+      line(
+        t("site.settings.styleBrief"),
+        quoted(before.general.styleBrief),
+        quoted(after.general.styleBrief),
+      ),
     );
   }
   if (before.address.url !== after.address.url) {
