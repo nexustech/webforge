@@ -60,6 +60,14 @@ const RULES = new Intl.PluralRules(CATALOGUE_LANGUAGE);
 const NUMBERS = new Intl.NumberFormat(CATALOGUE_LANGUAGE);
 
 /**
+ * A number as the catalogue's language writes it, "10,000", as `plural` writes its `{count}`: for
+ * a number beside a count in the same message (AS-1, 5.54: "1,847 of 2,000 characters").
+ */
+export function formatNumber(value: number): string {
+  return NUMBERS.format(value);
+}
+
+/**
  * The lookups over `catalogue`, untyped: each entry point (`@webforge/i18n`, its `/components`
  * and its `/main`) declares them with its own catalogue's keys. `catalogue` holds `app.name`.
  */
@@ -81,7 +89,7 @@ export function lookups(catalogue: Catalogue) {
         PLURAL_CATEGORIES.includes(category) && Object.hasOwn(catalogue, `${base}.${category}`)
           ? `${base}.${category}`
           : `${base}.other`;
-      return t(key, { ...(params ?? {}), count: NUMBERS.format(count) });
+      return t(key, { ...(params ?? {}), count: formatNumber(count) });
     },
   };
 }
