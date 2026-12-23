@@ -1,5 +1,10 @@
 // What a site uses, which the build's stages then make (#2637).
-import { collectionPictures, itemPicturesShown, type SiteSnapshot } from "@webforge/model";
+import {
+  collectionPictures,
+  itemPicturesShown,
+  type NodeDoc,
+  type SiteSnapshot,
+} from "@webforge/model";
 import {
   behavioursUsedBy,
   type ComponentLibrary,
@@ -11,8 +16,16 @@ import {
   UnknownComponentError,
 } from "@webforge/site-components";
 import { postsOf } from "../export-context.js";
-import { allNodes, showsBackToTop } from "./shared.js";
+import { showsBackToTop } from "./shared.js";
 import { BuildError } from "./types.js";
+
+function allNodes(site: SiteSnapshot): NodeDoc[] {
+  return [
+    ...site.layout.header,
+    ...site.layout.footer,
+    ...site.pages.flatMap((page) => page.doc.content),
+  ];
+}
 
 /** What a site uses: its behaviours, and the Media and documents it shows or links to. */
 export function collectUsed(

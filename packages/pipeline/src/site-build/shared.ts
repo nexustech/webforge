@@ -1,5 +1,5 @@
 // Helpers more than one stage of the site build uses (#2637), written once.
-import type { NodeDoc, SitePage, SiteSnapshot } from "@webforge/model";
+import type { SitePage, SiteSnapshot } from "@webforge/model";
 import { sha256 } from "../hash.js";
 import type { PipelineResources } from "../resources.js";
 import { BuildError } from "./types.js";
@@ -33,14 +33,6 @@ export async function bytesOf(
   const stored = await resources.readMedia(item.hash);
   if (stored === undefined || (mime !== undefined && stored.mime !== mime)) return undefined;
   return stored.data;
-}
-
-export function allNodes(site: SiteSnapshot): NodeDoc[] {
-  return [
-    ...site.layout.header,
-    ...site.layout.footer,
-    ...site.pages.flatMap((page) => page.doc.content),
-  ];
 }
 
 /** Encodes the text files a build writes. */

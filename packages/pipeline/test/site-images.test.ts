@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
 import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it } from "vitest";
+import { sha256 } from "../src/hash.js";
 import { createMemoryImageCache } from "../src/memory-image-cache.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { PipelineResources } from "../src/resources.js";
@@ -237,7 +237,7 @@ describe("buildSite: the favicon set and share pictures (3.4)", () => {
       // A 10 × 10 cut of the photo, named by its hash, its bytes read only when asked.
       const site = withSiteImages({ crop: { x: 0, y: 0, width: 0.00625, height: 0.01 } });
       const photo = site.media[0]?.data ?? new Uint8Array();
-      const hash = createHash("sha256").update(photo).digest("hex");
+      const hash = sha256(photo);
       const byHash = {
         ...site,
         media: site.media.map(({ data: _data, ...item }) => ({ ...item, hash })),
@@ -306,7 +306,7 @@ describe("buildSite: the favicon set and share pictures (3.4)", () => {
       let reads = 0;
       // The photo named by its hash, its bytes read only when asked: count the reads.
       const photo = site.media[0]?.data ?? new Uint8Array();
-      const hash = createHash("sha256").update(photo).digest("hex");
+      const hash = sha256(photo);
       const byHash = {
         ...site,
         media: site.media.map(({ data: _data, ...item }) => ({ ...item, hash })),

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { t } from "@webforge/i18n";
@@ -25,6 +24,7 @@ import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { tailwindLoaders } from "../src/css.js";
+import { sha256 } from "../src/hash.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
 import { buildEvents, buildSite } from "../src/site-build/run.js";
@@ -1407,7 +1407,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       item: T,
     ) => {
       const data = item.data ?? new Uint8Array();
-      const hash = createHash("sha256").update(data).digest("hex");
+      const hash = sha256(data);
       stored.set(hash, { data, mime: item.mimeType });
       const { data: _bytes, ...rest } = item;
       return { ...rest, hash };
