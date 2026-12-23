@@ -85,15 +85,15 @@ const lastLabel = () => {
 };
 const media = () => session.history.document.getState().media;
 
+/** Presses the Cancel of the progress notice `toast.loading` was given. */
+const pressCancel = (shown: unknown) =>
+  (shown as { action: { onClick(event: { preventDefault(): void }): void } }).action.onClick({
+    preventDefault: () => undefined,
+  });
+
 describe("MediaPanel", () => {
   it("draws without calling Media's API, which only its actions use (Storybook, 2.16)", async () => {
-    const api = {
-      import: vi.fn(),
-      importFiles: vi.fn(),
-      choose: vi.fn(),
-      cancelChoose: vi.fn(),
-      onChooseProgress: vi.fn(() => () => undefined),
-    };
+    const api = { import: vi.fn(), importFiles: vi.fn(), ...chooserForTest().media };
     await act(async () =>
       root.render(<MediaPanel session={session} askFirst={askFirstForTest()} media={api} />),
     );
@@ -239,9 +239,7 @@ describe("MediaPanel", () => {
       const [title, shown] = loading.mock.calls[0] ?? [];
       expect(title).toBe("Adding to Media…");
       expect(shown).toMatchObject({ description: "1 of 3 added", action: { label: "Cancel" } });
-      (shown as { action: { onClick(event: { preventDefault(): void }): void } }).action.onClick({
-        preventDefault: () => undefined,
-      });
+      pressCancel(shown);
       expect(api.cancelChoose).toHaveBeenCalledWith(api.choose.mock.calls[0]?.[1]);
       await act(async () => chooser.finish(imported([photo])));
 
@@ -265,9 +263,7 @@ describe("MediaPanel", () => {
       await act(async () => chooser.tell({ done: 0, total: 1 }));
       await act(async () => vi.advanceTimersByTime(LOADING_DELAY_MS));
       const [, shown] = loading.mock.calls[0] ?? [];
-      (shown as { action: { onClick(event: { preventDefault(): void }): void } }).action.onClick({
-        preventDefault: () => undefined,
-      });
+      pressCancel(shown);
       const before = session.history.state.getState().entries.length;
 
       await act(async () =>

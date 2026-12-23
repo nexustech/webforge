@@ -4,6 +4,7 @@ import type { ImageMeta, MediaId, MediaMeta, SharedSectionId } from "@webforge/m
 import { screen, userEvent, within } from "storybook/test";
 import type { ChooseProgress } from "../../shared/ipc/media.js";
 import { askFirstForTest, sessionWith } from "../testing/fixtures.js";
+import { storyPreloadApi } from "../testing/story-preload.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
 
@@ -57,11 +58,11 @@ function sessionWithMedia(items: readonly MediaMeta[]) {
 
 const noImport = async () => ({ status: "canceled" }) as const;
 
-/** Media's dialog with nothing chosen: its import never starts. */
-const noChooser = {
+/** Nothing imported: a drop finds no files, and Media's dialog has nothing chosen. */
+const noImports = {
+  import: noImport,
+  importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }) as const,
   choose: noImport,
-  cancelChoose: async () => null,
-  onChooseProgress: () => () => undefined,
 };
 
 /**
@@ -75,7 +76,6 @@ const addingFive = {
     });
     return new Promise<never>(() => undefined);
   },
-  cancelChoose: async () => null,
   onChooseProgress: (listener: (operationId: string, progress: ChooseProgress) => void) => {
     listening.add(listener);
     return () => {
@@ -91,11 +91,7 @@ const meta = {
   args: {
     session: sessionWithMedia(ITEMS),
     askFirst: askFirstForTest(),
-    media: {
-      import: noImport,
-      importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }),
-      ...noChooser,
-    },
+    media: storyPreloadApi({ media: noImports }).media,
     notify: () => undefined,
     imageUrl: placeholder,
   },
@@ -198,11 +194,7 @@ export const Adding: Story = {
   tags: ["short-window"],
   args: {
     session: sessionWithMedia(ITEMS),
-    media: {
-      import: noImport,
-      importFiles: async () => ({ result: { status: "canceled" }, withoutPath: [] }),
-      ...addingFive,
-    },
+    media: storyPreloadApi({ media: { ...noImports, ...addingFive } }).media,
   },
   render: (args, { globals }) => (
     <>

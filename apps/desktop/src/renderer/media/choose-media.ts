@@ -57,20 +57,16 @@ export async function chooseAndImport(
   notify: (message: string) => void,
 ): Promise<ChosenFiles> {
   const operationId = crypto.randomUUID();
-  let chosen: (progress: ImportProgress) => void = () => undefined;
-  const started = new Promise<ImportProgress>((resolve) => {
-    chosen = resolve;
-  });
-  let report: ((progress: ImportProgress) => void) | undefined;
+  const started = Promise.withResolvers<ImportProgress>();
+  // The first count starts the notice; the notice's own count takes the rest.
+  let counted: (progress: ImportProgress) => void = started.resolve;
   const stopListening = media.onChooseProgress((id, progress) => {
-    if (id !== operationId) return;
-    chosen(progress);
-    report?.(progress);
+    if (id === operationId) counted(progress);
   });
   try {
     const answer = importOutcome(() => media.choose(siteSession(), operationId), notify);
     // The dialog is open until the first count: no notice over it, and none if nothing is chosen.
-    const first = await Promise.race([started, answer.then(() => undefined)]);
+    const first = await Promise.race([started.promise, answer.then(() => undefined)]);
     if (first === undefined) {
       const { items } = await answer;
       return { items, stopped: false, total: items.length };
@@ -82,7 +78,7 @@ export async function chooseAndImport(
         return media.cancelChoose(operationId);
       },
       run: (onProgress) => {
-        report = onProgress;
+        counted = onProgress;
         onProgress(first);
         return answer;
       },
@@ -93,9 +89,12 @@ export async function chooseAndImport(
   }
 }
 
-/** The Undo notice of chosen files stopped partway, "Added 2 of 5 to Media", or none. */
-export function chosenNotice(chosen: ChosenFiles): string | undefined {
-  return chosen.stopped && chosen.items.length > 0
-    ? t("site.media.addedSome", { done: chosen.items.length, total: chosen.total })
+/**
+ * The Undo notice of files chosen, or dropped, that stopped partway: "Added 2 of 5 to Media", or
+ * none. A drop passes its own files in the same shape.
+ */
+export function addedSomeNotice(added: ChosenFiles): string | undefined {
+  return added.stopped && added.items.length > 0
+    ? t("site.media.addedSome", { done: added.items.length, total: added.total })
     : undefined;
 }

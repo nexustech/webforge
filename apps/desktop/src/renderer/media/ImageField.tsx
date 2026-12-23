@@ -22,7 +22,7 @@ import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { ImagePickRequests } from "../editor/image-picks.js";
 import { useDocument } from "../editor/use-document.js";
-import { chooseAndImport, chosenNotice } from "./choose-media.js";
+import { addedSomeNotice, chooseAndImport } from "./choose-media.js";
 import { addMedia } from "./media-commands.js";
 import { useRunning } from "./use-running.js";
 
@@ -139,7 +139,7 @@ export function ImageField({
     const { pageId, nodeId } = session.ui.getState();
     const chosen = await chooseAndImport(api, notify);
     const added = chosen.items.filter(isImageMeta);
-    addMedia(session, added, chosenNotice({ ...chosen, items: added }));
+    addMedia(session, added, addedSomeNotice({ ...chosen, items: added }));
     const [first] = added;
     const now = session.ui.getState();
     const still =

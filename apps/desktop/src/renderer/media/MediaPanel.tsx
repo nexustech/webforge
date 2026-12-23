@@ -26,7 +26,7 @@ import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
 import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
-import { addWithProgress, chooseAndImport, chosenNotice } from "./choose-media.js";
+import { addedSomeNotice, addWithProgress, chooseAndImport } from "./choose-media.js";
 import { documentFacts, documentIcon } from "./document-types.js";
 import { importDrop, importOutcome } from "./import-media.js";
 import {
@@ -146,7 +146,7 @@ export function MediaPanel({
   /** Adds the files chosen in Media's dialog, choosing the first: stopped, what came in stays. */
   const addChosen = async () => {
     const chosen = await chooseAndImport(media, notify);
-    addMedia(session, chosen.items, chosenNotice(chosen));
+    addMedia(session, chosen.items, addedSomeNotice(chosen));
     const [first] = chosen.items;
     if (first !== undefined) setSelectedId(first.id);
   };
@@ -169,12 +169,8 @@ export function MediaPanel({
     // The progress notice has gone. Stopped, or a later request failed, the step's Undo notice says
     // how many came in: a notice of its own, drawn as every Undo notice is, not the progress
     // notice's quiet Cancel restyled.
-    const stopped = (stop.signal.aborted || !result.complete) && added.length > 0;
-    addMedia(
-      session,
-      added,
-      stopped ? t("site.media.addedSome", { done: added.length, total: files.length }) : undefined,
-    );
+    const stopped = stop.signal.aborted || !result.complete;
+    addMedia(session, added, addedSomeNotice({ items: added, stopped, total: files.length }));
     const [first] = added;
     if (first !== undefined) setSelectedId(first.id);
   };

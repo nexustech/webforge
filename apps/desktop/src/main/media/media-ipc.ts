@@ -86,15 +86,14 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
                   if (paths === undefined || paths.length === 0) {
                     return { status: "canceled" };
                   }
-                  // Told at once, so the window can show the files being added, and stop them.
-                  const total = Math.min(paths.length, MAX_MEDIA_FILES);
-                  deps.sendProgress(operationId, { done: 0, total });
                   // The dialog may have stayed open while a hand-off opened another site: stored
                   // only if not (R6), as each file is stored.
                   return counted(
                     importFilesAt(session.forSession(sessionId), paths, {
                       signal,
-                      onProgress: (done) => deps.sendProgress(operationId, { done, total }),
+                      // Told from 0 at once, so the window can show the files being added, and
+                      // stop them.
+                      onProgress: (done, total) => deps.sendProgress(operationId, { done, total }),
                     }),
                   );
                 },

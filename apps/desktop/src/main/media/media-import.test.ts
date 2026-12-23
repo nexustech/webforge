@@ -137,7 +137,7 @@ describe("importMediaFiles", () => {
     });
   });
 
-  it("tells how many files are done, and a stop keeps what came in before it (#2748)", async () => {
+  it("tells how many files are done from 0, and a stop keeps what came in before it (#2748)", async () => {
     const session = await openSession();
     const photo = heroPhoto();
     const stop = new AbortController();
@@ -160,6 +160,7 @@ describe("importMediaFiles", () => {
     );
 
     expect(told).toEqual([
+      [0, 3],
       [1, 3],
       [2, 3],
     ]);

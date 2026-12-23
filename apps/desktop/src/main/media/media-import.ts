@@ -81,7 +81,7 @@ function createMediaImport(
 export type ImportMediaOptions = {
   /** Makes each item's id: a test names them. */
   readonly createId?: () => MediaId;
-  /** Told after each file, with how many of the files are done. */
+  /** Told before the first file, then after each one, with how many of the files are done. */
   readonly onProgress?: (done: number, total: number) => void;
   /** Stops before the next file: what came in by then is still the answer, as `imported`. */
   readonly signal?: AbortSignal;
@@ -94,6 +94,7 @@ export async function importMediaFiles(
   options: ImportMediaOptions = {},
 ): Promise<MediaImportResult> {
   const running = createMediaImport(session, options.createId);
+  options.onProgress?.(0, files.length);
   for (const [index, file] of files.entries()) {
     if (options.signal?.aborted === true) break;
     const failed = await running.add(file);

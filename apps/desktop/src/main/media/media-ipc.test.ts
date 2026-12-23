@@ -19,6 +19,16 @@ const OP = "5f0c2b7a-1e3d-4c6b-9a8f-2d4e6f8a0b1c";
 const tempDir = tempDirFactory("webforge-media-ipc-");
 const pdf = new TextEncoder().encode("%PDF-1.7\nprice list");
 
+/** PDFs by `names` in a folder of their own, by path. */
+function pdfsNamed(...names: string[]): string[] {
+  const dir = tempDir();
+  return names.map((name) => {
+    const path = join(dir, name);
+    writeFileSync(path, pdf);
+    return path;
+  });
+}
+
 function setUp(chosen: readonly string[] | undefined, open = true) {
   const fake = fakeIpc();
   // Reads and checks as the storage writer does; stores nowhere.
@@ -121,12 +131,7 @@ describe("mediaCallsFeature", () => {
   });
 
   it("stores each chosen file before reading the next, and stops when storing fails", async () => {
-    const dir = tempDir();
-    const paths = ["One.pdf", "Two.pdf"].map((name) => {
-      const path = join(dir, name);
-      writeFileSync(path, pdf);
-      return path;
-    });
+    const paths = pdfsNamed("One.pdf", "Two.pdf");
     const { invoke, session } = setUp(paths);
     vi.mocked(session.importFile).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
 
@@ -154,12 +159,7 @@ describe("mediaCallsFeature", () => {
   });
 
   it("tells the window how far the chosen files have come, from 0 once they're chosen (#2748)", async () => {
-    const dir = tempDir();
-    const paths = ["One.pdf", "Two.pdf"].map((name) => {
-      const path = join(dir, name);
-      writeFileSync(path, pdf);
-      return path;
-    });
+    const paths = pdfsNamed("One.pdf", "Two.pdf");
     const { invoke, sendProgress } = setUp(paths);
 
     await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
@@ -174,12 +174,7 @@ describe("mediaCallsFeature", () => {
   });
 
   it("stops adding the chosen files at a cancel, and answers with those that came in (#2748)", async () => {
-    const dir = tempDir();
-    const paths = ["One.pdf", "Two.pdf", "Three.pdf"].map((name) => {
-      const path = join(dir, name);
-      writeFileSync(path, pdf);
-      return path;
-    });
+    const paths = pdfsNamed("One.pdf", "Two.pdf", "Three.pdf");
     const { invoke, session, sendProgress } = setUp(paths);
     // Cancelled as the first file is told done, as the notice's Cancel would be.
     sendProgress.mockImplementation((_id: string, progress: { done: number }) => {
@@ -195,12 +190,7 @@ describe("mediaCallsFeature", () => {
   });
 
   it("stops nothing at another operation's cancel (A14)", async () => {
-    const dir = tempDir();
-    const paths = ["One.pdf", "Two.pdf"].map((name) => {
-      const path = join(dir, name);
-      writeFileSync(path, pdf);
-      return path;
-    });
+    const paths = pdfsNamed("One.pdf", "Two.pdf");
     const { invoke, sendProgress } = setUp(paths);
     sendProgress.mockImplementation((_id: string, progress: { done: number }) => {
       if (progress.done === 1) {
