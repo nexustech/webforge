@@ -1,6 +1,7 @@
-import { EditPanel, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
+import { EditPanel, EmptyState, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import { catalogueOf, menuLinksToSections as linksToSections } from "@webforge/site-components";
+import { PuzzleIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { EditorSession } from "../editor-session.js";
 import { selectedCantShow } from "../field-target.js";
@@ -119,13 +120,11 @@ export function EditPanelHost({
     );
   }
   if (target === undefined && cantShow) {
+    // The panel's own empty state, as with nothing selected (§8.1 of the UI rules).
     return (
-      <p
-        role="status"
-        className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground"
-      >
+      <EmptyState icon={PuzzleIcon} className="h-full justify-center">
         {t("editPanel.cantShow")}
-      </p>
+      </EmptyState>
     );
   }
   if (target === undefined) {

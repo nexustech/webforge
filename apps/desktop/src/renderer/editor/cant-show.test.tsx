@@ -59,7 +59,7 @@ describe("an item of a component the list lacks (#2158)", () => {
     const session = setup();
     render(<EditPanelHost session={session} flush={vi.fn()} />);
 
-    expect(screen.getByRole("status").textContent).toBe(t("editPanel.cantShow"));
+    expect(screen.getByText(t("editPanel.cantShow"))).toBeTruthy();
     expect(document.body.textContent).not.toContain(LEAKED);
     // Only the message: no option group, so "Items", the Edit panel's own for a list, never shows.
     expect(screen.queryByRole("heading")).toBeNull();
@@ -73,7 +73,7 @@ describe("an item of a component the list lacks (#2158)", () => {
     session.select("odd");
     render(<EditPanelHost session={session} flush={vi.fn()} />);
 
-    expect(screen.getByRole("status").textContent).toBe(t("editPanel.cantShow"));
+    expect(screen.getByText(t("editPanel.cantShow"))).toBeTruthy();
   });
 
   it("is deleted as one undo step named in words, and the undo brings it back whole", () => {
