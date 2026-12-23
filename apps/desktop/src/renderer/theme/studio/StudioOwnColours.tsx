@@ -16,12 +16,11 @@ import {
 import { reason } from "@webforge/i18n";
 import { plural, t } from "@webforge/i18n/components";
 import { type Oklch, OWN_COLOR_NAME_MAX, OWN_COLORS_MAX, type OwnColor } from "@webforge/model";
-import { hexOf, hexToOklch, type OwnColorIssue } from "@webforge/themes";
+import { COLOUR_ROLE_KEYS, hexOf, hexToOklch, type OwnColorIssue } from "@webforge/themes";
 import { PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { shownRatio, type ThemeColorPreview } from "../../fields/index.js";
 import type { OwnColorUses } from "../own-colours.js";
-import { ROLE_NAMES } from "../theme-edits.js";
 
 /** Props of {@link StudioOwnColours}. */
 export type StudioOwnColoursProps = {
@@ -51,7 +50,7 @@ function warningOf(
 ): string | undefined {
   const [worst] = issues.filter((issue) => issue.id === id).sort((a, b) => a.ratio - b.ratio);
   if (worst === undefined) return undefined;
-  const background = t(ROLE_NAMES[worst.background]);
+  const background = t(COLOUR_ROLE_KEYS[worst.background]);
   const reversed = worst.palette === "inverse";
   if (!advanced) {
     return reversed

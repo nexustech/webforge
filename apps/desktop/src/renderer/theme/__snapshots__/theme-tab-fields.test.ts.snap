@@ -1,0 +1,4611 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Theme tab's fields (5.57: pinned before the description) > draws a built-in theme in Advanced mode 1`] = `
+[
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Theme",
+    "name": "preset",
+    "optionGroup": {
+      "id": "preset",
+      "label": "Theme",
+    },
+    "options": [
+      {
+        "label": "Harbour",
+        "value": "own:th-0000000001",
+      },
+      {
+        "label": "Light",
+        "value": "light",
+      },
+      {
+        "label": "Dark",
+        "value": "dark",
+      },
+      {
+        "label": "High contrast",
+        "value": "high-contrast-rounded",
+      },
+      {
+        "label": "Bistro",
+        "value": "bistro",
+      },
+      {
+        "label": "Atelier",
+        "value": "atelier",
+      },
+      {
+        "label": "Workshop",
+        "value": "workshop",
+      },
+      {
+        "label": "Clarity",
+        "value": "clarity",
+      },
+      {
+        "label": "Meridian",
+        "value": "meridian",
+      },
+      {
+        "label": "Darkroom",
+        "value": "darkroom",
+      },
+      {
+        "label": "Market",
+        "value": "market",
+      },
+      {
+        "label": "Gazette",
+        "value": "gazette",
+      },
+      {
+        "label": "Harbour",
+        "value": "harbour",
+      },
+      {
+        "label": "Linen",
+        "value": "linen",
+      },
+      {
+        "label": "Studio",
+        "value": "studio",
+      },
+      {
+        "label": "Playground",
+        "value": "playground",
+      },
+    ],
+    "value": "light",
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "color.primary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.24,
+      "h": 277.023,
+      "l": 0.45,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "color.secondary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.53,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "color.accent",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.5,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "color.base-100",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0,
+      "h": 0,
+      "l": 1,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "color.base-content",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.006,
+      "h": 285.885,
+      "l": 0.21,
+    },
+    "warnings": [],
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Font pairing",
+    "name": "fonts.pairing",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "options": [
+      {
+        "label": "Simple",
+        "value": "simple",
+      },
+      {
+        "label": "Classic",
+        "value": "classic",
+      },
+      {
+        "label": "Modern",
+        "value": "modern",
+      },
+      {
+        "label": "Friendly",
+        "value": "friendly",
+      },
+      {
+        "label": "Elegant",
+        "value": "elegant",
+      },
+      {
+        "label": "Editorial",
+        "value": "editorial",
+      },
+      {
+        "label": "Bold",
+        "value": "bold",
+      },
+      {
+        "label": "Warm",
+        "value": "warm",
+      },
+      {
+        "label": "Crisp",
+        "value": "crisp",
+      },
+      {
+        "label": "Bookish",
+        "value": "bookish",
+      },
+      {
+        "label": "Technical",
+        "value": "technical",
+      },
+      {
+        "label": "Playful",
+        "value": "playful",
+      },
+      {
+        "label": "Handmade",
+        "value": "handmade",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+      {
+        "label": "Luxury",
+        "value": "luxury",
+      },
+    ],
+    "value": "simple",
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Headings",
+    "name": "fonts.heading",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Body text",
+    "name": "fonts.body",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "help": "For text whose Font is set to Accent in its Style tab.",
+    "kind": "font",
+    "label": "Accent",
+    "name": "fonts.accent",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1",
+    "name": "textSize.h1",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "5xl",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2",
+    "name": "textSize.h2",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "3xl",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3",
+    "name": "textSize.h3",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "xl",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4",
+    "name": "textSize.h4",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "lg",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5",
+    "name": "textSize.h5",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "base",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6",
+    "name": "textSize.h6",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "sm",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Body text",
+    "name": "textSize.body",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "lg",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Small text",
+    "name": "textSize.small",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "sm",
+  },
+  {
+    "group": "content",
+    "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
+    "kind": "select",
+    "label": "Animations",
+    "name": "token.animations",
+    "optionGroup": {
+      "id": "animations",
+      "label": "Animations",
+    },
+    "options": [
+      {
+        "label": "Off",
+        "value": "off",
+      },
+      {
+        "label": "Subtle",
+        "value": "subtle",
+      },
+      {
+        "label": "Lively",
+        "value": "lively",
+      },
+    ],
+    "value": "off",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letters",
+    "name": "token.headings.case",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "As written",
+        "value": "normal",
+      },
+      {
+        "label": "Capitals",
+        "value": "uppercase",
+      },
+      {
+        "label": "Small capitals",
+        "value": "small-caps",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letter spacing",
+    "name": "token.headings.tracking",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Wide",
+        "value": "wide",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button shape",
+    "name": "token.buttons.shape",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Pill",
+        "value": "pill",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button size",
+    "name": "token.buttons.size",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Small",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button style",
+    "name": "token.buttons.style",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Filled",
+        "value": "filled",
+      },
+      {
+        "label": "Outline",
+        "value": "outline",
+      },
+      {
+        "label": "Text only",
+        "value": "ghost",
+      },
+    ],
+    "value": "filled",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Underline links",
+    "name": "token.links.underline",
+    "optionGroup": {
+      "id": "links",
+      "label": "Links",
+    },
+    "options": [
+      {
+        "label": "Always",
+        "value": "always",
+      },
+      {
+        "label": "On hover only",
+        "value": "hover",
+      },
+    ],
+    "value": "always",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of boxes and cards",
+    "name": "token.radius.box",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of buttons and fields",
+    "name": "token.radius.field",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "s",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of checkboxes and badges",
+    "name": "token.radius.selector",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Image corners",
+    "name": "token.images.corners",
+    "optionGroup": {
+      "id": "images",
+      "label": "Images",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Card style",
+    "name": "token.cards.style",
+    "optionGroup": {
+      "id": "cards",
+      "label": "Cards",
+    },
+    "options": [
+      {
+        "label": "Flat",
+        "value": "flat",
+      },
+      {
+        "label": "Outlined",
+        "value": "outlined",
+      },
+      {
+        "label": "Raised",
+        "value": "raised",
+      },
+    ],
+    "value": "flat",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Section backgrounds",
+    "name": "token.sections.rhythm",
+    "optionGroup": {
+      "id": "sections",
+      "label": "Sections",
+    },
+    "options": [
+      {
+        "label": "All the same",
+        "value": "plain",
+      },
+      {
+        "label": "Alternating",
+        "value": "alternating",
+      },
+    ],
+    "value": "plain",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Room around things",
+    "name": "token.spacing",
+    "optionGroup": {
+      "id": "spacing",
+      "label": "Spacing",
+    },
+    "options": [
+      {
+        "label": "Compact",
+        "value": "compact",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Roomy",
+        "value": "roomy",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Shadows",
+    "name": "token.shadow",
+    "optionGroup": {
+      "id": "shadow",
+      "label": "Shadows",
+    },
+    "options": [
+      {
+        "label": "None",
+        "value": "none",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+    ],
+    "value": "soft",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Border width",
+    "name": "token.border",
+    "optionGroup": {
+      "id": "border",
+      "label": "Borders",
+    },
+    "options": [
+      {
+        "label": "Thin",
+        "value": "thin",
+      },
+      {
+        "label": "Thick",
+        "value": "thick",
+      },
+    ],
+    "value": "thin",
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Depth on buttons and fields",
+    "name": "token.effects.depth",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": true,
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Grain on surfaces",
+    "name": "token.effects.noise",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": false,
+  },
+]
+`;
+
+exports[`the Theme tab's fields (5.57: pinned before the description) > draws a built-in theme in Simple mode 1`] = `
+[
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Theme",
+    "name": "preset",
+    "optionGroup": {
+      "id": "preset",
+      "label": "Theme",
+    },
+    "options": [
+      {
+        "label": "Harbour",
+        "value": "own:th-0000000001",
+      },
+      {
+        "label": "Light",
+        "value": "light",
+      },
+      {
+        "label": "Dark",
+        "value": "dark",
+      },
+      {
+        "label": "High contrast",
+        "value": "high-contrast-rounded",
+      },
+      {
+        "label": "Bistro",
+        "value": "bistro",
+      },
+      {
+        "label": "Atelier",
+        "value": "atelier",
+      },
+      {
+        "label": "Workshop",
+        "value": "workshop",
+      },
+      {
+        "label": "Clarity",
+        "value": "clarity",
+      },
+      {
+        "label": "Meridian",
+        "value": "meridian",
+      },
+      {
+        "label": "Darkroom",
+        "value": "darkroom",
+      },
+      {
+        "label": "Market",
+        "value": "market",
+      },
+      {
+        "label": "Gazette",
+        "value": "gazette",
+      },
+      {
+        "label": "Harbour",
+        "value": "harbour",
+      },
+      {
+        "label": "Linen",
+        "value": "linen",
+      },
+      {
+        "label": "Studio",
+        "value": "studio",
+      },
+      {
+        "label": "Playground",
+        "value": "playground",
+      },
+    ],
+    "value": "light",
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "color.primary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.24,
+      "h": 277.023,
+      "l": 0.45,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "color.secondary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.53,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "color.accent",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.5,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "color.base-100",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0,
+      "h": 0,
+      "l": 1,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "color.base-content",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.006,
+      "h": 285.885,
+      "l": 0.21,
+    },
+    "warnings": [],
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Font pairing",
+    "name": "fonts.pairing",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "options": [
+      {
+        "label": "Simple",
+        "value": "simple",
+      },
+      {
+        "label": "Classic",
+        "value": "classic",
+      },
+      {
+        "label": "Modern",
+        "value": "modern",
+      },
+      {
+        "label": "Friendly",
+        "value": "friendly",
+      },
+      {
+        "label": "Elegant",
+        "value": "elegant",
+      },
+      {
+        "label": "Editorial",
+        "value": "editorial",
+      },
+      {
+        "label": "Bold",
+        "value": "bold",
+      },
+      {
+        "label": "Warm",
+        "value": "warm",
+      },
+      {
+        "label": "Crisp",
+        "value": "crisp",
+      },
+      {
+        "label": "Bookish",
+        "value": "bookish",
+      },
+      {
+        "label": "Technical",
+        "value": "technical",
+      },
+      {
+        "label": "Playful",
+        "value": "playful",
+      },
+      {
+        "label": "Handmade",
+        "value": "handmade",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+      {
+        "label": "Luxury",
+        "value": "luxury",
+      },
+    ],
+    "value": "simple",
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Headings",
+    "name": "fonts.heading",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Body text",
+    "name": "fonts.body",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "help": "For text whose Font is set to Accent in its Style tab.",
+    "kind": "font",
+    "label": "Accent",
+    "name": "fonts.accent",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Text size",
+    "name": "textScale",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "Smaller",
+        "value": "smaller",
+      },
+      {
+        "label": "Standard",
+        "value": "standard",
+      },
+      {
+        "label": "Larger",
+        "value": "larger",
+      },
+    ],
+    "value": "standard",
+  },
+  {
+    "group": "content",
+    "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
+    "kind": "select",
+    "label": "Animations",
+    "name": "token.animations",
+    "optionGroup": {
+      "id": "animations",
+      "label": "Animations",
+    },
+    "options": [
+      {
+        "label": "Off",
+        "value": "off",
+      },
+      {
+        "label": "Subtle",
+        "value": "subtle",
+      },
+      {
+        "label": "Lively",
+        "value": "lively",
+      },
+    ],
+    "value": "off",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letters",
+    "name": "token.headings.case",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "As written",
+        "value": "normal",
+      },
+      {
+        "label": "Capitals",
+        "value": "uppercase",
+      },
+      {
+        "label": "Small capitals",
+        "value": "small-caps",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letter spacing",
+    "name": "token.headings.tracking",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Wide",
+        "value": "wide",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button shape",
+    "name": "token.buttons.shape",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Pill",
+        "value": "pill",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button size",
+    "name": "token.buttons.size",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Small",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button style",
+    "name": "token.buttons.style",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Filled",
+        "value": "filled",
+      },
+      {
+        "label": "Outline",
+        "value": "outline",
+      },
+      {
+        "label": "Text only",
+        "value": "ghost",
+      },
+    ],
+    "value": "filled",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Underline links",
+    "name": "token.links.underline",
+    "optionGroup": {
+      "id": "links",
+      "label": "Links",
+    },
+    "options": [
+      {
+        "label": "Always",
+        "value": "always",
+      },
+      {
+        "label": "On hover only",
+        "value": "hover",
+      },
+    ],
+    "value": "always",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of boxes and cards",
+    "name": "token.radius.box",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of buttons and fields",
+    "name": "token.radius.field",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "s",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of checkboxes and badges",
+    "name": "token.radius.selector",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Image corners",
+    "name": "token.images.corners",
+    "optionGroup": {
+      "id": "images",
+      "label": "Images",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Card style",
+    "name": "token.cards.style",
+    "optionGroup": {
+      "id": "cards",
+      "label": "Cards",
+    },
+    "options": [
+      {
+        "label": "Flat",
+        "value": "flat",
+      },
+      {
+        "label": "Outlined",
+        "value": "outlined",
+      },
+      {
+        "label": "Raised",
+        "value": "raised",
+      },
+    ],
+    "value": "flat",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Section backgrounds",
+    "name": "token.sections.rhythm",
+    "optionGroup": {
+      "id": "sections",
+      "label": "Sections",
+    },
+    "options": [
+      {
+        "label": "All the same",
+        "value": "plain",
+      },
+      {
+        "label": "Alternating",
+        "value": "alternating",
+      },
+    ],
+    "value": "plain",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Room around things",
+    "name": "token.spacing",
+    "optionGroup": {
+      "id": "spacing",
+      "label": "Spacing",
+    },
+    "options": [
+      {
+        "label": "Compact",
+        "value": "compact",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Roomy",
+        "value": "roomy",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Shadows",
+    "name": "token.shadow",
+    "optionGroup": {
+      "id": "shadow",
+      "label": "Shadows",
+    },
+    "options": [
+      {
+        "label": "None",
+        "value": "none",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+    ],
+    "value": "soft",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Border width",
+    "name": "token.border",
+    "optionGroup": {
+      "id": "border",
+      "label": "Borders",
+    },
+    "options": [
+      {
+        "label": "Thin",
+        "value": "thin",
+      },
+      {
+        "label": "Thick",
+        "value": "thick",
+      },
+    ],
+    "value": "thin",
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Depth on buttons and fields",
+    "name": "token.effects.depth",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": true,
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Grain on surfaces",
+    "name": "token.effects.noise",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": false,
+  },
+]
+`;
+
+exports[`the Theme tab's fields (5.57: pinned before the description) > draws a theme made its own way in Advanced mode 1`] = `
+[
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Theme",
+    "name": "preset",
+    "optionGroup": {
+      "id": "preset",
+      "label": "Theme",
+    },
+    "options": [
+      {
+        "label": "from-a-newer-version",
+        "value": "from-a-newer-version",
+      },
+      {
+        "label": "Light",
+        "value": "light",
+      },
+      {
+        "label": "Dark",
+        "value": "dark",
+      },
+      {
+        "label": "High contrast",
+        "value": "high-contrast-rounded",
+      },
+      {
+        "label": "Bistro",
+        "value": "bistro",
+      },
+      {
+        "label": "Atelier",
+        "value": "atelier",
+      },
+      {
+        "label": "Workshop",
+        "value": "workshop",
+      },
+      {
+        "label": "Clarity",
+        "value": "clarity",
+      },
+      {
+        "label": "Meridian",
+        "value": "meridian",
+      },
+      {
+        "label": "Darkroom",
+        "value": "darkroom",
+      },
+      {
+        "label": "Market",
+        "value": "market",
+      },
+      {
+        "label": "Gazette",
+        "value": "gazette",
+      },
+      {
+        "label": "Harbour",
+        "value": "harbour",
+      },
+      {
+        "label": "Linen",
+        "value": "linen",
+      },
+      {
+        "label": "Studio",
+        "value": "studio",
+      },
+      {
+        "label": "Playground",
+        "value": "playground",
+      },
+    ],
+    "value": "from-a-newer-version",
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "color.primary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.24,
+      "h": 277.023,
+      "l": 0.45,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "color.secondary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.53,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "color.accent",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.5,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "color.base-100",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0,
+      "h": 0,
+      "l": 1,
+    },
+    "warnings": [],
+  },
+  {
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "color.base-content",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.006,
+      "h": 285.885,
+      "l": 0.21,
+    },
+    "warnings": [],
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Font pairing",
+    "name": "fonts.pairing",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "options": [
+      {
+        "label": "Simple",
+        "value": "simple",
+      },
+      {
+        "label": "Classic",
+        "value": "classic",
+      },
+      {
+        "label": "Modern",
+        "value": "modern",
+      },
+      {
+        "label": "Friendly",
+        "value": "friendly",
+      },
+      {
+        "label": "Elegant",
+        "value": "elegant",
+      },
+      {
+        "label": "Editorial",
+        "value": "editorial",
+      },
+      {
+        "label": "Bold",
+        "value": "bold",
+      },
+      {
+        "label": "Warm",
+        "value": "warm",
+      },
+      {
+        "label": "Crisp",
+        "value": "crisp",
+      },
+      {
+        "label": "Bookish",
+        "value": "bookish",
+      },
+      {
+        "label": "Technical",
+        "value": "technical",
+      },
+      {
+        "label": "Playful",
+        "value": "playful",
+      },
+      {
+        "label": "Handmade",
+        "value": "handmade",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+      {
+        "label": "Luxury",
+        "value": "luxury",
+      },
+      {
+        "label": "Your own",
+        "value": "own",
+      },
+    ],
+    "value": "own",
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Headings",
+    "name": "fonts.heading",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "serif",
+      "family": "Merriweather",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Body text",
+    "name": "fonts.body",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Atkinson Hyperlegible",
+    },
+  },
+  {
+    "group": "content",
+    "help": "For text whose Font is set to Accent in its Style tab.",
+    "kind": "font",
+    "label": "Accent",
+    "name": "fonts.accent",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1",
+    "name": "textSize.h1",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "sm",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2",
+    "name": "textSize.h2",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "3xl",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3",
+    "name": "textSize.h3",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "xl",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4",
+    "name": "textSize.h4",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "lg",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5",
+    "name": "textSize.h5",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "base",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6",
+    "name": "textSize.h6",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "sm",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Body text",
+    "name": "textSize.body",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "lg",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Small text",
+    "name": "textSize.small",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "12 px",
+        "value": "xs",
+      },
+      {
+        "label": "14 px",
+        "value": "sm",
+      },
+      {
+        "label": "16 px",
+        "value": "base",
+      },
+      {
+        "label": "18 px",
+        "value": "lg",
+      },
+      {
+        "label": "20 px",
+        "value": "xl",
+      },
+      {
+        "label": "24 px",
+        "value": "2xl",
+      },
+      {
+        "label": "30 px",
+        "value": "3xl",
+      },
+      {
+        "label": "36 px",
+        "value": "4xl",
+      },
+      {
+        "label": "48 px",
+        "value": "5xl",
+      },
+      {
+        "label": "60 px",
+        "value": "6xl",
+      },
+    ],
+    "value": "sm",
+  },
+  {
+    "group": "content",
+    "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
+    "kind": "select",
+    "label": "Animations",
+    "name": "token.animations",
+    "optionGroup": {
+      "id": "animations",
+      "label": "Animations",
+    },
+    "options": [
+      {
+        "label": "Off",
+        "value": "off",
+      },
+      {
+        "label": "Subtle",
+        "value": "subtle",
+      },
+      {
+        "label": "Lively",
+        "value": "lively",
+      },
+    ],
+    "value": "lively",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letters",
+    "name": "token.headings.case",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "As written",
+        "value": "normal",
+      },
+      {
+        "label": "Capitals",
+        "value": "uppercase",
+      },
+      {
+        "label": "Small capitals",
+        "value": "small-caps",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letter spacing",
+    "name": "token.headings.tracking",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Wide",
+        "value": "wide",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button shape",
+    "name": "token.buttons.shape",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Pill",
+        "value": "pill",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button size",
+    "name": "token.buttons.size",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Small",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button style",
+    "name": "token.buttons.style",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Filled",
+        "value": "filled",
+      },
+      {
+        "label": "Outline",
+        "value": "outline",
+      },
+      {
+        "label": "Text only",
+        "value": "ghost",
+      },
+    ],
+    "value": "filled",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Underline links",
+    "name": "token.links.underline",
+    "optionGroup": {
+      "id": "links",
+      "label": "Links",
+    },
+    "options": [
+      {
+        "label": "Always",
+        "value": "always",
+      },
+      {
+        "label": "On hover only",
+        "value": "hover",
+      },
+    ],
+    "value": "always",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of boxes and cards",
+    "name": "token.radius.box",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of buttons and fields",
+    "name": "token.radius.field",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "s",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of checkboxes and badges",
+    "name": "token.radius.selector",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Image corners",
+    "name": "token.images.corners",
+    "optionGroup": {
+      "id": "images",
+      "label": "Images",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Card style",
+    "name": "token.cards.style",
+    "optionGroup": {
+      "id": "cards",
+      "label": "Cards",
+    },
+    "options": [
+      {
+        "label": "Flat",
+        "value": "flat",
+      },
+      {
+        "label": "Outlined",
+        "value": "outlined",
+      },
+      {
+        "label": "Raised",
+        "value": "raised",
+      },
+    ],
+    "value": "flat",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Section backgrounds",
+    "name": "token.sections.rhythm",
+    "optionGroup": {
+      "id": "sections",
+      "label": "Sections",
+    },
+    "options": [
+      {
+        "label": "All the same",
+        "value": "plain",
+      },
+      {
+        "label": "Alternating",
+        "value": "alternating",
+      },
+    ],
+    "value": "plain",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Room around things",
+    "name": "token.spacing",
+    "optionGroup": {
+      "id": "spacing",
+      "label": "Spacing",
+    },
+    "options": [
+      {
+        "label": "Compact",
+        "value": "compact",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Roomy",
+        "value": "roomy",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Shadows",
+    "name": "token.shadow",
+    "optionGroup": {
+      "id": "shadow",
+      "label": "Shadows",
+    },
+    "options": [
+      {
+        "label": "None",
+        "value": "none",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+    ],
+    "value": "soft",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Border width",
+    "name": "token.border",
+    "optionGroup": {
+      "id": "border",
+      "label": "Borders",
+    },
+    "options": [
+      {
+        "label": "Thin",
+        "value": "thin",
+      },
+      {
+        "label": "Thick",
+        "value": "thick",
+      },
+    ],
+    "value": "thin",
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Depth on buttons and fields",
+    "name": "token.effects.depth",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": true,
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Grain on surfaces",
+    "name": "token.effects.noise",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": false,
+  },
+]
+`;
+
+exports[`the Theme tab's fields (5.57: pinned before the description) > draws a theme made its own way in Simple mode 1`] = `
+[
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Theme",
+    "name": "preset",
+    "optionGroup": {
+      "id": "preset",
+      "label": "Theme",
+    },
+    "options": [
+      {
+        "label": "from-a-newer-version",
+        "value": "from-a-newer-version",
+      },
+      {
+        "label": "Light",
+        "value": "light",
+      },
+      {
+        "label": "Dark",
+        "value": "dark",
+      },
+      {
+        "label": "High contrast",
+        "value": "high-contrast-rounded",
+      },
+      {
+        "label": "Bistro",
+        "value": "bistro",
+      },
+      {
+        "label": "Atelier",
+        "value": "atelier",
+      },
+      {
+        "label": "Workshop",
+        "value": "workshop",
+      },
+      {
+        "label": "Clarity",
+        "value": "clarity",
+      },
+      {
+        "label": "Meridian",
+        "value": "meridian",
+      },
+      {
+        "label": "Darkroom",
+        "value": "darkroom",
+      },
+      {
+        "label": "Market",
+        "value": "market",
+      },
+      {
+        "label": "Gazette",
+        "value": "gazette",
+      },
+      {
+        "label": "Harbour",
+        "value": "harbour",
+      },
+      {
+        "label": "Linen",
+        "value": "linen",
+      },
+      {
+        "label": "Studio",
+        "value": "studio",
+      },
+      {
+        "label": "Playground",
+        "value": "playground",
+      },
+    ],
+    "value": "from-a-newer-version",
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "color.primary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.24,
+      "h": 277.023,
+      "l": 0.45,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "color.secondary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.53,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "color.accent",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.5,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "color.base-100",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0,
+      "h": 0,
+      "l": 1,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "color.base-content",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.006,
+      "h": 285.885,
+      "l": 0.21,
+    },
+    "warnings": [],
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Font pairing",
+    "name": "fonts.pairing",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "options": [
+      {
+        "label": "Simple",
+        "value": "simple",
+      },
+      {
+        "label": "Classic",
+        "value": "classic",
+      },
+      {
+        "label": "Modern",
+        "value": "modern",
+      },
+      {
+        "label": "Friendly",
+        "value": "friendly",
+      },
+      {
+        "label": "Elegant",
+        "value": "elegant",
+      },
+      {
+        "label": "Editorial",
+        "value": "editorial",
+      },
+      {
+        "label": "Bold",
+        "value": "bold",
+      },
+      {
+        "label": "Warm",
+        "value": "warm",
+      },
+      {
+        "label": "Crisp",
+        "value": "crisp",
+      },
+      {
+        "label": "Bookish",
+        "value": "bookish",
+      },
+      {
+        "label": "Technical",
+        "value": "technical",
+      },
+      {
+        "label": "Playful",
+        "value": "playful",
+      },
+      {
+        "label": "Handmade",
+        "value": "handmade",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+      {
+        "label": "Luxury",
+        "value": "luxury",
+      },
+      {
+        "label": "Your own",
+        "value": "own",
+      },
+    ],
+    "value": "own",
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Headings",
+    "name": "fonts.heading",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "serif",
+      "family": "Merriweather",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Body text",
+    "name": "fonts.body",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Atkinson Hyperlegible",
+    },
+  },
+  {
+    "group": "content",
+    "help": "For text whose Font is set to Accent in its Style tab.",
+    "kind": "font",
+    "label": "Accent",
+    "name": "fonts.accent",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Text size",
+    "name": "textScale",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "Smaller",
+        "value": "smaller",
+      },
+      {
+        "label": "Standard",
+        "value": "standard",
+      },
+      {
+        "label": "Larger",
+        "value": "larger",
+      },
+      {
+        "label": "Your own",
+        "value": "own",
+      },
+    ],
+    "value": "own",
+  },
+  {
+    "group": "content",
+    "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
+    "kind": "select",
+    "label": "Animations",
+    "name": "token.animations",
+    "optionGroup": {
+      "id": "animations",
+      "label": "Animations",
+    },
+    "options": [
+      {
+        "label": "Off",
+        "value": "off",
+      },
+      {
+        "label": "Subtle",
+        "value": "subtle",
+      },
+      {
+        "label": "Lively",
+        "value": "lively",
+      },
+    ],
+    "value": "lively",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letters",
+    "name": "token.headings.case",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "As written",
+        "value": "normal",
+      },
+      {
+        "label": "Capitals",
+        "value": "uppercase",
+      },
+      {
+        "label": "Small capitals",
+        "value": "small-caps",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letter spacing",
+    "name": "token.headings.tracking",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Wide",
+        "value": "wide",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button shape",
+    "name": "token.buttons.shape",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Pill",
+        "value": "pill",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button size",
+    "name": "token.buttons.size",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Small",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button style",
+    "name": "token.buttons.style",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Filled",
+        "value": "filled",
+      },
+      {
+        "label": "Outline",
+        "value": "outline",
+      },
+      {
+        "label": "Text only",
+        "value": "ghost",
+      },
+    ],
+    "value": "filled",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Underline links",
+    "name": "token.links.underline",
+    "optionGroup": {
+      "id": "links",
+      "label": "Links",
+    },
+    "options": [
+      {
+        "label": "Always",
+        "value": "always",
+      },
+      {
+        "label": "On hover only",
+        "value": "hover",
+      },
+    ],
+    "value": "always",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of boxes and cards",
+    "name": "token.radius.box",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of buttons and fields",
+    "name": "token.radius.field",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "s",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of checkboxes and badges",
+    "name": "token.radius.selector",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Image corners",
+    "name": "token.images.corners",
+    "optionGroup": {
+      "id": "images",
+      "label": "Images",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Card style",
+    "name": "token.cards.style",
+    "optionGroup": {
+      "id": "cards",
+      "label": "Cards",
+    },
+    "options": [
+      {
+        "label": "Flat",
+        "value": "flat",
+      },
+      {
+        "label": "Outlined",
+        "value": "outlined",
+      },
+      {
+        "label": "Raised",
+        "value": "raised",
+      },
+    ],
+    "value": "flat",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Section backgrounds",
+    "name": "token.sections.rhythm",
+    "optionGroup": {
+      "id": "sections",
+      "label": "Sections",
+    },
+    "options": [
+      {
+        "label": "All the same",
+        "value": "plain",
+      },
+      {
+        "label": "Alternating",
+        "value": "alternating",
+      },
+    ],
+    "value": "plain",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Room around things",
+    "name": "token.spacing",
+    "optionGroup": {
+      "id": "spacing",
+      "label": "Spacing",
+    },
+    "options": [
+      {
+        "label": "Compact",
+        "value": "compact",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Roomy",
+        "value": "roomy",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Shadows",
+    "name": "token.shadow",
+    "optionGroup": {
+      "id": "shadow",
+      "label": "Shadows",
+    },
+    "options": [
+      {
+        "label": "None",
+        "value": "none",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+    ],
+    "value": "soft",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Border width",
+    "name": "token.border",
+    "optionGroup": {
+      "id": "border",
+      "label": "Borders",
+    },
+    "options": [
+      {
+        "label": "Thin",
+        "value": "thin",
+      },
+      {
+        "label": "Thick",
+        "value": "thick",
+      },
+    ],
+    "value": "thin",
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Depth on buttons and fields",
+    "name": "token.effects.depth",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": true,
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Grain on surfaces",
+    "name": "token.effects.noise",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": false,
+  },
+]
+`;
+
+exports[`the Theme tab's fields (5.57: pinned before the description) > draws one of the person's own themes as theirs 1`] = `
+[
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Theme",
+    "name": "preset",
+    "optionGroup": {
+      "id": "preset",
+      "label": "Theme",
+    },
+    "options": [
+      {
+        "label": "Harbour",
+        "value": "own:th-0000000001",
+      },
+      {
+        "label": "Light",
+        "value": "light",
+      },
+      {
+        "label": "Dark",
+        "value": "dark",
+      },
+      {
+        "label": "High contrast",
+        "value": "high-contrast-rounded",
+      },
+      {
+        "label": "Bistro",
+        "value": "bistro",
+      },
+      {
+        "label": "Atelier",
+        "value": "atelier",
+      },
+      {
+        "label": "Workshop",
+        "value": "workshop",
+      },
+      {
+        "label": "Clarity",
+        "value": "clarity",
+      },
+      {
+        "label": "Meridian",
+        "value": "meridian",
+      },
+      {
+        "label": "Darkroom",
+        "value": "darkroom",
+      },
+      {
+        "label": "Market",
+        "value": "market",
+      },
+      {
+        "label": "Gazette",
+        "value": "gazette",
+      },
+      {
+        "label": "Harbour",
+        "value": "harbour",
+      },
+      {
+        "label": "Linen",
+        "value": "linen",
+      },
+      {
+        "label": "Studio",
+        "value": "studio",
+      },
+      {
+        "label": "Playground",
+        "value": "playground",
+      },
+    ],
+    "value": "own:th-0000000001",
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "color.primary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.24,
+      "h": 277.023,
+      "l": 0.45,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "color.secondary",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.53,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "color.accent",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.5,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "color.base-100",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0,
+      "h": 0,
+      "l": 1,
+    },
+    "warnings": [],
+  },
+  {
+    "code": false,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "color.base-content",
+    "optionGroup": {
+      "id": "colors",
+      "label": "Colours",
+    },
+    "suggestion": undefined,
+    "value": {
+      "c": 0.006,
+      "h": 285.885,
+      "l": 0.21,
+    },
+    "warnings": [],
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Font pairing",
+    "name": "fonts.pairing",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "options": [
+      {
+        "label": "Simple",
+        "value": "simple",
+      },
+      {
+        "label": "Classic",
+        "value": "classic",
+      },
+      {
+        "label": "Modern",
+        "value": "modern",
+      },
+      {
+        "label": "Friendly",
+        "value": "friendly",
+      },
+      {
+        "label": "Elegant",
+        "value": "elegant",
+      },
+      {
+        "label": "Editorial",
+        "value": "editorial",
+      },
+      {
+        "label": "Bold",
+        "value": "bold",
+      },
+      {
+        "label": "Warm",
+        "value": "warm",
+      },
+      {
+        "label": "Crisp",
+        "value": "crisp",
+      },
+      {
+        "label": "Bookish",
+        "value": "bookish",
+      },
+      {
+        "label": "Technical",
+        "value": "technical",
+      },
+      {
+        "label": "Playful",
+        "value": "playful",
+      },
+      {
+        "label": "Handmade",
+        "value": "handmade",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+      {
+        "label": "Luxury",
+        "value": "luxury",
+      },
+    ],
+    "value": "simple",
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Headings",
+    "name": "fonts.heading",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "font",
+    "label": "Body text",
+    "name": "fonts.body",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "help": "For text whose Font is set to Accent in its Style tab.",
+    "kind": "font",
+    "label": "Accent",
+    "name": "fonts.accent",
+    "optionGroup": {
+      "id": "fonts",
+      "label": "Fonts",
+    },
+    "value": {
+      "fallback": "sans-serif",
+      "family": "Inter",
+    },
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Text size",
+    "name": "textScale",
+    "optionGroup": {
+      "id": "textSizes",
+      "label": "Text sizes",
+    },
+    "options": [
+      {
+        "label": "Smaller",
+        "value": "smaller",
+      },
+      {
+        "label": "Standard",
+        "value": "standard",
+      },
+      {
+        "label": "Larger",
+        "value": "larger",
+      },
+    ],
+    "value": "standard",
+  },
+  {
+    "group": "content",
+    "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
+    "kind": "select",
+    "label": "Animations",
+    "name": "token.animations",
+    "optionGroup": {
+      "id": "animations",
+      "label": "Animations",
+    },
+    "options": [
+      {
+        "label": "Off",
+        "value": "off",
+      },
+      {
+        "label": "Subtle",
+        "value": "subtle",
+      },
+      {
+        "label": "Lively",
+        "value": "lively",
+      },
+    ],
+    "value": "off",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letters",
+    "name": "token.headings.case",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "As written",
+        "value": "normal",
+      },
+      {
+        "label": "Capitals",
+        "value": "uppercase",
+      },
+      {
+        "label": "Small capitals",
+        "value": "small-caps",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Heading letter spacing",
+    "name": "token.headings.tracking",
+    "optionGroup": {
+      "id": "headings",
+      "label": "Headings",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Wide",
+        "value": "wide",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button shape",
+    "name": "token.buttons.shape",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Pill",
+        "value": "pill",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button size",
+    "name": "token.buttons.size",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Small",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Button style",
+    "name": "token.buttons.style",
+    "optionGroup": {
+      "id": "buttons",
+      "label": "Buttons",
+    },
+    "options": [
+      {
+        "label": "Filled",
+        "value": "filled",
+      },
+      {
+        "label": "Outline",
+        "value": "outline",
+      },
+      {
+        "label": "Text only",
+        "value": "ghost",
+      },
+    ],
+    "value": "filled",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Underline links",
+    "name": "token.links.underline",
+    "optionGroup": {
+      "id": "links",
+      "label": "Links",
+    },
+    "options": [
+      {
+        "label": "Always",
+        "value": "always",
+      },
+      {
+        "label": "On hover only",
+        "value": "hover",
+      },
+    ],
+    "value": "always",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of boxes and cards",
+    "name": "token.radius.box",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of buttons and fields",
+    "name": "token.radius.field",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "s",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Corners of checkboxes and badges",
+    "name": "token.radius.selector",
+    "optionGroup": {
+      "id": "radius",
+      "label": "Corners",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "none",
+      },
+      {
+        "label": "Slight",
+        "value": "s",
+      },
+      {
+        "label": "Medium",
+        "value": "m",
+      },
+      {
+        "label": "Large",
+        "value": "l",
+      },
+      {
+        "label": "Extra large",
+        "value": "xl",
+      },
+      {
+        "label": "Round",
+        "value": "full",
+      },
+    ],
+    "value": "m",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Image corners",
+    "name": "token.images.corners",
+    "optionGroup": {
+      "id": "images",
+      "label": "Images",
+    },
+    "options": [
+      {
+        "label": "Square",
+        "value": "square",
+      },
+      {
+        "label": "Rounded",
+        "value": "rounded",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+    ],
+    "value": "rounded",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Card style",
+    "name": "token.cards.style",
+    "optionGroup": {
+      "id": "cards",
+      "label": "Cards",
+    },
+    "options": [
+      {
+        "label": "Flat",
+        "value": "flat",
+      },
+      {
+        "label": "Outlined",
+        "value": "outlined",
+      },
+      {
+        "label": "Raised",
+        "value": "raised",
+      },
+    ],
+    "value": "flat",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Section backgrounds",
+    "name": "token.sections.rhythm",
+    "optionGroup": {
+      "id": "sections",
+      "label": "Sections",
+    },
+    "options": [
+      {
+        "label": "All the same",
+        "value": "plain",
+      },
+      {
+        "label": "Alternating",
+        "value": "alternating",
+      },
+    ],
+    "value": "plain",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Room around things",
+    "name": "token.spacing",
+    "optionGroup": {
+      "id": "spacing",
+      "label": "Spacing",
+    },
+    "options": [
+      {
+        "label": "Compact",
+        "value": "compact",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Roomy",
+        "value": "roomy",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Shadows",
+    "name": "token.shadow",
+    "optionGroup": {
+      "id": "shadow",
+      "label": "Shadows",
+    },
+    "options": [
+      {
+        "label": "None",
+        "value": "none",
+      },
+      {
+        "label": "Soft",
+        "value": "soft",
+      },
+      {
+        "label": "Strong",
+        "value": "strong",
+      },
+    ],
+    "value": "soft",
+  },
+  {
+    "group": "content",
+    "kind": "select",
+    "label": "Border width",
+    "name": "token.border",
+    "optionGroup": {
+      "id": "border",
+      "label": "Borders",
+    },
+    "options": [
+      {
+        "label": "Thin",
+        "value": "thin",
+      },
+      {
+        "label": "Thick",
+        "value": "thick",
+      },
+    ],
+    "value": "thin",
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Depth on buttons and fields",
+    "name": "token.effects.depth",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": true,
+  },
+  {
+    "group": "content",
+    "kind": "toggle",
+    "label": "Grain on surfaces",
+    "name": "token.effects.noise",
+    "optionGroup": {
+      "id": "effects",
+      "label": "Effects",
+    },
+    "value": false,
+  },
+]
+`;

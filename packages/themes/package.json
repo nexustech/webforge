@@ -8,13 +8,13 @@
     "./font-plan": "./src/fonts/plan.ts"
   },
   "devDependencies": {
-    "@webforge/i18n": "workspace:*",
     "@webforge/test-run": "workspace:*",
     "fast-check": "4.10.2",
     "happy-dom": "21.0.4",
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@webforge/i18n": "workspace:*",
     "@webforge/model": "workspace:*",
     "zod": "catalog:"
   }

@@ -2,6 +2,7 @@ import { isMessageKey, t } from "@webforge/i18n";
 import type { Breakpoint, TextStyle, ThemeTokens } from "@webforge/model";
 import { CUSTOM_COLOUR } from "@webforge/model";
 import { isOverridden, valueAt } from "./responsive-value.js";
+import { themeFieldOf } from "./theme-field-name.js";
 
 /**
  * Where an Appearance field's value comes from, in words (3.12, CT-3), and what shows it: a Theme
@@ -85,7 +86,7 @@ function tokenOf(
   const { name, corners, theme, textStyle } = input;
   const words = (key: string, value: string) => {
     const word = `theme.token.${key}.${value}`;
-    return { field: `token.${key}`, value: isMessageKey(word) ? t(word) : value };
+    return { field: themeFieldOf(key), value: isMessageKey(word) ? t(word) : value };
   };
   switch (name) {
     case "lookCorners":
@@ -97,7 +98,10 @@ function tokenOf(
     case "lookSize":
       return textStyle === undefined
         ? undefined
-        : { field: `textSize.${textStyle}`, value: t(`theme.textStyle.${textStyle}`) };
+        : {
+            field: themeFieldOf(`typeScale.${textStyle}.size`),
+            value: t(`theme.textStyle.${textStyle}`),
+          };
     default:
       return undefined;
   }

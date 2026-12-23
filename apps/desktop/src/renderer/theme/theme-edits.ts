@@ -7,7 +7,6 @@ import {
 import {
   type ColorRole,
   copyTheme,
-  DEFAULT_THEME,
   eachNode,
   type FontRef,
   type NodeDoc,
@@ -15,22 +14,33 @@ import {
   type Oklch,
   type SiteDoc,
   sameJson,
-  TEXT_SIZES,
+  type TEXT_SIZES,
   TEXT_STYLES,
   type TextStyle,
   type ThemeTokens,
 } from "@webforge/model";
-import type { BrandProposal, FontPairing } from "@webforge/themes";
+import type {
+  BrandProposal,
+  EssentialColour,
+  FontPairing,
+  FontRole,
+  TextScale,
+  TokenSetting,
+} from "@webforge/themes";
 import {
   brandedTheme,
+  COLOUR_ROLE_KEYS,
   catalogueFont,
+  FONT_ROLES,
   fontRefOf,
   inverseColors,
-  themePreset,
+  setTokenValue,
+  textScaleOf,
+  textScaleSizes,
+  tokenValue,
 } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
-import { isSiteWide, setTokenValue, type TokenControl, tokenValue } from "./theme-controls.js";
 
 /** What the theme's edits change the site through: its history, as labelled undo steps. */
 export type ThemeSession = Pick<EditorSession, "edit"> & {
@@ -113,12 +123,6 @@ export function ownCopyName(name: string, taken: readonly string[]): string {
   return candidate;
 }
 
-/** The colours the Theme tab offers by the glossary's names (23 Oct 2026). */
-export const QUICK_COLORS = ["primary", "secondary", "accent", "base-100", "base-content"] as const;
-
-/** One of {@link QUICK_COLORS}. */
-export type QuickColor = (typeof QUICK_COLORS)[number];
-
 /** The brand colours, which reversed sections take in their own lightness (#200). */
 const BRAND_COLORS: readonly ColorRole[] = ["primary", "secondary", "accent"];
 
@@ -139,42 +143,13 @@ function setPageColor(tokens: ThemeTokens, role: ColorRole, color: Oklch): void 
   }
 }
 
-/** Each colour's name (glossary) and its undo step's. */
-export const COLOR_WORDS: Readonly<
-  Record<QuickColor, { readonly name: ComponentMessageKey; readonly history: ComponentMessageKey }>
-> = {
-  primary: { name: "colour.role.brand", history: "theme.history.color.brand" },
-  secondary: { name: "colour.role.accent", history: "theme.history.color.accent" },
-  accent: { name: "colour.role.secondAccent", history: "theme.history.color.secondAccent" },
-  "base-100": { name: "colour.role.surface", history: "theme.history.color.surface" },
-  "base-content": { name: "colour.role.text", history: "theme.history.color.text" },
-};
-
-/**
- * Every colour role's name, as Theme Studio's palette rows show it: the glossary's Brand, Accent,
- * Second accent, Surface and Text, the surfaces after them, and each colour's text.
- */
-export const ROLE_NAMES: Readonly<Record<ColorRole, ComponentMessageKey>> = {
-  "base-100": "colour.role.surface",
-  "base-200": "theme.role.surface2",
-  "base-300": "theme.role.surface3",
-  "base-content": "colour.role.text",
-  primary: "colour.role.brand",
-  "primary-content": "theme.role.onBrand",
-  secondary: "colour.role.accent",
-  "secondary-content": "theme.role.onAccent",
-  accent: "colour.role.secondAccent",
-  "accent-content": "theme.role.onSecondAccent",
-  neutral: "theme.role.neutral",
-  "neutral-content": "theme.role.onNeutral",
-  info: "theme.role.info",
-  "info-content": "theme.role.onInfo",
-  success: "theme.role.success",
-  "success-content": "theme.role.onSuccess",
-  warning: "theme.role.warning",
-  "warning-content": "theme.role.onWarning",
-  error: "theme.role.error",
-  "error-content": "theme.role.onError",
+/** Each essential colour's undo step's name; its own name is `COLOUR_ROLE_KEYS`' (glossary). */
+const COLOR_HISTORY: Readonly<Record<EssentialColour, ComponentMessageKey>> = {
+  primary: "theme.history.color.brand",
+  secondary: "theme.history.color.accent",
+  accent: "theme.history.color.secondAccent",
+  "base-100": "theme.history.color.surface",
+  "base-content": "theme.history.color.text",
 };
 
 /** A preset's name (`theme.preset.<name>`); its own name for one the catalogue hasn't named yet. */
@@ -309,22 +284,22 @@ export async function changeTheme(
 export function setToken(
   session: ThemeSession,
   asks: ThemeAsks,
-  control: TokenControl,
+  setting: TokenSetting,
   value: unknown,
 ): Promise<boolean> {
-  if (tokenValue(theme(session), control) === value) return Promise.resolve(false);
-  const change = t(`theme.history.${control.group}` as ComponentMessageKey);
+  if (tokenValue(theme(session), setting) === value) return Promise.resolve(false);
+  const change = t(`theme.history.${setting.group}` as ComponentMessageKey);
   return changeTheme(
     session,
     asks,
     change,
     {
       toast: (pages) => plural("theme.changed.style", pages, { change }),
-      toastId: `theme-token:${control.group}`,
+      toastId: `theme-token:${setting.group}`,
     },
-    (tokens) => setTokenValue(tokens, control, value),
+    (tokens) => setTokenValue(tokens, setting, value),
     // The site's own choice (Animations) leaves a built-in theme built in: no copy of it is saved.
-    { keepBuiltIn: isSiteWide(control) },
+    { keepBuiltIn: setting.siteWide },
   );
 }
 
@@ -427,45 +402,6 @@ export function setTextSize(
 }
 
 /**
- * Simple mode's text sizes (LF-16): the theme's own, as its preset has them, or every style one size
- * smaller or larger.
- */
-export const TEXT_SCALES = ["smaller", "standard", "larger"] as const;
-
-/** One of {@link TEXT_SCALES}. */
-export type TextScale = (typeof TEXT_SCALES)[number];
-
-/** How many sizes each style moves at each of {@link TEXT_SCALES}. */
-const SCALE_STEP: Readonly<Record<TextScale, number>> = { smaller: -1, standard: 0, larger: 1 };
-
-/**
- * The size of each of `theme`'s text styles at `scale`: its preset's, a size smaller or larger
- * (the smallest and largest stay). A theme from a preset this app doesn't list (a newer version's)
- * has the default theme's.
- */
-export function textScaleSizes(
-  theme: ThemeTokens,
-  scale: TextScale,
-): Readonly<Record<TextStyle, (typeof TEXT_SIZES)[number]>> {
-  const standard = (themePreset(theme.preset) ?? DEFAULT_THEME).typeScale;
-  const sizes = {} as Record<TextStyle, (typeof TEXT_SIZES)[number]>;
-  for (const style of TEXT_STYLES) {
-    const at = TEXT_SIZES.indexOf(standard[style].size) + SCALE_STEP[scale];
-    sizes[style] =
-      TEXT_SIZES[Math.min(Math.max(at, 0), TEXT_SIZES.length - 1)] ?? standard[style].size;
-  }
-  return sizes;
-}
-
-/** Which of {@link TEXT_SCALES} `theme`'s text sizes are, if they are one: none once sized one by one. */
-export function textScaleOf(theme: ThemeTokens): TextScale | undefined {
-  return TEXT_SCALES.find((scale) => {
-    const sizes = textScaleSizes(theme, scale);
-    return TEXT_STYLES.every((style) => theme.typeScale[style].size === sizes[style]);
-  });
-}
-
-/**
  * Sets every text style's size to `scale`'s (Simple mode's Text size, LF-16): one step, "Changed
  * text size", or none if they are that already.
  */
@@ -528,7 +464,7 @@ export async function setPaletteColor(
   const tokens = theme(session);
   const now = (palette === "colors" ? tokens.colors : inverseColors(tokens))[role];
   if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
-  const name = t(ROLE_NAMES[role]);
+  const name = t(COLOUR_ROLE_KEYS[role]);
   const reversed = palette === "inverse";
   return changeTheme(
     session,
@@ -639,23 +575,20 @@ export async function switchPreset(
 export async function setColor(
   session: ThemeSession,
   asks: ThemeAsks,
-  role: QuickColor,
+  role: EssentialColour,
   color: Oklch,
 ): Promise<boolean> {
   const now = theme(session).colors[role];
   if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
-  const name = t(COLOR_WORDS[role].name);
+  const name = t(COLOUR_ROLE_KEYS[role]);
   return changeTheme(
     session,
     asks,
-    t(COLOR_WORDS[role].history),
+    t(COLOR_HISTORY[role]),
     { toast: (pages) => plural("theme.changed.color", pages, { name }) },
     (tokens) => setPageColor(tokens, role, color),
   );
 }
-
-/** The theme's fonts, by what each is for: headings, body text and the accent (3.22). */
-type FontRole = keyof ThemeTokens["fonts"];
 
 /** Sets the fonts: at once, one step, "Changed fonts", with an Undo toast (LF-15). */
 async function setFonts(
@@ -664,8 +597,7 @@ async function setFonts(
   fonts: Readonly<Record<FontRole, FontRef>>,
 ): Promise<boolean> {
   const now = theme(session).fonts;
-  const roles = ["heading", "body", "accent"] as const satisfies readonly FontRole[];
-  const changed = roles.filter((role) => now[role].family !== fonts[role].family);
+  const changed = FONT_ROLES.filter((role) => now[role].family !== fonts[role].family);
   if (changed.length === 0) {
     return false;
   }

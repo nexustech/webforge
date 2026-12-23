@@ -3,9 +3,9 @@ import { t } from "@webforge/i18n/components";
 import type { ColorRole, MenuItem, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import type { ComponentLibrary } from "@webforge/site-components";
+import { COLOUR_ROLE_KEYS } from "@webforge/themes";
 import { elementPlaceName, ON_PAGE, pageName, quotablePageName } from "../editor/element-place.js";
 import { colourRefName, type ShortfallWords, shortfallWords } from "../fields/index.js";
-import { ROLE_NAMES } from "../theme/index.js";
 
 /** The menu item `id`, dropdowns' items included. */
 function menuItem(site: SiteDoc, id: string): MenuItem | undefined {
@@ -16,8 +16,8 @@ function menuItem(site: SiteDoc, id: string): MenuItem | undefined {
 
 /** A theme colour's name, as Theme Studio has it. */
 const colourName = (role: unknown) =>
-  typeof role === "string" && Object.hasOwn(ROLE_NAMES, role)
-    ? t(ROLE_NAMES[role as ColorRole])
+  typeof role === "string" && Object.hasOwn(COLOUR_ROLE_KEYS, role)
+    ? t(COLOUR_ROLE_KEYS[role as ColorRole])
     : String(role);
 
 /**
