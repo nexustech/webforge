@@ -178,7 +178,13 @@ async function publishChecked(
         flow.showSiteCheck();
         return;
       case "sign-in-needed":
-        fail(t("publish.failed.signInNeeded"));
+        fail(
+          t(
+            versionId === undefined
+              ? "publish.failed.signInNeeded"
+              : "publish.failed.republishSignInNeeded",
+          ),
+        );
         flow.showDestinations();
         return;
       case "failed":

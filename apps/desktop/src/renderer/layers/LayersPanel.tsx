@@ -158,6 +158,7 @@ export function LayersPanel({
   // The rows get the same handlers every render, calling the panel's as they are now: so a row
   // draws again only when it changed, not whenever the selection does (#1406). Memoised by hand
   // (ADR 0010): the compiler makes this object again with `events`, and every row drew again.
+  // Not `useLatest`: the compiler can't see a custom hook's ref is stable, and drops this memo.
   const latest = useRef(events);
   useLayoutEffect(() => {
     latest.current = events;

@@ -97,6 +97,7 @@ function setUp(listed: readonly VersionSummary[] = [BEFORE], listing: "ok" | "fa
   render(<Dialog />);
   return {
     session,
+    versions,
     version,
     whileAway,
     present,
@@ -171,6 +172,33 @@ describe("While you were away (5.36, UA-3)", () => {
 
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByRole("button", { name: "Undo All of Cursor's Changes" })).toBeNull();
+  });
+
+  it("keeps every Undo All off in a later opening until a restore the person kept on ends (#2581)", async () => {
+    const { versions, whileAway, comeBack, user } = setUp();
+    const read = Promise.withResolvers<Awaited<ReturnType<typeof versions.readSite>>>();
+    const site = await versions.readSite();
+    versions.readSite.mockReturnValueOnce(read.promise);
+    whileAway.heard(unasked(), done("Changed the theme"));
+    comeBack();
+    await user.click(screen.getByRole("button", { name: "Undo All of Claude's Changes" }));
+    // Kept while it restores, then another change made unasked while they're away again.
+    await user.click(screen.getByRole("button", { name: "Keep" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    whileAway.heard(unasked(true, "Cursor"), {
+      status: "done",
+      label: "AI (Cursor): Added Gallery",
+    });
+    comeBack();
+
+    const cursor = screen.getByRole("button", { name: "Undo All of Cursor's Changes" });
+    expect(cursor.getAttribute("aria-disabled")).toBe("true");
+    await user.click(cursor);
+    expect(versions.list).toHaveBeenCalledOnce();
+
+    // The restore took Cursor's change back too, as it was made before it ended: listed no more.
+    read.resolve(site);
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("says so when the versions can't be listed, and changes nothing", async () => {

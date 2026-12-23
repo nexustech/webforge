@@ -7,6 +7,7 @@ import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import type { NewSiteRequest, ProjectResult } from "../../shared/ipc/project.js";
 import type { TemplateSummary, TemplatesApi } from "../../shared/ipc/templates.js";
 import { disposers } from "../editor/disposers.js";
+import { createGenerations } from "../editor/generations.js";
 import { reportFailure } from "../log.js";
 import { offerTour } from "../onboarding/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -93,13 +94,41 @@ export function registerSiteCommands({
 }: StartContext): () => void {
   const { project, templates, ai, prefs, assistant } = api;
   const open = createStore<Open | null>(() => null);
-  const show = (next: Open | null) => open.setState(next, true);
+  // The dialog's openings, and the reads before one (#2581): each command ends the last and reads
+  // in its own, as does every dialog shown, so an answer that comes after something else opened
+  // (a brief, the other command, a close) replaces nothing.
+  const openings = createGenerations(open);
+  const show = (next: Open | null) => {
+    openings.end();
+    open.setState(next, true);
+  };
   const listed = () => listTemplates(templates);
   let removed = false;
+  /**
+   * The person's command still reading what its dialog shows, while its setter is live: their
+   * dialog, all but open. `show` ends it.
+   */
+  let commandRead: { readonly live: () => boolean } | undefined;
 
   /** Says the brief shown, if any, came to nothing. */
   const decline = () => {
     void open.getState()?.brief?.answer("declined");
+  };
+
+  /**
+   * Runs a command's read in an opening of its own, then shows its dialog, unless something else
+   * has opened since: the latest command wins. A brief shown (an AI app can run the commands too)
+   * hears it came to nothing.
+   */
+  const showRead = (read: Promise<Open>) => {
+    openings.end();
+    const set = openings.setter();
+    commandRead = set;
+    return read.then((next) => {
+      if (!set.live()) return;
+      decline();
+      show(next);
+    });
   };
 
   const create = (request: NewSiteRequest) => {
@@ -206,12 +235,15 @@ export function registerSiteCommands({
       void answer("refused");
       return;
     }
-    if (open.getState() !== null) {
+    // Nor while the person's own command is reading what its dialog shows (#2581).
+    if (open.getState() !== null || commandRead?.live() === true) {
       void answer("busy");
       return;
     }
+    // Overtaken while the templates are read, by a command or another brief, it's busy too.
+    const set = openings.setter();
     void listTemplates(templates).then((list) => {
-      if (removed || open.getState() !== null) {
+      if (removed || !set.live() || open.getState() !== null) {
         void answer("busy");
         return;
       }
@@ -238,15 +270,17 @@ export function registerSiteCommands({
       id: COMMAND_IDS.newSite,
       label: t("command.newSite"),
       menu: "file",
-      run: () => listed().then((list) => show({ dialog: "newSite", templates: list })),
+      run: () => showRead(listed().then((list): Open => ({ dialog: "newSite", templates: list }))),
     }),
     commands.register({
       id: COMMAND_IDS.quickStart,
       label: t("command.quickStart"),
       menu: "file",
       run: () =>
-        Promise.all([listed(), assistantOn(assistant)]).then(([list, askAbout]) =>
-          show({ dialog: "quickStart", templates: list, askAbout }),
+        showRead(
+          Promise.all([listed(), assistantOn(assistant)]).then(
+            ([list, askAbout]): Open => ({ dialog: "quickStart", templates: list, askAbout }),
+          ),
         ),
     }),
     commands.register({
@@ -276,6 +310,7 @@ export function registerSiteCommands({
     () => removeExample(),
     () => {
       removed = true;
+      openings.end();
     },
   );
   return removers.dispose;

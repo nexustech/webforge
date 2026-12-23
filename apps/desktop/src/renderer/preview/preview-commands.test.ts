@@ -10,6 +10,7 @@ import { setFailureLog } from "../log.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { followersOf } from "../testing/followers.test-helper.js";
 import { failureContexts } from "../testing/log-watch.test-helper.js";
 import type { PhoneState } from "./PhonePreviewDialog.js";
 import { PREVIEW_UPDATE_MS, previewPageOf, registerPreviewCommands } from "./preview-commands.js";
@@ -75,6 +76,8 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
     onSitePicture: () => () => undefined,
   };
   const phoneState = createStore<PhoneState>(() => ({ status: "closed" }));
+  // How many listen to the phone's dialog: the commands do, until they're removed (#2581).
+  const listening = followersOf(phoneState);
   const tell = vi.fn();
   const confirmCode = vi.fn(
     async (): Promise<CodeDecision> => ({ go: true, keeps: () => true, allowListConfirmed: true }),
@@ -116,6 +119,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
     codeTrusted,
     phoneStopped,
     phoneStoppedListeners,
+    listening,
   };
 }
 
@@ -127,10 +131,15 @@ describe("previewPageOf (3.2)", () => {
   });
 });
 
+/** Lets `turns` turns of promises answer. */
+async function flush(turns: number) {
+  for (let turn = 0; turn < turns; turn++) await Promise.resolve();
+}
+
 /** Runs command `id` and lets what it waits for first (the code trust step, #649) answer. */
 async function runSettled(registry: ReturnType<typeof createCommandRegistry>, id: CommandId) {
   registry.run(id);
-  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+  await flush(5);
 }
 
 describe("registerPreviewCommands: the site's code (#649)", () => {
@@ -615,5 +624,102 @@ describe("registerPreviewCommands (3.2)", () => {
     edit("After");
     expect(api.update).not.toHaveBeenCalled();
     expect(registry.get(COMMAND_IDS.preview)).toBeUndefined();
+  });
+});
+
+describe("Preview on Phone's late answers (#2581)", () => {
+  const first: PhoneAddress = { status: "ready", url: "http://192.168.1.23:5002/first/" };
+  const second: PhoneAddress = { status: "ready", url: "http://192.168.1.23:5002/second/" };
+
+  /** Main's answer to each run of the phone's preview, held until the test settles it. */
+  function heldRuns(api: ReturnType<typeof setUp>["api"]) {
+    const runs: PromiseWithResolvers<PhoneAddress>[] = [];
+    api.phone.mockImplementation(() => {
+      const run = Promise.withResolvers<PhoneAddress>();
+      runs.push(run);
+      return run.promise;
+    });
+    return runs;
+  }
+  const settle = () => flush(10);
+
+  it("shows nothing of a run closed on in the next opening, and the next run's address once it comes", async () => {
+    const { registry, api, phoneState } = setUp();
+    const runs = heldRuns(api);
+
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    expect(phoneState.getState()).toEqual({ status: "starting" });
+    // Closed while it starts, as its dialog closes, then opened again.
+    phoneState.setState({ status: "closed" }, true);
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+
+    runs[0]?.reject(new Error("couldn't listen"));
+    await settle();
+    expect(phoneState.getState()).toEqual({ status: "starting" });
+
+    runs[1]?.resolve(second);
+    await settle();
+    expect(phoneState.getState()).toEqual(second);
+    expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeDefined();
+  });
+
+  it("keeps a dialog closed during its run closed, while the title bar says a phone can open it", async () => {
+    const { registry, api, phoneState } = setUp();
+    const runs = heldRuns(api);
+
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    phoneState.setState({ status: "closed" }, true);
+    runs[0]?.resolve(first);
+    await settle();
+
+    expect(phoneState.getState()).toEqual({ status: "closed" });
+    expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeDefined();
+  });
+
+  it("shows a run started after Stop Phone Preview", async () => {
+    const { registry, api, phoneState } = setUp(first);
+
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    await vi.waitFor(() => expect(phoneState.getState()).toEqual(first));
+    await runSettled(registry, COMMAND_IDS.stopPhonePreview);
+    await vi.waitFor(() => expect(phoneState.getState()).toEqual({ status: "closed" }));
+
+    api.phone.mockResolvedValueOnce(second);
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    await vi.waitFor(() => expect(phoneState.getState()).toEqual(second));
+  });
+
+  it("gives the phone's commands the latest run's address, not one it overtook that answers after", async () => {
+    const { registry, api, phoneState } = setUp();
+    const runs = heldRuns(api);
+
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    runs[1]?.resolve(second);
+    await settle();
+    runs[0]?.resolve(first);
+    await settle();
+
+    phoneState.setState({ status: "closed" }, true);
+    await runSettled(registry, COMMAND_IDS.showPhonePreview);
+    expect(phoneState.getState()).toEqual(second);
+  });
+
+  it("stops listening to the phone's dialog once removed, and a run under way then sets nothing", async () => {
+    const { registry, api, phoneState, remove, listening } = setUp();
+    const runs = heldRuns(api);
+    expect(listening()).toBe(1);
+
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    remove();
+    expect(listening()).toBe(0);
+    phoneState.setState({ status: "closed" }, true);
+    runs[0]?.resolve(first);
+    await settle();
+
+    expect(phoneState.getState()).toEqual({ status: "closed" });
+    // Nor puts the phone's commands back.
+    expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeUndefined();
+    expect(registry.get(COMMAND_IDS.showPhonePreview)).toBeUndefined();
   });
 });
