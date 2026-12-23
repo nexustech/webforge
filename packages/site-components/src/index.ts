@@ -46,7 +46,6 @@ export { hasElementRoot } from "./column-form.js";
 export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
 export { fieldsHiddenBy, libraryFields } from "./component-def.js";
 export { consentBannerHtml } from "./consent-banner.js";
-export { withComponents } from "./define.js";
 export { videoEmbed } from "./embed.js";
 export { acceptsFieldValue, MAX_TEXT_LENGTH } from "./field-values.js";
 export { boxFieldClasses, marginClasses, sectionPadding } from "./frame.js";
