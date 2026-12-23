@@ -61,6 +61,9 @@ describe("an item of a component the list lacks (#2158)", () => {
 
     expect(screen.getByRole("status").textContent).toBe(t("editPanel.cantShow"));
     expect(document.body.textContent).not.toContain(LEAKED);
+    // Only the message: no option group, so "Items", the Edit panel's own for a list, never shows.
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(document.body.textContent).not.toContain(t("editPanel.optionGroup.items"));
   });
 
   it("is deleted as one undo step named in words, and the undo brings it back whole", () => {
@@ -69,7 +72,7 @@ describe("an item of a component the list lacks (#2158)", () => {
 
     expect(deleteSelected(session)).toEqual({});
     expect(currentPage(session)?.doc.content.some((node) => node.type === LEAKED)).toBe(false);
-    expect(session.history.entries().at(-1)?.label).toBe(t("history.deleted", { item: NAME }));
+    expect(session.history.entries().at(-1)?.label).toBe("Deleted item that can’t be shown");
 
     session.history.undo();
     // Its values and the element in its slot, as they were.

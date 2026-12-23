@@ -14,3 +14,12 @@ export function componentLabel(
     t("canvas.cantShow.name")
   );
 }
+
+/**
+ * `label`, from {@link componentLabel}, as a sentence names it (D2, T5): "Deleted item that can’t
+ * be shown", in lower case, where a component's own label, a name, stays as it is ("Deleted
+ * Heading").
+ */
+export function labelInSentence(label: string): string {
+  return label === t("canvas.cantShow.name") ? t("canvas.cantShow.inSentence") : label;
+}

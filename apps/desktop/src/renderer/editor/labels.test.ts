@@ -55,8 +55,8 @@ describe("labelFor", () => {
     ["root", { componentType: null }, "Changed page settings"],
     ["page", { componentType: null }, "Edited page"],
     // A component the list lacks, in words, never its type (#2158).
-    ["insert", { componentType: "LeakedTypeName" }, "Added Item that can’t be shown"],
-    ["remove", { componentType: "LeakedTypeName" }, "Deleted Item that can’t be shown"],
+    ["insert", { componentType: "LeakedTypeName" }, "Added item that can’t be shown"],
+    ["remove", { componentType: "LeakedTypeName" }, "Deleted item that can’t be shown"],
     ["insert", { componentType: null }, "Added "],
   ] as const)("labels a %s edit %o as %s", (kind, extra, expected) => {
     expect(labelFor(edit(kind, extra), siteLibrary)).toBe(expected);

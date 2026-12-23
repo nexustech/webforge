@@ -161,6 +161,7 @@ export function confirmSharedRemovals(
           return;
         }
         const type = edit.componentType ?? "";
+        // A dialog title, in Title Case (T5): the name as Layers gives it, as for "Heading".
         const item = componentLabel(session.library.components, type);
         void confirmShared(session, siteWide, "delete", item, place).then((confirmed) => {
           const now = session.history.document.getState();

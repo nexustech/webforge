@@ -8,7 +8,12 @@ import {
   type PageDoc,
   type SharedSectionsDoc,
 } from "@webforge/model";
-import { type ComponentLibrary, componentLabel, type FieldDef } from "@webforge/site-components";
+import {
+  type ComponentLibrary,
+  componentLabel,
+  type FieldDef,
+  labelInSentence,
+} from "@webforge/site-components";
 
 /** The shared section a linked copy shows (F-ED-23), if the site has it. */
 function sharedOf(node: NodeDoc, shared: SharedSectionsDoc) {
@@ -53,7 +58,7 @@ export function elementName(
 
 /** `kind`, or a `name` the person gave in quotes, as undo labels name an element: "“Opening times”". */
 export const quotedName = (kind: string, name: string | undefined): string =>
-  name === undefined ? kind : t("history.namedItem", { name });
+  name === undefined ? labelInSentence(kind) : t("history.namedItem", { name });
 
 /** How undo labels and messages name an element (D2): "“Opening times”", else "Heading". */
 export function quotedElementName(

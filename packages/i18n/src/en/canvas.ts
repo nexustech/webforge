@@ -184,6 +184,8 @@ export const canvas = {
   // An element or section of a component the site's list lacks, as from a newer version (#2158):
   // named in words, never by its type.
   "canvas.cantShow.name": "Item that can’t be shown",
+  // As a sentence names it: "Deleted item that can’t be shown" (D2).
+  "canvas.cantShow.inSentence": "item that can’t be shown",
   "editPanel.cantShow":
     "This version of {appName} can’t show this item, so there’s nothing in it to edit. It’s kept in your site, as it was.",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
