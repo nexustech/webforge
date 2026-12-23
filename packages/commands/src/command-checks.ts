@@ -264,11 +264,18 @@ export function droppedOwnColourInUse(
   return undefined;
 }
 
+/** Each catalogue's {@link catalogueFields}, made once: a page tree asks for it at every node. */
+const fieldsOfCatalogue = new WeakMap<Catalogue, FieldKindsOf>();
+
 /** A component's fields in `catalogue`, for `@webforge/model`'s {@link slotFieldsOf}. */
-export const catalogueFields =
-  (catalogue: Catalogue): FieldKindsOf =>
-  (type) =>
+export function catalogueFields(catalogue: Catalogue): FieldKindsOf {
+  const known = fieldsOfCatalogue.get(catalogue);
+  if (known !== undefined) return known;
+  const made: FieldKindsOf = (type) =>
     Object.hasOwn(catalogue, type) ? catalogue[type]?.fields : undefined;
+  fieldsOfCatalogue.set(catalogue, made);
+  return made;
+}
 
 /** `node` and everything in its slots, with new ids: a component's defaults keep theirs. */
 export function withNewIds(node: NodeDoc): NodeDoc {

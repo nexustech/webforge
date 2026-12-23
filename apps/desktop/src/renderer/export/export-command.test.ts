@@ -488,8 +488,8 @@ describe("registerExportCommand", () => {
     (await shown("options")).answer(LAST);
     await finished();
 
-    // Once for Site Check's gate, once for what the export draws.
-    expect(library).toHaveBeenCalledTimes(2);
+    // Once: Site Check's gate checks the list the export draws with.
+    expect(library).toHaveBeenCalledOnce();
     expect(flow.exportSite).toHaveBeenCalled();
   });
 

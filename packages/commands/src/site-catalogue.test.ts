@@ -9,7 +9,11 @@ import { catalogueResourceText } from "./catalogue.js";
 
 const EXTRA = "TestExtra";
 
-/** Webforge's own catalogue with one more element, which a Section's content takes. */
+/**
+ * Webforge's own catalogue with one more element, which a Section's content takes: made here, as
+ * `catalogueOf(extraLibrary)` would, since the commands import nothing of site-components but its
+ * data (dependency-cruiser's `commands-only-catalogue-data`).
+ */
 function withExtra(): Catalogue {
   const section = CATALOGUE.Section;
   const slot = section?.fields.content;
