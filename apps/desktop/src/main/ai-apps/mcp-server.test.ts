@@ -141,9 +141,16 @@ describe("the MCP server's instructions (DG-1, 5.49)", () => {
   });
 
   it("name only tools an AI app has, and the assistant all but one", async () => {
-    const tools = (await (await inMemory()).listTools()).tools.map((tool) => tool.name);
-    // Every name in it that reads as a tool's (siteChoices, setThemeTokens, checkThemeTokens).
-    const named = AI_APP_INSTRUCTIONS.match(/\b[a-z]+[A-Z]\w*\b/g) ?? [];
+    const listed = (await (await inMemory()).listTools()).tools;
+    const tools = listed.map((tool) => tool.name);
+    // Every name in it that reads as a tool's (siteChoices, setThemeTokens, checkThemeTokens). A
+    // field a tool answers with is named too: outline's styleBrief (AS-1, 5.54).
+    const fields = ["styleBrief"];
+    const outline = listed.find((tool) => tool.name === "outline");
+    for (const field of fields) expect(outline?.description).toContain(field);
+    const named = (AI_APP_INSTRUCTIONS.match(/\b[a-z]+[A-Z]\w*\b/g) ?? []).filter(
+      (name) => !fields.includes(name),
+    );
     expect(named.filter((name) => !tools.includes(name))).toEqual([]);
     // The assistant has them all but siteChoices, which only the line on making a new site names:
     // it works on a site that has its theme already.

@@ -4,7 +4,7 @@ id: site-settings
 title: Site Settings
 summary: Your site's name, web address, business details, social profiles, search engine and analytics settings, and form service.
 related: [settings, forms, pages, site-check, custom-code, moving-from-another-builder]
-updated: 2026-12-09
+updated: 2026-12-23
 ---
 
 # Site Settings

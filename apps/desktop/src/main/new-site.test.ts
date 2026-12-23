@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_THEME } from "@webforge/model";
+import { DEFAULT_THEME, STYLE_BRIEF_MAX } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { fileRows } from "@webforge/storage/testing";
 import { NEW_SITE_ANIMATIONS, siteFromTemplate } from "@webforge/templates";
@@ -9,6 +9,7 @@ import { readTemplates, TEMPLATES_DIR, type TemplateFolder } from "@webforge/tem
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { themePreset } from "@webforge/themes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { projectChannels } from "../shared/ipc/project.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
 import { makeNewSite, newSiteWriter, shippedTemplateReader } from "./new-site.js";
 import { recordSteps } from "./step-timings.js";
@@ -183,6 +184,22 @@ describe("makeNewSite (2.14a)", () => {
       shipped,
     );
     expect(made(without).readSite().settings.general).not.toHaveProperty("styleBrief");
+  });
+
+  it("keeps the paragraph's limit through the storage writer (AS-1, #2614)", async () => {
+    const long = "a".repeat(STYLE_BRIEF_MAX + 1);
+    const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe", about: long };
+    // The window's call is refused, as it was before the writer built the file.
+    expect(projectChannels.create.request.safeParse([request]).success).toBe(false);
+    expect(
+      projectChannels.create.request.safeParse([{ ...request, about: long.slice(1) }]).success,
+    ).toBe(true);
+    // And one sent past that check anyway gives the writer a site it refuses: no file.
+    const into = writer();
+    await expect(makeNewSite(into, sitePath, request, shipped)).rejects.toThrow(
+      "Template cafe's site couldn't be built",
+    );
+    expect(existsSync(sitePath)).toBe(false);
   });
 
   it("refuses a template whose image isn't as its manifest says, writing no site", async () => {
