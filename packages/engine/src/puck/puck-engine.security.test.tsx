@@ -7,12 +7,8 @@
 import { DEFAULT_THEME, type PageDoc } from "@webforge/model";
 import { type ComponentLibrary, textValue } from "@webforge/site-components";
 import { act } from "react";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createPuckEngine } from "./puck-engine.js";
-
-afterAll(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 600));
-});
 
 const library: ComponentLibrary = {
   components: {
@@ -49,7 +45,8 @@ describe("security review customcode-2: canvas iframe isolation (spec 01 §9, AD
       // Not sandboxed: the engine reaches into the frame (S8). So nothing may run in it (ADR 0023).
       expect(iframe?.hasAttribute("sandbox")).toBe(false);
     } finally {
-      engine.destroy();
+      // Inside act(), so React's work after the unmount ends here, not after the environment goes.
+      await act(async () => engine.destroy());
       element.remove();
     }
   });
