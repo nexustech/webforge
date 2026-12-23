@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/main";
+import { refusal, t } from "@webforge/i18n/main";
 import type { AiClient } from "./types.js";
 
 /**
@@ -21,7 +21,7 @@ export const vsCode = {
       status === "opened" || status === "shown"
         ? t("aiApps.client.vscode.opened")
         : status === "off"
-          ? t("aiApps.add.failed.off")
+          ? refusal("aiApps.add.failed.off")
           : status === "unknown"
             ? t("aiApps.client.vscode.unknown", { name })
             : t("aiApps.client.vscode.failed"),

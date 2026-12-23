@@ -1,5 +1,5 @@
 import type { GetPromptResult, Prompt } from "@modelcontextprotocol/sdk/types.js";
-import { DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
+import { AI_APP_INSTRUCTIONS } from "@webforge/commands";
 import { t } from "@webforge/i18n";
 
 /** The longest description the prompt takes: a few paragraphs about a business. */
@@ -35,8 +35,8 @@ export function buildSitePrompt(description: string | undefined): GetPromptResul
     t("ai.prompt.preview"),
     t("ai.prompt.left"),
     "",
-    EXAMPLES_RULE,
-    DESIGN_GUIDANCE,
+    // The rule for facts and the design guidance, as the server's instructions give them (DG-1).
+    AI_APP_INSTRUCTIONS,
     t("ai.prompt.untrusted"),
   ];
   return {

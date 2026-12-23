@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { refusal, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { OwnTheme, ThemesApi } from "../../shared/ipc/themes.js";
@@ -147,7 +147,7 @@ export function createOwnThemes(
   async function send(theme: OwnTheme) {
     waiting.delete(theme.own.id);
     try {
-      if ((await api().keep(theme)) === "full") failed(t("theme.own.full"));
+      if ((await api().keep(theme)) === "full") failed(refusal("theme.own.full"));
     } catch {
       failed(t("theme.own.keepFailed", { name: theme.own.name }));
     }

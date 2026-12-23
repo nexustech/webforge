@@ -189,7 +189,8 @@ export const REASONS_WITHOUT_ACTION = [
  * export (#1797). Each reads as a disabled control's reason does, "why: what to do" ("Nothing
  * copied yet: copy a section or element first."), or the why alone where there's nothing to do
  * ({@link REFUSALS_WITHOUT_ACTION}), and `reasons.test.ts` holds it to the form. Shown in a notice,
- * not on a control, so they're made with `t`, not {@link reason}. A new refusal is added here.
+ * not on a control, so they're made with {@link refusal} (#2033), not {@link reason}. A new refusal
+ * is added here.
  */
 export const REFUSAL_KEYS = [
   "site.clipboard.nothing",
@@ -290,10 +291,13 @@ export function reason<K extends DisabledReasonKey>(
   return asDisabledReason(t(key, ...params));
 }
 
-/** A plural whose every form is a listed reason: what {@link pluralReason} takes. */
-export type PluralReasonKey = {
-  [B in PluralKey]: `${B}.one` | `${B}.other` extends DisabledReasonKey ? B : never;
+/** A plural whose every form is one of `Listed`: a reason's, or a refusal's. */
+type PluralListedKey<Listed extends string> = {
+  [B in PluralKey]: `${B}.one` | `${B}.other` extends Listed ? B : never;
 }[PluralKey];
+
+/** A plural whose every form is a listed reason: what {@link pluralReason} takes. */
+export type PluralReasonKey = PluralListedKey<DisabledReasonKey>;
 
 /**
  * {@link reason} for a count (B10, #1754): `base.one` or `base.other`, as {@link plural} picks
@@ -307,4 +311,50 @@ export function pluralReason<B extends PluralReasonKey>(
   ...params: PluralParamsIn<typeof en, B>
 ): DisabledReasonText {
   return asDisabledReason(plural(base, count, ...params));
+}
+
+/** A key of {@link REFUSAL_KEYS}: what {@link refusal} takes. */
+export type RefusalKey = (typeof REFUSAL_KEYS)[number];
+
+declare const refusalBrand: unique symbol;
+
+/**
+ * Why something someone tried didn't happen, as a notice says it (UR-11, #2033). Only
+ * {@link refusal} makes one, from a listed key, so what carries nothing but refusals (a bulk
+ * action's `refused`, Site Check's gate) takes this, and a refusal worded outside the list, which
+ * `reasons.test.ts` holds to the form, doesn't compile there. A notice (`notify`, a toast) carries
+ * other words too, so it takes a `string`, which this is.
+ */
+export type RefusalText = string & { readonly [refusalBrand]: "RefusalText" };
+
+/** The text of a listed refusal as a {@link RefusalText}: the one place that says it is one. */
+function asRefusal(text: string): RefusalText {
+  return text as RefusalText;
+}
+
+/**
+ * Why something tried didn't happen (UR-11, #2033): the message for `key`, one of
+ * {@link REFUSAL_KEYS}, with its `{placeholder}`s filled in as {@link t} fills them.
+ *
+ * @example refusal("site.clipboard.nothing") // "Nothing copied yet: copy a section or element first."
+ */
+export function refusal<K extends RefusalKey>(key: K, ...params: ParamsArg<K>): RefusalText {
+  return asRefusal(t(key, ...params));
+}
+
+/** A plural whose every form is a listed refusal: what {@link pluralRefusal} takes. */
+export type PluralRefusalKey = PluralListedKey<RefusalKey>;
+
+/**
+ * {@link refusal} for a count: `base.one` or `base.other`, as {@link plural} picks them, both of
+ * them listed refusals.
+ *
+ * @example pluralRefusal("siteCheck.exportBlocked", 2)
+ */
+export function pluralRefusal<B extends PluralRefusalKey>(
+  base: B,
+  count: number,
+  ...params: PluralParamsIn<typeof en, B>
+): RefusalText {
+  return asRefusal(plural(base, count, ...params));
 }

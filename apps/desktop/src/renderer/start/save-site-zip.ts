@@ -1,5 +1,5 @@
 import { toast } from "@webforge/editor-ui";
-import { reason, t } from "@webforge/i18n";
+import { reason, refusal, t } from "@webforge/i18n";
 import type { SaveSiteZipResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -16,7 +16,7 @@ function tell(result: SaveSiteZipResult): void {
       result.reason === "too-large"
         ? t("site.zip.tooLarge")
         : result.reason === "own-file"
-          ? t("site.zip.ownFile")
+          ? refusal("site.zip.ownFile")
           : t("site.zip.saveFailed"),
     );
   }

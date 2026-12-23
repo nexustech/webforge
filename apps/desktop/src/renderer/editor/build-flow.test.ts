@@ -1,3 +1,4 @@
+import { pluralRefusal } from "@webforge/i18n";
 import { createSite, type SiteDoc } from "@webforge/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setFailureLog } from "../log.js";
@@ -18,7 +19,7 @@ describe("gateOnSiteCheck (#668)", () => {
   it("lets a site through in a mode where nothing is Must fix, and stops it in a stricter one", () => {
     const showSiteCheck = vi.fn();
     const gate = {
-      blocked: (count: number) => `Fix ${count}`,
+      blocked: (count: number) => pluralRefusal("siteCheck.publishBlocked", count),
       showSiteCheck,
       allowListConfirmed: true,
     };
@@ -29,7 +30,9 @@ describe("gateOnSiteCheck (#668)", () => {
     expect(showSiteCheck).not.toHaveBeenCalled();
 
     expect(gateOnSiteCheck(bakery(), "publish", gate)).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Fix [1-9]\d*$/));
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^[1-9]\d* things? must be fixed before publishing/),
+    );
     expect(showSiteCheck).toHaveBeenCalledOnce();
   });
 
@@ -40,11 +43,16 @@ describe("gateOnSiteCheck (#668)", () => {
       code: { ...site.code, js: 'fetch("https://api.example.com/hours");' },
       settings: { ...site.settings, allowedExternalUrls: ["https://api.example.com/"] },
     };
-    const gate = { blocked: (count: number) => `Fix ${count}`, showSiteCheck: vi.fn() };
+    const gate = {
+      blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
+      showSiteCheck: vi.fn(),
+    };
 
     expect(gateOnSiteCheck(allowed, "export", { ...gate, allowListConfirmed: true })).toBe(true);
     expect(gateOnSiteCheck(allowed, "export", { ...gate, allowListConfirmed: false })).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith("Fix 1");
+    expect(toast.error).toHaveBeenCalledWith(
+      "1 thing must be fixed before exporting: fix it in Site Check, then export.",
+    );
   });
 });
 

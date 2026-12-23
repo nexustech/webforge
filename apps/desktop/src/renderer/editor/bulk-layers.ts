@@ -1,4 +1,4 @@
-import { plural, t } from "@webforge/i18n";
+import { plural, type RefusalText, refusal, t } from "@webforge/i18n";
 import {
   copiedNodeId,
   eachNode,
@@ -21,8 +21,8 @@ import { shownLayout } from "./shared-layout.js";
  * selection with anything else is refused, with the reason.
  */
 
-/** What a bulk action did: nothing to tell, or why it did nothing. */
-export type BulkResult = { readonly refused?: string };
+/** What a bulk action did: nothing to tell, or why it did nothing, from a listed refusal (#2033). */
+export type BulkResult = { readonly refused?: RefusalText };
 
 /** A selected layer, with the page's own node for it. */
 type Selected = { readonly id: string; readonly own: string; readonly layer: Layer };
@@ -38,7 +38,7 @@ function inOrder(nodes: readonly NodeDoc[]): NodeDoc[] {
  */
 function selectedLayers(
   session: LayersSession,
-): readonly Selected[] | { readonly refused: string } {
+): readonly Selected[] | { readonly refused: RefusalText } {
   const site = session.history.document.getState();
   const { pageId } = session.ui.getState();
   const content = site.pages[pageId]?.doc.content ?? [];
@@ -47,7 +47,7 @@ function selectedLayers(
     const layer = shownLayer(session, id);
     // The shared Header or Footer, or inside a linked copy: changed one at a time, where the
     // banner says how far a change reaches (F-ED-7, F-ED-23).
-    if (layer === undefined) return { refused: t("bulk.shared") };
+    if (layer === undefined) return { refused: refusal("bulk.shared") };
     const own = ownId(content, site.sharedSections, id);
     selected.set(own, { id, own, layer });
   }
@@ -137,7 +137,7 @@ export function duplicateSelected(session: LayersSession): BulkResult {
       session.library,
       copies.map(({ copy }) => copy),
     );
-    return { refused: t(over ? "bulk.overfull" : "bulk.full") };
+    return { refused: refusal(over ? "bulk.overfull" : "bulk.full") };
   }
   const shownIds = copies.map((each) => each.shown);
   const copiesSelected = { ...current, nodeId: shownIds[0] ?? null, others: shownIds.slice(1) };
@@ -218,7 +218,7 @@ export function moveSelected(session: LayersSession, direction: "up" | "down"): 
     if (place === undefined) continue;
     if (direction === "up" ? place.index === 0 : place.index === place.list.length - 1) {
       const key = direction === "up" ? "bulk.first" : "bulk.last";
-      return { refused: t(key, { item: layerItem(layer) }) };
+      return { refused: refusal(key, { item: layerItem(layer) }) };
     }
   }
   session.edit(

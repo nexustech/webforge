@@ -1,5 +1,5 @@
 import type { CanvasEngine } from "@webforge/engine";
-import { reason, t } from "@webforge/i18n";
+import { reason, refusal, t } from "@webforge/i18n";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import { similarTo, toggleSelectedHidden } from "./bulk-layers.js";
@@ -130,7 +130,7 @@ export function registerElementCommands(
   // locks (M3).
   const stopSplits = engine.onTextSplit((split) => {
     if (locked) {
-      notify(t("canvas.splitText.locked"));
+      notify(refusal("canvas.splitText.locked"));
       return;
     }
     beforeAction();

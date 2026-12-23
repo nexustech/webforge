@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { refusal, t } from "@webforge/i18n";
 import type { MediaMeta } from "@webforge/model";
 import {
   MAX_IMPORT_REQUEST_BYTES,
@@ -237,7 +237,7 @@ const REJECTED_MESSAGE = {
 
 /** What a failed import says, by why. */
 const failureMessage = (reason: Failure) =>
-  reason === "read-only" ? t("site.media.failed.readOnly") : t("site.media.failed.unknown");
+  reason === "read-only" ? refusal("site.media.failed.readOnly") : t("site.media.failed.unknown");
 
 /** What the user is told about files that weren't added, or about an import that failed. */
 export function importMessages(result: DropImportResult): string[] {

@@ -1,5 +1,5 @@
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
-import { formatFileSize, t } from "@webforge/i18n";
+import { formatFileSize, refusal, t } from "@webforge/i18n";
 import { restoreSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import { siteWithCleanRichText } from "@webforge/site-components";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
@@ -78,7 +78,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     // A version from moments ago holds the site from before this burst of changes.
     if (result.status === "skipped") return undefined;
     return result.reason === "read-only"
-      ? t("versionHistory.readOnly")
+      ? refusal("versionHistory.readOnly")
       : t("versionHistory.saveFailed");
   };
 
@@ -129,11 +129,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     void list.refresh();
     if (result.status !== "failed") return true;
     toast.error(
-      t(
-        result.reason === "read-only"
-          ? "versionHistory.readOnly.change"
-          : "versionHistory.updateFailed",
-      ),
+      result.reason === "read-only"
+        ? refusal("versionHistory.readOnly.change")
+        : t("versionHistory.updateFailed"),
     );
     return false;
   };
@@ -286,7 +284,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         if (result.status === "failed") {
           toast.error(
             result.reason === "read-only"
-              ? t("versionHistory.readOnly")
+              ? refusal("versionHistory.readOnly")
               : t("versionHistory.cleanUpFailed"),
           );
           return false;
