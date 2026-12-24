@@ -390,8 +390,9 @@ const migratableSite = siteDocArbitrary.map((site): SiteDoc => {
 });
 
 describe("migrations, down and up (standards §5)", () => {
-  // 200 generated sites take under a second alone, but over 5 s on a busy machine (once, in a
-  // full pnpm check): a timeout of its own, as the storage tests have, so load can't fail it.
+  // 200 generated sites take 7 to 14 s alone on the shared Windows machine, and took 41.5 s in a
+  // full pnpm check:quick there (#2805, which looks for why): a timeout of its own, as the storage
+  // tests have, with room above that, so load can't fail it.
   it("brings a site taken down to any format from the floor back to the same site", () => {
     fc.assert(
       fc.property(
@@ -403,5 +404,5 @@ describe("migrations, down and up (standards §5)", () => {
       ),
       { numRuns: 200 },
     );
-  }, 30_000);
+  }, 90_000);
 });

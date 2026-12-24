@@ -22,21 +22,6 @@ export type NodeAdvanced = {
 };
 
 /**
- * The props of every node that are Webforge's, never a component's field (see {@link NodeDoc}): a
- * site's own component (ADR 0028) can't name a field after one.
- */
-export const RESERVED_NODE_PROPS: ReadonlySet<string> = new Set([
-  "id",
-  "layerName",
-  "hidden",
-  "editorHidden",
-  "note",
-  "examples",
-  "advanced",
-  "bindings",
-]);
-
-/**
  * An element or section on a page: its component type and its props (always with an `id`).
  * Slots (e.g. a Section's content) are arrays of nodes inside `props`. `id`, `layerName`, `hidden`,
  * `editorHidden`, `note`, `examples` and `advanced` are reserved for Webforge (as is `bindings`,
@@ -152,6 +137,27 @@ const isSlot = (value: unknown): value is readonly unknown[] =>
   Array.isArray(value) &&
   value.some((item) => typeof item === "object" && item !== null && "props" in item);
 
+/** The props every node has, Webforge's own: the rest are its component's fields. */
+const nodePropsShape = {
+  id: z.string().min(1),
+  layerName: z.string().max(LAYER_NAME_MAX).optional(),
+  hidden: z.boolean().optional(),
+  editorHidden: z.boolean().optional(),
+  note: z.string().min(1).max(NOTE_MAX).optional(),
+  examples: exampleMarksSchema.optional(),
+  advanced: storedAdvancedSchema.optional(),
+};
+
+/**
+ * The props of every node that are Webforge's, never a component's field (see {@link NodeDoc}): a
+ * site's own component (ADR 0028) can't name a field after one. Read from the node's schema, so a
+ * prop added there is reserved too, with `bindings`, which the schema leaves to `bindings.ts`.
+ */
+export const RESERVED_NODE_PROPS: ReadonlySet<string> = new Set([
+  ...Object.keys(nodePropsShape),
+  "bindings",
+]);
+
 /**
  * A node as files and IPC carry it, with every node in its slots at any depth (R14), each one as
  * this schema gives it (its Advanced attributes as {@link storedAdvancedSchema} has them). Props
@@ -161,36 +167,26 @@ const isSlot = (value: unknown): value is readonly unknown[] =>
  */
 export const nodeDocSchema: z.ZodType<NodeDoc> = z.object({
   type: z.string().min(1),
-  props: z
-    .looseObject({
-      id: z.string().min(1),
-      layerName: z.string().max(LAYER_NAME_MAX).optional(),
-      hidden: z.boolean().optional(),
-      editorHidden: z.boolean().optional(),
-      note: z.string().min(1).max(NOTE_MAX).optional(),
-      examples: exampleMarksSchema.optional(),
-      advanced: storedAdvancedSchema.optional(),
-    })
-    .transform((props, context) => {
-      const slots = Object.entries(props).flatMap(([key, value]) => {
-        if (!isSlot(value)) return [];
-        const nodes = value.map((item, index) => {
-          const node = nodeDocSchema.safeParse(item);
-          if (node.success) return node.data;
-          for (const issue of node.error.issues) {
-            context.issues.push({
-              code: "custom",
-              message: issue.message,
-              path: [key, index, ...issue.path],
-              input: item,
-            });
-          }
-          return item;
-        });
-        return [[key, nodes] as const];
+  props: z.looseObject(nodePropsShape).transform((props, context) => {
+    const slots = Object.entries(props).flatMap(([key, value]) => {
+      if (!isSlot(value)) return [];
+      const nodes = value.map((item, index) => {
+        const node = nodeDocSchema.safeParse(item);
+        if (node.success) return node.data;
+        for (const issue of node.error.issues) {
+          context.issues.push({
+            code: "custom",
+            message: issue.message,
+            path: [key, index, ...issue.path],
+            input: item,
+          });
+        }
+        return item;
       });
-      return slots.length === 0 ? props : { ...props, ...Object.fromEntries(slots) };
-    }),
+      return [[key, nodes] as const];
+    });
+    return slots.length === 0 ? props : { ...props, ...Object.fromEntries(slots) };
+  }),
 });
 
 /**

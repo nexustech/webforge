@@ -189,14 +189,26 @@ const componentDescriptorSchema = z
       }
     }
     checkChoices(descriptor.fields, descriptor.defaults, [], ctx);
-    const size = JSON.stringify({
-      fields: descriptor.fields,
-      defaults: descriptor.defaults,
-    }).length;
-    if (size > COMPONENT_DESCRIPTOR_MAX) {
+    const size = jsonLength({ fields: descriptor.fields, defaults: descriptor.defaults });
+    if (size === undefined) {
+      ctx.addIssue({ code: "custom", message: "A default can't be stored", path: ["defaults"] });
+    } else if (size > COMPONENT_DESCRIPTOR_MAX) {
       ctx.addIssue({ code: "custom", message: "The component's fields are too long", path: [] });
     }
   });
+
+/**
+ * `value`'s length as JSON, or undefined where it has none: a value that refers to itself, or a
+ * BigInt, which can come over IPC, where a structured clone keeps both. Refused, never thrown, so
+ * a check of the site's changes refuses them as the whole site's check does.
+ */
+function jsonLength(value: unknown): number | undefined {
+  try {
+    return JSON.stringify(value).length;
+  } catch {
+    return undefined;
+  }
+}
 
 /** What a stored component is, before its type is checked against its id. */
 const componentShape = z.strictObject({
