@@ -460,7 +460,6 @@ test("signs in over SFTP with ssh2's JavaScript, no native module to rebuild (4.
   }
 });
 
-// Last: it quits the app.
 test("draws a site's own component from app.asar, and logs nothing it says (6.23)", async () => {
   test.skip(child === undefined, "Needs the running packaged app");
   const marker = "packaged-component-says";
@@ -485,6 +484,7 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
   // The view is still open for the test below, which quits with it.
 });
 
+// Last: it quits the app.
 test("leaves no copied images in the user's data once it has quit (R13d)", async () => {
   test.skip(child === undefined, "Needs the running packaged app");
   const running = child;
