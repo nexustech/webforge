@@ -223,6 +223,34 @@ describe("validateSiteChanges", () => {
     expect(validateSiteChanges(site, changes).success).toBe(false);
   });
 
+  it("refuses a component whose default has no JSON, as the whole site's check does, never throwing", () => {
+    const itself: Record<string, unknown> = {};
+    itself.again = itself;
+    for (const title of [itself, 10n]) {
+      const own = component("a");
+      const changes: SiteDocumentChange[] = [
+        {
+          type: "put",
+          id: "components",
+          kind: "components",
+          content: {
+            a: {
+              ...own,
+              descriptor: {
+                ...own.descriptor,
+                fields: { title: { kind: "text", label: "Title" } },
+                defaults: { title },
+              },
+            },
+          },
+        },
+      ];
+
+      expect(siteDocSchema.safeParse(applySiteChanges(site, changes)).success).toBe(false);
+      expect(validateSiteChanges(site, changes).success).toBe(false);
+    }
+  });
+
   it("shares the parts and pages the changes leave as they are", () => {
     const home = site.pages[site.homePageId];
     const notFound = site.pageOrder.find((id) => id !== site.homePageId);

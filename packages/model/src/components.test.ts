@@ -8,6 +8,7 @@ import {
   storedComponentSchema,
   storedComponentType,
 } from "./components.js";
+import { RESERVED_NODE_PROPS } from "./documents.js";
 import type { ComponentId } from "./ids.js";
 import { SITE_FORMAT_VERSION, siteDocSchema } from "./site-doc.js";
 import { testSite } from "./testing.js";
@@ -120,7 +121,8 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
 
   it("refuses a field named as Webforge names every element's own props, or not as a field is", () => {
     // Each has a field's form: only being Webforge's refuses it.
-    for (const name of ["id", "layerName", "hidden", "note", "examples", "advanced", "bindings"]) {
+    expect([...RESERVED_NODE_PROPS]).toEqual(expect.arrayContaining(["editorHidden", "bindings"]));
+    for (const name of RESERVED_NODE_PROPS) {
       const fields = { [name]: { kind: "text", label: "Text" } };
       expect(refusals(withChanges({}, { fields, defaults: {} })), name).not.toEqual([]);
     }
@@ -246,6 +248,17 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
     expect(refusals(withChanges({}, { fields: { title: long }, defaults: {} }))).toEqual([
       "The component's fields are too long",
     ]);
+  });
+
+  it("refuses a default with no JSON, as one over IPC can be, rather than throwing", () => {
+    // A structured clone keeps both: an object that holds itself, and a BigInt.
+    const itself: Record<string, unknown> = {};
+    itself.again = itself;
+    for (const title of [itself, 10n]) {
+      expect(refusals(withChanges({}, { defaults: { title } }))).toEqual([
+        "A default can't be stored",
+      ]);
+    }
   });
 
   it("is kept in a site under its own id, which a site with another's refuses", () => {
