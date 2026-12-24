@@ -1,11 +1,13 @@
 import {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
   fileTransferSignInSchema,
   fileTransferTrustSchema,
   IMAGE_MIME_TYPES,
   publishCheckSchema,
   publishDestinationSchema,
+  REFUSED_MODULE_NAME_MAX,
   SECRET_MAX,
   sha256HexSchema,
   siteDocSchema,
@@ -298,11 +300,11 @@ const compileComponentOutcomeSchema = z.discriminatedUnion("type", [
             "too-large",
           ]),
           line: z.int().positive().optional(),
-          name: z.string().max(200).optional(),
+          name: z.string().max(REFUSED_MODULE_NAME_MAX).optional(),
         }),
       )
       .min(1)
-      .max(20)
+      .max(COMPONENT_REFUSALS_MAX)
       .readonly(),
   }),
 ]);

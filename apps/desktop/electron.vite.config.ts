@@ -305,7 +305,7 @@ export default defineConfig(({ command }) => {
       build: {
         rolldownOptions: {
           // The export worker runs in its own utility process (07); it bundles the pipeline. So does
-          // the component compiler (6.22, ADR 0028), which bundles sucrase and acorn alone. The
+          // the component compiler (6.22, ADR 0028), with sucrase and acorn. The
           // storage writer is a worker thread of the main process (R13b, ADR 0013).
           input: {
             index: "src/main/index.ts",

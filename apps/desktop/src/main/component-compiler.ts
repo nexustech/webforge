@@ -1,7 +1,7 @@
-import { COMPONENT_SOURCE_MAX } from "@webforge/model";
-import { createRecentlyUsed } from "@webforge/pipeline/light";
+import { COMPONENT_SOURCE_MAX, createRecentlyUsed } from "@webforge/model";
 import { sha256 } from "@webforge/storage/hash";
 import type { CompileComponentOutcome } from "../shared/export-worker-protocol.js";
+import { createPerMinute } from "../shared/per-minute.js";
 import type { AppFeature } from "./app-feature.js";
 import { createTurns } from "./in-turn.js";
 import { log } from "./log.js";
@@ -39,16 +39,21 @@ const COMPILE_MS = 5_000;
 /** How long the process is kept with nothing to compile: at rest it takes over 100 MB. */
 const IDLE_MS = 2 * 60_000;
 
-/** How long after a failed start each ask is answered `start`, without waiting for another. */
-const START_AGAIN_MS = 60_000;
-
-/** The most compiled code and refusals kept, in characters. */
+/** The most compiled code and other answers kept, in characters. */
 const KEPT_MAX = 20_000_000;
 
-/** The most sources remembered for running out of time or memory. */
-const FAILING_MAX = 1_000;
-
 const failed = (reason: CompileFailure): Failed => ({ type: "component-failed", reason });
+
+/** What's known of one site's components, by the SHA-256 of each one's source. */
+const newSite = () => ({
+  /** The answers given at once. */
+  kept: createRecentlyUsed<ComponentResult>(KEPT_MAX, (result) =>
+    result.type === "component-compiled" ? result.code.length : JSON.stringify(result).length,
+  ),
+  /** The sources that have run out of time or memory once. */
+  failedOnce: new Set<string>(),
+  underWay: new Map<string, Promise<ComponentResult>>(),
+});
 
 /** Whose fault a compile without an answer is, or that it may pass in another process. */
 function failureOf(reason: JobFailure): CompileFailure | "again" {
@@ -66,7 +71,7 @@ function failureOf(reason: JobFailure): CompileFailure | "again" {
  *
  * - **One at a time,** each timed from when it's sent, so one that ends the process takes no other
  *   with it: those waiting go to the next process.
- * - **Kept in memory only, by the source's SHA-256:** compiled code and refusals, which are the
+ * - **Kept in memory only, while the site is open:** compiled code and refusals, which are the
  *   same each time. The compiler and its rules aren't in the key, as they can't change while
  *   Webforge runs; if this were ever stored, they'd have to be.
  * - **A source that ran out of time or memory is tried once more,** when it's next asked for. Then
@@ -80,35 +85,14 @@ export function createComponentCompiler(
   onCrash: (exitCode: number) => void,
 ): ComponentCompiler {
   let compiling = false;
-  const channel = createWorkerChannel(() => {
-    const started = startWorker();
-    let stopped = false;
-    // Before the channel's own listener, which ends the compile under way.
-    started.on("exit", (code) => {
-      if (!stopped && !compiling) onCrash(code);
-    });
-    return {
-      postMessage: (message) => started.postMessage(message),
-      on: started.on.bind(started) as WorkerProcess["on"],
-      kill: () => {
-        stopped = true;
-        return started.kill();
-      },
-    };
+  const channel = createWorkerChannel(startWorker, (code) => {
+    if (!compiling) onCrash(code);
   });
   const inTurn = createTurns();
-  const kept = createRecentlyUsed<CompileComponentOutcome>(KEPT_MAX, (outcome) =>
-    outcome.type === "component-compiled" ? outcome.code.length : JSON.stringify(outcome).length,
-  );
-  const failing = createRecentlyUsed<{ readonly times: number; readonly answer: Failed }>(
-    FAILING_MAX,
-    () => 1,
-  );
-  const underWay = new Map<string, Promise<ComponentResult>>();
-  let startFailedAt = Number.NEGATIVE_INFINITY;
+  // A process that couldn't start: each ask is answered `start` for a minute, without another try.
+  const startFailed = createPerMinute(1, () => performance.now());
   let idle: ReturnType<typeof setTimeout> | undefined;
-  // Another object for each site, so a compile asked for by one that has closed is told apart.
-  let site = {};
+  let site = newSite();
 
   /** One compile in the process, started if need be. */
   const attempt = async (source: string): Promise<CompileComponentOutcome | JobFailure> => {
@@ -129,35 +113,35 @@ export function createComponentCompiler(
   };
 
   const send = async (source: string): Promise<ComponentResult> => {
-    if (performance.now() - startFailedAt < START_AGAIN_MS) return failed("start");
+    if (startFailed.full()) return failed("start");
     let answer = await attempt(source);
     // Once more in a new process, when it was the process that went wrong.
     if (typeof answer === "string" && failureOf(answer) === "again") answer = await attempt(source);
     if (typeof answer !== "string") return answer;
     const reason = failureOf(answer);
-    if (reason === "start") startFailedAt = performance.now();
+    if (reason === "start") startFailed.count();
     return failed(reason === "again" ? "worker" : reason);
   };
 
   /** Compiles `source` in its turn, and keeps what comes of it for `asker`, if that's still open. */
-  const compileInTurn = async (source: string, key: string, asker: object) => {
+  const compileInTurn = async (source: string, key: string, asker: typeof site) => {
     const result = await inTurn(async () => {
       if (asker !== site) return failed("worker");
       clearTimeout(idle);
       const sent = await send(source);
-      clearTimeout(idle);
       idle = setTimeout(() => channel.close(), IDLE_MS);
       return sent;
     });
     if (asker !== site) return result;
     if (result.type !== "component-failed") {
-      kept.set(key, result);
+      asker.kept.set(key, result);
       return result;
     }
     // The reason and no more: never the source, nor what it's called (standards §4).
     log.warn("Webforge could not compile a site's own component", { reason: result.reason });
     if (result.reason === "timeout" || result.reason === "memory") {
-      failing.set(key, { times: (failing.get(key)?.times ?? 0) + 1, answer: result });
+      if (asker.failedOnce.has(key)) asker.kept.set(key, result);
+      else asker.failedOnce.add(key);
     }
     return result;
   };
@@ -169,23 +153,16 @@ export function createComponentCompiler(
         return { type: "component-refused", refusals: [{ reason: "too-long" }] };
       }
       const key = sha256(source);
-      const known = kept.get(key);
+      const { kept, underWay } = site;
+      const known = kept.get(key) ?? underWay.get(key);
       if (known !== undefined) return known;
-      const failure = failing.get(key);
-      if (failure !== undefined && failure.times > 1) return failure.answer;
-      const asked = underWay.get(key);
-      if (asked !== undefined) return asked;
-      const result = compileInTurn(source, key, site).finally(() => {
-        if (underWay.get(key) === result) underWay.delete(key);
-      });
+      const result = compileInTurn(source, key, site).finally(() => underWay.delete(key));
       underWay.set(key, result);
       return result;
     },
     forget: () => {
-      site = {};
-      kept.clear();
-      failing.clear();
-      underWay.clear();
+      // What's still to come of a compile stays with the site that asked.
+      site = newSite();
       clearTimeout(idle);
       channel.close();
     },

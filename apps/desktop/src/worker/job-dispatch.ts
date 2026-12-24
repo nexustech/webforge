@@ -47,7 +47,9 @@ export function createJobDispatch<T extends WorkerJobType>(
     const job = workerJobSchema.safeParse(raw);
     // TypeScript can't link the handler looked up to its job; `JobHandlers` types each one.
     const handle = job.success
-      ? (handlers as Partial<Record<WorkerJobType, unknown>>)[job.data.type]
+      ? ((handlers as Partial<Record<WorkerJobType, unknown>>)[job.data.type] as
+          | ((each: WorkerJob, context: JobContext) => unknown)
+          | undefined)
       : undefined;
     if (!job.success || handle === undefined) {
       post({ message: "failed", id, detail: "invalid-job" });
@@ -66,8 +68,7 @@ export function createJobDispatch<T extends WorkerJobType>(
       onProgress: (progress) => post({ message: "progress", id, progress }),
     };
     try {
-      const answer = handle as (each: WorkerJob, context: JobContext) => unknown;
-      post({ message: "outcome", id, outcome: await answer(job.data, context) });
+      post({ message: "outcome", id, outcome: await handle(job.data, context) });
     } catch {
       post({ message: "failed", id, detail: "unexpected" });
     } finally {

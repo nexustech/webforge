@@ -1,4 +1,4 @@
-import { createRecentlyUsed } from "./recently-used.js";
+import { createRecentlyUsed } from "@webforge/model";
 import type { ImageCache } from "./resources.js";
 
 /**

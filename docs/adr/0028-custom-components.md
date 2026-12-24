@@ -252,7 +252,7 @@ Point 1 had the compile run in the canvas styles worker. Building it showed that
   - V8 checks the limit as it clears memory, so a source can pass it for a moment. In one of the Linux runs below, the 95,000-character source got as far as the compiler's own refusal of its size.
 - **There is one way for it to end.** Past its limit, V8 ends either the thread or the process. The process exits when its thread does, so main sees an exit in both cases.
 
-The trials, in the packaged app on CI's runners (24 Dec 2026):
+The trials, in the packaged app on CI's runners (24 Dec 2026). The process's own thread loaded the compiler too then, which it no longer does, so starting and resting take no more than this:
 
 |                                                              |          Linux |        Windows |          macOS |
 | ------------------------------------------------------------ | -------------: | -------------: | -------------: |

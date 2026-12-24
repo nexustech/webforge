@@ -1,7 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { isMainThread, parentPort, Worker } from "node:worker_threads";
-import { compileComponent } from "@webforge/pipeline/compile-component";
-import { createJobDispatch } from "./job-dispatch.js";
+import { isMainThread, Worker } from "node:worker_threads";
 
 // Entry of the component compiler (6.22, ADR 0028 point 1): a utility process that only compiles a
 // site's own components, whose source may be hostile, so it can hang or fill its memory with
@@ -23,16 +21,7 @@ if (isMainThread) {
   thread.on("exit", () => process.exit(1));
   process.parentPort.on("message", (event) => thread.postMessage(event.data));
 } else {
-  const dispatch = createJobDispatch<"compile-component">(
-    {
-      "compile-component": ({ source }) => {
-        const result = compileComponent(source);
-        return result.status === "compiled"
-          ? { type: "component-compiled", code: result.code }
-          : { type: "component-refused", refusals: result.refusals };
-      },
-    },
-    (message) => parentPort?.postMessage(message),
-  );
-  parentPort?.on("message", dispatch);
+  // Loaded here alone: the process's own thread only passes messages on. Jobs sent meanwhile wait
+  // for the listener.
+  void import("./component-compiler-thread.js");
 }

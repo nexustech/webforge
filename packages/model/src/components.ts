@@ -25,6 +25,12 @@ export const COMPONENT_SOURCE_MAX = 100_000;
  */
 export const COMPILED_COMPONENT_MAX = 10 * COMPONENT_SOURCE_MAX;
 
+/** The most refusals one compile of a component reports. */
+export const COMPONENT_REFUSALS_MAX = 20;
+
+/** The longest module name a component's refusal gives, in characters. */
+export const REFUSED_MODULE_NAME_MAX = 200;
+
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
 const COMPONENT_LABEL_MAX = 100;
 

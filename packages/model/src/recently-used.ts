@@ -4,7 +4,6 @@ export type RecentlyUsed<V> = {
   get(key: string): V | undefined;
   /** Keeps `value` under `key`, in place of what was there. */
   set(key: string, value: V): void;
-  clear(): void;
   /** The size of everything kept. */
   readonly size: number;
 };
@@ -44,10 +43,6 @@ export function createRecentlyUsed<V>(max: number, sizeOf: (value: V) => number)
         if (size <= max) break;
         drop(oldest);
       }
-    },
-    clear() {
-      entries.clear();
-      size = 0;
     },
   };
 }

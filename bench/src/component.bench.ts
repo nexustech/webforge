@@ -1,6 +1,5 @@
-import { COMPONENT_SOURCE_MAX } from "@webforge/model";
+import { COMPONENT_SOURCE_MAX, createRecentlyUsed } from "@webforge/model";
 import { compileComponent } from "@webforge/pipeline/compile-component";
-import { createRecentlyUsed } from "@webforge/pipeline/light";
 import { sha256 } from "@webforge/storage/hash";
 import { describe, test } from "vitest";
 import { measure } from "./measure.js";
