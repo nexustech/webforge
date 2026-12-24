@@ -1,0 +1,57 @@
+import { COMPONENT_SOURCE_MAX, componentDescriptorSchema } from "@webforge/model";
+import { z } from "zod";
+import { VIEW_ANSWER_MAX, VIEW_FAILURES } from "../component-view-protocol.js";
+import type { ApiOf } from "../ipc-api.js";
+import { sessionIdSchema, siteFailure } from "./project.js";
+
+/** What a draw needs of one of the site's own components: nothing that says which it is. */
+const drawnComponentSchema = z.strictObject({
+  source: z.string().max(COMPONENT_SOURCE_MAX),
+  contract: z.int().positive(),
+  descriptor: componentDescriptorSchema,
+});
+
+/** See {@link drawnComponentSchema}. */
+export type DrawnComponent = z.infer<typeof drawnComponentSchema>;
+
+const drawResultSchema = z.discriminatedUnion("status", [
+  /** Its HTML, as its code wrote it: whoever shows it cleans it first (ADR 0028 point 7). */
+  z.strictObject({ status: z.literal("drawn"), html: z.string().max(VIEW_ANSWER_MAX) }),
+  /** Its code isn't trusted on this computer, so none of it was compiled or run. */
+  z.strictObject({ status: z.literal("untrusted") }),
+  siteFailure(
+    // It was written for a newer Webforge.
+    "newer",
+    // What its source says of itself isn't what the site keeps of it, or isn't allowed.
+    "definition",
+    // Its source was refused, or couldn't be compiled.
+    "compile",
+    ...VIEW_FAILURES,
+    // It, or one drawn beside it, hung or crashed the view, or filled its memory.
+    "stopped",
+    // The view couldn't start: worth asking again a minute later.
+    "start",
+    // The site or the window closed first.
+    "closed",
+    "unknown",
+  ),
+]);
+
+/** See {@link drawResultSchema}. */
+export type DrawResult = z.infer<typeof drawResultSchema>;
+
+/** IPC channels of the `components` domain (`components:*`, 6.23). Each one's arguments are checked. */
+export const componentsChannels = {
+  /**
+   * Draws one of the open site's own components with a placed element's values, in the hidden view
+   * (ADR 0028), if its code is trusted on this computer.
+   */
+  draw: {
+    channel: "components:draw",
+    request: z.tuple([sessionIdSchema, drawnComponentSchema, z.record(z.string(), z.unknown())]),
+    response: drawResultSchema,
+  },
+} as const;
+
+/** `window.webforge.components`: draws the site's own components (6.23). One method for each of its calls (#1987). */
+export type ComponentsApi = ApiOf<typeof componentsChannels>;

@@ -3,6 +3,7 @@ import type { BrowserWindow } from "electron";
 import { shownTheme } from "../shared/editor-theme.js";
 import type { Preferences } from "../shared/ipc/prefs.js";
 import type { HelpWindows } from "./help-window.js";
+import { editorWindows } from "./hidden-windows.js";
 import { applyInterfaceZoom, fitWindowToZoom } from "./interface-zoom.js";
 import { logFailure } from "./log.js";
 import type { PreferencesStore } from "./preferences.js";
@@ -29,7 +30,7 @@ export type MainWindowDeps = {
   readonly preload: string;
   /** The editor's page: the app's scheme, or the dev server. */
   readonly appUrl: string;
-  readonly helpWindows: Pick<HelpWindows, "is" | "close" | "setTheme">;
+  readonly helpWindows: Pick<HelpWindows, "is" | "close" | "setTheme" | "setZoom">;
   /** Hooks the window's close to the renderer's last save (P2). */
   readonly installFlush: (window: BrowserWindow) => void;
   /** The window came to the front: something copied elsewhere may have replaced the copy (R13d). */
@@ -153,23 +154,20 @@ export function createMainWindows(deps: MainWindowDeps): MainWindows {
           windowZoom = interfaceZoom;
           // Every window of the app zooms (View › Zoom In Interface): Help's page only, as it has
           // the system's own title bar.
-          for (const window of BrowserWindow.getAllWindows()) {
-            if (helpWindows.is(window)) window.webContents.setZoomFactor(interfaceZoom);
-            else {
-              applyInterfaceZoom(window, interfaceZoom, {
-                platform,
-                theme,
-                workArea: workAreaOf(window),
-              });
-            }
+          helpWindows.setZoom(interfaceZoom);
+          for (const window of editorWindows(BrowserWindow, helpWindows)) {
+            applyInterfaceZoom(window, interfaceZoom, {
+              platform,
+              theme,
+              workArea: workAreaOf(window),
+            });
           }
         }
         if (theme === windowTheme) return;
         windowTheme = theme;
         // The native window controls follow the theme (macOS's traffic lights need nothing). The
         // Help window has the system's own title bar, and follows the theme in its page.
-        for (const window of BrowserWindow.getAllWindows()) {
-          if (helpWindows.is(window)) continue;
+        for (const window of editorWindows(BrowserWindow, helpWindows)) {
           window.setBackgroundColor(windowBackground(theme));
           if (platform !== "darwin")
             window.setTitleBarOverlay(titleBarOverlay(theme, interfaceZoom));

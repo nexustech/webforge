@@ -15,7 +15,7 @@ const context: CrashContext = {
 
 type Listener = (...args: unknown[]) => void;
 
-function setUp() {
+function setUp(isView?: (contents: unknown) => boolean) {
   const listeners = new Map<string, Listener>();
   const on = (event: string, listener: Listener) => listeners.set(event, listener);
   const crashReporter = { start: vi.fn() };
@@ -37,6 +37,7 @@ function setUp() {
     { ...context, now: () => clock },
     onFatal,
     ["Compiler"],
+    isView,
   );
   const emit = (event: string, ...args: unknown[]) => listeners.get(event)?.(...args);
   const later = (ms: number) => {
@@ -103,6 +104,15 @@ describe("installCrashHandlers", () => {
       ["utility", "oom", true],
       ["utility", "compiler-exit", false],
     ]);
+  });
+
+  it("leaves a hidden view's crash to its client, and no other window's (6.23)", () => {
+    const view = {};
+    const { emit, written } = setUp((contents) => contents === view);
+    emit("render-process-gone", {}, view, { reason: "crashed", exitCode: 3 });
+    expect(written).toEqual([]);
+    emit("render-process-gone", {}, {}, { reason: "crashed", exitCode: 3 });
+    expect(written).toHaveLength(1);
   });
 
   it("never fails itself when a report can't be written", () => {

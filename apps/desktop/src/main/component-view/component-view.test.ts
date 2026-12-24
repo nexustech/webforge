@@ -1,0 +1,256 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VIEW_ANSWER_MAX, type ViewAnswer } from "../../shared/component-view-protocol.js";
+import { createComponentView, type MemoryReading } from "./component-view.js";
+import { type FakeView, fakeView } from "./fake-view.test-helper.js";
+
+const MB = 1024 * 1024;
+
+function setUp(memory: () => MemoryReading = () => ({ view: 90 * MB, main: 200 * MB })) {
+  let fake: FakeView | undefined;
+  const onStartCrash = vi.fn();
+  const view = createComponentView({
+    open: (origin, respond) => {
+      fake = fakeView(origin, respond);
+      return fake.window;
+    },
+    script: async () => "page()",
+    memory,
+    onStartCrash,
+  });
+  if (fake === undefined) throw new Error("The view opened no window");
+  return { view, page: fake, onStartCrash };
+}
+
+const job = { module: "abc", code: "exports.default = 1 // end", values: { title: "Hi" } };
+const drawn: ViewAnswer = { status: "drawn", html: "<p>Hi</p>", descriptor: { label: "Card" } };
+const lost = (end: string) => ({ status: "lost", end });
+
+/** Has the page answer `count` draws, and ask for the next. */
+async function started({ view, page }: ReturnType<typeof setUp>) {
+  const next = page.next();
+  const result = view.draw(job, 3_000);
+  await page.answer(await next, drawn);
+  await result;
+  return page.next();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("createComponentView (6.23)", () => {
+  it("gives its page each job, and the page's answer back", async () => {
+    const { view, page } = setUp();
+    const next = page.next();
+    const result = view.draw(job, 3_000);
+
+    const given = await next;
+    expect(given).toEqual({ id: expect.any(String), module: "abc", values: { title: "Hi" } });
+    expect(await (await page.get("/c/abc.js")).text()).toBe(
+      "window.__webforgeComponent(function (module, exports, require) {exports.default = 1 // end\n});",
+    );
+    expect((await page.answer(given, drawn)).status).toBe(204);
+
+    expect(await result).toEqual(drawn);
+    expect(view.ended()).toBeUndefined();
+  });
+
+  it("serves its page and the page's script, and nothing else", async () => {
+    const { page } = setUp();
+    expect(await (await page.get("/")).text()).toContain('src="/view.js"');
+    expect(await (await page.get("/view.js")).text()).toBe("page()");
+    for (const path of ["/c/abc.js", "/x", "/../secret", "/next?x"]) {
+      expect((await page.get(path)).status, path).toBe(404);
+    }
+  });
+
+  it("holds a draw asked for before the page is ready", async () => {
+    const { view, page } = setUp();
+    const result = view.draw(job, 3_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await page.answer(await page.next(), drawn);
+    expect(await result).toEqual(drawn);
+  });
+
+  it("ends a view that hasn't started in 15 s", async () => {
+    const { view, page } = setUp();
+    const result = view.draw(job, 3_000);
+    await vi.advanceTimersByTimeAsync(14_750);
+    expect(page.window.destroyed).toBe(false);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await result).toEqual(lost("start"));
+    expect(page.window.destroyed).toBe(true);
+  });
+
+  it("ends a view whose draw runs out of time, counted from when the page takes it", async () => {
+    const parts = setUp();
+    void started(parts).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const result = parts.view.draw(job, 3_000);
+    await vi.advanceTimersByTimeAsync(2_750);
+    expect(parts.view.ended()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await result).toEqual(lost("timeout"));
+  });
+
+  it("counts time in its own ticks: a computer that slept uses none of a draw's", async () => {
+    const parts = setUp();
+    void started(parts).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    const result = parts.view.draw(job, 3_000);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(parts.view.ended()).toBeUndefined();
+    parts.view.end();
+    expect(await result).toEqual(lost("ended"));
+  });
+
+  it("ends a view that hasn't asked for its next job 3 s after an answer", async () => {
+    const { view, page } = setUp();
+    const next = page.next();
+    const result = view.draw(job, 3_000);
+    await page.answer(await next, drawn);
+    await result;
+    await vi.advanceTimersByTimeAsync(2_750);
+    expect(view.ended()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(view.ended()).toBe("broken");
+  });
+
+  it("ends a view over 512 MB: every 250 ms in a draw, every second otherwise", async () => {
+    let used = 512 * MB;
+    const memory = vi.fn(() => ({ view: used, main: 200 * MB }));
+    const parts = setUp(memory);
+    void started(parts).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(memory).toHaveBeenCalledTimes(3);
+    const result = parts.view.draw(job, 3_000);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(memory).toHaveBeenCalledTimes(5);
+    used += 1;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await result).toEqual(lost("memory"));
+  });
+
+  it("ends a view while main has grown by over 512 MB since it opened, saying it was main", async () => {
+    let main = 200 * MB;
+    const parts = setUp(() => ({ view: 90 * MB, main }));
+    void started(parts).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    const result = parts.view.draw(job, 3_000);
+    main += 512 * MB;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(parts.view.ended()).toBeUndefined();
+    main += 1;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await result).toEqual(lost("main-memory"));
+  });
+
+  it("tells a crash with a component's code in it from one before any", async () => {
+    const early = setUp();
+    const result = early.view.draw(job, 3_000);
+    early.page.crash(9);
+    expect(await result).toEqual(lost("start"));
+    expect(early.onStartCrash).toHaveBeenCalledExactlyOnceWith(9);
+
+    const later = setUp();
+    void started(later).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    const drawing = later.view.draw(job, 3_000);
+    later.page.crash();
+    expect(await drawing).toEqual(lost("crash"));
+    expect(later.onStartCrash).not.toHaveBeenCalled();
+  });
+
+  describe("a page that lies", () => {
+    it("counts one answer for a job, and only for the job under way", async () => {
+      const { view, page } = setUp();
+      const next = page.next();
+      const result = view.draw(job, 3_000);
+      const given = await next;
+      expect((await page.answer({ ...given, id: "other" }, drawn)).status).toBe(404);
+      await page.answer(given, drawn);
+      const second = { ...drawn, html: "another" } as const;
+      expect((await page.answer(given, second)).status).toBe(404);
+      expect(await result).toEqual(drawn);
+      expect(view.ended()).toBeUndefined();
+    });
+
+    it.each([
+      ["no JSON", "<p>"],
+      ["another status", '{"status":"kept"}'],
+      ["a reason of its own", '{"status":"failed","reason":"because"}'],
+      ["something added", '{"status":"drawn","html":"","descriptor":{},"trusted":true}'],
+      ["HTML that isn't text", '{"status":"drawn","html":{},"descriptor":{}}'],
+    ])("ends the view for an answer with %s", async (_name, body) => {
+      const { view, page } = setUp();
+      const next = page.next();
+      const result = view.draw(job, 3_000);
+      await page.post((await next).id, body);
+      expect(await result).toEqual(lost("broken"));
+    });
+
+    it("stops reading an answer at 2 MB, however much more there is", async () => {
+      const { view, page } = setUp();
+      const next = page.next();
+      const result = view.draw(job, 3_000);
+      let sent = 0;
+      const endless = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          sent += 100_000;
+          controller.enqueue(new Uint8Array(100_000).fill(32));
+        },
+      });
+      await page.post((await next).id, endless);
+      expect(await result).toEqual(lost("broken"));
+      expect(sent).toBeLessThan(VIEW_ANSWER_MAX + 1_000_000);
+    });
+
+    it("ends the view when it asks for a second job at once, or for one in a draw", async () => {
+      const waiting = setUp();
+      void waiting.page.next().catch(() => undefined);
+      await waiting.page.get("/next");
+      expect(waiting.view.ended()).toBe("broken");
+
+      const drawing = setUp();
+      const next = drawing.page.next();
+      const result = drawing.view.draw(job, 3_000);
+      await next;
+      await drawing.page.get("/next");
+      expect(await result).toEqual(lost("broken"));
+    });
+
+    it("ends the view past 20 requests for one job", async () => {
+      const { view, page } = setUp();
+      const next = page.next();
+      const result = view.draw(job, 3_000);
+      await next;
+      for (let count = 0; count < 20; count += 1) await page.get("/c/abc.js");
+      expect(view.ended()).toBeUndefined();
+      await page.get("/c/abc.js");
+      expect(await result).toEqual(lost("broken"));
+    });
+  });
+
+  it("answers at once once it has ended, and serves nothing more", async () => {
+    const { view, page } = setUp();
+    view.end();
+    expect(await view.draw(job, 3_000)).toEqual(lost("ended"));
+    expect((await page.get("/")).status).toBe(404);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("can't start with as many views open as there can be", async () => {
+    const view = createComponentView({
+      open: () => undefined,
+      script: async () => "",
+      memory: () => ({ view: undefined, main: undefined }),
+      onStartCrash: vi.fn(),
+    });
+    expect(await view.draw(job, 3_000)).toEqual(lost("start"));
+  });
+});

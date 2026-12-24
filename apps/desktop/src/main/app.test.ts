@@ -14,10 +14,10 @@ import { allChannels } from "../shared/ipc-contract.js";
 import type { AiBridge } from "./ai-apps/ai-ipc.js";
 import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
-import { captureWindows } from "./capture-windows.js";
 import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { FONT_SCHEME } from "./fonts.js";
+import { hiddenWindows } from "./hidden-windows.js";
 import { registerDomain } from "./ipc.js";
 import { ProjectSession } from "./project-session.js";
 import type { RecoveryDialogs } from "./recovery.js";
@@ -698,12 +698,31 @@ describe("startApp", () => {
     fake.windows[0]?.close();
     // A version's picture being drawn, the only window listed, as macOS listed it first.
     const drawing = new fake.electron.BrowserWindow({ show: false });
-    captureWindows.add(drawing);
+    hiddenWindows.add(drawing);
 
     fake.appEvents.emit("second-instance", {}, ["webforge"], fake.parts.dir);
 
     // No editor's window was open: a new one opens beside it.
     await vi.waitFor(() => expect(fake.windows).toHaveLength(2));
+  });
+
+  it("never zooms or colours a window no one sees as the editor's (6.23)", async () => {
+    const fake = fakeElectron();
+    await fake.start();
+    new fake.electron.BrowserWindow({ show: false });
+    const drawing = fake.windows[1];
+    if (drawing === undefined) throw new Error("No second window");
+    hiddenWindows.add(drawing);
+
+    await fake.invoke(prefsChannels.set, { interfaceZoom: 1.5 });
+    await fake.invoke(prefsChannels.set, { theme: "light" });
+
+    expect(fake.windows[0]?.webContents.setZoomFactor).toHaveBeenCalledOnce();
+    expect(fake.windows[0]?.setBackgroundColor).toHaveBeenCalledOnce();
+    expect(drawing.webContents.setZoomFactor).not.toHaveBeenCalled();
+    expect(drawing.setMinimumSize).not.toHaveBeenCalled();
+    expect(drawing.setBackgroundColor).not.toHaveBeenCalled();
+    expect(drawing.setTitleBarOverlay).not.toHaveBeenCalled();
   });
 
   it("keeps a second launch from releasing the lock it never held, or the copied images", async () => {

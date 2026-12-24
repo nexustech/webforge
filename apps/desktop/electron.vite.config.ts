@@ -284,6 +284,8 @@ export default defineConfig(({ command }) => {
   const devNonce = command === "serve" ? randomBytes(16).toString("base64") : undefined;
   // The files every build bundled, for the third-party notices: shared by the three builds.
   const bundled = new Set<string>();
+  const productionReact =
+    command === "build" ? { define: { "process.env.NODE_ENV": JSON.stringify("production") } } : {};
 
   return {
     main: {
@@ -299,9 +301,7 @@ export default defineConfig(({ command }) => {
       // and nothing sets it: the shipped export worker took React's development build, and its
       // checks (#2539). Built, it's production, as the renderer's is; `pnpm dev` keeps React's
       // development build and its warnings. A JSON string: a define's value is code.
-      ...(command === "build"
-        ? { define: { "process.env.NODE_ENV": JSON.stringify("production") } }
-        : {}),
+      ...productionReact,
       build: {
         rolldownOptions: {
           // The export worker runs in its own utility process (07); it bundles the pipeline. So does
@@ -321,13 +321,21 @@ export default defineConfig(({ command }) => {
     },
     preload: {
       plugins: [thirdPartyNotices(bundled)],
+      // The hidden view's page draws with React, as main's workers do: production once built.
+      ...productionReact,
       build: {
         // A sandboxed preload can't load another file: each entry is one file, with no chunk shared
         // between them.
         isolatedEntries: true,
         rolldownOptions: {
           // The editor window's, and the Help window's own (5.4b), which gives its page far less.
-          input: { index: "src/preload/index.ts", help: "src/preload/help.ts" },
+          // Not a preload: the script of the page a site's own components are drawn on (6.23), which
+          // main serves to it. It's here as it too must be one file.
+          input: {
+            index: "src/preload/index.ts",
+            help: "src/preload/help.ts",
+            "component-view": "src/component-view/index.ts",
+          },
           // Sandboxed preload scripts cannot be ES modules.
           output: { format: "cjs" },
         },
