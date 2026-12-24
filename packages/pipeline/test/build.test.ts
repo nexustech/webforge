@@ -2547,7 +2547,7 @@ describe("buildSite: a Blog's own pages and feed (6.10b)", () => {
       );
       // In WebP too, at the width it shows in a card, three across: 384 px, widened for its 16:10 (#2558).
       expect(text(exported, "index.html")).toMatch(
-        /<source type="image\/webp" srcSet="assets\/img\/post-photo-640\.webp 640w, [^"]*" sizes="\(min-width: 1024px\) 410px, /,
+        /<source type="image\/webp" srcSet="assets\/img\/post-photo-640\.webp 640w, [^"]*" sizes="\(min-width: 1024px\) min\(410px, 36vw\), /,
       );
       expect(exported.report.warnings.filter((each) => each.code === "missing-image")).toEqual([]);
     },

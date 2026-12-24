@@ -25,7 +25,7 @@ const header = (props: Record<string, unknown> = {}) => [
 ];
 
 /** The shared Header: the site's name left and its navigation right, a button among the links. */
-export const Header: Story = { args: { nodes: header() } };
+export const Header: Story = { tags: ["wide"], args: { nodes: header() } };
 
 /** The Header centred, its navigation under the site's name (2.6). */
 export const HeaderCentred: Story = { args: { nodes: header({ variant: "centred" }) } };
@@ -154,6 +154,7 @@ export const FooterCentredColumns: Story = {
  * contact details, and its social links over a newsletter signup, in columns that stack on phones.
  */
 export const FooterFull: Story = {
+  tags: ["wide"],
   args: {
     nodes: [
       {
@@ -401,10 +402,12 @@ export const HeaderJoinedCentredSticky: Story = page(
 );
 
 /** Joined and split at Wide (HH-1, HF-10), with its button, on the picture. */
-export const HeaderJoinedSplitWide: Story = page(
-  header({ background: "section", variant: "split", contentWidth: "wide", button: true }),
-  [pictureHero({ contentWidth: "wide" })],
-);
+export const HeaderJoinedSplitWide: Story = {
+  ...page(header({ background: "section", variant: "split", contentWidth: "wide", button: true }), [
+    pictureHero({ contentWidth: "wide" }),
+  ]),
+  tags: ["wide"],
+};
 
 /**
  * Joined and split, with its own button, over a Hero with two (HH-1, HH-5): three buttons at the

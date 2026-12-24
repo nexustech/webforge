@@ -35,6 +35,7 @@ export const HeroCentred: Story = {
 
 /** The Hero's text over its image, which fills the section (2.6). */
 export const HeroBackground: Story = {
+  tags: ["wide"],
   args: { nodes: [hero("left", { variant: "background" })] },
 };
 
@@ -97,6 +98,7 @@ export const HeroTextWidthBackground: Story = { args: { nodes: textWidths("backg
  * Narrow at Content width Wide, then Wide at Full, the widest it goes.
  */
 export const HeroLeftBehindPicture: Story = {
+  tags: ["wide"],
   args: {
     nodes: [
       { textWidth: "narrow", contentWidth: "wide" },
@@ -177,13 +179,19 @@ const heights = (height: string) => [
 ];
 
 /** Each layout Tall (HH-4): 70% of the window, never below its own floor, the content centred. */
-export const HeroTall: Story = { args: { nodes: heights("tall") } };
+export const HeroTall: Story = {
+  tags: ["wide"],
+  args: { nodes: heights("tall") },
+};
 
 /**
  * Each layout at Whole screen (HH-4): as tall as the window, here with no Header above it; the
  * picture's with its text at the bottom (HH-6), where it shows most.
  */
-export const HeroWholeScreen: Story = { args: { nodes: heights("screen") } };
+export const HeroWholeScreen: Story = {
+  tags: ["wide"],
+  args: { nodes: heights("screen") },
+};
 
 /** The Hero with text only (2.6). */
 export const HeroMinimal: Story = {
@@ -208,6 +216,7 @@ export const Text: Story = {
 
 /** A Text section over a background image, under a strong layer of the page background (2.26). */
 export const TextBackground: Story = {
+  tags: ["wide"],
   args: {
     nodes: [
       {
@@ -226,6 +235,7 @@ export const TextBackground: Story = {
 
 /** A Call to action over a background image, under the theme's neutral colour, very strong (2.26). */
 export const CallToActionBackground: Story = {
+  tags: ["wide"],
   args: {
     nodes: [
       {
@@ -261,6 +271,50 @@ export const TextImageRight: Story = { args: { nodes: [textImage("imageRight")] 
 
 /** Text + Image, the image on the left (2.6). */
 export const TextImageLeft: Story = { args: { nodes: [textImage("imageLeft")] } };
+
+/**
+ * Features, a Gallery and Text and image at Content width Full (#2638): on a wide screen their
+ * columns are as wide and as far apart as they get.
+ */
+export const GridsAtFull: Story = {
+  tags: ["wide"],
+  args: {
+    nodes: [
+      {
+        type: "Features",
+        props: {
+          id: "features-full",
+          title: "Why people come back",
+          contentWidth: "full",
+          items: [
+            ["Baked here", "Every loaf is made in the shop, from four in the morning."],
+            ["Local flour", "Milled eight miles away, from wheat grown in the valley."],
+            ["Nothing wasted", "What's left at closing time goes to the food bank."],
+          ].map(([title, text], index) => ({
+            type: "Feature",
+            props: { id: `feature-full-${index}`, title, text: `<p>${text}</p>` },
+          })),
+        },
+      },
+      {
+        type: "Gallery",
+        props: {
+          id: "gallery-full",
+          title: "From the oven",
+          contentWidth: "full",
+          images: ["landscape", "photo", "portrait", "landscape"].map((mediaId, index) => ({
+            type: "GalleryImage",
+            props: { id: `gallery-full-${index}`, image: { mediaId } },
+          })),
+        },
+      },
+      {
+        ...textImage("imageRight"),
+        props: { ...textImage("imageRight").props, contentWidth: "full" },
+      },
+    ],
+  },
+};
 
 const callToAction = (variant: string, contentWidth?: string, colors?: string) => ({
   type: "CallToAction",

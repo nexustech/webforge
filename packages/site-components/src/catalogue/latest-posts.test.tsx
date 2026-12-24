@@ -80,7 +80,12 @@ describe("Latest posts (6.10b)", () => {
       objectPosition: "30% 40%",
     });
     // Three across from 1024 px, in the section's width.
-    const widths = { narrow: "256px", medium: "299px", wide: "384px", full: "33vw" };
+    const widths = {
+      narrow: "min(256px, 33vw)",
+      medium: "min(299px, 33vw)",
+      wide: "min(384px, 33vw)",
+      full: "33vw",
+    };
     for (const [contentWidth, third] of Object.entries(widths)) {
       const sizes = `(min-width: 1024px) ${third}, (min-width: 640px) 50vw, 100vw`;
       const [picture] = /<picture>.*?<\/picture>/.exec(render({ contentWidth }, { image })) ?? [];
@@ -109,7 +114,7 @@ describe("Latest posts (6.10b)", () => {
     });
 
     expect(render({ contentWidth: "wide" }, { image })).toContain(
-      'sizes="(min-width: 1024px) 768px, (min-width: 640px) 100vw, 200vw"',
+      'sizes="(min-width: 1024px) min(768px, 66vw), (min-width: 640px) 100vw, 200vw"',
     );
     expect(render({ contentWidth: "full" }, { image })).toContain(
       'sizes="(min-width: 1024px) 66vw, (min-width: 640px) 100vw, 200vw"',
