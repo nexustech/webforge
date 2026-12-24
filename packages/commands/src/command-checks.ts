@@ -228,7 +228,7 @@ function missingOwnColour(
 const colorFields = new WeakMap<Catalogue, ReturnType<typeof colorFieldsIn>>();
 
 /** {@link colorFields}' answer for `catalogue`, worked out once for each. */
-function colorFieldsOf(catalogue: Catalogue): ReturnType<typeof colorFieldsIn> {
+export function colorFieldsOf(catalogue: Catalogue): ReturnType<typeof colorFieldsIn> {
   const known = colorFields.get(catalogue);
   if (known !== undefined) return known;
   const made = colorFieldsIn(catalogue);

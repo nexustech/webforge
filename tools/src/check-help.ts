@@ -2,7 +2,7 @@
 // with it.
 //
 // Usage (see the root "help-check" script, part of `pnpm check`):
-//   node tools/src/check-help.ts
+//   node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts tools/src/check-help.ts
 //
 // Run from the repository root. It reads `docs/help/*.md` (not its README), the site components'
 // catalogue (`packages/site-components/src/catalogue-data.json`) and the app's name (`app.name` in
@@ -15,14 +15,18 @@
 // such as picture for Image, unless `HELP_WORD_EXCEPTIONS` lets that phrase through and says why.
 // And it fails when the help page what-you-get.md or the README doesn't say, word for word, the
 // three sentences the start screen's welcome shows (`OFFER`, UC-5, #1526): they're worded once.
+// Last, it fails when themes.md leaves out a theme setting, a theme or a font pairing
+// (`check-theme-help.ts`, #2109, #2113).
 //
-// This file has no relative imports so Node can run it directly with type stripping.
+// `ts-imports.ts` lets Node run it: the theme's description is in a package whose relative imports
+// name built files.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkHelpPages, helpComponentsOf } from "@webforge/help/pages";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
 import { OFFER_KEYS, OFFER_PAGE } from "@webforge/i18n/offer";
+import { checkThemeHelp, THEME_PAGE } from "./check-theme-help.js";
 
 /** Where the pages, the catalogue and the strings are, from the repository root. */
 export const HELP_PATHS = {
@@ -254,7 +258,11 @@ export function main(
   root = process.cwd(),
   exceptions: readonly HelpWordException[] = HELP_WORD_EXCEPTIONS,
 ): void {
-  const problems = [...checkHelp(root, exceptions), ...checkOfferWording(root)];
+  const problems = [
+    ...checkHelp(root, exceptions),
+    ...checkOfferWording(root),
+    ...checkThemeHelp(readFileSync(join(root, HELP_PATHS.pages, THEME_PAGE), "utf8")),
+  ];
   if (problems.length > 0) {
     console.error(`The help pages in ${HELP_PATHS.pages} have ${problems.length} problem(s):`);
     for (const problem of problems) console.error(`  ${problem}`);

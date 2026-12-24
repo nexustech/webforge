@@ -6,6 +6,8 @@ import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, useId } from "react";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { previewFamily } from "../../fields/index.js";
+import { ThemeWords, themeWordsLabels } from "../../shell/ThemeWords.js";
+import { presetAbout } from "../../shell/theme-names.js";
 import { themeName } from "../theme-edits.js";
 
 /** A theme's colours, fonts and corners as CSS variables, for its card's preview. */
@@ -28,7 +30,8 @@ function cardStyle(theme: ThemeTokens): CSSProperties {
 
 /**
  * A theme's card (F-DS-7): a small page in its colours, fonts and corners, a heading, a line of
- * text and a button, then a reversed band in its reversed sections' colours, and its name.
+ * text and a button, then a reversed band in its reversed sections' colours, and its name. A
+ * built-in one says what it's like and who it suits too (#2109).
  */
 function ThemeCard({
   theme,
@@ -39,10 +42,12 @@ function ThemeCard({
   readonly current: boolean;
   readonly onChoose: () => void;
 }) {
-  const name = themeName(theme);
+  const id = useId();
+  const about = theme.own === undefined ? presetAbout(theme.preset) : undefined;
   return (
     <button
       type="button"
+      {...themeWordsLabels(id, about)}
       aria-pressed={current}
       onClick={onChoose}
       className={cn(
@@ -82,13 +87,19 @@ function ThemeCard({
           <span className="ml-auto size-3 rounded-full bg-(--reversed-brand)" />
         </span>
       </span>
-      <span className="flex items-center gap-1 px-0.5 text-xs">
-        <span className="truncate font-medium">{name}</span>
-        {current ? (
-          <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
-            {t("theme.studio.current")}
-          </span>
-        ) : null}
+      <span className="flex px-0.5 text-xs font-medium">
+        <ThemeWords
+          id={id}
+          name={themeName(theme)}
+          about={about}
+          aside={
+            current ? (
+              <span className="ml-auto shrink-0 text-2xs font-normal text-muted-foreground">
+                {t("theme.studio.current")}
+              </span>
+            ) : null
+          }
+        />
       </span>
     </button>
   );

@@ -315,7 +315,9 @@ test("the first change to a built-in theme keeps the Theme tab's place and the f
     UNTIL_SAVED,
   );
 
-  // The heading names the person's own copy now, and the fields are where they were.
+  // The heading names the person's own copy now, and the fields are where they were, though the
+  // words under Theme changed (#2109).
+  await expect(page.getByText("A theme of your own, which began as “Light”")).toBeAttached();
   await expect(page.locator('[data-e2e-mark="card"]')).toBeFocused();
   const same = page.locator('[data-e2e-mark="fields"]');
   await expect(same).toHaveCount(1);

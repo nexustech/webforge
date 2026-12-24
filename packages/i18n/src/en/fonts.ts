@@ -22,6 +22,22 @@ export const fonts = {
   "fonts.pairing.handmade": "Handmade",
   "fonts.pairing.strong": "Strong",
   "fonts.pairing.luxury": "Luxury",
+  // What each is like and who it suits, as the themes' words are (`theme.preset.<name>.about`, #2109).
+  "fonts.pairing.simple.about": "Plain and clear, for any business",
+  "fonts.pairing.classic.about": "Graceful, traditional headings, for restaurants and bakeries",
+  "fonts.pairing.modern.about": "Wide, even headings, for salons and studios",
+  "fonts.pairing.friendly.about": "Soft, rounded headings, for children's activities and clubs",
+  "fonts.pairing.elegant.about": "Fine, old-style headings, for weddings and florists",
+  "fonts.pairing.editorial.about": "Soft headings with character, for guesthouses and blogs",
+  "fonts.pairing.bold.about": "Tall, narrow capitals, for trades and gyms",
+  "fonts.pairing.warm.about": "Gentle, bookish headings, for coaches and small practices",
+  "fonts.pairing.crisp.about": "Neat and up to date, for designers and CVs",
+  "fonts.pairing.bookish.about": "Like a printed book, for authors and tutors",
+  "fonts.pairing.technical.about": "Precise and a little unusual, for photographers and tech firms",
+  "fonts.pairing.playful.about": "Flowing, brush-like headings, for treats and parties",
+  "fonts.pairing.handmade.about": "Handwritten headings, for makers and market stalls",
+  "fonts.pairing.strong.about": "Narrow, sturdy headings, for clubs and local news",
+  "fonts.pairing.luxury.about": "Heavy, high-fashion headings, for boutiques and jewellers",
   // A theme font's field and the font picker (2.3a, UX-15).
   "fonts.choose": "Choose a Font…",
   // Why Choose a Font is off while the one chosen downloads (#2187).

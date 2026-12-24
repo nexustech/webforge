@@ -90,6 +90,20 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       }),
     ).toMatchObject({ status: "done", data: { changes: [] } });
 
+    // So does the list of themes, after a switch staged like any other change (#2109).
+    expect(
+      await stages.answer({
+        kind: "command",
+        name: "switchTheme",
+        input: { theme: "bistro", pairing: "elegant" },
+        app: "Assistant",
+        stage: STAGE,
+      }),
+    ).toMatchObject({ status: "done", label: "AI (Assistant): Changed theme to “Bistro”" });
+    expect(
+      await stages.answer({ kind: "query", name: "themeChoices", input: {}, stage: STAGE }),
+    ).toMatchObject({ status: "done", data: { theme: "bistro", pairing: "elegant" } });
+
     // The site and its history are as they were.
     expect(history.document.getState()).toBe(before);
     expect(history.state.getState().entries).toEqual([]);

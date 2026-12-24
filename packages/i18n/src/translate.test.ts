@@ -4,6 +4,7 @@ import {
   isMessageKey,
   isPluralKey,
   type MessageKey,
+  messageFor,
   messageParts,
   type ParamsOf,
   type PluralKey,
@@ -50,6 +51,13 @@ describe("t", () => {
       t(any, { version: "1" });
     };
     expect(checks).toBeTypeOf("function");
+  });
+});
+
+describe("messageFor", () => {
+  it("gives a key built from data its message, and none for one the catalogue hasn't", () => {
+    expect(messageFor("theme.preset.bistro")).toBe("Bistro");
+    expect(messageFor("theme.preset.nonexistent")).toBeUndefined();
   });
 });
 

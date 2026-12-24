@@ -12,6 +12,10 @@ export const ai = {
   // The D7 question an AI app's change to more than one page waits for; the dialog then says how
   // many pages change ("This changes 3 pages.").
   "ai.confirm.theme": "Allow {app} to Change the Theme?",
+  // Switching to a built-in theme (#2109): then what a switch does, in the person's own question's
+  // words (`theme.preset.confirmDescription`), and the font pairing asked for with it.
+  "ai.confirm.switchTheme": "Allow {app} to Switch to the Theme “{name}”?",
+  "ai.confirm.switchThemePairing": "Its fonts become the font pairing “{name}”.",
   "ai.confirm.addPage": "Allow {app} to Add the Page “{title}”, with a Menu Entry on Every Page?",
   // Deleting a page, as the person's Delete Page asks (4.11): the dialog then says how many pages
   // change, links to it on other pages included.
