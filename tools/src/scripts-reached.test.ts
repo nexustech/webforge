@@ -53,7 +53,6 @@ function commands(): string[] {
 const WITHOUT_A_COMMAND: ReadonlyMap<string, string> = new Map([
   ["template-placeholder.ts", "run by hand to draw a template's placeholder photo (its header)"],
   ["stage-rollout.ts", "run by hand to promote a release to Stable (docs/releasing.md)"],
-  ["public-exports.ts", "the check public-exports.test.ts runs over each package's @public tags"],
 ]);
 
 /** The subpaths tools/package.json exports, as top-level file names: knip checks their exports. */
