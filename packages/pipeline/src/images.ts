@@ -114,7 +114,11 @@ function decodableSize(data: Uint8Array, mimeType: MediaItem["mimeType"]) {
   return size;
 }
 
-/** Decodes an original JPEG or PNG, once its header says it may be ({@link UndecodableImageError}). */
+/**
+ * Decodes an original JPEG or PNG, once its header says it may be ({@link UndecodableImageError}).
+ * A phone's photo is turned the way up its EXIF says (#2597), as browsers show it and `sniffImage`
+ * sizes it: what's encoded from it carries no EXIF.
+ */
 export async function decodeOriginal(
   data: Uint8Array,
   mimeType: MediaItem["mimeType"],
@@ -122,7 +126,9 @@ export async function decodeOriginal(
   decodableSize(data, mimeType);
   // The decoders take an ArrayBuffer; copy so a view into a larger buffer cannot leak extra bytes.
   const bytes = data.slice().buffer;
-  return mimeType === "image/png" ? decodePng(bytes) : decodeJpeg(bytes);
+  return mimeType === "image/png"
+    ? decodePng(bytes)
+    : decodeJpeg(bytes, { preserveOrientation: true });
 }
 
 /**

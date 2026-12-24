@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
+import { withOrientation } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { editor } from "./editor.js";
@@ -46,14 +47,22 @@ type Saved = Pick<SiteFile, "build">;
 /**
  * Media with Shop front.jpg in it, its alt text "Our shop front", and a Hero titled "Fresh bread":
  * the photo placed on the Hero with `placed`, and cropped round a focal point with `cropped`, as
- * the Media and Edit panels leave it.
+ * the Media and Edit panels leave it. `data` is another photo's bytes, saved at the same size.
  */
-const shopFront = ({ placed, cropped = false }: { placed: boolean; cropped?: boolean }): Saved => ({
+const shopFront = ({
+  placed,
+  cropped = false,
+  data = heroPhoto(),
+}: {
+  placed: boolean;
+  cropped?: boolean;
+  data?: Uint8Array;
+}): Saved => ({
   build: (site, store) => {
     site.settings.general.language = "en-GB";
     const { hash } = store.putAsset({
       mediaId: "shop",
-      data: heroPhoto(),
+      data,
       mime: "image/jpeg",
       width: 1600,
       height: 1000,
@@ -283,6 +292,54 @@ test.describe(() => {
     expect(index).toContain('src="assets/img/shop-front-1000.jpg"');
     expect(index).toContain('width="1000" height="1000" alt="Our shop front"');
     expect(index).toContain('style="object-position:50% 40%"');
+  });
+});
+
+test.describe(() => {
+  // A photo stored on its side with an orientation that turns it upright, as a phone's is, and in
+  // Media at the size it's stored at, as it was imported before #2597.
+  const turned = withOrientation(heroPhoto(), 6);
+  test.use({ saved: shopFront({ placed: true, data: turned }) });
+
+  test("shows and exports a phone's photo upright, and replacing it with itself puts its size right", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    await page.getByRole("tab", { name: "Media" }).click();
+    const panel = page.getByRole("region", { name: "Media" });
+    const item = panel.getByRole("button", { name: "Shop front.jpg" });
+    await item.click();
+    await expect(panel.getByText("1600 × 1000 px")).toBeVisible();
+    // Its thumbnail, where the focal point is set, is the shape the canvas shows it at.
+    const shape = (image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight];
+    await expect.poll(() => item.locator("img").evaluate(shape)).toEqual([320, 512]);
+    // The canvas gives its own `sizes`, so only its shape is the original's: 1000 × 1600.
+    await expect
+      .poll(async () => {
+        const [width = 0, height = 0] = await editor(page).canvas.locator("img").evaluate(shape);
+        return Math.round((height / width) * 100);
+      })
+      .toBe(160);
+
+    const photoPath = join(folder, "Shop front.jpg");
+    writeFileSync(photoPath, turned);
+    await stubFileDialogs(app, photoPath);
+    await panel.getByRole("button", { name: "Replace…" }).click();
+    await expect(panel.getByText("1000 × 1600 px")).toBeVisible();
+
+    const exported = join(folder, "exported");
+    await stubFileDialogs(app, exported);
+    expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
+    expect(readdirSync(join(exported, "assets", "img")).sort()).toEqual([
+      "shop-front-1000.jpg",
+      "shop-front-1000.webp",
+      "shop-front-640.jpg",
+      "shop-front-640.webp",
+    ]);
+    expect(readFileSync(join(exported, "index.html"), "utf8")).toContain(
+      'width="1000" height="1600" alt="Our shop front"',
+    );
   });
 });
 

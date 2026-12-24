@@ -93,6 +93,20 @@ describe("replaceMedia", () => {
     });
   });
 
+  it("takes the size of the very same file read again, for a photo stored turned (#2597)", () => {
+    // Imported before its EXIF was read: its size is the one it's stored at, not shown at.
+    const session = sessionWithMedia({ ...photo, width: 1600, height: 1000 });
+
+    replaceMedia(session, photo.id, {
+      ...photo,
+      id: "again" as MediaId,
+      width: 1000,
+      height: 1600,
+    });
+
+    expect(media(session)[photo.id]).toEqual({ ...photo, width: 1000, height: 1600 });
+  });
+
   it("replaces a file with an image, and ignores unknown items", () => {
     const session = sessionWithMedia(prices);
 

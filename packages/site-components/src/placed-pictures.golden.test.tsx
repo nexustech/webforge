@@ -7,8 +7,8 @@ import type { RenderContext, ResolvedImage } from "./schema.js";
 // layout and state, with the canvas's picture and with the export's (#1642): Testimonials, Team and
 // Carousel's slide draw it with `PlacedPicture`; the Buy button, Image & text and the Hero, which
 // lay out the rest by whether there is one, with `pictureToDraw`. Written on main's code before
-// the move, every line must stay as it was. That each asks Media once, and so warns once for a
-// picture gone from it, the pipeline's build test holds.
+// the move, every line must stay as it was. That the export warns once for a picture gone from
+// Media, the pipeline's build test holds.
 
 /** Rosa's photo as the export resolves it: cut already, WebP with a JPEG fallback. */
 const EXPORTED: ResolvedImage = {
