@@ -86,7 +86,7 @@ describe("Markdown that never closes (#974)", () => {
       // 200 KB: a megabyte took up to 7.6 s here, too near CI's 5 s; quadratic, 200 KB wouldn't end.
       const run = mark.repeat(KB_200);
       expect(inlineMarkdown(run)).toBe(run);
-      // Runs split by letters: each pair's check is a subtraction, not a scan.
+      // Runs split by letters.
       const runs = `${mark.repeat(6)}a`.repeat(KB_200 / 7);
       expect(inlineMarkdown(runs)).not.toMatch(/<(strong|em)><\/\1>/);
     }
@@ -99,9 +99,14 @@ describe("Markdown that never closes (#974)", () => {
       '[a](b "'.repeat(KB_200 / 7),
       "*a ".repeat(KB_200 / 3),
       "_a ".repeat(KB_200 / 3),
-      // Italics left open around bold with its own mark in it (#2407): the closing mark is looked
-      // for once for each element, not once for each mark that opens.
+      // Italics around bold with its own mark in it (#2407).
       "_a **b_** ".repeat(KB_200 / 10),
+      // Runs that close and find none to pair with, after ever more that are open (#2508): a
+      // search goes back only as far as the last of its kind.
+      `${"_a ".repeat(KB_200 / 6)}${"b* ".repeat(KB_200 / 6)}`,
+      `${"**a".repeat(KB_200 / 6)}${"*** b".repeat(KB_200 / 10)}`,
+      "*a_".repeat(KB_200 / 3),
+      "(*(**(_".repeat(KB_200 / 7),
       `# a${" ".repeat(KB_200)}b`,
     ]) {
       markdownToRichText(text);
@@ -130,11 +135,8 @@ describe("Markdown that never closes (#974)", () => {
     expect(html.endsWith("a **off** &lt;b&gt;</p>")).toBe(true);
   });
 
-  it("nests each pass's emphasis in the elements the passes before made, never across one (#2407)", () => {
-    // The property's counterexample, and others like it: `__` made a `<strong>`, and `_` or `*`
-    // then paired a mark in it with one after it.
-    // Its `__` around a lone `_` is a run of marks with nothing between them, so text (#2416).
-    expect(markdownToRichText("_____*_")).toBe("<p>_____*_</p>");
+  it("nests emphasis in emphasis, never across it (#2407)", () => {
+    // The property's counterexample, and others like it.
     for (const text of [
       "_____*_",
       "**__*_",
@@ -149,9 +151,7 @@ describe("Markdown that never closes (#974)", () => {
     // Emphasis around a whole element, or in one, still nests.
     expect(inlineMarkdown("_a **b** c_")).toBe("<em>a <strong>b</strong> c</em>");
     expect(inlineMarkdown("**a _b_ c**")).toBe("<strong>a <em>b</em> c</strong>");
-    expect(inlineMarkdown("_a **b_ c** d_")).toBe("<em>a <strong>b_ c</strong> d</em>");
-    // Bold italic: three marks, or two and one ending together, nest both. The bold pass leaves a
-    // mark right inside its element, and the italic pass opens around it or closes in it.
+    // Bold italic: three marks, or two and one ending together, nest both.
     expect(inlineMarkdown("***a***")).toBe("<strong><em>a</em></strong>");
     expect(inlineMarkdown("___a___")).toBe("<strong><em>a</em></strong>");
     expect(inlineMarkdown("***a**b*")).toBe("<em><strong>a</strong>b</em>");
@@ -172,23 +172,14 @@ describe("Markdown that never closes (#974)", () => {
     // Spaces are nothing to wrap either. (`** **` on a line of its own is a thematic break.)
     expect(inlineMarkdown("** **")).toBe("** **");
     expect(inlineMarkdown("_ _")).toBe("_ _");
-    // A close right after an element needs something between the mark and the element's end.
     expect(markdownToRichText("__a.*__*")).toBe("<p><strong>a.*</strong>*</p>");
-    // The other mark is text in it, and an element an earlier pass made is something.
+    // The other mark is text in it, and an element is something.
     expect(inlineMarkdown("**_**")).toBe("<strong>_</strong>");
     expect(inlineMarkdown("*__a__*")).toBe("<em><strong>a</strong></em>");
     expect(inlineMarkdown("_**a**_")).toBe("<em><strong>a</strong></em>");
     expect(inlineMarkdown("***a***")).toBe("<strong><em>a</em></strong>");
-    // A whole earlier element is something, even when its text is this pass's mark (#2492); an
-    // element the mark opens inside isn't, so `**__**__` gets no italics around a lone `_`.
-    for (const [text, html] of [
-      ["_**_**_", "<em><strong>_</strong></em>"],
-      ["*__*__*", "<em><strong>*</strong></em>"],
-      ["**__**__", "<strong>__</strong>__"],
-    ] as const) {
-      expect(inlineMarkdown(text), text).toBe(html);
-      expect(markdownToRichText(text), text).toBe(`<p>${html}</p>`);
-    }
+    // Marks that close inside bold leave no italics around a lone `_` after it (#2492).
+    expect(inlineMarkdown("**__**__")).toBe("<strong>__</strong>__");
     // A form line: several blanks, and real emphasis beside them, which stays (PR 2489's review).
     for (const text of [
       "Sign: ____ date: ____",
@@ -243,6 +234,106 @@ describe("Markdown that never closes (#974)", () => {
       }),
       { numRuns: 60 },
     );
+  });
+});
+
+describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
+  /** Each text as a line's inline Markdown, and as a paragraph of its own. */
+  const expectEach = (rows: readonly (readonly [text: string, html: string])[]) => {
+    for (const [text, html] of rows) {
+      expect(inlineMarkdown(text), text).toBe(html);
+      expect(markdownToRichText(text), text).toBe(`<p>${html}</p>`);
+    }
+  };
+
+  it("closes a single mark at the start of a run of two", () => {
+    expectEach([
+      ["_a__", "<em>a</em>_"],
+      ["*a**", "<em>a</em>*"],
+      ["__a_", "_<em>a</em>"],
+      ["_a_a__", "<em>a_a</em>_"],
+      ["_**_**__", "<em>**</em>**__"],
+    ]);
+  });
+
+  it("pairs each run with the nearest that can open, leaving what's open between them as text", () => {
+    // Every row is what cmark, CommonMark's reference, makes of it. Those of PR 2512's review
+    // first; then where a mark would once have paired inside bold made before it.
+    expectEach([
+      ["_**_**__*", "<em>**</em>**__*"],
+      ["_**_**__**", "<em>**</em><strong>__</strong>"],
+      ["_**_**__*a", "<em>**</em>**__*a"],
+      ["_**__**__*", "_<strong>__</strong>__*"],
+      ["__**_**_*", "__<strong>_</strong>_*"],
+      ["__**_**_**", "__<strong>_</strong>_**"],
+      ["__**_**_*a", "__<strong>_</strong>_*a"],
+      ["__**_**__a", "__<strong>_</strong>__a"],
+      ["__**__**__", "<strong>**</strong>**__"],
+      ["**__****_**_", "<strong>__****_</strong>_"],
+      ["_____*_", "____<em>*</em>"],
+      ["_a **b_ c** d_", "<em>a **b</em> c** d_"],
+      ["_**_**_", "<em>**</em>**_"],
+      ["*__*__*", "<em>__</em>__*"],
+    ]);
+  });
+
+  it("writes italics inside bold where the same marks make both, as the text editor does", () => {
+    expectEach([
+      ["***a***", "<strong><em>a</em></strong>"],
+      ["word***bold***", "word<strong><em>bold</em></strong>"],
+      ["a***b***c", "a<strong><em>b</em></strong>c"],
+    ]);
+  });
+
+  it("keeps one `*` beside a letter or digit, and bold beside punctuation, unlike CommonMark", () => {
+    expectEach([
+      ["2*3*4", "2*3*4"],
+      ["a*b*", "a*b*"],
+      ["**Hours:**Mon", "<strong>Hours:</strong>Mon"],
+      ["**Sale!**now", "<strong>Sale!</strong>now"],
+      ["now**(sale)**", "now<strong>(sale)</strong>"],
+      // Only for `*`: `__` in a word is a name's, as CommonMark has it.
+      ["__Hours:__Mon", "__Hours:__Mon"],
+    ]);
+  });
+
+  it("reads letters and symbols of every alphabet beside a mark", () => {
+    expectEach([
+      ["été__nom__x", "été__nom__x"],
+      ["Café_menu_été", "Café_menu_été"],
+      ["这是*重点*内容", "这是<em>重点</em>内容"],
+      ["这是_重点_内容", "这是_重点_内容"],
+      // Written as two code units each: a letter, then an emoji.
+      ["𠀀_a_", "𠀀_a_"],
+      ["_a_𠀀", "_a_𠀀"],
+      ["😀_a_", "😀<em>a</em>"],
+      ["_a_😀", "<em>a</em>😀"],
+    ]);
+  });
+
+  it("formats beside code and links, and in a link's label", () => {
+    expectEach([
+      ["_a_`c`", "<em>a</em><code>c</code>"],
+      ["`c`_a_", "<code>c</code><em>a</em>"],
+      ["_a_[l](https://e.x)", '<em>a</em><a href="https://e.x">l</a>'],
+      ["[_l_ **m**](https://e.x)", '<a href="https://e.x"><em>l</em> <strong>m</strong></a>'],
+    ]);
+  });
+
+  it("pairs no marks across a line break", () => {
+    for (const lineBreak of ["\n", "\r", "\u2028", "\u2029"]) {
+      const text = `**a _b${lineBreak}c_ d** *e*`;
+      expect(inlineMarkdown(text)).toBe(`**a _b${lineBreak}c_ d** <em>e</em>`);
+    }
+  });
+
+  it("asks for bold or a link before pasted text reads as Markdown, a link however far along", () => {
+    expect(looksLikeMarkdown("__bold__")).toBe(false);
+    expect(looksLikeMarkdown("*a* ** b")).toBe(false);
+    expect(looksLikeMarkdown("Now ***on***")).toBe(true);
+    expect(looksLikeMarkdown(`${"a ".repeat(6_000)}[b](https://e.x)`)).toBe(true);
+    // Bold as far along isn't looked for: a paragraph isn't formatted there.
+    expect(looksLikeMarkdown(`${"a ".repeat(6_000)}**b**`)).toBe(false);
   });
 });
 
