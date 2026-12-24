@@ -109,7 +109,11 @@ test.describe("a short page that ends in a coloured section", () => {
   }) => {
     const { canvas, toolbar } = editor(page);
     await expect(canvas.locator(".site-cta")).toBeVisible();
-    const resize = (width: number, height: number) => sizeWindow(app, page, { width, height });
+    // Settled first: the canvas fits its page again a moment after the window has its size.
+    const resize = async (width: number, height: number) => {
+      await sizeWindow(app, page, { width, height });
+      await settledFit(page);
+    };
     await resize(1366, 768);
     await expectAtFoot(page, "1366 × 768");
 
@@ -120,7 +124,6 @@ test.describe("a short page that ends in a coloured section", () => {
     await expect.poll(async () => (await foot(page)).window).toBeGreaterThan(short.window);
     await expectAtFoot(page, "1366 × 768 again");
 
-    await settledFit(page);
     for (const scale of ["50%", "75%"] as const) {
       await chooseZoom(page, scale);
       await expectAtFoot(page, scale);
