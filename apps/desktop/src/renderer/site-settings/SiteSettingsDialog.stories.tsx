@@ -35,6 +35,10 @@ function briefed(styleBrief: string): SiteDoc {
   return site;
 }
 
+/** Scrolls the dialog to the element saying `words`, and no more, as the owner would. */
+const scrollToWords = (canvas: HTMLElement, words: string) =>
+  scrollToTop(within(canvas.ownerDocument.body).getByText(words));
+
 const meta = {
   title: "Dialogs/SiteSettings",
   component: SiteSettingsDialog,
@@ -65,15 +69,19 @@ export const LabelsOnYourSite: Story = {
     })(),
   },
   // The list is below the AI switches: scrolled to, as the owner would.
-  play: async ({ canvasElement }) => {
-    const heading = [
-      ...canvasElement.ownerDocument.querySelectorAll<HTMLElement>("[role=dialog] *"),
-    ].find(
-      (each) => each.childElementCount === 0 && each.textContent === t("site.settings.labels"),
-    );
-    if (heading === undefined) throw new Error("No Labels on your site");
-    await scrollToTop(heading);
+  play: ({ canvasElement }) => scrollToWords(canvasElement, t("site.settings.labels")),
+};
+
+/** General, scrolled to the AI switches: one asks AI not to train, so the other is off (#2272). */
+export const NoAiTraining: Story = {
+  args: {
+    site: (() => {
+      const site = bakery();
+      site.settings.search.askNoAiTraining = true;
+      return site;
+    })(),
   },
+  play: ({ canvasElement }) => scrollToWords(canvasElement, t("site.settings.readableByAi")),
 };
 
 /** A site's style brief, as the quick start keeps it (AS-1, 5.54), under its description. */

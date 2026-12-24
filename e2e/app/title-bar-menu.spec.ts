@@ -255,24 +255,32 @@ test("the walk of a menu fails an item off with no reason, or its reason shown n
     const twice = "Nothing copied: copy a style first.";
     item("Paste Style", { "aria-disabled": "true", "aria-description": twice }, twice);
     item("Paste Look", { "aria-disabled": "true", "aria-description": twice }, twice);
-    // Its reason in a tooltip, kept in the page while it's closed (UR-15).
-    const tip = document.createElement("span");
-    tip.id = "walked-tip";
-    tip.dataset.slot = "menu-item-reason";
-    tip.hidden = true;
-    tip.textContent = "Already the default.";
-    document.body.append(tip);
+    /** What an item's `aria-describedby` names: a tooltip, open or its hidden copy (UR-15). */
+    const described = (id: string, text: string, { open = false, why = false }) => {
+      const tip = document.createElement("span");
+      tip.id = id;
+      if (open) tip.setAttribute("role", "tooltip");
+      tip.hidden = !open;
+      const words = document.createElement("span");
+      if (why) words.dataset.slot = "disabled-reason";
+      words.textContent = text;
+      tip.append(words);
+      document.body.append(tip);
+    };
+    described("walked-tip", "Already the default.", { why: true });
     item("Reset to Default", { "aria-disabled": "true", "aria-describedby": "walked-tip" });
-    const plain = document.createElement("span");
-    plain.id = "walked-plain";
-    plain.hidden = true;
-    plain.textContent = "Resets every option in this group.";
-    document.body.append(plain);
+    // Walked while its tooltip is open: the tooltip says why, or, an ordinary one, doesn't.
+    described("walked-open", "Already the default.", { open: true, why: true });
+    item("Reset to Theme's Look", { "aria-disabled": "true", "aria-describedby": "walked-open" });
+    described("walked-name", "Reset Every Option", { open: true });
+    item("Reset All", { "aria-disabled": "true", "aria-describedby": "walked-name" });
+    described("walked-plain", "Resets every option in this group.", {});
     item("Reset Group", { "aria-disabled": "true", "aria-describedby": "walked-plain nowhere" });
     document.body.append(menu);
   });
   expect(await reasonlessItems(page.getByRole("menu", { name: "Walked" }))).toEqual([
     `"Silent" is off and doesn't say why`,
+    `"Reset All" is off and doesn't say why`,
     // What it's described by is no reason, and its tooltip names nothing in the page.
     `"Reset Group" is off and doesn't say why`,
     `"Hidden": off, the reason shown under none of them: Never shown.`,

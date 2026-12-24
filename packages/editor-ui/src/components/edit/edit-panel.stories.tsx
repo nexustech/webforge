@@ -195,6 +195,38 @@ const THEME_LINES = [
   "Plain and clear, for any business",
 ];
 
+/** Options whose help is on the value chosen, and one without. */
+const HELPED: readonly EditPanelField[] = [
+  {
+    name: "theme",
+    kind: "select",
+    label: "Theme",
+    group: "style",
+    value: "gazette",
+    options: [{ label: "Gazette", value: "gazette" }],
+    help: "Bold and editorial, for boutiques, jewellers, bookshops and magazines",
+    helpAmong: THEME_LINES,
+  },
+  {
+    name: "pairing",
+    kind: "select",
+    label: "Font pairing",
+    group: "style",
+    value: "simple",
+    options: [{ label: "Simple", value: "simple" }],
+    help: "Plain and clear, for any business",
+    helpAmong: THEME_LINES,
+  },
+  {
+    name: "size",
+    kind: "select",
+    label: "Text size",
+    group: "style",
+    value: "standard",
+    options: [{ label: "Standard", value: "standard" }],
+  },
+];
+
 /**
  * Help that says what the value chosen is like (#2109), as under the Theme tab's lists: across the
  * row, with room for the tallest line it may be, so the field below stays put as it changes.
@@ -203,37 +235,41 @@ export const HelpOnTheValue: Story = {
   args: {
     kind: "Section",
     heading: "Section",
-    fields: [
-      {
-        name: "theme",
-        kind: "select",
-        label: "Theme",
-        group: "style",
-        value: "gazette",
-        options: [{ label: "Gazette", value: "gazette" }],
-        help: "Bold and editorial, for boutiques, jewellers, bookshops and magazines",
-        helpAmong: THEME_LINES,
-      },
-      {
-        name: "pairing",
-        kind: "select",
-        label: "Font pairing",
-        group: "style",
-        value: "simple",
-        options: [{ label: "Simple", value: "simple" }],
-        help: "Plain and clear, for any business",
-        helpAmong: THEME_LINES,
-      },
-      {
-        name: "size",
-        kind: "select",
-        label: "Text size",
-        group: "style",
-        value: "standard",
-        options: [{ label: "Standard", value: "standard" }],
-      },
-    ],
+    fields: HELPED,
   },
+};
+
+/** Why a story's options, or its group's Apply Look, are off: a reason the app gives. */
+const LOCKED = reason("shell.disabled.layoutLocked");
+
+/**
+ * Options off, whose help is on the value chosen (#2109, #2272), in the app's smallest window: why,
+ * in the help's place, under the control as any other field's, without the room for the other lines.
+ */
+export const HelpOnTheValueOff: Story = {
+  tags: ["short-window"],
+  args: {
+    kind: "Section",
+    heading: "Section",
+    // Its availability goes with a field whole, which a spread of the union can't show TS.
+    fields: HELPED.map(
+      (field) => ({ ...field, disabled: true, disabledReason: LOCKED }) as EditPanelField,
+    ),
+  },
+};
+
+/** The same at 125% interface text, which is the window's zoom: the same here. */
+export const HelpOnTheValueOffAt125: Story = {
+  ...HelpOnTheValueOff,
+  // Named again: Storybook reads the tags without running the file, so it misses a spread one.
+  tags: ["short-window"],
+  decorators: [
+    (Story) => (
+      <div style={{ zoom: 1.25 }}>
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 const sizes = [
@@ -458,9 +494,6 @@ export const ResetSaysWhy: Story = {
   },
   play: ({ canvasElement }) => openPaddingMenu(canvasElement),
 };
-
-/** Why the story's option and its group's Apply Look are off: a reason the app gives. */
-const LOCKED = reason("shell.disabled.layoutLocked");
 
 /**
  * A changed option that's off by its own reason (#2251, UR-15): its Reset is greyed out, its tooltip
