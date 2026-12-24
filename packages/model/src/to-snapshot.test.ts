@@ -1,6 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { siteDocArbitrary } from "../test/arbitraries.js";
+import v26Site from "../test/fixtures/v26/site.json" with { type: "json" };
+import { componentsDocSchema } from "./components.js";
 import type { MediaId, PageId, SharedSectionId } from "./ids.js";
 import type { MediaMeta } from "./media.js";
 import { copiedNodeId, SHARED_COPY_TYPE } from "./shared-sections.js";
@@ -85,6 +87,16 @@ describe("siteToSnapshot", () => {
       theme: { ...DEFAULT_THEME, preset: "cupcake" },
       layout: site.layout,
     });
+  });
+
+  it("passes the site's own components on without whether each is kept, none for a site without (C1)", () => {
+    expect(snapshot.components).toBeUndefined();
+    const stored = componentsDocSchema.parse(v26Site.components);
+    const own = siteToSnapshot({ ...site, components: stored }, new Map([[HASH, bytes]]));
+
+    expect(siteSnapshotSchema.parse(own)).toEqual(own);
+    const { kept: _kept, ...component } = Object.values(stored)[0] ?? {};
+    expect(own.components).toEqual({ pricecard0000000: component });
   });
 
   it("lists pages in Pages panel order with their paths, labels and flags", () => {

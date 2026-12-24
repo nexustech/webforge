@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { t } from "@webforge/i18n";
 import type { PageDoc } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
@@ -79,4 +80,50 @@ it("sends the text being typed, and keeps the person typing, as it draws with an
   const now = element.querySelector(".ProseMirror");
   expect(now).not.toBe(editable);
   expect(document.activeElement).toBe(now);
+});
+
+it("draws a page that comes with another list of components after the list, while text is held (C1)", async () => {
+  element = document.createElement("div");
+  document.body.append(element);
+  engine = createPuckEngine({ iframe: false });
+  await act(async () => {
+    engine?.mount(element as HTMLDivElement, {
+      library,
+      theme: { ...DEFAULT_THEME, preset: "test" },
+    });
+    engine?.loadPage(page, { header: [], footer: [] });
+  });
+  await settle();
+  await act(async () => engine?.select("t"));
+  await settle();
+  const editable = element.querySelector(".ProseMirror") as
+    | (HTMLElement & { editor?: TypingEditor })
+    | null;
+  if (editable?.editor === undefined) throw new Error("No rich-text editor");
+  const tiptap = editable.editor;
+  await act(async () => editable.focus());
+  await settle();
+
+  // Every text the canvas shows from here on: never Puck's stand-in for an unknown component.
+  const shown: string[] = [];
+  const observer = new MutationObserver(() => shown.push(element?.textContent ?? ""));
+  observer.observe(element, { childList: true, subtree: true, characterData: true });
+
+  // A keystroke Puck still holds back, then a list with a Badge and a page that has one.
+  tiptap.commands.insertContentAt(tiptap.state.doc.content.size - 1, " Indeed.");
+  const badge = {
+    label: "Badge",
+    fields: {},
+    defaults: {},
+    render: () => <span className="t-badge">New badge</span>,
+  } satisfies ComponentLibrary["components"][string];
+  engine.setLibrary({ components: { Text: text, Badge: badge } });
+  engine.applyChange({
+    page: { ...page, content: [...page.content, { type: "Badge", props: { id: "b" } }] },
+  });
+  await settle();
+  observer.disconnect();
+
+  expect(element.querySelector(".t-badge")?.textContent).toBe("New badge");
+  expect(shown.filter((text) => text.includes(t("puck.canvas.unknownElement")))).toEqual([]);
 });

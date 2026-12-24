@@ -33,8 +33,8 @@ const compileCss = createCompileCss(loadStyleResources);
 // (R15), tells it how far it has come, and stops when the main process cancels it. The worker
 // lives while the site is open, its pipeline keeping the images it encoded, the pages it rendered
 // and its Tailwind compiler in memory for the next export, and never on disk (R13d, 3.1).
-// Each job's site is built with its own list of components (#2158), `componentsFor`', taken as
-// the job starts.
+// Each job's site is built with its own list of components (#2158): Webforge's with the site's own
+// (C1), from the job's snapshot by `componentsFor` as the job starts.
 const pipeline = createPipeline();
 // The preview server's builds (3.2), each answering with what changed since the last.
 const preview = createPreviewBuilds(loadBundledResources, { pipeline });

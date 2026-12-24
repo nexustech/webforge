@@ -6,6 +6,7 @@ import type { FieldData, SnapshotComponent } from "@webforge/model";
 import type { Catalogue } from "./catalogue-data.js";
 import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue } from "./field-values.js";
+import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /**
  * The options of a field only Webforge's own components set: the Style dialog's, an option group,
@@ -46,7 +47,10 @@ export type StoredData = {
   readonly place: "section" | "element";
   readonly category?: string;
   readonly fields: Readonly<Record<string, FieldData>>;
-  /** Its defaults its fields can hold: a new one starts from a field's own empty value otherwise. */
+  /**
+   * The defaults its fields can hold, rich text cleaned: a new one starts from a field's own empty
+   * value for any other.
+   */
   readonly defaults: Readonly<Record<string, unknown>>;
 };
 
@@ -62,12 +66,23 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
     ...(category === undefined ? {} : { category }),
     fields,
     defaults: Object.fromEntries(
-      Object.entries(defaults).filter(([name, value]) => {
+      Object.entries(defaults).flatMap(([name, value]) => {
         const field = kindIn(fields, name);
-        return (
-          field !== undefined &&
-          acceptsFieldValue(field, value, { responsive: field.responsive === true })
-        );
+        if (
+          field === undefined ||
+          !acceptsFieldValue(field, value, { responsive: field.responsive === true })
+        ) {
+          return [];
+        }
+        // Rich text from the file is cleaned as a page's is when the site opens (S23).
+        return [
+          [
+            name,
+            field.kind === "richtext" && typeof value === "string"
+              ? sanitizeStoredRichText(value)
+              : value,
+          ],
+        ];
       }),
     ),
   };

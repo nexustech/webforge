@@ -1,3 +1,4 @@
+import { type StoredComponent, storedComponentSchema } from "./components.js";
 import type { NodeDoc } from "./documents.js";
 import { mediaIdSchema } from "./ids.js";
 import type { FileMeta, ImageMeta } from "./media.js";
@@ -109,4 +110,29 @@ export function withOrientation(
   turned.set(segment, 2);
   turned.set(jpeg.subarray(2), 2 + segment.length);
   return turned;
+}
+
+/**
+ * One of a site's own components (C1, ADR 0028) for a test: an element named "Own" with a text
+ * field, `descriptor` over its own, as a site's file keeps it. Checked as a file's is, so a test
+ * never builds one no file could hold.
+ */
+export function testComponent(
+  id: string,
+  descriptor: Partial<StoredComponent["descriptor"]> = {},
+): StoredComponent {
+  return storedComponentSchema.parse({
+    id,
+    type: `custom:${id}`,
+    source: "export default function Own() { return null; }",
+    descriptor: {
+      label: "Own",
+      place: "element",
+      fields: { text: { kind: "text", label: "Text" } },
+      defaults: { text: "New" },
+      ...descriptor,
+    },
+    contract: 1,
+    kept: false,
+  });
 }

@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Elements
@@ -164,3 +164,7 @@ Your own HTML, for things like a booking widget a service gave you. It's only in
 A site made or changed in a newer version of {appName} can hold a section or an element this version doesn't have. On the page it's a box saying this version can't show it, in its place, and in [Layers](layers.md) it's an **Item that can't be shown**. You can select it, move it or delete it, and undo that, but the Edit panel has nothing in it to edit. What it holds is kept in your site, as it was, so opening the site in the newer version shows it again.
 
 It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one; publishing leaves it out without a message.
+
+## A section or element made for your site that isn't ready yet
+
+A site can hold sections and elements made for it alone, kept in its file with a name of their own. Until {appName} can show one, the page has a box in its place with its name, saying it isn't ready to show yet. You can select it, move it, delete it and change what the Edit panel shows for it, and undo that. Like [an item that can't be shown](#an-item-that-cant-be-shown), it's left out when you preview, export or publish your website, and an export's list of things **worth a look** names it and its page.

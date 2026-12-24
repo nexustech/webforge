@@ -198,9 +198,18 @@ const listClasses = (
   looks: RenderContext["looks"],
 ): readonly string[] => listCollect(nodes, session, looks).classes;
 
-/** Whether `nodes`' classes are collected already, with the theme's `looks`. */
-function listCollected(nodes: readonly NodeDoc[], looks: RenderContext["looks"]): boolean {
-  return classesOfList.get(nodes)?.looks === looks;
+/**
+ * Whether `nodes`' classes are collected already, with the session's list of components and the
+ * theme's `looks`: a list that changed since, a site's own component added say (C1), collects them
+ * again, a page at a time (#895).
+ */
+function listCollected(
+  nodes: readonly NodeDoc[],
+  session: Pick<EditorSession, "library">,
+  looks: RenderContext["looks"],
+): boolean {
+  const kept = classesOfList.get(nodes);
+  return kept !== undefined && kept.library === session.library && kept.looks === looks;
 }
 
 /** Each shared section's list of nodes: the section alone, the same list while it's unchanged. */
@@ -470,7 +479,7 @@ export function connectSiteCss(
   const collectNext = () => {
     collecting = null;
     const site = session.history.document.getState();
-    const next = siteLists(site).find((nodes) => !listCollected(nodes, site.theme.looks));
+    const next = siteLists(site).find((nodes) => !listCollected(nodes, session, site.theme.looks));
     if (next !== undefined) {
       try {
         listClasses(next, session, site.theme.looks);

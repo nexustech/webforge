@@ -79,8 +79,7 @@ export function catalogueFileOf(library: ComponentLibrary): unknown {
       listsPrices,
       opensPage,
     } = def;
-    // A site's own component (C1) has none of the styling fields, whatever it names its own.
-    const has = def.stored === undefined ? group.filter((name) => Object.hasOwn(fields, name)) : [];
+    const has = group.filter((name) => Object.hasOwn(fields, name));
     const appearance =
       has.length === 0
         ? undefined
@@ -91,14 +90,11 @@ export function catalogueFileOf(library: ComponentLibrary): unknown {
             ? "noText"
             : "partial";
     // The dialog's fields for elements, or for titled sections, written once too (3.13b).
-    const deeper =
-      def.stored !== undefined
-        ? undefined
-        : Object.hasOwn(fields, "lookPadding")
-          ? "element"
-          : Object.hasOwn(fields, "lookTitleColor")
-            ? "titled"
-            : undefined;
+    const deeper = Object.hasOwn(fields, "lookPadding")
+      ? "element"
+      : Object.hasOwn(fields, "lookTitleColor")
+        ? "titled"
+        : undefined;
     const shared =
       deeper === "element" ? DIALOG_ELEMENT_FIELDS : deeper === "titled" ? DIALOG_TITLE_FIELDS : {};
     const own = Object.fromEntries(

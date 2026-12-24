@@ -21,6 +21,7 @@ import {
   samePreviews,
 } from "@webforge/site-components";
 import type { ComponentType, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import type {
   CanvasContextMenu,
@@ -364,6 +365,15 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
   /** The list `setLibrary` was last given, drawn once the text being typed has been sent. */
   let wantedLibrary: ComponentLibrary | undefined;
+  /**
+   * Runs `draw` now or, while a list of components waits for the text being typed (`setLibrary`),
+   * just after it: the page it draws may hold components only that list has (C1, #2159), which
+   * the list drawn would show as Puck's "can't show this item" for a moment.
+   */
+  const afterLibrary = (draw: () => void) => {
+    if (wantedLibrary !== undefined && wantedLibrary !== library) commands.whenSent(draw);
+    else draw();
+  };
   /** Draws with `next`'s components from now on: its slots, its Puck config and its names. */
   const takeLibrary = (next: ComponentLibrary) => {
     library = next;
@@ -460,14 +470,22 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     },
 
     loadPage(nextPage, nextLayout, nextShared = {}) {
-      page.load({ page: nextPage, layout: nextLayout, shared: nextShared });
-      // Another page opens at its top, not where the page before was scrolled to (#1176).
-      scroll.toTop();
+      afterLibrary(() => {
+        page.load({ page: nextPage, layout: nextLayout, shared: nextShared });
+        // Another page opens at its top, not where the page before was scrolled to (#1176).
+        scroll.toTop();
+      });
     },
 
     applyChange({ page: nextPage, layout, shared }) {
-      const docs = page.docs();
-      page.apply({ page: nextPage, layout: layout ?? docs.layout, shared: shared ?? docs.shared });
+      afterLibrary(() => {
+        const docs = page.docs();
+        page.apply({
+          page: nextPage,
+          layout: layout ?? docs.layout,
+          shared: shared ?? docs.shared,
+        });
+      });
     },
 
     onUserEdit: page.onEdit,
@@ -590,7 +608,9 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         const typingIn = focusedRichTextId(doc);
         preserveCaret(doc);
         if (typingIn !== null) refocusRichText(doc, typingIn);
-        render();
+        // At once, not batched: a page change that came with the list (`afterLibrary`) is handed
+        // to Puck next, and must find it with the list's components (C1, #2159).
+        flushSync(render);
       });
     },
 
