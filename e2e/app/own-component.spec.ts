@@ -3,12 +3,15 @@ import { join } from "node:path";
 import { testComponent } from "@webforge/model/testing";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
+import { answerQuestion } from "./questions.js";
+import { CANVAS_AREA, UNDO_STEP } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
 // A section made for the site (C1, #2159), kept in its file's components part, which nothing
 // draws yet (C4 will): the canvas shows a notice with its name in its place, Layers names it so,
-// the Edit panel has its fields, and an export leaves it out, naming it and its page.
+// the Edit panel has its fields, which Undo takes back, and an export leaves it out, naming it and
+// its page. A version saved before the site had it restores the site without it.
 
 const PRICE_CARD = testComponent("pricecard0000000", {
   label: "Price card",
@@ -17,18 +20,23 @@ const PRICE_CARD = testComponent("pricecard0000000", {
   defaults: { title: "Our price" },
 });
 
-/** The test's app opens Rosa's Bakery, with a Price card after its home page's sections. */
+/**
+ * The test's app opens Rosa's Bakery, with a Price card after its home page's sections, and a
+ * version, "Before the price card", saved with the same page but without the component.
+ */
 const test = fixture.extend({
   launch: async ({ launch, folder }, use) => {
     const sitePath = join(folder, "Rosa's Bakery.wforge");
     writeSite(sitePath, {
       name: "Rosa's Bakery",
-      build: (site) => {
-        site.components[PRICE_CARD.id] = PRICE_CARD;
+      build: (site, store) => {
         site.pages[site.homePageId]?.doc.content.push({
           type: PRICE_CARD.type,
           props: { id: "price", title: "Cakes from £10" },
         });
+        store.saveSite(site);
+        store.saveVersion("Before the price card", "manual");
+        site.components[PRICE_CARD.id] = PRICE_CARD;
       },
     });
     await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
@@ -60,5 +68,42 @@ test.describe("A section made for the site, not ready to show yet", () => {
     const home = readFileSync(join(exported, "index.html"), "utf8");
     expect(home).not.toContain("Cakes from");
     expect(home).not.toContain("ready to show");
+  });
+
+  test("takes an edit of its fields back with Undo, and goes with a version saved before it", async ({
+    page,
+  }) => {
+    const { canvas, left, right } = editor(page);
+    const notice = canvas.getByText("“Price card” isn’t ready to show yet.");
+    await clickOnCanvas(notice);
+    const title = right.getByLabel("Title");
+    await title.fill("Cakes from £12");
+    await title.press("Tab");
+    // The edit reached the document: it's a step of its own, the newest, in Undo History.
+    await left.getByRole("tab", { name: "Undo History" }).click();
+    const current = page.locator(`${UNDO_STEP}[aria-current="step"]`);
+    await expect(current).toContainText("Price card");
+    await page.locator(CANVAS_AREA).focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(title).toHaveValue("Cakes from £10");
+    await expect(current).toHaveText("Opened page");
+
+    // A version from before the site had it: its section is one this version can't show.
+    await left.getByRole("tab", { name: "Version History" }).click();
+    const versions = page.getByRole("list", { name: "Versions" });
+    await versions.getByRole("button", { name: "More for “Before the price card”" }).click();
+    await page.getByRole("menuitem", { name: "Restore…" }).click();
+    await answerQuestion(
+      page.getByRole("alertdialog"),
+      "Restore Version",
+      "The question to restore the version",
+    );
+    await expect(canvas.getByText("This version of Webforge can’t show this item.")).toBeVisible();
+    await expect(notice).toHaveCount(0);
+
+    // Undo puts the site, and its own section, back.
+    await page.locator(CANVAS_AREA).focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(notice).toBeVisible();
   });
 });

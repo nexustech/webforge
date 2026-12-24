@@ -1,7 +1,7 @@
 import { type Collection, isCollectionIn } from "./collections.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
-import { findNode, isChildList } from "./node-tree.js";
+import { findNode, isChildList, mapNodes } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { isSharedCopy } from "./shared-sections.js";
@@ -215,4 +215,62 @@ export function unpublishedRoots(
     }
   }
   return found;
+}
+
+/**
+ * `site` with every element in it as `change` makes it, wherever it's kept ({@link eachElement}'s
+ * places), or left out, with everything in it, where `change` gives `undefined`. A shared section
+ * whose section is left out goes, and so does every copy of it. Only what changes is new: `site`
+ * itself when nothing does. `change` never alters the node it's given, which may be the stored one.
+ */
+export function mapSiteElements(
+  site: SiteDoc,
+  change: (node: NodeDoc) => NodeDoc | undefined,
+): SiteDoc {
+  let sharedChanged = false;
+  const sharedSections: Record<string, SiteDoc["sharedSections"][SharedSectionId]> = {};
+  const gone = new Set<string>();
+  for (const [id, entry] of Object.entries(site.sharedSections)) {
+    const [section] = mapNodes([entry.section], change);
+    if (section !== entry.section) sharedChanged = true;
+    if (section === undefined) gone.add(id);
+    else sharedSections[id] = section === entry.section ? entry : { ...entry, section };
+  }
+  const everywhere = (node: NodeDoc) =>
+    isSharedCopy(node) && gone.has(node.props.sharedSectionId) ? undefined : change(node);
+  let changed = sharedChanged;
+  const list = (nodes: readonly NodeDoc[]): NodeDoc[] => {
+    const mapped = mapNodes(nodes, everywhere);
+    if (mapped !== nodes) changed = true;
+    return mapped as NodeDoc[];
+  };
+  const next: SiteDoc = {
+    ...site,
+    layout: { ...site.layout, header: list(site.layout.header), footer: list(site.layout.footer) },
+    pages: Object.fromEntries(
+      Object.entries(site.pages).map(([id, page]) => {
+        const content = list(page.doc.content);
+        return [
+          id,
+          content === page.doc.content ? page : { ...page, doc: { ...page.doc, content } },
+        ];
+      }),
+    ) as SiteDoc["pages"],
+    sharedSections: sharedChanged
+      ? (sharedSections as SiteDoc["sharedSections"])
+      : site.sharedSections,
+    collections: Object.fromEntries(
+      Object.entries(site.collections).map(([id, collection]) => {
+        const before = list(collection.design.before);
+        const after = list(collection.design.after);
+        return [
+          id,
+          before === collection.design.before && after === collection.design.after
+            ? collection
+            : { ...collection, design: { ...collection.design, before, after } },
+        ];
+      }),
+    ) as SiteDoc["collections"],
+  };
+  return changed ? next : site;
 }

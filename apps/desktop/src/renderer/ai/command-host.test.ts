@@ -1,8 +1,10 @@
 import { CATALOGUE_RESOURCE, createCommandApi } from "@webforge/commands";
 import { type ImageMeta, insertPage, type MediaId, newId } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { EXTRA_LABEL, EXTRA_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { describe, expect, it, vi } from "vitest";
+import { componentsFor } from "../../shared/component-list.js";
 import { RESOURCE_QUERY } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -26,6 +28,44 @@ const confirmation = {
 };
 
 describe("commandHost (4.8)", () => {
+  it("lists a site's own component by its type, name and place, and never gives its source (S19, C1)", () => {
+    const SOURCE = "export default function SecretPriceCard() { return null; }";
+    const card = {
+      ...testComponent("pricecard0000000", { label: "Price card", place: "section" }),
+      source: SOURCE,
+    };
+    const start = starterSite();
+    start.components[card.id] = card;
+    start.pages[start.homePageId]?.doc.content.push({
+      type: card.type,
+      props: { id: "card", text: "Cakes" },
+    });
+    const session = createEditorSession(componentsFor, start);
+    const host = commandHost(
+      session,
+      { getState: () => ({ mode: "design" }) as never },
+      createSiteWideConfirm({ askFirst: () => true }),
+    );
+    const api = createCommandApi(host);
+    const home = { kind: "page" as const, pageId: start.homePageId };
+
+    const listed = api.query("components", { place: "section" });
+    expect(listed.status).toBe("done");
+    expect(JSON.stringify(listed)).toContain(`"type":"${card.type}"`);
+    expect(JSON.stringify(listed)).toContain('"label":"Price card"');
+    // Whatever an AI app reads of the site: its outline, the page, the element, the type, the catalogue.
+    const answers = [
+      api.query("outline", {}),
+      listed,
+      api.query("components", { type: card.type }),
+      api.query("pageTree", { location: home }),
+      api.query("fields", { location: home, nodeId: "card" }),
+      api.resource(CATALOGUE_RESOURCE.uri),
+    ];
+    for (const answer of answers) expect(JSON.stringify(answer)).not.toContain("SecretPriceCard");
+    expect(JSON.stringify(answers[4])).toContain("Cakes");
+  });
+
   it("lists and adds the session's own components, not only Webforge's (#2158)", async () => {
     const { session, api } = setup("design", extraLibrary);
     const listed = api.query("components", { place: "element" });

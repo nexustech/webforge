@@ -1,0 +1,275 @@
+import { t } from "@webforge/i18n";
+import {
+  type Breakpoint,
+  type ComponentId,
+  eachElement,
+  isKeyOf,
+  isResponsiveValue,
+  mapSiteElements,
+  type NodeDoc,
+  newId,
+  restoreSite,
+  type SiteDoc,
+  type StoredComponent,
+  sameJson,
+  storableComponent,
+  storedComponentType,
+} from "@webforge/model";
+import { acceptsFieldValue, storedDataOf } from "@webforge/site-components";
+import type { EditorSession } from "./editor-session.js";
+import { normalised } from "./responsive-value.js";
+import { selectedIds, withSelected } from "./selection.js";
+import { copySelection } from "./shared-sections.js";
+
+/**
+ * A site's own components in the editor (C1, ADR 0028): adding, changing, keeping and removing one,
+ * each one step Undo takes back, named by the component's own name. Nothing in the editor calls
+ * them yet: C7 (#2165), C10, C11 (#2169) and C12 (#2170) do, each asking first where it should.
+ * Version History's restore changes the part too, through `restoreSite`.
+ *
+ * Each gives the editor another list of components, which draws the canvas anew: so each sends the
+ * text being typed first (`sendHeldText`), then reads the site and edits straight after, nothing
+ * awaited between. What was typed is its own step, before this one (#2159).
+ */
+
+/** The id of every element in `site`, wherever it's kept, a copy of a shared section included. */
+function elementIds(site: SiteDoc): Set<string> {
+  const ids = new Set<string>();
+  eachElement(site, (node) => ids.add(node.props.id));
+  return ids;
+}
+
+/** The parts of an editor session these use. */
+type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
+
+/** What a site's own component is made of, as whoever makes it writes it. */
+export type ComponentDraft = Pick<StoredComponent, "source" | "descriptor" | "contract">;
+
+/** The site's own component `id`, if it has it (never `constructor` and the like). */
+const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
+  isKeyOf(site.components, id) ? site.components[id] : undefined;
+
+/**
+ * Adds `draft` as one of the site's own components, not kept yet (C12), in one step ("Added “Price
+ * card”"). Its id, and so its type, are new. Returns its id, or nothing for a draft no file could
+ * hold.
+ */
+export async function addComponent(
+  session: ComponentSession,
+  draft: ComponentDraft,
+): Promise<ComponentId | undefined> {
+  await session.sendHeldText();
+  const id = newId("component");
+  const component = storableComponent({
+    ...draft,
+    id,
+    type: storedComponentType(id),
+    kept: false,
+  });
+  if (component === undefined) return undefined;
+  session.edit(
+    "insert",
+    t("history.addedComponent", { name: component.descriptor.label }),
+    (doc) => {
+      doc.components[id] = component;
+    },
+  );
+  return id;
+}
+
+/** A component's fields, as its list of components has them, or a list field's item fields. */
+type Fields = ReturnType<typeof storedDataOf>["fields"];
+
+/** Field `name` of `fields`, if it has it as its own (never `constructor` and the like). */
+const fieldIn = (fields: Fields, name: string) =>
+  Object.hasOwn(fields, name) ? fields[name] : undefined;
+
+/**
+ * `value`, held by a field that was `old` and is `field` now, as the new field keeps it, or
+ * undefined where it goes: the field went, or is new (whatever the element held under its name was
+ * never checked, or cleaned, as its kind: S23), or changed kind, even to one that would take the
+ * value (text that becomes rich text was never cleaned as rich text), or can't hold it. A list
+ * keeps its items, each with what fits its item fields by the same rules.
+ */
+function valueFor(
+  value: unknown,
+  old: Fields[string] | undefined,
+  field: Fields[string] | undefined,
+): unknown {
+  if (old === undefined || field === undefined || old.kind !== field.kind) return undefined;
+  const kept =
+    old.kind === "list" && field.kind === "list" && Array.isArray(value)
+      ? itemsFor(value, old.fields, field.fields)
+      : value;
+  return fitting(field, kept);
+}
+
+/**
+ * `value` as `field` can hold it, or undefined. A value set per device keeps the devices whose
+ * part still fits, as long as Desktop's does, which the others fall back to; a field that's no
+ * longer per device keeps Desktop's alone.
+ */
+function fitting(field: Fields[string], value: unknown): unknown {
+  if (acceptsFieldValue(field, value, { responsive: field.responsive === true })) return value;
+  if (!isResponsiveValue(value)) return undefined;
+  // A hand-made file's `{ "$responsive": null }` has no devices: nothing in it fits.
+  const parts: unknown = value.$responsive;
+  if (typeof parts !== "object" || parts === null) return undefined;
+  const { desktop, tablet, mobile } = parts as Partial<Record<Breakpoint, unknown>>;
+  const fits = (part: unknown) =>
+    part !== undefined && acceptsFieldValue(field, part, { responsive: false });
+  if (!fits(desktop)) return undefined;
+  if (field.responsive !== true) return desktop;
+  // Plain again when only Desktop's is left, as the Edit panel stores it.
+  return normalised({
+    $responsive: {
+      desktop,
+      ...(fits(tablet) ? { tablet } : {}),
+      ...(fits(mobile) ? { mobile } : {}),
+    },
+  });
+}
+
+/** `items` of a list, each with what fits the item fields `after` (see {@link valueFor}). */
+function itemsFor(items: readonly unknown[], before: Fields, after: Fields): readonly unknown[] {
+  let changed = false;
+  const next = items.map((item) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
+    const values = valuesFor(item as Record<string, unknown>, before, after, { strict: true });
+    if (values !== item) changed = true;
+    return values;
+  });
+  return changed ? next : items;
+}
+
+/**
+ * `values` (an element's props, or a list item) with what fits fields `after`, the fields having
+ * been `before` (see {@link valueFor}). An element's other props (`id` and the like) stay. An
+ * item, `strict`, keeps nothing else but its `id`: its list takes no key its fields don't name, so
+ * one left in it (from a paste of an older copy, say) would lose the whole list. `values` itself
+ * when nothing goes.
+ */
+function valuesFor(
+  values: Readonly<Record<string, unknown>>,
+  before: Fields,
+  after: Fields,
+  { strict = false }: { readonly strict?: boolean } = {},
+): Readonly<Record<string, unknown>> {
+  let next: Record<string, unknown> | undefined;
+  for (const [name, value] of Object.entries(values)) {
+    const old = fieldIn(before, name);
+    const field = fieldIn(after, name);
+    if (old === undefined && field === undefined && (!strict || name === "id")) continue;
+    const kept = valueFor(value, old, field);
+    if (kept === value) continue;
+    next ??= { ...values };
+    if (kept === undefined) delete next[name];
+    else next[name] = kept;
+  }
+  return next ?? values;
+}
+
+/** `node` with what fits the fields `after` of the component it uses, which were `before`. */
+function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
+  const props = valuesFor(node.props, before, after);
+  return props === node.props ? node : { ...node, props: props as NodeDoc["props"] };
+}
+
+/**
+ * Gives component `id` a new source and descriptor together (ADR 0028 point 4), in one step
+ * ("Changed “Price card”"). Each use of it, anywhere in the site, loses the values the new
+ * descriptor can't hold, in the same step. Its place stays: a section's uses are where sections
+ * go, an element's where elements go, so a change of place is a new component. Returns whether it
+ * changed: not for a component the site lacks, a change of place, or a change no file could hold.
+ */
+export async function changeComponent(
+  session: ComponentSession,
+  id: ComponentId,
+  change: Pick<StoredComponent, "source" | "descriptor">,
+): Promise<boolean> {
+  await session.sendHeldText();
+  const site = session.history.document.getState();
+  const old = componentOf(site, id);
+  if (old === undefined) return false;
+  if (change.descriptor.place !== old.descriptor.place) return false;
+  // Nothing to change: no step (as keepComponent).
+  if (change.source === old.source && sameJson(change.descriptor, old.descriptor)) return true;
+  // Only these two: whatever else the object carries (an id, `kept`) is never taken from it.
+  const next = storableComponent({
+    ...old,
+    source: change.source,
+    descriptor: change.descriptor,
+  });
+  if (next === undefined) return false;
+  const before = storedDataOf(old).fields;
+  const after = storedDataOf(next).fields;
+  const cleaned = mapSiteElements(site, (node) =>
+    node.type === old.type ? withValuesFor(node, before, after) : node,
+  );
+  session.edit("props", t("history.changedComponent", { name: next.descriptor.label }), (doc) => {
+    // The elements as a whole, the one component by itself: a step holds only what changed.
+    restoreSite(doc, cleaned);
+    doc.components[id] = next;
+  });
+  return true;
+}
+
+/**
+ * Marks component `id` kept, as the person made it (C12's _Keep_), in one step ("Kept “Price
+ * card”"). A label only: whether its code runs is decided on this computer (ADR 0028 point 2).
+ * Returns whether the site has it.
+ */
+export async function keepComponent(session: ComponentSession, id: ComponentId): Promise<boolean> {
+  await session.sendHeldText();
+  const component = componentOf(session.history.document.getState(), id);
+  if (component === undefined) return false;
+  if (component.kept) return true;
+  session.edit("props", t("history.keptComponent", { name: component.descriptor.label }), (doc) => {
+    const entry = doc.components[id];
+    if (entry !== undefined) entry.kept = true;
+  });
+  return true;
+}
+
+/**
+ * Removes component `id` and every use of it, wherever it is (pages, the Header and Footer, shared
+ * sections and collections' designs), in one step ("Deleted “Price card”") that Undo takes back
+ * whole. Whoever calls it asks first, saying how many uses go. A selection that goes with it is
+ * cleared. Returns whether the site had it.
+ */
+export async function removeComponent(
+  session: ComponentSession,
+  id: ComponentId,
+): Promise<boolean> {
+  await session.sendHeldText();
+  const site = session.history.document.getState();
+  const component = componentOf(site, id);
+  if (component === undefined) return false;
+  const without = mapSiteElements(site, (node) =>
+    node.type === component.type ? undefined : node,
+  );
+  const ui = session.ui.getState();
+  // Whether a selected element went, as the site holds it (one in a copy of a shared section is
+  // the shared one's), from the site before and after: a copy goes with its shared section,
+  // though nothing calls `change` for it.
+  const before = elementIds(site);
+  const after = elementIds(without);
+  const went = (nodeId: string) => {
+    const held = copySelection(site, ui.pageId, nodeId)?.node.props.id ?? nodeId;
+    return before.has(held) && !after.has(held);
+  };
+  const selection = withSelected(
+    ui,
+    selectedIds(ui).filter((id) => !went(id)),
+  );
+  session.edit(
+    "remove",
+    t("history.deletedComponent", { name: component.descriptor.label }),
+    (doc) => {
+      restoreSite(doc, without);
+      delete doc.components[id];
+    },
+    { selectionAfter: selection, apply: true },
+  );
+  return true;
+}

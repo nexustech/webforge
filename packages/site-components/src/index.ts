@@ -108,5 +108,6 @@ export { shownHeaderIn } from "./shown-header.js";
 export { siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
 export { isDrawn, withStoredComponents } from "./stored-component.js";
+export { storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export { TEXT_COLOUR_FIELDS } from "./text-colour-fields.js";
