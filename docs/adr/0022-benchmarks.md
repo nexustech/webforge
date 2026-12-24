@@ -74,7 +74,7 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
   | preview-page         | ×0.98 to ×1.02                     |
   | preview-theme-colour | ×0.95 to ×1.01                     |
   | site-check-publish   | ×0.96 to ×1.05                     |
-  - No round went past ×1.12, and no benchmark past ×1.07 in both rounds of a run. That leaves the 20% threshold with room in every case, so `bench/thresholds.json` gives none more.
+  - No round went past ×1.12, and no benchmark past ×1.07 in both rounds of a run. That leaves the 20% threshold with room in every case, so `bench/thresholds.json` gave none more. Since 24 Dec 2026 it gives two Site Check rules of under 1 ms a floor of 0.5 ms in place of 0.1: each failed once with the same code on both sides (#2798), and the entries go with that issue's fix.
   - Between runners, the same commit's absolute times differed by up to 25%: the export's best median was 128 ms on one and 161 ms on another. That is why the base and the head run on one runner.
 - A benchmark new in a PR has no baseline, so it can't fail until it is on `main`.
 - **Bundled, the benchmarks time less (#2226).** The runner's getters are gone, so each benchmark is faster than before. The PR that brought the bundling wasn't gated on its own run, as its base predated it (decision 3). After the change merged, three "Run workflow" runs measure the bundled spread again, and the table above gets a second column. If any round goes past ×1.12, `bench/thresholds.json` is reconsidered, in the same PR as the new column.
