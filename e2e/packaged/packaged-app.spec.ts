@@ -464,11 +464,14 @@ test("signs in over SFTP with ssh2's JavaScript, no native module to rebuild (4.
 test("draws a site's own component from app.asar, and logs nothing it says (6.23)", async () => {
   test.skip(child === undefined, "Needs the running packaged app");
   const marker = "packaged-component-says";
-  const card = ownComponent(
-    "return <h2 id={useId()}>{title}<RichText value={blurb} /></h2>;",
-    `for (let line = 0; line < 100_000; line += 1) console.log("${marker}", line);`,
+  const render = "return <h2 id={useId()}>{title}<RichText value={blurb} /></h2>;";
+  const card = ownComponent(render);
+  // Not more: this test's DevTools copies each line, which takes main far longer than the draw.
+  const loud = ownComponent(
+    render,
+    `for (let line = 0; line < 2_000; line += 1) console.log("${marker}", line);`,
   );
-  await trustSources(page, [card]);
+  await trustSources(page, [card, loud]);
   // Compiled in its process and drawn in its view, each as it's packaged.
   expect(await drawOwn(page, card, { title: "Rye" })).toEqual({
     status: "drawn",
@@ -476,10 +479,9 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
       /^<h2 id="[^"]+">Rye<div class="[^"]+"><p>Baked here\.<\/p><\/div><\/h2>$/,
     ),
   });
+  expect(await drawOwn(page, loud)).toMatchObject({ status: "drawn" });
   const log = mainLogPath(userData);
-  if (log !== undefined && existsSync(log)) {
-    expect(readFileSync(log, "utf8")).not.toContain(marker);
-  }
+  if (log !== undefined) expect(readFileSync(log, "utf8")).not.toContain(marker);
   // The view is still open for the test below, which quits with it.
 });
 
