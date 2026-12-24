@@ -4,6 +4,7 @@
  */
 
 export type { ImagePickRequests } from "../editor/image-picks.js";
+export { canvasImageResolver } from "./canvas-images.js";
 export { chooseAndImport } from "./choose-media.js";
 export { ImageField, imageFieldRenderer } from "./ImageField.js";
 export { importMessages } from "./import-media.js";

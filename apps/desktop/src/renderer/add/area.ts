@@ -7,8 +7,11 @@ import {
   SharedSectionNamingRequest,
   SiteWide,
 } from "../editor/window-services.js";
+import { canvasImageResolver } from "../media/index.js";
 import { removeSharedSection } from "../shared-sections/index.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
+import { canvasSettingsContext } from "../site-settings/index.js";
+import { ownItemContexts } from "./preview-samples.js";
 import { type AddPanelRegistration, registerAddPanel } from "./register-add-panel.js";
 import { createSectionPreviews } from "./section-preview.js";
 
@@ -23,16 +26,23 @@ export const addPanelArea: Area<EditorContext> = {
   // The sections' larger previews (UX-10), drawn with the site's theme: made once for the window's
   // session, so the drawings they keep outlive the panel registering again with each engine.
   provides: [
-    provide(SectionPreviews, ({ api, session }) =>
-      createSectionPreviews({
+    provide(SectionPreviews, ({ api, session }) => {
+      const own = ownItemContexts(
+        () => session.history.document.getState(),
+        canvasSettingsContext,
+        canvasImageResolver,
+      );
+      return createSectionPreviews({
         // The site's components when a preview is drawn (#2158).
         library: () => session.library,
         theme: () => session.history.document.getState().theme,
         sharedSection: (id) => sharedSection(session.history.document.getState(), id)?.section,
+        // With no samples: a card has no line to say which details are (#2837).
+        sharedContext: () => own().own.bare,
         compileCss: (request) => api.canvas.compileCss(request),
         subscribe: (listener) => session.history.document.subscribe(listener),
-      }),
-    ),
+      });
+    }),
   ],
   register: ({ session, panels, commands, preferences, engine, use }) => {
     const siteWide = use(SiteWide);

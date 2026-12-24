@@ -1,11 +1,19 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render } from "@testing-library/react";
 import type { NodeDoc, SharedSectionId } from "@webforge/model";
-import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import {
+  type ComponentLibrary,
+  EDITOR_RENDER_CONTEXT,
+  siteLibrary,
+} from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sampleNode } from "./preview-samples.js";
+import { starterSite } from "../../shared/starter-site.js";
+import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
+import { canvasImageResolver } from "../media/index.js";
+import { canvasSettingsContext } from "../site-settings/index.js";
+import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
 import { createSectionPreviews, itemFit, textOf } from "./section-preview.js";
-import { HOURS, setUp, theme } from "./section-preview.test-helper.js";
+import { HOURS, SHOP_HASH, setUp, shopPhoto, theme } from "./section-preview.test-helper.js";
 
 afterEach(() => {
   cleanup();
@@ -71,6 +79,7 @@ describe("createSectionPreviews (UX-10)", () => {
       library: () => library,
       theme: () => theme,
       sharedSection: () => section,
+      sharedContext: () => EDITOR_RENDER_CONTEXT,
       compileCss,
     });
     const item = {
@@ -105,6 +114,7 @@ describe("createSectionPreviews (UX-10)", () => {
       library: () => siteLibrary,
       theme: () => current,
       sharedSection: () => undefined,
+      sharedContext: () => EDITOR_RENDER_CONTEXT,
       compileCss,
     });
     const hero = { type: "Hero", label: "Hero", category: "Heroes" };
@@ -146,6 +156,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
       // A shared section kept with nothing in it yet, drawn as the site holds it.
       sharedSection: (id) =>
         id === empty ? { type: "Section", props: { id: "e", content: [] } } : undefined,
+      sharedContext: () => EDITOR_RENDER_CONTEXT,
       compileCss,
     });
 
@@ -171,11 +182,14 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
   it("draws the Contact buttons, which float on a site, at their own size; a shared copy as a page (#1725)", async () => {
     const { compileCss } = setUp();
     const shared = "shared-buttons" as SharedSectionId;
+    const context = previewContext();
     const previews = createSectionPreviews({
       library: () => siteLibrary,
       theme: () => theme,
       sharedSection: (id) =>
         id === shared ? (sampleNode(siteLibrary, "ContactButtons") ?? undefined) : undefined,
+      // With the details its buttons need, or they show nothing.
+      sharedContext: () => context,
       compileCss,
     });
     const cssOf = async (item: Parameters<typeof previews>[0]) =>
@@ -197,6 +211,93 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
       sharedSectionId: shared,
     });
     expect(page).toContain(".wf-preview { width: 960px;");
+  });
+});
+
+describe("the Add panel's previews of shared sections, with the site's own pictures and details (#2837)", () => {
+  const { settings } = starterSite();
+  const HERO = { type: "Hero", label: "Hero", category: "Heroes" };
+  const shared = { type: HOURS, label: "Shop", category: "Shared", sharedSectionId: HOURS };
+  /** The previews as the Add area makes them, of a site whose shared section is `section`. */
+  function ofSite(section: NodeDoc, contact: Partial<typeof settings.contact> = {}) {
+    const { compileCss } = setUp();
+    const listeners = new Set<() => void>();
+    let site = {
+      settings: { ...settings, contact: { ...settings.contact, ...contact } },
+      media: shopPhoto(),
+    };
+    const own = ownItemContexts(() => site, canvasSettingsContext, canvasImageResolver);
+    const previews = createSectionPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      sharedSection: () => section,
+      sharedContext: () => own().own.bare,
+      compileCss,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    });
+    const setMedia = (media: typeof site.media) =>
+      act(() => {
+        site = { ...site, media };
+        for (const listener of listeners) listener();
+      });
+    return { previews, compileCss, setMedia };
+  }
+  const settle = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, SITE_CSS_DEBOUNCE_MS + 20)));
+  /** A Section holding only an Image, which has the shop's picture. */
+  const photo: NodeDoc = {
+    type: "Section",
+    props: {
+      id: "s",
+      content: [{ type: "Image", props: { id: "i", image: { mediaId: "shop" } } }],
+    },
+  };
+
+  it("draws its picture, so one holding only an Image has a card", async () => {
+    const { previews } = ofSite(photo);
+    const root = await shown(previews(shared));
+    expect(root?.querySelector("img")?.getAttribute("src")).toBe(
+      `webforge-media://original/${SHOP_HASH}`,
+    );
+  });
+
+  it("draws the site's contact details, and no sample of one it hasn't set", async () => {
+    const { previews } = ofSite(
+      { type: "ContactDetails", props: { id: "c" } },
+      { phone: "+44 20 7946 0000", email: "" },
+    );
+    const words = (await shown(previews(shared)))?.querySelector(".wf-preview")?.textContent;
+    expect(words).toContain("+44 20 7946 0000");
+    expect(words).not.toContain("example.com");
+  });
+
+  it("draws the card shown again once a change to Media has settled, not at every key", async () => {
+    const { previews, compileCss, setMedia } = ofSite(photo);
+    const root = await shown(previews(shared));
+    const alt = () => root?.querySelector("img")?.getAttribute("alt");
+    expect(alt()).toBe("Our shop front");
+
+    for (const typed of ["O", "Ou", "Our door"]) setMedia(shopPhoto(typed));
+    expect(compileCss).toHaveBeenCalledTimes(1);
+    await settle();
+    expect(alt()).toBe("Our door");
+    expect(compileCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws nothing for a closed card, or a library section, when Media changes", async () => {
+    const { previews, compileCss, setMedia } = ofSite(photo);
+    // The panel asks for each row's card, whether or not it's open.
+    previews(shared);
+    await shown(previews(HERO));
+    expect(compileCss).toHaveBeenCalledTimes(1);
+
+    setMedia(shopPhoto("Our door"));
+    previews(shared);
+    await settle();
+    expect(compileCss).toHaveBeenCalledTimes(1);
   });
 });
 
