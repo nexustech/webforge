@@ -1,4 +1,5 @@
 import { defineCustomComponent, RichText } from "@webforge/component";
+import { BODY_TEXT_CLASSES } from "@webforge/site-components/testing";
 import { useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -63,6 +64,20 @@ describe("readComponent (#2803)", () => {
 });
 
 describe("RichText (#2803)", () => {
+  it("looks as Webforge's own running text does, at the size of what it's in", () => {
+    const own = defineCustomComponent({
+      ...definition,
+      fields: { title: { kind: "richtext", label: "Title" } },
+      render: ({ title }) => <RichText value={title} />,
+    });
+    const html = renderToStaticMarkup(readComponent(own)?.draw({ title: "<p>Hi</p>" }));
+
+    const [size, ...rest] = BODY_TEXT_CLASSES.split(" ");
+    expect(size).toBe("text-body");
+    const classes = ["contents", ...rest].join(" ").replaceAll("&", "&amp;");
+    expect(html).toBe(`<div class="${classes}"><p>Hi</p></div>`);
+  });
+
   it("refuses what isn't a rich text field's value", () => {
     expect(() => renderToStaticMarkup(<RichText value={{} as unknown as RichTextValue} />)).toThrow(
       "RichText shows the value of a richtext field only",

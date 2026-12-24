@@ -38,6 +38,10 @@ function readOf(exported: unknown) {
   return made;
 }
 
+/** The HTML `element` draws, but for the classes of `RichText`'s wrapper (host.test.tsx has those). */
+const drawn = (element: react.ReactElement) =>
+  renderToStaticMarkup(element).replace(/<div class="contents [^"]*">/g, "<div>");
+
 /** What a component may import, as the hidden view gives it. */
 const MODULES = {
   react,
@@ -68,7 +72,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "7f5cefb6ca193e62" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "0800e2b78c06a444" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
@@ -112,8 +116,8 @@ describe("the contract's types and the check main makes (#2803)", () => {
     const { descriptor, draw } = readOf(everyKind);
 
     expect(definedDescriptorSchema.parse(descriptor)).toEqual(descriptor);
-    expect(renderToStaticMarkup(draw(descriptor.defaults as Record<string, unknown>))).toBe(
-      '<div class="sm lg">HELLO 2026-12-24<div class="contents"><p>Some <b>bold</b> text</p></div><p class="sm">One</p></div>',
+    expect(drawn(draw(descriptor.defaults as Record<string, unknown>))).toBe(
+      '<div class="sm lg">HELLO 2026-12-24<div><p>Some <b>bold</b> text</p></div><p class="sm">One</p></div>',
     );
   });
 });
@@ -131,8 +135,8 @@ describe("the contract's example, which an AI app copies", () => {
     // The same component as the one whose types are checked.
     expect(descriptor).toEqual(readOf(typedExample).descriptor);
     const { defaults } = definedDescriptorSchema.parse(descriptor);
-    expect(renderToStaticMarkup(draw(defaults))).toBe(
-      '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div class="contents"><p>Everything is baked here each morning.</p></div><ul><li>Sourdough: £4</li></ul></section>',
+    expect(drawn(draw(defaults))).toBe(
+      '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div><p>Everything is baked here each morning.</p></div><ul><li>Sourdough: £4</li></ul></section>',
     );
   });
 });
@@ -193,6 +197,121 @@ describe("a component the types refuse", () => {
       defaults: { rows: [] },
       render: () => null,
     });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        rows: {
+          kind: "list",
+          label: "R",
+          itemLabel: "I",
+          // @ts-expect-error A list's item has no dates.
+          fields: { day: { kind: "text", label: "Day", inputType: "date" } },
+          defaults: { day: "" },
+        },
+      },
+      defaults: { rows: [] },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        rows: {
+          kind: "list",
+          label: "R",
+          itemLabel: "I",
+          // @ts-expect-error Nor a tab for each of its fields.
+          fields: { on: { kind: "toggle", label: "On", group: "style" } },
+          defaults: { on: true },
+        },
+      },
+      defaults: { rows: [] },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        rows: {
+          kind: "list",
+          label: "R",
+          itemLabel: "I",
+          // @ts-expect-error Nor an option that's misspelt.
+          fields: { title: { kind: "text", label: "Title", hlep: "x" } },
+          defaults: { title: "" },
+        },
+      },
+      defaults: { rows: [] },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        rows: {
+          kind: "list",
+          label: "R",
+          itemLabel: "I",
+          fields: { title },
+          // @ts-expect-error A list's defaults are for its items' fields only.
+          defaults: { title: "", more: "x" },
+        },
+      },
+      defaults: { rows: [] },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        rows: {
+          kind: "list",
+          label: "R",
+          itemLabel: "I",
+          fields: {
+            tone: {
+              kind: "select",
+              label: "T",
+              // @ts-expect-error A choice in a list's item is a value and a label too.
+              options: [{ value: "a", label: "A", icon: "star" }],
+            },
+          },
+          defaults: { tone: "a" },
+        },
+      },
+      defaults: { rows: [] },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        tone: {
+          kind: "select",
+          label: "T",
+          // @ts-expect-error A choice is a value and a label.
+          options: [{ value: "a", label: "A", icon: "star" }],
+        },
+      },
+      defaults: { tone: "a" },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        tone: {
+          kind: "slider",
+          label: "T",
+          // @ts-expect-error A choice is a value and a label.
+          steps: [{ value: "a", label: "A", icon: "star" }],
+        },
+      },
+      defaults: { tone: "a" },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {},
+      // @ts-expect-error With no fields, there are no defaults.
+      defaults: { more: "x" },
+      render: () => null,
+    });
+    defineCustomComponent({ ...about, fields: {}, defaults: {}, render: () => null });
     // The compiler is the check: each line above fails the typecheck if it's accepted.
     expect.assertions(0);
   });

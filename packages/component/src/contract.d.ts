@@ -167,22 +167,38 @@ type Default<F> = F extends { readonly kind: "richtext" } ? string : Value<F>;
 type Values<Fields> = { readonly [Name in keyof Fields]: Value<Fields[Name]> };
 
 /** A default for every field. */
-type Defaults<Fields> = { readonly [Name in keyof Fields]: Default<Fields[Name]> };
+type Defaults<Fields> = [keyof Fields] extends [never]
+  ? Readonly<Record<string, never>>
+  : { readonly [Name in keyof Fields]: Default<Fields[Name]> };
 
-/** The options a field of `Kind` has. */
-type OptionOf<Kind> = keyof Extract<Field, { readonly kind: Kind }>;
+/** Refuses what `T` has beyond `Names`. */
+type Only<T, Names extends PropertyKey> = { readonly [Name in Exclude<keyof T, Names>]: never };
 
-/** Refuses an option a field's kind doesn't have, and a list whose `defaults` leave one out. */
-type Known<Fields> = {
+/** Refuses what a choice has beyond its `value` and `label`. */
+type OnlyChoices<List> = { readonly [Index in keyof List]: Only<List[Index], keyof Choice> };
+
+/** Refuses what a list has beyond its options, in its items' fields and in its `defaults`. */
+type OnlyItems<Items, New> = {
+  readonly fields: Known<Items, ItemField>;
+  readonly defaults: { readonly [Name in keyof Items]: PlainValue<Items[Name]> } & Only<
+    New,
+    keyof Items
+  >;
+};
+
+/** Refuses an option that a field's kind doesn't have among `Of`, at any depth. */
+type Known<Fields, Of> = {
   readonly [Name in keyof Fields]: Fields[Name] extends { readonly kind: infer Kind }
-    ? {
-        readonly [Option in Exclude<keyof Fields[Name], OptionOf<Kind>>]: never;
-      } & (Fields[Name] extends {
-        readonly kind: "list";
-        readonly fields: infer Items;
-      }
-        ? { readonly defaults: { readonly [Item in keyof Items]: PlainValue<Items[Item]> } }
-        : unknown)
+    ? Only<Fields[Name], keyof Extract<Of, { readonly kind: Kind }>> &
+        (Fields[Name] extends { readonly options: infer List }
+          ? { readonly options: OnlyChoices<List> }
+          : unknown) &
+        (Fields[Name] extends { readonly steps: infer List }
+          ? { readonly steps: OnlyChoices<List> }
+          : unknown) &
+        (Fields[Name] extends { readonly fields: infer Items; readonly defaults: infer New }
+          ? OnlyItems<Items, New>
+          : unknown)
     : never;
 };
 
@@ -207,7 +223,7 @@ export declare function defineCustomComponent<
    * What the person can change, by name. A name is a letter, then letters and digits, starting in
    * lower case. Some are Webforge's own, such as `id`, `padding` and `hover`, and are refused.
    */
-  readonly fields: Fields & Known<Fields>;
+  readonly fields: Fields & Known<Fields, Field>;
   /** What each field holds in a new one: every field has a default. */
   readonly defaults: Defaults<NoInfer<Fields>>;
   /**
@@ -219,7 +235,9 @@ export declare function defineCustomComponent<
 
 /**
  * Shows a `richtext` field's value: `<RichText value={blurb} />`. It writes paragraphs and lists, so
- * put it in a `<div>` or a `<section>`, never in a `<p>`, which a browser would close before it.
+ * put it in a `<div>` or a `<section>`, never in a `<p>`, which a browser would close before it. Its
+ * lists, links and the space between its paragraphs are styled already. Its size and colour are
+ * those of what it's in.
  */
 export declare function RichText(props: { readonly value: RichTextValue }): ReactNode;
 
