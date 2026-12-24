@@ -79,21 +79,24 @@ export default [a, d, e, all.c, new Error().stack];`;
 
   // sucrase takes each of these out with its own `;`, so `value` would be called with what's below.
   it.each([
-    "type X = 1",
-    "type X = 1\n",
-    "export type X = 1",
+    "type X = 1;",
+    "type X<T> = 1;",
+    "export type X = 1;",
     "interface X {}",
+    "interface X<T> {}",
+    "interface X extends Y {}",
     "export interface X {}",
-    "declare const x: 1",
+    "declare const x: 1;",
+    "declare type X = 1;",
     "declare namespace N { const x: 1 }",
-    'import type X from "y"',
-    'import { X } from "y"',
-    "export { value }",
-    "type X = 1; type Y = 2",
+    'import type X from "y";',
+    'import { X } from "y";',
+    "export { value };",
+    "type X = 1; type Y = 2;",
   ])("keeps the lines around %j apart", (between) => {
     const source = `let ran = 0;
 const value = (() => 1) as () => number
-${between};
+${between}
 (() => { ran = 1 })()
 export default [value, ran];`;
     const [value, ran] = run(source, {}).exports.default as [() => number, number];
@@ -125,13 +128,27 @@ export default [value, ran];`;
     ["a namespace with nothing to run", "declare namespace A { const x: 1 }\nexport default 1"],
     [
       "a module's types",
-      'declare module "x" { const a: 1 }\ndeclare module "y";\nexport default 1',
+      'declare module "x" { namespace A { const a: 1 } }\ndeclare module "y";\nexport default 1',
     ],
     ["the word namespace", "// namespace A {}\nexport default <p>\nmodule B {`\nnamespace C`}</p>"],
     [
       "a type's namespace",
       "type A = {\n  namespace: string\n  module: B\n  type\n  b: 1\n}\nexport default 1",
     ],
+    ["a variable called type", "export default (type: any): type is string => type === 1"],
+    ["an argument called module", "export default (module: any): module is string => !!module"],
+    ["an argument called declare", "export default (declare: any): declare is string => !!declare"],
+    ["a check of an argument called type", "function f(type: any): asserts type is 1 {}"],
+    ["a type over names called type", 'type A = { [type in "a"]: string }; export default 1'],
+    ["a type over names called declare", 'type A = { [declare in "a"]: 1 }; export default 1'],
+    ["a type that asks about declare", "type A<declare> = declare extends 1 ? 1 : 2; export {}"],
+    ["an element's attributes named so", "export default <a type b='1' declare c='2' />"],
+    [
+      "a dotted one in it",
+      "declare namespace A.B { namespace C { const x: 1 } }\nexport default 1",
+    ],
+    ["a default interface", "export default interface A {}"],
+    ["a type that asks about one", "type A<type> = type extends string ? 1 : 2; export default 1"],
     ["a function called module", "export default function module() {}"],
     ["an HTML comment in a text", 'export default "<!-- a -->"; // <!-- b -->'],
     ["the type Function", "let f: Function; export default 1"],
@@ -139,6 +156,12 @@ export default [value, ran];`;
     ["a name worked out as it runs", "export default (a: any, b: string) => a[b]"],
   ])("may have %s", (_, source) => {
     expect(refusals(source)).toEqual([]);
+  });
+
+  // sucrase's own fault, unlike TypeScript: with the type gone, the next line's `(` calls `f`.
+  it.each(["f as any", "f satisfies any"])("runs %s on into a line that starts with (", (typed) => {
+    const source = `const f = (a?: number) => a;\nconst b = ${typed}\n(1)\nexport default b;`;
+    expect(run(source, {}).exports.default).toBe(1);
   });
 
   // The check is no boundary (ADR 0028 point 1): the hidden view's policy, with no `unsafe-eval`,
@@ -162,9 +185,11 @@ describe("a component that's refused", () => {
     ['import fs from "fs"; fs()', "import@1"],
     ['import { a } from "./a.js"; a()', "import@1"],
     ['import a from "react/../fs"; a()', "import@1"],
-    ['import * as exports from "react"; exports.a()', "require@1"],
-    ['\nimport { a as require } from "react"; require("a")', "require@2"],
-    ['import exports from "react"; exports()', "require@1"],
+    ['import * as exports from "react"; export { exports }', "require@1"],
+    ['\nimport { a as require } from "react"; export { require }', "require@2"],
+    ['const a = import("react")', "dynamic-import@1"],
+    [`namespace A { let x = \`\${1}\`;\nnamespace B { let y = 1 } }`, "namespace@1"],
+    ['import exports from "react"; export { exports }', "require@1"],
     ["\nconst module = 1", "syntax@2"],
     ["let { module } = window", "syntax@1"],
     ["\n\nexport class module {}", "syntax@3"],
@@ -204,6 +229,8 @@ describe("a component that's refused", () => {
     ['enum A {\n  b = eval("1"),\n}', "runs-text@2"],
     ['class A { [eval("a")] = 1 }', "runs-text@1"],
     ["namespace A { export const x = 1 }\nexport default A.x", "namespace@1"],
+    ["namespace A.B { let x = 1 }", "namespace@1"],
+    ["module A { let x = 1 }", "namespace@1"],
     ["\nexport module A.B { export const x = 1 }", "namespace@2"],
     [`const a = \`\${1}{\`;\nnamespace A {\nnamespace B { let x = \`\${1}{\` } }`, "namespace@2"],
     ["namespace /* } */ A { let x = 1 }", "namespace@1"],
@@ -262,7 +289,7 @@ describe("a component that's refused", () => {
     ],
     ["its parameters", "const a = 1;\nconst C = (a.b) => {\n  return 1;\n};\nconst c = 1;", 2],
     ["a second arrow", "const C = (a) => (b)\n  => c;\nconst d = 1;", 2],
-    ["a colon", "const a = 1;\nb: : 2;", 2],
+    ["a colon", "const a = { b: : c\n  d };", 1],
     ["an element", "const a = (\n  <ul>\n\n    <li>{a +}</li>\n  </ul>\n);", 4],
     ["an element with attributes", 'const a = <a\n  b="1"\n  c={d +}\n/>;', 3],
     [
@@ -275,9 +302,23 @@ describe("a component that's refused", () => {
       "const a = <a onClick={(e): void => {\n  f(e);\n  g(e +);\n}} />;",
       3,
     ],
+    [
+      "an element after its handler",
+      "const a = (\n  <button onClick={() => close()}>\n    Close\n    {a +}\n  </button>\n);",
+      4,
+    ],
+    // Its line is right at once: reading it again finds the same place, and must stop there.
+    ["an empty choice", "const a = (\n  <p>\n    <b>{c ? }</b>\n  </p>\n);", 3],
+    ["a line below a comment", "// The title (<h1>)\nconst a = 1 +;\nconst b = { c: 1 };", 2],
     ["a comparison", "const a = b <\n  c d;\nconst e = <a />;", 2],
   ])("gives the line of a syntax error in %s", (_, source, line) => {
     expect(refusals(source)).toEqual([`syntax@${line}`]);
+  });
+
+  it("gives the line at the end of a long source with many elements", () => {
+    // Each element read again takes its share of this: all of them would take a minute.
+    const elements = "const a = <a />;\n".repeat(5_500);
+    expect(refusals(`${elements}const b = 1 +;`)).toEqual(["syntax@5501"]);
   });
 
   it("says 20 things at most, and 200 characters of a module's name", () => {

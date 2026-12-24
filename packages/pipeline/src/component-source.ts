@@ -17,13 +17,16 @@ class ComponentSyntaxError extends Error {
   }
 }
 
-/** Words that start a declaration of types only, when a name follows on the same line. */
-const TYPE_DECLARATIONS: ReadonlySet<string> = new Set([
-  "type",
-  "interface",
-  "declare",
-  "namespace",
-  "module",
+/**
+ * What follows a word that starts a declaration of types only, by that word. Each is a good name
+ * for a variable too (`(type: unknown): type is Kind`), so the word alone doesn't tell.
+ */
+const DECLARES: ReadonlyMap<string, RegExp> = new Map([
+  ["type", /^\S+ [=<]/],
+  ["interface", /^\S+ (?:[{<]|extends )/],
+  ["namespace", /^\S+ [{.]/],
+  ["module", /^\S+ [{.]/],
+  ["declare", /^(?!extends |in |is )\w/],
 ]);
 
 /** The attributes with a colon that React has a name of its own for (`xlink:href`, `xlinkHref`). */
@@ -46,17 +49,6 @@ export function readyForSucrase(source: string): { text: string; namespaces: num
   const textOf = (token: Token | undefined) =>
     token === undefined ? "" : source.slice(token.start, token.end);
   const lineAt = (position: number) => getLineInfo(source, position).line;
-  /** Whether a name comes next, on the same line, as after the word that starts a declaration. */
-  const namesNext = (index: number) => {
-    const [token, next] = [tokens[index], tokens[index + 1]];
-    return (
-      token !== undefined &&
-      next !== undefined &&
-      /^[\p{ID_Start}$_\\"']/u.test(textOf(next)) &&
-      !/[\n\r\u2028\u2029]/.test(source.slice(token.end, next.start))
-    );
-  };
-
   const namespaces: number[] = [];
   let text = "";
   let copied = 0;
@@ -71,7 +63,7 @@ export function readyForSucrase(source: string): { text: string; namespaces: num
     if (token.type === tt.jsxName && tokens[index + 1]?.type === tt.colon) {
       const last = tokens[index + 2] ?? token;
       const name = source.slice(token.start, last.end);
-      if (before?.type === tt.jsxTagStart || !REACT_ATTRIBUTE.test(name)) {
+      if (!REACT_ATTRIBUTE.test(name)) {
         throw new ComponentSyntaxError(lineAt(token.start));
       }
       put(
@@ -82,28 +74,17 @@ export function readyForSucrase(source: string): { text: string; namespaces: num
       index += 2;
       continue;
     }
-    const isWord = token.type === tt.name || token.type === tt._declare;
-    const word = isWord && token.isType ? textOf(token) : "";
-    const declares = TYPE_DECLARATIONS.has(word) && namesNext(index);
-    // An import that isn't `import()` or `import.meta`.
-    const imports =
-      token.type === tt._import &&
-      tokens[index + 1]?.type !== tt.parenL &&
-      tokens[index + 1]?.type !== tt.dot;
-    // Not inside a statement already begun (`export type A`, `import { type A }`), nor where
-    // nothing before it could run on.
+    const word = token.isType ? textOf(token) : "";
+    const next = `${textOf(tokens[index + 1])} ${textOf(tokens[index + 2])} `;
+    const declares = DECLARES.get(word)?.test(next) === true;
+    const imports = token.type === tt._import && tokens[index + 1]?.type !== tt.parenL;
+    // Not inside a statement already begun, as `type` is in `export type A = 1`.
     const begins =
-      before !== undefined &&
-      before.type !== tt._export &&
-      before.type !== tt._default &&
-      before.type !== tt._declare &&
-      before.type !== tt.braceL &&
-      before.type !== tt.comma &&
-      before.type !== tt.semi;
+      before?.type !== tt._export && before?.type !== tt._default && before?.type !== tt._declare;
     if (begins && (declares || imports || token.type === tt._export)) {
       put(token.start, token.start, ";");
     }
-    if (declares && word !== "type" && word !== "interface") {
+    if (declares) {
       const end = endOfNamespace(tokens, word === "declare" ? index + 1 : index, textOf);
       if (end !== undefined) {
         if (word !== "declare") namespaces.push(lineAt(token.start));
@@ -127,7 +108,6 @@ function endOfNamespace(
   let at = index + 1;
   const named: readonly (Token["type"] | undefined)[] = [tt.name, tt.dot, tt.string];
   while (named.includes(tokens[at]?.type)) at += 1;
-  if (tokens[at]?.type !== tt.braceL) return undefined;
   for (let depth = 0; at < tokens.length; at += 1) {
     const type = tokens[at]?.type;
     if (type === tt.braceL || type === tt.dollarBraceL) depth += 1;
@@ -164,18 +144,10 @@ function positionOf(error: unknown): number | undefined {
   return typeof pos === "number" ? pos : undefined;
 }
 
-/**
- * What's put before a part of the source to read it alone, each with another way to go on after it.
- */
-const BEFORE_PART = ["", "(", "{", "["] as const;
+/** Where an element may start. */
+const ELEMENT = /<[\p{ID_Start}$_>]/gu;
 
-/** Where an element may start, and not a `<` that compares. */
-const ELEMENT = /(?<=(?:[(,=?:&|[{};>]|\b(?:return|default|case|yield))\s*)<[\p{ID_Start}$_>]/gu;
-
-/** A function's block, after any comments: an object there would be in brackets. */
-const BLOCK = /^(?:\s|\/\/.*\n|\/\*(?:(?!\*\/)[\s\S])*\*\/)*\{/;
-
-/** How many of the elements before an error are read again, from the nearest. */
+/** How many of the elements before an error are read again: the nearest. */
 const ELEMENTS_MAX = 12;
 
 /**
@@ -187,9 +159,7 @@ const ELEMENTS_MAX = 12;
  * - an element with an error in it is read as a function's type parameters (`<T>(…) => …`), so it
  *   stops soon after its first word.
  *
- * So that part is read again, where it can only be the one thing. An error inside it comes at the
- * same place whatever is put before it; one after it, where the text goes on without its beginning,
- * doesn't.
+ * So that part is read again, where it can only be the one thing.
  */
 function trueError(source: string, reported: number): number {
   let at = reported;
@@ -210,41 +180,33 @@ function errorWithin(source: string, at: number): number | undefined {
     const next = at + error - before.length;
     return source.startsWith("=>", next) ? next : undefined;
   }
-  const arrow = arrowBefore(source, at);
-  if (arrow !== undefined) {
-    const body = source.slice(arrow + 2);
-    const isBlock = BLOCK.test(body);
-    return errorInPart(source, arrow + 2, isBlock ? "x=async function()" : "x=");
+  if (source.startsWith("=>", at)) {
+    const body = source.slice(at + 2);
+    // An object there would be in brackets.
+    const isBlock = body.trimStart().startsWith("{");
+    const error = errorInPart(source, at + 2, isBlock ? "x=function()" : "x=");
+    // Without one it's a handler with nothing wrong, in an element that may have something.
+    if (error !== undefined) return error;
   }
   const elements = [...source.slice(0, at).matchAll(ELEMENT)].slice(-ELEMENTS_MAX);
-  for (const { index } of elements.reverse()) {
+  for (const { index } of elements) {
     // Only the one that sucrase stops at `at` for, when it may read it either way.
     const either = errorIn(`x=${source.slice(index)}`);
     if (either !== at - index + 2) continue;
     const error = errorInPart(source, index, "x=!");
-    if (error !== undefined && error > at) return error;
+    if (error !== undefined) return error;
   }
   return undefined;
 }
 
 /**
- * The arrow that sucrase stopped at, if it's one: at `at`, or, in an element's `onClick={…}`, before
- * it, as sucrase reads the `>` as the end of the tag, and goes on to the first `{` or so.
+ * The error in the part of the source at `start`, read after `before`, which says what it is; or
+ * nothing when it's after that part, as then it isn't in the same place in brackets and in a block.
  */
-function arrowBefore(source: string, at: number): number | undefined {
-  const arrow = source.lastIndexOf("=>", at);
-  return arrow !== -1 && /^[^<{]*\{?\s*$/.test(source.slice(arrow + 2, at)) ? arrow : undefined;
-}
-
-/** The error in the part of the source at `start`, read after `before`, which says what it is. */
 function errorInPart(source: string, start: number, before: string): number | undefined {
-  let found: number | undefined;
-  for (const first of BEFORE_PART) {
-    const error = errorIn(first + before + source.slice(start));
-    if (error === undefined) return undefined;
-    const next = start + error - first.length - before.length;
-    if (found !== undefined && next !== found) return undefined;
-    found = next;
-  }
-  return found;
+  const part = before + source.slice(start);
+  const error = errorIn(`(${part}`);
+  return error !== undefined && error === errorIn(`{${part}`)
+    ? start + error - before.length - 1
+    : undefined;
 }

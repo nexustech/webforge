@@ -2,7 +2,6 @@ import { COMPILED_COMPONENT_MAX, COMPONENT_SOURCE_MAX } from "@webforge/model";
 import {
   type AnyNode,
   type Expression,
-  type ImportDeclaration,
   type PrivateIdentifier,
   type Program,
   parse,
@@ -157,31 +156,26 @@ function lineOf(error: unknown): { line?: number } {
 
 /**
  * `code` with every import before the rest, as they are when a module runs: sucrase gives each its
- * `require` where it stands, too late for what's above it. One that moves goes on the first line.
+ * `require` where it stands, which can be too late for what's above it. All go on the first line,
+ * and the rest stays on its own.
  */
 function importsFirst(code: string, { body }: Program): string {
-  const others = body.findIndex((each) => each.type !== "ImportDeclaration");
-  const late = body.filter(
-    (each, index): each is ImportDeclaration =>
-      each.type === "ImportDeclaration" && others !== -1 && index > others,
-  );
   let first = "";
   let rest = "";
   let copied = 0;
-  for (const each of late) {
-    const names = each.specifiers.map(({ local, ...specifier }) => {
-      if (specifier.type === "ImportDefaultSpecifier") return `default as ${local.name}`;
-      if (specifier.type === "ImportNamespaceSpecifier") return `* as ${local.name}`;
-      return `${code.slice(specifier.imported.start, specifier.imported.end)} as ${local.name}`;
-    });
-    const from = JSON.stringify(each.source.value);
-    // `* as a` stands without braces, and only a default can be beside it.
-    const all = names.filter((name) => name.startsWith("*"));
-    const some = names.filter((name) => !name.startsWith("*"));
-    for (const name of all) first += `import ${name} from ${from};`;
-    if (some.length > 0 || all.length === 0) first += `import {${some.join(", ")}} from ${from};`;
+  for (const each of body) {
+    if (each.type !== "ImportDeclaration") continue;
+    for (const { local, ...specifier } of each.specifiers) {
+      const name =
+        specifier.type === "ImportNamespaceSpecifier"
+          ? "*"
+          : specifier.type === "ImportDefaultSpecifier"
+            ? "default"
+            : code.slice(specifier.imported.start, specifier.imported.end);
+      const names = name === "*" ? `* as ${local.name}` : `{${name} as ${local.name}}`;
+      first += `import ${names} from ${JSON.stringify(each.source.value)};`;
+    }
     rest += code.slice(copied, each.start);
-    // Its own lines stay, empty.
     rest += code.slice(each.start, each.end).replace(/[^\n\r\u2028\u2029]+/g, "");
     copied = each.end;
   }
