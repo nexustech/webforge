@@ -5,6 +5,7 @@ import {
   COMPONENT_SOURCE_MAX,
   componentsDocSchema,
   isStoredComponentType,
+  isUnkeptDraft,
   storedComponentSchema,
   storedComponentType,
 } from "./components.js";
@@ -373,5 +374,12 @@ describe("the components part's shape", () => {
       shape,
       `The components part's shape (fieldDataSchema's included) changed: that's a new SITE_FORMAT_VERSION, with its migration, and an entry for it in SHAPES. It was ${SHAPES[SITE_FORMAT_VERSION] ?? "none"}.`,
     ).toBe(SHAPES[SITE_FORMAT_VERSION]);
+  });
+});
+
+describe("isUnkeptDraft (C12's label)", () => {
+  it("says a component the person hasn't kept is a draft, from its file's word alone", () => {
+    expect(isUnkeptDraft({ kept: false })).toBe(true);
+    expect(isUnkeptDraft({ kept: true })).toBe(false);
   });
 });

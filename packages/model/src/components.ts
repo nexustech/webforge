@@ -229,6 +229,14 @@ export const storedComponentSchema = componentShape.refine(typeOfItsId, TYPE_ISS
 /** See {@link storedComponentSchema}. */
 export type StoredComponent = z.infer<typeof storedComponentSchema>;
 
+/**
+ * Whether `component` is a draft the person hasn't kept (C12, #2170, shows it): a label for the
+ * list, and the one reader of `kept`. Never trust: whether its code runs is decided on this
+ * computer, whatever the file says (ADR 0028 point 2), so a build never gets `kept` at all
+ * ({@link snapshotComponentSchema}).
+ */
+export const isUnkeptDraft = (component: Pick<StoredComponent, "kept">): boolean => !component.kept;
+
 /** The site's own components by id: the `components` part of its file. */
 export const componentsDocSchema = z.record(componentIdSchema, storedComponentSchema);
 
