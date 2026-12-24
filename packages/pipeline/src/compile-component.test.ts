@@ -177,6 +177,12 @@ describe("a component that's refused", () => {
     expect(uses(1_100)).toEqual({ status: "refused", refusals: [{ reason: "too-large" }] });
   });
 
+  it("is refused for its size before its compiled code is read, whatever else is wrong with it", () => {
+    // 95,000 characters that compile to 420 million, and an `await` that no script can have.
+    const names = `import { ${"x".repeat(10_000)} as a } from "react"`;
+    expect(refusals(`${names};\n${"a;".repeat(42_000)}\nawait 1`)).toEqual(["too-large@undefined"]);
+  });
+
   it("isn't refused for its size when it's all elements, the most that ordinary code grows", () => {
     const elements = "<a/>".repeat((COMPONENT_SOURCE_MAX - 100) / 4);
     const result = compileComponent(`export default () => <>${elements}</>`);

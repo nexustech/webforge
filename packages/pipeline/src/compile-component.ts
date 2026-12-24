@@ -80,12 +80,13 @@ export function compileComponent(source: string): CompiledComponent {
     const refusals = refusalsIn(plain);
     if (refusals.length > 0) return refused(refusals);
     const { code } = transform(plain, { transforms: ["imports"], disableESTransforms: true });
+    // Before it's read again: a source within the cap can compile to hundreds of millions of
+    // characters.
+    if (code.length > COMPILED_COMPONENT_MAX) return refused([{ reason: "too-large" }]);
     // What will run, read as it will run: a whole script by itself. A top-level `await` or
     // `import.meta` can't, nor can code that closes the function it's put in to run.
     parse(code, { ecmaVersion: "latest", sourceType: "script", allowHashBang: false });
-    return code.length > COMPILED_COMPONENT_MAX
-      ? refused([{ reason: "too-large" }])
-      : { status: "compiled", code };
+    return { status: "compiled", code };
   } catch (error) {
     // Nested too deep to read: the compiler, the parser or the walk ran out of stack.
     if (error instanceof RangeError) return refused([{ reason: "too-complex" }]);
