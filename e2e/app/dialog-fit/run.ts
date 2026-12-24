@@ -154,14 +154,17 @@ export async function readyForRound(app: WebforgeApp, page: Page, round: Round):
   await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
   await sizeWindow(app, page, round);
   // At the round's display scaling, or it fails, never skips (#2639): a system that ignored the
-  // switch would check the round at 100% and pass.
-  const scale = (round.scale ?? 1) * round.zoom;
-  await expect
-    .poll(() => page.evaluate(() => window.devicePixelRatio), {
-      message: `${round.name}: the page's devicePixelRatio isn't ${scale}. Did the app ignore --force-device-scale-factor=${round.scale ?? 1}?`,
-      timeout: timeForRun(10_000),
-    })
-    .toBeCloseTo(scale, 3);
+  // switch would check the round at 100% and pass. Only a round that sets one: the others run at
+  // the screen's own scaling (2 on a Retina Mac), which `sizeWindow`'s zoom counts from.
+  if (round.scale !== undefined) {
+    const scale = round.scale * round.zoom;
+    await expect
+      .poll(() => page.evaluate(() => window.devicePixelRatio), {
+        message: `${round.name}: the page's devicePixelRatio isn't ${scale}. Did the app ignore --force-device-scale-factor=${round.scale}?`,
+        timeout: timeForRun(10_000),
+      })
+      .toBeCloseTo(scale, 3);
+  }
 }
 
 /** Whether the known fault `entry` accounts for `fault`: its rule, after its change if it names one. */
