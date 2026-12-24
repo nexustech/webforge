@@ -156,13 +156,14 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
       round.systems !== undefined && !round.systems.includes(process.platform),
       `${round.name} runs on ${round.systems?.join(" and ")} only (rounds.ts says why)`,
     );
-    // About eighty cases, each opened, measured and closed: 40 s to 3 minutes a round in CI, the
-    // rounds that drive each case's changes of state the longest. A round whose cases can't be
-    // checked stops after GIVE_UP_AFTER of them, each given up in 10 s, well within this: Add Page
-    // › Blog's case gives its click, its post's check and the switch back to Home 30 s each on CI,
-    // beyond the 10 s every other step has (#2481). Locally, three times as long:
-    // a machine busy with other worktrees' checks ran rounds 4–10 times slower than CI (#1690).
-    test.setTimeout(timeForRun(4 * 60_000));
+    // About eighty cases in the two windows, each opened, measured and closed: 50 s to 3.5 minutes a
+    // round in CI, the rounds that drive each case's changes of state the longest, and 960 × 600 in
+    // Dark, on macOS, the longest of them (204 s of the 4 minutes it had, 24 Dec 2026, #2370). A
+    // window whose cases can't be checked stops after GIVE_UP_AFTER of them, each given up in 10 s,
+    // well within this: Add Page › Blog's case gives its click, its post's check and the switch back
+    // to Home 30 s each on CI, beyond the 10 s every other step has (#2481). Locally, three times as
+    // long: a machine busy with other worktrees' checks ran rounds 4–10 times slower than CI (#1690).
+    test.setTimeout(timeForRun(5 * 60_000));
     const run: RoundRun = { round, context: await startIn("editor", round), unchecked: [] };
     const { unchecked } = run;
     const cases = casesIn("editor", round);

@@ -1338,13 +1338,15 @@ const COMMIT = "project:commit";
 
 /**
  * Pairs an AI app in AI apps… and connects it, as ai-apps.spec.ts does, so the title bar shows
- * that it's connected. `remove` takes it out again.
+ * that it's connected. `remove` takes it out again, and turns AI apps off as they were: the start
+ * screen's AI Apps case, after it in the same app, turns them on (#2370).
  */
 export async function connectAiApp({ app, page }: Context): Promise<{ remove(): Promise<void> }> {
   const dialog = page.getByRole("dialog", { name: "AI Apps" });
   await chooseFromMenu(app, page, "File", "AI Apps…");
   const allow = dialog.getByRole("checkbox", { name: "Let AI apps connect" });
-  if (!(await allow.isChecked())) await allow.click();
+  const wasOn = await allow.isChecked();
+  if (!wasOn) await allow.click();
   await dialog.getByRole("button", { name: "Add AI app" }).click();
   await dialog.getByRole("radio", { name: "Another app" }).click();
   await dialog.getByRole("textbox", { name: "Name" }).fill("Test client");
@@ -1364,6 +1366,10 @@ export async function connectAiApp({ app, page }: Context): Promise<{ remove(): 
         "The question “Remove Test client?”",
       );
       await expect(dialog.getByText("No AI apps yet.")).toBeVisible();
+      if (!wasOn) {
+        await allow.click();
+        await expect(allow).not.toBeChecked();
+      }
     }
   };
   try {
