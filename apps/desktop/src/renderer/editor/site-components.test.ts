@@ -380,6 +380,38 @@ describe("a site's own components in the editor (C1)", () => {
     expect(held).not.toContain("OtherCardSourceText");
   });
 
+  it("keeps a per-device value's devices that still fit, and Desktop's when it's per device no more", async () => {
+    const session = placedSession();
+    const size = CARD.descriptor.fields.size;
+    if (size?.kind !== "select") throw new Error("No Size");
+    const withSize = (next: typeof size) =>
+      changeComponent(session, CARD_ID, {
+        source: CARD.source,
+        descriptor: { ...CARD.descriptor, fields: { ...CARD.descriptor.fields, size: next } },
+      });
+    const small = { label: "Small", value: "s" };
+    const large = { label: "Large", value: "l" };
+    const huge = { label: "Huge", value: "h" };
+    await withSize({ ...size, responsive: true, options: [small, large, huge] });
+    session.edit("props", "Per device", (doc) => {
+      const node = doc.pages[doc.homePageId]?.doc.content.find(
+        (each) => each.props.id === "page-card",
+      );
+      if (node !== undefined) {
+        node.props.size = { $responsive: { desktop: "l", tablet: "h", mobile: "s" } };
+      }
+    });
+    const shown = () => uses(site(session))["page-card"]?.size;
+
+    // Small goes: Mobile's part goes with it, Desktop's and Tablet's stay.
+    await withSize({ ...size, responsive: true, options: [large, huge] });
+    expect(shown()).toEqual({ $responsive: { desktop: "l", tablet: "h" } });
+
+    // Per device no more: Desktop's, which the others fell back to, is the one value.
+    await withSize({ ...size, options: [large, huge] });
+    expect(shown()).toBe("l");
+  });
+
   it("keeps its place: a change of place is refused, and makes no step", async () => {
     const session = placedSession();
 

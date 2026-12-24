@@ -3,6 +3,7 @@ import {
   type ComponentId,
   eachElement,
   isKeyOf,
+  isResponsiveValue,
   mapSiteElements,
   type NodeDoc,
   newId,
@@ -98,9 +99,29 @@ function valueFor(
     old.kind === "list" && field.kind === "list" && Array.isArray(value)
       ? itemsFor(value, old.fields, field.fields)
       : value;
-  return acceptsFieldValue(field, kept, { responsive: field.responsive === true })
-    ? kept
-    : undefined;
+  return fitting(field, kept);
+}
+
+/**
+ * `value` as `field` can hold it, or undefined. A value set per device keeps the devices whose
+ * part still fits, as long as Desktop's does, which the others fall back to; a field that's no
+ * longer per device keeps Desktop's alone.
+ */
+function fitting(field: Fields[string], value: unknown): unknown {
+  if (acceptsFieldValue(field, value, { responsive: field.responsive === true })) return value;
+  if (!isResponsiveValue(value)) return undefined;
+  const fits = (part: unknown) =>
+    part !== undefined && acceptsFieldValue(field, part, { responsive: false });
+  const { desktop, tablet, mobile } = value.$responsive;
+  if (!fits(desktop)) return undefined;
+  if (field.responsive !== true) return desktop;
+  return {
+    $responsive: {
+      desktop,
+      ...(fits(tablet) ? { tablet } : {}),
+      ...(fits(mobile) ? { mobile } : {}),
+    },
+  };
 }
 
 /** `items` of a list, each with what fits the item fields `after` (see {@link valueFor}). */
@@ -108,7 +129,7 @@ function itemsFor(items: readonly unknown[], before: Fields, after: Fields): rea
   let changed = false;
   const next = items.map((item) => {
     if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
-    const values = valuesFor(item as Record<string, unknown>, before, after);
+    const values = valuesFor(item as Record<string, unknown>, before, after, { strict: true });
     if (values !== item) changed = true;
     return values;
   });
@@ -117,19 +138,22 @@ function itemsFor(items: readonly unknown[], before: Fields, after: Fields): rea
 
 /**
  * `values` (an element's props, or a list item) with what fits fields `after`, the fields having
- * been `before` (see {@link valueFor}): only a value under a field's name, in either, may go, so
- * `id` and the like stay. `values` itself when nothing goes.
+ * been `before` (see {@link valueFor}). An element's other props (`id` and the like) stay. An
+ * item, `strict`, keeps nothing else but its `id`: its list takes no key its fields don't name, so
+ * one left in it (from a paste of an older copy, say) would lose the whole list. `values` itself
+ * when nothing goes.
  */
 function valuesFor(
   values: Readonly<Record<string, unknown>>,
   before: Fields,
   after: Fields,
+  { strict = false }: { readonly strict?: boolean } = {},
 ): Readonly<Record<string, unknown>> {
   let next: Record<string, unknown> | undefined;
   for (const [name, value] of Object.entries(values)) {
     const old = fieldIn(before, name);
     const field = fieldIn(after, name);
-    if (old === undefined && field === undefined) continue;
+    if (old === undefined && field === undefined && (!strict || name === "id")) continue;
     const kept = valueFor(value, old, field);
     if (kept === value) continue;
     next ??= { ...values };

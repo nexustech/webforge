@@ -397,14 +397,19 @@ describe("storableComponent (C1)", () => {
       expect(storableComponent(withField(name))).toBeUndefined();
     }
     // Nesting the site can't hold, at the component's place in it (R14).
-    let deep: unknown = "end";
-    for (let level = 0; level < 199; level += 1) deep = [deep];
-    const nested = {
-      ...withField("deep"),
-      descriptor: { ...withField("deep").descriptor, defaults: { deep } },
+    // A component sits two deep in the site (`site.components[id]`): 196 arrays in a field's
+    // default are as deep as a site may go there, 197 one too many.
+    const nested = (levels: number) => {
+      let deep: unknown = "end";
+      for (let level = 0; level < levels; level += 1) deep = [deep];
+      return {
+        ...withField("deep"),
+        descriptor: { ...withField("deep").descriptor, defaults: { deep } },
+      };
     };
-    expect(storedComponentSchema.safeParse(nested).success).toBe(true);
-    expect(storableComponent(nested)).toBeUndefined();
+    expect(storableComponent(nested(196))).toBeDefined();
+    expect(storedComponentSchema.safeParse(nested(197)).success).toBe(true);
+    expect(storableComponent(nested(197))).toBeUndefined();
   });
 });
 

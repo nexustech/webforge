@@ -10,6 +10,7 @@ import {
   newId,
   SHARED_COPY_TYPE,
 } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { type ComponentLibrary, MAX_COLUMNS, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import type { ClipboardReadResult } from "../../shared/ipc/clipboard.js";
@@ -20,6 +21,7 @@ type RejectedFile = Extract<ClipboardReadResult, { status: "media" }>["rejected"
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession, currentPage, type EditorSession } from "../editor/editor-session.js";
 import { saveAsSharedSection } from "../editor/shared-sections.js";
+import { changeComponent } from "../editor/site-components.js";
 import { setFailureLog } from "../log.js";
 import { addMedia } from "../media/index.js";
 import { PHOTO, PRICES as prices, sessionWith } from "../testing/fixtures.js";
@@ -1199,5 +1201,51 @@ describe("pasting an item this version can't show (#2158)", () => {
     expect(clipboard.write).not.toHaveBeenCalled();
     expect(currentPage(session)?.doc.content.some((node) => node.props.id === "gone")).toBe(true);
     expect(labels(session)).toEqual([]);
+  });
+});
+
+describe("pasting a site's own component copied before it changed (C1, #2159)", () => {
+  it("keeps the pasted list's items as the component changes again", async () => {
+    type ItemFields = Record<string, { readonly kind: "text"; readonly label: string }>;
+    const prices = (fields: ItemFields) => ({
+      prices: { kind: "list", label: "Prices", itemLabel: "Price", fields, defaults: {} } as const,
+    });
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      place: "section",
+      fields: prices({
+        name: { kind: "text", label: "Name" },
+        note: { kind: "text", label: "Note" },
+      }),
+      defaults: {},
+    });
+    const start = starterSite();
+    start.components[card.id] = card;
+    start.pages[start.homePageId]?.doc.content.push({
+      type: card.type,
+      props: { id: "card", prices: [{ id: "p1", name: "Loaf", note: "Fresh" }] },
+    });
+    const session = sessionWith(start);
+    const change = (label: string, fields: ItemFields) =>
+      changeComponent(session, card.id, {
+        source: card.source,
+        descriptor: { ...card.descriptor, label, fields: prices(fields), defaults: {} },
+      });
+    const clipboard = fakeClipboard();
+
+    // Copied with its note; the note goes from the component; the copy is pasted, note and all.
+    session.select("card");
+    expect(await copySelected(session, clipboard, vi.fn())).toBe(true);
+    await change("Price card", { name: { kind: "text", label: "Name" } });
+    expect(await pasteElements(session, clipboard, vi.fn())).toBe(true);
+    const pasted = () =>
+      content(session).filter((node) => node.type === card.type && node.props.id !== "card");
+    expect(pasted()).toHaveLength(1);
+
+    // Only renamed: the pasted card keeps its item, without the note no field names now.
+    await change("Price list", { name: { kind: "text", label: "Name" } });
+    const [item] = (pasted()[0]?.props.prices ?? []) as Record<string, unknown>[];
+    expect(item).toMatchObject({ name: "Loaf" });
+    expect(item).not.toHaveProperty("note");
   });
 });
