@@ -246,13 +246,13 @@ Point 1 had the compile run in the canvas styles worker. Building it showed that
 - **The cap on the source's length doesn't bound the work.** sucrase reads nested arrow functions again for each level: 101 characters took 5 s, and 126 take minutes. An import's long name, used through a short alias, compiles 95,000 characters to 420 million.
 - **A thread inside the canvas styles worker wasn't enough.** In the packaged app, on all three systems, a hung one was stopped within 15 ms. But when that 95,000-character source ran out of memory, V8 ended the whole process, and the canvas's styles with it.
 - **So a utility process only compiles** (`worker/component-compiler.ts`, with main's side in `main/component-compiler.ts`).
-  - It starts at the first compile, and stops two minutes after the last, as it takes 76 to 142 MB at rest. Starting it again takes 0.1 to 0.7 s.
+  - It starts at the first compile, and stops two minutes after the last, as it takes 98 to 142 MB at rest. Starting it again takes 0.2 to 0.7 s.
   - Main sends it one source at a time: 15 s to start, then 5 s for the compile. Past either, main ends the process.
 - **Inside it, one thread does the compiling,** which reads as one too many until you know that Electron takes no memory limit on a utility process. `--max-old-space-size=256`, as its `execArgv` or set from inside, left V8's limit at about 4 GB everywhere. A thread takes one: 256 MB.
-  - V8 checks the limit as it clears memory, so a source can pass it for a moment. In one of the Linux runs below, the 95,000-character source got as far as the compiler's own refusal of its size.
+  - V8 checks the limit as it clears memory, so a source can pass it for a moment. On Linux, in the finished process's trial (the table's last row), the 95,000-character source got as far as the compiler's own refusal of its size.
 - **There is one way for it to end.** Past its limit, V8 ends either the thread or the process. The process exits when its thread does, so main sees an exit in both cases.
 
-The trials, in the packaged app on CI's runners (24 Dec 2026). The process's own thread loaded the compiler too then, which it no longer does, so starting and resting take no more than this:
+The trials, in the packaged app on CI's runners (24 Dec 2026). The process's own thread loaded the compiler too then, which it no longer does, so starting and resting should take less than this:
 
 |                                                              |          Linux |        Windows |          macOS |
 | ------------------------------------------------------------ | -------------: | -------------: | -------------: |
@@ -262,6 +262,7 @@ The trials, in the packaged app on CI's runners (24 Dec 2026). The process's own
 | Memory filled with objects, or with arrays                   | exit, our code | exit, our code | exit, our code |
 | Smallest limit for 99,700 characters of real component parts |          32 MB |          32 MB |          32 MB |
 | Smallest limit for 99,600 characters of empty elements       |          64 MB |          64 MB |          64 MB |
+| The same 95,000 characters, in the finished process          |      too large |  out of memory |  out of memory |
 
 - **What main keeps, in memory only:**
   - compiled code and refusals, by the SHA-256 of the source. The compiler and its rules aren't in the key, since they can't change while Webforge runs; they would have to be if any of this were ever stored;

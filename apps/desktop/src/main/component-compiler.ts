@@ -85,9 +85,17 @@ export function createComponentCompiler(
   onCrash: (exitCode: number) => void,
 ): ComponentCompiler {
   let compiling = false;
-  const channel = createWorkerChannel(startWorker, (code) => {
-    if (!compiling) onCrash(code);
-  });
+  /** Whether the process last started has answered, so what goes wrong with it is no failed start. */
+  let answered = false;
+  const channel = createWorkerChannel(
+    () => {
+      answered = false;
+      return startWorker();
+    },
+    (code) => {
+      if (!compiling) onCrash(code);
+    },
+  );
   const inTurn = createTurns();
   // A process that couldn't start: each ask is answered `start` for a minute, without another try.
   const startFailed = createPerMinute(1, () => performance.now());
@@ -102,7 +110,11 @@ export function createComponentCompiler(
       { type: "compile-component", source: "" },
       { timeoutMs: START_MS },
     );
-    if (!ready.ok) return ready.reason === "closed" ? "closed" : "worker-start-failed";
+    if (!ready.ok) {
+      if (ready.reason === "closed") return "closed";
+      return answered ? "unexpected" : "worker-start-failed";
+    }
+    answered = true;
     compiling = true;
     const result = await channel.run(
       { type: "compile-component", source },

@@ -167,6 +167,27 @@ describe("createComponentCompiler (6.22)", () => {
     expect(sent).toEqual(["a"]);
   });
 
+  it.each([
+    ["exits", (worker: Fake) => worker.exit(1)],
+    ["says what it shouldn't", (worker: Fake) => worker.send({ what: "is this" })],
+  ])("compiles in a new process when the running one %s before it's sent", async (_, goWrong) => {
+    let wrong = false;
+    const { compiler, workers, sent } = setUp((source, worker) => {
+      if (source !== "" || !wrong) return false;
+      wrong = false;
+      queueMicrotask(() => goWrong(worker));
+      return true;
+    });
+    await compiler.compile("a");
+    wrong = true;
+
+    expect(await compiler.compile("b")).toEqual(compiled("b"));
+    expect(await compiler.compile("c")).toEqual(compiled("c"));
+
+    expect(workers).toHaveLength(2);
+    expect(sent).toEqual(["a", "b", "c"]);
+  });
+
   it("sends a source again when it was the process that went wrong, and once only", async () => {
     let wrong = 1;
     const { compiler, sent } = setUp((source, worker) => {

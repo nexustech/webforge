@@ -17,6 +17,9 @@ class ComponentSyntaxError extends Error {
   }
 }
 
+/** The name and block of a `namespace` or a `module`, whose name can be quoted or have escapes. */
+const NAMED_BLOCK = /^(?:[\p{ID_Start}$_\\]\S* [{.]|["'].* \{)/u;
+
 /**
  * What follows a word that starts a declaration of types only, by that word. Each is a good name
  * for a variable too (`(type: unknown): type is Kind`), so the word alone doesn't tell.
@@ -24,8 +27,8 @@ class ComponentSyntaxError extends Error {
 const DECLARES: ReadonlyMap<string, RegExp> = new Map([
   ["type", /^[\p{ID_Start}$_]\S* [=<]/u],
   ["interface", /^\S+ (?:[{<]|extends )/],
-  ["namespace", /^[\p{ID_Start}$_]\S* [{.]/u],
-  ["module", /^[\p{ID_Start}$_]\S* [{.]/u],
+  ["namespace", NAMED_BLOCK],
+  ["module", NAMED_BLOCK],
   ["declare", /^(?!extends |in |is )\w/],
 ]);
 
