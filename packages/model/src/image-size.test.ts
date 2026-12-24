@@ -240,9 +240,9 @@ describe("sniffImage and pngOrientation on a PNG stored turned (#2792)", () => {
   /** A 1600 × 1000 PNG, as far as its (empty) image data. */
   const png = new Uint8Array([...pngHeader(1600, 1000), ...pngChunk("IDAT"), ...pngChunk("IEND")]);
   const exif = (orientation: number) => pngChunk("eXIf", orientationExif(orientation));
-  /** `orientation`'s EXIF with `changes` written over it by position. */
-  const changed = (orientation: number, changes: Readonly<Record<number, readonly number[]>>) => {
-    const bytes = orientationExif(orientation);
+  /** Orientation 6's EXIF with `changes` written over it by position. */
+  const changed = (changes: Readonly<Record<number, readonly number[]>>) => {
+    const bytes = orientationExif(6);
     for (const [at, values] of Object.entries(changes)) bytes.set(values, Number(at));
     return pngChunk("eXIf", bytes);
   };
@@ -304,13 +304,13 @@ describe("sniffImage and pngOrientation on a PNG stored turned (#2792)", () => {
     const asStored: Readonly<Record<string, Uint8Array>> = {
       "orientation 0": exif(0),
       "orientation 9": exif(9),
-      "a long, not a short": changed(6, { 12: [0, 4] }),
-      "two shorts": changed(6, { 14: [0, 0, 0, 2] }),
-      "no shorts": changed(6, { 14: [0, 0, 0, 0] }),
-      "no byte order": changed(6, { 0: [0, 0] }),
-      "not TIFF's number, 42": changed(6, { 2: [0, 43] }),
-      "a directory past the chunk": changed(6, { 4: [0xff, 0xff, 0xff, 0xff] }),
-      "another tag, and more entries than it holds": changed(6, { 8: [0xff, 0xff, 0x01, 0x0f] }),
+      "a long, not a short": changed({ 12: [0, 4] }),
+      "two shorts": changed({ 14: [0, 0, 0, 2] }),
+      "no shorts": changed({ 14: [0, 0, 0, 0] }),
+      "no byte order": changed({ 0: [0, 0] }),
+      "not TIFF's number, 42": changed({ 2: [0, 43] }),
+      "a directory past the chunk": changed({ 4: [0xff, 0xff, 0xff, 0xff] }),
+      "another tag, and more entries than it holds": changed({ 8: [0xff, 0xff, 0x01, 0x0f] }),
       "a JPEG's EXIF, with its name before it": pngChunk(
         "eXIf",
         new Uint8Array([0x45, 0x78, 0x69, 0x66, 0, 0, ...orientationExif(6)]),

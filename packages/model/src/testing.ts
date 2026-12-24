@@ -80,6 +80,18 @@ export function pngHeader(width: number, height: number, length = 33): Uint8Arra
   return bytes;
 }
 
+/** `bytes` with `inserted`, one after another, put in at `at`. */
+function withInserted(bytes: Uint8Array, at: number, ...inserted: readonly Uint8Array[]) {
+  const parts = [bytes.subarray(0, at), ...inserted, bytes.subarray(at)];
+  const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let to = 0;
+  for (const part of parts) {
+    whole.set(part, to);
+    to += part.length;
+  }
+  return whole;
+}
+
 /** How many bytes {@link withOrientation} puts in a JPEG, after its first two. */
 export const EXIF_LENGTH = 36;
 
@@ -96,11 +108,7 @@ export function withOrientation(
   const segment = new Uint8Array(EXIF_LENGTH);
   segment.set([0xff, 0xe1, 0, EXIF_LENGTH - 2, 0x45, 0x78, 0x69, 0x66, 0, 0]);
   segment.set(orientationExif(orientation, littleEndian), 10);
-  const turned = new Uint8Array(jpeg.length + segment.length);
-  turned.set(jpeg.subarray(0, 2));
-  turned.set(segment, 2);
-  turned.set(jpeg.subarray(2), 2 + segment.length);
-  return turned;
+  return withInserted(jpeg, 2, segment);
 }
 
 /** EXIF saying only that an image is shown at `orientation`: TIFF's header and one entry. */
@@ -134,16 +142,8 @@ export function pngChunk(type: string, data: Uint8Array = new Uint8Array()): Uin
 export const PNG_HEADER_END = 33;
 
 /** `png` with `chunks` put straight after its header, before its image data. */
-export function withPngChunks(png: Uint8Array, ...chunks: readonly Uint8Array[]): Uint8Array {
-  const parts = [png.subarray(0, PNG_HEADER_END), ...chunks, png.subarray(PNG_HEADER_END)];
-  const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let at = 0;
-  for (const part of parts) {
-    whole.set(part, at);
-    at += part.length;
-  }
-  return whole;
-}
+export const withPngChunks = (png: Uint8Array, ...chunks: readonly Uint8Array[]) =>
+  withInserted(png, PNG_HEADER_END, ...chunks);
 
 /** `png` saying it's shown at `orientation` (EXIF's 1 to 8); its pixels stay as they are (#2792). */
 export const withPngOrientation = (png: Uint8Array, orientation: number, littleEndian = false) =>

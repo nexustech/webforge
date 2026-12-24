@@ -447,8 +447,8 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
 
 describe("a PNG stored turned (#2792)", () => {
   /** A 96 × 64 PNG of four colours, see-through, shown at `orientation`. */
-  const turned = async (orientation: number, alpha = 128) =>
-    withPngOrientation(await cornerPng(96, 64, alpha), orientation);
+  const turned = async (orientation: number) =>
+    withPngOrientation(await cornerPng(96, 64, 128), orientation);
   const item = { id: "a", name: "shop", mimeType: "image/png" } as const;
 
   beforeAll(readyWebp);
