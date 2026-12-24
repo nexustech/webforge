@@ -17,7 +17,12 @@ import {
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
-import { pngHeader, testComponent, withOrientation } from "@webforge/model/testing";
+import {
+  pngHeader,
+  testComponent,
+  withOrientation,
+  withPngOrientation,
+} from "@webforge/model/testing";
 import {
   siteLibrary,
   siteSnapshotFor,
@@ -25,7 +30,13 @@ import {
   withStoredComponents,
 } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
-import { heroPhoto, imagesWithoutSrc, sampleSite, withEntrancesOnly } from "@webforge/test-utils";
+import {
+  blackPng,
+  heroPhoto,
+  imagesWithoutSrc,
+  sampleSite,
+  withEntrancesOnly,
+} from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
@@ -330,15 +341,21 @@ describe("buildEvents: a picture's build (#2129)", () => {
     scaledTestTimeout(60_000),
   );
 
-  it(
-    "sizes a photo stored turned as it's shown, its bytes as they are (#2597)",
-    async () => {
+  it.each([
+    ["a photo (#2597)", "image/jpeg", "jpg", () => withOrientation(heroPhoto(), 6)],
+    ["a PNG (#2792)", "image/png", "png", () => withPngOrientation(blackPng(1600, 1000), 6)],
+  ] as const)(
+    "sizes %s stored turned as it's shown, its bytes as they are",
+    async (_name, mimeType, extension, photo) => {
       const site = sampleSite();
-      const data = withOrientation(heroPhoto(), 6);
-      const media = site.media.map((item) => (item.id === "hero-photo" ? { ...item, data } : item));
+      const data = photo();
+      const media = site.media.map((item) =>
+        item.id === "hero-photo" ? { ...item, data, mimeType } : item,
+      );
       const picture = await pictureOf({ ...site, media }, "index");
 
-      expect(picture.files.get("assets/img/hero-1000.jpg")).toEqual(data);
+      // Its orientation too, which the browser turns it by.
+      expect(picture.files.get(`assets/img/hero-1000.${extension}`)).toEqual(data);
       expect(text(picture, "index.html")).toContain('width="1000" height="1600"');
     },
     scaledTestTimeout(60_000),
