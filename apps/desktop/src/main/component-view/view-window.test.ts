@@ -109,6 +109,8 @@ describe("electronViews (6.23)", () => {
         nodeIntegration: false,
         webgl: false,
         disableDialogs: true,
+        autoplayPolicy: "document-user-activation-required",
+        disableBlinkFeatures: "ScriptedSpeechSynthesis,ScriptedSpeechRecognition",
         additionalArguments: ["--blink-settings=dnsPrefetchingEnabled=false"],
       },
     });
@@ -143,6 +145,9 @@ describe("electronViews (6.23)", () => {
       proxyRules: "255.255.255.255:1",
       proxyBypassRules: "<-loopback>",
     });
+    // No permission, asked for or checked.
+    expect(session?.setPermissionRequestHandler).toHaveBeenCalledOnce();
+    expect(session?.setPermissionCheckHandler).toHaveBeenCalledOnce();
     expect(lets(session?.filter, `${ORIGIN}/next`)).toBe(true);
     for (const url of [
       "https://example.com/",
@@ -165,6 +170,13 @@ describe("electronViews (6.23)", () => {
     view?.destroy();
     expect(lets(session?.filter, `${ORIGIN}/next`)).toBe(false);
     expect((await ask(`${ORIGIN}/`))?.status).toBe(404);
+  });
+
+  it("has a policy that lets the page run its own scripts and ask its own address, and no more", () => {
+    // Written out: a word taken off it opens something (#2161).
+    expect(VIEW_POLICY).toBe(
+      "default-src 'none'; script-src 'self'; connect-src 'self'; img-src data:; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+    );
   });
 
   it("opens two at most, each in a session of its own, set up once", async () => {
