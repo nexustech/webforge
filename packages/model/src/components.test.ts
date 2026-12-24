@@ -6,6 +6,7 @@ import {
   componentsDocSchema,
   isStoredComponentType,
   isUnkeptDraft,
+  storableComponent,
   storedComponentSchema,
   storedComponentType,
 } from "./components.js";
@@ -374,6 +375,36 @@ describe("the components part's shape", () => {
       shape,
       `The components part's shape (fieldDataSchema's included) changed: that's a new SITE_FORMAT_VERSION, with its migration, and an entry for it in SHAPES. It was ${SHAPES[SITE_FORMAT_VERSION] ?? "none"}.`,
     ).toBe(SHAPES[SITE_FORMAT_VERSION]);
+  });
+});
+
+describe("storableComponent (C1)", () => {
+  it("takes what the site's file can keep, and refuses what the site's own check would", () => {
+    expect(storableComponent(stored)).toEqual(storedComponentSchema.parse(stored));
+    const withField = (name: string) =>
+      JSON.parse(
+        JSON.stringify({
+          ...stored,
+          descriptor: {
+            ...stored.descriptor,
+            fields: { ...stored.descriptor.fields, [name]: { kind: "text", label: "Odd" } },
+          },
+        }),
+      );
+    // The component's own schema takes these names; the site refuses them at any depth.
+    for (const name of ["constructor", "prototype"]) {
+      expect(storedComponentSchema.safeParse(withField(name)).success).toBe(true);
+      expect(storableComponent(withField(name))).toBeUndefined();
+    }
+    // Nesting the site can't hold, at the component's place in it (R14).
+    let deep: unknown = "end";
+    for (let level = 0; level < 199; level += 1) deep = [deep];
+    const nested = {
+      ...withField("deep"),
+      descriptor: { ...withField("deep").descriptor, defaults: { deep } },
+    };
+    expect(storedComponentSchema.safeParse(nested).success).toBe(true);
+    expect(storableComponent(nested)).toBeUndefined();
   });
 });
 

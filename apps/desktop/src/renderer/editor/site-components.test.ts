@@ -8,6 +8,7 @@ import {
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type SiteDoc,
+  type StoredComponent,
   storedComponentType,
 } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
@@ -95,6 +96,61 @@ function uses(doc: SiteDoc): Record<string, Record<string, unknown>> {
 }
 
 const EVERY_USE = ["footer-card", "page-card", "shared-card", "design-card"];
+
+/** Rich text no one cleaned, as a hand-made file might hold it. */
+const HOSTILE = "<img src=x onerror=alert(1)><p>Hi</p>";
+
+/** `session`, recording the order it sends held text and edits in. */
+function recorded(session: EditorSession): { session: EditorSession; order: string[] } {
+  const order: string[] = [];
+  return {
+    order,
+    session: {
+      ...session,
+      sendHeldText: async () => {
+        order.push("sent");
+        await session.sendHeldText();
+      },
+      edit: (...args: Parameters<EditorSession["edit"]>) => {
+        order.push("edit");
+        return session.edit(...args);
+      },
+    },
+  };
+}
+
+/** A list field of prices, with item fields `fields`. */
+const pricesField = (fields: Record<string, { kind: "text" | "toggle"; label: string }>) =>
+  ({ kind: "list", label: "Prices", itemLabel: "Price", fields, defaults: {} }) as const;
+
+/** The Price card with a list of prices, each with a name and a note, and a page that uses it. */
+function listSession(): EditorSession {
+  const start = starterSite();
+  start.components[CARD_ID] = {
+    ...CARD,
+    descriptor: {
+      ...CARD.descriptor,
+      fields: {
+        prices: pricesField({
+          name: { kind: "text", label: "Name" },
+          note: { kind: "text", label: "Note" },
+        }),
+      },
+      defaults: {},
+    },
+  };
+  start.pages[start.homePageId]?.doc.content.push({
+    type: CARD.type,
+    props: {
+      id: "list-card",
+      prices: [
+        { id: "p1", name: "Loaf", note: "Fresh" },
+        { id: "p2", name: "Bun" },
+      ],
+    },
+  });
+  return sessionWith(start);
+}
 
 describe("a site's own components in the editor (C1)", () => {
   it("adds one, not kept, with a new id its type is made of, in one step Undo takes back", async () => {
@@ -193,6 +249,137 @@ describe("a site's own components in the editor (C1)", () => {
     }
   });
 
+  it("drops a value under the name of a field that's new: the element's own, never cleaned (S23)", async () => {
+    const session = placedSession();
+    session.edit("props", "Hand-made", (doc) => {
+      const node = doc.pages[doc.homePageId]?.doc.content.find(
+        (each) => each.props.id === "page-card",
+      );
+      if (node !== undefined) node.props.body = HOSTILE;
+    });
+
+    await changeComponent(session, CARD_ID, {
+      source: CARD.source,
+      descriptor: {
+        ...CARD.descriptor,
+        fields: { ...CARD.descriptor.fields, body: { kind: "richtext", label: "Body" } },
+      },
+    });
+
+    expect(uses(site(session))["page-card"]).toEqual({
+      id: "page-card",
+      title: "Cakes",
+      size: "l",
+    });
+  });
+
+  it("keeps a list's items when one of their fields goes, changes kind or is new", async () => {
+    const session = listSession();
+    const prices = (fields: Parameters<typeof pricesField>[0]) =>
+      changeComponent(session, CARD_ID, {
+        source: CARD.source,
+        descriptor: { ...CARD.descriptor, fields: { prices: pricesField(fields) }, defaults: {} },
+      });
+    const shown = () => uses(site(session))["list-card"]?.prices;
+
+    // Note goes: each item keeps its name, the one with no note too.
+    await prices({ name: { kind: "text", label: "Name" } });
+    expect(shown()).toEqual([
+      { id: "p1", name: "Loaf" },
+      { id: "p2", name: "Bun" },
+    ]);
+
+    // Note is new again: it takes nothing an item held under its name.
+    session.history.undo();
+    await prices({ name: { kind: "text", label: "Name" } });
+    await prices({ name: { kind: "text", label: "Name" }, note: { kind: "text", label: "Note" } });
+    expect(shown()).toEqual([
+      { id: "p1", name: "Loaf" },
+      { id: "p2", name: "Bun" },
+    ]);
+
+    // Name becomes a switch: it goes, though an item's other fields stay.
+    session.history.undo();
+    session.history.undo();
+    await prices({
+      name: { kind: "toggle", label: "Name" },
+      note: { kind: "text", label: "Note" },
+    });
+    expect(shown()).toEqual([{ id: "p1", note: "Fresh" }, { id: "p2" }]);
+  });
+
+  it("refuses a draft or a change the site's file couldn't keep: a field named constructor or prototype", async () => {
+    for (const name of ["constructor", "prototype"]) {
+      const session = placedSession();
+      const descriptor = JSON.parse(
+        JSON.stringify({
+          ...CARD.descriptor,
+          fields: { ...CARD.descriptor.fields, [name]: { kind: "text", label: "Odd" } },
+        }),
+      ) as StoredComponent["descriptor"];
+
+      expect(
+        await addComponent(session, { source: CARD.source, descriptor, contract: 1 }),
+      ).toBeUndefined();
+      expect(await changeComponent(session, CARD_ID, { source: CARD.source, descriptor })).toBe(
+        false,
+      );
+      expect(labels(session)).toEqual([]);
+    }
+  });
+
+  it("takes only a change's source and descriptor, and makes no step for one that changes nothing", async () => {
+    const session = placedSession();
+    const other = testComponent("othercard0000000", { label: "Other", place: "section" });
+
+    // A whole component of another id: its id, type and `kept` aren't taken.
+    const whole = { ...other, kept: true };
+    expect(await changeComponent(session, CARD_ID, whole)).toBe(true);
+    expect(site(session).components[CARD_ID]).toMatchObject({
+      id: CARD_ID,
+      type: CARD.type,
+      kept: false,
+    });
+
+    const steps = labels(session).length;
+    expect(await changeComponent(session, CARD_ID, other)).toBe(true);
+    expect(labels(session)).toHaveLength(steps);
+  });
+
+  it("sends the text being typed before each step, and edits straight after", async () => {
+    const { session, order } = recorded(placedSession());
+    const source = "export default () => null";
+
+    await addComponent(session, { source: CARD.source, descriptor: CARD.descriptor, contract: 1 });
+    await changeComponent(session, CARD_ID, { source, descriptor: CARD.descriptor });
+    await keepComponent(session, CARD_ID);
+    await removeComponent(session, CARD_ID);
+
+    expect(order).toEqual(["sent", "edit", "sent", "edit", "sent", "edit", "sent", "edit"]);
+  });
+
+  it("holds in a step only the component it changes, never another's source", async () => {
+    const session = placedSession();
+    session.edit("insert", "Another", (doc) => {
+      const other = testComponent("othercard0000000", { label: "Other" });
+      doc.components[other.id] = {
+        ...other,
+        source: "export default function OtherCardSourceText() { return null; }",
+      };
+    });
+
+    await changeComponent(session, CARD_ID, {
+      source: "export default () => null",
+      descriptor: CARD.descriptor,
+    });
+    await removeComponent(session, CARD_ID);
+
+    const [, ...steps] = session.history.state.getState().entries;
+    expect(steps).toHaveLength(2);
+    const held = JSON.stringify(steps.map(({ forward, inverse }) => [forward, inverse]));
+    expect(held).not.toContain("OtherCardSourceText");
+  });
+
   it("keeps its place: a change of place is refused, and makes no step", async () => {
     const session = placedSession();
 
@@ -272,11 +459,16 @@ describe("a site's own components in the editor (C1)", () => {
     await removeComponent(session, CARD_ID);
     expect(session.ui.getState().nodeId).toBeNull();
 
-    // A multi-selection keeps what stays and loses what went.
-    const again = placedSession();
-    again.selectElements([kept.props.id, "page-card"]);
-    await removeComponent(again, CARD_ID);
-    expect(again.ui.getState()).toMatchObject({ nodeId: kept.props.id, others: [] });
+    // A multi-selection keeps what stays and loses what went, whichever is the one shown.
+    for (const ids of [
+      [kept.props.id, "page-card"],
+      ["page-card", kept.props.id],
+    ]) {
+      const again = placedSession();
+      again.selectElements(ids);
+      await removeComponent(again, CARD_ID);
+      expect(again.ui.getState()).toMatchObject({ nodeId: kept.props.id, others: [] });
+    }
   });
 
   it("follows a version restored without it: the list loses it, keeping the selection; Undo gives it back", async () => {

@@ -66,7 +66,7 @@ export {
   isStoredComponentType,
   type SnapshotComponent,
   type StoredComponent,
-  storedComponentSchema,
+  storableComponent,
   storedComponentType,
 } from "./components.js";
 export { cssVariablesUsed } from "./css-variables.js";

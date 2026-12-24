@@ -4,7 +4,7 @@ import { testComponent } from "@webforge/model/testing";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { answerQuestion } from "./questions.js";
-import { CANVAS_AREA } from "./selectors.js";
+import { CANVAS_AREA, UNDO_STEP } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
@@ -79,9 +79,14 @@ test.describe("A section made for the site, not ready to show yet", () => {
     const title = right.getByLabel("Title");
     await title.fill("Cakes from £12");
     await title.press("Tab");
+    // The edit reached the document: it's a step of its own, the newest, in Undo History.
+    await left.getByRole("tab", { name: "Undo History" }).click();
+    const current = page.locator(`${UNDO_STEP}[aria-current="step"]`);
+    await expect(current).toContainText("Price card");
     await page.locator(CANVAS_AREA).focus();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(title).toHaveValue("Cakes from £10");
+    await expect(current).toHaveText("Opened page");
 
     // A version from before the site had it: its section is one this version can't show.
     await left.getByRole("tab", { name: "Version History" }).click();

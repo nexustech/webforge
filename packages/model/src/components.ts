@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RESERVED_NODE_PROPS } from "./documents.js";
+import { documentIssue, RESERVED_NODE_PROPS } from "./documents.js";
 import { choicesOf, type FieldData, fieldDataSchema, fieldNameSchema } from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
 import { responsiveSchema } from "./responsive.js";
@@ -236,6 +236,18 @@ export type StoredComponent = z.infer<typeof storedComponentSchema>;
  * ({@link snapshotComponentSchema}).
  */
 export const isUnkeptDraft = (component: Pick<StoredComponent, "kept">): boolean => !component.kept;
+
+/**
+ * `value` as one of the site's own components its file can keep, or nothing: its own check, and
+ * the site's at its place there (`site.components[id]`, two deep), which refuses keys such as
+ * `constructor` and nesting deeper than a site may (R14). A component the editor makes is checked
+ * by it before it joins the site, so a save never refuses it (C1).
+ */
+export function storableComponent(value: unknown): StoredComponent | undefined {
+  if (documentIssue(value, 2) !== undefined) return undefined;
+  const parsed = storedComponentSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
 
 /** The site's own components by id: the `components` part of its file. */
 export const componentsDocSchema = z.record(componentIdSchema, storedComponentSchema);

@@ -9,11 +9,13 @@ import {
   restoreSite,
   type SiteDoc,
   type StoredComponent,
-  storedComponentSchema,
+  sameJson,
+  storableComponent,
   storedComponentType,
 } from "@webforge/model";
 import { acceptsFieldValue, storedDataOf } from "@webforge/site-components";
 import type { EditorSession } from "./editor-session.js";
+import { selectedIds, withSelected } from "./selection.js";
 import { copySelection } from "./shared-sections.js";
 
 /**
@@ -55,14 +57,13 @@ export async function addComponent(
 ): Promise<ComponentId | undefined> {
   await session.sendHeldText();
   const id = newId("component");
-  const parsed = storedComponentSchema.safeParse({
+  const component = storableComponent({
     ...draft,
     id,
     type: storedComponentType(id),
     kept: false,
   });
-  if (!parsed.success) return undefined;
-  const component = parsed.data;
+  if (component === undefined) return undefined;
   session.edit(
     "insert",
     t("history.addedComponent", { name: component.descriptor.label }),
@@ -73,32 +74,75 @@ export async function addComponent(
   return id;
 }
 
-/** A component's fields, as its list of components has them. */
+/** A component's fields, as its list of components has them, or a list field's item fields. */
 type Fields = ReturnType<typeof storedDataOf>["fields"];
 
+/** Field `name` of `fields`, if it has it as its own (never `constructor` and the like). */
+const fieldIn = (fields: Fields, name: string) =>
+  Object.hasOwn(fields, name) ? fields[name] : undefined;
+
 /**
- * `node` without the values of the fields in `before` that `after` no longer has, has as another
- * kind, or can't hold: what a changed descriptor dropped. A value of another kind goes even where
- * the new kind would take it: text that becomes rich text was never cleaned as rich text (S23).
- * The element then shows that field's default.
+ * `value`, held by a field that was `old` and is `field` now, as the new field keeps it, or
+ * undefined where it goes: the field went, or is new (whatever the element held under its name was
+ * never checked, or cleaned, as its kind: S23), or changed kind, even to one that would take the
+ * value (text that becomes rich text was never cleaned as rich text), or can't hold it. A list
+ * keeps its items, each with what fits its item fields by the same rules.
  */
-function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
-  const props: Record<string, unknown> = { ...node.props };
-  let dropped = false;
-  for (const [name, old] of Object.entries(before)) {
-    if (!Object.hasOwn(props, name)) continue;
-    const field = Object.hasOwn(after, name) ? after[name] : undefined;
-    if (
-      field !== undefined &&
-      field.kind === old.kind &&
-      acceptsFieldValue(field, props[name], { responsive: field.responsive === true })
-    ) {
-      continue;
-    }
-    delete props[name];
-    dropped = true;
+function valueFor(
+  value: unknown,
+  old: Fields[string] | undefined,
+  field: Fields[string] | undefined,
+): unknown {
+  if (old === undefined || field === undefined || old.kind !== field.kind) return undefined;
+  const kept =
+    old.kind === "list" && field.kind === "list" && Array.isArray(value)
+      ? itemsFor(value, old.fields, field.fields)
+      : value;
+  return acceptsFieldValue(field, kept, { responsive: field.responsive === true })
+    ? kept
+    : undefined;
+}
+
+/** `items` of a list, each with what fits the item fields `after` (see {@link valueFor}). */
+function itemsFor(items: readonly unknown[], before: Fields, after: Fields): readonly unknown[] {
+  let changed = false;
+  const next = items.map((item) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
+    const values = valuesFor(item as Record<string, unknown>, before, after);
+    if (values !== item) changed = true;
+    return values;
+  });
+  return changed ? next : items;
+}
+
+/**
+ * `values` (an element's props, or a list item) with what fits fields `after`, the fields having
+ * been `before` (see {@link valueFor}): only a value under a field's name, in either, may go, so
+ * `id` and the like stay. `values` itself when nothing goes.
+ */
+function valuesFor(
+  values: Readonly<Record<string, unknown>>,
+  before: Fields,
+  after: Fields,
+): Readonly<Record<string, unknown>> {
+  let next: Record<string, unknown> | undefined;
+  for (const [name, value] of Object.entries(values)) {
+    const old = fieldIn(before, name);
+    const field = fieldIn(after, name);
+    if (old === undefined && field === undefined) continue;
+    const kept = valueFor(value, old, field);
+    if (kept === value) continue;
+    next ??= { ...values };
+    if (kept === undefined) delete next[name];
+    else next[name] = kept;
   }
-  return dropped ? { ...node, props: props as NodeDoc["props"] } : node;
+  return next ?? values;
+}
+
+/** `node` with what fits the fields `after` of the component it uses, which were `before`. */
+function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
+  const props = valuesFor(node.props, before, after);
+  return props === node.props ? node : { ...node, props: props as NodeDoc["props"] };
 }
 
 /**
@@ -118,9 +162,15 @@ export async function changeComponent(
   const old = componentOf(site, id);
   if (old === undefined) return false;
   if (change.descriptor.place !== old.descriptor.place) return false;
-  const parsed = storedComponentSchema.safeParse({ ...old, ...change });
-  if (!parsed.success) return false;
-  const next = parsed.data;
+  // Nothing to change: no step (as keepComponent).
+  if (change.source === old.source && sameJson(change.descriptor, old.descriptor)) return true;
+  // Only these two: whatever else the object carries (an id, `kept`) is never taken from it.
+  const next = storableComponent({
+    ...old,
+    source: change.source,
+    descriptor: change.descriptor,
+  });
+  if (next === undefined) return false;
   const before = storedDataOf(old).fields;
   const after = storedDataOf(next).fields;
   const cleaned = mapSiteElements(site, (node) =>
@@ -178,8 +228,10 @@ export async function removeComponent(
     const held = copySelection(site, ui.pageId, nodeId)?.node.props.id ?? nodeId;
     return before.has(held) && !after.has(held);
   };
-  const nodeId = ui.nodeId !== null && went(ui.nodeId) ? null : ui.nodeId;
-  const others = (ui.others ?? []).filter((id) => !went(id));
+  const selection = withSelected(
+    ui,
+    selectedIds(ui).filter((id) => !went(id)),
+  );
   session.edit(
     "remove",
     t("history.deletedComponent", { name: component.descriptor.label }),
@@ -187,7 +239,7 @@ export async function removeComponent(
       restoreSite(doc, without);
       delete doc.components[id];
     },
-    { selectionAfter: { ...ui, nodeId, others }, apply: true },
+    { selectionAfter: selection, apply: true },
   );
   return true;
 }
