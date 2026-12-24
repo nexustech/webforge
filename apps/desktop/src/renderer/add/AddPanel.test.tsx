@@ -292,7 +292,7 @@ describe("registerAddPanel", () => {
     act(() => {
       session.edit("props", "Renamed", (draft) => {
         const page = draft.pages[draft.homePageId];
-        if (page !== undefined) page.name = "Welcome";
+        if (page !== undefined) page.title = "Welcome";
       });
     });
     expect(preview).not.toHaveBeenCalled();
