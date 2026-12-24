@@ -162,7 +162,8 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
 
     expect(def?.fields.blurb?.responsive).toBeUndefined();
     expect(def?.fields.size?.responsive).toBe(true);
-    // Rich text per device is cleaned nowhere, so its default never reaches a page.
+    // A site's own rich text is the same on every device, as a component's is: a default set per
+    // device doesn't fit it, so it never reaches a page.
     expect(def?.defaults).toEqual({ size: { $responsive: { desktop: "sm" } } });
   });
 

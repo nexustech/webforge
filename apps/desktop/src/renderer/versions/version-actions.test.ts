@@ -263,18 +263,21 @@ describe("Version History's actions (4.6)", () => {
     version.components = { [card.id]: card };
     const home = version.pages[version.homePageId];
     home?.doc.content.push({ type: card.type, props: { id: "c1", blurb: HOSTILE } });
-    const { actions, preview, doc } = setUp(
+    const { actions, versions, preview, doc } = setUp(
       fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
       site,
     );
+    /** The component's rich text as a build of the version gets it, in its snapshot. */
+    const blurbIn = (content: unknown) =>
+      JSON.stringify(content).match(/"id":"c1","blurb":("(?:[^"\\]|\\.)*")/)?.[1];
 
-    // Drawn as the version's own, not as an element this Webforge can't show.
+    // Its rich text cleaned by its own fields (S23), as an opened file's is: the open site's list
+    // lacks the component, so its rich text would reach the build as the file has it. (Its pictures
+    // can't show which list read it yet: a build leaves out a component it can't draw, C4.)
     expect(await actions.preview(summary())).toBe(true);
-    const [, content] = preview.openVersion.mock.calls[0] ?? [];
-    expect(JSON.stringify(content)).toContain("Price card");
-    expect(JSON.stringify(content)).not.toContain("<script>");
-
-    // Its rich text cleaned by its own fields (S23), as an opened file's is.
+    expect(blurbIn(preview.openVersion.mock.calls[0]?.[1])).toBe('"<p>Hi</p>"');
+    expect(await actions.addPicture("v1", version.homePageId)).toBe(true);
+    expect(blurbIn(vi.mocked(versions.addPicture).mock.calls[0]?.[2])).toBe('"<p>Hi</p>"');
     expect(await actions.restore(summary())).toBe(true);
     expect(doc().pages[doc().homePageId]?.doc.content.at(-1)).toEqual({
       type: card.type,

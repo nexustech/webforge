@@ -28,12 +28,13 @@ function cleanNode(node: NodeDoc, library: ComponentLibrary): NodeDoc {
   let changed = false;
   const props = Object.fromEntries(
     Object.entries(node.props).map(([name, value]) => {
-      const cleaned =
-        fields[name]?.kind === "richtext"
+      // A list of elements first, whatever the field's kind: a hand-made file may put one where
+      // rich text goes, and the elements in it are cleaned as any are.
+      const cleaned = isChildList(value)
+        ? withCleanRichText(value, library)
+        : fields[name]?.kind === "richtext"
           ? cleanRichText(value)
-          : isChildList(value)
-            ? withCleanRichText(value, library)
-            : value;
+          : value;
       if (cleaned !== value) changed = true;
       return [name, cleaned];
     }),
