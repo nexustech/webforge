@@ -16,6 +16,13 @@ import { turnPixels } from "./turn-pixels.js";
 
 /** Widths exported for each image, never wider than the original (X2). */
 const IMAGE_WIDTHS = [640, 1280, 1920] as const;
+const WIDEST = IMAGE_WIDTHS[2];
+
+/**
+ * The width a picture shown across the window comes in too (#2812), so it stays sharp on a screen
+ * wider than 1920 px: never wider than the original either.
+ */
+const WINDOW_WIDTH = 2560;
 
 const WEBP_QUALITY = 80;
 export const JPEG_QUALITY = 80;
@@ -126,7 +133,8 @@ export async function decodeOriginal(
 ): Promise<ImageData> {
   decodableSize(data, mimeType);
   // The decoders take an ArrayBuffer; copy so a view into a larger buffer cannot leak extra bytes.
-  const bytes = data.slice().buffer;
+  // Not `data.slice()`: a Node `Buffer`'s is a view still.
+  const bytes = new Uint8Array(data).buffer;
   if (mimeType === "image/jpeg") return decodeJpeg(bytes, { preserveOrientation: true });
   // jSquash has no such option for a PNG.
   return turnPixels(await decodePng(bytes), pngOrientation(data) ?? 1);
@@ -244,10 +252,20 @@ function widthsFor(plan: Plan): number[] {
   return [
     ...new Set([
       ...IMAGE_WIDTHS.filter((width) => width < plan.width),
-      Math.min(plan.width, IMAGE_WIDTHS.at(-1) ?? plan.width),
+      Math.min(plan.width, WIDEST),
     ]),
   ].sort((a, b) => a - b);
 }
+
+/**
+ * The width of `plan`'s one file more, for where it shows across the window ({@link WINDOW_WIDTH}):
+ * none for an image its other widths already give whole.
+ */
+const windowWidthsFor = (plan: Plan): number[] =>
+  plan.width > WIDEST ? [Math.min(plan.width, WINDOW_WIDTH)] : [];
+
+/** Which widths of an image to make: {@link widthsFor} or {@link windowWidthsFor}. */
+type WidthsOf = (plan: Plan) => readonly number[];
 
 /** One encoded width: its WebP and its fallback. */
 type Encoded = {
@@ -260,14 +278,18 @@ type Encoded = {
 /** An image's plan and encodings. */
 type Encodings = { readonly plan: Plan; readonly encoded: readonly Encoded[] };
 
+/** How high an image of `plan`'s size is, `width` pixels wide. */
+const heightAt = (plan: Plan, width: number) => Math.round((plan.height * width) / plan.width);
+
 /** The extension of an image's fallback files. */
 const fallbackExtensionOf = (plan: Plan) => (plan.transparent ? "png" : "jpg");
 
-/** `item`'s encodings from `cache`, or `undefined` unless every one is there. */
+/** `item`'s encodings at `widthsOf` its plan from `cache`, or `undefined` unless every one is there. */
 async function fromCache(
   cache: ImageCache,
   original: ImageOriginal,
   item: MediaItem,
+  widthsOf: WidthsOf,
 ): Promise<Encodings | undefined> {
   const stored = await cache.get(cacheKey(original, item, "plan"));
   if (stored === undefined) return undefined;
@@ -280,13 +302,13 @@ async function fromCache(
     return undefined;
   }
   const encoded: Encoded[] = [];
-  for (const width of widthsFor(plan)) {
+  for (const width of widthsOf(plan)) {
     const webp = await cache.get(cacheKey(original, item, `${width}.webp`));
     const fallback = await cache.get(
       cacheKey(original, item, `${width}.${fallbackExtensionOf(plan)}`),
     );
     if (webp === undefined || fallback === undefined) return undefined;
-    encoded.push({ width, height: Math.round((plan.height * width) / plan.width), webp, fallback });
+    encoded.push({ width, height: heightAt(plan, width), webp, fallback });
   }
   return { plan, encoded };
 }
@@ -310,13 +332,13 @@ async function encodeFallback(image: ImageData, plan: Plan): Promise<Uint8Array>
   );
 }
 
-/** Decodes, crops and encodes `data` at every width. */
-async function encode(data: Uint8Array, item: MediaItem): Promise<Encodings> {
+/** Decodes, crops and encodes `data` at `widthsOf` its plan. */
+async function encode(data: Uint8Array, item: MediaItem, widthsOf: WidthsOf): Promise<Encodings> {
   // The crop is cut before resizing, so every width shows the same part of the image (G14).
   const { original, plan } = await cutOriginal(data, item);
   const encoded: Encoded[] = [];
-  for (const width of widthsFor(plan)) {
-    const height = Math.round((original.height * width) / original.width);
+  for (const width of widthsOf(plan)) {
+    const height = heightAt(plan, width);
     const scaled =
       width === original.width
         ? original
@@ -331,7 +353,7 @@ async function encode(data: Uint8Array, item: MediaItem): Promise<Encodings> {
   return { plan, encoded };
 }
 
-/** Keeps `item`'s encodings in `cache`, the plan last: a plan is only there with all its files. */
+/** Keeps `item`'s encodings in `cache`, the plan last: a build stopped before it encodes again. */
 async function remember(
   cache: ImageCache,
   original: ImageOriginal,
@@ -344,6 +366,34 @@ async function remember(
   }
   await cache.set(cacheKey(original, item, "plan"), new TextEncoder().encode(JSON.stringify(plan)));
 }
+
+/**
+ * `item`'s encodings at `widthsOf` its plan: from `cache` if every one is there, else made and kept
+ * in it. `undefined` if the original can't be read.
+ */
+async function encodingsOf(
+  item: MediaItem,
+  original: ImageOriginal,
+  codecs: CodecModules,
+  cache: ImageCache | undefined,
+  widthsOf: WidthsOf,
+): Promise<Encodings | undefined> {
+  const kept = cache === undefined ? undefined : await fromCache(cache, original, item, widthsOf);
+  if (kept !== undefined) return kept;
+  const data = await original.read();
+  if (data === undefined) return undefined;
+  await initCodecs(codecs);
+  const made = await encode(data, item, widthsOf);
+  if (cache !== undefined) await remember(cache, original, item, made);
+  return made;
+}
+
+/** The files of `item`'s encodings: each width's WebP and its fallback. */
+const filesOf = (item: MediaItem, { plan, encoded }: Encodings): ImageFile[] =>
+  encoded.flatMap(({ width, webp, fallback }) => [
+    { path: fileNameOf(item, width, "webp"), data: webp },
+    { path: fileNameOf(item, width, fallbackExtensionOf(plan)), data: fallback },
+  ]);
 
 /**
  * Converts an original image into responsive WebP files plus a JPEG fallback (PNG when the image
@@ -361,22 +411,29 @@ export async function processImage(
   options: { readonly cache?: ImageCache | undefined; readonly assetsUrl?: string } = {},
 ): Promise<ProcessedImage | undefined> {
   const assetsUrl = options.assetsUrl ?? ASSETS_URL;
-  let encodings =
-    options.cache === undefined ? undefined : await fromCache(options.cache, original, item);
-  if (encodings === undefined) {
-    const data = await original.read();
-    if (data === undefined) return undefined;
-    await initCodecs(codecs);
-    encodings = await encode(data, item);
-    if (options.cache !== undefined) await remember(options.cache, original, item, encodings);
-  }
-
+  const encodings = await encodingsOf(item, original, codecs, options.cache, widthsFor);
+  if (encodings === undefined) return undefined;
   const { plan, encoded } = encodings;
-  const files = encoded.flatMap((entry) => [
-    { path: fileNameOf(item, entry.width, "webp"), data: entry.webp },
-    { path: fileNameOf(item, entry.width, fallbackExtensionOf(plan)), data: entry.fallback },
-  ]);
-  return { files, image: resolvedImage(item, plan, encoded, assetsUrl) };
+  return {
+    files: filesOf(item, encodings),
+    image: resolvedImage(item, plan, encoded, assetsUrl, windowWidthsFor(plan)),
+  };
+}
+
+/**
+ * The files `processImage` leaves out of `item`'s: the width its `windowWide` adds, for a picture a
+ * page shows across the window (#2812). Which pages do is known only once they're drawn, so the
+ * original is decoded again, unless `cache` has them. None for an image with no such width, and
+ * `undefined` if the original can't be read.
+ */
+export async function windowWideFiles(
+  item: MediaItem,
+  original: ImageOriginal,
+  codecs: CodecModules,
+  cache?: ImageCache | undefined,
+): Promise<readonly ImageFile[] | undefined> {
+  const encodings = await encodingsOf(item, original, codecs, cache, windowWidthsFor);
+  return encodings === undefined ? undefined : filesOf(item, encodings);
 }
 
 /**
@@ -418,29 +475,34 @@ const fileNameOf = (item: MediaItem, width: number, extension: string) =>
 
 /**
  * `item` as pages place it, from its plan and the sizes it's exported at (smallest first): a WebP
- * source and a JPEG or PNG fallback, each with every width, under `assetsUrl`.
+ * source and a JPEG or PNG fallback, each with every width, under `assetsUrl`; with `windowWidths`,
+ * both again with that width too, for where it shows across the window.
  */
 function resolvedImage(
   item: MediaItem,
   plan: Plan,
   sizes: readonly { readonly width: number; readonly height: number }[],
   assetsUrl: string,
+  windowWidths: readonly number[] = [],
 ): ResolvedImage {
   const fallbackExtension = fallbackExtensionOf(plan);
-  const srcset = (extension: string) =>
-    sizes
-      .map(({ width }) => `${assetsUrl}${fileNameOf(item, width, extension)} ${width}w`)
-      .join(", ");
-  const largest = sizes.at(-1) ?? plan;
-  const fallback: ImageSource = {
-    type: plan.transparent ? "image/png" : "image/jpeg",
-    srcset: srcset(fallbackExtension),
+  const widths = sizes.map(({ width }) => width);
+  const setsAt = (each: readonly number[]) => {
+    const srcset = (extension: string) =>
+      each.map((width) => `${assetsUrl}${fileNameOf(item, width, extension)} ${width}w`).join(", ");
+    const sources: readonly ImageSource[] = [{ type: "image/webp", srcset: srcset("webp") }];
+    const fallback: ImageSource = {
+      type: plan.transparent ? "image/png" : "image/jpeg",
+      srcset: srcset(fallbackExtension),
+    };
+    return { sources, fallback };
   };
+  const largest = sizes.at(-1) ?? plan;
   const objectPosition = objectPositionOf(item);
   return {
-    sources: [{ type: "image/webp", srcset: srcset("webp") }],
+    ...setsAt(widths),
     src: `${assetsUrl}${fileNameOf(item, largest.width, fallbackExtension)}`,
-    fallback,
+    ...(windowWidths.length === 0 ? {} : { windowWide: setsAt([...widths, ...windowWidths]) }),
     width: largest.width,
     height: largest.height,
     alt: item.alt ?? "",
@@ -471,10 +533,28 @@ export function plannedImage(
   };
   const sizes = widthsFor(plan).map((width) => ({
     width,
-    height: Math.round((plan.height * width) / plan.width),
+    height: heightAt(plan, width),
   }));
-  return resolvedImage(item, plan, sizes, assetsUrl);
+  return resolvedImage(item, plan, sizes, assetsUrl, windowWidthsFor(plan));
 }
+
+/**
+ * Where `image`'s file for across the window is, from the site's root (`assets/img/shop-2560.jpg`):
+ * the fallback's, beside its WebP. A page names it only if it shows the picture so (#2812).
+ */
+export const windowWideUrl = (image: ResolvedImage): string | undefined =>
+  image.windowWide?.fallback.srcset.split(", ").at(-1)?.split(" ")[0];
+
+/** `images` without their files for across the window, so no page offers one (#2812). */
+export const withoutWindowWide = (
+  images: ReadonlyMap<string, ResolvedImage>,
+): ReadonlyMap<string, ResolvedImage> =>
+  new Map(
+    [...images].map(([id, { windowWide: _none, ...image }]): [string, ResolvedImage] => [
+      id,
+      image,
+    ]),
+  );
 
 /**
  * Rewrites an image's URLs for a page `prefix` away from the site root: `../` per folder level, or
@@ -489,10 +569,14 @@ export function imageAt(image: ResolvedImage, prefix: string): ResolvedImage {
       .split(", ")
       .map((entry) => `${prefix}${entry}`)
       .join(", ");
+  const setsOf = ({ sources, fallback }: Pick<ResolvedImage, "sources" | "fallback">) => ({
+    sources: sources.map((source) => ({ ...source, srcset: relocate(source.srcset) })),
+    fallback: { ...fallback, srcset: relocate(fallback.srcset) },
+  });
   return {
     ...image,
-    sources: image.sources.map((source) => ({ ...source, srcset: relocate(source.srcset) })),
+    ...setsOf(image),
     src: `${prefix}${image.src}`,
-    fallback: { ...image.fallback, srcset: relocate(image.fallback.srcset) },
+    ...(image.windowWide === undefined ? {} : { windowWide: setsOf(image.windowWide) }),
   };
 }

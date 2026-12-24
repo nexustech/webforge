@@ -345,6 +345,14 @@ export type ResolvedImage = {
   /** The fallback image: its largest width, for browsers without `srcset`. */
   readonly src: string;
   readonly fallback: ImageSource;
+  /**
+   * Its sources and fallback with one file more, wider than the rest, for a picture shown across the
+   * window (`Picture`'s `spansWindow`, #2812). Only on one with more pixels than the others' widest.
+   */
+  readonly windowWide?: {
+    readonly sources: readonly ImageSource[];
+    readonly fallback: ImageSource;
+  };
   readonly width: number;
   readonly height: number;
   /** The image's own alt text from Media; a placement may override it. */
