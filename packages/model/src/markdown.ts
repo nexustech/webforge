@@ -79,22 +79,32 @@ function searchForward(
   };
 }
 
+/** What a pair of marks makes: bold or italics. */
+type Emphasis = "strong" | "em";
+
+/** What a run of marks may do, by the characters beside it: see {@link flanking}. */
+type Flanking = {
+  readonly opens: boolean;
+  readonly closes: boolean;
+  /** Whether CommonMark's rule of 3 ({@link pairs}) holds for it where it opens, and closes. */
+  readonly opensByThree: boolean;
+  readonly closesByThree: boolean;
+};
+
 /**
- * A run of `*` or `_` in a line's text, one delimiter run as CommonMark has it: whether it may
- * open and close emphasis, and the tags {@link pairRuns} gives it.
+ * A run of `*` or `_` in a line's text, one delimiter run as CommonMark has it, and what
+ * {@link pairRuns} finds it opens and closes.
  */
-type Run = {
+type Run = Flanking & {
   readonly code: number;
   readonly at: number;
   readonly length: number;
-  readonly opens: boolean;
-  readonly closes: boolean;
   /** The marks no pair has used, which stay text. */
   left: number;
-  /** The tags it closes, before its marks left over. */
-  closers: string;
-  /** The tags it opens, after its marks left over. */
-  openers: string;
+  /** What it closes, innermost first, before its marks left over. */
+  readonly closers: Emphasis[];
+  /** What it opens, innermost first, after its marks left over. */
+  readonly openers: Emphasis[];
   /** The nearest run before it that may still open. */
   before: Run | undefined;
 };
@@ -124,13 +134,10 @@ function characterAt(text: string, at: number): string {
  *   as written.
  * - Two or more `*` beside punctuation open and close against a letter too, so `**Hours:**Mon` is
  *   bold.
+ * The rule of 3 is for a run that could both open and close by CommonMark's own rules, whatever
+ * these two make of it, and for what only the second lets a run do.
  */
-function flanking(
-  code: number,
-  length: number,
-  before: string,
-  after: string,
-): { readonly opens: boolean; readonly closes: boolean } {
+function flanking(code: number, length: number, before: string, after: string): Flanking {
   const isEdge = (character: string) => character === "" || isSpace(character.charCodeAt(0));
   const isMark = (character: string) => character === "*" || character === "_";
   const isLetter = (character: string) => character !== "_" && isWord(character.charCodeAt(0));
@@ -139,25 +146,28 @@ function flanking(
   const left = !edgeAfter && (!punctuationAfter || edgeBefore || punctuationBefore);
   const right = !edgeBefore && (!punctuationBefore || edgeAfter || punctuationAfter);
   if (code === UNDERSCORE) {
-    return {
-      opens: left && (!right || punctuationBefore),
-      closes: right && (!left || punctuationAfter),
-    };
+    const opens = left && (!right || punctuationBefore);
+    const closes = right && (!left || punctuationAfter);
+    return { opens, closes, opensByThree: closes, closesByThree: opens };
   }
-  if (length === 1) return { opens: left && !isLetter(before), closes: right && !isLetter(after) };
+  const byThree = { opensByThree: right || !left, closesByThree: left || !right };
+  if (length === 1) {
+    return { opens: left && !isLetter(before), closes: right && !isLetter(after), ...byThree };
+  }
   return {
     opens: left || (!edgeAfter && !isMark(after)),
     closes: right || (!edgeBefore && !isMark(before)),
+    ...byThree,
   };
 }
 
 /**
- * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: when either could both open
- * and close, lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself.
+ * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: where it holds for either,
+ * lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself.
  */
 const pairs = (opener: Run, closer: Run) =>
   opener.code === closer.code &&
-  (!(opener.closes || closer.opens) ||
+  (!(opener.opensByThree || closer.closesByThree) ||
     (opener.length + closer.length) % 3 !== 0 ||
     opener.length % 3 === 0);
 
@@ -175,7 +185,7 @@ function pairRuns(text: string): Run[] {
   // keeps the pass linear (#974). A kind is all that decides whether a pair can be made.
   const searched = new Map<string, number>();
   const pair = (closer: Run) => {
-    const kind = `${closer.code} ${closer.opens} ${closer.length % 3}`;
+    const kind = `${closer.code} ${closer.closesByThree} ${closer.length % 3}`;
     const stop = searched.get(kind) ?? -1;
     while (closer.left > 0) {
       let opener = closer.before;
@@ -186,11 +196,14 @@ function pairRuns(text: string): Run[] {
         searched.set(kind, closer.before?.at ?? -1);
         return;
       }
-      // Every pair the two make at once: italics inside the bold, as the text editor writes them.
+      // Every pair the two make at once: italics inside the bold, as the text editor writes them,
+      // and one bold however many twos there are.
       const used = Math.min(opener.left, closer.left);
-      const [italics, bolds] = [used % 2, used >> 1];
-      opener.openers = "<strong>".repeat(bolds) + "<em>".repeat(italics) + opener.openers;
-      closer.closers += "</em>".repeat(italics) + "</strong>".repeat(bolds);
+      const makes: Emphasis[] = [];
+      if (used % 2 === 1) makes.push("em");
+      if (used > 1) makes.push("strong");
+      opener.openers.push(...makes);
+      closer.closers.push(...makes);
       opener.left -= used;
       closer.left -= used;
       closer.before = opener.left === 0 ? opener.before : opener;
@@ -212,8 +225,8 @@ function pairRuns(text: string): Run[] {
       length,
       ...flanking(code, length, characterBefore(text, at), characterAt(text, end)),
       left: length,
-      closers: "",
-      openers: "",
+      closers: [],
+      openers: [],
       before: last,
     };
     runs.push(run);
@@ -224,13 +237,26 @@ function pairRuns(text: string): Run[] {
   return runs;
 }
 
-/** Bold and italic in escaped text. */
+/**
+ * Bold and italic in escaped text. Bold in bold, or italics in italics, is written once, as it
+ * looks the same: so elements nest two deep at most, however many marks there are.
+ */
 function formatted(text: string): string {
   let out = "";
   let from = 0;
+  const depth = { strong: 0, em: 0 };
   for (const run of pairRuns(text)) {
     const end = run.at + run.length;
-    out += text.slice(from, run.at) + run.closers + text.slice(end - run.left, end) + run.openers;
+    out += text.slice(from, run.at);
+    for (const tag of run.closers) {
+      depth[tag] -= 1;
+      if (depth[tag] === 0) out += `</${tag}>`;
+    }
+    out += text.slice(end - run.left, end);
+    for (const tag of run.openers.reverse()) {
+      if (depth[tag] === 0) out += `<${tag}>`;
+      depth[tag] += 1;
+    }
     from = end;
   }
   return out + text.slice(from);
@@ -467,7 +493,7 @@ export function looksLikeMarkdown(text: string): boolean {
     return (
       line.includes("**") &&
       pairRuns(line.slice(0, INLINE_MAX)).some(
-        (run) => run.code === ASTERISK && run.closers.includes("</strong>"),
+        (run) => run.code === ASTERISK && run.closers.includes("strong"),
       )
     );
   });

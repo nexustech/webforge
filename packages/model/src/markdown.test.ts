@@ -296,6 +296,34 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
     ]);
   });
 
+  it("closes uneven runs beside punctuation, as CommonMark does", () => {
+    expectEach([
+      ["*Offer ends soon**.", "<em>Offer ends soon</em>*."],
+      ["*Note**: x", "<em>Note</em>*: x"],
+      ["(**a*)", "(*<em>a</em>)"],
+      ["**Hours:****Mon**", "**Hours:**<strong>Mon</strong>"],
+      // What only the looser rule for `**` lets a run do makes no italics of its own.
+      ["Price**, terms* apply", "Price**, terms* apply"],
+    ]);
+  });
+
+  it("writes bold in bold and italics in italics once, however many marks there are", () => {
+    const stars = "*".repeat(4_999);
+    expectEach([
+      ["****NOTICE****", "<strong>NOTICE</strong>"],
+      ["**a *b**", "*<em>a b</em>"],
+      [`${stars}a${stars}`, "<strong><em>a</em></strong>"],
+      [
+        `${"*a ".repeat(1_666)}${"b* ".repeat(1_666).trim()}`,
+        `<em>${"a ".repeat(1_666)}${"b ".repeat(1_666).trim()}</em>`,
+      ],
+      [
+        `${"**a *b ".repeat(700)}${"c* d** ".repeat(700).trim()}`,
+        `<strong>a <em>b ${"a b ".repeat(699)}${"c d ".repeat(699)}c</em> d</strong>`,
+      ],
+    ]);
+  });
+
   it("reads letters and symbols of every alphabet beside a mark", () => {
     expectEach([
       ["été__nom__x", "été__nom__x"],
