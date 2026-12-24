@@ -581,14 +581,14 @@ function DetailsStep({
   const coloursId = useId();
   const choiceName = useId();
   const file = useRef<HTMLInputElement>(null);
-  const fields = useRef<HTMLDivElement>(null);
-  // After a Create that was stopped, the first field with a problem, scrolled into view. A frame
-  // later, after each form has focused its own first (`Form`), so the first of both has it.
+  const briefField = useRef<HTMLDivElement>(null);
+  // After a Create that was stopped, each form focuses its own first problem a frame later (`Form`),
+  // the details last. The style brief is above them, so when it has one, it has the focus back.
   const { attempts } = details;
   useEffect(() => {
     if (attempts === 0) return undefined;
     const frame = requestAnimationFrame(() =>
-      fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      briefField.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
     );
     return () => cancelAnimationFrame(frame);
   }, [attempts]);
@@ -683,8 +683,12 @@ function DetailsStep({
         )}
       </fieldset>
       <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
-        <div ref={fields} className="flex flex-col gap-3 p-3">
-          {styleBrief === undefined ? null : <Form form={styleBrief} />}
+        <div className="flex flex-col gap-3 p-3">
+          {styleBrief === undefined ? null : (
+            <div ref={briefField}>
+              <Form form={styleBrief} />
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <h3 className="m-0 text-sm font-semibold">{t("quickStart.details")}</h3>
             <p className="m-0 text-xs text-muted-foreground">{t("quickStart.detailsText")}</p>

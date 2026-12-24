@@ -102,6 +102,25 @@ const goTo = (step: string) =>
       .find((each) => each.textContent?.endsWith(step))
       ?.click(),
   );
+/** Checks that the field named `label` gets the focus, and keeps it once every form has moved it. */
+async function focusSettlesOn(label: string) {
+  await vi.waitFor(() => expect(document.activeElement).toBe(field(label)));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(document.activeElement).toBe(field(label));
+}
+const pressEscape = () =>
+  act(async () =>
+    document
+      .querySelector('[data-slot="dialog-content"]')
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+/** The question asked before what was typed is thrown away. */
+const question = () => document.querySelector('[role="alertdialog"]');
+/** Puts the dialog away, for another to be rendered. */
+async function unmount() {
+  await act(async () => root.unmount());
+  root = createRoot(container);
+}
 const shownStep = () => document.querySelector('[aria-current="step"]')?.textContent;
 
 async function type(element: HTMLInputElement | HTMLTextAreaElement | undefined, value: string) {
@@ -289,9 +308,7 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     expect(shownStep()).toContain(t("quickStart.step.details"));
     expect(document.body.textContent).toContain(t("site.settings.error.webAddress"));
     // Shown where it is: the field with the problem has the focus.
-    await vi.waitFor(() =>
-      expect(document.activeElement).toBe(field(optionalLabel(t("site.settings.webAddress")))),
-    );
+    await focusSettlesOn(optionalLabel(t("site.settings.webAddress")));
   });
 
   it("takes the logo's colours, read here, and says when a picture can't be read", async () => {
@@ -356,12 +373,10 @@ describe("the style brief an AI app's brief gave (AS-1, #2773)", () => {
   it("is asked on the last step only when the app gave one", async () => {
     await render({ initialStep: "details" });
     expect(field(label)).toBeUndefined();
-    await act(async () => root.unmount());
-    root = createRoot(container);
+    await unmount();
     await render({ initialStep: "details", initialAnswers: emptyAnswers() });
     expect(field(label)).toBeUndefined();
-    await act(async () => root.unmount());
-    root = createRoot(container);
+    await unmount();
     await render({ initialStep: "details", initialAnswers: briefed });
     expect(field(label)?.value).toBe("Warm and calm.");
     expect(document.body.textContent).toContain(t("quickStart.styleBriefHint"));
@@ -393,36 +408,28 @@ describe("the style brief an AI app's brief gave (AS-1, #2773)", () => {
     expect(document.body.textContent).toContain(plural("form.error.tooLong", STYLE_BRIEF_MAX));
     expect(document.body.textContent).toContain(t("site.settings.error.webAddress"));
     expect(field(label)?.value).toBe(tooLong);
-    await vi.waitFor(() => expect(document.activeElement).toBe(field(label)));
-    // Still there once every form has moved the focus.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(document.activeElement).toBe(field(label));
+    await focusSettlesOn(label);
+  });
+
+  it("leaves the focus to a detail that's wrong while it's fine itself", async () => {
+    const { onCreate } = await render({ initialStep: "details", initialAnswers: briefed });
+    await type(field(optionalLabel(t("site.settings.webAddress"))), "http://rosas.example");
+    await click(t("quickStart.create"));
+
+    expect(onCreate).not.toHaveBeenCalled();
+    await focusSettlesOn(optionalLabel(t("site.settings.webAddress")));
   });
 
   it("asks before Esc throws a change to it away", async () => {
     const { onCancel } = await render({ initialStep: "details", initialAnswers: briefed });
     await type(field(label), "Bold.");
-    await act(async () =>
-      document
-        .querySelector('[data-slot="dialog-content"]')
-        ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-    );
-    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-      t("ui.unsaved.title"),
-    );
+    await pressEscape();
+    expect(question()?.textContent).toContain(t("ui.unsaved.title"));
     expect(onCancel).not.toHaveBeenCalled();
   });
 });
 
 describe("the quick start's answers on Esc (#1439)", () => {
-  const pressEscape = () =>
-    act(async () =>
-      document
-        .querySelector('[data-slot="dialog-content"]')
-        ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-    );
-  const question = () => document.querySelector('[role="alertdialog"]');
-
   it("closes at once with nothing answered", async () => {
     const { onCancel } = await render();
     await pressEscape();
@@ -453,8 +460,7 @@ describe("the quick start in the usage summary (5.40)", () => {
     await goTo(t("quickStart.step.pages"));
     await click(t("quickStart.cancel"));
     expect(onCancel).toHaveBeenCalled();
-    await act(async () => root.unmount());
-    root = createRoot(container);
+    await unmount();
     await render({ initialStep: "look" });
     await click(t("quickStart.create"));
 

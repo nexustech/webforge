@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { formatNumber, plural, t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { type SiteDoc, STYLE_BRIEF_MAX } from "@webforge/model";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
-import { scrollToTop } from "../testing/stories.js";
+import { expectCountMovesNothing, longStyleBrief, scrollToTop } from "../testing/stories.js";
 import { SiteSettingsDialog } from "./SiteSettingsDialog.js";
 
 /** A bakery's site with some settings filled in. */
@@ -96,30 +96,15 @@ export const StyleBrief: Story = {
     const dialog = within(canvasElement.ownerDocument.body);
     const named = (key: "site.settings.styleBrief" | "site.settings.language") =>
       new RegExp(`^${t(key)}`);
-    const brief = dialog.getByRole("textbox", { name: named("site.settings.styleBrief") });
-    const next = dialog.getByLabelText(named("site.settings.language"));
-    const top = () => next.getBoundingClientRect().top - brief.getBoundingClientRect().top;
-    // Opening, the dialog grows to its size, which would change what is measured.
-    await waitFor(() => expect(dialog.getByRole("dialog").getAnimations()).toHaveLength(0));
-    const before = top();
-    const words = (brief as HTMLTextAreaElement).value;
-    const near = "a".repeat(STYLE_BRIEF_MAX * 0.8);
-    fireEvent.change(brief, { target: { value: near } });
-    await dialog.findByText(
-      plural("form.count", STYLE_BRIEF_MAX, { length: formatNumber(near.length) }),
+    await expectCountMovesNothing(
+      dialog.getByRole<HTMLTextAreaElement>("textbox", { name: named("site.settings.styleBrief") }),
+      dialog.getByLabelText(named("site.settings.language")),
     );
-    await expect(top()).toBe(before);
-    fireEvent.change(brief, { target: { value: words } });
-    await waitFor(() => expect(brief).toHaveValue(words));
   },
 };
 
-/** A line of a long style brief, repeated to near its limit. */
-const NEAR_LIMIT_LINE = "Warm and calm, for families; cream and soft browns, nothing loud. ";
 /** The bakery with a style brief at 90% of its limit. */
-const nearLimit = briefed(
-  NEAR_LIMIT_LINE.repeat(Math.ceil((STYLE_BRIEF_MAX * 0.9) / NEAR_LIMIT_LINE.length)).trim(),
-);
+const nearLimit = briefed(longStyleBrief(STYLE_BRIEF_MAX * 0.9));
 
 /** A style brief near its limit: the count under it says how much is used (UI rules §9.1). */
 export const StyleBriefNearItsLimit: Story = {

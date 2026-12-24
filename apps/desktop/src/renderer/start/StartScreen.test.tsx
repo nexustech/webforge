@@ -983,14 +983,9 @@ describe("an AI app's brief (4.12a, AIB-5)", () => {
           styleBrief: "Bold and simple.",
         });
         await hand();
-        const area = () =>
-          [...document.querySelectorAll<HTMLTextAreaElement>("[role=dialog] textarea")].find(
-            (each) => each.labels[0]?.textContent?.startsWith("Style brief"),
-          );
-        expect(area()?.value).toBe("Bold and simple.");
-        if (typed !== undefined) {
-          fireEvent.change(area() as HTMLTextAreaElement, { target: { value: typed } });
-        }
+        const area = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Style brief/ });
+        expect(area.value).toBe("Bold and simple.");
+        if (typed !== undefined) fireEvent.change(area, { target: { value: typed } });
         // Back on the first step, no paragraph is asked for: the app goes on to write the words.
         for (let step = 0; step < 3; step++) await act(async () => dialogButton("Back")?.click());
         expect(document.querySelector("[role=dialog]")?.textContent).toContain(

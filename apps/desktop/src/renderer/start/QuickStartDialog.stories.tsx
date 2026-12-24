@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { optionalLabel } from "@webforge/editor-ui";
-import { formatNumber, plural, t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { expectCountMovesNothing, longStyleBrief } from "../testing/stories.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
 import { emptyAnswers } from "./quick-start.js";
 
@@ -157,7 +158,9 @@ export const DetailsProblem: Story = {
 
 /** The style brief's field on the last step, once it's drawn. */
 const styleBrief = (canvasElement: HTMLElement) =>
-  dialog(canvasElement).findByLabelText(optionalLabel(t("site.settings.styleBrief")));
+  dialog(canvasElement).findByLabelText<HTMLTextAreaElement>(
+    optionalLabel(t("site.settings.styleBrief")),
+  );
 
 /**
  * *Colours and details* as an AI app's brief opens it, with the style brief it gave (AS-1, #2773)
@@ -177,23 +180,10 @@ export const DetailsWithStyleBrief: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const brief = await styleBrief(canvasElement);
-    const below = dialog(canvasElement).getByRole("heading", { name: t("quickStart.details") });
-    const top = () => below.getBoundingClientRect().top - brief.getBoundingClientRect().top;
-    // Opening, the dialog grows to its size, which would change what is measured.
-    await waitFor(() =>
-      expect(dialog(canvasElement).getByRole("dialog").getAnimations()).toHaveLength(0),
+    await expectCountMovesNothing(
+      await styleBrief(canvasElement),
+      dialog(canvasElement).getByRole("heading", { name: t("quickStart.details") }),
     );
-    const before = top();
-    const words = (brief as HTMLTextAreaElement).value;
-    const near = "a".repeat(STYLE_BRIEF_MAX * 0.8);
-    fireEvent.change(brief, { target: { value: near } });
-    await dialog(canvasElement).findByText(
-      plural("form.count", STYLE_BRIEF_MAX, { length: formatNumber(near.length) }),
-    );
-    await expect(top()).toBe(before);
-    fireEvent.change(brief, { target: { value: words } });
-    await waitFor(() => expect(brief).toHaveValue(words));
   },
 };
 
@@ -202,10 +192,7 @@ export const DetailsStyleBriefTooLong: Story = {
   args: DetailsWithStyleBrief.args ?? {},
   play: async ({ canvasElement }) => {
     const brief = await styleBrief(canvasElement);
-    const line = "Warm and calm, for families; cream and soft browns, nothing loud. ";
-    fireEvent.change(brief, {
-      target: { value: line.repeat(Math.ceil(STYLE_BRIEF_MAX / line.length) + 1).trim() },
-    });
+    fireEvent.change(brief, { target: { value: longStyleBrief(STYLE_BRIEF_MAX + 1) } });
     await userEvent.click(
       dialog(canvasElement).getByRole("button", { name: t("quickStart.create") }),
     );
