@@ -1,11 +1,17 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import decodeJpeg from "@jsquash/jpeg/decode.js";
 import encodePng from "@jsquash/png/encode.js";
-import type { MediaItem } from "@webforge/model";
+import decodeWebp, { init as initWebpDecode } from "@jsquash/webp/decode.js";
+import { type MediaItem, sniffImage } from "@webforge/model";
+import { EXIF_LENGTH, withOrientation } from "@webforge/model/testing";
 import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { imageAt, makeThumbnail, processImage } from "./images.js";
+import { cornerPhoto, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
+import { decodeOriginal, imageAt, makeThumbnail, plannedImage, processImage } from "./images.js";
 import { loadNodeResources } from "./node-resources.js";
 import type { CodecModules, ImageCache } from "./resources.js";
 
@@ -295,5 +301,143 @@ describe("makeThumbnail", () => {
 
     expect(String.fromCharCode(...thumbnail.subarray(0, 4))).toBe("RIFF");
     expect(thumbnail.byteLength).toBeGreaterThan(0);
+  });
+});
+
+describe("a photo stored turned, as a phone's is (#2597)", () => {
+  /** A 96 × 64 photo of four colours, shown at `orientation`. */
+  const turned = async (orientation: number) =>
+    withOrientation(await cornerPhoto(96, 64), orientation);
+
+  beforeAll(async () => {
+    const wasm = createRequire(import.meta.url).resolve("@jsquash/webp/codec/dec/webp_dec.wasm");
+    await initWebpDecode(await WebAssembly.compile(readFileSync(wasm)));
+  });
+
+  it("is decoded the way up it's shown, at the size Media reads, for all eight", async () => {
+    for (let orientation = 1; orientation <= 8; orientation += 1) {
+      const photo = await turned(orientation);
+      const image = await decodeOriginal(photo, "image/jpeg");
+
+      expect(cornersOf(image), `${orientation}`).toEqual(SHOWN[orientation]);
+      expect([image.width, image.height], `${orientation}`).toEqual(
+        orientation >= 5 ? [64, 96] : [96, 64],
+      );
+      // The size comes from our reader of the EXIF and the pixels from jSquash's: they must agree.
+      expect(sniffImage(photo), `${orientation}`).toMatchObject({
+        width: image.width,
+        height: image.height,
+      });
+    }
+  });
+
+  it("is sized as it's decoded, however its EXIF is damaged", async () => {
+    // Each byte of the EXIF segment after its length, changed: the two readers still agree.
+    const photo = await turned(6);
+    for (let at = 6; at < 2 + EXIF_LENGTH; at += 1) {
+      for (const value of [0, 1, 8, 0x4d, 0xff]) {
+        const damaged = photo.slice();
+        damaged[at] = value;
+        const { width, height } = await decodeOriginal(damaged, "image/jpeg");
+        expect(sniffImage(damaged), `byte ${at} as ${value}`).toMatchObject({ width, height });
+      }
+    }
+  });
+
+  it("is sized as it's decoded, whatever the first of its two EXIF segments says", async () => {
+    // By position in the first: the byte order, TIFF's 42, where the directory is, how many entries
+    // it has, its tag, and its orientation.
+    const firsts: Readonly<Record<string, readonly [at: number, values: readonly number[]]>> = {
+      "no byte order": [12, [0, 0]],
+      "not TIFF's number, 42": [14, [0, 43]],
+      "a directory past the segment": [16, [0xff, 0xff, 0xff, 0xff]],
+      "no entries": [20, [0, 0]],
+      "another tag": [22, [0x01, 0x0f]],
+      "more entries than it holds, none its own": [20, [0, 9, 0x01, 0x0f]],
+      "orientation 0": [30, [0, 0]],
+      "orientation 1": [30, [0, 1]],
+      "orientation 9": [30, [0, 9]],
+    };
+    const twice = withOrientation(await turned(6), 6);
+    const photos = Object.entries(firsts).map(([name, [at, values]]) => {
+      const photo = twice.slice();
+      photo.set(values, at);
+      return [name, photo] as const;
+    });
+    // Cut short, its length saying so: after "Exif", and inside its directory.
+    for (const length of [8, 12, 20]) {
+      const cut = new Uint8Array([
+        ...twice.subarray(0, 4),
+        0,
+        length,
+        ...twice.subarray(6, 4 + length),
+        ...twice.subarray(2 + EXIF_LENGTH),
+      ]);
+      photos.push([`cut to ${length} bytes`, cut]);
+    }
+    for (const [name, photo] of photos) {
+      const { width, height } = await decodeOriginal(photo, "image/jpeg");
+      expect(sniffImage(photo), name).toMatchObject({ width, height });
+    }
+  });
+
+  it.each([6, 8])(
+    "is exported upright, whole and cropped (orientation %i)",
+    async (orientation) => {
+      const item = {
+        id: "a",
+        name: "shop",
+        mimeType: "image/jpeg",
+        data: await turned(orientation),
+      } as const;
+      const shown = SHOWN[orientation] ?? [];
+
+      const whole = await process(item);
+      expect(whole.files.map((file) => file.path)).toEqual(["shop-64.webp", "shop-64.jpg"]);
+      expect([whole.image.width, whole.image.height]).toEqual([64, 96]);
+      for (const [index, decode] of [decodeWebp, decodeJpeg].entries()) {
+        const image = await decoded(whole.files[index]?.data, decode);
+        expect(cornersOf(image)).toEqual(shown);
+      }
+
+      // The top half, as the person saw it when they cut it.
+      const cropped = await process({ ...item, crop: { x: 0, y: 0, width: 1, height: 0.5 } });
+      expect([cropped.image.width, cropped.image.height]).toEqual([64, 48]);
+      const top = await decoded(cropped.files[0]?.data, decodeWebp);
+      expect(cornersOf(top)).toEqual([shown[0], shown[1], shown[0], shown[1]]);
+    },
+  );
+
+  it("is upright in Media's thumbnail", async () => {
+    for (const orientation of [6, 8]) {
+      const thumbnail = await makeThumbnail(await turned(orientation), "image/jpeg", codecs);
+      const image = await decoded(thumbnail, decodeWebp);
+
+      expect([image.width, image.height]).toEqual([64, 96]);
+      expect(cornersOf(image)).toEqual(SHOWN[orientation]);
+    }
+  });
+
+  it("is the size the CSS tab plans for it, from its size in Media", async () => {
+    const data = await turned(6);
+    const item = { id: "a", name: "shop", mimeType: "image/jpeg", data } as const;
+    const size = sniffImage(data);
+    if (size === undefined) throw new Error("no size");
+
+    expect(plannedImage(item, size)).toEqual((await process(item)).image);
+  });
+
+  it("leaves an upright photo's files byte for byte as they were", async () => {
+    const photo = heroPhoto();
+    // As it was decoded before a photo was ever turned.
+    const before = await decoded(photo, decodeJpeg);
+    const now = await decodeOriginal(photo, "image/jpeg");
+    expect([now.width, now.height]).toEqual([before.width, before.height]);
+    expect(Buffer.from(now.data.buffer).equals(Buffer.from(before.data.buffer))).toBe(true);
+
+    const item = { id: "a", name: "shop", mimeType: "image/jpeg" } as const;
+    const plain = await process({ ...item, data: await cornerPhoto(96, 64) });
+    const upright = await process({ ...item, data: await turned(1) });
+    expect(upright.files).toEqual(plain.files);
   });
 });

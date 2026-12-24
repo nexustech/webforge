@@ -50,6 +50,7 @@ export type SiteMigration = (site: RawSite) => RawSite;
  */
 export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   24: themeAnimations,
+  25: siteComponents,
 };
 
 /**
@@ -59,6 +60,16 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
  */
 function themeAnimations(site: RawSite): RawSite {
   return { ...site, formatVersion: 25 };
+}
+
+/**
+ * Format 25 → 26 (C1, ADR 0028 point 6): a site keeps its own components, in a `components` part.
+ * An older site has none. One that has the part already (a hand-edited file, or the clipboard's
+ * carrier) keeps it as it is, for the schema to check. A build that reads only format 25 refuses a
+ * site with it as from a newer version, rather than drop its components.
+ */
+function siteComponents(site: RawSite): RawSite {
+  return { components: {}, ...site, formatVersion: 26 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

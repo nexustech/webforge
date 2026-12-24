@@ -975,7 +975,7 @@ jobs:
 
   visual:
     # Editor UI and site component stories (Storybook): axe in each theme (and, for site
-    # components, on Desktop and Mobile), and screenshots compared in a pinned Linux container so
+    # components, on Desktop and Mobile, some at 1920 × 1080 too, #2638), and screenshots compared in a pinned Linux container so
     # fonts and anti-aliasing match the committed images (R8). Linux only, always. A pull request
     # shows the site components in the three development presets; the nightly run (and a manual
     # one) in every preset too, with axe (2.16). A pull request has 30 minutes: the stories, the

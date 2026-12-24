@@ -81,7 +81,6 @@ describe("pictureToDraw (#1642)", () => {
       image: picture,
       alt: "Our loaves",
     });
-    // In the export, each ask for a picture gone from Media adds a warning to its report.
     expect(image).toHaveBeenCalledOnce();
     expect(pictureToDraw(placedAs("gone"), { image })).toBeNull();
     expect(pictureToDraw(undefined, { image })).toBeNull();

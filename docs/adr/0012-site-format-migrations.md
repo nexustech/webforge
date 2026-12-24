@@ -44,6 +44,8 @@ The architecture review of 23 Oct 2026 asked for one mechanism.
 - **It is not the optional value the 7 Dec 2026 ruling covers.** That ruling exempts an optional setting with a safe default from the beta's freeze, and still gives it a version step. A new part of the file is a format change, so it can't merge during the beta: it lands after v1.0, unless the product owner rules otherwise.
 - **A component's contract version is not the site's format.** A component records the version of the contract it was written for. A later Webforge migrates a component from its contract version, separately from the chain.
 
+- _23 Dec 2026 (C1, [#2159](https://github.com/nexustech/webforge/issues/2159)):_ the part is format 26 (`MIGRATIONS[25]`, `siteComponents`), with the fixture `test/fixtures/v26`. It lands before the beta (PH6-22), so the beta ships with format 26, and the floor stays at 24 (the amendment below).
+
 ## Amendment, 9 Dec 2026 (5.53, #2091): a floor before the beta
 
 Point 4's "fixtures are never deleted" was set aside once, here. From the beta on, it stands as written.
@@ -52,6 +54,7 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
 - **The floor is format 24** (`OLDEST_SITE_FORMAT` in `site-doc.ts`). Every step and fixture below it went: `MIGRATIONS` keeps only 24 → 25, and `test/fixtures/` only `v24` and `v25`.
   - The beta ships with format 25, so the owner's rule would put the floor there. 24 is one step more permissive, for testability (the coordinator's ruling of 9 Dec 2026, recorded on #2091). One real step keeps an older but readable site in the tests: the copy kept before a format change (#1525), the first save after a migrated read, an older paste or version, and the down-and-up property. No one's site is affected.
   - The floor moves up with the first format change after the beta, which brings its own step.
+  - _23 Dec 2026 (C1, #2159):_ the `components` part (format 26) lands before the beta, so the beta ships with format 26, not 25, and `test/fixtures/` gains `v26`. The floor stays at 24: it moves only with a change after the beta. 0.6.0 and 0.7.0 open a format 26 site read-only, as from a newer version.
 - **Older sites are refused in words, on every path**, as `older-format` (`SiteFormatError`, `ProjectFileError` and `SiteZipError`):
   - **opening a site:** `ProjectStore` reads the stored site's format as it opens (`info.olderSiteFormat`), and the session refuses it before anything can write to it;
   - **a site ZIP:** refused as one; a version in a ZIP from before the floor is left out, as it is when a ZIP is written;

@@ -1,0 +1,229 @@
+import { z } from "zod";
+import { RESERVED_NODE_PROPS } from "./documents.js";
+import { choicesOf, type FieldData, fieldDataSchema, fieldNameSchema } from "./field-data.js";
+import { type ComponentId, componentIdSchema } from "./ids.js";
+import { responsiveSchema } from "./responsive.js";
+
+/**
+ * A site's own components (ADR 0028, C1): sections and elements the person made, or had an AI app
+ * make, kept in the site's file as their source and a descriptor of their fields. The source is
+ * the site's content, from outside: nothing here draws or runs it, and whether it may run is
+ * decided on this computer, never by the file (ADR 0028 point 2).
+ */
+
+/**
+ * The longest source a component can have, in characters: a component of a few hundred lines is
+ * a few thousand. The file is outside input, so its part is bounded; compiling it later bounds its
+ * output on its own.
+ */
+export const COMPONENT_SOURCE_MAX = 100_000;
+
+/** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
+const COMPONENT_LABEL_MAX = 100;
+
+/** The longest Add panel group a component can name. */
+const COMPONENT_CATEGORY_MAX = 100;
+
+/** The most fields a component can have. */
+const COMPONENT_FIELDS_MAX = 100;
+
+/**
+ * The longest a descriptor's fields and defaults can be together, as JSON: every string in them
+ * is bounded by it, as a field's schema bounds none of its own.
+ */
+const COMPONENT_DESCRIPTOR_MAX = 100_000;
+
+/**
+ * The kinds of field a component's descriptor leaves out: `slot` (nothing is dropped inside one
+ * yet), `code` (an AI app is kept from code fields, S19), and `box` and `pages`, which only
+ * Webforge's own dialogs and menu set.
+ */
+const LEFT_OUT_KINDS: ReadonlySet<FieldData["kind"]> = new Set(["slot", "code", "box", "pages"]);
+
+/** What starts a site's own component's type: no built-in type has a colon. */
+const STORED_TYPE_PREFIX = "custom:";
+
+/**
+ * The type a site's own component is placed by, `custom:<id>`: kept apart from Webforge's own types
+ * (PascalCase, no colon), and from another site's component of the same name.
+ */
+export const storedComponentType = (id: ComponentId): string => `${STORED_TYPE_PREFIX}${id}`;
+
+/** Whether `type` is a site's own component's, by its form alone. */
+export const isStoredComponentType = (type: string): boolean => type.startsWith(STORED_TYPE_PREFIX);
+
+/** A name for people: some text, not only spaces, kept as written. */
+const nameSchema = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((name) => name.trim() !== "", { message: "A name has some text" });
+
+/**
+ * The names Webforge gives every section or element besides the Appearance group's (`look…`): a
+ * section's frame, background and entrance, and a layout's `variant`. A site's own component can't
+ * take one, nor one React or Puck reads on a component's props, nor an element's own (`id`, `note`
+ * and the rest of RESERVED_NODE_PROPS). A test in site-components checks the frame's names are these.
+ */
+const WEBFORGE_FIELD_NAMES: ReadonlySet<string> = new Set([
+  "contentWidth",
+  "colors",
+  "padding",
+  "margin",
+  "entrance",
+  "entranceDelay",
+  "backgroundImage",
+  "overlay",
+  "overlayColor",
+  "variant",
+]);
+
+/** The names React and Puck read on a component's props. */
+const RENDER_NAMES: ReadonlySet<string> = new Set(["key", "ref", "children", "puck", "editMode"]);
+
+/** What starts the name of each of the Appearance group's fields: `lookColor`, `lookPadding`. */
+const LOOK_PREFIX = /^look[A-Z0-9]/;
+
+/** Whether `name` is one a site's own component's field can take. */
+const isOwnFieldName = (name: string): boolean =>
+  !RESERVED_NODE_PROPS.has(name) &&
+  !WEBFORGE_FIELD_NAMES.has(name) &&
+  !RENDER_NAMES.has(name) &&
+  !LOOK_PREFIX.test(name);
+
+/** A list item's field, as a list field holds it. */
+type ListItemFieldData = Extract<FieldData, { readonly kind: "list" }>["fields"][string];
+
+/**
+ * What a choice field's default may be: one of its `choices`, or, for a field set per device
+ * (`responsive`, F-ED-4), one for each device as `responsiveSchema` reads them.
+ */
+const choiceSchema = (choices: readonly string[], perDevice: boolean): z.ZodType => {
+  const one = z.string().refine((value) => choices.includes(value));
+  return perDevice ? responsiveSchema(one) : one;
+};
+
+/**
+ * Checks the choice fields of `fields`, with their `defaults`, at `path`: each has a choice, none
+ * repeated, and its default, when it has one, is one of them. A list's `items` are never set per
+ * device, whatever their fields say, as a value a field may hold is read (`fieldValueSchema`).
+ */
+function checkChoices(
+  fields: Readonly<Record<string, FieldData | ListItemFieldData>>,
+  defaults: Readonly<Record<string, unknown>>,
+  path: readonly (string | number)[],
+  ctx: z.RefinementCtx,
+  items: boolean,
+): void {
+  for (const [name, field] of Object.entries(fields)) {
+    const choices = choicesOf(field);
+    if (choices === undefined) continue;
+    if (choices.length === 0 || new Set(choices).size !== choices.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A field of choices has some, each once",
+        path: [...path, "fields", name],
+      });
+    }
+    const perDevice = !items && field.responsive === true;
+    if (
+      Object.hasOwn(defaults, name) &&
+      !choiceSchema(choices, perDevice).safeParse(defaults[name]).success
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A default is one of its field's choices",
+        path: [...path, "defaults", name],
+      });
+    }
+  }
+}
+
+const descriptorFieldSchema = fieldDataSchema
+  .refine((field) => !LEFT_OUT_KINDS.has(field.kind), {
+    message: "A component's own field can't be of this kind",
+  })
+  .superRefine((field, ctx) => {
+    // A list's items' choices, with the defaults a new item takes.
+    if (field.kind === "list") checkChoices(field.fields, field.defaults, [], ctx, true);
+  });
+
+/**
+ * What a component says of itself, stored with its source so its fields are known without running
+ * it (ADR 0028 point 4): its name, where it goes, its Add panel group, its fields and their
+ * defaults, each field as the catalogue describes one.
+ */
+const componentDescriptorSchema = z
+  .strictObject({
+    label: nameSchema(COMPONENT_LABEL_MAX),
+    place: z.enum(["section", "element"]),
+    category: nameSchema(COMPONENT_CATEGORY_MAX).optional(),
+    fields: z
+      .record(
+        fieldNameSchema.refine(isOwnFieldName, { message: "This name is Webforge's own" }),
+        descriptorFieldSchema,
+      )
+      .refine((fields) => Object.keys(fields).length <= COMPONENT_FIELDS_MAX, {
+        message: `A component has at most ${COMPONENT_FIELDS_MAX} fields`,
+      }),
+    defaults: z.record(z.string(), z.unknown()),
+  })
+  .superRefine((descriptor, ctx) => {
+    for (const name of Object.keys(descriptor.defaults)) {
+      if (!Object.hasOwn(descriptor.fields, name)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "A default is for one of its fields",
+          path: [name],
+        });
+      }
+    }
+    checkChoices(descriptor.fields, descriptor.defaults, [], ctx, false);
+    const size = jsonLength({ fields: descriptor.fields, defaults: descriptor.defaults });
+    if (size === undefined) {
+      ctx.addIssue({ code: "custom", message: "A default can't be stored", path: ["defaults"] });
+    } else if (size > COMPONENT_DESCRIPTOR_MAX) {
+      ctx.addIssue({ code: "custom", message: "The component's fields are too long", path: [] });
+    }
+  });
+
+/**
+ * `value`'s length as JSON, or undefined where it has none: a value that refers to itself, or a
+ * BigInt, which can come over IPC, where a structured clone keeps both. Refused, never thrown, so
+ * a check of the site's changes refuses them as the whole site's check does.
+ */
+function jsonLength(value: unknown): number | undefined {
+  try {
+    return JSON.stringify(value).length;
+  } catch {
+    return undefined;
+  }
+}
+
+/** One of a site's own components, as its file keeps it. */
+export const storedComponentSchema = z
+  .strictObject({
+    id: componentIdSchema,
+    /** How it's placed on a page: always {@link storedComponentType} of its id. */
+    type: z.string(),
+    /** Its source, TSX: the site's content, never run unless trusted on this computer. */
+    source: z.string().max(COMPONENT_SOURCE_MAX),
+    descriptor: componentDescriptorSchema,
+    /** The version of the components' contract it was written for (ADR 0028): 1 for now. */
+    contract: z.int().positive(),
+    /**
+     * The person kept it, as made (C12): a label for the list, and never trust. Whether its code
+     * runs is decided on this computer, whatever the file says (ADR 0028 point 2).
+     */
+    kept: z.boolean(),
+  })
+  .refine((component) => component.type === storedComponentType(component.id), {
+    message: "A component's type is made of its id",
+    path: ["type"],
+  });
+
+/** See {@link storedComponentSchema}. */
+export type StoredComponent = z.infer<typeof storedComponentSchema>;
+
+/** The site's own components by id: the `components` part of its file. */
+export const componentsDocSchema = z.record(componentIdSchema, storedComponentSchema);

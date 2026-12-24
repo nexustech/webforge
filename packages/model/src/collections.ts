@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { validBindings } from "./bindings.js";
 import { type NodeDoc, nodeDocSchema } from "./documents.js";
+import { fieldNameSchema } from "./field-data.js";
 import {
   type CollectionId,
   collectionIdSchema,
@@ -50,11 +51,6 @@ export const COLLECTION_FORMER_FOLDERS_MAX = 5;
 
 /** The field every item has, its page's title: a design's element can show it too. */
 export const ITEM_TITLE_FIELD = "title";
-
-/** A field's name, as bindings name it (`item.summary`): a letter, then letters and digits. */
-const FIELD_NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
-
-const fieldNameSchema = z.string().regex(FIELD_NAME);
 
 /**
  * The folder a collection's items are in, one level: `blog`, so a post is `blog/spring-opening.html`.
