@@ -5,6 +5,8 @@ import {
   COMPONENT_SOURCE_MAX,
   componentsDocSchema,
   isStoredComponentType,
+  isUnkeptDraft,
+  storableComponent,
   storedComponentSchema,
   storedComponentType,
 } from "./components.js";
@@ -373,5 +375,47 @@ describe("the components part's shape", () => {
       shape,
       `The components part's shape (fieldDataSchema's included) changed: that's a new SITE_FORMAT_VERSION, with its migration, and an entry for it in SHAPES. It was ${SHAPES[SITE_FORMAT_VERSION] ?? "none"}.`,
     ).toBe(SHAPES[SITE_FORMAT_VERSION]);
+  });
+});
+
+describe("storableComponent (C1)", () => {
+  it("takes what the site's file can keep, and refuses what the site's own check would", () => {
+    expect(storableComponent(stored)).toEqual(storedComponentSchema.parse(stored));
+    const withField = (name: string) =>
+      JSON.parse(
+        JSON.stringify({
+          ...stored,
+          descriptor: {
+            ...stored.descriptor,
+            fields: { ...stored.descriptor.fields, [name]: { kind: "text", label: "Odd" } },
+          },
+        }),
+      );
+    // The component's own schema takes these names; the site refuses them at any depth.
+    for (const name of ["constructor", "prototype"]) {
+      expect(storedComponentSchema.safeParse(withField(name)).success).toBe(true);
+      expect(storableComponent(withField(name))).toBeUndefined();
+    }
+    // Nesting the site can't hold, at the component's place in it (R14).
+    // A component sits two deep in the site (`site.components[id]`): 196 arrays in a field's
+    // default are as deep as a site may go there, 197 one too many.
+    const nested = (levels: number) => {
+      let deep: unknown = "end";
+      for (let level = 0; level < levels; level += 1) deep = [deep];
+      return {
+        ...withField("deep"),
+        descriptor: { ...withField("deep").descriptor, defaults: { deep } },
+      };
+    };
+    expect(storableComponent(nested(196))).toBeDefined();
+    expect(storedComponentSchema.safeParse(nested(197)).success).toBe(true);
+    expect(storableComponent(nested(197))).toBeUndefined();
+  });
+});
+
+describe("isUnkeptDraft (C12's label)", () => {
+  it("says a component the person hasn't kept is a draft, from its file's word alone", () => {
+    expect(isUnkeptDraft({ kept: false })).toBe(true);
+    expect(isUnkeptDraft({ kept: true })).toBe(false);
   });
 });

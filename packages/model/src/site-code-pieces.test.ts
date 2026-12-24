@@ -8,7 +8,7 @@ import {
   siteCodePieces,
   withKeptCode,
 } from "./site-code-pieces.js";
-import { testNode, testSite } from "./testing.js";
+import { testComponent, testNode, testSite } from "./testing.js";
 
 const HOURS = "shared-hours" as SharedSectionId;
 const BLOG = "blog" as CollectionId;
@@ -100,6 +100,30 @@ describe("withKeptCode (#649)", () => {
     // The Blog's design's too (#936), which every post draws.
     expect(JSON.stringify(kept)).not.toContain("every post");
     expect(siteCodePieces(doc)).toHaveLength(7);
+  });
+
+  it("blanks a site's own component's source it doesn't keep, whatever the file says is kept (C1)", () => {
+    // A hostile file: one says it was kept, one says it wasn't. Neither is trust (ADR 0028 point 2).
+    const said = testComponent("saidkept00000000", { label: "Said kept" });
+    const unsaid = testComponent("notkept000000000", { label: "Not kept" });
+    const doc = {
+      ...testSite(),
+      components: {
+        [said.id]: { ...said, source: "export default () => 'said'", kept: true },
+        [unsaid.id]: { ...unsaid, source: "export default () => 'unsaid'" },
+      },
+    };
+
+    const none = withKeptCode(doc, () => false);
+    expect(Object.values(none.components).map((component) => component.source)).toEqual(["", ""]);
+    // What each says of itself stays, so the list of components is the same.
+    expect(none.components[said.id]?.descriptor).toEqual(said.descriptor);
+    expect(none.components[said.id]?.kept).toBe(true);
+
+    const one = withKeptCode(doc, (text) => text.includes("unsaid"));
+    expect(one.components[said.id]?.source).toBe("");
+    expect(one.components[unsaid.id]?.source).toBe("export default () => 'unsaid'");
+    expect(doc.components[said.id]?.source).toBe("export default () => 'said'");
   });
 
   it("never asks about blank code", () => {
