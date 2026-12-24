@@ -1,6 +1,7 @@
 // The site build's pages stage, and its page cache's key (#2637).
 import type { SitePage, SiteSnapshot } from "@webforge/model";
-import { type ComponentLibrary, renderPage } from "@webforge/site-components";
+import { type ComponentLibrary, isDrawn, renderPage } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
 import { sha256 } from "@webforge/storage/hash";
 import {
   type BuildWarning,
@@ -86,14 +87,26 @@ export async function* renderStage(
   const render = (page: SitePage, prefix: string): RenderedRegions => {
     const { context, regions, warnings } = pageRender(renderSite, page, prefix, files);
     // An element of a component this list lacks is left out, and said so on its page (#2158):
-    // once, however many it has, as the report names the page.
+    // once, however many it has, as the report names the page. One of the site's own components
+    // not drawn yet (C1) is said so by its name, once a page.
     let leftOut = false;
+    const notReady = new Set<string>();
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
-    const drawn = renderPage(regions, library, context, () => {
-      leftOut = true;
+    const drawn = renderPage(regions, library, context, (node) => {
+      const def = kindIn(library.components, node.type);
+      if (def === undefined || isDrawn(def)) leftOut = true;
+      else notReady.add(def.label);
     });
-    const unknown: BuildWarning = { code: "item-left-out", page: page.path, detail: "" };
-    return { ...drawn, warnings: leftOut ? [...warnings, unknown] : warnings };
+    const found: BuildWarning[] = [
+      ...warnings,
+      ...(leftOut ? [{ code: "item-left-out" as const, page: page.path, detail: "" }] : []),
+      ...[...notReady].map((name) => ({
+        code: "item-not-ready" as const,
+        page: page.path,
+        detail: name,
+      })),
+    ];
+    return { ...drawn, warnings: found };
   };
   // No page cache (a picture's build, #2129): no keys to work out.
   const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, library, files);

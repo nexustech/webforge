@@ -70,8 +70,10 @@ function placed(
 export function addItems(library: ComponentLibrary, tab: AddTab): AddItem[] {
   const sections = tab === "sections";
   const place = sections ? "section" : "element";
+  // A site's own components aren't offered yet: C7 (#2165) decides how the panel lists them, and
+  // until C4 one shows only a notice where it's placed.
   const components = Object.entries(library.components).filter(
-    ([, def]) => (def.place ?? "element") === place,
+    ([, def]) => (def.place ?? "element") === place && def.stored === undefined,
   );
   // Sections by name; each component's presets right after it, wherever it sorts.
   if (sections) components.sort(([, a], [, b]) => a.label.localeCompare(b.label));

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type BindableSetting, bindableSettingSchema } from "./bindings.js";
 import type { ItemValue } from "./collections.js";
+import { type SnapshotComponent, snapshotComponentSchema } from "./components.js";
 import {
   type LayoutDoc,
   layoutDocSchema,
@@ -13,7 +14,7 @@ import {
   withoutUnsafeKeys,
 } from "./documents.js";
 import { sha256HexSchema } from "./hashes.js";
-import { mediaIdSchema, pageIdSchema } from "./ids.js";
+import { componentIdSchema, mediaIdSchema, pageIdSchema } from "./ids.js";
 import {
   cropSchema,
   FILE_MIME_TYPES,
@@ -228,6 +229,11 @@ export type SiteSnapshot = {
   /** The site's collections with their published items (6.10b); none when left out. */
   readonly collections?: readonly SiteCollection[] | undefined;
   /**
+   * The site's own components by id (C1, ADR 0028), which its list of components is made from;
+   * none when left out. Their source is the site's content: nothing in a build runs it yet.
+   */
+  readonly components?: Readonly<Record<string, SnapshotComponent>> | undefined;
+  /**
    * Old addresses kept working (#862, SEO-5): each old file, and the path of the page it goes to
    * now. Only those that still work: no page is at the old address, and the page is there. None
    * when left out.
@@ -367,6 +373,7 @@ export const siteSnapshotSchema: z.ZodType<SiteSnapshot> = withoutUnsafeKeys(
       layout: layoutDocSchema,
       pages: z.array(sitePageSchema).min(1),
       collections: z.array(siteCollectionSchema).optional(),
+      components: z.record(componentIdSchema, snapshotComponentSchema).optional(),
       media: z.array(mediaItemSchema),
       documents: z.array(documentItemSchema).optional(),
       settings: z.partialRecord(bindableSettingSchema, z.string()).optional(),

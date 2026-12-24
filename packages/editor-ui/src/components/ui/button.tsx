@@ -74,8 +74,9 @@ export type ButtonProps = Omit<ComponentProps<"button">, "title" | "disabled"> &
     /**
      * What the button does, shown on hover and on keyboard focus, available or not (#1011). The
      * browser's `title` is slow, unstyled and never shown on focus, so a button has none. It
-     * doesn't name the button: an icon-only one still needs its `aria-label`. Keep it (and
-     * `unavailable`) given or not for good: adding or dropping either one remounts the button.
+     * doesn't name the button: an icon-only one still needs its `aria-label`. A button given
+     * neither it nor `unavailable` has no tooltip round it, so gaining its first of the two, or
+     * losing its last, remounts the button: give one that may need either `unavailable={false}`.
      */
     readonly tooltip?: ReactNode;
     /**
@@ -86,16 +87,10 @@ export type ButtonProps = Omit<ComponentProps<"button">, "title" | "disabled"> &
      * #1451); its tooltip shows what it does, then why it's off. Use it, rather than `disabled`,
      * where the reason matters. It holds a menu's trigger closed too (`asChild` under a
      * `DropdownMenuTrigger`): Radix opens one on pointer down and on Enter, Space or the down
-     * arrow, unless that event's default is prevented. Keep it given or not for good: a reason
-     * coming and going keeps the button's tooltip wrapper.
+     * arrow, unless that event's default is prevented. A reason coming and going keeps the button
+     * as it is, focus and all; a button is its own box in its parent's layout, on or off (#2266).
      */
     readonly unavailable?: false | DisabledReasonText;
-    /**
-     * Where the button sits in its parent's layout (`self-start`, `ml-auto`, `w-full`): on its
-     * tooltip's wrapper while it has one (given `unavailable`), which takes its place in the
-     * layout, else on the button (#2187). Classes in `className` style the button inside it.
-     */
-    readonly place?: string;
   };
 
 /** The keys that press a button or open a menu from its trigger. */
@@ -111,7 +106,6 @@ export function Button({
   type = "button",
   tooltip,
   unavailable,
-  place,
   onClick,
   onPointerDown,
   onKeyDown,
@@ -125,14 +119,7 @@ export function Button({
       data-slot="button"
       // Its kind, for the footer rule's check (#1444): `default` when none is given.
       data-variant={variant ?? "default"}
-      className={cn(
-        buttonVariants({
-          variant,
-          size,
-          wrap,
-          className: unavailable === undefined ? cn(place, className) : className,
-        }),
-      )}
+      className={cn(buttonVariants({ variant, size, wrap, className }))}
       {...(asChild ? {} : { type })}
       {...props}
       {...(unavailable === undefined ? {} : { "aria-disabled": off !== undefined })}
@@ -157,13 +144,7 @@ export function Button({
   );
   if (tooltip === undefined && unavailable === undefined) return button;
   return (
-    <WithTooltip
-      // What it does, then why it's off (UR-11), as every control's tooltip says it.
-      tooltip={tipWithReason(tooltip, off)}
-      disableable={unavailable !== undefined}
-      {...(unavailable === undefined ? {} : { className: place })}
-    >
-      {button}
-    </WithTooltip>
+    // What it does, then why it's off (UR-11), as every control's tooltip says it.
+    <WithTooltip tooltip={tipWithReason(tooltip, off)}>{button}</WithTooltip>
   );
 }

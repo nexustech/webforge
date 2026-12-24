@@ -6,12 +6,13 @@ import resize, { initResize } from "@jsquash/resize";
 import type { WorkerResizeOptions } from "@jsquash/resize/meta.js";
 import encodeWebp, { init as initWebpEncode } from "@jsquash/webp/encode.js";
 import type { EncodeOptions as WebpEncodeOptions } from "@jsquash/webp/meta.js";
-import { decodableImage, type MediaItem } from "@webforge/model";
+import { decodableImage, type MediaItem, pngOrientation } from "@webforge/model";
 import type { ImageSource, ResolvedImage } from "@webforge/site-components";
 import { z } from "zod";
 import type {} from "./codec-globals.js";
 import { onceUntilFailure } from "./once.js";
 import type { CodecModules, ImageCache } from "./resources.js";
+import { turnPixels } from "./turn-pixels.js";
 
 /** Widths exported for each image, never wider than the original (X2). */
 const IMAGE_WIDTHS = [640, 1280, 1920] as const;
@@ -116,8 +117,8 @@ function decodableSize(data: Uint8Array, mimeType: MediaItem["mimeType"]) {
 
 /**
  * Decodes an original JPEG or PNG, once its header says it may be ({@link UndecodableImageError}).
- * A phone's photo is turned the way up its EXIF says (#2597), as browsers show it and `sniffImage`
- * sizes it: what's encoded from it carries no EXIF.
+ * It's turned the way up its EXIF says, as a phone's photo is stored (#2597) and a PNG can be
+ * (#2792), as browsers show it and `sniffImage` sizes it: what's encoded from it carries no EXIF.
  */
 export async function decodeOriginal(
   data: Uint8Array,
@@ -126,9 +127,9 @@ export async function decodeOriginal(
   decodableSize(data, mimeType);
   // The decoders take an ArrayBuffer; copy so a view into a larger buffer cannot leak extra bytes.
   const bytes = data.slice().buffer;
-  return mimeType === "image/png"
-    ? decodePng(bytes)
-    : decodeJpeg(bytes, { preserveOrientation: true });
+  if (mimeType === "image/jpeg") return decodeJpeg(bytes, { preserveOrientation: true });
+  // jSquash has no such option for a PNG.
+  return turnPixels(await decodePng(bytes), pngOrientation(data) ?? 1);
 }
 
 /**

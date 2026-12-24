@@ -31,7 +31,6 @@ export function SuggestedNext({ suggestions, busy, onSend }: SuggestedNextProps)
             <Button
               size="sm"
               variant="outline"
-              place="w-full"
               wrap
               className="w-full justify-start text-left"
               aria-label={t("assistant.suggestions.send", { suggestion })}

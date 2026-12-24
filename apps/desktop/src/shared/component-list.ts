@@ -1,10 +1,31 @@
-import type { SiteDoc, SiteSnapshot } from "@webforge/model";
-import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import type { SnapshotComponent } from "@webforge/model";
+import {
+  type ComponentLibrary,
+  siteLibrary,
+  withStoredComponents,
+} from "@webforge/site-components";
+
+/** A site's own components by id, as its file or a build's snapshot has them (C1). */
+type OwnComponents = Readonly<Record<string, SnapshotComponent>>;
+
+/** Each part's list, made once while the part is the same object: a site edit leaves it so. */
+const lists = new WeakMap<OwnComponents, ComponentLibrary>();
 
 /**
- * A site's list of components (#2158), in the editor and in the worker that builds it: Webforge's
- * own, whatever the site. C1 (#2159) makes it read the site file's `components` part, the same list
- * while that part is unchanged.
+ * A site's list of components (#2158, C1), in the editor and in the worker that builds it:
+ * Webforge's own, with the site's own from its `components` part. A site with none has Webforge's
+ * list itself, the same object on every edit, so nothing that keeps work by the list does it
+ * again. Two lists of the same components are named alike (`key`), so the export's page cache
+ * keeps a page drawn with either.
  */
-export const builtInComponents: (site: SiteDoc | SiteSnapshot) => ComponentLibrary = () =>
-  siteLibrary;
+export function componentsFor(site: {
+  readonly components?: OwnComponents | undefined;
+}): ComponentLibrary {
+  const own = site.components;
+  if (own === undefined || Object.keys(own).length === 0) return siteLibrary;
+  const kept = lists.get(own);
+  if (kept !== undefined) return kept;
+  const list = withStoredComponents(siteLibrary, Object.values(own));
+  lists.set(own, list);
+  return list;
+}

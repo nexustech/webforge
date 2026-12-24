@@ -1,4 +1,5 @@
 import encodeJpeg from "@jsquash/jpeg/encode.js";
+import encodePng from "@jsquash/png/encode.js";
 
 // A photo made by the test whose way up can be read back from its pixels (#2597): each quarter is
 // one colour. Not a real photo, so nobody's face or whereabouts are in the repository.
@@ -29,16 +30,26 @@ export const SHOWN: Readonly<Record<number, Corners>> = {
   8: ["green", "yellow", "red", "blue"],
 };
 
-/** A JPEG `width` × `height` of {@link STORED}'s colours, with no EXIF. The codecs must be ready. */
-export async function cornerPhoto(width: number, height: number): Promise<Uint8Array> {
+/** `width` × `height` pixels of {@link STORED}'s colours, `alpha` opaque (0 to 255). */
+function cornerPixels(width: number, height: number, alpha: number): ImageData {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const corner = STORED[(y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1)] ?? "red";
-      data.set([...COLOURS[corner], 255], (y * width + x) * 4);
+      data.set([...COLOURS[corner], alpha], (y * width + x) * 4);
     }
   }
-  return new Uint8Array(await encodeJpeg(new ImageData(data, width, height)));
+  return new ImageData(data, width, height);
+}
+
+/** A JPEG `width` × `height` of {@link STORED}'s colours, with no EXIF. The codecs must be ready. */
+export async function cornerPhoto(width: number, height: number): Promise<Uint8Array> {
+  return new Uint8Array(await encodeJpeg(cornerPixels(width, height, 255)));
+}
+
+/** {@link cornerPhoto} as a PNG, see-through with an `alpha` under 255. */
+export async function cornerPng(width: number, height: number, alpha = 255): Promise<Uint8Array> {
+  return new Uint8Array(await encodePng(cornerPixels(width, height, alpha)));
 }
 
 /** The colour nearest the middle of each quarter of `image`. */

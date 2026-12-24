@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { descriptionsOf } from "../../testing.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -646,24 +647,72 @@ describe("Tooltip", () => {
     expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 
-  it("keeps a button that can be off in its wrapper, available or not (#1011, #2187)", () => {
-    const view = render(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={false}>
-        U
-      </Button>,
+  it("is one element, with nothing round it, on or off, and never remounted as it goes off (#1011, #2266)", () => {
+    const button = (unavailable: false | DisabledReasonText | undefined) => (
+      <div data-testid="row">
+        <Button
+          size="icon"
+          aria-label="Move Up"
+          tooltip="Move Up"
+          {...(unavailable === undefined ? {} : { unavailable })}
+          className="ml-auto"
+        >
+          U
+        </Button>
+      </div>
     );
-    const button = screen.getByRole("button", { name: "Move Up" });
-    expect(button.parentElement?.tagName).toBe("SPAN");
-    view.rerender(
-      <Button size="icon" aria-label="Move Up" tooltip="Move Up" unavailable={NOTHING_CHANGED}>
-        U
-      </Button>,
-    );
-    // The same element: going off didn't remount it.
-    expect(screen.getByRole("button", { name: "Move Up" })).toBe(button);
+    const view = render(button(false));
+    const drawn = screen.getByRole("button", { name: "Move Up" });
+    const row = screen.getByTestId("row");
+    // Its own box in its parent's layout, so a class placing it there is its own.
+    expect(drawn.parentElement).toBe(row);
+    expect(drawn.classList.contains("ml-auto")).toBe(true);
+    // Off, on again, and with nothing said of either beside its tooltip.
+    for (const unavailable of [NOTHING_CHANGED, false, undefined, NOTHING_CHANGED] as const) {
+      view.rerender(button(unavailable));
+      expect(screen.getByRole("button", { name: "Move Up" })).toBe(drawn);
+      expect(drawn.parentElement).toBe(row);
+      // Its hidden description goes before it: `space-y-*` gives all but the last child a margin.
+      expect(row.lastElementChild).toBe(drawn);
+    }
   });
 
-  it("describes a button in a wrapper by its tooltip while it's open, and keeps the description (#1672)", async () => {
+  it("shows why it's off on pointing at the button itself, and on the keyboard's focus (#2266)", async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider delayDuration={0}>
+        <Button unavailable={NOTHING_CHANGED}>Reset</Button>
+      </TooltipProvider>,
+    );
+    await user.hover(screen.getByRole("button", { name: "Reset" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe(NOTHING_CHANGED);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    await user.tab();
+    expect((await screen.findByRole("tooltip")).textContent).toBe(NOTHING_CHANGED);
+  });
+
+  it("is described by why it's off once, its tooltip closed or open, after a caller's own words (#2266)", async () => {
+    render(
+      <>
+        <p id="own">Every button.</p>
+        <Button aria-describedby="own" unavailable={NOTHING_CHANGED}>
+          Reset
+        </Button>
+      </>,
+    );
+    const button = screen.getByRole("button", { name: "Reset" });
+    const once = ["Every button.", NOTHING_CHANGED];
+    expect(descriptionsOf(button)).toEqual(once);
+    await userEvent.tab();
+    await screen.findByRole("tooltip");
+    expect(descriptionsOf(button).sort()).toEqual([...once].sort());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    expect(descriptionsOf(button)).toEqual(once);
+  });
+
+  it("describes a button that's on by its tooltip only while it's open (#1672)", async () => {
     render(
       <Button size="icon" aria-label="Copy" tooltip="Copy (Ctrl+C)" unavailable={false}>
         C
@@ -674,37 +723,11 @@ describe("Tooltip", () => {
     await userEvent.tab();
     expect(document.activeElement).toBe(button);
     await screen.findByRole("tooltip");
-    // The button, not only the wrapper Radix describes: it's what a screen reader is on.
     const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
     expect(description?.textContent).toBe("Copy (Ctrl+C)");
-    // Leaving it, the description stays in the page and only stops describing it: removed as the
-    // focus moved on, it threw a dialog's focus back to the dialog (#1672).
     await userEvent.tab();
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
     expect(button.hasAttribute("aria-describedby")).toBe(false);
-    expect(description?.isConnected).toBe(true);
-  });
-
-  it("places a button by its tooltip's wrapper while it has one, else by itself (#2187)", () => {
-    render(
-      <div>
-        <Button place="ml-auto" className="gap-3" unavailable={false}>
-          Add
-        </Button>
-        <Button place="self-start" className="gap-3">
-          Browse
-        </Button>
-      </div>,
-    );
-    // Its wrapper takes its place in the row: on the button, `ml-auto` would push nothing.
-    const add = screen.getByRole("button", { name: "Add" });
-    expect(add.parentElement?.classList.contains("ml-auto")).toBe(true);
-    expect(add.classList.contains("ml-auto")).toBe(false);
-    expect(add.classList.contains("gap-3")).toBe(true);
-    // With no wrapper, the button itself.
-    const browse = screen.getByRole("button", { name: "Browse" });
-    expect(browse.classList.contains("self-start")).toBe(true);
-    expect(browse.classList.contains("gap-3")).toBe(true);
   });
 
   it("keeps an unavailable button reachable, saying why, and ignores its clicks (#1517)", async () => {

@@ -1,16 +1,17 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import decodeJpeg from "@jsquash/jpeg/decode.js";
+import decodePng from "@jsquash/png/decode.js";
 import encodePng from "@jsquash/png/encode.js";
 import decodeWebp, { init as initWebpDecode } from "@jsquash/webp/decode.js";
 import { type MediaItem, sniffImage } from "@webforge/model";
-import { EXIF_LENGTH, withOrientation } from "@webforge/model/testing";
+import { EXIF_LENGTH, withOrientation, withPngOrientation } from "@webforge/model/testing";
 import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { cornerPhoto, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
+import { cornerPhoto, cornerPng, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
 import { decodeOriginal, imageAt, makeThumbnail, plannedImage, processImage } from "./images.js";
 import { loadNodeResources } from "./node-resources.js";
 import type { CodecModules, ImageCache } from "./resources.js";
@@ -304,15 +305,17 @@ describe("makeThumbnail", () => {
   });
 });
 
+async function readyWebp(): Promise<void> {
+  const wasm = createRequire(import.meta.url).resolve("@jsquash/webp/codec/dec/webp_dec.wasm");
+  await initWebpDecode(await WebAssembly.compile(readFileSync(wasm)));
+}
+
 describe("a photo stored turned, as a phone's is (#2597)", () => {
   /** A 96 × 64 photo of four colours, shown at `orientation`. */
   const turned = async (orientation: number) =>
     withOrientation(await cornerPhoto(96, 64), orientation);
 
-  beforeAll(async () => {
-    const wasm = createRequire(import.meta.url).resolve("@jsquash/webp/codec/dec/webp_dec.wasm");
-    await initWebpDecode(await WebAssembly.compile(readFileSync(wasm)));
-  });
+  beforeAll(readyWebp);
 
   it("is decoded the way up it's shown, at the size Media reads, for all eight", async () => {
     for (let orientation = 1; orientation <= 8; orientation += 1) {
@@ -439,5 +442,74 @@ describe("a photo stored turned, as a phone's is (#2597)", () => {
     const plain = await process({ ...item, data: await cornerPhoto(96, 64) });
     const upright = await process({ ...item, data: await turned(1) });
     expect(upright.files).toEqual(plain.files);
+  });
+});
+
+describe("a PNG stored turned (#2792)", () => {
+  /** A 96 × 64 PNG of four colours, see-through, shown at `orientation`. */
+  const turned = async (orientation: number) =>
+    withPngOrientation(await cornerPng(96, 64, 128), orientation);
+  const item = { id: "a", name: "shop", mimeType: "image/png" } as const;
+
+  beforeAll(readyWebp);
+
+  it("is decoded the way up it's shown, at the size Media reads, for all eight", async () => {
+    for (let orientation = 1; orientation <= 8; orientation += 1) {
+      const photo = await turned(orientation);
+      const image = await decodeOriginal(photo, "image/png");
+
+      expect(cornersOf(image), `${orientation}`).toEqual(SHOWN[orientation]);
+      expect([image.width, image.height], `${orientation}`).toEqual(
+        orientation >= 5 ? [64, 96] : [96, 64],
+      );
+      expect(sniffImage(photo), `${orientation}`).toMatchObject({
+        width: image.width,
+        height: image.height,
+      });
+    }
+  });
+
+  it("is exported upright, whole and cropped, with no orientation for a browser to turn it by again", async () => {
+    const data = await turned(6);
+    const shown = SHOWN[6] ?? [];
+    const whole = await process({ ...item, data });
+    // The top half, as the person saw it when they cut it.
+    const cropped = await process({
+      ...item,
+      data,
+      crop: { x: 0, y: 0, width: 1, height: 0.5 },
+    });
+
+    expect(whole.files.map((file) => file.path)).toEqual(["shop-64.webp", "shop-64.png"]);
+    expect([whole.image.width, whole.image.height]).toEqual([64, 96]);
+    expect([cropped.image.width, cropped.image.height]).toEqual([64, 48]);
+    for (const [index, decode] of [decodeWebp, decodePng].entries()) {
+      expect(cornersOf(await decoded(whole.files[index]?.data, decode))).toEqual(shown);
+      const top = await decoded(cropped.files[index]?.data, decode);
+      expect(cornersOf(top)).toEqual([shown[0], shown[1], shown[0], shown[1]]);
+    }
+    for (const { path, data: file } of [...whole.files, ...cropped.files]) {
+      // A PNG's EXIF chunk, and a WebP's.
+      expect(Buffer.from(file).toString("latin1"), path).not.toMatch(/eXIf|EXIF/);
+    }
+  });
+
+  it("is upright in Media's thumbnail", async () => {
+    const thumbnail = await makeThumbnail(await turned(6), "image/png", codecs);
+    const image = await decoded(thumbnail, decodeWebp);
+
+    expect([image.width, image.height]).toEqual([64, 96]);
+    expect(cornersOf(image)).toEqual(SHOWN[6]);
+  });
+
+  it("leaves a PNG without an orientation byte for byte as it was", async () => {
+    const plain = await cornerPng(96, 64, 128);
+    const before = await decoded(plain, decodePng);
+    const now = await decodeOriginal(plain, "image/png");
+    expect([now.width, now.height]).toEqual([before.width, before.height]);
+    expect(Buffer.from(now.data).equals(Buffer.from(before.data))).toBe(true);
+
+    const files = (await process({ ...item, data: plain })).files;
+    expect((await process({ ...item, data: await turned(1) })).files).toEqual(files);
   });
 });

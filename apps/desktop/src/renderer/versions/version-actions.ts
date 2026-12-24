@@ -2,6 +2,7 @@ import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { formatFileSize, refusal, t } from "@webforge/i18n";
 import { restoreSite, type SiteDoc, VERSION_NAME_MAX } from "@webforge/model";
 import { siteWithCleanRichText } from "@webforge/site-components";
+import { componentsFor } from "../../shared/component-list.js";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectFailureReason } from "../../shared/ipc/project.js";
 import type {
@@ -35,7 +36,7 @@ export type VersionActionsDeps = {
   readonly preview: Pick<PreviewApi, "openVersion">;
   /** Which opening of the site this window was loaded for (R6). */
   readonly sessionId: () => string;
-  readonly session: Pick<EditorSession, "flush" | "edit" | "history" | "ui" | "library">;
+  readonly session: Pick<EditorSession, "flush" | "sendHeldText" | "edit" | "history" | "ui">;
   readonly list: VersionList;
   /** Starts the window over with the site a version opened as (as New Site does). */
   readonly restart: () => void;
@@ -96,7 +97,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       toast.error(t("versionHistory.unreadable.invalid"));
       return undefined;
     }
-    if (read.status === "ok") return siteWithCleanRichText(read.site, session.library);
+    // Cleaned with the version's own list of components, which may hold some the site doesn't now
+    // (C1), as a site opened from its file is.
+    if (read.status === "ok") return siteWithCleanRichText(read.site, componentsFor(read.site));
     toast.error(
       read.status === "not-found"
         ? t("versionHistory.unreadable.gone")
@@ -157,8 +160,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       if (read?.status !== "ok") return false;
       const added = await callMain(
         async () => {
-          const site = siteWithCleanRichText(read.site, session.library);
-          const { content, page } = contentToDraw(site, session.library, pageId);
+          const library = componentsFor(read.site);
+          const site = siteWithCleanRichText(read.site, library);
+          const { content, page } = contentToDraw(site, library, pageId);
           return versions.addPicture(sessionId(), id, content, page);
         },
         { context: "versions.addPicture" },
@@ -171,7 +175,11 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     async preview(version) {
       const site = await siteOf(version);
       if (site === undefined) return false;
-      const { content, page } = contentToDraw(site, session.library, session.ui.getState().pageId);
+      const { content, page } = contentToDraw(
+        site,
+        componentsFor(site),
+        session.ui.getState().pageId,
+      );
       const failed = t("versionHistory.previewFailed");
       const opened = await callMain(() => preview.openVersion(sessionId(), content, page), {
         context: "versions.preview",
@@ -200,6 +208,10 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
           return false;
         }
         const label = t("versionHistory.history.restored", { name });
+        // The text being typed on the canvas reaches the document first, as its own step, and the
+        // restore straight after, nothing awaited between: the version may bring another list of
+        // components (C1, #2159), and the canvas draws its page and its list together.
+        await session.sendHeldText();
         session.edit("root", label, (draft) => restoreSite(draft, read), {
           selectionAfter: selectionIn(read),
           apply: true,

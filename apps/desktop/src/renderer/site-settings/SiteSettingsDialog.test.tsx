@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { reason, t } from "@webforge/i18n";
 import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -139,6 +140,20 @@ describe("SiteSettingsDialog", () => {
     ).toContain(
       "With the banner off, visits are still counted, without cookies and in less detail.",
     );
+  });
+
+  it("says why Help AI tools read your site is off, after the mark, in place of its help (#2272)", async () => {
+    const { user } = setUp();
+    const line = () =>
+      document.querySelector('[data-field$="readableByAi"] [data-slot="disabled-reason"]')
+        ?.textContent;
+    const help = t("site.settings.readableByAiHint");
+    expect(line()).toBeUndefined();
+    expect(screen.getByText(help)).toBeTruthy();
+
+    await user.click(screen.getByLabelText(t("site.settings.askNoAiTraining")));
+    expect(line()).toBe(reason("site.settings.readableByAi.off"));
+    expect(screen.queryByText(help)).toBeNull();
   });
 
   it("closes without saving on Cancel", async () => {

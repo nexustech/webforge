@@ -1,5 +1,5 @@
 diff --git a/dist/Editor-LJSLIQQP.mjs b/dist/Editor-LJSLIQQP.mjs
-index 104bfbbf3c454dec0a87dda064930fbc9f99114b..f38221850ff53af38bd81a9f9a8b0fff6c206bde 100644
+index 104bfbbf3c454dec0a87dda064930fbc9f99114b..1c1e96c8fe7a78c25ba6bbe129d2b9663c778f21 100644
 --- a/dist/Editor-LJSLIQQP.mjs
 +++ b/dist/Editor-LJSLIQQP.mjs
 @@ -46,6 +46,11 @@ function useSyncedEditor({
@@ -63,6 +63,20 @@ index 104bfbbf3c454dec0a87dda064930fbc9f99114b..f38221850ff53af38bd81a9f9a8b0fff
        const { ui } = appStoreApi.getState().state;
        onChange(debouncedState.html, {
          field: __spreadProps(__spreadValues({}, ui.field), {
+@@ -99,7 +130,12 @@ function useSyncedEditor({
+     }
+   }, [editor, debouncedState, onChange, appStoreApi, name]);
+   useEffect(() => {
+-    editor == null ? void 0 : editor.setEditable(editable);
++    // Webforge: without Tiptap's "update", which it sends by default. Every editor runs this as it
++    // mounts, a mount isn't an edit, and the update would send the editor's content as a change.
++    // A new list of components mounts every editor anew, so each sent the text it had drawn, and
++    // the change arrived after the page that came with the list, writing the old text over it
++    // (C1, #2159).
++    editor == null ? void 0 : editor.setEditable(editable, false);
+   }, [editor, editable]);
+   useEffect(() => {
+     var _a;
 diff --git a/dist/chunk-DQXMVPVM.mjs b/dist/chunk-DQXMVPVM.mjs
 index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..7230f6d15af371705c61331050f4622eb9a8741f 100644
 --- a/dist/chunk-DQXMVPVM.mjs

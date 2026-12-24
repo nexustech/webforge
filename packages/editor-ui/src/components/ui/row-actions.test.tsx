@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { reason } from "@webforge/i18n";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { menusFadeOut } from "../../testing.js";
@@ -139,6 +140,28 @@ describe("menuPointOf", () => {
     expect(menuPointOf(event({ button: 0, clientX: 0, clientY: 0 }))).toEqual({ x: 116, y: 228 });
     // Some systems give the keyboard's contextmenu button 2 at (0, 0).
     expect(menuPointOf(event({ button: 2, clientX: 0, clientY: 0 }))).toEqual({ x: 116, y: 228 });
+  });
+});
+
+describe("a row's button", () => {
+  it("is placed on its row by itself, with nothing round it, and its menu stays closed while it's off (#2266)", async () => {
+    const user = userEvent.setup();
+    render(
+      <div data-testid="row">
+        <RowActions
+          label="Actions for “About”"
+          className="absolute top-0.5 right-0.5"
+          unavailable={reason("shell.disabled.layoutLocked")}
+          items={() => <DropdownMenuItem>Rename…</DropdownMenuItem>}
+        />
+      </div>,
+    );
+    const button = screen.getByRole("button", { name: "Actions for “About”" });
+    expect(button.parentElement).toBe(screen.getByTestId("row"));
+    expect(button.className).toMatch(/\babsolute top-0\.5 right-0\.5/);
+    await user.click(button);
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 

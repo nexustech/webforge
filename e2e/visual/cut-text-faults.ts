@@ -57,7 +57,7 @@ export type CutTextFault = {
  * - a tooltip's own text.
  */
 export function cutTextFaults(): CutTextFault[] {
-  const TRIGGER = '[data-slot="tooltip-trigger"]';
+  const TRIGGER = "[data-tooltip-trigger]";
   const CONTROL =
     "button, a[href], input, select, textarea, label, summary, [tabindex], [role='option'], [role='tab'], [role='menuitem'], [role='treeitem']";
   const HIDDEN = '.sr-only, [aria-hidden="true"], [data-slot="tooltip-content"]';

@@ -325,9 +325,8 @@ describe("TitleBar", () => {
     });
     renderTitleBar(registry);
 
-    // A disabled button gets no pointer events: its wrapper has the tooltip.
     const undo = screen.getByRole("button", { name: "Undo" });
-    await userEvent.hover(undo.parentElement ?? undo);
+    await userEvent.hover(undo);
 
     expect((await screen.findByRole("tooltip")).textContent).toBe("Undo (Ctrl+Z) Nothing to undo.");
   });
@@ -343,7 +342,7 @@ describe("TitleBar", () => {
     renderTitleBar(registry);
 
     const undo = screen.getByRole("button", { name: "Undo" });
-    await userEvent.hover(undo.parentElement ?? undo);
+    await userEvent.hover(undo);
 
     expect((await screen.findByRole("tooltip")).textContent).toBe(
       "Undo Edited Heading text (Ctrl+Z)",
@@ -362,7 +361,7 @@ describe("TitleBar", () => {
     act(() => registry.update(COMMAND_IDS.redo, availability(undefined)));
 
     const redo = screen.getByRole("button", { name: "Redo" });
-    await userEvent.hover(redo.parentElement ?? redo);
+    await userEvent.hover(redo);
 
     expect((await screen.findByRole("tooltip")).textContent).toBe("Redo (Ctrl+Shift+Z)");
   });

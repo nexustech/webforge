@@ -208,8 +208,6 @@ export function MediaPanel({
           type="button"
           size="sm"
           variant="outline"
-          // The column's width, through its tooltip's wrapper (#2187), as before it could be off.
-          place="w-full"
           className="w-full"
           unavailable={busy}
           onClick={() => whileAdding(addChosen)}

@@ -2,6 +2,7 @@ import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn.js";
+import { HelpLine } from "../ui/disabled-reason.js";
 import { DropdownMenuItem } from "../ui/dropdown-menu.js";
 import { PointMenu, type RowMenu } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
@@ -200,11 +201,15 @@ export function FieldRow({
   const renderers = useFieldRenderers();
   const id = `${idPrefix}-${field.name}`;
   const labelId = `${id}-label`;
-  // The help and the warning, read together as the control's description.
-  const helpId =
-    field.help === undefined && field.warning === undefined && field.source === undefined
-      ? undefined
-      : `${id}-help`;
+  // The help (or why it's off, in its place) and the warning, read together as the control's
+  // description.
+  const helpId = [field.help, field.disabledReason, field.warning, field.source].every(
+    (each) => each === undefined,
+  )
+    ? undefined
+    : `${id}-help`;
+  // An off field's reason takes its help's place, so it keeps no room for the other lines.
+  const among = field.disabledReason === undefined ? field.helpAmong : undefined;
   const errorId = field.error === undefined ? undefined : `${id}-error`;
   // Why Reset is off, while it is (#2251).
   const resetOff = resetReason(field);
@@ -333,7 +338,7 @@ export function FieldRow({
           id={helpId}
           className={cn(
             "flex flex-col gap-1",
-            !wide && (field.helpAmong === undefined ? "col-start-2" : "col-span-2"),
+            !wide && (among === undefined ? "col-start-2" : "col-span-2"),
           )}
         >
           {field.warning === undefined ? null : (
@@ -342,10 +347,10 @@ export function FieldRow({
               {field.warning}
             </p>
           )}
-          {field.help === undefined ? null : field.helpAmong === undefined ? (
-            <p className="text-2xs text-muted-foreground">{field.help}</p>
+          {field.help === undefined || among === undefined ? (
+            <HelpLine help={field.help} reason={field.disabledReason} />
           ) : (
-            <HelpAmong help={field.help} among={field.helpAmong} />
+            <HelpAmong help={field.help} among={among} />
           )}
           {field.source === undefined ? null : <SourceLine source={field.source} />}
         </div>

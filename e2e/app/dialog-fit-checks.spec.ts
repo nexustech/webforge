@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { type KnownFault, shown } from "./dialog-fit/cases.js";
+import { tabRoundFaults } from "./dialog-fit/keyboard.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import { faultReport, firstLines, start } from "./dialog-fit/run.js";
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
@@ -257,6 +258,49 @@ test("each rule fails when broken on purpose, naming the dialog, the window and 
       header.append(wide);
     });
     expectCaught(titleBarFaults(await titleBarLayout(page, "99 to fix")), 6, /rule 6: .*Too wide/);
+  } finally {
+    await app.close();
+  }
+});
+
+// Quarantined (#2827): on a slow runner the round passes the fault made here, on Linux and on macOS.
+test.fixme("rule 8 waits for the tooltip of a button that's off, and catches the focus thrown to the dialog as it closes (#1672)", async () => {
+  const round = ROUNDS[0];
+  if (round === undefined) throw new Error("no rounds");
+  const { app, page } = await start(round);
+  try {
+    await chooseFromMenu(app, page, "Site", "Theme Studio…");
+    const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+    await studio.getByRole("tab", { name: "Sections and elements" }).click();
+    // Off, as no look is set: its own `data-slot` takes the place of its tooltip's (#2266).
+    const reset = await shown(studio.getByRole("button", { name: /^Reset .* to Default$/ }));
+    await expect(reset).toHaveAttribute("aria-disabled", "true");
+    expect(await tabRoundFaults(page, studio)).toEqual([]);
+
+    // As #1672 did, for this button alone: its tooltip open as the focus leaves it, the focus goes
+    // to the dialog. One left before its tooltip opens is passed, so that comes late here, as on a
+    // slow machine: only a check that waits for the tooltip sees the fault.
+    await reset.evaluate((button) => {
+      let late = false;
+      button.addEventListener("focusin", (event) => {
+        if (late) return;
+        event.stopPropagation();
+        setTimeout(() => {
+          if (document.activeElement !== button) return;
+          late = true;
+          button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+          late = false;
+        }, 200);
+      });
+      button.addEventListener("focusout", () => {
+        const ids = button.getAttribute("aria-describedby")?.split(" ") ?? [];
+        if (!ids.some((id) => document.getElementById(id)?.role === "tooltip")) return;
+        setTimeout(() => button.closest<HTMLElement>('[role="dialog"]')?.focus());
+      });
+    });
+    const faults = await tabRoundFaults(page, studio);
+    expect(faults.map((fault) => fault.rule)).toEqual([8]);
+    expect(faults[0]?.says).toMatch(/went to the dialog itself at key \d+, past .*"Reset /);
   } finally {
     await app.close();
   }

@@ -96,6 +96,15 @@ export const GeneralAdvanced: Story = {
   decorators: [inAdvancedMode],
 };
 
+/** The Home page's General in Advanced mode: its file is fixed, and says why (#2272). */
+export const HomeAdvanced: Story = {
+  args: (() => {
+    const site = bakery();
+    return { site, page: site.pages[site.homePageId], initialTab: "general" as const };
+  })(),
+  decorators: [inAdvancedMode],
+};
+
 /** As a shared link (3.16, #1443): the site's photo, on Social & sharing. */
 export const WhenShared: Story = { args: { initialTab: "social" } };
 
