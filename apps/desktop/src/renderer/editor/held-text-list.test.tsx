@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { type CanvasEngine, createPuckEngine } from "@webforge/engine";
+import { t } from "@webforge/i18n";
 import {
   DEFAULT_THEME,
   type NodeDoc,
@@ -28,7 +29,8 @@ vi.mock("../versions/working-notice.js", () => ({ workingNotice: () => () => und
 // a keystroke is still held back in a rich text being typed. A version's restore sends the held
 // text first, as its own step, and restores straight after, so the canvas draws the version's page
 // with its list. Undo, which can't send first, has the canvas take the document's page at once,
-// never one worked out later from the page it showed before.
+// never one worked out later from the page it showed before. The new list mounts every rich-text
+// editor anew, and none sends its old text as it does (our Puck patch, ADR 0007 item 14).
 
 /** What the test needs of the Tiptap editor, which keeps itself on its `.ProseMirror` element. */
 type TypingEditor = {
@@ -273,7 +275,7 @@ describe("a change that brings another list while text is held (C1, #2159)", () 
     typedBeforeRestore(session, "About us. Indeed.");
   });
 
-  it("undoes at once, with the list of the site undone to", async () => {
+  it("undoes at once with the list undone to, and keeps the text held as a step after it", async () => {
     const site = plainSite();
     const session = await drawn(site);
     const version = versionOf(site, (v) => {
@@ -287,10 +289,14 @@ describe("a change that brings another list while text is held (C1, #2159)", () 
     session.history.undo();
     await settle();
 
+    // Undo can't send the text first: the restore is undone, and the text arrives after it, on the
+    // page undone to, as its own step. Nothing of what was typed is lost.
     expect(doc(session).components).toEqual({});
     expect(session.library).toBe(PLAIN);
-    expect(doc(session).pages[site.homePageId]?.doc.content).toEqual(
-      site.pages[site.homePageId]?.doc.content,
-    );
+    expect(doc(session).pages[site.homePageId]?.doc.content).toEqual([
+      textNode("t", "<p>Tell visitors what you do. Indeed.</p>"),
+    ]);
+    expect(labels(session)).toEqual([t("history.editedText", { item: "Text" })]);
+    expect(element?.querySelector(".t-badge")).toBeNull();
   });
 });

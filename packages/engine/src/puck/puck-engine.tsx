@@ -592,8 +592,9 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         preserveCaret(doc);
         if (typingIn !== null) refocusRichText(doc, typingIn);
         // At once, not batched: the page change that comes with the list (the session sends both
-        // together) is handed to Puck next, and must find its config with the list's components
-        // (C1, #2159).
+        // together) is handed to Puck next. Puck inserts an element by reading its type's
+        // `defaultProps` from the config it last drew, so an element only this list has crashed it
+        // when the config came later (C1, #2159).
         flushSync(render);
       });
     },
