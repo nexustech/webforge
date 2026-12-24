@@ -53,7 +53,9 @@ const tooltips = (page: Page) => page.locator('[role="tooltip"]:visible');
  * the focus on nothing. A case's last click leaves the pointer on its control, and closing it with
  * Escape gives the control the keyboard's focus, which opens its tooltip; that one stays open
  * wherever the pointer goes, and `AppMenu` gives the focus back to it after the next menu's choice.
- * The words of a tooltip still showing after that, or undefined.
+ * That is a fault a person can meet (#2836), which this hides from the rounds: once it's fixed,
+ * a case can check the tooltip closes. The words of a tooltip still showing after that, or
+ * undefined.
  */
 export async function leaveNothingShowing(page: Page): Promise<string | undefined> {
   const spot = await page.evaluate(() => {
