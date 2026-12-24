@@ -48,6 +48,13 @@ export function itemKind(components: Named, node: NodeDoc, shared: SharedSection
   return componentLabel(components, shown.type);
 }
 
+/** What lists call an element (D2): the name the person gave it, else what it is ("Heading"). */
+export const itemName = (
+  components: Named,
+  node: NodeDoc,
+  shared: SharedSectionsDoc = {},
+): string => givenItemName(node, shared) ?? itemKind(components, node, shared);
+
 /**
  * `kind`, or a `name` the person gave in quotes, as undo labels name an element: "“Opening times”".
  * Where it `starts` the sentence, a kind keeps its capital: "Item that can’t be shown is already

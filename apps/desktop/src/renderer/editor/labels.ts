@@ -8,6 +8,7 @@ import {
   givenItemName,
   itemInSentence,
   itemKind,
+  itemName as nameInLists,
   quotedName,
 } from "@webforge/site-components/catalogue-data";
 
@@ -32,7 +33,7 @@ export function elementName(
   library: ComponentLibrary,
   shared: SharedSectionsDoc = {},
 ): string {
-  return givenElementName(node, shared) ?? elementKind(node, library, shared);
+  return nameInLists(library.components, node, shared);
 }
 
 /** `kind`, or a `name` the person gave in quotes ({@link quotedName}). */

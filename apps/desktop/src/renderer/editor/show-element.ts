@@ -3,11 +3,13 @@ import {
   designAt,
   type ElementPlace,
   isPageIn,
+  isSharedCopy,
   type PageId,
   pageWithCopy,
 } from "@webforge/model";
 import type { EditorSession } from "./editor-session.js";
 import { postShowingDesign } from "./shared-layout.js";
+import { shownCopyId } from "./shared-sections.js";
 
 /** Where an element is shown: the page to show, if another, and the node to select there. */
 type ElementSpot = { readonly pageId?: PageId; readonly nodeId: string };
@@ -15,7 +17,8 @@ type ElementSpot = { readonly pageId?: PageId; readonly nodeId: string };
 /**
  * Where element `nodeId`, kept `on` a page, the Header or Footer, a shared section or a
  * collection's design, can be shown (#936): the Header's and Footer's on the page shown, a shared
- * section's in a copy of it, a design's on one of its posts. None for a design with no posts, nor
+ * section's in a copy of it, a design's on one of its posts, and a page's linked copy by the id the
+ * canvas gives it (#2797). None for a design with no posts, nor
  * a shared section with no copy.
  */
 function spotOf(
@@ -25,7 +28,11 @@ function spotOf(
 ): ElementSpot | undefined {
   const site = session.history.document.getState();
   if (on === "header" || on === "footer") return { nodeId };
-  if (isPageIn(site.pages, on)) return { pageId: on, nodeId };
+  if (isPageIn(site.pages, on)) {
+    const node = site.pages[on]?.doc.content.find((each) => each.props.id === nodeId);
+    const isCopy = node !== undefined && isSharedCopy(node);
+    return { pageId: on, nodeId: isCopy ? shownCopyId(site.sharedSections, node) : nodeId };
+  }
   const shown = session.ui.getState().pageId;
   const design = designAt(site, on);
   if (design !== undefined) {

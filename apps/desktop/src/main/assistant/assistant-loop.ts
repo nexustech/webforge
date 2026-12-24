@@ -2,6 +2,7 @@ import { DESIGN_GUIDANCE, EXAMPLES_RULE, UNTRUSTED_SITE_TEXT } from "@webforge/c
 import type {
   AssistantErrorCode,
   ConversationTurn,
+  MessageContext,
   QuestionAnswer,
   ReplyLink,
   ReplyQuestion,
@@ -92,10 +93,7 @@ const SYSTEM_TEXT = [
 ].join(" ");
 
 /** What the person had selected when they sent the message. */
-export type Selection = {
-  readonly pageId?: string | undefined;
-  readonly nodeId?: string | undefined;
-};
+export type Selection = Readonly<MessageContext>;
 
 export type ReplyOptions = {
   readonly fetchFn: typeof fetch;
@@ -163,6 +161,15 @@ export type ReplyOutcome =
       readonly held: readonly HeldCall[];
     };
 
+/** What an element kept off its page means for a change to it (#2818): fixed words, no site text. */
+function keptElsewhere(location: NonNullable<Selection["location"]>): string {
+  const everyPage =
+    location.kind === "shared"
+      ? "uses this shared section"
+      : `shows the ${location.part === "header" ? "Header" : "Footer"}`;
+  return `It isn't in the page's own content: use this location with its id. A change to it shows on every page that ${everyPage}.`;
+}
+
 /** The messages a reply starts from: the system text, the earlier turns, and this message. */
 function opening(options: ReplyOptions): ChatMessage[] {
   const earlier = options.earlier
@@ -172,11 +179,11 @@ function opening(options: ReplyOptions): ChatMessage[] {
       { role: "user", content: turn.message },
       { role: "assistant", content: withAnswers(turn) },
     ]);
-  const { pageId, nodeId } = options.selection;
+  const { pageId, location, nodeId } = options.selection;
   const selected =
     pageId === undefined
       ? ""
-      : `\n\nWhat the person has selected, by id:\n${labelledSiteText({ pageId, ...(nodeId === undefined ? {} : { nodeId }) })}`;
+      : `\n\nWhat the person has selected, by id:\n${labelledSiteText({ pageId, location, nodeId })}${location === undefined ? "" : `\n${keptElsewhere(location)}`}`;
   return [
     { role: "system", content: SYSTEM_TEXT },
     ...earlier,

@@ -1,3 +1,4 @@
+import { sharedPlaceSchema } from "@webforge/model";
 import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
@@ -143,11 +144,18 @@ const settingsSchema = z.strictObject({
   allowRetainingModels: z.boolean().optional(),
 });
 
-/** What the person had selected when they sent the message (§6). */
+/**
+ * What the person had selected when they sent the message (§6): the page shown, and the element's
+ * id where the commands find it, on that page or at `location`.
+ */
 const contextSchema = z.strictObject({
   pageId: z.string().min(1).max(100).optional(),
+  location: sharedPlaceSchema.optional(),
   nodeId: z.string().min(1).max(100).optional(),
 });
+
+/** See {@link contextSchema}. */
+export type MessageContext = z.infer<typeof contextSchema>;
 
 const signInResultSchema = z.strictObject({
   status: z.enum([

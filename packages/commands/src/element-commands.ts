@@ -1,12 +1,13 @@
 import { t } from "@webforge/i18n";
 import { clearsDescription } from "@webforge/model";
-import { itemInSentence } from "@webforge/site-components/catalogue-data";
+import { itemInSentence, kindIn } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { usableComponents } from "./catalogue.js";
 import {
   canGo,
   childrenOf,
   componentOf,
+  componentOfNode,
   confirmationAt,
   confirmationFor,
   find,
@@ -70,9 +71,10 @@ export const ELEMENT_COMMANDS = {
         input.examples,
       );
       if (failed(built)) return built;
-      const wrong = canGo(catalogue, input.type, input.location, parent, input.slot, undefined, {
+      const wrong = canGo(catalogue, input.type, input.location, parent, input.slot, {
         nodes,
         node: built.node,
+        shared: site.sharedSections,
       });
       if (wrong !== undefined) return wrong;
       const node = withNewIds(built.node);
@@ -107,7 +109,7 @@ export const ELEMENT_COMMANDS = {
     plan(site, input, { catalogue }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
-      const component = componentOf(catalogue, placed.node.type);
+      const component = componentOfNode(catalogue, placed.node, site.sharedSections);
       if (failed(component)) return component;
       const stored = storedValues(site, component, input.values);
       if (failed(stored)) return stored;
@@ -172,7 +174,7 @@ export const ELEMENT_COMMANDS = {
     plan(site, input, { catalogue }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
-      const component = componentOf(catalogue, placed.node.type);
+      const component = componentOfNode(catalogue, placed.node, site.sharedSections);
       if (failed(component)) return component;
       const field = component.fields[input.field];
       if (field?.kind !== "text" && field?.kind !== "richtext") {
@@ -212,7 +214,7 @@ export const ELEMENT_COMMANDS = {
   /** Moves an element: to another index, or into another section's slot at the same location. */
   moveNode: defineCommand({
     description:
-      "Moves an element to another index, or into another section's slot at the same location. One undo step.",
+      "Moves an element to another index, or into another section's slot at the same location, or a linked copy of a shared section among its page's sections. One undo step.",
     input: z.strictObject({
       location: locationSchema,
       nodeId,
@@ -225,7 +227,7 @@ export const ELEMENT_COMMANDS = {
     plan(site, input, { catalogue }) {
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
-      const kept = untouchable(catalogue, placed.node);
+      const kept = untouchable(catalogue, placed.node, site.sharedSections);
       if (kept !== undefined) return kept;
       const nodes = nodesAt(site, input.location) ?? [];
       const parent = input.parentId === null ? null : locate(nodes, input.parentId)?.node;
@@ -236,18 +238,12 @@ export const ELEMENT_COMMANDS = {
       ) {
         return refused("An element can't go inside itself.");
       }
-      const wrong = canGo(
-        catalogue,
-        placed.node.type,
-        input.location,
-        parent,
-        input.slot,
-        input.nodeId,
-        {
-          nodes,
-          node: placed.node,
-        },
-      );
+      const wrong = canGo(catalogue, placed.node.type, input.location, parent, input.slot, {
+        nodes,
+        node: placed.node,
+        from: placed,
+        shared: site.sharedSections,
+      });
       if (wrong !== undefined) return wrong;
       const { location, nodeId: id, slot, index } = input;
       // A linked copy by its shared section, never as an item that can't be shown (#2158).
@@ -291,10 +287,10 @@ export const ELEMENT_COMMANDS = {
         );
       }
       // The site's Header and Footer: the catalogue's layout components (#982).
-      if (catalogue[placed.node.type]?.place === "layout") {
+      if (kindIn(catalogue, placed.node.type)?.place === "layout") {
         return refused("The Header and Footer can't be removed.");
       }
-      const kept = untouchable(catalogue, placed.node);
+      const kept = untouchable(catalogue, placed.node, site.sharedSections);
       if (kept !== undefined) return kept;
       const { location, nodeId: id } = input;
       // A linked copy by its shared section, never as an item that can't be shown (#2158).

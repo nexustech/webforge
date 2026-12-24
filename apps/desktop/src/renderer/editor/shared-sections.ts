@@ -16,8 +16,10 @@ import {
   type SharedCopyNode,
   type SharedSection,
   type SharedSectionId,
+  type SharedSectionsDoc,
   type SiteDoc,
   sharedSectionNamed,
+  sharedSectionOf,
 } from "@webforge/model";
 import { updateField } from "./apply-patch.js";
 import type { EditorSession } from "./editor-session.js";
@@ -44,7 +46,7 @@ export type CopySelection = {
 
 /** The shared section `id`, if the site has it as its own (never `constructor` and the like). */
 export function sharedSection(site: SiteDoc, id: SharedSectionId): SharedSection | undefined {
-  return Object.hasOwn(site.sharedSections, id) ? site.sharedSections[id] : undefined;
+  return sharedSectionOf(site.sharedSections, id);
 }
 
 /** Where `nodeId`, an element the canvas shows on page `pageId`, is when it is in a copy. */
@@ -60,6 +62,19 @@ export function copySelection(
   const id = nodeId.slice(copiedNodeId(copy.props.id, "").length);
   const node = findNode([shared.section], (candidate) => candidate.props.id === id);
   return node === undefined ? undefined : { copy, shared, node };
+}
+
+/**
+ * The id the canvas shows linked copy `copy` by, its shared section's own section in it, which
+ * {@link copySelection} reads back: what to select for a copy known by its own id, as a command's
+ * (#2797). The copy's own id where the site hasn't its shared section, as nothing is drawn for it.
+ */
+export function shownCopyId(
+  shared: SharedSectionsDoc,
+  copy: { readonly props: Pick<SharedCopyNode["props"], "id" | "sharedSectionId"> },
+): string {
+  const section = sharedSectionOf(shared, copy.props.sharedSectionId)?.section;
+  return section === undefined ? copy.props.id : copiedNodeId(copy.props.id, section.props.id);
 }
 
 /** `section` as a page, for the helpers that walk a page's content. */

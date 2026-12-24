@@ -8,6 +8,7 @@ import {
   isKeyOf,
   isPageIn,
   isResponsiveValue,
+  isSharedCopy,
   linkValueSchema,
   mediaItem,
   type NodeDoc,
@@ -19,6 +20,8 @@ import {
   parseColorRef,
   richTextFileLinks,
   richTextPageLinks,
+  type SharedCopyNode,
+  type SharedSectionsDoc,
   type SiteDoc,
   sharedSectionOf,
   slotFieldsOf,
@@ -28,7 +31,12 @@ import {
   type Catalogue,
   type CatalogueComponent,
   type CatalogueField,
+  componentLabel,
   fieldValueSchema,
+  givenItemName,
+  itemKind,
+  kindIn,
+  quotedName,
   sanitizeStoredRichText,
   secondOfOne,
 } from "@webforge/site-components/catalogue-data";
@@ -56,7 +64,7 @@ export function componentOf(
   type: string,
   goes?: () => readonly string[],
 ): CatalogueComponent | Failure {
-  const component = Object.hasOwn(catalogue, type) ? catalogue[type] : undefined;
+  const component = kindIn(catalogue, type);
   if (component === undefined) {
     const valid = goes?.() ?? [];
     return invalid(
@@ -74,12 +82,21 @@ export function componentOf(
 
 /**
  * Why AI apps can't move or remove `node`: it, or something in its slots at any depth, is a
- * component they keep away from (S19). `undefined` when they can.
+ * component they keep away from (S19). A linked copy holds what its shared section does (#2797).
+ * `undefined` when they can.
  */
-export function untouchable(catalogue: Catalogue, node: NodeDoc): Failure | undefined {
+export function untouchable(
+  catalogue: Catalogue,
+  node: NodeDoc,
+  shared: SharedSectionsDoc,
+): Failure | undefined {
   const pending: NodeDoc[] = [node];
+  const shows = isSharedCopy(node)
+    ? sharedSectionOf(shared, node.props.sharedSectionId)
+    : undefined;
+  if (shows !== undefined) pending.push(shows.section);
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const component = catalogue[next.type];
+    const component = kindIn(catalogue, next.type);
     if (component !== undefined && offLimits(component)) {
       return refused(
         next === node
@@ -179,7 +196,8 @@ export function storedValues(
 
 /**
  * The first page a pages field in `values` names that the site doesn't have (HF-8), as a failure:
- * Menu links would leave it out or add it to no effect.
+ * Menu links would leave it out or add it to no effect. A Blog's post is there but not a page it
+ * lists, so that's an invalid value, not one that isn't found (#2548).
  */
 function missingPage(
   site: SiteDoc,
@@ -193,7 +211,7 @@ function missingPage(
     // A Blog's posts are left out of the pages it offers (HF-8): the Blog's own page is one.
     const post = value.find((id) => pageEntryOf(site.pages, String(id))?.collection !== undefined);
     if (post !== undefined)
-      return notFound(`"${String(post)}" is a post of a Blog: Menu links lists pages.`);
+      return invalid(`"${String(post)}" is a post of a Blog: Menu links lists pages.`);
   }
   return undefined;
 }
@@ -288,11 +306,65 @@ export function withNewIds(node: NodeDoc): NodeDoc {
   return { type: node.type, props: { ...props, id: newId("node") } };
 }
 
+/** What {@link canGo} is told of the node itself, besides its type: none for a type not made yet. */
+type Going = {
+  readonly node: NodeDoc;
+  /** The location's nodes, where a slot may hold one of a kind at most. */
+  readonly nodes: readonly NodeDoc[];
+  /** Where a node being moved is now; none for one being added. */
+  readonly from?: Pick<Placed, "parent" | "slot">;
+  /** The site's shared sections, which name its linked copies. */
+  readonly shared: SharedSectionsDoc;
+};
+
+/** The name given to an item, as a refusal quotes it: none for one without a name. */
+function nameOf(node: NodeDoc, shared?: SharedSectionsDoc): string | undefined {
+  const given = givenItemName(node, shared);
+  return given === undefined ? undefined : shortName(given);
+}
+
+/** An item as a refusal names it, where it starts the sentence: "“Old banner”", else "Heading". */
+const itemNamed = (catalogue: Catalogue, node: NodeDoc, shared: SharedSectionsDoc): string =>
+  quotedName(itemKind(catalogue, node, shared), nameOf(node, shared), true);
+
+/** What this version can't show, as a refusal names it: by its name, never its stored type. */
+const cantShow = (node: NodeDoc): string =>
+  `This version can't show ${quotedName("this item", nameOf(node))}`;
+
+/** Where what a linked copy shows is changed, as a refusal says it (#2797). */
+const changedAt = (
+  catalogue: Catalogue,
+  copy: NodeDoc & SharedCopyNode,
+  shared: SharedSectionsDoc,
+): string =>
+  `${itemNamed(catalogue, copy, shared)} is a linked copy: change what's in it at its shared section, { kind: "shared", sharedSectionId: "${copy.props.sharedSectionId}" }.`;
+
 /**
- * Whether a node of `type` can go in `slot` of `parent`, or at the top level of `location`.
- * `moving` is the id of a node moved there, which a full slot it's already in still takes. With
- * `within`, the location's nodes and the node itself, also that it makes no second of what a slot
- * holds one of (the Footer's one Menu links).
+ * The component of `node`, one the site holds, or why an AI app can't change its fields: a linked
+ * copy is changed at its shared section, and an item this version can't show not at all. Never by
+ * its stored type, as {@link componentOf} names a type an app asked for (#2797).
+ */
+export function componentOfNode(
+  catalogue: Catalogue,
+  node: NodeDoc,
+  shared: SharedSectionsDoc,
+): CatalogueComponent | Failure {
+  if (isSharedCopy(node)) return refused(changedAt(catalogue, node, shared));
+  if (kindIn(catalogue, node.type) === undefined) {
+    return refused(`${cantShow(node)}, so it can't be changed.`);
+  }
+  return componentOf(catalogue, node.type);
+}
+
+/**
+ * Whether a node of `type` can go in `slot` of `parent`, or at the top level of `location`. With
+ * `going`, the node itself, also that it makes no second of what a slot holds one of (the Footer's
+ * one Menu links).
+ *
+ * A node moved within the list it's already in always can (#2797), as in Layers: it adds nothing
+ * to the list. So a linked copy moves among its page's sections, and an item this version can't
+ * show within its list, though the catalogue has neither. Only the top of the Header, the Footer
+ * or a shared section takes no move at all.
  */
 export function canGo(
   catalogue: Catalogue,
@@ -300,24 +372,38 @@ export function canGo(
   location: Location,
   parent: NodeDoc | null,
   slot: string | null,
-  moving?: string,
-  within?: { readonly nodes: readonly NodeDoc[]; readonly node: NodeDoc },
+  going?: Going,
 ): Failure | undefined {
-  const component = catalogue[type];
-  const place = component?.place ?? "element";
+  const component = kindIn(catalogue, type);
+  const { from, shared = {} } = going ?? {};
+  const node = going?.node ?? { type, props: { id: "" } };
   if (parent === null || slot === null) {
-    if (location.kind === "page" && place === "section") return undefined;
+    if (location.kind !== "page") {
+      return refused("Elements go in a section's slot here, not at the top.");
+    }
+    if (from?.parent === null || component?.place === "section") return undefined;
+    return component === undefined
+      ? cantLeave(node)
+      : refused(`Only sections go at the top of a page; put ${component.label} in a section.`);
+  }
+  if (isSharedCopy(node)) {
     return refused(
-      location.kind === "page"
-        ? `Only sections go at the top of a page; put ${component?.label ?? type} in a section.`
-        : "Elements go in a section's slot here, not at the top.",
+      `${itemNamed(catalogue, node, shared)} is a linked copy of a shared section, which goes only at the top of a page.`,
     );
   }
-  const field = catalogue[parent.type]?.fields[slot];
-  if (field?.kind !== "slot") return refused(`${parent.type} has no slot "${slot}".`);
+  if (isSharedCopy(parent)) return refused(changedAt(catalogue, parent, shared));
+  const holder = kindIn(catalogue, parent.type);
+  if (holder === undefined)
+    return refused(`${cantShow(parent)}, so nothing can be added or moved in it.`);
+  const field = kindIn(holder.fields, slot);
+  if (field?.kind !== "slot") return refused(`${holder.label} has no slot "${slot}".`);
+  if (from?.parent?.props.id === parent.props.id && from?.slot === slot) return undefined;
+  if (component === undefined) return cantLeave(node);
   const allowed =
-    field.allow !== undefined ? field.allow.includes(type) : (field.accepts ?? "element") === place;
-  if (!allowed) return refused(`${component?.label ?? type} can't go in ${parent.type}'s ${slot}.`);
+    field.allow !== undefined
+      ? field.allow.includes(type)
+      : (field.accepts ?? "element") === component.place;
+  if (!allowed) return refused(`${component.label} can't go in ${holder.label}'s ${slot}.`);
   // A slot that holds something other than a list of elements (a file the editor didn't write can
   // store one: a node's props are loose) is left as it is, and nothing goes in it.
   const held = parent.props[slot];
@@ -326,30 +412,32 @@ export function canGo(
     !slotFieldsOf(parent, catalogueFields(catalogue)).some(([name]) => name === slot)
   ) {
     return refused(
-      `${parent.type}'s ${slot} holds something other than elements, so nothing can go in it.`,
+      `${holder.label}'s ${slot} holds something other than elements, so nothing can go in it.`,
     );
   }
-  // A slot that takes so many (a Columns' four columns) takes no more, as the editor refuses; a
-  // node reordered within it adds none.
-  const others = nodesIn(held).filter((node) => node.props.id !== moving);
-  if (field.max !== undefined && others.length >= field.max) {
-    return refused(`${parent.type}'s ${slot} takes ${field.max} at most.`);
+  // A slot that takes so many (a Columns' four columns) takes no more, as the editor refuses.
+  if (field.max !== undefined && nodesIn(held).length >= field.max) {
+    return refused(`${holder.label}'s ${slot} takes ${field.max} at most.`);
   }
   // One of a kind where it's held once at most (the Footer's one Menu links), as the editor.
-  if (within === undefined) return undefined;
+  if (going === undefined) return undefined;
   const second = secondOfOne(
     catalogueFields(catalogue),
-    within.nodes,
+    going.nodes,
     String(parent.props.id),
-    within.node,
-    moving,
+    node,
+    from === undefined ? undefined : node.props.id,
   );
   return second === undefined
     ? undefined
     : refused(
-        `There's a ${catalogue[second]?.label ?? second} there already, and it takes one at most.`,
+        `There's a ${componentLabel(catalogue, second)} there already, and it takes one at most.`,
       );
 }
+
+/** Why an item the catalogue lacks goes nowhere but its own list: what else takes it isn't known. */
+const cantLeave = (node: NodeDoc): Failure =>
+  refused(`${cantShow(node)}, so it can only be moved within the list it's in.`);
 
 /** The node `nodeId` at `location` in `site`, or why it isn't there. */
 export function find(site: SiteDoc, location: Location, nodeId: string): Placed | Failure {
