@@ -1,3 +1,4 @@
+export { blackPng } from "./black-png.js";
 export { describedText } from "./described.js";
 export { minimalDocx, oleFile, zipArchive } from "./documents.js";
 export { countNodes, largePage } from "./large-page.js";
