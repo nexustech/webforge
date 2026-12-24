@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import { type Breakpoint, resolveResponsive } from "@webforge/model";
+import { type Breakpoint, resolveResponsive, sameJson } from "@webforge/model";
 import { type ComponentLibrary, fieldsHiddenBy } from "@webforge/site-components";
 import {
   type CSSProperties,
@@ -10,7 +10,6 @@ import {
   useState,
 } from "react";
 import type { FieldDrag } from "../canvas-engine.js";
-import { canvasZoom } from "./canvas-zoom.js";
 import { startGripDrag } from "./grip-drag.js";
 import { componentSelector, elementOf, shownElementOf } from "./puck-dom.js";
 import { pageSize } from "./spacing-handles.js";
@@ -143,7 +142,8 @@ export function nearestStep(
  * Each grip is a button 24 × 40 px on screen, its target (UI rules §3, #1821), with its 8 px bar
  * drawn in it by `::before` across the edge as before, the rest of the target outside the element,
  * as far as the page has room there (`--wf-room`): the rest of it goes over the element, its bar
- * kept across the edge where it can be. **Never past the page's edge** (#2840): there it brought
+ * kept across the edge where it can be. One taller than its element ends where the page does
+ * (`--wf-room-below`). **Never past the page's edge** (#2840): there it brought
  * scrollbars, which narrowed the page and moved the grip back onto it, which took them away again,
  * until React stopped it and the canvas showed an error in place of the page.
  */
@@ -154,10 +154,10 @@ export const WIDTH_HANDLES_CSS = `
   pointer-events: none;
 }
 .wf-width-grip {
-  --wf-reach: min(20px / var(--wf-zoom, 1), var(--wf-room, 0px));
+  --wf-reach: clamp(0px, var(--wf-room, 0px), 20px / var(--wf-zoom, 1));
   --wf-bar-at: min(20px / var(--wf-zoom, 1) - var(--wf-reach), 16px / var(--wf-zoom, 1));
   position: absolute;
-  top: calc(50% - 20px / var(--wf-zoom, 1) - var(--wf-lift, 0px));
+  top: min(50% - 20px / var(--wf-zoom, 1), 100% + max(0px, var(--wf-room-below, 0px)) - 40px / var(--wf-zoom, 1));
   box-sizing: border-box;
   width: calc(24px / var(--wf-zoom, 1));
   height: calc(40px / var(--wf-zoom, 1));
@@ -185,34 +185,20 @@ export const WIDTH_HANDLES_CSS = `
 .wf-width-grip[data-side="right"]::before { left: var(--wf-bar-at); }
 `;
 
-/** Half a grip's height on screen: how far it reaches above and below the element's middle. */
-const HALF_GRIP = 20;
-
 /** Where the grips go, in the page's whole pixels. */
 type GripsAt = {
   /** The element's left and right edges, in from the outline's. */
   readonly left: number;
   readonly right: number;
-  /** The page's room outside each of those edges. */
+  /** The page's room outside each of those edges, below 0 where the edge is past the page's. */
   readonly roomLeft: number;
   readonly roomRight: number;
-  /** How far up from the element's middle, where they would reach below the page's end. */
-  readonly lift: number;
+  /** The page's room below the outline, which a grip taller than the element reaches into. */
+  readonly roomBelow: number;
 };
 
 /** Before they're measured: no room, so the first draw can't widen the page either. */
-const UNMEASURED: GripsAt = { left: 0, right: 0, roomLeft: 0, roomRight: 0, lift: 0 };
-
-/** Whether `a` and `b` are the same places. */
-function sameGrips(a: GripsAt, b: GripsAt): boolean {
-  return (
-    a.left === b.left &&
-    a.right === b.right &&
-    a.roomLeft === b.roomLeft &&
-    a.roomRight === b.roomRight &&
-    a.lift === b.lift
-  );
-}
+const UNMEASURED: GripsAt = { left: 0, right: 0, roomLeft: 0, roomRight: 0, roomBelow: 0 };
 
 /** Props of {@link WidthHandles}. */
 export type WidthHandlesProps = {
@@ -273,17 +259,11 @@ export function WidthHandles({
       // From where the grips' box is drawn, and the page's own size, never its scroll size, which
       // a grip past its edge would grow (#2242, pageSize).
       const page = pageSize(document);
-      const roomLeft = Math.max(0, Math.floor(around.left + left + frame.scrollX));
-      const roomRight = Math.max(
-        0,
-        Math.floor(page.width - (around.right - right + frame.scrollX)),
-      );
-      // A grip taller than the element reaches below it: up by what the page has no room for there.
-      const below = HALF_GRIP / canvasZoom(outline) - shown.height / 2;
-      const roomBelow = page.height - (shown.bottom + frame.scrollY);
-      const lift = Math.ceil(Math.max(0, below - Math.max(0, roomBelow)));
-      const next = { left, right, roomLeft, roomRight, lift };
-      setAt((now) => (sameGrips(now, next) ? now : next));
+      const roomLeft = Math.floor(around.left + left + frame.scrollX);
+      const roomRight = Math.floor(page.width - (around.right - right + frame.scrollX));
+      const roomBelow = Math.floor(page.height - (around.bottom + frame.scrollY));
+      const next = { left, right, roomLeft, roomRight, roomBelow };
+      setAt((now) => (sameJson(now, next) ? now : next));
     };
     resizes.observe(wrapper);
     resizes.observe(outline);
@@ -329,13 +309,16 @@ export function WidthHandles({
       right: box.right - (Number.parseFloat(style.paddingRight) || 0),
     };
     const anchor = anchorOf(rect, inner, props?.alignment);
+    // From the pointer to the edge it holds: the edge stays put until the pointer moves, wherever
+    // the grip was pressed, over the element too near the page's edge (#2840).
+    const toEdge = (grip.dataset["side"] === "left" ? rect.left : rect.right) - event.clientX;
     let current = before;
     report("start", before);
 
     const move = (moved: PointerEvent) => {
       const step = nearestStep(
         field.steps,
-        widthAt(anchor, moved.clientX, rect),
+        widthAt(anchor, moved.clientX + toEdge, rect),
         inner.right - inner.left,
       );
       if (step === undefined) return;
@@ -378,7 +361,7 @@ export function WidthHandles({
           style={
             {
               "--wf-room": `${side === "left" ? at.roomLeft : at.roomRight}px`,
-              "--wf-lift": `${at.lift}px`,
+              "--wf-room-below": `${at.roomBelow}px`,
             } as CSSProperties
           }
           data-wf-tip={t("canvas.width.handle", { field: field.label })}
