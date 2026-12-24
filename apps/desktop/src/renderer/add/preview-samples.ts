@@ -97,13 +97,14 @@ export type OwnItemContext = {
 };
 
 /**
- * What *Style this ‹kind›…* draws the person's own item with (#1772): the canvas's Site Settings
- * (`bindings`) and its pictures (`image`, #2837), so it shows the site's own contact details and
- * images as the page does. A contact detail the
- * site hasn't set is {@link previewContext}'s sample, so Contact buttons without any still show
- * their look; the preview then says so. Without the logo, which only the Header shows, and it has no *Style this…* (#1801),
- * and without the canvas's hints, which are the editor's words, not the site (§8.2): a button
- * without its link is greyed out without them, as the Add panel's.
+ * What the person's own items are drawn with, in *Style this ‹kind›…* (#1772) and in a shared
+ * section's card (`own.bare`, #2837): the canvas's Site Settings (`bindings`) and pictures
+ * (`image`), so they show the site's own contact details and images as the page does. A contact
+ * detail the site hasn't set is {@link previewContext}'s sample, so Contact buttons without any
+ * still show their look; the preview then says so. Without the logo, which only the Header shows,
+ * and it has no *Style this…* (#1801), and without the canvas's hints, which are the editor's
+ * words, not the site (§8.2): a button without its link is greyed out without them, as the Add
+ * panel's.
  */
 function ownItemContext(bindings: SiteBindings, image: RenderContext["image"]): SiteItemContext {
   const { logo: _logo, logoOnDark: _logoOnDark, ...canvas } = bindings;
