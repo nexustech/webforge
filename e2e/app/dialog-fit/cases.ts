@@ -289,8 +289,7 @@ function assistantTurnedOn(): FitCase {
       await expect(
         consent.getByText("Nothing leaves this computer: the model runs on it."),
       ).toBeVisible();
-      await consent.getByRole("button", { name: "Turn On", exact: true }).click();
-      await expect(consent).toHaveCount(0);
+      await answerQuestion(consent, "Turn On", "The assistant's consent", { exact: true });
       expect(await closeAll(page), "the assistant's settings closed").toBe(true);
       await expect(box(panel)).toBeVisible();
       return panel;

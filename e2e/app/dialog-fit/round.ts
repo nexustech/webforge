@@ -68,13 +68,22 @@ export type RoundRun = {
   readonly unchecked: string[];
 };
 
+/**
+ * Adds `what` to what `run` couldn't check, and logs it at once: a round stopped at the test's
+ * timeout never gets to list them at its end.
+ */
+function note(run: RoundRun, what: string): void {
+  run.unchecked.push(what);
+  console.log(`[dialog-fit] ${run.round.name}: couldn't be checked: ${what}`);
+}
+
 /** Runs `check` as a step named `name`. Whether it could be: said in `run.unchecked` if not. */
 async function checked(run: RoundRun, name: string, check: () => Promise<void>): Promise<boolean> {
   try {
     await test.step(name, check);
     return true;
   } catch (error) {
-    run.unchecked.push(`${name}: ${firstLines(error)}`);
+    note(run, `${name}: ${firstLines(error)}`);
     return false;
   }
 }
@@ -93,7 +102,8 @@ export async function checkCases(run: RoundRun, cases: readonly FitCase[]): Prom
     if (current === undefined) return false;
     const name = nameIn(each.name, current.window);
     if (failed >= GIVE_UP_AFTER) {
-      unchecked.push(
+      note(
+        run,
         `${nameIn("the rest", current.window)}: ${failed} cases couldn't be checked, so the round stopped`,
       );
       return false;
@@ -119,7 +129,7 @@ export async function checkCases(run: RoundRun, cases: readonly FitCase[]): Prom
       );
     }
     if (left.length > 0) {
-      unchecked.push(`${name}: ${left.join(" and ")}, so the app was started again`);
+      note(run, `${name}: ${left.join(" and ")}, so the app was started again`);
     }
     if (left.length > 0 || each.changesTheSite === true) await startAgain(run, current.window);
     if (unchecked.length > before) failed++;
@@ -134,9 +144,7 @@ async function startAgain(run: RoundRun, window: FitWindow): Promise<void> {
   try {
     run.context = await start(run.round, window);
   } catch (error) {
-    run.unchecked.push(
-      `${nameIn("the app", window)}, couldn't be started again: ${firstLines(error)}`,
-    );
+    note(run, `${nameIn("the app", window)}, couldn't be started again: ${firstLines(error)}`);
   }
 }
 
@@ -166,10 +174,12 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
     // About eighty cases in the two windows, each opened, measured and closed: 50 s to 3.5 minutes a
     // round in CI, the rounds that drive each case's changes of state the longest, and 960 × 600 in
     // Dark, on macOS, the longest of them (204 s of the 4 minutes it had, 24 Dec 2026, #2370). A
-    // window whose cases can't be checked stops after GIVE_UP_AFTER of them, each given up in 10 s,
-    // well within this: Add Page › Blog's case gives its click, its post's check and the switch back
-    // to Home 30 s each on CI, beyond the 10 s every other step has (#2481). Locally, three times as
-    // long: a machine busy with other worktrees' checks ran rounds 4–10 times slower than CI (#1690).
+    // window whose cases can't be checked stops after GIVE_UP_AFTER of them, each given up in 10 s:
+    // within this for one window, but maybe not for both, with the app started again after each, so
+    // what couldn't be checked is logged as it happens (`note`). Add Page › Blog's case gives its
+    // click, its post's check and the switch back to Home 30 s each on CI, beyond the 10 s every
+    // other step has (#2481). Locally, three times as long: a machine busy with other worktrees'
+    // checks ran rounds 4–10 times slower than CI (#1690).
     test.setTimeout(timeForRun(5 * 60_000));
     const run: RoundRun = { round, context: await start(round), unchecked: [] };
     const { unchecked } = run;
@@ -193,7 +203,8 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
         try {
           run.context = await showStartScreen(editor);
         } catch (error) {
-          unchecked.push(
+          note(
+            run,
             `the start screen, from File › Close Site: ${firstLines(error)}, so the app was started again`,
           );
           await startAgain(run, "start");
