@@ -64,7 +64,6 @@ export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
   isStoredComponentType,
-  isUnkeptDraft,
   type SnapshotComponent,
   type StoredComponent,
   storedComponentSchema,
