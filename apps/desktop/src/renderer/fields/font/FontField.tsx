@@ -221,8 +221,6 @@ export function FontField({
         type="button"
         size="sm"
         variant="outline"
-        // Across the column: its tooltip's wrapper stretches there, and the button fills it.
-        place="min-w-0"
         className="w-full min-w-0 justify-start"
         // "Headings, Inter": the field's label, then the font.
         aria-labelledby={`${labelId} ${actionId}`}

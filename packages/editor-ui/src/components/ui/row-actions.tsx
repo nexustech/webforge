@@ -165,9 +165,7 @@ export function RowActions({
 }: RowActionsProps) {
   const onCloseAutoFocus = menuDialog?.onCloseAutoFocus;
   return (
-    // Placed by a wrapper: an unavailable button has a tooltip's wrapper, which would sit in the
-    // row's flow under an absolute button.
-    <span className={cn("flex", className)}>
+    <>
       {/* Not modal: a modal menu hides the rest of the window from screen readers while its
           buttons stay focusable (axe: aria-hidden-focus), and a row's small menu needs no trap. */}
       <DropdownMenu
@@ -181,7 +179,7 @@ export function RowActions({
             aria-label={label}
             tooltip={label}
             {...(unavailable === undefined ? {} : { unavailable })}
-            className={QUIET_CONTROL_CLASSES}
+            className={cn(QUIET_CONTROL_CLASSES, className)}
           >
             <EllipsisIcon />
           </Button>
@@ -199,7 +197,7 @@ export function RowActions({
           {...(menuDialog === undefined ? {} : { menuDialog })}
         />
       )}
-    </span>
+    </>
   );
 }
 
