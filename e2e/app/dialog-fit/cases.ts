@@ -348,10 +348,12 @@ export const CASES: readonly FitCase[] = [
             await section.click();
             moved.push(...movedFaults(before, await fitOf(target), `its ${name} section`));
             moved.push(
-              ...fitFaults(await fitOf(target), round.rules).map((fault) => ({
-                ...fault,
-                says: `in ${name}, ${fault.says}`,
-              })),
+              ...fitFaults(await fitOf(target), round.rules, 0, round.scale !== undefined).map(
+                (fault) => ({
+                  ...fault,
+                  says: `in ${name}, ${fault.says}`,
+                }),
+              ),
             );
           }
           sectionFaults.set(page, moved);

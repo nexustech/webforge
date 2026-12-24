@@ -299,6 +299,11 @@ export type Fit = {
   /** Where the bar the page draws ends: 0 when none was found, which rule 2 reports. */
   readonly bar: number;
   readonly window: { readonly width: number; readonly height: number };
+  /**
+   * The window's size to a hundredth of a px (`visualViewport`), which `window` rounds to whole px:
+   * at a display scaling that's 652.8 where `window` says 653 (#2639).
+   */
+  readonly exact?: { readonly width: number; readonly height: number };
   /** What scrolls sideways in it, itself included: label or classes, and by how much. */
   readonly sideways: readonly string[];
   /** How far it scrolls itself, top to bottom: 0 when it doesn't. */
@@ -346,6 +351,10 @@ function readFit(target: Locator): Promise<Fit> {
       titleBar: Math.round(Math.max(bar, controls) * 10) / 10,
       bar: Math.round(bar * 10) / 10,
       window: { width: window.innerWidth, height: window.innerHeight },
+      exact: {
+        width: Math.round((window.visualViewport?.width ?? window.innerWidth) * 100) / 100,
+        height: Math.round((window.visualViewport?.height ?? window.innerHeight) * 100) / 100,
+      },
       sideways,
       ownScroll: scrolls(own.overflowY)
         ? Math.max(0, element.scrollHeight - element.clientHeight)
@@ -454,24 +463,40 @@ export async function fitOf(target: Locator): Promise<Fit> {
 }
 
 /**
- * The faults `fit` shows against rules 2–4, those of `rules` that are checked. `overlap` is how far
- * it may reach over the title bar: a menu hangs from its title there.
+ * How far past an edge rule 2 lets a box go when measured against the window's exact size: under
+ * the 0.32 px that Floating UI's rounding to whole screen pixels can move a menu at 150% and 156%
+ * (#2552), and over the 0.05 px a box's tenths and the size's hundredths can be out by (#2639).
  */
-export function fitFaults(fit: Fit, rules: readonly FitRule[], overlap = 0): FitFault[] {
+const EXACT_ROOM = 0.25;
+
+/**
+ * The faults `fit` shows against rules 2–4, those of `rules` that are checked. `overlap` is how far
+ * it may reach over the title bar: a menu hangs from its title there. With `exact`, rule 2 measures
+ * it against the window's exact size, allowing {@link EXACT_ROOM}: the rounds at a display scaling,
+ * where a screen pixel is under 1 px (#2639). Without, against its whole px, allowing half of one.
+ */
+export function fitFaults(
+  fit: Fit,
+  rules: readonly FitRule[],
+  overlap = 0,
+  exact = false,
+): FitFault[] {
   const faults: FitFault[] = [];
-  const { top, left, right, bottom, titleBar, window } = fit;
+  const { top, left, right, bottom, titleBar } = fit;
+  const window = (exact ? fit.exact : undefined) ?? fit.window;
+  const room = exact ? EXACT_ROOM : 0.5;
   // No title bar found, as when its data-slot is renamed: nothing to measure the top against, which
   // would pass every dialog where the window controls take no room (Linux, macOS).
   if (rules.includes(2) && fit.bar === 0) {
     faults.push({ rule: 2, says: 'no title bar measured: no [data-slot="title-bar"] drawn' });
   }
-  // Half a pixel for the interface zoom's rounding (#1195).
+  // Half a pixel for the interface zoom's rounding (#1195), or EXACT_ROOM.
   if (
     rules.includes(2) &&
-    (top < titleBar - overlap - 0.5 ||
-      left < -0.5 ||
-      right > window.width + 0.5 ||
-      bottom > window.height + 0.5)
+    (top < titleBar - overlap - room ||
+      left < -room ||
+      right > window.width + room ||
+      bottom > window.height + room)
   ) {
     faults.push({
       rule: 2,

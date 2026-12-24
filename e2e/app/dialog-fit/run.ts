@@ -261,7 +261,9 @@ export async function checkCase(context: Context, each: FitCase): Promise<void> 
   // A menu hangs from its title in the title bar, over its last 2 px.
   const overlap = each.kind === "menu" ? 2 : 0;
   let fit: Fit = await fitOf(target);
-  const faults = fitFaults(fit, rules, overlap);
+  // To the window's exact edge at a display scaling (#2639).
+  const exact = round.scale !== undefined;
+  const faults = fitFaults(fit, rules, overlap, exact);
   if (rules.includes(9)) faults.push(...(await selectFaults(target)));
   faults.push(...(await reasonFaults(each, rules, target)));
   if (rules.includes(7) && each.kind === "dialog")
@@ -276,7 +278,7 @@ export async function checkCase(context: Context, each: FitCase): Promise<void> 
         faults.push({ ...fault, change: change.name });
       }
       const changed = [
-        ...fitFaults(after, rules, overlap),
+        ...fitFaults(after, rules, overlap, exact),
         ...(rules.includes(9) ? await selectFaults(target) : []),
         ...(await reasonFaults(each, rules, target)),
       ];

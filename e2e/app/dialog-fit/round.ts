@@ -8,7 +8,7 @@ import { saveStatus } from "../save-status.js";
 import { CASES, type Context, connectAiApp, failSaves } from "./cases.js";
 import { ROUNDS } from "./rounds.js";
 import { checkCase, expectFaults, firstLines, start } from "./run.js";
-import { closeAll, removeFolders } from "./state.js";
+import { closeAll, leaveNothingShowing, removeFolders } from "./state.js";
 
 // Every dialog and panel fits the window (product owner, 26 Nov 2026; #1433): each one the UX/UI
 // review of 25 Nov 2026 opened (its §2), at 960 × 600 and 1366 × 768, in Dark and Light, at 125%
@@ -89,7 +89,16 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
           });
         }
         const closed = await closeAll(current.page).catch(() => false);
-        if (!closed || each.changesTheSite === true) {
+        // A tooltip the case left open is the case's, not the next one's to trip over (#2639).
+        const tooltip = closed
+          ? await leaveNothingShowing(current.page).catch((error: unknown) => firstLines(error))
+          : undefined;
+        if (tooltip !== undefined) {
+          unchecked.push(
+            `${each.name}: left a tooltip showing ("${tooltip}"), so the app was started again`,
+          );
+        }
+        if (!closed || tooltip !== undefined || each.changesTheSite === true) {
           if (!closed) {
             unchecked.push(`${each.name}: left something open, so the app was started again`);
           }
