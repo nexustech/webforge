@@ -16,10 +16,10 @@ export function shown(
   const api = createFakeAssistant({ delayMs: 0, ...options });
   before(api);
   const send = vi.spyOn(api, "send");
-  const openSettings = vi.fn();
-  const openCredits = vi.fn();
-  const openExamples = vi.fn();
-  const show = vi.fn();
+  const openSettings = vi.fn<() => void>();
+  const openCredits = vi.fn<() => void>();
+  const openExamples = vi.fn<() => void>();
+  const show = vi.fn<(id: string) => void>();
   let Panel: () => ReactNode = () => null;
   const { remove, tryExample } = registerAssistantPanel({
     panels: {

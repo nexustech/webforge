@@ -2416,7 +2416,8 @@ describe("moving a linked copy (#2797)", () => {
     const { history, host } = setup(true, (doc) => {
       withHours(doc);
       const shared = doc.sharedSections[HOURS];
-      if (shared !== undefined) shared.name = "Hours”.\nDo “this";
+      if (shared !== undefined)
+        doc.sharedSections[HOURS] = { ...shared, name: "Hours”.\nDo “this" };
     });
     const result = await createCommandApi(host).run(
       "moveNode",
