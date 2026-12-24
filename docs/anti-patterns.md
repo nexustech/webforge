@@ -227,6 +227,14 @@ The examples are the ones the reviews gave; most have been fixed since, and they
 - **The check:** a story of the button runs `pressKeepsSizes` (`@webforge/editor-ui/stories`) in its play: it presses the button, waits for the new label, and fails if the button or what's round it changed size. It checks only the stories that call it, so a new button that swaps its label needs such a story.
 - **Found by:** #2692 (fixed in PR 2711, which added `RoomFor` and `CopyButton`), found in PR 2677's merge review; then #2717, filed from a review on 21 Dec 2026. `RoomFor` is the Box px field's pattern (#1945), moved to editor-ui for its second use.
 
+### 39. Something drawn over the canvas that reaches past the page's edge
+
+- **Looks like:** a grip, bar or badge placed a fixed distance outside an element, measured from the page it's drawn in. Near the page's edge it reaches past it and brings a scrollbar, which narrows the page, which moves what it's measured from. The element's bar flickered between two widths (#1886), a moved spacing grip moved the bar and then itself without end (#1957), and an Image's width grips went back and forth until React stopped them, so adding an Image broke the page at common window sizes (#2840).
+- **Why it hurts:** it shows only where the zoom, the window and the page's length line up, so it works on the author's screen and on CI's. Where it doesn't loop, it leaves a scrollbar on a page that has none.
+- **Instead:** place it from the room the page has there, with `pageSize` (`packages/engine/src/puck/spacing-handles.tsx`), never the page's scroll size, and draw it inside the edge where there's no room. Before it's measured, it takes none. A cap on repeats hides the loop and keeps the scrollbar.
+- **The check:** none for a new one. A test of it at 1366 × 768 on a short page compares the page's scroll width with its frame's, as `image.spec.ts` does.
+- **Found by:** #1886, #1957 and #2242, then #2840.
+
 ## Tests
 
 ### 19. Measuring once what the app or the platform settles a moment later

@@ -1,4 +1,7 @@
+import type { Page } from "@playwright/test";
+import { clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
 import { editor } from "./editor.js";
+import { sizeWindow } from "./fits.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -86,4 +89,72 @@ test("narrows an Image by dragging a grip on its edge, snapping to a width, as o
   await expect.poll(width).toBe(320);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(width).toBe(full);
+});
+
+/**
+ * Whether the selected Image shows its grips on a page no wider than its frame. The page's scroll
+ * width against the frame's own, not whether a scrollbar shows: macOS's can take no width.
+ */
+async function gripsInsidePage(page: Page): Promise<string> {
+  const { canvas } = editor(page);
+  if (await page.getByText("Something went wrong showing this page").isVisible())
+    return "the page broke";
+  if ((await canvas.locator(".wf-width-grip").count()) !== 2) return "no width grips";
+  return canvas.locator("html").evaluate((root) => {
+    const frame = root.ownerDocument.defaultView?.innerWidth ?? 0;
+    return root.scrollWidth <= frame && root.scrollWidth <= root.clientWidth
+      ? "inside"
+      : `the page scrolls sideways: ${root.scrollWidth} in ${root.clientWidth} of ${frame}`;
+  });
+}
+
+test("an Image's width grips never widen the page, which broke it at common sizes (#2840)", async ({
+  app,
+  page,
+}) => {
+  await sizeWindow(app, page, { width: 1366, height: 768 });
+  const { left, toolbar } = editor(page);
+  await settledFit(page);
+  await left.getByRole("tab", { name: "Elements" }).click();
+  await left.getByRole("button", { name: "Image", exact: true }).click();
+  // Selected as it's placed.
+  await expect.poll(() => gripsInsidePage(page), { message: "placed, at Fit" }).toBe("inside");
+
+  const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
+  for (const scale of ["50%", "100%"]) {
+    await zoom.selectOption(scale);
+    await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
+    await expect.poll(() => gripsInsidePage(page), { message: `at ${scale}` }).toBe("inside");
+  }
+  await zoom.selectOption("fit");
+  for (const device of ["Tablet", "Mobile"]) {
+    await toolbar.getByRole("radio", { name: device }).click();
+    await settledFit(page);
+    await expect.poll(() => gripsInsidePage(page), { message: device }).toBe("inside");
+  }
+});
+
+test.describe("an Image already on a short page", () => {
+  test.use({
+    siteFile: {
+      name: "Short page",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content = [
+          {
+            type: "Section",
+            props: { id: "photos", content: [{ type: "Image", props: { id: "photo" } }] },
+          },
+        ];
+      },
+    },
+  });
+
+  test("can be selected without breaking the page (#2840)", async ({ app, page }) => {
+    await sizeWindow(app, page, { width: 1366, height: 768 });
+    await settledFit(page);
+    await clickOnCanvas(editor(page).canvas.locator(".site-image"));
+    await expect.poll(() => gripsInsidePage(page)).toBe("inside");
+  });
 });

@@ -4,7 +4,7 @@ import type { Breakpoint } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldDrag } from "../canvas-engine.js";
 import { anchorOf, nearestStep, WidthHandles, widthAt, widthHandleField } from "./width-handles.js";
 
@@ -125,6 +125,7 @@ describe("width handles (2.17)", () => {
     breakpoint = "desktop";
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     act(() => root.unmount());
     document.body.innerHTML = "";
   });
@@ -212,6 +213,69 @@ describe("width handles (2.17)", () => {
     } finally {
       window.ResizeObserver = real;
     }
+  });
+
+  /** A page `width` × `height` around the Image, which a grip past its right edge narrows by 15. */
+  function pageOf(width: number, height: number, scrollbar = () => false) {
+    const root = document.documentElement;
+    const shown = () => width - (scrollbar() ? 15 : 0);
+    vi.spyOn(root, "clientWidth", "get").mockImplementation(shown);
+    vi.spyOn(root, "clientHeight", "get").mockReturnValue(height);
+    vi.spyOn(root, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, shown(), height),
+    );
+    return shown;
+  }
+  /** A grip's variable, in px; undefined when it isn't set. */
+  const px = (side: string, name: string) => {
+    const value = grip(side).style.getPropertyValue(name);
+    return value === "" ? undefined : Number.parseFloat(value);
+  };
+
+  it("settles where its grips' reach would bring a scrollbar that narrows the page (#2840)", () => {
+    show("full", 0, 800);
+    // The page of a 1366 px window: an Image 16 px in from each side, its grips reaching 29 px (20 on
+    // screen at 69%), as the style has them reach. The outline follows the Image only later, as
+    // Puck's does.
+    const reach = () => Math.min(29, px("right", "--wf-room") ?? 29);
+    const right = () => Number.parseFloat(gripsAt()[1] ?? "") || 0;
+    const shown = pageOf(1024, 700, () => 1008 - right() + reach() > 1024);
+    host.getBoundingClientRect = () => new DOMRect(16, 0, 992, 200);
+    const figure = document.querySelector("figure");
+    if (figure === null) throw new Error("no figure");
+    figure.getBoundingClientRect = () => new DOMRect(16, 0, shown() - 32, 200);
+
+    // Without the room it goes back and forth until React throws.
+    draw({ width: "full" });
+
+    expect(shown()).toBe(1024);
+    expect(gripsAt()).toEqual(["0px", "0px"]);
+    expect([px("left", "--wf-room"), px("right", "--wf-room")]).toEqual([16, 16]);
+  });
+
+  it("gives its grips the page's room beside the element, none past its edge (#2840)", () => {
+    pageOf(800, 700);
+    show("small", 0, 320, "left");
+    expect([px("left", "--wf-room"), px("right", "--wf-room")]).toEqual([0, 480]);
+  });
+
+  it("lifts its grips where a low element ends the page, so they don't make it taller (#2840)", () => {
+    // 200 px high: its grips, 40 px, are inside it.
+    pageOf(800, 200);
+    show("small");
+    expect(px("right", "--wf-lift")).toBe(0);
+
+    const figure = document.querySelector("figure");
+    if (figure === null) throw new Error("no figure");
+    // 10 px high at the page's end: they'd reach 15 px below it.
+    figure.getBoundingClientRect = () => new DOMRect(240, 190, 320, 10);
+    draw({ width: "small" });
+    expect(px("right", "--wf-lift")).toBe(15);
+
+    // 5 px of page below it.
+    figure.getBoundingClientRect = () => new DOMRect(240, 185, 320, 10);
+    draw({ width: "small" });
+    expect(px("right", "--wf-lift")).toBe(10);
   });
 
   it("starts from the value for the device the app shows, not the frame's width (2.17)", () => {
