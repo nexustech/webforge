@@ -8,7 +8,7 @@ import {
   type Super,
 } from "acorn";
 import { full } from "acorn-walk";
-import { transform } from "sucrase";
+import { transform } from "sucrase/dist/index.js";
 import { readyForSucrase } from "./component-source.js";
 
 // Compiles one of a site's own components (ADR 0028 point 1): its TSX to a CommonJS module, after

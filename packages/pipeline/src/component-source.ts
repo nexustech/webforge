@@ -22,10 +22,10 @@ class ComponentSyntaxError extends Error {
  * for a variable too (`(type: unknown): type is Kind`), so the word alone doesn't tell.
  */
 const DECLARES: ReadonlyMap<string, RegExp> = new Map([
-  ["type", /^\S+ [=<]/],
+  ["type", /^[\p{ID_Start}$_]\S* [=<]/u],
   ["interface", /^\S+ (?:[{<]|extends )/],
-  ["namespace", /^\S+ [{.]/],
-  ["module", /^\S+ [{.]/],
+  ["namespace", /^[\p{ID_Start}$_]\S* [{.]/u],
+  ["module", /^[\p{ID_Start}$_]\S* [{.]/u],
   ["declare", /^(?!extends |in |is )\w/],
 ]);
 
@@ -144,8 +144,8 @@ function positionOf(error: unknown): number | undefined {
   return typeof pos === "number" ? pos : undefined;
 }
 
-/** Where an element may start. */
-const ELEMENT = /<[\p{ID_Start}$_>]/gu;
+/** Where an element may start: not after a value, where a `<` compares or gives a call its types. */
+const ELEMENT = /(?<![\p{ID_Continue}$)\]])<[\p{ID_Start}$_>]/gu;
 
 /** How many of the elements before an error are read again: the nearest. */
 const ELEMENTS_MAX = 12;
