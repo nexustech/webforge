@@ -135,6 +135,11 @@ export const ColumnsLayoutContext = createContext<Responsive<ColumnLayout> | nul
  */
 export type ImageFrame = { readonly ratio: number } | { readonly height: number } | null;
 
+/** `across`, `wider` times as wide: rounded up once it is, so a file is never narrower than shown. */
+export function widen(across: number, wider: number): number {
+  return wider === 1 ? Math.round(across) : Math.ceil(across * wider);
+}
+
 /**
  * The `sizes` of an image at most `maxPx` wide (none: as wide as it can be), in Columns laid out
  * as `layout` or in none, in a section whose content is at most `sectionPx` wide (none: Full, or
@@ -158,9 +163,6 @@ export function imageSizes(
   /** How much wider than its frame the picture shows, cut to a shape. */
   const scale = (cut: ImageFrame) =>
     cut !== null && "ratio" in cut ? Math.max(1, ratio / cut.ratio) : 1;
-  /** `across` that much wider, rounded up once it is, so the file is never narrower than shown. */
-  const widen = (across: number, wider: number) =>
-    wider === 1 ? Math.round(across) : Math.ceil(across * wider);
   /** How wide a set height shows the picture at least. */
   const coverPx = (cut: { readonly height: number }) => Math.ceil(cut.height * ratio);
   const shown = (breakpoint: Breakpoint) => {

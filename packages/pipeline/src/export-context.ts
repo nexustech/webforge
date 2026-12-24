@@ -189,6 +189,8 @@ export function pageRender(
   const { images, missing, documentPaths, bundled, thanksPage, cookieSettings, netlifyForms } =
     files;
   const warnings: BuildWarning[] = [];
+  /** The pictures gone from Media that this page has said so of: once each, however often asked. */
+  const reportedMissing = new Set<string>();
   const address = siteAddress(site);
   const paths = new Set(site.pages.map((each) => each.path));
   const pathById = new Map(site.pages.map((each) => [each.id as string, each.path]));
@@ -254,7 +256,9 @@ export function pageRender(
       if (image === undefined) {
         // The logos' are the site's one `missing-logo` (HF-1) and `missing-logo-on-dark` (HH-2),
         // not a warning on every page.
-        if (missing.has(id) && id !== site.logo && id !== site.logoOnDark) {
+        const isLogo = id === site.logo || id === site.logoOnDark;
+        if (missing.has(id) && !isLogo && !reportedMissing.has(id)) {
+          reportedMissing.add(id);
           warnings.push({ code: "missing-image", page: page.path, detail: id });
         }
         return null;
