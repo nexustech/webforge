@@ -176,14 +176,12 @@ function ItemFrame({
   // Measured again as an element's box widens or narrows: its height follows its width.
   // biome-ignore lint/correctness/useExhaustiveDependencies: measures again for a new box width only.
   useLayoutEffect(measure, [boxWidth]);
-  // As drawn: the page or the box scaled, at least the least height, the drawing in its middle.
-  const drawnWidth = own ? boxWidth : width * scale;
+  // As drawn: the page or the box scaled, at least the least height, the drawing in its middle. As
+  // wide as what's drawn, so no bare strip shows beside an element scaled down (#2837).
+  const drawnWidth = (own ? boxWidth : width) * scale;
   const drawnHeight = height * scale;
   const shownHeight = height === 0 ? undefined : Math.max(drawnHeight, OWN_BOX.minHeight);
-  const offset = {
-    x: own ? (boxWidth - boxWidth * scale) / 2 : 0,
-    y: shownHeight === undefined ? 0 : (shownHeight - drawnHeight) / 2,
-  };
+  const offsetY = shownHeight === undefined ? 0 : (shownHeight - drawnHeight) / 2;
   return (
     <div ref={place} aria-hidden className="pointer-events-none w-full">
       <div
@@ -201,7 +199,7 @@ function ItemFrame({
             width,
             height: height || ITEM_PLACEHOLDER_HEIGHT / scale,
             border: 0,
-            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+            transform: `translate(0px, ${offsetY}px) scale(${scale})`,
             transformOrigin: "top left",
           }}
         />

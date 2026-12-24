@@ -249,6 +249,27 @@ describe("createItemPreviews (3.13a)", () => {
     width.mockRestore();
   });
 
+  it("fits its outline to an element scaled down, with no bare strip beside it (#2837)", async () => {
+    const { compileCss } = setUp();
+    const previews = createItemPreviews(
+      { library: () => siteLibrary, theme: () => theme, compileCss },
+      { ...previewContext(), image: canvasImageResolver(shopPhoto()) },
+    );
+    const image: NodeDoc = { type: "Image", props: { id: "i", image: { mediaId: "shop" } } };
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
+    // Four times as tall as an element is drawn.
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
+
+    const { container } = render(previews(image, "desktop"));
+    await wait(20);
+    const frame = container.querySelector("iframe");
+    expect(frame?.style.transform).toBe("translate(0px, 0px) scale(0.25)");
+    expect(frame?.parentElement?.style.width).toBe("160px");
+    expect(frame?.parentElement?.style.height).toBe("200px");
+    width.mockRestore();
+    height.mockRestore();
+  });
+
   it("shows the last drawing as it was fitted until the next kind is drawn (#1712)", async () => {
     const { compileCss } = setUp();
     const previews = createItemPreviews({

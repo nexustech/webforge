@@ -21,6 +21,14 @@ const FAQ: NodeDoc = {
     overlayColor: "neutral",
   },
 };
+/** An Image on the page: taller than an element is drawn, so its preview is scaled down. */
+const IMAGE: NodeDoc = {
+  type: "Section",
+  props: {
+    id: "photo-section",
+    content: [{ type: "Image", props: { id: "photo", image: { mediaId: SHOP } } }],
+  },
+};
 /** A shared section holding nothing but the shop's picture. */
 const SHARED = {
   id: "shared-shop" as SharedSectionId,
@@ -39,7 +47,7 @@ test.use({
     name: "Pictures",
     build: (site, store) => {
       const home = site.pages[site.homePageId];
-      if (home !== undefined) home.doc.content = [FAQ];
+      if (home !== undefined) home.doc.content = [FAQ, IMAGE];
       site.sharedSections = { [SHARED.id]: SHARED };
       const { hash } = store.putAsset({
         mediaId: SHOP,
@@ -93,6 +101,31 @@ test("Style This FAQ… shows its background image under the overlay, on each de
   // The overlay is set here, and the image in the Content tab only (#2747).
   await expect(dialog.locator('[data-field="overlay"]')).toBeVisible();
   await expect(dialog.locator('[data-field="backgroundImage"]')).toHaveCount(0);
+});
+
+test("Style This Image… shows its picture, its outline only as wide as it", async ({
+  app,
+  page,
+}) => {
+  await sizeWindow(app, page, { width: 1366, height: 768 });
+  await (await editor(page).layersRow("Image")).click();
+  const { right } = editor(page);
+  await right.getByRole("tab", { name: "Style" }).click();
+  await right.getByRole("button", { name: "Style This Image…" }).click();
+  const desktop = page
+    .getByRole("dialog", { name: "Style this Image" })
+    .locator('iframe[title="Desktop"]');
+
+  const picture = desktop.contentFrame().locator("img");
+  await expect.poll(() => loadedWidth(picture)).toBeGreaterThan(0);
+  // The frame starts at its outline's edge: no strip of the dialog shows beside the page.
+  const strip = () =>
+    desktop.evaluate(
+      (frame) =>
+        frame.getBoundingClientRect().left -
+        (frame.parentElement?.getBoundingClientRect().left ?? Number.NaN),
+    );
+  await expect.poll(strip).toBeLessThanOrEqual(2);
 });
 
 test("a shared section holding only an Image has a card in the Add panel, with its picture", async ({
