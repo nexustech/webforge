@@ -4,10 +4,10 @@ import type userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { shown } from "../testing/assistant-panel.test-helper.js";
 import { earlierTurn, FAKE_STATUS, type FakeAssistantOptions } from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { measuredScrollers } from "../testing/scroller.test-helper.js";
-import { shown } from "./assistant-panel.test-helper.js";
 import { atFoot } from "./keep-foot.js";
 
 afterEach(() => {

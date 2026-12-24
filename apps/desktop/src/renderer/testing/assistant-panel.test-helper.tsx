@@ -2,10 +2,10 @@ import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
+import { registerAssistantPanel } from "../assistant/register-assistant-panel.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { createFakeAssistant, type FakeAssistantOptions } from "../testing/fake-assistant.js";
-import { sessionWith } from "../testing/fixtures.js";
-import { registerAssistantPanel } from "./register-assistant-panel.js";
+import { createFakeAssistant, type FakeAssistantOptions } from "./fake-assistant.js";
+import { sessionWith } from "./fixtures.js";
 
 /** The panel on a site, its component drawn as the window would. */
 export function shown(

@@ -12,11 +12,9 @@ import {
 } from "@webforge/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { commandHost } from "../ai/command-host.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
+import { shown } from "../testing/assistant-panel.test-helper.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { shown } from "./assistant-panel.test-helper.js";
 
 afterEach(cleanup);
 
@@ -44,16 +42,17 @@ function withHours(): SiteDoc {
   return site;
 }
 
-/** The assistant's commands on `session`'s site, as main runs them, each question allowed. */
-function commandsOn(session: EditorSession) {
-  const siteWide = createSiteWideConfirm({ askFirst: () => true });
-  siteWide.subscribe(() => {
-    if (siteWide.current() !== null) siteWide.answer(true);
+/** The assistant's commands on `session`'s site, each question allowed. */
+const commandsOn = (session: EditorSession) =>
+  createCommandApi({
+    history: session.history,
+    run: (label, recipe, kind) => session.edit(kind, label, recipe),
+    editing: () => false,
+    mode: () => "design",
+    published: () => false,
+    catalogue: session.catalogue,
+    confirm: async () => true,
   });
-  return createCommandApi(
-    commandHost(session, { getState: () => ({ mode: "design" }) as never }, siteWide),
-  );
-}
 
 /** What the assistant is told once a message is sent from the panel with `nodeId` selected. */
 async function toldWith(session: EditorSession, nodeId: string | null) {
