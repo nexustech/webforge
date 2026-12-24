@@ -4,7 +4,7 @@
 
 import type { FieldData, SnapshotComponent } from "@webforge/model";
 import { kindIn } from "./component-facts.js";
-import { acceptsFieldValue } from "./field-values.js";
+import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /**
@@ -28,12 +28,25 @@ const ITEM_LEFT_OUT: ReadonlySet<string> = new Set([...WEBFORGE_ONLY, "responsiv
 const without = (data: object, left: ReadonlySet<string>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(data).filter(([key]) => !left.has(key)));
 
-/** A field as a site's own component has it: without {@link WEBFORGE_ONLY}'s options. */
+/**
+ * A field as a site's own component has it: without {@link WEBFORGE_ONLY}'s options, set per
+ * device only where `defineComponent` lets a field be (a design token, C4), and a list's defaults
+ * only where its items' fields take them, as a component's own defaults are kept.
+ */
 function storedField(data: FieldData): FieldData {
   const field = without(data, WEBFORGE_ONLY);
+  if (!TOKEN_KINDS.has(data.kind)) delete field.responsive;
   if (data.kind === "list") {
-    field.fields = Object.fromEntries(
+    const fields = Object.fromEntries(
       Object.entries(data.fields).map(([name, item]) => [name, without(item, ITEM_LEFT_OUT)]),
+    );
+    field.fields = fields;
+    field.defaults = Object.fromEntries(
+      Object.entries(data.defaults).filter(([name, value]) => {
+        // An item's value is the same on every device.
+        const item = Object.hasOwn(data.fields, name) ? data.fields[name] : undefined;
+        return item !== undefined && acceptsFieldValue(item, value, { responsive: false });
+      }),
     );
   }
   // Only options were taken away, none of which a kind needs.
