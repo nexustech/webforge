@@ -23,14 +23,23 @@ const shortPage = (content: Readonly<Record<string, unknown>>[]): SiteFile => ({
   },
 });
 
-const story = { type: "TextSection", id: "story", title: "Our story", text: "<p>Hello.</p>" };
+// Little room inside, so the page is shorter than the window on Tablet and Mobile too.
+const padding = { top: "s", bottom: "s" };
+const story = {
+  type: "TextSection",
+  id: "story",
+  title: "Our story",
+  text: "<p>Hello.</p>",
+  padding,
+};
 const band = {
   type: "CallToAction",
   id: "band",
   colors: "inverse",
   title: "Like what you see?",
   text: "Say hello.",
-  buttonLabel: "Get in touch",
+  buttonLabel: "",
+  padding,
 };
 
 type Box = { readonly top: number; readonly bottom: number };
