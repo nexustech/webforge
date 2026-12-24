@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { screen, userEvent, waitFor, within } from "storybook/test";
 import type { ListedDestination } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
@@ -158,7 +159,9 @@ export const WithNetlify: Story = {
 export const Tested: Story = {
   play: async () => {
     await userEvent.click(
-      await screen.findByRole("button", { name: "Test the connection to “Rosa's Bakery”" }),
+      await takingClicks(
+        screen.findByRole("button", { name: "Test the connection to “Rosa's Bakery”" }),
+      ),
     );
     await screen.findByText(/Connected\. .* can publish your site here\./);
   },
@@ -167,7 +170,9 @@ export const Tested: Story = {
 /** Remove… asked about first: the saved password goes with it, outside Undo, so red (#1445). */
 export const RemoveDestination: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Remove “Old host”…" }));
+    await userEvent.click(
+      await takingClicks(screen.findByRole("button", { name: "Remove “Old host”…" })),
+    );
     await screen.findByRole("alertdialog", { name: "Remove “Old host”?" });
   },
 };
@@ -181,7 +186,7 @@ export const SavingAWebHost: Story = {
     publish: { ...publishWith([]), saveDestination: () => new Promise(() => undefined) },
   },
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Next" }));
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Next" })));
     const form = within(await screen.findByRole("dialog", { name: "Publish to Your Web Host" }));
     await userEvent.type(form.getByLabelText("Host", { exact: true }), "ftp.rosasbakery.co.uk");
     await userEvent.type(form.getByLabelText("User name", { exact: true }), "rosa");

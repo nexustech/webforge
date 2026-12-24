@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import type { PageId } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
@@ -54,7 +55,7 @@ export const NotAnAddress: Story = {
   args: { link: undefined },
   play: async () => {
     const dialog = within(document.body);
-    await userEvent.click(dialog.getByRole("radio", { name: "Web address" }));
+    await userEvent.click(await takingClicks(dialog.getByRole("radio", { name: "Web address" })));
     await userEvent.type(dialog.getByRole("textbox", { name: "Web address" }), "not a web address");
     // Left for the next control: its problem shows as it's left (#1756).
     await userEvent.tab();

@@ -1,3 +1,4 @@
+import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ANSWER_WITHIN_MS, aiInternalChannels, type BriefOutcome } from "../../shared/ipc/ai.js";
 import type { AiWindow } from "../ai-apps/ai-ipc.js";
@@ -175,6 +176,35 @@ describe("a brief, shown to the person (4.12a, AIB-5)", () => {
       status: "not-found",
     });
   });
+});
+
+describe("a brief's style brief (AS-1, #2773)", () => {
+  it("goes to the window as the app wrote it", async () => {
+    const { briefs, sent, answer } = setUp();
+    const styleBrief = "a".repeat(STYLE_BRIEF_MAX);
+    const asked = briefs.ask({ ...brief, styleBrief }, "Claude");
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.[2]).toMatchObject({ styleBrief });
+    await answer(sent[0]?.[1], "declined");
+    await asked;
+  });
+
+  it.each([
+    ["one character too long", `Calm.${"a".repeat(STYLE_BRIEF_MAX - 4)}`],
+    ["blank", "  "],
+  ])(
+    "is refused when it's %s, naming it and never repeating it, with nothing shown",
+    async (_, styleBrief) => {
+      const { briefs, sent } = setUp();
+      const answered = await briefs.ask({ ...brief, styleBrief }, "Claude");
+      expect(answered).toMatchObject({
+        status: "invalid",
+        message: expect.stringContaining("styleBrief"),
+      });
+      expect(JSON.stringify(answered)).not.toContain("Calm.");
+      expect(sent).toEqual([]);
+    },
+  );
 });
 
 describe("a brief the person takes a while over (4.12a, #778 review)", () => {

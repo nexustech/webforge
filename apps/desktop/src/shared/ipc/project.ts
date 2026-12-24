@@ -294,6 +294,11 @@ const newSiteRequestSchema = z.strictObject({
    * own check.
    */
   about: siteSettingsSchema.shape.general.shape.styleBrief,
+  /**
+   * The new site's style brief as an AI app's brief gave it and the person left it (AS-1, #2773).
+   * Never sent as `about`, which would also start the assistant's draft of the pages' words.
+   */
+  styleBrief: siteSettingsSchema.shape.general.shape.styleBrief,
   /** Made from an AI app's brief (4.12a): counted as one in the usage summary (5.40). */
   fromBrief: z.literal(true).optional(),
 });

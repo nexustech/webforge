@@ -220,6 +220,22 @@ describe("answers from an AI app's brief (4.12a, AIB-5)", () => {
     });
   });
 
+  it("sends a style brief as one, never as the paragraph the assistant drafts from (#2773)", () => {
+    const brief = { businessType: "trades", name: "Rapidfix" } as const;
+    const styleBrief = "Bold and simple.";
+    const given = answersFromBrief({ ...brief, styleBrief }, templates);
+    const request = quickStartRequest({ ...given, styleBrief: ` ${styleBrief} ` }, "My site");
+    expect(request.styleBrief).toBe(styleBrief);
+    expect(request).not.toHaveProperty("about");
+    // Cleared, or never given: none.
+    expect(quickStartRequest({ ...given, styleBrief: " " }, "My site")).not.toHaveProperty(
+      "styleBrief",
+    );
+    expect(quickStartRequest(answersFromBrief(brief, templates), "My site")).not.toHaveProperty(
+      "styleBrief",
+    );
+  });
+
   it("takes a palette and a theme of its own, and drops a kind the type changed away from", () => {
     const answers = answersFromBrief(
       { businessType: "food", name: "Rosa's", theme: "light", colours: { palette: "bistro" } },

@@ -434,10 +434,10 @@ describe("the site's labels in the owner's words (6.12, CC-1)", () => {
       ...before,
       general: { ...before.general, styleBrief: "Warm and calm." },
     });
-    expect(labels()).toEqual(["Changed the style brief"]);
+    expect(labels()).toEqual(["Changed Style brief"]);
     const { styleBrief: _, ...general } = session.history.document.getState().settings.general;
     saveSiteSettings(session, { ...before, general });
-    expect(labels()).toEqual(["Changed the style brief", "Changed the style brief"]);
+    expect(labels()).toEqual(["Changed Style brief", "Changed Style brief"]);
   });
 
   it("names the undo step for the labels when only they changed", () => {

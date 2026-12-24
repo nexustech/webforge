@@ -52,8 +52,14 @@ export function TextField({
     // rules §9.1, what they entered stays when there's a problem).
     const countId = `${id}-count`;
     const max = field.counted === true && field.multiline === true ? field.maxLength : undefined;
+    const counting = max !== undefined && stored.length >= max * COUNT_FROM;
     const count =
-      max !== undefined && stored.length >= max * COUNT_FROM ? (
+      max === undefined ? null : !counting ? (
+        // Its line is kept, empty, so the count's showing moves nothing below it (#2773).
+        <p aria-hidden="true" data-slot="count-room" className="m-0 text-2xs">
+          &nbsp;
+        </p>
+      ) : (
         // Over the limit in the error's colour, as the words and the status region say it too.
         <p
           id={countId}
@@ -64,7 +70,7 @@ export function TextField({
         >
           {plural("form.count", max, { length: formatNumber(stored.length) })}
         </p>
-      ) : null;
+      );
     // There before the count shows, so what it later says is read out.
     const status =
       max === undefined ? null : (
@@ -79,7 +85,7 @@ export function TextField({
       maxLength: max === undefined ? field.maxLength : undefined,
       disabled,
       "aria-invalid": errorId !== undefined,
-      "aria-describedby": describedBy(count === null ? undefined : countId, errorId, helpId),
+      "aria-describedby": describedBy(counting ? countId : undefined, errorId, helpId),
       onBlur: onCommit,
     };
     if (field.multiline !== true && field.inputType === "password") {

@@ -292,7 +292,7 @@ export const updateSettings = defineCommand({
     return {
       // The style brief alone is named for itself, as the dialog's Save names it (AS-1, 5.54).
       action: onlyStyleBriefChanged(before, after)
-        ? t("site.settings.history.styleBrief")
+        ? t("site.settings.history.setting", { setting: t("site.settings.styleBrief") })
         : t("site.settings.historySections", { sections }),
       structural: structural(input),
       kind: "props",

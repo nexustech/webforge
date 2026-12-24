@@ -458,8 +458,10 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
       businessKind: "AutoRepair",
       name: "Rapidfix Vehicle Repair",
       whatYouDo: "Servicing, MOTs and repairs",
+      styleBrief: "Bold and simple, for drivers in a hurry. Nothing fussy.",
       colours: { colour: "#c62828" },
     };
+    await sizeWindow(app, page, { width: 960, height: 600 });
     // What the brief offers to choose from needs no site.
     const choices = answer(
       await client.callTool({ name: "siteChoices", arguments: {} }),
@@ -478,6 +480,19 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
     });
     const quickStart = page.getByRole("dialog", { name: "Start a site" });
     await expect(quickStart.getByRole("button", { name: "Create site" })).toBeVisible();
+    // The style brief it gave (#2773) is in view as the step opens, in the smallest window: its
+    // label, its first lines and its help. The person changes it, and the site keeps their words.
+    const styleBrief = quickStart.getByRole("textbox", { name: /^Style brief/ });
+    await expect(styleBrief).toHaveValue(brief.styleBrief);
+    for (const part of [
+      quickStart.getByText(/^Style brief/),
+      styleBrief,
+      quickStart.getByText(/^The AI app wrote this/),
+    ]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+    expect(fitFaults(await fitOf(quickStart), [2, 3])).toEqual([]);
+    await styleBrief.fill("Calm and simple.");
     await quickStart.getByRole("button", { name: "Create site" }).click();
     expect(await briefOutcome(client, created)).toEqual({
       status: "done",
@@ -495,6 +510,7 @@ test("an AI app's brief opens the quick start filled in; Create makes the site, 
       name: "Rapidfix Vehicle Repair",
       businessType: "trades",
       businessKind: "AutoRepair",
+      styleBrief: "Calm and simple.",
     });
 
     // Another, left open past the request's wait (`ANSWER_WITHIN_MS`, 25 s): the app is answered

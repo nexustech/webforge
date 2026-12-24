@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { pressKeepsSizes } from "@webforge/editor-ui/stories";
+import { pressKeepsSizes, takingClicks } from "@webforge/editor-ui/stories";
 import { screen, userEvent, within } from "storybook/test";
 import { claudeDesktop } from "../../shared/ai-clients/claude-desktop.js";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
@@ -98,7 +98,7 @@ export const Paired: Story = {
 export const AddressCopied: Story = {
   play: async () => {
     const copy = await screen.findByRole("button", { name: "Copy this app's address: Cursor" });
-    await pressKeepsSizes(copy, "Copied", "li");
+    await pressKeepsSizes(await takingClicks(copy), "Copied", "li");
   },
 };
 
@@ -107,7 +107,7 @@ export const AddressLineCopied: Story = {
   play: async () => {
     const line = await screen.findByRole("region", { name: "Address for AI apps" });
     const copy = within(line).getByRole("button", { name: "Copy the address" });
-    await pressKeepsSizes(copy, "Copied", "section");
+    await pressKeepsSizes(await takingClicks(copy), "Copied", "section");
   },
 };
 
@@ -197,7 +197,7 @@ const pairing = (then: Then = "waiting", from: McpStatus = ON): McpApi => {
  * with none.
  */
 const addAs = (choice: string, name?: string) => async () => {
-  await userEvent.click(await screen.findByRole("button", { name: "Add AI App…" }));
+  await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Add AI App…" })));
   await userEvent.click(screen.getByRole("radio", { name: choice }));
   if (name !== undefined) await userEvent.type(screen.getByRole("textbox", { name: "Name" }), name);
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -207,7 +207,7 @@ const addAs = (choice: string, name?: string) => async () => {
 /** *Add AI app*: the four kinds of app, Claude Desktop first (5.13). */
 export const Adding: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Add AI App…" }));
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Add AI App…" })));
   },
 };
 
@@ -268,7 +268,9 @@ export const OtherAppAdded: Story = {
 /** Removing an app asks first: it's cut off, and its pairing gone for good, so the button is red (#1445). */
 export const Removing: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Remove “Cursor”…" }));
+    await userEvent.click(
+      await takingClicks(screen.findByRole("button", { name: "Remove “Cursor”…" })),
+    );
     await screen.findByRole("alertdialog");
   },
 };

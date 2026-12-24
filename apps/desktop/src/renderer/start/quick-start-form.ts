@@ -1,8 +1,9 @@
 import type { FormField, FormSchema, FormSpec, ListItem } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import type { Day } from "@webforge/model";
+import { type Day, siteSettingsSchema } from "@webforge/model";
 import { type BusinessDetails, businessDetailsSchema } from "@webforge/templates";
-import { contactDetailFields } from "../site-settings/index.js";
+import { z } from "zod";
+import { contactDetailFields, styleBriefField } from "../site-settings/index.js";
 import "../shell/form-messages.js";
 import type { QuickStartAnswers } from "./quick-start.js";
 
@@ -123,4 +124,25 @@ export function detailsSpec(): FormSpec<DetailsValues, BusinessDetails> {
     },
   ];
   return { fields, schema: detailsSchema, toModel };
+}
+
+/** The style brief as typed (AS-1, #2773). */
+export type StyleBriefValues = { readonly styleBrief: string };
+
+/** The style brief's schema: the model's own check, so its limit is Site Settings'. */
+const styleBriefSchema = z.object({
+  styleBrief: siteSettingsSchema.shape.general.shape.styleBrief,
+});
+
+/**
+ * The style brief an AI app's brief gave (AS-1, #2773), asked as Site Settings asks it: a form of
+ * its own, above the contact details, whose heading and text aren't about it.
+ */
+export function styleBriefSpec(): FormSpec<StyleBriefValues, z.infer<typeof styleBriefSchema>> {
+  return {
+    fields: [styleBriefField(t("quickStart.styleBriefHint"))],
+    schema: styleBriefSchema,
+    // Cleared, it's left out: no style brief.
+    toModel: ({ styleBrief }) => (styleBrief.trim() === "" ? {} : { styleBrief }),
+  };
 }
