@@ -68,12 +68,20 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
     }
   });
 
-  it("names a list by its components' ids, alike in any order", () => {
+  it("names a list by its components' ids and names, alike in any order", () => {
     const one = withStoredComponents(siteLibrary, [priceCard, component("own2000000000000")]);
     const other = withStoredComponents(siteLibrary, [component("own2000000000000"), priceCard]);
 
-    expect(one.key).toBe("own:own2000000000000,pricecard0000000");
+    expect(one.key).toBe(
+      'own:[["own2000000000000","Price card"],["pricecard0000000","Price card"]]',
+    );
     expect(other.key).toBe(one.key);
+    // Renamed, it's another list: a page's report, kept under the key, names it as it is now.
+    const renamed = withStoredComponents(siteLibrary, [
+      component("pricecard0000000", { label: "Price list" }),
+      component("own2000000000000"),
+    ]);
+    expect(renamed.key).not.toBe(one.key);
   });
 
   it("keeps a default only where its field can hold it, rich text cleaned", () => {

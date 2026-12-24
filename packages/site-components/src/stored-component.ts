@@ -35,8 +35,9 @@ export function drawableIn(library: ComponentLibrary, type: string): boolean {
 
 /**
  * `library` with the site's own `components` too (C1): a new list, each slot that accepts a place
- * taking those of its place, named by their ids (`key`). Nothing draws them yet, so their ids alone
- * tell two lists apart; C2 (#2160) adds a hash of each one's source.
+ * taking those of its place, named (`key`) by what a build of it depends on. Nothing draws them
+ * yet, so that is each one's id and its name, which a build's report gives for one left out (the
+ * page cache keeps a page's report under the key); C2 (#2160) adds a hash of each one's source.
  */
 export function withStoredComponents(
   library: ComponentLibrary,
@@ -45,6 +46,8 @@ export function withStoredComponents(
   const added = Object.fromEntries(
     components.map((component) => [component.type, storedComponentDef(component)]),
   );
-  const ids = components.map((component) => component.id).sort();
-  return { ...withComponents(library, added), key: `own:${ids.join(",")}` };
+  const named = components
+    .map((component) => [component.id, component.descriptor.label] as const)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return { ...withComponents(library, added), key: `own:${JSON.stringify(named)}` };
 }
