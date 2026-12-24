@@ -72,6 +72,8 @@ export const theme = {
   // Under the Theme tab's lists, where a built-in theme or pairing says who it suits (#2109).
   "theme.fonts.ownAbout": "These fonts aren't one of the listed pairs",
   "theme.preset.ownAbout": "A theme of your own, which began as “{name}”",
+  // A built-in theme an AI changed, or that took a brand colour as the site was made.
+  "theme.preset.changedAbout": "Began as “{name}”, with changes since",
   "theme.fonts.heading": "Headings",
   "theme.fonts.body": "Body text",
   // The third font (3.22, PF-5): only what an element's or a title's Font sets to Accent uses it.

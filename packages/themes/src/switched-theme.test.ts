@@ -10,7 +10,7 @@ import {
 import { testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { themePreset } from "./presets.js";
-import { switchedTheme } from "./switched-theme.js";
+import { looksAsBuiltIn, switchedTheme } from "./switched-theme.js";
 
 const bistro = themePreset("bistro") ?? DEFAULT_THEME;
 
@@ -86,5 +86,21 @@ describe("switchedTheme (#2788, #2109)", () => {
     const used = mine.map(({ id }) => id);
     const next = { ...bistro, ownColors: colours("theirs", 5) };
     expect(ids(switchedTheme(site({ ownColors: mine }, used), next, isColorField))).toEqual(used);
+  });
+});
+
+describe("looksAsBuiltIn (#2109)", () => {
+  it("holds for a built-in theme, whatever own colours and Animations the site has", () => {
+    expect(looksAsBuiltIn(bistro)).toBe(true);
+    const kept = { ...bistro, ownColors: [colour("sky")], animations: "lively" } as const;
+    expect(looksAsBuiltIn({ ...kept, ownColors: [...kept.ownColors] })).toBe(true);
+  });
+
+  it("doesn't once any other part of it changes, nor for one this app doesn't list", () => {
+    const { primary: _primary, ...others } = bistro.colors;
+    const blue = { ...others, primary: { l: 0.5, c: 0.2, h: 260 } };
+    expect(looksAsBuiltIn({ ...bistro, colors: blue })).toBe(false);
+    expect(looksAsBuiltIn({ ...bistro, fonts: DEFAULT_THEME.fonts })).toBe(false);
+    expect(looksAsBuiltIn({ ...bistro, preset: "from-a-newer-version" })).toBe(false);
   });
 });

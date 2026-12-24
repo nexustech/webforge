@@ -8,6 +8,7 @@ import {
   sameJson,
   type ThemeTokens,
 } from "@webforge/model";
+import { themePreset } from "./presets.js";
 import { isTokenSetting, keepTokenValue, THEME_SETTINGS } from "./theme-settings.js";
 
 /**
@@ -27,13 +28,32 @@ export function switchedTheme(
   next: ThemeTokens,
   isColorField: IsColorField,
 ): ThemeTokens {
-  const theme = copyTheme(next);
-  for (const setting of THEME_SETTINGS) {
-    if (setting.siteWide && isTokenSetting(setting)) keepTokenValue(theme, site.theme, setting);
-  }
+  const theme = withSiteWide(next, site.theme);
   const ownColors = ownColoursOf(site, theme, isColorField);
   if (ownColors.length > 0) theme.ownColors = ownColors;
   return theme;
+}
+
+/** A copy of `next` with each setting that is the site's choice (`siteWide`) as `theme` has it. */
+function withSiteWide(next: ThemeTokens, theme: ThemeTokens): ThemeTokens {
+  const copy = copyTheme(next);
+  for (const setting of THEME_SETTINGS) {
+    if (setting.siteWide && isTokenSetting(setting)) keepTokenValue(copy, theme, setting);
+  }
+  return copy;
+}
+
+/**
+ * Whether `theme` still looks as the built-in theme it's named for, so that one's words describe it
+ * (#2109). An AI's change, or a brand colour given as the site was made, leaves the name and not the
+ * look. What a site keeps in any theme, its own colours and its Animations, is no change.
+ */
+export function looksAsBuiltIn(theme: ThemeTokens): boolean {
+  const builtIn = themePreset(theme.preset);
+  if (builtIn === undefined) return false;
+  const { ownColors: _own, ...look } = theme;
+  const { ownColors: _builtIn, ...expected } = withSiteWide(builtIn, theme);
+  return sameLook(look, expected);
 }
 
 /** Whether `a` and `b` look the same on the page: the same tokens, whatever they're named (2.23). */

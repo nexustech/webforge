@@ -12,6 +12,7 @@ import {
   contrastIssues,
   FONT_PAIRINGS,
   isEssentialColour,
+  looksAsBuiltIn,
   pairingOf,
   readableShade,
   TEXT_PX,
@@ -117,6 +118,37 @@ function presetOptions({ theme, own }: FieldContext) {
   ];
 }
 
+/**
+ * What the line under the theme list says (#2109): a built-in theme's words only while the site
+ * looks as it does. The person's own, or a built-in one an AI or a brand colour has changed, may
+ * look nothing like it: that says which theme it began as. None for one this app doesn't list.
+ */
+function themeAbout(theme: ThemeTokens): string | undefined {
+  const name = presetName(theme.preset);
+  if (theme.own !== undefined) return t("theme.preset.ownAbout", { name });
+  const about = presetAbout(theme.preset);
+  return about === undefined || looksAsBuiltIn(theme)
+    ? about
+    : t("theme.preset.changedAbout", { name });
+}
+
+/** Every line {@link themeAbout} may say, for the room they take. */
+const themeLines = () =>
+  THEME_PRESETS.flatMap(({ preset }) => {
+    const name = presetName(preset);
+    return [
+      presetAbout(preset) ?? "",
+      t("theme.preset.ownAbout", { name }),
+      t("theme.preset.changedAbout", { name }),
+    ];
+  });
+
+/** Every line under the font pairings, for the room they take. */
+const pairingLines = () => [
+  ...FONT_PAIRINGS.map(({ id }) => pairingAbout(id) ?? ""),
+  t("theme.fonts.ownAbout"),
+];
+
 /** `setting`'s field in the Theme tab, or none for a setting the tab doesn't draw. */
 function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelField | undefined {
   const { theme, advanced } = context;
@@ -128,15 +160,11 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
   };
   switch (setting.kind) {
     case "theme": {
-      // The person's own may no longer look as the theme it began as: that's all it says (#2109).
-      const about =
-        theme.own === undefined
-          ? presetAbout(theme.preset)
-          : t("theme.preset.ownAbout", { name: presetName(theme.preset) });
+      const about = themeAbout(theme);
       return {
         kind: "select",
         ...common,
-        ...(about === undefined ? {} : { help: about, helpOnValue: true }),
+        ...(about === undefined ? {} : { help: about, helpAmong: themeLines() }),
         options: presetOptions(context),
         value: theme.own === undefined ? theme.preset : ownValue({ own: theme.own }),
       };
@@ -162,7 +190,7 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
       return {
         kind: "select",
         ...common,
-        ...(about === undefined ? {} : { help: about, helpOnValue: true }),
+        ...(about === undefined ? {} : { help: about, helpAmong: pairingLines() }),
         options: [
           ...FONT_PAIRINGS.map((each) => ({ label: pairingName(each.id), value: each.id })),
           ...(pairing === undefined ? [{ label: t("theme.fonts.own"), value: OWN_PAIRING }] : []),

@@ -314,7 +314,7 @@ export function FieldRow({
           id={helpId}
           className={cn(
             "flex flex-col gap-1",
-            !wide && (field.helpOnValue === true ? "col-span-2" : "col-start-2"),
+            !wide && (field.helpAmong === undefined ? "col-start-2" : "col-span-2"),
           )}
         >
           {field.warning === undefined ? null : (
@@ -324,14 +324,19 @@ export function FieldRow({
             </p>
           )}
           {field.help === undefined ? null : (
-            <p
-              className={cn(
-                "text-2xs text-muted-foreground",
-                field.helpOnValue === true && "min-h-[2lh]",
-              )}
-            >
-              {field.help}
-            </p>
+            <div className="grid text-2xs text-muted-foreground *:col-start-1 *:row-start-1">
+              <p>{field.help}</p>
+              {/* The room for the tallest line, at any width and text size: drawn unseen in the
+                  same place, and by CSS, so it's no text of the page's. */}
+              {field.helpAmong?.map((line) => (
+                <span
+                  key={line}
+                  aria-hidden
+                  data-line={line}
+                  className="invisible before:content-[attr(data-line)]"
+                />
+              ))}
+            </div>
           )}
           {field.source === undefined ? null : <SourceLine source={field.source} />}
         </div>

@@ -64,7 +64,7 @@ export {
   surfaceOf,
   TEXT_PX,
 } from "./surface.js";
-export { sameLook, switchedTheme } from "./switched-theme.js";
+export { looksAsBuiltIn, sameLook, switchedTheme } from "./switched-theme.js";
 export type { ThemeContrast } from "./theme-contrast.js";
 export { MOST_CONTRAST_PAIRS, themeContrast, themeContrastSchema } from "./theme-contrast.js";
 export {

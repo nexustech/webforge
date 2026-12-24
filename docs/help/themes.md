@@ -17,7 +17,7 @@ You'll find the **Theme** tab in the right column, beside Site and Media, or und
 
 ## Choosing a theme
 
-The **Theme** list at the top of the Theme tab shows your own themes first, then the built-in ones. Under the list, a line says what the theme you have is like and who it suits, or, for one of your own, which theme it began as. You'll see the same words under each theme in New Site, in Start a Site and in Theme Studio's **Themes**, so you can choose by your kind of business. They're only a guide: any theme works for any site.
+The **Theme** list at the top of the Theme tab shows your own themes first, then the built-in ones. Under the list, a line says what the theme you have is like and who it suits. If the theme is one of your own, or it has changed since you chose it, such as by an AI app or your brand colour in Start a Site, the line says which theme it began as. You'll see the same words under each theme in New Site, in Start a Site and in Theme Studio's **Themes**, so you can choose by your kind of business. They're only a guide: any theme works for any site.
 
 - **Light:** Plain and bright, a neutral start for any business.
 - **Dark:** Plain and dark, a neutral start for any business.

@@ -189,9 +189,15 @@ export const HeaderSectionHighlight: Story = {
   },
 };
 
+/** Every line {@link HelpOnTheValue}'s fields may say. */
+const THEME_LINES = [
+  "Bold and editorial, for boutiques, jewellers, bookshops and magazines",
+  "Plain and clear, for any business",
+];
+
 /**
  * Help that says what the value chosen is like (#2109), as under the Theme tab's lists: across the
- * row, with room for two lines whatever it says, so the field below stays put as it changes.
+ * row, with room for the tallest line it may be, so the field below stays put as it changes.
  */
 export const HelpOnTheValue: Story = {
   args: {
@@ -206,7 +212,7 @@ export const HelpOnTheValue: Story = {
         value: "gazette",
         options: [{ label: "Gazette", value: "gazette" }],
         help: "Bold and editorial, for boutiques, jewellers, bookshops and magazines",
-        helpOnValue: true,
+        helpAmong: THEME_LINES,
       },
       {
         name: "pairing",
@@ -216,7 +222,7 @@ export const HelpOnTheValue: Story = {
         value: "simple",
         options: [{ label: "Simple", value: "simple" }],
         help: "Plain and clear, for any business",
-        helpOnValue: true,
+        helpAmong: THEME_LINES,
       },
       {
         name: "size",

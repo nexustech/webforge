@@ -39,8 +39,8 @@ const label = (key: string) => (isMessageKey(key) ? t(key) : undefined);
 
 /**
  * What a brief chooses from (4.12a, AIB-5): each business type with its kinds, templates (and
- * their pages) and page recipes; the themes, each with what it's like and who it suits (#2109); and the curated palettes. The `siteChoices`
- * tool, which needs no site open.
+ * their pages) and page recipes; the themes, each with what it's like and who it suits (#2109); and
+ * the curated palettes. The `siteChoices` tool, which needs no site open.
  */
 export function siteChoices(templates: readonly BriefTemplate[]) {
   return {
