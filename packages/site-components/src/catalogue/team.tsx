@@ -1,12 +1,18 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
-import type { ReactNode } from "react";
-import { CARD_ROWS } from "../card-rows.js";
+import { type ReactNode, use } from "react";
+import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
+import {
+  contentWidthClass,
+  defineSection,
+  SectionWidthContext,
+  TEXT_FIELD,
+  TITLE_FIELD,
+} from "../frame.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
-import { PlacedPicture, pictureField } from "../picture.js";
+import { PlacedPicture, pictureField, pictureRatio, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
@@ -84,6 +90,7 @@ function TeamMemberView({
   readonly context: RenderContext;
 }) {
   const { layout, hover } = useTeamItems();
+  const sectionPx = use(SectionWidthContext);
   const picture = (className: string, sizes: string) => (
     <PlacedPicture
       placed={photo}
@@ -115,11 +122,18 @@ function TeamMemberView({
       </div>
     );
   }
+  const shown = placedPicture(photo, context);
+  const cardSizes = cardPictureSizes({
+    threeFrom: 768,
+    sectionPx,
+    shape: 1,
+    ratio: shown === null ? 1 : pictureRatio(shown),
+  });
   return (
     <div
       className={`site-team-member wf-card flex flex-col overflow-hidden rounded-box bg-base-200${hover}`}
     >
-      {picture("aspect-square w-full", "(min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw")}
+      {picture("aspect-square w-full", cardSizes)}
       <div className="p-6">{words}</div>
     </div>
   );

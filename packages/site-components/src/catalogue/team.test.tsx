@@ -72,6 +72,34 @@ describe("the Team section", () => {
     expect(gone.querySelector(".site-team-member img")).toBeNull();
   });
 
+  it("asks for a card's photo as wide as it shows, never wider than the section (#2638)", () => {
+    const sizesOf = (width: number, props: Record<string, unknown> = {}) =>
+      pageOf(
+        renderComponent(
+          "Team",
+          { items: sam(), ...props },
+          {
+            ...context,
+            image: () => ({ ...photo, width }),
+          },
+        ),
+      )
+        .querySelector(".site-team-member img")
+        ?.getAttribute("sizes");
+
+    // Three across from 768 px: a third of the window, and of the section's 1152 px at most.
+    expect(sizesOf(400)).toBe(
+      "(min-width: 768px) min(384px, 33vw), (min-width: 640px) 50vw, 100vw",
+    );
+    expect(sizesOf(400, { contentWidth: "full" })).toBe(
+      "(min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw",
+    );
+    // Twice as wide as it's tall, cut to a square: it shows twice the card's width.
+    expect(sizesOf(800)).toBe(
+      "(min-width: 768px) min(768px, 66vw), (min-width: 640px) 100vw, 200vw",
+    );
+  });
+
   it("grows every card under the pointer when the section says so, and none unless it does", () => {
     const plain = pageOf(render({ items: sam() }));
     const growing = pageOf(render({ hover: "grow" }));

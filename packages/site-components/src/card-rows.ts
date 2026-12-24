@@ -1,3 +1,5 @@
+import { widen } from "./catalogue/column-layouts.js";
+
 /**
  * Rows of cards, laid out as a grid lays them but with a last row that isn't full centred
  * (#1372): wrapping flex rows, each card the width of one column, so one or two Pricing plans
@@ -50,3 +52,28 @@ export const CARD_ROWS = {
   twoThreeLgGap8:
     "flex flex-wrap justify-center gap-8 *:w-full sm:*:w-[calc((100%-var(--spacing)*8)/2)] lg:*:w-[calc((100%-var(--spacing)*16)/3)]",
 } as const;
+
+/**
+ * How wide the picture across the top of a card shows, for its `sizes`, in one of the rows above
+ * that go two then three across: three from `threeFrom` px, in a section `sectionPx` wide or, with
+ * none, as wide as the page (#2558, #2638). A picture wider in proportion (`ratio`, its width ÷ its
+ * height) than the `shape` it's cut to shows wider than the card, to cover its height, so it asks
+ * for that width.
+ */
+export function cardPictureSizes({
+  threeFrom,
+  sectionPx,
+  shape,
+  ratio,
+}: {
+  readonly threeFrom: 768 | 1024;
+  readonly sectionPx: number | undefined;
+  readonly shape: number;
+  readonly ratio: number;
+}): string {
+  const wider = Math.max(1, ratio / shape);
+  const fluid = `${widen(33, wider)}vw`;
+  // Below the section's own width, a third of the window is less than a third of the section.
+  const third = sectionPx === undefined ? fluid : `min(${widen(sectionPx / 3, wider)}px, ${fluid})`;
+  return `(min-width: ${threeFrom}px) ${third}, (min-width: 640px) ${widen(50, wider)}vw, ${widen(100, wider)}vw`;
+}

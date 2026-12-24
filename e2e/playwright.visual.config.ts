@@ -2,16 +2,17 @@ import { defineConfig } from "@playwright/test";
 import { SCREENSHOT_TOLERANCE } from "./visual/tolerance.js";
 
 // The editor UI's and the site components' stories (packages/editor-ui, packages/site-components):
-// axe on every story in each theme (and, for site components, on Desktop and Mobile), and
-// screenshots in the pinned Linux CI container (R8), where fonts and rendering are stable. Build
-// both Storybooks first: `pnpm visual` at the repository root does all of it. Screenshots are
-// compared only when VISUAL_SCREENSHOTS=1, so local runs on Windows or macOS check accessibility
-// only. Keep the ports in step with visual/stories.spec.ts.
+// axe on every story in each theme (and, for site components, on Desktop and Mobile, and those
+// tagged `wide` at 1920 × 1080), and screenshots in the pinned Linux CI container (R8), where fonts
+// and rendering are stable. Build both Storybooks first: `pnpm visual` at the repository root does
+// all of it. Screenshots are compared only when VISUAL_SCREENSHOTS=1, so local runs on Windows or
+// macOS check accessibility only. Keep the ports in step with visual/stories.spec.ts.
 //
 // The templates' thumbnails (2.14b) are a project of their own: each template's home page, built by
 // the pipeline, screenshotted beside the template (`packages/templates/templates/<id>/`), in the
 // same container, so CI checks them as it does the stories. `pnpm template-thumbnails` rewrites
-// them. Every page of every template is another (2.16): axe and screenshots on Desktop and Mobile.
+// them. Every page of every template is another (2.16): axe and screenshots on Desktop, Mobile
+// and at 1920 × 1080 (#2638).
 const EDITOR_PORT = 6107;
 const SITE_PORT = 6108;
 
@@ -50,8 +51,8 @@ export default defineConfig({
       // A desktop page's first screen; cards show it scaled down.
       use: { viewport: { width: 1280, height: 800 } },
     },
-    // Every page of every template, on Desktop and Mobile (2.16): axe, and screenshots beside the
-    // stories'.
+    // Every page of every template, on Desktop, Mobile and at 1920 × 1080 (2.16, #2638): axe, and
+    // screenshots beside the stories'.
     { name: "template-pages", testMatch: /template-pages\.spec\.ts$/, timeout: 120_000 },
   ],
   webServer: [
