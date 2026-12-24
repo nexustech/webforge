@@ -274,4 +274,5 @@ The trials, in the packaged app on CI's runners (24 Dec 2026):
   - a TypeScript `namespace`, which sucrase leaves out without a word;
   - `<!--` and `-->` where a script reads them as a comment and the check read them as code;
   - compiled code of more than ten times the longest source.
+- **An import that's used only for its types, or not at all, is left out** instead of refused, as TypeScript leaves it out. No code of it is left to run.
 - **The check still isn't a boundary.** A name built as the code runs gets past it. The hidden view's page policy (point 2) is what stops that.
