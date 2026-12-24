@@ -26,7 +26,7 @@ import type { ComponentType, ReactNode } from "react";
 import type { EditPreviews } from "./previews.js";
 
 /** A choice offered by a field: its translated label and the stored value. */
-export type FieldOption = {
+type FieldOption = {
   readonly label: string;
   readonly value: string;
   /**

@@ -3,7 +3,7 @@
   "category": "shop",
   "example": false,
   "site": {
-    "formatVersion": 25,
+    "formatVersion": 26,
     "settings": {
       "general": {
         "name": "Fern & Clay",
@@ -1244,6 +1244,7 @@
       ]
     },
     "sharedSections": {},
-    "collections": {}
+    "collections": {},
+    "components": {}
   }
 }

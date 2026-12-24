@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { siteDocArbitrary } from "../test/arbitraries.js";
 import v24Site from "../test/fixtures/v24/site.json" with { type: "json" };
 import v25Site from "../test/fixtures/v25/site.json" with { type: "json" };
+import v26Site from "../test/fixtures/v26/site.json" with { type: "json" };
 import {
   MIGRATIONS,
   migrateSite,
@@ -32,6 +33,13 @@ const themeAnimations =
     throw new Error("No migration from format 24");
   });
 
+/** Format 25 → 26 (`MIGRATIONS[25]`). */
+const siteComponents =
+  MIGRATIONS[25] ??
+  ((): never => {
+    throw new Error("No migration from format 25");
+  });
+
 /**
  * The site format 0.6.0 saves at: the release a site older than the floor is sent to (5.53). It
  * opens every older format and saves at this one, so the floor can be no higher.
@@ -39,18 +47,38 @@ const themeAnimations =
 const RELEASE_0_6_0_FORMAT = 25;
 
 describe("migrateSite", () => {
-  it("opens the format 25 fixture unchanged, with the theme's Animations (MO-1)", () => {
-    const site = migrateSite(v25Site);
+  it("opens the format 26 fixture unchanged, with its own component (C1)", () => {
+    const site = migrateSite(v26Site);
 
-    expect(site).toEqual(v25Site);
+    expect(site).toEqual(v26Site);
     expect(site.formatVersion).toBe(SITE_FORMAT_VERSION);
-    expect(site.theme.animations).toBe("subtle");
+    expect(Object.values(site.components).map((component) => component.type)).toEqual([
+      "custom:pricecard0000000",
+    ]);
   });
 
-  it("opens the format 24 fixture as format 25, as it was, its Animations Off (MO-1)", () => {
+  it("opens the format 25 fixture as format 26, as it was, with no components of its own (C1)", () => {
+    const site = migrateSite(v25Site);
+
+    expect(site).toEqual({ ...v25Site, formatVersion: 26, components: {} });
+    expect(site.theme.animations).toBe("subtle");
+    expect(siteComponents({ formatVersion: 25 })).toEqual({ formatVersion: 26, components: {} });
+  });
+
+  it("keeps a part its format 25 site already has, for the schema to check (C1)", () => {
+    const components = { a: { id: "a" } };
+
+    expect(siteComponents({ formatVersion: 25, components })).toEqual({
+      formatVersion: 26,
+      components,
+    });
+    expect(formatError(() => migrateSite({ ...v25Site, components })).code).toBe("invalid");
+  });
+
+  it("opens the format 24 fixture as format 26, as it was, its Animations Off (MO-1)", () => {
     const site = migrateSite(v24Site);
 
-    expect(site).toEqual({ ...v24Site, formatVersion: 25 });
+    expect(site).toEqual({ ...v24Site, formatVersion: 26, components: {} });
     expect(site.theme.animations).toBeUndefined();
     expect(themeAnimations({ formatVersion: 24 })).toEqual({ formatVersion: 25 });
   });
@@ -62,6 +90,15 @@ describe("migrateSite", () => {
 
     expect(error.code).toBe("newer-format");
     expect(error.formatVersion).toBe(25);
+  });
+
+  it("is refused as a newer format by a build that reads format 25, as 0.6.0 does, never opened to lose its components (C1)", () => {
+    const error = formatError(() =>
+      migrateSiteWith(v26Site, { migrations: MIGRATIONS, currentVersion: RELEASE_0_6_0_FORMAT }),
+    );
+
+    expect(error.code).toBe("newer-format");
+    expect(error.formatVersion).toBe(26);
   });
 
   it("keeps the format 24 fixture's Gallery settings and a picture's link (#1531)", () => {
@@ -109,7 +146,7 @@ describe("migrateSite", () => {
   });
 
   it("reports a newer format, so the site can open read-only", () => {
-    const error = formatError(() => migrateSite({ ...v25Site, formatVersion: 99 }));
+    const error = formatError(() => migrateSite({ ...v26Site, formatVersion: 99 }));
 
     expect(error.code).toBe("newer-format");
     expect(error.formatVersion).toBe(99);
@@ -244,7 +281,7 @@ describe("migrateSite with a malformed file (R14)", () => {
     }
     return top;
   }
-  const withContent = (site: typeof v25Site, content: unknown[], formatVersion: number) => ({
+  const withContent = (site: typeof v26Site, content: unknown[], formatVersion: number) => ({
     ...site,
     formatVersion,
     pages: {
@@ -260,7 +297,7 @@ describe("migrateSite with a malformed file (R14)", () => {
     const deep = [nested(100_000)];
 
     for (const formatVersion of [SITE_FORMAT_VERSION, OLDEST_SITE_FORMAT]) {
-      const error = formatError(() => migrateSite(withContent(v25Site, deep, formatVersion)));
+      const error = formatError(() => migrateSite(withContent(v26Site, deep, formatVersion)));
       expect(error.code).toBe("invalid");
     }
   });
@@ -284,7 +321,7 @@ describe("migrateSite with a malformed file (R14)", () => {
   });
 
   it("opens a site nested as deeply as a page plausibly is", () => {
-    const site = migrateSite(withContent(v25Site, [nested(40)], SITE_FORMAT_VERSION));
+    const site = migrateSite(withContent(v26Site, [nested(40)], SITE_FORMAT_VERSION));
 
     expect(site.pages[site.homePageId]?.doc.content).toHaveLength(1);
   });
@@ -296,7 +333,7 @@ describe("migrateSite with a malformed file (R14)", () => {
 
     for (const content of [[inSection], [deeper]]) {
       const error = formatError(() =>
-        migrateSite(withContent(v25Site, content, SITE_FORMAT_VERSION)),
+        migrateSite(withContent(v26Site, content, SITE_FORMAT_VERSION)),
       );
       expect(error.code).toBe("invalid");
     }
@@ -315,7 +352,7 @@ describe("migrateSite with a malformed file (R14)", () => {
         },
       },
     ];
-    expect(() => migrateSite(withContent(v25Site, lists, SITE_FORMAT_VERSION))).not.toThrow();
+    expect(() => migrateSite(withContent(v26Site, lists, SITE_FORMAT_VERSION))).not.toThrow();
   });
 });
 
@@ -328,6 +365,8 @@ type Raw = Record<string, unknown> & { formatVersion: number };
 const DOWN: Readonly<Record<number, (site: Raw) => Raw>> = {
   // 25 → 24: a theme had no Animations; the sites below have none.
   24: (site) => ({ ...site, formatVersion: 24 }),
+  // 26 → 25: a site had no components of its own; the sites below have none.
+  25: ({ components: _, ...site }) => ({ ...site, formatVersion: 25 }),
 };
 
 /** `site` taken down to format `version`. */
@@ -341,15 +380,19 @@ function downTo(site: SiteDoc, version: number): Raw {
   return raw;
 }
 
-/** Sites a format 24 file could have become: any current site whose theme sets no Animations. */
+/**
+ * Sites a format 24 file could have become: any current site whose theme sets no Animations, with
+ * no components of its own.
+ */
 const migratableSite = siteDocArbitrary.map((site): SiteDoc => {
   const { animations: _, ...theme } = site.theme;
-  return { ...site, theme };
+  return { ...site, theme, components: {} };
 });
 
 describe("migrations, down and up (standards §5)", () => {
-  // 200 generated sites take under a second alone, but over 5 s on a busy machine (once, in a
-  // full pnpm check): a timeout of its own, as the storage tests have, so load can't fail it.
+  // 200 generated sites take 7 to 14 s alone on the shared Windows machine, and took 41.5 s in a
+  // full pnpm check:quick there (#2805, which looks for why): a timeout of its own, as the storage
+  // tests have, with room above that, so load can't fail it.
   it("brings a site taken down to any format from the floor back to the same site", () => {
     fc.assert(
       fc.property(
@@ -361,5 +404,5 @@ describe("migrations, down and up (standards §5)", () => {
       ),
       { numRuns: 200 },
     );
-  }, 30_000);
+  }, 90_000);
 });
