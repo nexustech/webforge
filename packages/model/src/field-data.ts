@@ -4,7 +4,8 @@
 //
 // Site files hold it (a component's descriptor, since format 26), so a change to its shape is a
 // change to the site format: a new SITE_FORMAT_VERSION, with its migration. `components.test.ts`
-// fails until the format's entry in its SHAPES says so.
+// fails until the format's entry in its SHAPES says so. A tighter check (a `refine`) is one too,
+// though SHAPES can't see it: a file an older build wrote may no longer open.
 
 import { z } from "zod";
 import { BOX_SIDES } from "./box.js";
@@ -35,13 +36,16 @@ const common = {
 };
 
 /**
- * A list item's field's name: a field's, and never `id`, `type` or `props`, which would make an item
- * look like an element (`defineComponent` refuses them too).
+ * Names a list field's items can't give a field: `id` is the item's own, and `type` and `props`
+ * would make it look like an element, so a site holding it would no longer open (R14). Both
+ * `defineComponent` and a site's own components (C1) refuse them.
  */
-const listItemFieldNameSchema = fieldNameSchema.refine(
-  (name) => name !== "id" && name !== "type" && name !== "props",
-  { message: "A list item's field can't take this name" },
-);
+export const RESERVED_ITEM_FIELDS: ReadonlySet<string> = new Set(["id", "type", "props"]);
+
+/** A list item's field's name: a field's, and none of {@link RESERVED_ITEM_FIELDS}. */
+const listItemFieldNameSchema = fieldNameSchema.refine((name) => !RESERVED_ITEM_FIELDS.has(name), {
+  message: "A list item's field can't take this name",
+});
 
 const listItemFieldDataSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("text"), inline: z.boolean().optional() }),
@@ -105,14 +109,48 @@ export const fieldDataSchema = z.discriminatedUnion("kind", [
   /** Some of the site's pages by id (HF-8): the menu's to leave out, others to add, or any (HF-5). */
   z.strictObject({ ...common, kind: z.literal("pages"), from: z.enum(["menu", "others", "all"]) }),
   z.strictObject({ ...common, kind: z.literal("icon") }),
-  z.strictObject({
-    ...common,
-    kind: z.literal("list"),
-    itemLabel: z.string(),
-    fields: z.record(listItemFieldNameSchema, listItemFieldDataSchema),
-    defaults: z.record(z.string(), z.unknown()),
-  }),
+  z
+    .strictObject({
+      ...common,
+      kind: z.literal("list"),
+      itemLabel: z.string(),
+      fields: z.record(listItemFieldNameSchema, listItemFieldDataSchema),
+      /** What a new item starts with: Add item copies them all into it. */
+      defaults: z.record(z.string(), z.unknown()),
+    })
+    // Only for its items' fields: any other key would go into each item added, `props` included.
+    .refine(
+      (list) => Object.keys(list.defaults).every((name) => Object.hasOwn(list.fields, name)),
+      {
+        message: "A list's default is for one of its items' fields",
+        path: ["defaults"],
+      },
+    ),
 ]);
 
 /** See {@link fieldDataSchema}. */
 export type FieldData = z.infer<typeof fieldDataSchema>;
+
+/** A field as {@link choicesOf} reads it: its kind, and a choice field's options or steps. */
+type ChoiceShape = {
+  readonly kind: string;
+  readonly options?: readonly { readonly value: string }[];
+  readonly steps?: readonly { readonly value: string }[];
+};
+
+/**
+ * The values of a field with a fixed set of choices, undefined for any other: a select's, a
+ * colour's or a spacing's options, a slider's steps.
+ */
+export function choicesOf(field: ChoiceShape): readonly string[] | undefined {
+  switch (field.kind) {
+    case "select":
+    case "color":
+    case "spacing":
+      return (field.options ?? []).map((choice) => choice.value);
+    case "slider":
+      return (field.steps ?? []).map((choice) => choice.value);
+    default:
+      return undefined;
+  }
+}

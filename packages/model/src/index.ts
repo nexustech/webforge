@@ -111,7 +111,12 @@ export {
   settingsFactKeys,
   siteFactKeys,
 } from "./facts.js";
-export { type FieldData, fieldDataSchema } from "./field-data.js";
+export {
+  choicesOf,
+  type FieldData,
+  fieldDataSchema,
+  RESERVED_ITEM_FIELDS,
+} from "./field-data.js";
 export { safeFileName } from "./file-names.js";
 export type {
   FileTransferDestination,

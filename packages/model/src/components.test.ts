@@ -178,17 +178,41 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
       { label: "Small", value: "sm" },
       { label: "Large", value: "lg" },
     ];
-    const size = (choices: unknown, kind = "select", key = "options") => ({
-      size: { kind, label: "Size", [key]: choices },
+    const size = (choices: unknown, kind = "select", key = "options", responsive = false) => ({
+      size: { kind, label: "Size", [key]: choices, ...(responsive ? { responsive } : {}) },
     });
     expect(refusals(withChanges({}, { fields: size(options), defaults: { size: "lg" } }))).toEqual(
       [],
     );
-    // One for each device, each a choice (F-ED-4).
-    const perDevice = { base: "sm", md: "lg" };
+    // One for each device, each a choice, on a field set per device (F-ED-4), as Columns' are.
+    const perDevice = { $responsive: { desktop: "lg", tablet: "sm", mobile: "sm" } };
+    const responsiveSize = (default_: unknown) =>
+      refusals(
+        withChanges(
+          {},
+          { fields: size(options, "select", "options", true), defaults: { size: default_ } },
+        ),
+      );
+    expect(responsiveSize(perDevice)).toEqual([]);
+    expect(responsiveSize({ $responsive: { desktop: "sm" } })).toEqual([]);
+    expect(responsiveSize("sm")).toEqual([]);
+    for (const value of [
+      {},
+      { $responsive: {} },
+      { $responsive: { desktop: "md" } },
+      { $responsive: { desktop: "sm", watch: "sm" } },
+      { $responsive: { tablet: "sm" } },
+      { base: "sm", md: "lg" },
+      { banana: "sm" },
+    ]) {
+      expect(responsiveSize(value), JSON.stringify(value)).toEqual([
+        "A default is one of its field's choices",
+      ]);
+    }
+    // Set per device only where its field is.
     expect(
       refusals(withChanges({}, { fields: size(options), defaults: { size: perDevice } })),
-    ).toEqual([]);
+    ).toEqual(["A default is one of its field's choices"]);
     for (const [kind, key] of [
       ["select", "options"],
       ["color", "options"],
@@ -201,7 +225,7 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
           `${kind} ${choices.length}`,
         ).toEqual(["A field of choices has some, each once"]);
       }
-      for (const value of ["md", 3, { base: "sm", md: "md" }, ["sm"]]) {
+      for (const value of ["md", 3, { $responsive: { desktop: "sm" } }, {}, ["sm"]]) {
         expect(
           refusals(
             withChanges({}, { fields: size(options, kind, key), defaults: { size: value } }),
@@ -229,6 +253,42 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
     expect(refusals(withChanges({}, { fields: list({}, []), defaults: {} }))).toEqual([
       "A field of choices has some, each once",
     ]);
+    // An item's field is never set per device, whatever it says (as a value it holds is read).
+    const perItem = {
+      items: {
+        ...list({ size: { $responsive: { desktop: "a" } } }).items,
+        fields: {
+          size: {
+            kind: "select",
+            label: "Size",
+            options: [{ label: "A", value: "a" }],
+            responsive: true,
+          },
+        },
+      },
+    };
+    expect(refusals(withChanges({}, { fields: perItem, defaults: {} }))).toEqual([
+      "A default is one of its field's choices",
+    ]);
+  });
+
+  it("gives a list defaults only for its items' fields, which Add item copies into each", () => {
+    const list = (defaults: Record<string, unknown>) => ({
+      rows: {
+        kind: "list",
+        label: "Rows",
+        itemLabel: "Row",
+        fields: { caption: { kind: "text", label: "Caption" } },
+        defaults,
+      },
+    });
+    expect(refusals(withChanges({}, { fields: list({ caption: "x" }), defaults: {} }))).toEqual([]);
+    for (const name of ["props", "type", "colour"]) {
+      expect(
+        refusals(withChanges({}, { fields: list({ [name]: "x" }), defaults: {} })),
+        name,
+      ).toEqual(["A list's default is for one of its items' fields"]);
+    }
   });
 
   it("has defaults only for its fields", () => {
@@ -285,6 +345,10 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
  * changes only with a new SITE_FORMAT_VERSION, which adds its entry here. Never change an entry
  * that a build has shipped with: only a zod upgrade that writes the same shape differently may,
  * once the shape is checked to be the same.
+ *
+ * A JSON Schema leaves out custom checks (zod's `refine`), so this misses a tighter rule on a name,
+ * a choice or a default. That can make a file an older build accepted invalid just as surely, and
+ * needs the same care: a new format with a migration that mends such files, or no change.
  */
 const SHAPES: Readonly<Record<number, string>> = {
   26: "452cb9826104d0d8",
