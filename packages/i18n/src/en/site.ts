@@ -303,9 +303,9 @@ export const site = {
     "Type your wording, or remove this label to keep the standard one.",
   "site.settings.error.labelTwice": "This label is changed above already. Remove one of them.",
   "site.settings.history.labels": "Changed Labels on your site",
-  "site.settings.history.styleBrief": "Changed the style brief",
-  // One of General's pictures alone (HF-1, HH-2): "Changed Logo for dark backgrounds".
-  "site.settings.history.picture": "Changed {setting}",
+  // The style brief alone, or one of General's pictures (AS-1, HF-1, HH-2), by its name in the
+  // dialog: "Changed Style brief", "Changed Logo for dark backgrounds".
+  "site.settings.history.setting": "Changed {setting}",
   "site.settings.logo": "Logo",
   "site.settings.logoHint": "Shown in the Header, in place of the site's name or beside it.",
   "site.settings.logoOnDark": "Logo for dark backgrounds",

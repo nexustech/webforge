@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RESERVED_NODE_PROPS } from "./documents.js";
+import { documentIssue, RESERVED_NODE_PROPS } from "./documents.js";
 import { choicesOf, type FieldData, fieldDataSchema, fieldNameSchema } from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
 import { responsiveSchema } from "./responsive.js";
@@ -13,10 +13,17 @@ import { responsiveSchema } from "./responsive.js";
 
 /**
  * The longest source a component can have, in characters: a component of a few hundred lines is
- * a few thousand. The file is outside input, so its part is bounded; compiling it later bounds its
- * output on its own.
+ * a few thousand. The file is outside input, so its part is bounded; its compiled code has a
+ * bound of its own, {@link COMPILED_COMPONENT_MAX}.
  */
 export const COMPONENT_SOURCE_MAX = 100_000;
+
+/**
+ * The longest a component's compiled code can be, in characters (C2): an ordinary one grows
+ * about 1.6 times, and one that's all empty elements 9.8 times. One that repeats a short name for
+ * a long import can grow without end, which this stops.
+ */
+export const COMPILED_COMPONENT_MAX = 10 * COMPONENT_SOURCE_MAX;
 
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
 const COMPONENT_LABEL_MAX = 100;
@@ -228,6 +235,26 @@ export const storedComponentSchema = componentShape.refine(typeOfItsId, TYPE_ISS
 
 /** See {@link storedComponentSchema}. */
 export type StoredComponent = z.infer<typeof storedComponentSchema>;
+
+/**
+ * Whether `component` is a draft the person hasn't kept (C12, #2170, shows it): a label for the
+ * list, and the one reader of `kept`. Never trust: whether its code runs is decided on this
+ * computer, whatever the file says (ADR 0028 point 2), so a build never gets `kept` at all
+ * ({@link snapshotComponentSchema}).
+ */
+export const isUnkeptDraft = (component: Pick<StoredComponent, "kept">): boolean => !component.kept;
+
+/**
+ * `value` as one of the site's own components its file can keep, or nothing: its own check, and
+ * the site's at its place there (`site.components[id]`, two deep), which refuses keys such as
+ * `constructor` and nesting deeper than a site may (R14). A component the editor makes is checked
+ * by it before it joins the site, so a save never refuses it (C1).
+ */
+export function storableComponent(value: unknown): StoredComponent | undefined {
+  if (documentIssue(value, 2) !== undefined) return undefined;
+  const parsed = storedComponentSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
 
 /** The site's own components by id: the `components` part of its file. */
 export const componentsDocSchema = z.record(componentIdSchema, storedComponentSchema);

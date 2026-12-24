@@ -154,6 +154,11 @@ export const siteBriefSchema = z.strictObject({
   name: z.string().trim().min(1).max(SITE_NAME_MAX),
   /** *What you do*: one line, Site Settings' description. */
   whatYouDo: businessDetailsSchema.shape.description,
+  /**
+   * The site's first style brief (AS-1, #2773), in the person's words: shown on the step the quick
+   * start opens on, for them to change or clear. None is made up when it's left out.
+   */
+  styleBrief: siteSettingsSchema.shape.general.shape.styleBrief,
   /** One of the type's templates; its first when left out. */
   template: z.enum(TEMPLATE_IDS).optional(),
   /** A theme preset; the template's when left out. */

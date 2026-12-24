@@ -58,6 +58,12 @@ export const history = {
   "history.detachedSharedSection": "Detached “{name}”",
   "history.renamedSharedSection": "Renamed “{name}” to “{newName}”",
   "history.deletedSharedSection": "Deleted shared section “{name}”",
+  // One of the site's own components, by the name it has (C1, #2159). No noun: the glossary keeps
+  // "component" out of the main interface, and C7 (#2165) settles the word.
+  "history.addedComponent": "Added “{name}”",
+  "history.changedComponent": "Changed “{name}”",
+  "history.keptComponent": "Kept “{name}”",
+  "history.deletedComponent": "Deleted “{name}”",
   // An element the user named in Layers, used as {item} above.
   "history.namedItem": "“{name}”",
 } as const;

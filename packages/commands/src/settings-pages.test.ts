@@ -435,7 +435,7 @@ describe("the style brief (AS-1, 5.54)", () => {
     });
     expect(history.document.getState().settings.general.styleBrief).toBe("Bold, for students.");
     const labels = history.state.getState().entries.map((entry) => entry.label);
-    expect(labels.at(-1)).toMatch(/Changed the style brief$/);
+    expect(labels.at(-1)).toMatch(/Changed Style brief$/);
 
     await createCommandApi(host).run("updateSettings", { general: { styleBrief: null } }, unasked);
     expect(confirm.mock.calls[1]?.[0].description).toBe(

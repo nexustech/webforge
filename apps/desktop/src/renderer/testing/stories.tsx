@@ -1,5 +1,6 @@
 import { TooltipProvider } from "@webforge/editor-ui";
-import type { SiteDoc } from "@webforge/model";
+import { formatNumber, plural } from "@webforge/i18n";
+import { type SiteDoc, STYLE_BRIEF_MAX } from "@webforge/model";
 import {
   type ReactElement,
   type ReactNode,
@@ -7,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { expect, fireEvent, waitFor, within } from "storybook/test";
 import type { EditorSession } from "../editor/editor-session.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { ContextualToolbarsProvider } from "../shell/contextual-toolbar-context.js";
@@ -156,4 +158,35 @@ export async function scrollToTop(element: HTMLElement): Promise<void> {
   for (let each = element.parentElement; each !== null; each = each.parentElement) {
     each.scrollTop = Math.round(each.scrollTop);
   }
+}
+
+/** A line of a long style brief, for {@link longStyleBrief}. */
+const STYLE_BRIEF_LINE = "Warm and calm, for families; cream and soft browns, nothing loud. ";
+
+/** A style brief of at least `length` characters, in whole lines, for a story near or over its limit. */
+export const longStyleBrief = (length: number) =>
+  STYLE_BRIEF_LINE.repeat(Math.ceil(length / STYLE_BRIEF_LINE.length)).trim();
+
+/**
+ * Checks that the count of `brief`, a style brief's field in the dialog open, shows as its text
+ * nears its limit and moves `below`, what comes after it, nowhere (#2773). Puts its text back.
+ */
+export async function expectCountMovesNothing(
+  brief: HTMLTextAreaElement,
+  below: HTMLElement,
+): Promise<void> {
+  const body = within(brief.ownerDocument.body);
+  const top = () => below.getBoundingClientRect().top - brief.getBoundingClientRect().top;
+  // Opening, the dialog grows to its size, which would change what is measured.
+  await waitFor(() => expect(body.getByRole("dialog").getAnimations()).toHaveLength(0));
+  const before = top();
+  const words = brief.value;
+  const near = "a".repeat(STYLE_BRIEF_MAX * 0.8);
+  fireEvent.change(brief, { target: { value: near } });
+  await body.findByText(
+    plural("form.count", STYLE_BRIEF_MAX, { length: formatNumber(near.length) }),
+  );
+  await expect(top()).toBe(before);
+  fireEvent.change(brief, { target: { value: words } });
+  await waitFor(() => expect(brief).toHaveValue(words));
 }

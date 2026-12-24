@@ -178,6 +178,26 @@ describe("makeNewSite (2.14a)", () => {
     expect(made().readSite().settings.general.styleBrief).toBe(about);
   });
 
+  it("keeps an AI app's style brief, there and nowhere else, over a paragraph sent with it (#2773)", async () => {
+    const styleBrief = "Bold and simple, for drivers in a hurry.";
+    await makeNewSite(
+      writer(),
+      sitePath,
+      {
+        name: "Rapidfix",
+        theme: "workshop",
+        template: "cafe",
+        about: "We mend cars.",
+        styleBrief,
+      },
+      shipped,
+    );
+    const site = made().readSite();
+    expect(site.settings.general.styleBrief).toBe(styleBrief);
+    expect(JSON.stringify(site).split(styleBrief)).toHaveLength(2);
+    expect(JSON.stringify(site)).not.toContain("We mend cars.");
+  });
+
   it("keeps the paragraph's limit through the storage writer (AS-1, #2614)", async () => {
     const long = "a".repeat(STYLE_BRIEF_MAX + 1);
     const request = {

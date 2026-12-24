@@ -261,6 +261,17 @@ export function labelIssues(values: SettingsForm): FormIssue[] {
   });
 }
 
+/** The style brief's field (AS-1, 5.54), here and in the quick start (#2773), each with its `help`. */
+export const styleBriefField = (help: string): FormField => ({
+  kind: "text",
+  name: "styleBrief",
+  label: t("site.settings.styleBrief"),
+  help,
+  multiline: true,
+  maxLength: STYLE_BRIEF_MAX,
+  counted: true,
+});
+
 /** Site Settings' sections, in the dialog's order, each a group of the form's fields. */
 function sections(media: SettingsMedia): readonly SettingsSection[] {
   return [
@@ -277,15 +288,7 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           maxLength: SITE_DESCRIPTION_MAX,
         },
         // For AIs, never published (AS-1, 5.54): what styling starts from.
-        {
-          kind: "text",
-          name: "styleBrief",
-          label: t("site.settings.styleBrief"),
-          help: t("site.settings.styleBriefHint"),
-          multiline: true,
-          maxLength: STYLE_BRIEF_MAX,
-          counted: true,
-        },
+        styleBriefField(t("site.settings.styleBriefHint")),
         // By name, over the codes the site stores (6.12, CC-1).
         {
           kind: "select",

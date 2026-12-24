@@ -63,8 +63,13 @@ export {
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
+  COMPILED_COMPONENT_MAX,
+  COMPONENT_SOURCE_MAX,
   isStoredComponentType,
   type SnapshotComponent,
+  type StoredComponent,
+  storableComponent,
+  storedComponentType,
 } from "./components.js";
 export { cssVariablesUsed } from "./css-variables.js";
 export { csvRecords } from "./csv.js";
@@ -151,6 +156,7 @@ export {
 export { SHA256_HEX, sha256HexSchema } from "./hashes.js";
 export type {
   CollectionId,
+  ComponentId,
   MediaId,
   MenuItemId,
   PageId,
@@ -411,6 +417,7 @@ export {
   eachElement,
   elementAt,
   elementsAt,
+  mapSiteElements,
   pageWithCopy,
   unpublishedRoots,
 } from "./site-elements.js";
