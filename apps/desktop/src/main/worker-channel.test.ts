@@ -203,6 +203,24 @@ describe("createWorkerChannel (A14)", () => {
     expect(made.worker.kill).toHaveBeenCalled();
   });
 
+  it("tells its client of an exit it didn't ask for, and of no other (6.22)", () => {
+    const made = [fakeWorker(), fakeWorker()];
+    const workers = [...made];
+    const onUnaskedExit = vi.fn();
+    const channel = createWorkerChannel(
+      () => (workers.shift() ?? fakeWorker()).worker,
+      onUnaskedExit,
+    );
+
+    channel.start();
+    made[0]?.exit(134);
+    channel.start();
+    channel.close();
+    made[1]?.exit(0);
+
+    expect(onUnaskedExit).toHaveBeenCalledExactlyOnceWith(134);
+  });
+
   it("ends the jobs under way when closed, and ignores what their worker says after", async () => {
     const { channel, latest, workers } = channelOf();
 

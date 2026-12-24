@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { COMPONENT } from "@webforge/engine/puck-dom";
-import { clickOnCanvas, scrollCanvas, settledFit, sizeReadout } from "./canvas-click.js";
+import { chooseZoom, clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { chooseFromMenu } from "./menus.js";
@@ -38,15 +38,9 @@ test("takes a press's point on the window to the canvas at its zoom, below and a
   page,
 }) => {
   await sizeWindow(app, page, { width: 960, height: 600 });
-  const zoom = page
-    .getByRole("toolbar", { name: "Canvas" })
-    .getByRole("combobox", { name: "Zoom" });
   for (const scale of ["fit", "200%"] as const) {
     if (scale === "fit") await settledFit(page);
-    else {
-      await zoom.selectOption(scale);
-      await expect.poll(() => sizeReadout(page)).toMatch(/@ 200%$/);
-    }
+    else await chooseZoom(page, scale);
     // At 200% the heading is wider than the canvas: scrolled to the page's right edge, its end
     // shows, where the press goes (#1850).
     await heading(page).scrollIntoViewIfNeeded();

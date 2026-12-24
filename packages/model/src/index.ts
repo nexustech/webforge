@@ -64,8 +64,10 @@ export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
   isStoredComponentType,
+  REFUSED_MODULE_NAME_MAX,
   type SnapshotComponent,
   type StoredComponent,
   storableComponent,
@@ -172,7 +174,6 @@ export {
   newId,
   pageId,
   pageIdSchema,
-  sharedSectionIdSchema,
   themeIdSchema,
 } from "./ids.js";
 export {
@@ -298,6 +299,7 @@ export {
   publishDestinationsSchema,
 } from "./publish-destinations.js";
 export { isDraftPage, previewedSite, publishedSite } from "./published-site.js";
+export { createRecentlyUsed } from "./recently-used.js";
 export { entriesOf, isKeyOf, keysOf, mapEntriesOf } from "./records.js";
 export type { Breakpoint, Responsive, ResponsiveValue } from "./responsive.js";
 export {
@@ -372,6 +374,7 @@ export {
   pageAnchors,
   SHARED_COPY_TYPE,
   SHARED_SECTION_NAME_MAX,
+  sharedPlaceSchema,
   sharedSectionNamed,
   sharedSectionOf,
 } from "./shared-sections.js";

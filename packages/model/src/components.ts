@@ -25,6 +25,12 @@ export const COMPONENT_SOURCE_MAX = 100_000;
  */
 export const COMPILED_COMPONENT_MAX = 10 * COMPONENT_SOURCE_MAX;
 
+/** The most refusals one compile of a component reports. */
+export const COMPONENT_REFUSALS_MAX = 20;
+
+/** The longest module name a component's refusal gives, in characters. */
+export const REFUSED_MODULE_NAME_MAX = 200;
+
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
 const COMPONENT_LABEL_MAX = 100;
 
@@ -261,9 +267,9 @@ export const componentsDocSchema = z.record(componentIdSchema, storedComponentSc
 
 /**
  * One of a site's own components as a build gets it (`SiteSnapshot.components`): without `kept`,
- * which nothing in a build reads, as it's never trust, and without its source, which nothing in a
- * build runs yet (C2, #2160, and C4 bring what they need of it), so each preview's build doesn't
- * carry it to the worker.
+ * which nothing in a build reads, as it's never trust, and without its source, which no build runs:
+ * main has it compiled (C2, #2160), and C5 (#2163) adds the HTML it draws. So each preview's build
+ * doesn't carry it to the worker.
  */
 export const snapshotComponentSchema = componentShape
   .omit({ kept: true, source: true })

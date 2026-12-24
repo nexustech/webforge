@@ -4,11 +4,13 @@ import { exampleFields, findNode, pageIdSchema } from "@webforge/model";
 import { SparklesIcon } from "lucide-react";
 import { ASSISTANT_CONSENT_VERSION, type AssistantApi } from "../../shared/ipc/assistant.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { showElement } from "../editor/show-element.js";
 import { useDocument } from "../editor/use-document.js";
 import { reportFailure } from "../log.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import { AssistantPanel } from "./AssistantPanel.js";
 import { createAssistantPanel } from "./assistant-state.js";
+import { messageContext } from "./message-context.js";
 
 /** The assistant panel's id. */
 const ASSISTANT_PANEL_ID = "assistant";
@@ -46,7 +48,9 @@ export type AssistantPanelHandle = {
  */
 export function registerAssistantPanel(options: AssistantPanelOptions): AssistantPanelHandle {
   const { panels, session, api } = options;
-  const model = createAssistantPanel(api, options.sessionId);
+  const model = createAssistantPanel(api, options.sessionId, (selected) =>
+    messageContext(session.history.document.getState(), selected),
+  );
   function Panel() {
     const siteName = useDocument(session, (site) => site.settings.general.name);
     return (
@@ -73,8 +77,12 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
           if (!page.success || session.history.document.getState().pages[page.data] === undefined) {
             return;
           }
+          // The page itself first: `showElement` would take one with the id "header" for the Header.
           session.showPage(page.data);
-          if (step.target?.nodeId !== undefined) session.select(step.target.nodeId);
+          // By a command's id, which for a linked copy isn't the canvas's (#2797).
+          if (step.target?.nodeId !== undefined) {
+            showElement(session, page.data, step.target.nodeId);
+          }
         }}
         holdsExample={(step) => {
           // As the site is now: a change the person has since checked shows no more.

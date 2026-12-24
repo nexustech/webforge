@@ -1,6 +1,5 @@
 import { plural, type RefusalText, refusal, t } from "@webforge/i18n";
 import {
-  copiedNodeId,
   eachNode,
   findNode,
   isSharedCopy,
@@ -21,6 +20,7 @@ import {
 } from "./layers.js";
 import { selectedIds } from "./selection.js";
 import { shownLayout } from "./shared-layout.js";
+import { shownCopyId } from "./shared-sections.js";
 
 /**
  * Move, duplicate, delete and hide for several selected elements at once (1.31, UX-3): each one
@@ -126,9 +126,7 @@ export function duplicateSelected(session: LayersSession): BulkResult {
     if (node !== undefined && isSharedCopy(node)) {
       const id = node.props.sharedSectionId;
       const linked = newSharedCopy(soFar, id, site.sharedSections, layout);
-      const root = site.sharedSections[id]?.section.props.id;
-      const shown = root === undefined ? linked.props.id : copiedNodeId(linked.props.id, root);
-      copies.push({ after: own, copy: linked, shown });
+      copies.push({ after: own, copy: linked, shown: shownCopyId(site.sharedSections, linked) });
     } else if (node !== undefined) {
       const [copy] = pastedCopies([node], pageAnchors(soFar, site.sharedSections, layout));
       if (copy !== undefined) copies.push({ after: own, copy, shown: copy.props.id });
@@ -271,8 +269,7 @@ export function similarTo(session: LayersSession, id: string): string[] | undefi
         if (!isSharedCopy(each) || each.props.sharedSectionId !== node.props.sharedSectionId) {
           return [];
         }
-        const root = site.sharedSections[each.props.sharedSectionId]?.section.props.id;
-        return [root === undefined ? each.props.id : copiedNodeId(each.props.id, root)];
+        return [shownCopyId(site.sharedSections, each)];
       })
     : inOrder(content).flatMap((each) =>
         each.type === node.type && !isSharedCopy(each) ? [each.props.id] : [],

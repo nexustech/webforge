@@ -1,14 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
+import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { createAssistantPanel, questionWaiting } from "./assistant-state.js";
 
 /** Lets the fake's events, sent a tick apart, all arrive. */
 const settle = () => vi.waitFor(() => undefined).then(() => new Promise((r) => setTimeout(r, 20)));
 
+/** The panel's state, telling main what's selected as it's given. */
+const panelOn = (api: AssistantApi, session: string) =>
+  createAssistantPanel(api, session, (selected) => selected);
+
 describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
   it("loads the status, the site's consent and its conversation, then streams a reply in", async () => {
     const api = createFakeAssistant({ delayMs: 0 });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
     expect(panel.state.getState().site).toEqual({ asked: true, allowed: true });
 
@@ -31,7 +36,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
 
   it("follows only this site's replies, and the app's status and limit whichever site", async () => {
     const api = createFakeAssistant({ delayMs: 0 });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
 
     api.emit({ session: "site-2", type: "reply-started", replyId: "other", model: "m" });
@@ -47,14 +52,14 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
 
   it("says why a message wasn't sent, and sends nothing while a reply is under way", async () => {
     const refusing = createFakeAssistant({ delayMs: 0, reply: { refuse: "consent-needed" } });
-    const panel = createAssistantPanel(refusing, "site-1");
+    const panel = panelOn(refusing, "site-1");
     await panel.send("Hello", {});
     expect(panel.state.getState()).toMatchObject({ refused: "consent-needed", turns: [] });
     panel.dispose();
 
     const api = createFakeAssistant({ delayMs: 5 });
     const send = vi.spyOn(api, "send");
-    const busy = createAssistantPanel(api, "site-1");
+    const busy = panelOn(api, "site-1");
     await busy.send("First", {});
     await busy.send("Second", {});
     expect(send).toHaveBeenCalledOnce();
@@ -73,7 +78,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
         fail: "offline",
       },
     });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await panel.send("Hi", {});
     await vi.waitFor(() => expect(panel.state.getState().turns[0]?.state).toBe("failed"));
     await settle();
@@ -96,14 +101,14 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
     });
     const sent = await api.send("site-1", "Hi", {});
     await settle();
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().safetyVersionId).toBe("v1"));
     const replyId = sent.status === "sending" ? sent.replyId : "";
 
     expect(await panel.openLink(replyId, "https://bakery.example/hours")).toBe("opened");
     expect(await panel.openLink(replyId, "https://evil.example/")).toBe("refused");
     vi.spyOn(api, "openLink").mockRejectedValueOnce(new Error("gone"));
-    const again = createAssistantPanel(api, "site-1");
+    const again = panelOn(api, "site-1");
     expect(await again.openLink(replyId, "https://bakery.example/hours")).toBe("failed");
     panel.dispose();
     again.dispose();
@@ -122,7 +127,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
         return copy;
       },
     };
-    const panel = createAssistantPanel(slow, "site-1");
+    const panel = panelOn(slow, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().turns[0]?.state).toBe("done"));
     await vi.waitFor(() =>
       expect(panel.state.getState().turns[0]?.reply).toBe("one two three four five six"),
@@ -132,10 +137,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
 
   it("says a message main couldn't take failed, and logs nothing of it unhandled", async () => {
     const api = createFakeAssistant({ delayMs: 0 });
-    const panel = createAssistantPanel(
-      { ...api, send: () => Promise.reject(new Error("IPC")) },
-      "site-1",
-    );
+    const panel = panelOn({ ...api, send: () => Promise.reject(new Error("IPC")) }, "site-1");
     await panel.send("Hi", {});
 
     expect(panel.state.getState()).toMatchObject({
@@ -148,7 +150,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
 
   it("records this site's answer", async () => {
     const api = createFakeAssistant({ siteConsent: { asked: false, allowed: false } });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() =>
       expect(panel.state.getState().site).toEqual({ asked: false, allowed: false }),
     );
@@ -163,7 +165,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
     "keeps where requests went when this site's answer (%s) couldn't be kept, until it is (#2749)",
     async (allowed) => {
       const api = createFakeAssistant({ siteConsent: { asked: false, allowed: false } });
-      const panel = createAssistantPanel(api, "site-1");
+      const panel = panelOn(api, "site-1");
       await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
       const keep = vi.spyOn(api, "setSiteConsent").mockRejectedValueOnce(new Error("disk"));
 
@@ -190,7 +192,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
   /** A panel whose `setSiteConsent` answers when the test says, one call at a time. */
   const answeredLater = async () => {
     const api = createFakeAssistant({ siteConsent: { asked: false, allowed: false } });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
     const answers: { keep: () => void; fail: () => void }[] = [];
     vi.spyOn(api, "setSiteConsent").mockImplementation(
@@ -244,7 +246,7 @@ describe("held changes in the panel (6.9e, Review before applying)", () => {
   /** A panel with reply `replyId` ended, holding `held`. */
   const holding = async (replyId: string) => {
     const api = createFakeAssistant({ delayMs: 0 });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
     api.emit({ session: "site-1", type: "reply-started", replyId, model: "m" });
     api.emit({
@@ -290,7 +292,7 @@ describe("held changes in the panel (6.9e, Review before applying)", () => {
   it("keeps a waiting message until the reply's changes are applied or discarded (5.19, PR 1304's review)", async () => {
     const api = createFakeAssistant({ delayMs: 0 });
     const send = vi.spyOn(api, "send");
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
     api.emit({ session: "site-1", type: "reply-started", replyId: REPLY, model: "m" });
     panel.hold("And on Sundays", { pageId: "home" });
@@ -369,7 +371,7 @@ describe("held changes in the panel (6.9e, Review before applying)", () => {
 
   it("says nothing of main's discard for a turn that holds nothing, as after the site was reopened (#1063)", async () => {
     const api = createFakeAssistant({ delayMs: 0 });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
     // The reopened panel loaded the reply with nothing held: main had dropped them already.
     api.emit({ session: "site-1", type: "reply-started", replyId: REPLY, model: "m" });
@@ -410,7 +412,7 @@ describe("a message held while a reply is under way (5.19, OL-4)", () => {
   it("is held, added to by another, and sent by itself when the reply finishes", async () => {
     const api = createFakeAssistant({ delayMs: 5 });
     const send = vi.spyOn(api, "send");
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await panel.send("Say we open on Saturdays", { pageId: "home" });
     expect(panel.state.getState().replying).toBeDefined();
 
@@ -433,7 +435,7 @@ describe("a message held while a reply is under way (5.19, OL-4)", () => {
   it("goes back to the box unsent when the reply is stopped or fails", async () => {
     const api = createFakeAssistant({ delayMs: 5 });
     const send = vi.spyOn(api, "send");
-    const stopped = createAssistantPanel(api, "site-1");
+    const stopped = panelOn(api, "site-1");
     await stopped.send("First", {});
     stopped.hold("Second", {});
     await stopped.stop();
@@ -444,7 +446,7 @@ describe("a message held while a reply is under way (5.19, OL-4)", () => {
     expect(stopped.state.getState().returned).toBeUndefined();
     stopped.dispose();
 
-    const failing = createAssistantPanel(
+    const failing = panelOn(
       createFakeAssistant({ delayMs: 5, reply: { fail: "provider-error" } }),
       "site-2",
     );
@@ -457,7 +459,7 @@ describe("a message held while a reply is under way (5.19, OL-4)", () => {
   it("can be taken back to edit, or removed, before it's sent", async () => {
     const api = createFakeAssistant({ delayMs: 5 });
     const send = vi.spyOn(api, "send");
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await panel.send("First", {});
     panel.hold("Second", {});
     panel.editWaiting();
@@ -481,7 +483,7 @@ describe("a question before acting (5.16, OL-1)", () => {
 
   it("keeps the question in its turn, waits on it, and keeps the answer once main takes it", async () => {
     const api = createFakeAssistant({ delayMs: 0, reply: ASKING });
-    const panel = createAssistantPanel(api, "site-1");
+    const panel = panelOn(api, "site-1");
     await panel.send("Make it look more professional", {});
     await vi.waitFor(() => expect(panel.state.getState().turns[0]?.questions).toHaveLength(1));
     const { turns, replying } = panel.state.getState();
@@ -500,12 +502,12 @@ describe("a question before acting (5.16, OL-1)", () => {
 
   it("shows a question asked before the panel opened again, with its answer", async () => {
     const api = createFakeAssistant({ delayMs: 0, reply: ASKING });
-    const first = createAssistantPanel(api, "site-1");
+    const first = panelOn(api, "site-1");
     await first.send("Make it look more professional", {});
     await vi.waitFor(() => expect(first.state.getState().turns[0]?.questions).toHaveLength(1));
     first.dispose();
 
-    const again = createAssistantPanel(api, "site-1");
+    const again = panelOn(api, "site-1");
     await vi.waitFor(() => expect(again.state.getState().turns).toHaveLength(1));
     const { turns, replying } = again.state.getState();
     expect(turns[0]?.questions).toEqual([
