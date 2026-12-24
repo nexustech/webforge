@@ -22,7 +22,8 @@ export type DialogGroups = {
 /**
  * The dialog's groups (3.13b): the Appearance basics, then Background, Border, Corners, Shadow,
  * Title, Spacing and When hovered. Besides the deeper fields, which are in theirs:
- * - a section's background image and its overlay (2.26) go in Background;
+ * - the overlay of a section's background image (2.26) goes in Background. The image itself is
+ *   content (C4), chosen in the Edit panel's Content tab only (CT-2, #2747);
  * - padding and margin, a section's (1.32) and an element's (CT-5), in Spacing;
  * - the hover row's effect, speed and movement (2.28), in When hovered.
  */
@@ -38,7 +39,9 @@ export const STYLE_DIALOG_GROUPS: DialogGroups = {
     STYLE_GROUPS.hover,
   ],
   of: (name, field) => {
-    if (Object.hasOwn(BACKGROUND_FIELDS, name)) return STYLE_GROUPS.background;
+    if (Object.hasOwn(BACKGROUND_FIELDS, name)) {
+      return field.group === "content" ? undefined : STYLE_GROUPS.background;
+    }
     if (Object.hasOwn(HOVER_FIELDS, name)) return STYLE_GROUPS.hover;
     if (
       name === "lookPadding" ||
