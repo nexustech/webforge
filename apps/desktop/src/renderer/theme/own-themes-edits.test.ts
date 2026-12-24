@@ -105,6 +105,45 @@ describe("your own themes (2.23, PH2-17)", () => {
     expect(still.theme().animations).toBeUndefined();
   });
 
+  it("keeps the site's own colours when a new theme is made from another (#2788)", async () => {
+    const site = starterSite();
+    const sky = { id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } };
+    site.theme = { ...site.theme, ownColors: [sky] };
+    const { session, theme } = setUp(site);
+    const bistro = themePreset("bistro");
+    if (bistro === undefined) throw new Error("no Bistro");
+
+    // The site's elements still use them: without them, each use would draw nothing.
+    expect(await createOwnTheme(session, answering(true), bistro, "Shop")).toBe(true);
+    expect(theme()).toEqual({
+      ...bistro,
+      ownColors: [sky],
+      own: { id: expect.any(String), name: "Shop" },
+    });
+  });
+
+  it("asks nothing for a new theme from the built-in one the site has, whatever its own colours (#2788)", async () => {
+    const site = starterSite();
+    const bistro = themePreset("bistro");
+    if (bistro === undefined) throw new Error("no Bistro");
+    const sky = { id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } };
+    site.theme = { ...bistro, ownColors: [sky] };
+    const { session, theme } = setUp(site);
+
+    // The outcome is the site's look as it is: the colours it keeps aren't a change.
+    const same = answering(false);
+    expect(await createOwnTheme(session, same, bistro, "Shop")).toBe(true);
+    expect(same.siteWide.asked).toEqual([]);
+    expect(theme().ownColors).toEqual([sky]);
+
+    // Nor for a site with an empty list of its own, as one from before own colours has.
+    const none = starterSite();
+    none.theme = { ...bistro, ownColors: [] };
+    const quiet = answering(false);
+    expect(await createOwnTheme(setUp(none).session, quiet, bistro, "Shop")).toBe(true);
+    expect(quiet.siteWide.asked).toEqual([]);
+  });
+
   it("renames one: the site's theme in one step if it's that one, My themes either way", async () => {
     const { session, labels, theme } = setUp();
     await createOwnTheme(session, themeAsksForTest(), DEFAULT_THEME, "Shop");

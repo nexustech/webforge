@@ -256,4 +256,25 @@ export const templates = {
   "theme.preset.linen": "Linen",
   "theme.preset.studio": "Studio",
   "theme.preset.playground": "Playground",
+  // What each is like and who it suits (#2109), at most 70 characters: under its name where a person
+  // chooses it, on the help page word for word, and what an AI chooses by.
+  "theme.preset.light.about": "Plain and bright, a neutral start for any business",
+  "theme.preset.dark.about": "Plain and dark, a neutral start for any business",
+  "theme.preset.high-contrast-rounded.about":
+    "Strong contrast and large, round buttons, for easy reading",
+  "theme.preset.bistro.about": "Warm and earthy, for cafés, restaurants, pubs and bakeries",
+  "theme.preset.atelier.about": "Dark and refined, for salons, spas and beauty studios",
+  "theme.preset.workshop.about": "Bold and direct, for builders, electricians and other trades",
+  "theme.preset.clarity.about": "Clean and exact, for consultants, accountants and law firms",
+  "theme.preset.meridian.about":
+    "Calm and trustworthy, for consultants, coaches and small practices",
+  "theme.preset.darkroom.about": "Quiet and dark, for photographers, filmmakers and portfolios",
+  "theme.preset.market.about": "Bright and handmade, for shops, market stalls and makers",
+  "theme.preset.gazette.about":
+    "Bold and editorial, for boutiques, jewellers, bookshops and magazines",
+  "theme.preset.harbour.about": "Dark and calm, for bars, coastal cafés, guesthouses and studios",
+  "theme.preset.linen.about": "Quiet and refined, for florists, weddings, homeware and boutiques",
+  "theme.preset.studio.about": "Stark and modern, for CVs, designers and architects",
+  "theme.preset.playground.about":
+    "Bright and friendly, for nurseries, children's clubs and parties",
 } as const;

@@ -10,8 +10,9 @@ import {
 } from "@webforge/editor-ui";
 import { formatFacts, plural, t } from "@webforge/i18n";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { presetName } from "../shell/theme-names.js";
 import { TemplatePreview } from "./TemplatePreview.js";
-import { presetLabel, templateName } from "./template-labels.js";
+import { templateName } from "./template-labels.js";
 
 /** A template's larger preview, its description, and Use this template. */
 export function TemplateDetails({
@@ -43,7 +44,7 @@ export function TemplateDetails({
             {formatFacts([
               t(`template.category.${template.category}`),
               plural("newSite.pages", template.pages),
-              presetLabel(template.theme),
+              presetName(template.theme),
             ])}
           </p>
           <DialogFooter>
