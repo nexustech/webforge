@@ -2,7 +2,7 @@ import type { ThemeTokens } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { THEME_PRESETS } from "../presets.js";
 import { catalogueFont, FONT_PAIRINGS } from "./catalogue.js";
-import { pairedFonts } from "./paired-fonts.js";
+import { pairedFonts, pairingOf } from "./paired-fonts.js";
 
 const lora = { family: "Lora", fallback: "serif" } as const;
 const inter = { family: "Inter", fallback: "sans-serif" } as const;
@@ -16,7 +16,10 @@ describe("pairedFonts (F-DS-2, #644)", () => {
       expect(paired.heading.family).toBe(catalogueFont(pairing.heading)?.family);
       expect(paired.body.family).toBe(catalogueFont(pairing.body)?.family);
       expect(paired.accent).toEqual(paired.heading);
+      // And says which it is again, whatever the accent.
+      expect(pairingOf({ ...paired, accent: pacifico })).toBe(pairing);
     }
+    expect(pairingOf({ heading: pacifico, body: pacifico, accent: pacifico })).toBeUndefined();
   });
 
   it("keeps an accent chosen on its own", () => {

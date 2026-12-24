@@ -34,6 +34,12 @@ describe("the Themes page's check (#2109, #2113)", () => {
     ]);
   });
 
+  it("says which section is gone, not each setting named in it", () => {
+    expect(checkThemeHelp(changed("## Theme Studio\n", "## The studio\n"))).toEqual([
+      expect.stringContaining('there\'s no section "Theme Studio"'),
+    ]);
+  });
+
   it("asks for a label twice when it names two kinds of setting", () => {
     // The colour's is still there: the font's, taken off, isn't covered by it.
     expect(checkThemeHelp(changed("and **Accent** fonts", "and Accent fonts"))).toEqual([

@@ -1,5 +1,5 @@
 import type { FontRef, ThemeTokens } from "@webforge/model";
-import { catalogueFont, type FontPairing, fontRefOf } from "./catalogue.js";
+import { catalogueFont, FONT_PAIRINGS, type FontPairing, fontRefOf } from "./catalogue.js";
 
 /** A theme's fonts: the headings', the body text's and the accent's. */
 type ThemeFonts = Readonly<ThemeTokens["fonts"]>;
@@ -25,3 +25,11 @@ export function pairedFonts(fonts: ThemeFonts, pairing: FontPairing): ThemeToken
   if (heading === undefined || body === undefined) return { ...fonts };
   return { ...withHeading(fonts, fontRefOf(heading)), body: fontRefOf(body) };
 }
+
+/** The tested pairing `fonts` are, by the headings' and body text's families, if they are one. */
+export const pairingOf = (fonts: ThemeFonts): FontPairing | undefined =>
+  FONT_PAIRINGS.find(
+    ({ heading, body }) =>
+      catalogueFont(heading)?.family === fonts.heading.family &&
+      catalogueFont(body)?.family === fonts.body.family,
+  );

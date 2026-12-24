@@ -9,10 +9,10 @@ import {
 } from "@webforge/model";
 import {
   type ContrastIssue,
-  catalogueFont,
   contrastIssues,
   FONT_PAIRINGS,
   isEssentialColour,
+  pairingOf,
   readableShade,
   TEXT_PX,
   TEXT_SCALES,
@@ -86,14 +86,6 @@ export function shownField(name: string, advanced: boolean): string {
   return cover === undefined ? name : themeFieldName(cover);
 }
 
-/** The pairing `theme`'s fonts are, if they are one. */
-const pairingOf = (theme: ThemeTokens) =>
-  FONT_PAIRINGS.find(
-    (pairing) =>
-      catalogueFont(pairing.heading)?.family === theme.fonts.heading.family &&
-      catalogueFont(pairing.body)?.family === theme.fonts.body.family,
-  );
-
 /** The theme list's value of one of the person's own themes (2.23): `own:<id>`. */
 const ownValue = (theme: Pick<OwnTheme, "own">) => `own:${theme.own.id}`;
 
@@ -165,7 +157,7 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
       };
     }
     case "pairing": {
-      const pairing = pairingOf(theme);
+      const pairing = pairingOf(theme.fonts);
       const about = pairing === undefined ? t("theme.fonts.ownAbout") : pairingAbout(pairing.id);
       return {
         kind: "select",

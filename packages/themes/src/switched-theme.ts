@@ -57,20 +57,9 @@ function ownColoursOf(site: SiteDoc, next: ThemeTokens, isColorField: IsColorFie
   const all = [...brought, ...kept];
   if (all.length <= OWN_COLORS_MAX) return all;
   const { looks: _looks, ...plain } = next;
-  const usedWith = (theme: ThemeTokens, id: string) =>
-    countOwnColorUses({ ...site, theme }, id, isColorField) > 0;
-  const rank = ({ id }: OwnColor) => {
-    if (usedWith(plain, id)) return 0;
-    if (usedWith(next, id)) return 1;
-    return taken.has(id) ? 2 : 3;
-  };
-  const chosen = new Set(
-    all
-      .map((colour) => ({ colour, rank: rank(colour) }))
-      // A stable sort: each rank keeps the order the colours are listed in.
-      .sort((a, b) => a.rank - b.rank)
-      .slice(0, OWN_COLORS_MAX)
-      .map(({ colour }) => colour),
-  );
+  const usedWith = (theme: ThemeTokens) =>
+    all.filter(({ id }) => countOwnColorUses({ ...site, theme }, id, isColorField) > 0);
+  const byNeed = new Set([...usedWith(plain), ...usedWith(next), ...all]);
+  const chosen = new Set([...byNeed].slice(0, OWN_COLORS_MAX));
   return all.filter((colour) => chosen.has(colour));
 }

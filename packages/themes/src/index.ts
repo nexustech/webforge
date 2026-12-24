@@ -33,7 +33,7 @@ export {
 } from "./fonts/catalogue.js";
 export type { FontFace } from "./fonts/faces.js";
 export { fontFacesFor, previewFileOf, usesAccentFont } from "./fonts/faces.js";
-export { pairedFonts, withHeading } from "./fonts/paired-fonts.js";
+export { pairedFonts, pairingOf, withHeading } from "./fonts/paired-fonts.js";
 export type {
   FontCategory,
   FontFallback,

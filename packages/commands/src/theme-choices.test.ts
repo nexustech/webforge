@@ -253,6 +253,7 @@ describe("themeChoices (#2109)", () => {
 
 describe("themeSettings (#2113)", () => {
   const told = themeSettings();
+  const wordsOf = (table: Readonly<Record<string, string>>, key: string) => table[key];
   const colours = told["colors.<role>, inverse.<role>"];
   const fonts = told["fonts.<role>"];
   const text = told["typeScale.<style>.<part>"];
@@ -260,11 +261,14 @@ describe("themeSettings (#2113)", () => {
   /** What an AI is told of the token at `path`: its words, and the values it may have. */
   function toldOf(path: string): { about?: string | undefined; values?: readonly unknown[] } {
     const [group = "", member = "", part = ""] = path.split(".");
-    if (group === "colors" || group === "inverse") return { about: colours.roles[member] };
-    if (group === "fonts") return { about: fonts.roles[member] };
+    if (group === "colors" || group === "inverse") return { about: wordsOf(colours.roles, member) };
+    if (group === "fonts") return { about: wordsOf(fonts.roles, member) };
     if (group !== "typeScale") return told.settings[path] ?? {};
     const partTold = text.parts[part];
-    return { about: text.styles[member] && partTold?.about, values: partTold?.values ?? [] };
+    return {
+      about: wordsOf(text.styles, member) && partTold?.about,
+      values: partTold?.values ?? [],
+    };
   }
 
   it("describes every path a setting covers, so a new setting needs its words", () => {

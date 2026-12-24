@@ -1,4 +1,4 @@
-import { isMessageKey, t } from "@webforge/i18n";
+import { messageFor } from "@webforge/i18n";
 
 /**
  * *Things You Can Ask* (5.21, OL-8): example requests for the assistant, by topic, each one its
@@ -33,9 +33,6 @@ export type ShownTopic = {
   readonly examples: readonly { readonly id: string; readonly text: string }[];
 };
 
-/** The words of a catalogue key built from data: none for a key the catalogue doesn't have. */
-const words = (key: string) => (isMessageKey(key) ? t(key) : undefined);
-
 /**
  * The topics and their examples whose words, or whose topic's name, hold `query` (any case);
  * every one for an empty query. A topic with none that match is left out.
@@ -44,10 +41,10 @@ export function examplesFor(query: string): readonly ShownTopic[] {
   const wanted = query.trim().toLowerCase();
   const holds = (text: string) => wanted === "" || text.toLowerCase().includes(wanted);
   return (Object.keys(ASSISTANT_EXAMPLES) as ExampleTopic[]).flatMap((topic) => {
-    const title = words(topicKey(topic));
+    const title = messageFor(topicKey(topic));
     if (title === undefined) return [];
     const examples = ASSISTANT_EXAMPLES[topic].flatMap((id) => {
-      const text = words(exampleKey(topic, id));
+      const text = messageFor(exampleKey(topic, id));
       return text === undefined ? [] : [{ id, text }];
     });
     const shown = holds(title) ? examples : examples.filter((each) => holds(each.text));

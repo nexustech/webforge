@@ -13,6 +13,7 @@ export {
   formatNumber,
   isMessageKey,
   isPluralKey,
+  messageFor,
   messageParts,
   plural,
   t,

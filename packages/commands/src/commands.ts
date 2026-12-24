@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import type { SiteDoc, ThemeTokens } from "@webforge/model";
 import {
   FONT_PAIRINGS,
   pairedFonts,
@@ -13,11 +14,36 @@ import { colorFieldsOf } from "./command-checks.js";
 import { defineCommand } from "./define.js";
 import { ELEMENT_COMMANDS } from "./element-commands.js";
 import { PAGE_COMMANDS } from "./page-commands.js";
-import { failed, invalid, refused } from "./plan.js";
+import { failed, invalid, type Plan, refused } from "./plan.js";
 import { planCommand } from "./plan-command.js";
 import { updateSettings } from "./settings-command.js";
 import { nextTheme, themeTokensInput } from "./theme-change.js";
 import { pairingWords, presetWords } from "./theme-words.js";
+
+/** The plan that makes `next` the site's theme: it asks `question`, on every page. */
+function themePlan(
+  site: SiteDoc,
+  next: ThemeTokens,
+  action: string,
+  question: (app: string) => { readonly action: string; readonly description?: string },
+): Plan {
+  // What it leaves hard to read, and a shade that reads, for the app to put right (AS-6).
+  const contrast = themeContrast(site.theme, next);
+  return {
+    action,
+    structural: true,
+    kind: "props",
+    confirm: (app) => ({
+      ...question(app),
+      confirm: t("ai.confirm.allow"),
+      affectedPages: site.pageOrder.length,
+    }),
+    recipe: (draft) => {
+      draft.theme = structuredClone(next);
+    },
+    ...(contrast === undefined ? {} : { contrast }),
+  };
+}
 
 /** The commands a plan can hold: every command but a plan, in the order AI apps list them. */
 const STEPS = {
@@ -39,22 +65,9 @@ const STEPS = {
     plan(site, input, { catalogue }) {
       const next = nextTheme(catalogue, site, input.tokens);
       if (failed(next)) return next;
-      // What it leaves hard to read, and a shade that reads, for the app to put right (AS-6).
-      const contrast = themeContrast(site.theme, next);
-      return {
-        action: t("ai.history.theme"),
-        structural: true,
-        kind: "props",
-        confirm: (app) => ({
-          action: t("ai.confirm.theme", { app }),
-          confirm: t("ai.confirm.allow"),
-          affectedPages: site.pageOrder.length,
-        }),
-        recipe: (draft) => {
-          draft.theme = structuredClone(next);
-        },
-        ...(contrast === undefined ? {} : { contrast }),
-      };
+      return themePlan(site, next, t("ai.history.theme"), (app) => ({
+        action: t("ai.confirm.theme", { app }),
+      }));
     },
   }),
   /**
@@ -81,27 +94,15 @@ const STEPS = {
       if (site.theme.own === undefined && sameLook(site.theme, next)) {
         return refused(`The site has the theme "${name}" already, so nothing would change.`);
       }
-      const contrast = themeContrast(site.theme, next);
-      return {
-        action: t("theme.history.preset", { name }),
-        structural: true,
-        kind: "props",
-        confirm: (app) => ({
-          action: t("ai.confirm.switchTheme", { app, name }),
-          description: [
-            t("theme.preset.confirmDescription"),
-            ...(pairing === undefined
-              ? []
-              : [t("ai.confirm.switchThemePairing", { name: pairingWords(pairing.id).name })]),
-          ].join(" "),
-          confirm: t("ai.confirm.allow"),
-          affectedPages: site.pageOrder.length,
-        }),
-        recipe: (draft) => {
-          draft.theme = structuredClone(next);
-        },
-        ...(contrast === undefined ? {} : { contrast }),
-      };
+      return themePlan(site, next, t("theme.history.preset", { name }), (app) => ({
+        action: t("ai.confirm.switchTheme", { app, name }),
+        description: [
+          t("theme.preset.confirmDescription"),
+          ...(pairing === undefined
+            ? []
+            : [t("ai.confirm.switchThemePairing", { name: pairingWords(pairing.id).name })]),
+        ].join(" "),
+      }));
     },
   }),
 } as const;

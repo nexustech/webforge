@@ -1,4 +1,4 @@
-import { isMessageKey, t } from "@webforge/i18n";
+import { messageFor } from "@webforge/i18n";
 import { type ColorRole, type TextStyle, themeTokensSchema } from "@webforge/model";
 import {
   type FontRole,
@@ -17,18 +17,16 @@ import {
  * its row and sees what it does. What there is to describe is `THEME_SETTINGS`' (#2111).
  */
 
-const worded = (key: string, fallback: string) => (isMessageKey(key) ? t(key) : fallback);
-
 /** Built-in theme `preset`'s name, and what it's like and who it suits. */
 export const presetWords = (preset: string) => ({
-  name: worded(themeNameKey(preset), preset),
-  about: worded(themeAboutKey(preset), ""),
+  name: messageFor(themeNameKey(preset)) ?? preset,
+  about: messageFor(themeAboutKey(preset)) ?? "",
 });
 
 /** Font pairing `id`'s name, and what it's like and who it suits. */
 export const pairingWords = (id: string) => ({
-  name: worded(pairingNameKey(id), id),
-  about: worded(pairingAboutKey(id), ""),
+  name: messageFor(pairingNameKey(id)) ?? id,
+  about: messageFor(pairingAboutKey(id)) ?? "",
 });
 
 /** What each colour is for. */
@@ -128,21 +126,11 @@ type Told = {
  * three parts. The pairings and themes are `themeChoices`' to list.
  */
 export function themeSettings() {
-  const colours: Record<string, string> = {};
-  const fonts: Record<string, string> = {};
-  const styles: Record<string, string> = {};
   const parts: Record<string, Told> = {};
   const settings: Record<string, Told> = {};
   for (const setting of THEME_SETTINGS) {
     switch (setting.kind) {
-      case "colour":
-        colours[setting.role] = COLOUR_WORDS[setting.role];
-        break;
-      case "font":
-        fonts[setting.role] = FONT_WORDS[setting.role];
-        break;
       case "textStep":
-        styles[setting.style] = STYLE_WORDS[setting.style];
         parts[setting.part] = { about: PART_WORDS[setting.part], values: setting.values };
         break;
       case "ownColours":
@@ -163,6 +151,10 @@ export function themeSettings() {
           about: TOKEN_WORDS[setting.id] ?? setting.id,
           values: setting.kind === "toggle" ? [false, true] : setting.values,
         };
+        break;
+      // Told by role, below.
+      case "colour":
+      case "font":
         break;
       // Neither has a token of its own: a pairing sets the fonts (themeChoices), a scale the sizes.
       case "pairing":
@@ -190,16 +182,16 @@ export function themeSettings() {
       about:
         "the page's colours, and those of sections set to Reversed; without inverse, those are made from neutral",
       takes: COLOUR_SHAPE,
-      roles: colours,
+      roles: COLOUR_WORDS,
     },
     "fonts.<role>": {
       about: "a font: themeChoices' pairings give tested ones, with the tokens that set them",
       takes: '{ family, fallback }, fallback being "serif", "sans-serif" or "monospace"',
-      roles: fonts,
+      roles: FONT_WORDS,
     },
     "typeScale.<style>.<part>": {
       about: "how each kind of text is set",
-      styles,
+      styles: STYLE_WORDS,
       parts,
     },
   };

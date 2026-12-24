@@ -1,5 +1,4 @@
 import {
-  createSite,
   DEFAULT_THEME,
   type IsColorField,
   OWN_COLORS_MAX,
@@ -8,6 +7,7 @@ import {
   type ThemeTokens,
   themeTokensSchema,
 } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { themePreset } from "./presets.js";
 import { switchedTheme } from "./switched-theme.js";
@@ -24,22 +24,10 @@ const ids = (theme: ThemeTokens) => theme.ownColors?.map(({ id }) => id);
 
 /** A site with `theme` over the default one, its home page using each of the colours `used`. */
 function site(theme: Partial<ThemeTokens>, used: readonly string[] = []): SiteDoc {
-  const doc = createSite({
-    name: "Site",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-    homeDoc: {
-      root: { props: {} },
-      content: used.map((id) => ({
-        type: "Text",
-        props: { id: `text-${id}`, lookColor: `own-${id}` },
-      })),
-    },
-    layout: { header: [], footer: [] },
-  });
-  doc.theme = { ...DEFAULT_THEME, ...theme };
-  return doc;
+  return testSite(
+    used.map((id) => testNode("Text", `text-${id}`, { lookColor: `own-${id}` })),
+    { theme: { ...DEFAULT_THEME, ...theme } },
+  );
 }
 
 describe("switchedTheme (#2788, #2109)", () => {

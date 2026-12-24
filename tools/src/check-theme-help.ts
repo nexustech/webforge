@@ -1,7 +1,7 @@
 // The Themes help page's part of help-check (#2113): docs/help/themes.md keeps up with the one
 // description of the theme (`THEME_SETTINGS`, `@webforge/themes`), so a new setting, theme or font
-// pairing can't arrive without its line in the help. It dictates no heading or order: only that
-// each is there, in its section, in the words the app shows.
+// pairing can't arrive without its line in the help. It dictates no order: only that each is there,
+// in its section, in the words the app shows.
 
 import { t } from "@webforge/i18n/components";
 import {
@@ -15,6 +15,7 @@ import {
   themeAboutKey,
   themeNameKey,
 } from "@webforge/themes";
+import { sectionText } from "./public-exports.js";
 
 /** The page the theme is explained on. */
 export const THEME_PAGE = "themes.md";
@@ -30,14 +31,6 @@ const STUDIO_SECTION = "Theme Studio";
 /** A message by a key made at run time: `@webforge/i18n/components` holds every one. */
 const say = (key: string) => t(key as Parameters<typeof t>[0]);
 
-/** Every heading and paragraph under the `##` headings `titles`, their sub-headings' included. */
-function sectionsOf(page: string, titles: readonly string[]): string {
-  return page
-    .split(/^(?=## )/m)
-    .filter((section) => titles.includes(section.split("\n", 1)[0]?.slice(3).trim() ?? ""))
-    .join("\n");
-}
-
 /** How many times `label` is in bold in `text`, with or without a colon: `**Shadows:**`. */
 const timesBold = (text: string, label: string) =>
   [...text.matchAll(/\*\*([^*\n]+?):?\*\*/g)].filter((match) => match[1] === label).length;
@@ -52,8 +45,22 @@ export function checkThemeHelp(
   settings: readonly ThemeSetting[] = THEME_SETTINGS,
 ): readonly string[] {
   const problems: string[] = [];
-  const tab = sectionsOf(page, TAB_SECTIONS);
-  const anywhere = sectionsOf(page, [...TAB_SECTIONS, STUDIO_SECTION]);
+  const sections = [...TAB_SECTIONS, STUDIO_SECTION].map((title) => ({
+    title,
+    text: sectionText(page, title),
+  }));
+  const gone = sections.filter(({ text }) => text === undefined);
+  // Without a section, everything named in it would be reported as missing.
+  if (gone.length > 0) {
+    return gone.map(
+      ({ title }) =>
+        `${THEME_PAGE}: there's no section "${title}", where the theme's settings are named: put it back, or rename it in tools/src/check-theme-help.ts too (#2113)`,
+    );
+  }
+  const textOf = (titles: readonly string[]) =>
+    sections.flatMap(({ title, text }) => (titles.includes(title) ? [text] : [])).join("\n");
+  const tab = textOf(TAB_SECTIONS);
+  const anywhere = textOf([...TAB_SECTIONS, STUDIO_SECTION]);
 
   /** Each label's settings, one for each group that has it: the essential one first. */
   const labels = new Map<string, Map<string, ThemeSetting>>();
@@ -83,19 +90,19 @@ export function checkThemeHelp(
   }
 
   const lines = page.split("\n");
-  for (const [what, name, about] of [
-    ...THEME_PRESETS.map(({ preset }) => [
-      "theme",
-      say(themeNameKey(preset)),
-      say(themeAboutKey(preset)),
-    ]),
-    ...FONT_PAIRINGS.map(({ id }) => [
-      "font pairing",
-      say(pairingNameKey(id)),
-      say(pairingAboutKey(id)),
-    ]),
-  ] as const) {
-    if (!lines.some((line) => timesBold(line, name ?? "") > 0 && line.includes(about ?? ""))) {
+  for (const { what, name, about } of [
+    ...THEME_PRESETS.map(({ preset }) => ({
+      what: "theme",
+      name: say(themeNameKey(preset)),
+      about: say(themeAboutKey(preset)),
+    })),
+    ...FONT_PAIRINGS.map(({ id }) => ({
+      what: "font pairing",
+      name: say(pairingNameKey(id)),
+      about: say(pairingAboutKey(id)),
+    })),
+  ]) {
+    if (!lines.some((line) => timesBold(line, name) > 0 && line.includes(about))) {
       problems.push(
         `${THEME_PAGE}: the ${what} **${name}** isn't there with its words, "${about}", as the app shows them (#2109)`,
       );

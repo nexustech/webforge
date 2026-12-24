@@ -14,6 +14,7 @@ import {
   FONT_PAIRINGS,
   MOST_CONTRAST_PAIRS,
   pairedFonts,
+  pairingOf,
   THEME_PRESETS,
   themeContrast,
 } from "@webforge/themes";
@@ -311,31 +312,26 @@ export const QUERIES = {
     input: z.strictObject({}),
     read: (site) => {
       const { fonts, own, preset } = site.theme;
-      const pairings = FONT_PAIRINGS.map((pairing) => ({
-        pairing,
-        paired: pairedFonts(fonts, pairing),
-      }));
-      const current = pairings.find(
-        ({ paired }) =>
-          paired.heading.family === fonts.heading.family &&
-          paired.body.family === fonts.body.family,
-      );
+      const current = pairingOf(fonts);
       return {
         data: {
           // One of the person's own has only its start in common with a built-in one.
           ...(own === undefined ? { theme: preset } : {}),
-          ...(current === undefined ? {} : { pairing: current.pairing.id }),
+          ...(current === undefined ? {} : { pairing: current.id }),
           themes: THEME_PRESETS.map((theme) => ({
             id: theme.preset,
             ...presetWords(theme.preset),
             scheme: theme.scheme,
           })),
-          pairings: pairings.map(({ pairing: { id }, paired: { accent, ...rest } }) => ({
-            id,
-            ...pairingWords(id),
-            // The accent only where it goes with the headings: one the person chose stays.
-            tokens: { fonts: accent.family === rest.heading.family ? { ...rest, accent } : rest },
-          })),
+          pairings: FONT_PAIRINGS.map((pairing) => {
+            const { accent, ...rest } = pairedFonts(fonts, pairing);
+            return {
+              id: pairing.id,
+              ...pairingWords(pairing.id),
+              // The accent only where it goes with the headings: one the person chose stays.
+              tokens: { fonts: accent.family === rest.heading.family ? { ...rest, accent } : rest },
+            };
+          }),
         },
       };
     },
