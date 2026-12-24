@@ -91,6 +91,8 @@ export const StyleBrief: Story = {
     const brief = dialog.getByRole("textbox", { name: named("site.settings.styleBrief") });
     const next = dialog.getByLabelText(named("site.settings.language"));
     const top = () => next.getBoundingClientRect().top - brief.getBoundingClientRect().top;
+    // Opening, the dialog grows to its size, which would change what is measured.
+    await waitFor(() => expect(dialog.getByRole("dialog").getAnimations()).toHaveLength(0));
     const before = top();
     const words = (brief as HTMLTextAreaElement).value;
     const near = "a".repeat(STYLE_BRIEF_MAX * 0.8);

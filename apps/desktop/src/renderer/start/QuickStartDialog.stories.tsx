@@ -180,6 +180,10 @@ export const DetailsWithStyleBrief: Story = {
     const brief = await styleBrief(canvasElement);
     const below = dialog(canvasElement).getByRole("heading", { name: t("quickStart.details") });
     const top = () => below.getBoundingClientRect().top - brief.getBoundingClientRect().top;
+    // Opening, the dialog grows to its size, which would change what is measured.
+    await waitFor(() =>
+      expect(dialog(canvasElement).getByRole("dialog").getAnimations()).toHaveLength(0),
+    );
     const before = top();
     const words = (brief as HTMLTextAreaElement).value;
     const near = "a".repeat(STYLE_BRIEF_MAX * 0.8);
