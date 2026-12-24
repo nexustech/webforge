@@ -7,7 +7,7 @@ import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { siteWideForTest } from "../../testing/fixtures.js";
 import { itemPreviewsForTest } from "../../testing/item-previews.js";
-import { dialogStory, scrollToTop } from "../../testing/stories.js";
+import { dialogStory, scrollToTop, takingClicks } from "../../testing/stories.js";
 import { ownThemesForTest } from "../../testing/theme-fixtures.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
 import { ThemeStudio } from "./ThemeStudio.js";
@@ -87,7 +87,7 @@ export const ColoursAddingWhileSavingFirst: Story = {
     const page = within(document.body);
     const offer = await page.findByRole("button", { name: "Add to Your Colours…" });
     await scrollToTop(offer.closest("li") ?? offer);
-    await userEvent.click(offer);
+    await userEvent.click(await takingClicks(offer));
     await userEvent.click(await page.findByRole("button", { name: "Add to Your Colours" }));
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
   },

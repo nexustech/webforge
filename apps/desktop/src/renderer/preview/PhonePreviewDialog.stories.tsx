@@ -5,6 +5,7 @@ import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { screen, userEvent } from "storybook/test";
 import { createStore } from "zustand/vanilla";
+import { takingClicks } from "../testing/stories.js";
 import { PhonePreviewDialog, type PhoneState } from "./PhonePreviewDialog.js";
 
 /** The dialog showing `state`, as Preview on Phone… opens it; `onStop` runs on Stop Phone Preview. */
@@ -53,7 +54,9 @@ export const StopFailed: Story = {
     </>
   ),
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Stop Phone Preview" }));
+    await userEvent.click(
+      await takingClicks(screen.findByRole("button", { name: "Stop Phone Preview" })),
+    );
     await screen.findByText(
       "Webforge couldn't stop the phone preview. Try again, or choose File › Close Site, which stops it.",
     );

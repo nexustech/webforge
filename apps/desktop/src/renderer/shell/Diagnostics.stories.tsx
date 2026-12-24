@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { screen, userEvent } from "storybook/test";
 import type { Diagnostics } from "../../shared/diagnostics.js";
+import { takingClicks } from "../testing/stories.js";
 import { DiagnosticsDialog } from "./Diagnostics.js";
 
 // Help › Diagnostics… (5.41, BD-2): what the usage summary holds, in words, before a tester saves
@@ -114,7 +115,7 @@ export const Saved: Story = { args: { status: "saved" } };
 /** Clear…'s question: the diagnostics can't be brought back, so its button is red (#1445). */
 export const Clearing: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Clear…" }));
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Clear…" })));
     await screen.findByRole("alertdialog");
   },
 };

@@ -3,7 +3,12 @@ import { plural, t } from "@webforge/i18n";
 import { type SiteDoc, STYLE_BRIEF_MAX } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
-import { expectCountMovesNothing, longStyleBrief, scrollToTop } from "../testing/stories.js";
+import {
+  expectCountMovesNothing,
+  longStyleBrief,
+  scrollToTop,
+  takingClicks,
+} from "../testing/stories.js";
 import { SiteSettingsDialog } from "./SiteSettingsDialog.js";
 
 /** A bakery's site with some settings filled in. */
@@ -120,7 +125,7 @@ export const StyleBriefOverItsLimit: Story = {
   play: async ({ canvasElement }) => {
     const dialog = within(canvasElement.ownerDocument.body);
     const brief = dialog.getByRole("textbox", { name: new RegExp(t("site.settings.styleBrief")) });
-    await userEvent.click(brief);
+    await userEvent.click(await takingClicks(brief));
     await userEvent.paste(" Warm and calm.".repeat(20));
     await userEvent.click(dialog.getByRole("button", { name: t("settings.save") }));
     await dialog.findByText(plural("form.error.tooLong", STYLE_BRIEF_MAX));

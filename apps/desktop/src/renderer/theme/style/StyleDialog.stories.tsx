@@ -4,7 +4,7 @@ import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
 import { preferencesForTest } from "../../testing/fixtures.js";
 import { stylePreviewsForTest } from "../../testing/item-previews.js";
-import { dialogStory } from "../../testing/stories.js";
+import { dialogStory, takingClicks } from "../../testing/stories.js";
 import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";
@@ -126,7 +126,7 @@ export const CssTab: Story = {
   play: async () => {
     // The dialog draws outside the story's root.
     const dialog = within(document.body);
-    await userEvent.click(await dialog.findByRole("tab", { name: "CSS" }));
+    await userEvent.click(await takingClicks(dialog.findByRole("tab", { name: "CSS" })));
     await dialog.findByText("Stylesheet rules", {}, { timeout: 5000 });
   },
 };

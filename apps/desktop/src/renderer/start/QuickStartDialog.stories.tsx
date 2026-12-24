@@ -4,7 +4,7 @@ import { plural, t } from "@webforge/i18n";
 import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
-import { expectCountMovesNothing, longStyleBrief } from "../testing/stories.js";
+import { expectCountMovesNothing, longStyleBrief, takingClicks } from "../testing/stories.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
 import { emptyAnswers } from "./quick-start.js";
 
@@ -58,7 +58,9 @@ const dialog = (canvasElement: HTMLElement) => within(canvasElement.ownerDocumen
 /** Your business, answered: the type, the name and what it does. */
 async function answerBusiness(canvasElement: HTMLElement) {
   const body = dialog(canvasElement);
-  await userEvent.click(await body.findByRole("radio", { name: t("template.category.food") }));
+  await userEvent.click(
+    await takingClicks(body.findByRole("radio", { name: t("template.category.food") })),
+  );
   const name = body.getByLabelText(t("quickStart.name"));
   await userEvent.clear(name);
   await userEvent.type(name, "Rosa's Bakery");
@@ -151,7 +153,9 @@ export const DetailsProblem: Story = {
     fireEvent.change(await body.findByLabelText(optionalLabel(t("site.settings.webAddress"))), {
       target: { value: "http://rosas.example" },
     });
-    await userEvent.click(body.getByRole("button", { name: t("quickStart.create") }));
+    await userEvent.click(
+      await takingClicks(body.getByRole("button", { name: t("quickStart.create") })),
+    );
     await body.findByText(t("site.settings.error.webAddress"));
   },
 };
@@ -194,7 +198,9 @@ export const DetailsStyleBriefTooLong: Story = {
     const brief = await styleBrief(canvasElement);
     fireEvent.change(brief, { target: { value: longStyleBrief(STYLE_BRIEF_MAX + 1) } });
     await userEvent.click(
-      dialog(canvasElement).getByRole("button", { name: t("quickStart.create") }),
+      await takingClicks(
+        dialog(canvasElement).getByRole("button", { name: t("quickStart.create") }),
+      ),
     );
     await dialog(canvasElement).findByText(plural("form.error.tooLong", STYLE_BRIEF_MAX));
     await waitFor(() => expect(brief).toHaveFocus());

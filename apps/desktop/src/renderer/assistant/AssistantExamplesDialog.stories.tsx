@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent } from "storybook/test";
+import { takingClicks } from "../testing/stories.js";
 import { AssistantExamplesDialog } from "./AssistantExamplesDialog.js";
 
 // Things You Can Ask (5.21, OL-8): example requests for the assistant by topic, each with Try It,
@@ -20,7 +21,7 @@ export const Searched: Story = {
   render: dialog,
   play: async () => {
     await userEvent.type(
-      await screen.findByRole("searchbox", { name: "Search the examples" }),
+      await takingClicks(screen.findByRole("searchbox", { name: "Search the examples" })),
       "animation",
     );
     await screen.findByText("Add some animation to my site.");
