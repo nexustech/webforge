@@ -2281,3 +2281,32 @@ describe("a linked copy in an undo label (#2158)", () => {
     );
   });
 });
+
+describe("moving a linked copy (#2797)", () => {
+  it("moves it among its page's sections, as one step named after its shared section", async () => {
+    const { history, host } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const location = home(history);
+    const ids = () => content(history).map((node) => node.props.id);
+    const move = (index: number) =>
+      api.run(
+        "moveNode",
+        { location, nodeId: "copy-home", parentId: null, slot: null, index },
+        app,
+      );
+
+    expect(await move(0)).toMatchObject({ status: "done" });
+    expect(ids()).toEqual(["copy-home", "section", "hero"]);
+    expect(history.entries()).toHaveLength(1);
+    expect(history.entries().at(-1)?.label).toMatch(/: Moved “Opening hours”$/);
+
+    history.undo();
+    expect(ids()).toEqual(["section", "hero", "copy-home"]);
+    history.redo();
+    // Down again, and to where it is.
+    expect(await move(1)).toMatchObject({ status: "done" });
+    expect(ids()).toEqual(["section", "copy-home", "hero"]);
+    expect(await move(1)).toMatchObject({ status: "done" });
+    expect(ids()).toEqual(["section", "copy-home", "hero"]);
+  });
+});
