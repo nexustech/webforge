@@ -6,6 +6,9 @@ import { escapeHtml } from "./escape.js";
  * for what rich text can hold: paragraphs, bold, italic, code, links, bullet and numbered lists
  * and quotes. A heading is a bold paragraph, as rich text has no headings; anything else is its
  * text. Every piece of text is escaped, and links go only to web, email and phone addresses.
+ *
+ * Bold and italic are CommonMark's, but for what {@link flanking} keeps as owners mean it, and two
+ * more: italics go inside bold where the same marks make both, and no pair crosses a line break.
  */
 
 /** A link's address rich text may hold: the web, email and phone. */
@@ -13,7 +16,8 @@ const SAFE_LINK = /^(?:https?:\/\/|mailto:|tel:)/i;
 
 // Every pass over a line below is linear in its length (#974): text pasted from a web page, or a
 // 1 MB post imported, can't stall the window on formatting that never closes. None of them uses
-// a regular expression that can backtrack over the line, and each search only goes forward.
+// a regular expression that can backtrack over the line, and none searches the same part of it
+// again and again.
 
 /** Whether character `code` is a space, as `\s` has it: `NaN`, past either end, isn't. */
 function isSpace(code: number): boolean {
@@ -75,251 +79,195 @@ function searchForward(
   };
 }
 
-const LINE_BREAKS = /[\n\r\u2028\u2029]/g;
+/** What a pair of marks makes: bold or italics. */
+type Emphasis = "strong" | "em";
 
-/** The first line break in `text` from position `from` on, or -1. */
-function lineBreakFrom(text: string, from: number): number {
-  LINE_BREAKS.lastIndex = from;
-  return LINE_BREAKS.exec(text)?.index ?? -1;
-}
-
-/** The tags {@link emphasis} writes: what an earlier pass over the text may have left in it. */
-const EMPHASIS_TAGS = ["<strong>", "</strong>", "<em>", "</em>"];
-
-/**
- * The elements earlier {@link emphasis} passes made in escaped text (#2407), each named by where
- * its opening tag starts; -1 is the text itself, which no element holds. Two positions with the
- * same owner have only whole elements between them.
- */
-type Elements = {
-  /** The innermost element position `at` is in. */
-  owner(at: number): number;
-  /** The element `element` is in. */
-  parent(element: number): number;
-  /** Where `element`'s content starts, after its opening tag. */
-  start(element: number): number;
-  /** Where `element`'s closing tag starts: the text's length for the text itself. */
-  end(element: number): number;
-  /** Where `element`'s closing tag ends: -1 for the text itself. */
-  after(element: number): number;
+/** What a run of marks may do, by the characters beside it: see {@link flanking}. */
+type Flanking = {
+  readonly opens: boolean;
+  readonly closes: boolean;
+  /** Whether CommonMark's rule of 3 ({@link pairs}) holds for it where it opens, and closes. */
+  readonly opensByThree: boolean;
+  readonly closesByThree: boolean;
+  /** Whether it opens, and closes, only by our looser rule for two or more `*`: for bold alone. */
+  readonly opensLoosely: boolean;
+  readonly closesLoosely: boolean;
 };
 
-/** The {@link Elements} in escaped `text`, read in one pass over it. */
-function elementsOf(text: string): Elements {
-  const { length } = text;
-  if (!text.includes("<")) {
-    return {
-      owner: () => -1,
-      parent: () => -1,
-      start: () => 0,
-      end: () => length,
-      after: () => -1,
-    };
+/**
+ * A run of `*` or `_` in a line's text, one delimiter run as CommonMark has it, and what
+ * {@link pairRuns} finds it opens and closes.
+ */
+type Run = Flanking & {
+  readonly code: number;
+  readonly at: number;
+  readonly length: number;
+  /** The marks no pair has used, which stay text. */
+  left: number;
+  /** What it closes, innermost first, before its marks left over. */
+  readonly closers: Emphasis[];
+  /** What it opens, innermost first, after its marks left over. */
+  readonly openers: Emphasis[];
+  /** The nearest run before it that may still open. */
+  before: Run | undefined;
+};
+
+const ASTERISK = 42;
+const UNDERSCORE = 95;
+
+/** Punctuation and symbols, and the characters that hold code and links aside ({@link inlineMarkdown}). */
+const PUNCTUATION = /^[\p{P}\p{S}\uE000\uE001]$/u;
+
+/** The whole character that ends before position `at`, an emoji's two halves as one; "" for none. */
+function characterBefore(text: string, at: number): string {
+  const half = text.charCodeAt(at - 1);
+  return text.slice(Math.max(0, half >= 0xdc00 && half <= 0xdfff ? at - 2 : at - 1), at);
+}
+
+/** The whole character at position `at`; "" at the text's end. */
+function characterAt(text: string, at: number): string {
+  const code = text.codePointAt(at);
+  return code === undefined ? "" : String.fromCodePoint(code);
+}
+
+/**
+ * Whether a run of `length` marks `code` may open and close, by the characters beside it ("" at
+ * the text's ends): CommonMark's rules, but for two that keep what owners write as they mean it.
+ * - One `*` beside an unaccented letter or digit is no italics from outside it, so `2*3*4` stays
+ *   as written.
+ * - Two or more `*` beside punctuation open and close against a letter too, so `**Hours:**Mon` is
+ *   bold. That is for bold alone ({@link pairs}), so `Adults £10***, children £5*` stays as
+ *   written.
+ * The rule of 3 is for a run that could both open and close by CommonMark's own rules, whatever
+ * these two make of it, and for what only the second lets a run do.
+ */
+function flanking(code: number, length: number, before: string, after: string): Flanking {
+  const isEdge = (character: string) => character === "" || isSpace(character.charCodeAt(0));
+  const isMark = (character: string) => character === "*" || character === "_";
+  const isLetter = (character: string) => character !== "_" && isWord(character.charCodeAt(0));
+  const [edgeBefore, edgeAfter] = [isEdge(before), isEdge(after)];
+  const [punctuationBefore, punctuationAfter] = [PUNCTUATION.test(before), PUNCTUATION.test(after)];
+  const left = !edgeAfter && (!punctuationAfter || edgeBefore || punctuationBefore);
+  const right = !edgeBefore && (!punctuationBefore || edgeAfter || punctuationAfter);
+  const loosely = { opensLoosely: !left, closesLoosely: !right };
+  if (code === UNDERSCORE) {
+    const opens = left && (!right || punctuationBefore);
+    const closes = right && (!left || punctuationAfter);
+    return { opens, closes, opensByThree: closes, closesByThree: opens, ...loosely };
   }
-  const owners = new Int32Array(length).fill(-1);
-  const parents = new Int32Array(length).fill(-1);
-  const starts = new Int32Array(length);
-  const ends = new Int32Array(length).fill(length);
-  const afters = new Int32Array(length).fill(-1);
-  const open: number[] = [];
-  for (let at = 0; at < length; ) {
-    const tag =
-      text.charAt(at) === "<" ? EMPHASIS_TAGS.find((t) => text.startsWith(t, at)) : undefined;
-    if (tag === undefined) {
-      owners[at] = open.at(-1) ?? -1;
+  const rules = { opensByThree: right || !left, closesByThree: left || !right, ...loosely };
+  if (length === 1) {
+    return { opens: left && !isLetter(before), closes: right && !isLetter(after), ...rules };
+  }
+  return {
+    opens: left || (!edgeAfter && !isMark(after)),
+    closes: right || (!edgeBefore && !isMark(before)),
+    ...rules,
+  };
+}
+
+/**
+ * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: where it holds for either,
+ * lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself. And one
+ * that opens or closes loosely pairs only while both have the two marks bold takes.
+ */
+const pairs = (opener: Run, closer: Run) =>
+  opener.code === closer.code &&
+  (!(opener.opensLoosely || closer.closesLoosely) || (opener.left > 1 && closer.left > 1)) &&
+  (!(opener.opensByThree || closer.closesByThree) ||
+    (opener.length + closer.length) % 3 !== 0 ||
+    opener.length % 3 === 0);
+
+/**
+ * The runs of marks in `text`, paired as CommonMark pairs them (#2508), in one pass: each that can
+ * close looks back for the nearest that can open, two marks from each making bold and one italics,
+ * and what is open between them stays text. So elements only nest, and none is around nothing. No
+ * pair crosses a line break.
+ */
+function pairRuns(text: string): Run[] {
+  const runs: Run[] = [];
+  // The nearest run that may still open: each run holds the one before it.
+  let last: Run | undefined;
+  // How far back a closer of each kind has found no opener, so no search goes there again: this
+  // keeps the pass linear (#974). A kind is all that decides whether a pair can be made.
+  const searched = new Map<string, number>();
+  const pair = (closer: Run) => {
+    const { code, length, closesByThree, closesLoosely } = closer;
+    while (closer.left > 0) {
+      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${closer.left > 1}`;
+      const stop = searched.get(kind) ?? -1;
+      let opener = closer.before;
+      while (opener !== undefined && opener.at > stop && !pairs(opener, closer)) {
+        opener = opener.before;
+      }
+      if (opener === undefined || opener.at <= stop) {
+        searched.set(kind, closer.before?.at ?? -1);
+        return;
+      }
+      // Every pair the two make at once: italics inside the bold, as the text editor writes them,
+      // and one bold however many twos there are.
+      const used = Math.min(opener.left, closer.left);
+      const makes: Emphasis[] = [];
+      if (used % 2 === 1) makes.push("em");
+      if (used > 1) makes.push("strong");
+      opener.openers.push(...makes);
+      closer.closers.push(...makes);
+      opener.left -= used;
+      closer.left -= used;
+      closer.before = opener.left === 0 ? opener.before : opener;
+    }
+  };
+  for (let at = 0; at < text.length; ) {
+    const code = text.charCodeAt(at);
+    if (isLineBreak(code)) last = undefined;
+    if (code !== ASTERISK && code !== UNDERSCORE) {
       at += 1;
       continue;
     }
-    if (tag.startsWith("</")) {
-      // The passes write whole elements, so a closing tag always has one open.
-      const opened = open.pop();
-      if (opened !== undefined) {
-        ends[opened] = at;
-        afters[opened] = at + tag.length;
-      }
-    } else {
-      parents[at] = open.at(-1) ?? -1;
-      starts[at] = at + tag.length;
-      open.push(at);
-    }
-    at += tag.length;
+    let end = at + 1;
+    while (text.charCodeAt(end) === code) end += 1;
+    const length = end - at;
+    const run: Run = {
+      code,
+      at,
+      length,
+      ...flanking(code, length, characterBefore(text, at), characterAt(text, end)),
+      left: length,
+      closers: [],
+      openers: [],
+      before: last,
+    };
+    runs.push(run);
+    if (run.closes) pair(run);
+    last = run.opens && run.left > 0 ? run : run.before;
+    at = end;
   }
-  /** `values`' entry for `element`; `none` for the text itself. */
-  const read = (values: Int32Array, element: number, none: number) =>
-    element === -1 ? none : (values[element] ?? none);
-  return {
-    owner: (at) => owners[at] ?? -1,
-    parent: (element) => read(parents, element, -1),
-    start: (element) => read(starts, element, 0),
-    end: (element) => read(ends, element, length),
-    after: (element) => read(afters, element, -1),
-  };
+  return runs;
 }
 
 /**
- * The emphasis `mark` (`**`, `__`, `*` or `_`) makes in `text`, as `tag`: from a mark followed by
- * a non-space to the nearest mark after it that follows one, on one line; a mark left open is
- * text. `flanked` (for `*` and `_`) asks that neither mark touch a letter, a digit or another of
- * its own, so `snake_case` and `2*3*4` stay as written.
- *
- * What it makes nests in the elements earlier passes made, never crossing one (#2407): the two
- * marks are in the same element. A mark right after an element's opening tag may open around the
- * element instead, and one right after its closing tag may close in it, so `***a***`, whose `**`
- * pass left `<strong>*a</strong>*`, is `<strong><em>a</em></strong>`.
- *
- * A run of the mark is one delimiter run, as in CommonMark (#2416): one followed by a space can't
- * open, and one right after a space can't close, so a form's `Sign: ____ date: ____` stays as
- * written. And it wraps something other than its own mark: a run with nothing between, as a fill-in
- * blank's `______` or `******`, stays text. Something is any character except this pass's mark.
- * Spaces aren't something. A whole earlier element is something, whatever its text, so `_**_**_`
- * is `<em><strong>_</strong></em>`, as in CommonMark (#2492). An element the mark opens inside
- * isn't, so `**__**__` stays `<strong>__</strong>__`.
+ * Bold and italic in escaped text. Bold in bold, or italics in italics, is written once, as it
+ * looks the same: so its elements nest two deep at most, however many marks there are.
  */
-function emphasis(text: string, mark: string, tag: "strong" | "em", flanked: boolean): string {
-  if (!text.includes(mark)) return text;
-  const { length } = text;
-  const size = mark.length;
-  const markCode = mark.charCodeAt(0);
-  /** Whether the character at `at` leaves a mark apart, as `flanked` asks. */
-  const apart = (at: number) => {
-    if (!flanked) return true;
-    const code = text.charCodeAt(at);
-    return code !== markCode && !isWord(code);
-  };
-  const elements = elementsOf(text);
-  // How many characters before each position are something to wrap: not the mark, not a space and
-  // not a tag's own markup (an element's text is). An earlier element counts once more, at its
-  // opening tag, so a pair around it holds something whatever its text is (#2492); a mark inside
-  // the element starts after that tag. Counted once, so a pair's check is a subtraction and the
-  // pass stays linear (#974).
-  const something = new Int32Array(length + 1);
-  for (let at = 0, tagEnds = 0; at < length; at++) {
-    let opensElement = false;
-    if (at >= tagEnds && text.charAt(at) === "<") {
-      const tag = EMPHASIS_TAGS.find((t) => text.startsWith(t, at));
-      if (tag !== undefined) {
-        tagEnds = at + tag.length;
-        opensElement = !tag.startsWith("</");
-      }
-    }
-    const code = text.charCodeAt(at);
-    const counts = opensElement || (at >= tagEnds && code !== markCode && !isSpace(code));
-    something[at + 1] = (something[at] ?? 0) + (counts ? 1 : 0);
-  }
-  // Where each run of the mark's character ends, and where it starts: a run is one delimiter run,
-  // so one followed by a space can't open and one right after a space can't close. Each found once.
-  const runEnd = new Int32Array(length + 1).fill(length);
-  for (let at = length - 1; at >= 0; at--) {
-    runEnd[at] = text.charCodeAt(at) === markCode ? (runEnd[at + 1] ?? length) : at;
-  }
-  const runStart = new Int32Array(length);
-  for (let at = 0; at < length; at++) {
-    const inRun =
-      at > 0 && text.charCodeAt(at) === markCode && text.charCodeAt(at - 1) === markCode;
-    runStart[at] = inRun ? (runStart[at - 1] ?? at) : at;
-  }
-  /** Whether the run of marks at `at` is followed by something that isn't a space. */
-  const runOpens = (at: number) => {
-    const after = runEnd[at] ?? length;
-    return after < length && !isSpace(text.charCodeAt(after));
-  };
-  /** Whether `text` from `from` to `to` holds something to wrap. */
-  const holdsSomething = (from: number, to: number) =>
-    (something[to] ?? 0) > (something[from] ?? 0);
-  /**
-   * The first mark from `from` on that closes one in element `owner`: in it, or right after its
-   * closing tag; `length` if none does. The search stops where the element ends.
-   */
-  const closeIn = (owner: number, from: number) => {
-    const end = elements.end(owner);
-    let close = text.indexOf(mark, from);
-    while (
-      close !== -1 &&
-      close < end &&
-      (elements.owner(close) !== owner ||
-        isSpace(text.charCodeAt(close - 1)) ||
-        isSpace(text.charCodeAt((runStart[close] ?? close) - 1)) ||
-        !apart(close + size))
-    ) {
-      close = text.indexOf(mark, close + 1);
-    }
-    if (close !== -1 && close < end) return close;
-    const after = elements.after(owner);
-    // Something between the mark and the element's end, as opening around an element asks too.
-    return after >= from &&
-      end >= from &&
-      text.startsWith(mark, after) &&
-      !isSpace(text.charCodeAt(end - 1)) &&
-      apart(after + size)
-      ? after
-      : length;
-  };
-  // The first closing mark in each element, and the first line break, from where they were last
-  // looked for: each is looked for only past the one found before, as the marks that open come in
-  // order. So each position is searched once for each element it is in, and elements nest only as
-  // deep as the passes before this one.
-  const closes = new Map<number, number>();
-  const nearestClose = (owner: number, from: number) => {
-    let close = closes.get(owner) ?? -1;
-    if (close < from) {
-      close = closeIn(owner, from);
-      closes.set(owner, close);
-    }
-    return close;
-  };
-  let lineBreak = -1;
+function formatted(text: string): string {
   let out = "";
   let from = 0;
-  for (let at = text.indexOf(mark); at !== -1; ) {
-    const first = at + size;
-    // Its text is a character at least, ends before the line does, and is in one element.
-    if (first < length && !isSpace(text.charCodeAt(first)) && runOpens(at)) {
-      let owner = elements.owner(at);
-      let close = apart(at - 1) ? nearestClose(owner, first + 1) : length;
-      // Where the element it makes opens: at the mark, or before the element the mark starts, if
-      // it closes only outside that one (and that one has more in it than the mark).
-      let opens = at;
-      if (
-        close === length &&
-        owner !== -1 &&
-        at === elements.start(owner) &&
-        first < elements.end(owner) &&
-        apart(owner - 1)
-      ) {
-        opens = owner;
-        owner = elements.parent(owner);
-        close = nearestClose(owner, first + 1);
-      }
-      if (lineBreak < first) {
-        const found = lineBreakFrom(text, first);
-        lineBreak = found === -1 ? length : found;
-      }
-      // Where it closes: at the mark, or, for a mark right after an element, before that one's
-      // closing tag.
-      const closing = elements.owner(close) === owner ? close : elements.end(owner);
-      if (
-        close < length &&
-        lineBreak >= close &&
-        // What it wraps after the mark: before it there's at most the element's opening tag.
-        holdsSomething(first, closing)
-      ) {
-        out +=
-          `${text.slice(from, opens)}<${tag}>${text.slice(opens, at)}` +
-          `${text.slice(first, closing)}</${tag}>${text.slice(closing, close)}`;
-        from = close + size;
-        at = text.indexOf(mark, from);
-        continue;
-      }
+  const depth = { strong: 0, em: 0 };
+  for (const run of pairRuns(text)) {
+    const end = run.at + run.length;
+    out += text.slice(from, run.at);
+    for (const tag of run.closers) {
+      depth[tag] -= 1;
+      if (depth[tag] === 0) out += `</${tag}>`;
     }
-    at = text.indexOf(mark, at + 1);
+    out += text.slice(end - run.left, end);
+    for (const tag of run.openers.reverse()) {
+      if (depth[tag] === 0) out += `<${tag}>`;
+      depth[tag] += 1;
+    }
+    from = end;
   }
   return out + text.slice(from);
-}
-
-/** Bold and italic in escaped text. */
-function formatted(text: string): string {
-  const bold = emphasis(emphasis(text, "**", "strong", false), "__", "strong", false);
-  return emphasis(emphasis(bold, "*", "em", true), "_", "em", true);
 }
 
 /**
@@ -548,9 +496,14 @@ export function looksLikeMarkdown(text: string): boolean {
       link = true;
       return "";
     });
-    // Escaped, as it is formatted: a `<strong>` written in the text isn't an element.
-    const escaped = escapeHtml(line);
-    return link || emphasis(escaped, "**", "strong", false) !== escaped;
+    if (link) return true;
+    // Bold written `**`, looked for as far as a paragraph is formatted.
+    return (
+      line.includes("**") &&
+      pairRuns(line.slice(0, INLINE_MAX)).some(
+        (run) => run.code === ASTERISK && run.closers.includes("strong"),
+      )
+    );
   });
 }
 
