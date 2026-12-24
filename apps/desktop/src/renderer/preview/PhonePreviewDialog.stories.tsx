@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { toast } from "@webforge/editor-ui";
-import { StoryToaster } from "@webforge/editor-ui/stories";
+import { StoryToaster, takingClicks } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { screen, userEvent } from "storybook/test";
@@ -53,7 +53,9 @@ export const StopFailed: Story = {
     </>
   ),
   play: async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "Stop Phone Preview" }));
+    await userEvent.click(
+      await takingClicks(screen.findByRole("button", { name: "Stop Phone Preview" })),
+    );
     await screen.findByText(
       "Webforge couldn't stop the phone preview. Try again, or choose File › Close Site, which stops it.",
     );

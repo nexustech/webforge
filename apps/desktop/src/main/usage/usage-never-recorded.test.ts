@@ -108,6 +108,14 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       template: "cafe",
       about: `We bake for ${MARKER}`,
     });
+    // And from an AI app's brief, with its style brief (#2773).
+    await invoke(projectChannels.create, {
+      name: snapshot.name,
+      theme: "bistro",
+      template: "cafe",
+      styleBrief: `Warm, for ${MARKER}`,
+      fromBrief: true,
+    });
 
     // Edited: its first change, and one that couldn't be saved.
     feature.site?.opened?.({} as never, `/sites/${MARKER}.wforge`);
@@ -233,7 +241,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
     // And what it counted is there.
     const file = JSON.parse(readFileSync(join(dir, USAGE_FILE), "utf8"));
     expect(file).toMatchObject({
-      sites: { started: { quickStart: 1 }, templates: { cafe: 1 }, firstEdits: 1, exports: 1 },
+      sites: { started: { quickStart: 1 }, templates: { cafe: 2 }, firstEdits: 1, exports: 1 },
       failures: {
         export: { "reserved-name": 1 },
         publish: { unknown: 1 },

@@ -4,7 +4,7 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check, what-you-get]
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # AI apps
@@ -66,6 +66,8 @@ If {appName} says **{appName}'s address for AI apps has changed**, another progr
 ## Starting a new site from a description
 
 You can ask an app to start a whole new site, such as "a site for my garage, Rapidfix Vehicle Repair, in red". The app never makes the site itself. {appName} opens **Start a Site** filled in with what the app chose: the kind of business, the name, what you do, a template, its pages, the colours and any contact details. It opens on the last step, so you can check each step with **Back** and change anything.
+
+If you told the app how the site should look and feel, such as "calm, for families, nothing loud", it can fill in a **Style brief** too, at the top of the last step. Read it there, and change it or clear it as you like: what you leave is kept with your site as its style brief, which the app reads before it styles the site. It's never published, and you can change it later in [Site Settings](site-settings.md#general). If the app sends none, the step doesn't ask, and your site starts without one.
 
 Nothing is made until you click **Create Site**. The site you have open is saved first, and the new one opens in its place. Click **Cancel** and nothing is made: the app is told you said no.
 
