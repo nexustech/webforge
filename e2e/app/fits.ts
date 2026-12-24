@@ -490,6 +490,10 @@ export function fitFaults(
   if (rules.includes(2) && fit.bar === 0) {
     faults.push({ rule: 2, says: 'no title bar measured: no [data-slot="title-bar"] drawn' });
   }
+  // Asked for and not measured, rule 2 would measure whole px again with nothing to show it.
+  if (rules.includes(2) && exact && fit.exact === undefined) {
+    faults.push({ rule: 2, says: "no exact window size measured" });
+  }
   // Half a pixel for the interface zoom's rounding (#1195), or EXACT_ROOM.
   if (
     rules.includes(2) &&

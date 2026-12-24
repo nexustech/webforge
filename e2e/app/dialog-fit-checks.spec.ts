@@ -120,6 +120,36 @@ test("rule 2 fails when no title bar is measured (#1433)", () => {
   expect(fitFaults({ ...fit, titleBar: 0, bar: 0 }, [3, 4])).toEqual([]);
 });
 
+test("rule 2 measures a scaled round against the window's exact size (#2639)", () => {
+  const unmeasured: Fit = {
+    top: 100,
+    left: 100,
+    right: 860,
+    bottom: 653,
+    titleBar: 40,
+    bar: 40,
+    window: { width: 1229, height: 653 },
+    sideways: [],
+    ownScroll: 0,
+    innerScrolls: [],
+  };
+  const fit: Fit = { ...unmeasured, exact: { width: 1228.8, height: 652.8 } };
+  const past = (bottom: number, exact: boolean) =>
+    fitFaults({ ...fit, bottom }, [2], 0, exact).map((fault) => fault.rule);
+  // 0.2 px past the exact edge is within its allowance; 0.3 and 0.4 aren't.
+  expect(past(653, true)).toEqual([]);
+  expect(past(653.1, true)).toEqual([2]);
+  expect(past(653.2, true)).toEqual([2]);
+  // Whole px, half a pixel's allowance: what every other round measures, which passes both.
+  expect(past(653.1, false)).toEqual([]);
+  expect(past(653.2, false)).toEqual([]);
+  // A Fit with no exact size, as if `readFit` stopped measuring it, fails rather than passing on
+  // whole px.
+  expect(fitFaults(unmeasured, [2], 0, true)).toEqual([
+    { rule: 2, says: "no exact window size measured" },
+  ]);
+});
+
 test("an unchecked case says what it was waiting for (#1433)", () => {
   expect(
     firstLines(

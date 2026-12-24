@@ -90,15 +90,17 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
         }
         const closed = await closeAll(current.page).catch(() => false);
         // A tooltip the case left open is the case's, not the next one's to trip over (#2639).
-        const tooltip = closed
-          ? await leaveNothingShowing(current.page).catch((error: unknown) => firstLines(error))
+        const leftOver = closed
+          ? await leaveNothingShowing(current.page).then(
+              (tooltip) =>
+                tooltip === undefined ? undefined : `left a tooltip showing ("${tooltip}")`,
+              (error: unknown) => `couldn't move the pointer off it: ${firstLines(error)}`,
+            )
           : undefined;
-        if (tooltip !== undefined) {
-          unchecked.push(
-            `${each.name}: left a tooltip showing ("${tooltip}"), so the app was started again`,
-          );
+        if (leftOver !== undefined) {
+          unchecked.push(`${each.name}: ${leftOver}, so the app was started again`);
         }
-        if (!closed || tooltip !== undefined || each.changesTheSite === true) {
+        if (!closed || leftOver !== undefined || each.changesTheSite === true) {
           if (!closed) {
             unchecked.push(`${each.name}: left something open, so the app was started again`);
           }
