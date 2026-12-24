@@ -21,6 +21,7 @@ import {
   samePreviews,
 } from "@webforge/site-components";
 import type { ComponentType, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import type {
   CanvasContextMenu,
@@ -590,7 +591,10 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         const typingIn = focusedRichTextId(doc);
         preserveCaret(doc);
         if (typingIn !== null) refocusRichText(doc, typingIn);
-        render();
+        // At once, not batched: the page change that comes with the list (the session sends both
+        // together) is handed to Puck next, and must find its config with the list's components
+        // (C1, #2159).
+        flushSync(render);
       });
     },
 
