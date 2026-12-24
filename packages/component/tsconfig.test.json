@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "outDir": "${configDir}/dist/tests"
+  },
+  "include": ["src/*.test.ts", "src/*.test.tsx", "src/*.test-helper.tsx"],
+  "references": [
+    { "path": "." },
+    { "path": "../model" },
+    { "path": "../pipeline" },
+    { "path": "../site-components" }
+  ]
+}

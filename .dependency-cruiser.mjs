@@ -48,6 +48,22 @@ export default {
       to: { path: [REACT, ELECTRON] },
     },
     {
+      name: "component-only-react",
+      severity: "error",
+      comment:
+        "@webforge/component runs beside a component someone else may have written, in the hidden view (ADR 0028), so it loads nothing but React. Its tests may take what checks and compiles a component.",
+      from: { path: "^packages/component/src/", pathNot: "\\.test(-helper)?\\.tsx?$" },
+      to: { path: ".", pathNot: ["^packages/component/src/", REACT] },
+    },
+    {
+      name: "component-only-in-its-view",
+      severity: "error",
+      comment:
+        "Only the hidden view that draws a site's own components loads @webforge/component (C3, #2161, adds its folder here), so it never reaches the editor's page. Its types, read as text, may be anywhere.",
+      from: { pathNot: "^packages/component/" },
+      to: { path: "^packages/component/", pathNot: "^packages/component/src/contract\\.d\\.ts$" },
+    },
+    {
       name: "renderer-no-node",
       severity: "error",
       comment:
@@ -204,11 +220,18 @@ export default {
           // Declared subpath export: @webforge/i18n/lookup (the placeholder pattern t() fills, for
           // the strings check to read messages as the app does, #1754).
           "^packages/i18n/src/lookup\\.ts$",
+          // Declared subpath exports: @webforge/component/host (reads and draws a site's own
+          // component, for its hidden view only) and @webforge/component/contract.d.ts (the module's
+          // types, to read as text, #2803).
+          "^packages/component/src/(host\\.ts|contract\\.d\\.ts)$",
           // Declared subpath export: @webforge/pipeline/node (the Node-only resource loader).
           "^packages/pipeline/src/node-resources\\.ts$",
           // Declared subpath export: @webforge/pipeline/compile-component (compiling a site's own
           // component, with sucrase and acorn, which nothing else loads, #2160).
           "^packages/pipeline/src/compile-component\\.ts$",
+          // Declared subpath export: @webforge/pipeline/testing (compiles a component and runs it,
+          // #2803), for tests only.
+          "^packages/pipeline/src/testing\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
           // the main process needs at start-up, without the export's or FTP's and SFTP's tools,
           // #892).
@@ -343,16 +366,16 @@ export default {
         "The catalogue as data, the rich-text cleaning it offers, what a field may hold " +
         "(field-values, #667), which fields are hidden (hidden-fields, #670) and which pictures are " +
         "behind the content (picture-behind, #670) and which fields colour text " +
-        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982), what a component collects (collects, #1643), what else it declares (component-facts, #1995), how the editor names a component (component-label, #2158), what a slot holds once (held-once, 5.39) and a site's own component as data (stored-data, C1), what a slot of a place allows (placed-slots, ADR 0005), " +
+        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982), what a component collects (collects, #1643), what else it declares (component-facts, #1995), how the editor names a component (component-label, #2158), what a slot holds once (held-once, 5.39) a site's own component as data (stored-data, C1) and as it's defined (defined-descriptor, #2803), what a slot of a place allows (placed-slots, ADR 0005), " +
         "load without " +
         "React or the components (4.8).",
       from: {
-        path: "^packages/site-components/src/(catalogue-data|component-label|rich-text-html|document-path|field-values|held-once|hidden-fields|main-heading|collects|component-facts|picture-behind|placed-slots|stored-data|text-colour-fields)\\.ts$",
+        path: "^packages/site-components/src/(catalogue-data|component-label|defined-descriptor|rich-text-html|document-path|field-values|held-once|hidden-fields|main-heading|collects|component-facts|picture-behind|placed-slots|stored-data|text-colour-fields)\\.ts$",
       },
       to: {
         path: [REACT, "^packages/site-components/src/"],
         pathNot:
-          "^packages/site-components/src/(catalogue-data\\.(ts|json)|component-label\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|picture-behind\\.ts|placed-slots\\.ts|stored-data\\.ts|text-colour-fields\\.ts)$",
+          "^packages/site-components/src/(catalogue-data\\.(ts|json)|component-label\\.ts|defined-descriptor\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|picture-behind\\.ts|placed-slots\\.ts|stored-data\\.ts|text-colour-fields\\.ts)$",
       },
     },
     {
@@ -606,6 +629,17 @@ export default {
         pathNot: ["\\.test\\.tsx?$", "^packages/storage/src/testing\\.ts$"],
       },
       to: { path: "^packages/storage/src/testing\\.ts$" },
+    },
+    {
+      name: "pipeline-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/pipeline/testing (#2803) runs a site's own component where the test runs, not in " +
+        "its hidden view (ADR 0028): tests may take it, and nothing the app ships.",
+      from: {
+        pathNot: ["\\.test\\.tsx?$", "^packages/pipeline/src/testing\\.ts$"],
+      },
+      to: { path: "^packages/pipeline/src/testing\\.ts$" },
     },
     {
       name: "test-helpers-only-in-tests",

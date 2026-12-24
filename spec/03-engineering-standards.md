@@ -80,6 +80,7 @@ Enforced in CI by dependency-cruiser (`pnpm deps`). The main rules are below; `.
 - A publish secret reaches the keychain's credential store only through `main/publish/publish-secrets.ts` (and `main/ai-apps/ai-apps.ts`, for its own MCP keys), tied to where it was typed for (`publish-secrets-only-through-publish-secrets`, S2, S38).
 - A renderer area (`renderer/<area>/`) uses another only through that area's `index.ts`, and `editor/` imports no area ([extending](../docs/extending.md#areas-and-the-composition-root)).
 - Packages never import an app, and import other packages only through their entry point (`@webforge/<name>`). `test-utils` is for tests only.
+- `component`, which a site's own components import, takes nothing but React (`component-only-react`), and nothing but their hidden view loads it (`component-only-in-its-view`).
 - `site-components` must not import editor packages. Its components must render with `renderToStaticMarkup` without browser globals.
 - **Document mutations only through `HistoryManager.run/begin`.** Direct store writes to the document are a lint error (custom rule or restricted-imports on the raw setter).
 - **IPC contract:** each domain's contract is a file of its own, `apps/desktop/src/shared/ipc/<domain>.ts`: each call's channel (`<domain>:<call>`) with its request and response as zod schemas. `shared/ipc-contract.ts` lists them: each domain's calls, keyed by the method name its API gives each, in `ipcDomains`; another window's in `windowChannels`; the calls only a hand-written method makes in `internalChannels`; and `allChannels`, the flat list of every call (#1987). Main validates every incoming message. No string-typed ad-hoc channels. Adding a domain: [extending](../docs/extending.md#ipc-domains) (`pnpm scaffold ipc-domain`).
@@ -125,10 +126,10 @@ Enforced in CI by dependency-cruiser (`pnpm deps`). The main rules are below; `.
 
 **Minimum for every package: 80%** (lines, branches, functions, statements), enforced by Vitest coverage thresholds in CI.
 
-| Package                                                                                                                                                       | Lines / branches                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `model`, `history`, `storage`, `pipeline`, `publish`, `commands`, `site-check`, `help`                                                                        | **≥ 90% / ≥ 85%** (core logic, held higher; functions and statements ≥ 90%) |
-| All other workspaces (`engine`, `site-components`, `themes`, `editor-ui`, `i18n`, `errors`, `mcp-bridge`, `templates`, `test-utils`, `apps/desktop`, `tools`) | **≥ 80% / ≥ 80%**                                                           |
+| Package                                                                                                                                                                    | Lines / branches                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `model`, `history`, `storage`, `pipeline`, `publish`, `commands`, `site-check`, `help`                                                                                     | **≥ 90% / ≥ 85%** (core logic, held higher; functions and statements ≥ 90%) |
+| All other workspaces (`engine`, `site-components`, `themes`, `editor-ui`, `i18n`, `errors`, `mcp-bridge`, `templates`, `test-utils`, `component`, `apps/desktop`, `tools`) | **≥ 80% / ≥ 80%**                                                           |
 
 `CORE_PACKAGES` in `vitest.config.ts` lists the core packages; every other workspace gets the 80% floor. Coverage is a floor, not a goal. Every bug fix adds a regression test.
 

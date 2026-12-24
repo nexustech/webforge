@@ -33,7 +33,7 @@ Decisions made **during implementation** are recorded here, one file per decisio
 | [0025](0025-collections.md)                    | Collections: an item is a page, wrapped in its collection's shared design                                  | Accepted                          |
 | [0026](0026-assistant.md)                      | The assistant: one OpenAI-compatible client in main, OpenRouter sign-in, consent, and the panel's contract | Accepted                          |
 | [0027](0027-main-strings.md)                   | Main's strings: a catalogue of its own, made from the keys it names                                        | Accepted                          |
-| [0028](0028-custom-components.md)              | Custom components: compiled in the worker, drawn in a hidden view, kept in the site file                   | Accepted                          |
+| [0028](0028-custom-components.md)              | Custom components: compiled in a process of their own, drawn in a hidden view, kept in the site file       | Accepted                          |
 | [0029](0029-the-writer-builds-a-new-site.md)   | The storage writer builds a new site's file, documents included                                            | Accepted; amends 0003, 0013       |
 
 ## Template

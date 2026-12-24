@@ -1,4 +1,10 @@
-import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import {
+  EDITOR_RENDER_CONTEXT,
+  renderNodesToHtml,
+  siteLibrary,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { previewContext, showsAnything } from "../../add/index.js";
 import { type Kind, lookKinds, previewNode, previewTypeOf } from "./StudioComponents.js";
@@ -19,6 +25,17 @@ describe("Theme Studio's sample nodes (#1256)", () => {
 
   it("gives the same node each time, so its drawing is kept", () => {
     expect(previewNode(siteLibrary, "Hero")).toBe(previewNode(siteLibrary, "Hero"));
+  });
+});
+
+describe("Theme Studio's kinds", () => {
+  it("leave out a site's own component, even one with a field named as a look's (#2803)", () => {
+    const own = testComponent("pricecard0000000", {
+      fields: { hover: { kind: "text", label: "Hover" } },
+      defaults: { hover: "x" },
+    });
+
+    expect(lookKinds(withStoredComponents(siteLibrary, [own]))).toEqual(lookKinds(siteLibrary));
   });
 });
 
