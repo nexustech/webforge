@@ -1,5 +1,5 @@
 import { isMessageKey, t } from "@webforge/i18n";
-import type { ColorRole, TextStyle } from "@webforge/model";
+import { type ColorRole, type TextStyle, themeTokensSchema } from "@webforge/model";
 import {
   type FontRole,
   pairingAboutKey,
@@ -172,6 +172,18 @@ export function themeSettings() {
         setting satisfies never;
     }
   }
+  // Two the app shows no setting for (`LEFT_OUT`), as they come with a theme, but an AI may set.
+  settings["scheme"] = {
+    about:
+      "how the browser draws scrollbars and form controls: dark when base-100 is dark. A switch of theme sets it",
+    values: themeTokensSchema.shape.scheme.options,
+  };
+  settings["looks"] = {
+    about:
+      "the look every element of a kind starts from, such as every Button; an element's own look wins",
+    takes:
+      "{ <type>: { <field>: value } }, the look fields and values components gives for the type",
+  };
   return {
     settings,
     "colors.<role>, inverse.<role>": {

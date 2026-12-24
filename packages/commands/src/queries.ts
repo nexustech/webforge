@@ -307,7 +307,7 @@ export const QUERIES = {
   /** The built-in themes and font pairings (#2109), in the words the person chooses them by. */
   themeChoices: defineQuery({
     description:
-      "The built-in themes and the tested font pairings to choose from, each with its name, what it's like and who it suits (about): match them to the business and the person's style brief. A theme's id is what switchTheme takes; a pairing's tokens are what setThemeTokens takes as they are, worked out for the site's theme as it is now, so with a switch give switchTheme the pairing's id instead. theme and pairing say which the site has now, if it has one of them.",
+      "The built-in themes and the tested font pairings to choose from, each with its name, what it's like and who it suits (about): match them to the business and the person's style brief. A theme's id is what switchTheme takes; a pairing's tokens are what setThemeTokens takes as they are, worked out for the site's theme as it is now, so with a switch give switchTheme the pairing's id instead. theme is the one the site has, or had before its tokens were changed, and pairing the one its fonts are now, if either is listed.",
     input: z.strictObject({}),
     read: (site) => {
       const { fonts, own, preset } = site.theme;

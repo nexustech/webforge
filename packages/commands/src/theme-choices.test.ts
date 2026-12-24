@@ -1,4 +1,4 @@
-import { copyTheme, type SiteDoc, type ThemeTokens } from "@webforge/model";
+import { copyTheme, type SiteDoc, type ThemeTokens, themeTokensSchema } from "@webforge/model";
 import {
   FONT_PAIRINGS,
   pairedFonts,
@@ -273,6 +273,14 @@ describe("themeSettings (#2113)", () => {
       return about === undefined || about === "" || about === path;
     });
     expect(undescribed).toEqual([]);
+  });
+
+  it("describes every key of the theme but the name of the person's own", () => {
+    const described = Object.keys(told.settings).map((path) => path.split(".")[0] ?? "");
+    const families = ["colors", "inverse", "fonts", "typeScale"];
+    const keys = Object.keys(themeTokensSchema.shape).filter((key) => key !== "own");
+    expect(keys.filter((key) => !described.includes(key) && !families.includes(key))).toEqual([]);
+    expect(told.settings["scheme"]?.values).toEqual(["light", "dark"]);
   });
 
   it("lists only values setThemeTokens takes, and all of them", () => {
