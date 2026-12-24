@@ -206,7 +206,7 @@ export function WithTooltip({
         {/* Before the control, not after: `space-y-*` gives every child but the last a margin, which
             a last child, hidden or not, would hand the control. */}
         {described && (
-          <span id={description} data-slot="tooltip-description" hidden>
+          <span id={description} hidden>
             {tooltip}
           </span>
         )}

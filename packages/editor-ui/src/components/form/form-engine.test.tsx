@@ -6,6 +6,7 @@ import { plural, reason, t } from "@webforge/i18n";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
+import { shownReasonsIn } from "../../testing.js";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import { FormDialog, FormPane, type FormSaveReturn } from "./form-dialog.js";
 import { Form } from "./form-engine.js";
@@ -574,10 +575,7 @@ describe("Form (2.21)", () => {
       render(<Host state={{ disabled: true, disabledReason: why, ...help }} />);
       for (const { name } of kinds) {
         const row = document.querySelector(`[data-field="${name}"]`);
-        // Those on screen, not a button's hidden description.
-        const shown = [...(row?.querySelectorAll('[data-slot="disabled-reason"]') ?? [])].filter(
-          (each) => each.closest("[hidden]") === null,
-        );
+        const shown = shownReasonsIn(row);
         expect(
           shown.map((each) => each.textContent),
           name,

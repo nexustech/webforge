@@ -4,6 +4,7 @@ import { cn } from "../../lib/cn.js";
 import { Checkbox } from "../ui/checkbox.js";
 import { choiceChipClass } from "../ui/choice-chip.js";
 import { HelpLine } from "../ui/disabled-reason.js";
+import { describedBy } from "../ui/field-control.js";
 import { FileName } from "../ui/file-name.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
@@ -86,10 +87,10 @@ export function Field({
   const hintId = useId();
   const errorId = useId();
   const hinted = hint !== undefined || disabledReason !== undefined;
-  const describedBy = [
+  const description = describedBy(
     hinted ? hintId : undefined,
     error === undefined ? undefined : errorId,
-  ].filter((part) => part !== undefined);
+  );
   return (
     <div
       data-field={name}
@@ -107,7 +108,7 @@ export function Field({
         {children(
           {
             id,
-            ...(describedBy.length === 0 ? {} : { "aria-describedby": describedBy.join(" ") }),
+            ...(description === undefined ? {} : { "aria-describedby": description }),
             ...(error === undefined ? {} : { "aria-invalid": true }),
           },
           {

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { descriptionsOf } from "../../testing.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -701,18 +702,14 @@ describe("Tooltip", () => {
       </>,
     );
     const button = screen.getByRole("button", { name: "Reset" });
-    const description = () =>
-      (button.getAttribute("aria-describedby") ?? "")
-        .split(" ")
-        .map((id) => document.getElementById(id)?.textContent);
     const once = ["Every button.", NOTHING_CHANGED];
-    expect(description()).toEqual(once);
+    expect(descriptionsOf(button)).toEqual(once);
     await userEvent.tab();
     await screen.findByRole("tooltip");
-    expect([...description()].sort()).toEqual([...once].sort());
+    expect(descriptionsOf(button).sort()).toEqual([...once].sort());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
-    expect(description()).toEqual(once);
+    expect(descriptionsOf(button)).toEqual(once);
   });
 
   it("describes a button that's on by its tooltip only while it's open (#1672)", async () => {

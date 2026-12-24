@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { shownReasonsIn } from "../../testing.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
@@ -808,16 +809,11 @@ describe("disabled fields and fields with an error (R11)", () => {
 
   it("says why a disabled field is off once, in place of its help, and describes it so (#2272)", () => {
     const why = reason("shell.disabled.layoutLocked");
-    // Those on screen, not a button's hidden description.
-    const reasonsIn = (row: Element | null) =>
-      [...(row?.querySelectorAll('[data-slot="disabled-reason"]') ?? [])].filter(
-        (each) => each.closest("[hidden]") === null,
-      );
     for (const help of [{}, { help: "What it does." }]) {
       draw({ disabled: true, disabledReason: why, ...help });
       for (const { name } of every) {
         const row = document.querySelector(`[data-field="${name}"]`);
-        const shown = reasonsIn(row);
+        const shown = shownReasonsIn(row);
         expect(
           shown.map((each) => each.textContent),
           name,
@@ -832,7 +828,8 @@ describe("disabled fields and fields with an error (R11)", () => {
     // Its help again, once it can change.
     draw({ help: "What it does." });
     expect(screen.getAllByText("What it does.")).toHaveLength(every.length);
-    for (const row of document.querySelectorAll("[data-field]")) expect(reasonsIn(row)).toEqual([]);
+    for (const row of document.querySelectorAll("[data-field]"))
+      expect(shownReasonsIn(row)).toEqual([]);
   });
 
   it("resets no disabled field, from its menu, its group or its device dot", async () => {
