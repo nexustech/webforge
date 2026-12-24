@@ -148,6 +148,25 @@ const isWide = (field: EditPanelField) =>
   field.kind === "multiChoice" ||
   (field.kind === "text" && field.multiline === true);
 
+/** Help that is one of `among`, in the room the tallest of them takes ({@link FieldSpec}). */
+function HelpAmong({ help, among }: { readonly help: string; readonly among: readonly string[] }) {
+  return (
+    <div className="grid text-2xs text-muted-foreground *:col-start-1 *:row-start-1">
+      <p>{help}</p>
+      {/* Each drawn unseen in the same place, so the room is right at any width and text size, and
+          by CSS, so it's no text of the page's. */}
+      {among.map((line) => (
+        <span
+          key={line}
+          aria-hidden
+          data-line={line}
+          className="invisible before:content-[attr(data-line)]"
+        />
+      ))}
+    </div>
+  );
+}
+
 /**
  * One field (LF-7): its muted label on the left, about two fifths of the row, with its per-device
  * dot, and its control filling the right, in 24 px rows; a wide control under its label instead.
@@ -323,20 +342,10 @@ export function FieldRow({
               {field.warning}
             </p>
           )}
-          {field.help === undefined ? null : (
-            <div className="grid text-2xs text-muted-foreground *:col-start-1 *:row-start-1">
-              <p>{field.help}</p>
-              {/* The room for the tallest line, at any width and text size: drawn unseen in the
-                  same place, and by CSS, so it's no text of the page's. */}
-              {field.helpAmong?.map((line) => (
-                <span
-                  key={line}
-                  aria-hidden
-                  data-line={line}
-                  className="invisible before:content-[attr(data-line)]"
-                />
-              ))}
-            </div>
+          {field.help === undefined ? null : field.helpAmong === undefined ? (
+            <p className="text-2xs text-muted-foreground">{field.help}</p>
+          ) : (
+            <HelpAmong help={field.help} among={field.helpAmong} />
           )}
           {field.source === undefined ? null : <SourceLine source={field.source} />}
         </div>
