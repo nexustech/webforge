@@ -206,6 +206,9 @@ export default {
           "^packages/i18n/src/lookup\\.ts$",
           // Declared subpath export: @webforge/pipeline/node (the Node-only resource loader).
           "^packages/pipeline/src/node-resources\\.ts$",
+          // Declared subpath export: @webforge/pipeline/compile-component (compiling a site's own
+          // component, with sucrase and acorn, which nothing else loads, #2160).
+          "^packages/pipeline/src/compile-component\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
           // the main process needs at start-up, without the export's or FTP's and SFTP's tools,
           // #892).
