@@ -84,15 +84,15 @@ test("Style This FAQ… shows its background image under the overlay, on each de
   for (const device of ["Desktop", "Mobile"]) {
     const frame: FrameLocator = dialog.frameLocator(`iframe[title="${device}"]`);
     await expect.poll(() => loadedWidth(frame.locator("picture img"))).toBeGreaterThan(0);
-    await expect(frame.locator("picture + .bg-neutral")).toBeVisible();
+    await expect(frame.locator('picture + [class*="bg-neutral"]')).toBeVisible();
     // The frame is as tall as what it draws, so nothing of the section is cut off.
     const cut = () =>
       frame.locator("html").evaluate((root) => root.scrollHeight - window.innerHeight);
     await expect.poll(cut).toBeLessThanOrEqual(1);
   }
   // The overlay is set here, and the image in the Content tab only (#2747).
-  await expect(dialog.getByLabel("Overlay", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Background image")).toHaveCount(0);
+  await expect(dialog.locator('[data-field="overlay"]')).toBeVisible();
+  await expect(dialog.locator('[data-field="backgroundImage"]')).toHaveCount(0);
 });
 
 test("a shared section holding only an Image has a card in the Add panel, with its picture", async ({
