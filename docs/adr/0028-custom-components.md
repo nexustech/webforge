@@ -111,7 +111,7 @@ So:
   - its **descriptor** (label, fields, defaults), checked against a zod schema;
   - the version of the component contract it was written for, so a later Webforge can migrate it or say it can't;
   - whether its owner has **kept** it (MO-10). Trust itself stays outside the file, as ADR 0019 decides.
-- **It is a new part, so it takes a format step** (ADR 0012, as this decision amends it).
+- **It is a new part, so it takes a format step** (ADR 0012, as this decision amends it). _Built 23 Dec 2026 (C1, #2159): format 26, the part `components` in `packages/model/src/components.ts`. Its type is `custom:<id>`, its source at most 100,000 characters, and its descriptor's fields are the catalogue's (`fieldDataSchema`), without slots, code, a box's spacing or pages._
 - **Compiled code isn't stored,** nor is drawn HTML. The export writes the HTML, and the draw cache is rebuilt each session.
 
 **When C1 can merge.** A new part of the site file with a format step is a format change. The 7 Dec 2026 ruling that an optional setting with a safe default isn't one doesn't cover a new part. Nothing that changes the format merges during the beta (PH5-7), and item 87 of `spec/02` §7 puts the build after the first beta sessions. So **C1 can't merge during the beta: it lands after v1.0, unless the product owner rules otherwise.** _Amended 22 Dec 2026 (PH6-22, product owner): the build comes before the beta starts, no longer after the first beta sessions, so C1 merges before the beta if it is ready first; the rule that nothing changing the format merges during the beta stands, so if the beta starts first, C1 still waits for v1.0._

@@ -2,9 +2,10 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { listPath, type SiteCollection, type SiteCollectionItem } from "@webforge/model";
 import { use } from "react";
 import { dateText, stringValue } from "../bindings.js";
-import { CARD_ROWS } from "../card-rows.js";
+import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
-import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
+import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
+import { Picture, pictureRatio } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { PageHeadingHere, SectionTitle } from "../typography.js";
 
@@ -86,6 +87,7 @@ function PostCard({
   // or where it is the page's main heading (#1922), else an <h3>. Read here, under the section's
   // `PageHeadingHere`, which its render is called above.
   const Title = ownPage || use(PageHeadingHere) ? "h2" : "h3";
+  const sectionPx = use(SectionWidthContext);
   const { title, date, summary, picture } = item.values;
   const href = context.link(item.path);
   const image =
@@ -96,14 +98,16 @@ function PostCard({
     <li className={layout === "cards" ? "site-post-card flex flex-col gap-2" : "site-post-row"}>
       {/* The title links to the post: the picture is beside it, not a second link. */}
       {image === null ? null : (
-        <img
-          src={image.src}
-          srcSet={image.fallback.srcset}
-          width={image.width}
-          height={image.height}
+        <Picture
+          image={image}
           alt=""
-          loading="lazy"
-          decoding="async"
+          sizes={cardPictureSizes({
+            threeFrom: 1024,
+            sectionPx,
+            shape: 3 / 2,
+            ratio: pictureRatio(image),
+          })}
+          shaped
           className="aspect-[3/2] w-full rounded-box object-cover"
         />
       )}

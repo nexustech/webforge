@@ -42,6 +42,10 @@ import type { FieldDef } from "@webforge/site-components";
  *    specially, as `mediaUsedBy` and `documentsLinkedBy` collect the files it copies.
  * 13. The model: a zod schema for a stored value that isn't a plain one, and a migration if old
  *    documents hold it another way.
+ * 14. `fieldDataSchema` (packages/model/src/field-data.ts): the kind as data, which the catalogue
+ *    (`pnpm catalogue-data`) describes Webforge's components with. Site files hold it too, in a
+ *    site's own components (C1), so a change to it is a change to the site format, with a new
+ *    `SITE_FORMAT_VERSION` and its migration: `components.test.ts` fails until its SHAPES says so.
  *
  * Its words go through `t()` (the glossary, research/product/01-terminology.md).
  */

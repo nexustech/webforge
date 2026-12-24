@@ -1,6 +1,14 @@
 import fc from "fast-check";
+import type { StoredComponent } from "../src/components.js";
 import { SHA256_HEX } from "../src/hashes.js";
-import type { CollectionId, MediaId, MenuItemId, PageId, SharedSectionId } from "../src/ids.js";
+import type {
+  CollectionId,
+  ComponentId,
+  MediaId,
+  MenuItemId,
+  PageId,
+  SharedSectionId,
+} from "../src/ids.js";
 import type { LinkValue } from "../src/link.js";
 import type { Looks } from "../src/look.js";
 import type { MediaMeta } from "../src/media.js";
@@ -18,6 +26,32 @@ const folder = fc
 const id = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9_-]{0,20}$/);
 const anyText = (maxLength: number) => fc.string({ unit: "grapheme", maxLength });
 const hash = fc.stringMatching(SHA256_HEX);
+
+/** One of a site's own components (C1): a section or an element, kept or not, with two fields. */
+const storedComponent: fc.Arbitrary<StoredComponent> = fc
+  .record({
+    id: fc.stringMatching(/^[a-z][a-z0-9]{0,15}$/),
+    label: fc.constantFrom("Price card", "Opening times", "Rosa's team"),
+    place: fc.constantFrom("section" as const, "element" as const),
+    source: anyText(200),
+    kept: fc.boolean(),
+  })
+  .map(({ id, label, place, source, kept }) => ({
+    id: id as ComponentId,
+    type: `custom:${id}`,
+    source,
+    descriptor: {
+      label,
+      place,
+      fields: {
+        title: { kind: "text", label: "Title" },
+        shown: { kind: "toggle", label: "Shown" },
+      },
+      defaults: { title: "Hello", shown: true },
+    },
+    contract: 1,
+    kept,
+  }));
 
 const link = (pageIds: readonly string[]): fc.Arbitrary<LinkValue> =>
   fc.oneof(
@@ -280,6 +314,8 @@ export const siteDocArbitrary: fc.Arbitrary<SiteDoc> = fc
         }),
         // Which pages other than the home and "Page not found" pages are the blog's posts (6.10a).
         posts: fc.array(fc.boolean(), { minLength: 6, maxLength: 6 }),
+        // The site's own components (C1): none, or a few, each id once.
+        components: fc.uniqueArray(storedComponent, { maxLength: 2, selector: (each) => each.id }),
       })
       .map(
         ({
@@ -293,6 +329,7 @@ export const siteDocArbitrary: fc.Arbitrary<SiteDoc> = fc
           ownColors,
           order,
           posts,
+          components,
         }): SiteDoc => ({
           formatVersion: SITE_FORMAT_VERSION,
           settings:
@@ -362,6 +399,7 @@ export const siteDocArbitrary: fc.Arbitrary<SiteDoc> = fc
               },
             },
           },
+          components: Object.fromEntries(components.map((each) => [each.id, each])),
         }),
       );
   });

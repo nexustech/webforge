@@ -6,6 +6,7 @@ import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
 import { controlEdgeFaults } from "./control-edges.js";
 import { type CutTextFault, cutTextFaults } from "./cut-text-faults.js";
+import { DESKTOP, type Device, MOBILE, TABLET, WIDE } from "./devices.js";
 
 // Every story of the editor UI in both themes, and of the site components in each theme on Desktop
 // and Mobile (standards §5): no serious or critical axe violations, and (in CI's Linux container)
@@ -27,9 +28,6 @@ const indexSchema = z.object({
     }),
   ),
 });
-
-/** A device width a site component's story is shown at, as the canvas toolbar's (1.15). */
-type Device = { readonly name: string; readonly width: number; readonly height: number };
 
 /** A package's Storybook build, served by playwright.visual.config.ts, and how to test it. */
 type Build = {
@@ -139,20 +137,10 @@ const BUILDS: readonly Build[] = [
     package: "site-components",
     port: 6108,
     themes: SITE_THEMES,
-    devices: [
-      { name: "desktop", width: 1280, height: 800 },
-      { name: "mobile", width: 375, height: 812 },
-    ],
+    devices: [DESKTOP, MOBILE],
     contrastReported: true,
   },
 ];
-
-/**
- * Tablet's narrowest width (`TABLET_FROM` in @webforge/model), where a layout first leaves its
- * one-column Mobile form. A site component's story tagged `tablet` is checked there too: one whose
- * layout changes at that width (a Steps section's row, #1134).
- */
-const TABLET: Device = { name: "tablet", width: 768, height: 1024 };
 
 /** The stories of `build`, from its index. */
 function storiesOf(build: Build) {
@@ -214,7 +202,8 @@ const screenshotName = (id: string, theme: string, device?: Device) =>
 /**
  * Each way the spec draws `story` of `build`: in each of its themes (one, for a story that shows
  * its own theme, such as the themes' pages (2.13), as it looks the same in every one), on each of
- * its devices, or on none.
+ * its devices, or on none. A story tagged `wide` is drawn on {@link WIDE} in the first theme only:
+ * what a wide window changes is the layout, which every theme shares (#2638).
  */
 function drawsOf(build: Build, story: { readonly tags: readonly string[] }) {
   const themes = story.tags.includes("own-theme") ? build.themes.slice(0, 1) : build.themes;
@@ -222,9 +211,11 @@ function drawsOf(build: Build, story: { readonly tags: readonly string[] }) {
     build.devices.length > 0 && story.tags.includes("tablet")
       ? [...build.devices, TABLET]
       : build.devices;
-  return themes.flatMap((theme) =>
+  const draws = themes.flatMap((theme) =>
     (devices.length === 0 ? [undefined] : devices).map((device) => ({ theme, device })),
   );
+  const wide = build.devices.length > 0 && story.tags.includes("wide");
+  return wide ? [...draws, ...themes.slice(0, 1).map((theme) => ({ theme, device: WIDE }))] : draws;
 }
 
 /**

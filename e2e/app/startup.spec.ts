@@ -32,13 +32,18 @@ const START_FIRST_LOAD_MOST = 3_160_000;
 /**
  * A word that marks the component catalogue's data and the editor's code that reads it (#2008):
  * each component's other names, which the Add panel searches by (67 of them in
- * `catalogue-data.json`). Besides the data, only code that must stay out of the first load names
- * it: site-components' frame, appearance and schema, editor-ui's Edit panel and the editor's
- * `edit-panel-fields`. The messages the start screen does load never do. The catalogue's data is
- * 274 KB of source the start screen has no use for: Diagnostics' names took it into the first load
- * until its dialog loaded when first opened.
+ * `catalogue-data.json`). Besides the data, the code that names it must stay out of the first load
+ * (site-components' frame, appearance and schema, editor-ui's Edit panel and the editor's
+ * `edit-panel-fields`), with one exception: the field's schema, `fieldDataSchema` in model's
+ * `field-data`, declares it as an option a field may have. A site's own components keep fields
+ * (C1, #2159), so the site's schema, which the start screen loads, holds that declaration, and only
+ * it is let through, as the build writes it: the key unquoted and a string, optional. The word
+ * anywhere else, quoted as in JSON or not, is the catalogue or code that reads it. The messages the
+ * start screen does load never name it. The catalogue's data is 274 KB of source the start screen
+ * has no use for: Diagnostics' names took it into the first load until its dialog loaded when
+ * first opened.
  */
-const CATALOGUE_MARKER = "alsoCalled";
+const CATALOGUE_MARKER = /alsoCalled(?!: (?:[\w$]+\.)?string\(\)\.optional\(\))/;
 
 let dir: string;
 let app: WebforgeApp | undefined;
@@ -289,7 +294,9 @@ test("the start screen draws without the editor's code, then loads it while idle
   expect
     .soft(bytes, `The start screen's first load: ${firstLoad.join(", ")}`)
     .toBeLessThanOrEqual(START_FIRST_LOAD_MOST);
-  expect(firstLoad.filter((_file, index) => builds[index]?.includes(CATALOGUE_MARKER))).toEqual([]);
+  expect(firstLoad.filter((_file, index) => CATALOGUE_MARKER.test(builds[index] ?? ""))).toEqual(
+    [],
+  );
   // And the page asked for each of them as it drew: what the page lists is what it loads.
   const asked = await appScripts(app);
   expect(firstLoad.filter((file) => !asked.includes(file.split("/").at(-1) ?? file))).toEqual([]);

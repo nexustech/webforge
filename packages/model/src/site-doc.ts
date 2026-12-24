@@ -5,6 +5,7 @@ import {
   collectionsDocSchema,
   itemEntrySchema,
 } from "./collections.js";
+import { componentsDocSchema } from "./components.js";
 import {
   type LayoutDoc,
   layoutDocSchema,
@@ -22,15 +23,15 @@ import { containsCopy, copyIssues, sharedSectionsDocSchema } from "./shared-sect
 import { copyTheme, DEFAULT_THEME, type ThemeTokens } from "./theme.js";
 
 /** The format of {@link SiteDoc} this build writes. Bumped with a migration and a fixture. */
-export const SITE_FORMAT_VERSION = 25;
+export const SITE_FORMAT_VERSION = 26;
 
 /**
  * The oldest format of {@link SiteDoc} this build opens (5.53, ADR 0012). Older sites came only
  * from the prereleases, and 0.6.0 opens them and saves them at 25; this build refuses them as
- * `older-format`, saying so. It's 24, not 25 (the format the beta ships with), so one real step
- * (24 → 25) keeps an older-but-readable site in the tests: a copy kept before a format change, the
- * first save after a migrated read, an older paste or version. It moves up with the first format
- * change after the beta, which brings its own step.
+ * `older-format`, saying so. It stays 24 while the format changes before the beta (25 → 26, a
+ * site's own components, C1), so the real steps from it keep an older-but-readable site in the
+ * tests: a copy kept before a format change, the first save after a migrated read, an older paste
+ * or version. It moves up with the first format change after the beta, which brings its own step.
  */
 export const OLDEST_SITE_FORMAT = 24;
 
@@ -180,6 +181,8 @@ export const SITE_PART_SCHEMAS = {
   sharedSections: sharedSectionsDocSchema,
   /** Collections (6.10a, ADR 0025): a Blog, its fields and its design; its items are pages. */
   collections: collectionsDocSchema,
+  /** The site's own components (ADR 0028, C1): their source and what they say of themselves. */
+  components: componentsDocSchema,
 } as const;
 
 /** The fields of the `site` document: the format and the pages' order, which concern every page. */
@@ -212,7 +215,8 @@ const WHOLE_SITE: SiteIssueScope = { pages: "all", layout: true, collections: tr
  * What is wrong across the parts of a site that each part's schema can't see: pages keyed by their
  * id, reserved slugs and folders, one home page and one "Page not found" page, the page order,
  * unique page paths, media names and menu ids, copies of shared sections only at the top of pages,
- * and collections' items in their collection's folder (ADR 0025). `scope` limits the tree walks to
+ * collections' items in their collection's folder (ADR 0025), and the site's own components keyed
+ * by their id (ADR 0028). `scope` limits the tree walks to
  * the pages, layout and designs that changed (R13a); the site's other parts must have passed
  * before.
  */
@@ -339,6 +343,12 @@ export function siteIssues(site: SiteDoc, scope: SiteIssueScope = WHOLE_SITE): S
     issue(`Duplicate media names: ${names.join(", ")}`, ["media"]);
   }
 
+  for (const [key, component] of Object.entries(site.components)) {
+    if (component.id !== key) {
+      issue(`Component "${key}" has the id "${component.id}"`, ["components", key, "id"]);
+    }
+  }
+
   const menuIds = duplicatesOf(menuItemIds(site.menu.items));
   if (menuIds.length > 0) {
     issue(`Duplicate menu item ids: ${menuIds.join(", ")}`, ["menu", "items"]);
@@ -366,6 +376,7 @@ const siteDocObjectSchema = z
     menu: SITE_PART_SCHEMAS.menu,
     sharedSections: SITE_PART_SCHEMAS.sharedSections,
     collections: SITE_PART_SCHEMAS.collections,
+    components: SITE_PART_SCHEMAS.components,
   })
   .superRefine((site, ctx) => {
     for (const { message, path } of siteIssues(site)) {
@@ -440,5 +451,6 @@ export function createSite(options: CreateSiteOptions): SiteDoc {
     },
     sharedSections: {},
     collections: {},
+    components: {},
   };
 }

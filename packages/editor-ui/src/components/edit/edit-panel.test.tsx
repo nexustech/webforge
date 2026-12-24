@@ -559,6 +559,34 @@ describe("EditPanel", () => {
     expect(screen.getByLabelText("Size").getAttribute("aria-describedby")).toBeNull();
   });
 
+  it("gives help on the value chosen the row's width and the room of its tallest line (#2109)", async () => {
+    const { user } = setup([
+      {
+        name: "pairing",
+        kind: "select",
+        label: "Font pairing",
+        help: "Plain and clear, for any business",
+        helpAmong: ["Plain and clear, for any business", "A longer line than that one"],
+        group: "style",
+        value: "simple",
+        options: [{ label: "Simple", value: "simple" }],
+      },
+    ]);
+    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+
+    // Each line takes its room unseen, so what's below stays put (E2E: #2434), and is no text.
+    const help = document.getElementById(
+      screen.getByLabelText("Font pairing").getAttribute("aria-describedby") ?? "",
+    );
+    expect(help?.className).toContain("col-span-2");
+    expect(help?.textContent).toBe("Plain and clear, for any business");
+    const lines = [...(help?.querySelectorAll<HTMLElement>("[aria-hidden]") ?? [])];
+    expect(lines.map((line) => line.dataset["line"])).toEqual([
+      "Plain and clear, for any business",
+      "A longer line than that one",
+    ]);
+  });
+
   it("shows a field's warning under it, before its help, and describes its control by both (2.26)", async () => {
     const { user } = setup([
       {

@@ -9,10 +9,11 @@ import {
 } from "@webforge/model";
 import {
   type ContrastIssue,
-  catalogueFont,
   contrastIssues,
   FONT_PAIRINGS,
   isEssentialColour,
+  looksAsBuiltIn,
+  pairingOf,
   readableShade,
   TEXT_PX,
   TEXT_SCALES,
@@ -27,10 +28,10 @@ import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { themeFieldName } from "../editor/theme-field-name.js";
 import { followThemeChange } from "../editor/theme-preview.js";
+import { pairingAbout, pairingName, presetAbout, presetName } from "../shell/theme-names.js";
 import { contrastWarnings } from "./contrast-warnings.js";
 import { groupLabel, settingLabel, tokenHelp, tokenOptions } from "./theme-controls.js";
 import {
-  presetName,
   setColor,
   setFont,
   setPairing,
@@ -40,7 +41,6 @@ import {
   switchPreset,
   type ThemeAsks,
 } from "./theme-edits.js";
-import { named } from "./theme-words.js";
 
 /**
  * The Theme tab's fields, drawn from the theme's settings as `@webforge/themes` describes them
@@ -87,14 +87,6 @@ export function shownField(name: string, advanced: boolean): string {
   return cover === undefined ? name : themeFieldName(cover);
 }
 
-/** The pairing `theme`'s fonts are, if they are one. */
-const pairingOf = (theme: ThemeTokens) =>
-  FONT_PAIRINGS.find(
-    (pairing) =>
-      catalogueFont(pairing.heading)?.family === theme.fonts.heading.family &&
-      catalogueFont(pairing.body)?.family === theme.fonts.body.family,
-  );
-
 /** The theme list's value of one of the person's own themes (2.23): `own:<id>`. */
 const ownValue = (theme: Pick<OwnTheme, "own">) => `own:${theme.own.id}`;
 
@@ -126,6 +118,36 @@ function presetOptions({ theme, own }: FieldContext) {
   ];
 }
 
+/**
+ * What the line under the theme list says (#2109): a built-in theme's words only while the site
+ * looks as it does. The person's own, or a built-in one an AI or a brand colour has changed, may
+ * look nothing like it: that says which theme it began as. None for one this app doesn't list.
+ */
+function themeAbout(theme: ThemeTokens): string | undefined {
+  const about = presetAbout(theme.preset);
+  if (about === undefined) return undefined;
+  const name = presetName(theme.preset);
+  if (theme.own !== undefined) return t("theme.preset.ownAbout", { name });
+  return looksAsBuiltIn(theme) ? about : t("theme.preset.changedAbout", { name });
+}
+
+/** Every line {@link themeAbout} may say, for the room they take. */
+const themeLines = () =>
+  THEME_PRESETS.flatMap(({ preset }) => {
+    const name = presetName(preset);
+    return [
+      presetAbout(preset) ?? "",
+      t("theme.preset.ownAbout", { name }),
+      t("theme.preset.changedAbout", { name }),
+    ];
+  });
+
+/** Every line under the font pairings, for the room they take. */
+const pairingLines = () => [
+  ...FONT_PAIRINGS.map(({ id }) => pairingAbout(id) ?? ""),
+  t("theme.fonts.ownAbout"),
+];
+
 /** `setting`'s field in the Theme tab, or none for a setting the tab doesn't draw. */
 function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelField | undefined {
   const { theme, advanced } = context;
@@ -136,13 +158,16 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
     label: settingLabel(setting),
   };
   switch (setting.kind) {
-    case "theme":
+    case "theme": {
+      const about = themeAbout(theme);
       return {
         kind: "select",
         ...common,
+        ...(about === undefined ? {} : { help: about, helpAmong: themeLines() }),
         options: presetOptions(context),
         value: theme.own === undefined ? theme.preset : ownValue({ own: theme.own }),
       };
+    }
     case "colour": {
       const { role } = setting;
       if (setting.palette !== "colors" || !isEssentialColour(role)) return undefined;
@@ -159,15 +184,14 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
       };
     }
     case "pairing": {
-      const pairing = pairingOf(theme);
+      const pairing = pairingOf(theme.fonts);
+      const about = pairing === undefined ? t("theme.fonts.ownAbout") : pairingAbout(pairing.id);
       return {
         kind: "select",
         ...common,
+        ...(about === undefined ? {} : { help: about, helpAmong: pairingLines() }),
         options: [
-          ...FONT_PAIRINGS.map((each) => ({
-            label: named(`fonts.pairing.${each.id}`) ?? each.id,
-            value: each.id,
-          })),
+          ...FONT_PAIRINGS.map((each) => ({ label: pairingName(each.id), value: each.id })),
           ...(pairing === undefined ? [{ label: t("theme.fonts.own"), value: OWN_PAIRING }] : []),
         ],
         value: pairing?.id ?? OWN_PAIRING,

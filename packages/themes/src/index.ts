@@ -30,10 +30,10 @@ export {
   FONT_BUDGET_BYTES,
   FONT_CATALOGUE,
   FONT_PAIRINGS,
-  fontRefOf,
 } from "./fonts/catalogue.js";
 export type { FontFace } from "./fonts/faces.js";
 export { fontFacesFor, previewFileOf, usesAccentFont } from "./fonts/faces.js";
+export { pairedFonts, pairingOf, withHeading } from "./fonts/paired-fonts.js";
 export type {
   FontCategory,
   FontFallback,
@@ -64,6 +64,7 @@ export {
   surfaceOf,
   TEXT_PX,
 } from "./surface.js";
+export { looksAsBuiltIn, sameLook, switchedTheme } from "./switched-theme.js";
 export type { ThemeContrast } from "./theme-contrast.js";
 export { MOST_CONTRAST_PAIRS, themeContrast, themeContrastSchema } from "./theme-contrast.js";
 export {
@@ -100,3 +101,9 @@ export {
   tokenValue,
   WEIGHTS,
 } from "./theme-settings.js";
+export {
+  pairingAboutKey,
+  pairingNameKey,
+  themeAboutKey,
+  themeNameKey,
+} from "./theme-words.js";

@@ -5,7 +5,7 @@ import {
   type ThemeTokens,
   themeIdSchema,
 } from "@webforge/model";
-import { THEME_SETTINGS } from "@webforge/themes";
+import { brandedTheme, brandFromImage, hexToOklch, THEME_SETTINGS } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import { type ProvenanceInput, provenanceOf } from "../editor/provenance.js";
@@ -61,6 +61,42 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
 
   it("draws one of the person's own themes as theirs", () => {
     expect(themeTabFields(ownTheme, [ownTheme], false)).toMatchSnapshot();
+  });
+
+  it("describes a built-in theme only while the site looks as it does (#2109)", () => {
+    const said = (theme: ThemeTokens) =>
+      themeTabFields(theme, [], false).find(({ name }) => name === "preset")?.help;
+    const words = "Plain and bright, a neutral start for any business";
+    const began = "Began as “Light”, with changes since";
+    expect(said(DEFAULT_THEME)).toBe(words);
+
+    // What the site keeps in any theme is no change to this one.
+    const kept = copyTheme(DEFAULT_THEME);
+    kept.animations = "lively";
+    kept.ownColors = [{ id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } }];
+    expect(said(kept)).toBe(words);
+
+    // Start a Site's brand colour: the theme it sends with it (`themeOf`, start/quick-start.ts).
+    const red = [{ color: hexToOklch("#c0392b"), share: 1 }];
+    const brand = brandFromImage(red, DEFAULT_THEME);
+    if (brand === undefined) throw new Error("no brand from the colour");
+    expect(said(brandedTheme(DEFAULT_THEME, brand))).toBe(began);
+
+    // An AI's setThemeTokens, which sets tokens and names no theme of the person's.
+    const dark = copyTheme(DEFAULT_THEME);
+    dark.colors["base-100"] = { l: 0.2, c: 0.01, h: 260 };
+    expect(said(dark)).toBe(began);
+    const paired = copyTheme(DEFAULT_THEME);
+    paired.fonts.heading = { family: "Merriweather", fallback: "serif" };
+    expect(said(paired)).toBe(began);
+  });
+
+  it("says nothing of a theme begun from one this app doesn't list, the person's own too (#2109)", () => {
+    for (const theme of [ownWay(), { ...ownWay(), own: ownTheme.own }]) {
+      const field = themeTabFields(theme, [], false).find(({ name }) => name === "preset");
+      expect(field).toBeDefined();
+      expect(field?.help).toBeUndefined();
+    }
   });
 
   it("shows no codes and one Text size in Simple mode (LF-16)", () => {
