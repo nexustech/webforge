@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { shownReasonsIn } from "../../testing.js";
+import { descriptionsOf, shownReasonsIn } from "../../testing.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
@@ -585,6 +585,32 @@ describe("EditPanel", () => {
       "Plain and clear, for any business",
       "A longer line than that one",
     ]);
+  });
+
+  it("shows why an off field is off in place of help on its value, under its control (#2109, #2272)", async () => {
+    const why = reason("shell.disabled.layoutLocked");
+    const { user } = setup([
+      {
+        name: "pairing",
+        kind: "select",
+        label: "Font pairing",
+        help: "Plain and clear, for any business",
+        helpAmong: ["Plain and clear, for any business", "A longer line than that one"],
+        disabled: true,
+        disabledReason: why,
+        group: "style",
+        value: "simple",
+        options: [{ label: "Simple", value: "simple" }],
+      },
+    ]);
+    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+
+    const row = document.querySelector('[data-field="pairing"]');
+    expect(shownReasonsIn(row).map((each) => each.textContent)).toEqual([why]);
+    expect(descriptionsOf(screen.getByLabelText("Font pairing"))).toEqual([why]);
+    // The other lines' room goes with the help.
+    expect(row?.querySelector("[data-line]")).toBeNull();
+    expect(row?.querySelector('[id$="-help"]')?.className).toContain("col-start-2");
   });
 
   it("shows a field's warning under it, before its help, and describes its control by both (2.26)", async () => {

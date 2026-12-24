@@ -236,6 +236,38 @@ export const HelpOnTheValue: Story = {
   },
 };
 
+/** Why a story's options, or its group's Apply Look, are off: a reason the app gives. */
+const LOCKED = reason("shell.disabled.layoutLocked");
+
+/**
+ * Options off, whose help is on the value chosen (#2109, #2272), in the app's smallest window: why,
+ * in the help's place, under the control as any other field's, without the room for the other lines.
+ */
+export const HelpOnTheValueOff: Story = {
+  tags: ["short-window"],
+  args: {
+    ...HelpOnTheValue.args,
+    // Its availability goes with a field whole, which a spread of the union can't show TS.
+    fields: HelpOnTheValue.args?.fields?.map(
+      (field) => ({ ...field, disabled: true, disabledReason: LOCKED }) as EditPanelField,
+    ),
+  },
+};
+
+/** The same at 125% interface text, which is the window's zoom: the same here. */
+export const HelpOnTheValueOffAt125: Story = {
+  ...HelpOnTheValueOff,
+  // Named again: Storybook reads the tags without running the file, so it misses a spread one.
+  tags: ["short-window"],
+  decorators: [
+    (Story) => (
+      <div style={{ zoom: 1.25 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 const sizes = [
   { label: "Small", value: "small" },
   { label: "Medium", value: "medium" },
@@ -458,9 +490,6 @@ export const ResetSaysWhy: Story = {
   },
   play: ({ canvasElement }) => openPaddingMenu(canvasElement),
 };
-
-/** Why the story's option and its group's Apply Look are off: a reason the app gives. */
-const LOCKED = reason("shell.disabled.layoutLocked");
 
 /**
  * A changed option that's off by its own reason (#2251, UR-15): its Reset is greyed out, its tooltip
