@@ -46,7 +46,7 @@ export type CopySelection = {
 
 /** The shared section `id`, if the site has it as its own (never `constructor` and the like). */
 export function sharedSection(site: SiteDoc, id: SharedSectionId): SharedSection | undefined {
-  return Object.hasOwn(site.sharedSections, id) ? site.sharedSections[id] : undefined;
+  return sharedSectionOf(site.sharedSections, id);
 }
 
 /** Where `nodeId`, an element the canvas shows on page `pageId`, is when it is in a copy. */

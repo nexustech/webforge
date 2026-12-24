@@ -5,7 +5,7 @@ import {
   pageEntryOf,
   pageIdSchema,
   type SiteDoc,
-  sharedSectionIdSchema,
+  sharedPlaceSchema,
   sharedSectionOf,
 } from "@webforge/model";
 import { z } from "zod";
@@ -17,8 +17,7 @@ import type { CommandTarget } from "./types.js";
  */
 export const locationSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("page"), pageId: pageIdSchema }),
-  z.strictObject({ kind: z.literal("layout"), part: z.enum(["header", "footer"]) }),
-  z.strictObject({ kind: z.literal("shared"), sharedSectionId: sharedSectionIdSchema }),
+  ...sharedPlaceSchema.options,
 ]);
 
 /** See {@link locationSchema}. */

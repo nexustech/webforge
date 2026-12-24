@@ -2472,11 +2472,11 @@ describe("an item this version can't show (#2797)", () => {
         // What's in it, reordered or not: its slots aren't known.
         [
           await move("b", "inner", "items"),
-          "This version can't show “Old banner”, so what's in it can't be changed.",
+          "This version can't show “Old banner”, so nothing can be added or moved in it.",
         ],
         [
           await move("heading", "inner", "items"),
-          "This version can't show “Old banner”, so what's in it can't be changed.",
+          "This version can't show “Old banner”, so nothing can be added or moved in it.",
         ],
         [
           await api.run("updateFields", { location, nodeId: "inner", values: { a: 1 } }, app),

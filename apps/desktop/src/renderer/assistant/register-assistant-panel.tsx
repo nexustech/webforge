@@ -77,9 +77,12 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
           if (!page.success || session.history.document.getState().pages[page.data] === undefined) {
             return;
           }
+          // The page itself first: `showElement` would take one with the id "header" for the Header.
+          session.showPage(page.data);
           // By a command's id, which for a linked copy isn't the canvas's (#2797).
-          if (step.target?.nodeId === undefined) session.showPage(page.data);
-          else showElement(session, page.data, step.target.nodeId);
+          if (step.target?.nodeId !== undefined) {
+            showElement(session, page.data, step.target.nodeId);
+          }
         }}
         holdsExample={(step) => {
           // As the site is now: a change the person has since checked shows no more.

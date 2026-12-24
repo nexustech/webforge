@@ -183,7 +183,7 @@ function opening(options: ReplyOptions): ChatMessage[] {
   const selected =
     pageId === undefined
       ? ""
-      : `\n\nWhat the person has selected, by id:\n${labelledSiteText({ pageId, ...(location === undefined ? {} : { location }), ...(nodeId === undefined ? {} : { nodeId }) })}${location === undefined ? "" : `\n${keptElsewhere(location)}`}`;
+      : `\n\nWhat the person has selected, by id:\n${labelledSiteText({ pageId, location, nodeId })}${location === undefined ? "" : `\n${keptElsewhere(location)}`}`;
   return [
     { role: "system", content: SYSTEM_TEXT },
     ...earlier,

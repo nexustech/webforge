@@ -172,7 +172,6 @@ export {
   newId,
   pageId,
   pageIdSchema,
-  sharedSectionIdSchema,
   themeIdSchema,
 } from "./ids.js";
 export {
@@ -372,6 +371,7 @@ export {
   pageAnchors,
   SHARED_COPY_TYPE,
   SHARED_SECTION_NAME_MAX,
+  sharedPlaceSchema,
   sharedSectionNamed,
   sharedSectionOf,
 } from "./shared-sections.js";

@@ -171,7 +171,7 @@ export type AssistantPanelModel = {
 export function createAssistantPanel(
   api: AssistantApi,
   session: string,
-  contextOf: (selected: Selected) => MessageContext = (selected) => selected,
+  contextOf: (selected: Selected) => MessageContext,
 ): AssistantPanelModel {
   const state = createStore<AssistantPanelState>(() => ({
     status: undefined,

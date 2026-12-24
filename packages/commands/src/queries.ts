@@ -8,9 +8,8 @@ import {
 import {
   type Catalogue,
   fieldValueSchema,
-  givenItemName,
   ICON_NAMES_TAKEN,
-  itemKind,
+  itemName,
   kindIn,
 } from "@webforge/site-components/catalogue-data";
 import {
@@ -59,16 +58,10 @@ type TreeNode = {
   readonly slots?: Readonly<Record<string, readonly TreeNode[]>>;
 };
 
-/**
- * What `node` is called: the name the person gave it in Layers, a linked copy its shared section's,
- * else its component's. An item this version can't show is named in words, as `type` has its type.
- */
-const itemName = (catalogue: Catalogue, node: NodeDoc, site: SiteDoc): string =>
-  givenItemName(node, site.sharedSections) ?? itemKind(catalogue, node, site.sharedSections);
-
 /** `node` and what its slots hold, as a page tree shows them, by `catalogue`'s names. */
 function treeNode(node: NodeDoc, site: SiteDoc, catalogue: Catalogue): TreeNode {
-  const label = itemName(catalogue, node, site);
+  // An item this version can't show is named in words: its `type` has its type.
+  const label = itemName(catalogue, node, site.sharedSections);
   if (isSharedCopy(node)) {
     return {
       id: node.props.id,
@@ -191,7 +184,7 @@ export const QUERIES = {
       return {
         data: {
           type: node.type,
-          label: component?.label ?? itemName(catalogue, node, site),
+          label: component?.label ?? itemName(catalogue, node, site.sharedSections),
           fields: Object.fromEntries(fields),
           ...(shared.length === 0
             ? {}
