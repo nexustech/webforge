@@ -4,7 +4,7 @@ import { describe, test } from "vitest";
 import { measure } from "./measure.js";
 
 // Compiling one of a site's own components (ADR 0028 point 1, #2160): the compile itself, without
-// the thread it runs in or the worker's messages, and with sucrase and acorn loaded already.
+// the process it runs in or that process's messages, and with sucrase and acorn loaded already.
 
 /** A price card, as an AI app or a person would write one: about 1,600 characters. */
 const CARD = `import { useId, useState } from "react";

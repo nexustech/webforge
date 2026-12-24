@@ -9,8 +9,8 @@ import { transform } from "sucrase";
 // needs sucrase and acorn.
 //
 // The length cap doesn't bound the work: sucrase reads some short sources again and again (101
-// characters of nested arrow functions took 5 s, #2160), so the caller runs this in a thread it
-// can stop.
+// characters of nested arrow functions took 5 s, #2160), and others compile to hundreds of
+// megabytes. So the caller runs this where it can be stopped, apart from everything else.
 
 /** The modules a component may import: React, and Webforge's own helpers. */
 const ALLOWED_MODULES: ReadonlySet<string> = new Set([
