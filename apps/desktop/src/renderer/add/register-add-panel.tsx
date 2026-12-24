@@ -1,7 +1,7 @@
 import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
 import { type DisabledReasonText, t } from "@webforge/i18n";
-import type { SharedSectionsDoc } from "@webforge/model";
+import type { SharedSectionsDoc, SiteDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { SquarePlusIcon } from "lucide-react";
@@ -154,11 +154,13 @@ export function registerAddPanel(
   /** Simple or Advanced mode (F-ED-11): what's offered in Advanced mode only is left out in Simple. */
   const level = () => preferences.getState().preferences.editorLevel;
   // Both tabs' items, rebuilt only when the site's components, the shared sections, the favourites
-  // or the mode change.
+  // or the mode change; or the Site Settings, which decide whether a shared section has a preview (one
+  // holding only Social links has none without a profile, #2837).
   let listed:
     | {
         readonly components: ReturnType<typeof listItems>;
         readonly shared: SharedSectionsDoc;
+        readonly settings: SiteDoc["settings"];
         readonly prefs: AddPreferences;
         readonly level: EditorLevel;
         readonly sections: readonly AddItem[];
@@ -166,13 +168,14 @@ export function registerAddPanel(
       }
     | undefined;
   const items = () => {
-    const shared = history.document.getState().sharedSections;
+    const { sharedSections: shared, settings } = history.document.getState();
     const current = prefs();
     const mode = level();
     const components = listItems();
     if (
       listed?.components !== components ||
       listed.shared !== shared ||
+      listed.settings !== settings ||
       listed.prefs !== current ||
       listed.level !== mode
     ) {
@@ -182,6 +185,7 @@ export function registerAddPanel(
       listed = {
         components,
         shared,
+        settings,
         prefs: current,
         level: mode,
         sections: withFavourites(forLevel(all, mode), favourites, recent),
