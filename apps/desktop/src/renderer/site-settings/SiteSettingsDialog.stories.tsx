@@ -38,7 +38,8 @@ function briefed(styleBrief: string): SiteDoc {
 /** Scrolls the dialog to the element saying `words`, and no more, as the owner would. */
 async function scrollToWords(canvas: HTMLElement, words: string) {
   const found = [...canvas.ownerDocument.querySelectorAll<HTMLElement>("[role=dialog] *")].find(
-    (each) => each.childElementCount === 0 && each.textContent === words,
+    // Its own text: a checkbox's label holds the checkbox as well.
+    (each) => [...each.childNodes].some((node) => node instanceof Text && node.data === words),
   );
   if (found === undefined) throw new Error(`No "${words}"`);
   await scrollToTop(found);
