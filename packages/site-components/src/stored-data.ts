@@ -59,30 +59,16 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
   const fields = Object.fromEntries(
     Object.entries(data).map(([name, field]) => [name, storedField(field)]),
   );
-  return {
-    label,
-    place,
-    ...(category === undefined ? {} : { category }),
-    fields,
-    defaults: Object.fromEntries(
-      Object.entries(defaults).flatMap(([name, value]) => {
-        const field = kindIn(fields, name);
-        if (
-          field === undefined ||
-          !acceptsFieldValue(field, value, { responsive: field.responsive === true })
-        ) {
-          return [];
-        }
-        // Rich text from the file is cleaned as a page's is when the site opens (S23).
-        return [
-          [
-            name,
-            field.kind === "richtext" && typeof value === "string"
-              ? sanitizeStoredRichText(value)
-              : value,
-          ],
-        ];
-      }),
-    ),
-  };
+  const held: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(defaults)) {
+    const field = kindIn(fields, name);
+    if (field === undefined) continue;
+    if (!acceptsFieldValue(field, value, { responsive: field.responsive === true })) continue;
+    // Rich text from the file is cleaned as a page's is when the site opens (S23).
+    held[name] =
+      field.kind === "richtext" && typeof value === "string"
+        ? sanitizeStoredRichText(value)
+        : value;
+  }
+  return { label, place, ...(category === undefined ? {} : { category }), fields, defaults: held };
 }

@@ -145,15 +145,16 @@ export function siteToSnapshot(
 }
 
 /**
- * The site's own components (C1), without whether each is kept: a label, never trust, so nothing
- * in a build reads it (ADR 0028 point 2). None for a site without any.
+ * The site's own components (C1), without whether each is kept, a label and never trust (ADR 0028
+ * point 2), and without their source, which nothing in a build runs yet. None for a site without
+ * any.
  */
 function componentsOf(site: SiteDoc): { components?: Record<string, SnapshotComponent> } {
   const components = Object.values(site.components);
   if (components.length === 0) return {};
   return {
     components: Object.fromEntries(
-      components.map(({ kept: _kept, ...component }) => [component.id, component]),
+      components.map(({ kept: _kept, source: _source, ...component }) => [component.id, component]),
     ),
   };
 }

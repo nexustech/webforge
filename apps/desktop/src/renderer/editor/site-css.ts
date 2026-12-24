@@ -165,6 +165,19 @@ export function classesOfHtml(html: string): string[] {
 const idsOfHtml = (html: string): string[] =>
   [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
 
+/**
+ * `nodes`' classes and ids as collected already, with `library` and the theme's `looks`; none when
+ * either changed since (a site's own component added, say: C1), so they're collected again.
+ */
+function keptCollect(
+  nodes: readonly NodeDoc[],
+  library: ComponentLibrary,
+  looks: RenderContext["looks"],
+): { readonly classes: readonly string[]; readonly ids: readonly string[] } | undefined {
+  const kept = classesOfList.get(nodes);
+  return kept !== undefined && kept.library === library && kept.looks === looks ? kept : undefined;
+}
+
 /** The classes and ids of `nodes` as they render, collected once for each list (see above). */
 function listCollect(
   nodes: readonly NodeDoc[],
@@ -174,8 +187,8 @@ function listCollect(
   const { library } = session;
   // Drawn with the theme's looks (3.12) and the site's components: a change to either collects the
   // list's classes again.
-  const kept = classesOfList.get(nodes);
-  if (kept !== undefined && kept.library === library && kept.looks === looks) return kept;
+  const kept = keptCollect(nodes, library, looks);
+  if (kept !== undefined) return kept;
   // Hidden elements too: the canvas shows them, dimmed, so it needs their styles (#142).
   const html = CLASS_CONTEXTS.map((context) =>
     renderNodesToHtml(nodes, library, looks === undefined ? context : { ...context, looks }, {
@@ -198,19 +211,12 @@ const listClasses = (
   looks: RenderContext["looks"],
 ): readonly string[] => listCollect(nodes, session, looks).classes;
 
-/**
- * Whether `nodes`' classes are collected already, with the session's list of components and the
- * theme's `looks`: a list that changed since, a site's own component added say (C1), collects them
- * again, a page at a time (#895).
- */
-function listCollected(
+/** Whether `nodes`' classes are collected already ({@link keptCollect}): if not, a page at a time (#895). */
+const listCollected = (
   nodes: readonly NodeDoc[],
   session: Pick<EditorSession, "library">,
   looks: RenderContext["looks"],
-): boolean {
-  const kept = classesOfList.get(nodes);
-  return kept !== undefined && kept.library === session.library && kept.looks === looks;
-}
+): boolean => keptCollect(nodes, session.library, looks) !== undefined;
 
 /** Each shared section's list of nodes: the section alone, the same list while it's unchanged. */
 const sharedListOf = new WeakMap<NodeDoc, readonly NodeDoc[]>();

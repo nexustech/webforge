@@ -89,13 +89,13 @@ describe("siteToSnapshot", () => {
     });
   });
 
-  it("passes the site's own components on without whether each is kept, none for a site without (C1)", () => {
+  it("passes the site's own components on without whether each is kept or its source, none for a site without (C1)", () => {
     expect(snapshot.components).toBeUndefined();
     const stored = componentsDocSchema.parse(v26Site.components);
     const own = siteToSnapshot({ ...site, components: stored }, new Map([[HASH, bytes]]));
 
     expect(siteSnapshotSchema.parse(own)).toEqual(own);
-    const { kept: _kept, ...component } = Object.values(stored)[0] ?? {};
+    const { kept: _kept, source: _source, ...component } = Object.values(stored)[0] ?? {};
     expect(own.components).toEqual({ pricecard0000000: component });
   });
 

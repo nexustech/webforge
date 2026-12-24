@@ -221,10 +221,10 @@ const componentShape = z.strictObject({
 const typeOfItsId = (component: { readonly id: ComponentId; readonly type: string }) =>
   component.type === storedComponentType(component.id);
 
-const typeIssue = () => ({ message: "A component's type is made of its id", path: ["type"] });
+const TYPE_ISSUE = { message: "A component's type is made of its id", path: ["type"] };
 
 /** One of a site's own components, as its file keeps it. */
-export const storedComponentSchema = componentShape.refine(typeOfItsId, typeIssue());
+export const storedComponentSchema = componentShape.refine(typeOfItsId, TYPE_ISSUE);
 
 /** See {@link storedComponentSchema}. */
 export type StoredComponent = z.infer<typeof storedComponentSchema>;
@@ -234,11 +234,13 @@ export const componentsDocSchema = z.record(componentIdSchema, storedComponentSc
 
 /**
  * One of a site's own components as a build gets it (`SiteSnapshot.components`): without `kept`,
- * which nothing in a build reads, as it's never trust.
+ * which nothing in a build reads, as it's never trust, and without its source, which nothing in a
+ * build runs yet (C2, #2160, and C4 bring what they need of it), so each preview's build doesn't
+ * carry it to the worker.
  */
 export const snapshotComponentSchema = componentShape
-  .omit({ kept: true })
-  .refine(typeOfItsId, typeIssue());
+  .omit({ kept: true, source: true })
+  .refine(typeOfItsId, TYPE_ISSUE);
 
 /** See {@link snapshotComponentSchema}. */
 export type SnapshotComponent = z.infer<typeof snapshotComponentSchema>;

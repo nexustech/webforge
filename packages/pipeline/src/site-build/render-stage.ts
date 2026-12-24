@@ -1,6 +1,7 @@
 // The site build's pages stage, and its page cache's key (#2637).
 import type { SitePage, SiteSnapshot } from "@webforge/model";
-import { type ComponentLibrary, renderPage } from "@webforge/site-components";
+import { type ComponentLibrary, isDrawn, renderPage } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
 import { sha256 } from "@webforge/storage/hash";
 import {
   type BuildWarning,
@@ -92,11 +93,9 @@ export async function* renderStage(
     const notReady = new Set<string>();
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
     const drawn = renderPage(regions, library, context, (node) => {
-      const own = Object.hasOwn(library.components, node.type)
-        ? library.components[node.type]
-        : undefined;
-      if (own?.stored === undefined) leftOut = true;
-      else notReady.add(own.label);
+      const def = kindIn(library.components, node.type);
+      if (def === undefined || isDrawn(def)) leftOut = true;
+      else notReady.add(def.label);
     });
     const found: BuildWarning[] = [
       ...warnings,

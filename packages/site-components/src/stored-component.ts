@@ -30,8 +30,11 @@ function storedComponentDef(component: SnapshotComponent): ComponentDef {
  */
 export function drawableIn(library: ComponentLibrary, type: string): boolean {
   const def = kindIn(library.components, type);
-  return def !== undefined && def.stored === undefined;
+  return def !== undefined && isDrawn(def);
 }
+
+/** Whether `def` is drawn: not one of the site's own components, which nothing draws until C4. */
+export const isDrawn = (def: ComponentDef): boolean => def.stored === undefined;
 
 /**
  * `library` with the site's own `components` too (C1): a new list, each slot that accepts a place

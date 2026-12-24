@@ -17,6 +17,7 @@ import {
 import { z } from "zod";
 import data from "./catalogue-data.json" with { type: "json" };
 import { BUSINESS_FACTS } from "./component-facts.js";
+import { withPlacedSlots } from "./placed-slots.js";
 import { storedDataOf } from "./stored-data.js";
 
 export { type Collects, collectsOf } from "./collects.js";
@@ -269,20 +270,7 @@ export const CATALOGUE: Catalogue = expandCatalogue(FILE);
 export function catalogueWith(components: readonly SnapshotComponent[]): Catalogue {
   if (components.length === 0) return CATALOGUE;
   const added = components.map((component) => [component.type, storedDataOf(component)] as const);
-  const placed = (place: string) =>
-    added.filter(([, data]) => data.place === place).map(([type]) => type);
-  const withSlots = Object.entries(CATALOGUE).map(([type, component]) => {
-    const fields = Object.fromEntries(
-      Object.entries(component.fields).map(([name, field]) => [
-        name,
-        field.kind === "slot" && field.accepts !== undefined
-          ? { ...field, allow: [...(field.allow ?? []), ...placed(field.accepts)] }
-          : field,
-      ]),
-    );
-    return [type, { ...component, fields }] as const;
-  });
-  return Object.fromEntries([...withSlots, ...added]);
+  return withPlacedSlots({ ...CATALOGUE, ...Object.fromEntries(added) });
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
   hasElementRoot,
+  isDrawn,
   type RenderContext,
   withAdvanced,
   withLook,
@@ -147,12 +148,11 @@ function toPuckComponent(
     );
     // One of the site's own components, which nothing draws yet (C1): its name, so the person
     // sees where it is and can select it, move it or delete it. C4 draws it.
-    const output =
-      def.stored === undefined ? (
-        withAdvanced(def.render({ id, values, slots, context }), values.advanced)
-      ) : (
-        <div className={NOT_READY_CLASS}>{t("canvas.notReady", { name: def.label })}</div>
-      );
+    const output = isDrawn(def) ? (
+      withAdvanced(def.render({ id, values, slots, context }), values.advanced)
+    ) : (
+      <div className={NOT_READY_CLASS}>{t("canvas.notReady", { name: def.label })}</div>
+    );
     const marked = values.hidden === true ? markedHidden(output) : output;
     const noted = typeof values.note === "string" ? markedWith(marked, NOTE_ATTRIBUTE) : marked;
     // A text holding an example (#1228): outlined until the person checks it.
