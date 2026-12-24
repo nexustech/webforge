@@ -6,6 +6,7 @@ import {
   type FieldRenderers,
   FieldRenderersProvider,
 } from "@webforge/editor-ui";
+import { componentReason } from "@webforge/i18n/components";
 import { copiedNodeId, type MediaId, type PageDoc } from "@webforge/model";
 import {
   BACKGROUND_FIELDS,
@@ -1420,6 +1421,38 @@ describe("the Header's Highlight the section in view (5.10b, GA10-1)", () => {
       session.history.undo();
     });
     expect(header()?.sectionHighlight).toBeUndefined();
+  });
+});
+
+describe("an option that's off (#2272)", () => {
+  it("says why under it, after the mark, in place of its help, and not once it's on", async () => {
+    const site = siteWithHero();
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "List",
+      props: {
+        id: "list",
+        ...structuredClone(siteLibrary.components.List?.defaults ?? {}),
+        icon: "check",
+      },
+    });
+    const session = sessionWith(site);
+    session.select("list");
+    render(<EditPanelHost session={session} flush={vi.fn()} />);
+    await userEvent.setup({ delay: null }).click(screen.getByRole("tab", { name: "Style" }));
+    const why = () =>
+      document.querySelector('[data-field="style"] [data-slot="disabled-reason"]')?.textContent;
+    expect(why()).toBe(componentReason("field.listStyle.unavailable"));
+
+    act(() => {
+      session.history.run("Removed the icon", (draft) => {
+        const list = draft.pages[draft.homePageId]?.doc.content.find(
+          (each) => each.props.id === "list",
+        );
+        if (list !== undefined) delete list.props.icon;
+      });
+    });
+    expect(document.querySelector('[data-field="style"]')).not.toBeNull();
+    expect(why()).toBeUndefined();
   });
 });
 

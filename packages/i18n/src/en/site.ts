@@ -430,9 +430,7 @@ export const site = {
     "A page has this address now, so visitors already reach that page. Remove this one.",
   "site.settings.readableByAiHint":
     "For AI tools: adds llms.txt and a plain-text copy of each page when you export. Some AI tools read these; search engines don't.",
-  "site.settings.readableByAiOffHint":
-    "Off while you ask AI companies not to train on your site: the copies would invite them in.",
-  // The same as the reason its toggle is off (#2187).
+  // Why its toggle is off (#2187).
   "site.settings.readableByAi.off":
     "You ask AI companies not to train on your site: turn that off first to make AI copies.",
   // Asking AI companies' crawlers to stay away, in robots.txt (6.15, CC-9).

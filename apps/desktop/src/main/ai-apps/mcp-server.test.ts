@@ -396,6 +396,16 @@ describe("the MCP server (4.9)", () => {
     );
   });
 
+  it("fails a read of the catalogue while the window can't answer, to be tried again (C1)", async () => {
+    const client = await inMemory();
+    // Webforge's own list would leave out the site's own components, so it isn't the answer.
+    ask.mockResolvedValueOnce({ status: "busy", message: "The editor is busy. Try again." });
+
+    await expect(client.readResource({ uri: "webforge://catalogue" })).rejects.toThrow(
+      "The editor is busy. Try again.",
+    );
+  });
+
   it("answers what didn't happen as an error, and a tool it doesn't have without asking", async () => {
     const client = await inMemory();
     ask.mockResolvedValueOnce({ status: "declined", message: "The person said no." });

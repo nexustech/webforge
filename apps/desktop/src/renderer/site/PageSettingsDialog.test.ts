@@ -211,7 +211,7 @@ describe("Page Settings in Simple mode (#1738)", () => {
     privacy: false,
     draft: false,
   };
-  /** Every word `page`'s fields show at `advanced`'s level: labels, help and placeholders. */
+  /** Every word `page`'s fields show at `advanced`'s level: labels, and help or why it's off. */
   const wordsOf = (site: ReturnType<typeof starterSite>, pageId: PageId, advanced: boolean) => {
     const page = site.pages[pageId];
     if (page === undefined) throw new Error("no page");
@@ -220,7 +220,7 @@ describe("Page Settings in Simple mode (#1738)", () => {
     return {
       names: fields.map((field) => field.name),
       words: fields.flatMap((field) =>
-        [field.label, "help" in field ? field.help : undefined].filter(
+        [field.label, field.disabledReason ?? ("help" in field ? field.help : undefined)].filter(
           (each): each is string => typeof each === "string",
         ),
       ),

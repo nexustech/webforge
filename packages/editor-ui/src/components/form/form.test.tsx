@@ -1,16 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { descriptionsOf } from "../../testing.js";
 import { Check, ErrorText, Field, TextInput } from "./form.js";
 
 afterEach(cleanup);
-
-/** The text of the elements `element`'s `aria-describedby` names, in order. */
-const description = (element: HTMLElement) =>
-  (element.getAttribute("aria-describedby") ?? "")
-    .split(" ")
-    .filter((id) => id !== "")
-    .map((id) => document.getElementById(id)?.textContent);
 
 describe("Field (R10)", () => {
   it("names its control, and describes it by its hint and then its error", () => {
@@ -22,7 +16,10 @@ describe("Field (R10)", () => {
     const input = screen.getByRole("textbox", { name: "Web address" });
 
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(description(input)).toEqual(["Where the site is published.", "Use only the address."]);
+    expect(descriptionsOf(input)).toEqual([
+      "Where the site is published.",
+      "Use only the address.",
+    ]);
   });
 
   it("names a group of controls by its label, for aria-labelledby", () => {

@@ -1,3 +1,4 @@
+import { type StoredComponent, storedComponentSchema } from "./components.js";
 import type { NodeDoc } from "./documents.js";
 import { mediaIdSchema } from "./ids.js";
 import { crc32 } from "./image-size.js";
@@ -125,6 +126,31 @@ export function orientationExif(orientation: number, littleEndian = false): Uint
   tiff.setUint32(14, 1, littleEndian);
   tiff.setUint16(18, orientation, littleEndian);
   return bytes;
+}
+
+/**
+ * One of a site's own components (C1, ADR 0028) for a test: an element named "Own" with a text
+ * field, `descriptor` over its own, as a site's file keeps it. Checked as a file's is, so a test
+ * never builds one no file could hold.
+ */
+export function testComponent(
+  id: string,
+  descriptor: Partial<StoredComponent["descriptor"]> = {},
+): StoredComponent {
+  return storedComponentSchema.parse({
+    id,
+    type: `custom:${id}`,
+    source: "export default function Own() { return null; }",
+    descriptor: {
+      label: "Own",
+      place: "element",
+      fields: { text: { kind: "text", label: "Text" } },
+      defaults: { text: "New" },
+      ...descriptor,
+    },
+    contract: 1,
+    kept: false,
+  });
 }
 
 /** A PNG chunk of `type` holding `data`: its length, its type, `data` and its checksum. */

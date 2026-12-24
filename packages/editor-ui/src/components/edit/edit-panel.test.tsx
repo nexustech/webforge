@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { descriptionsOf, shownReasonsIn } from "../../testing.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
@@ -586,6 +587,32 @@ describe("EditPanel", () => {
     ]);
   });
 
+  it("shows why an off field is off in place of help on its value, under its control (#2109, #2272)", async () => {
+    const why = reason("shell.disabled.layoutLocked");
+    const { user } = setup([
+      {
+        name: "pairing",
+        kind: "select",
+        label: "Font pairing",
+        help: "Plain and clear, for any business",
+        helpAmong: ["Plain and clear, for any business", "A longer line than that one"],
+        disabled: true,
+        disabledReason: why,
+        group: "style",
+        value: "simple",
+        options: [{ label: "Simple", value: "simple" }],
+      },
+    ]);
+    await user.click(screen.getByRole("tab", { name: t("editPanel.style") }));
+
+    const row = document.querySelector('[data-field="pairing"]');
+    expect(shownReasonsIn(row).map((each) => each.textContent)).toEqual([why]);
+    expect(descriptionsOf(screen.getByLabelText("Font pairing"))).toEqual([why]);
+    // The other lines' room goes with the help.
+    expect(row?.querySelector("[data-line]")).toBeNull();
+    expect(row?.querySelector('[id$="-help"]')?.className).toContain("col-start-2");
+  });
+
   it("shows a field's warning under it, before its help, and describes its control by both (2.26)", async () => {
     const { user } = setup([
       {
@@ -807,7 +834,7 @@ describe("disabled fields and fields with an error (R11)", () => {
       value: [{ id: "a", quote: "Hi" }],
     },
   ];
-  const draw = (state: FieldAvailability & Pick<EditPanelField, "error">) =>
+  const draw = (state: FieldAvailability & Pick<EditPanelField, "error" | "help">) =>
     render(
       <EditPanel
         kind="Section"
@@ -832,6 +859,31 @@ describe("disabled fields and fields with an error (R11)", () => {
       const off = control.matches(":disabled, [aria-disabled='true']");
       expect(off, control.outerHTML).toBe(!opens);
     }
+  });
+
+  it("says why a disabled field is off once, in place of its help, and describes it so (#2272)", () => {
+    const why = reason("shell.disabled.layoutLocked");
+    for (const help of [{}, { help: "What it does." }]) {
+      draw({ disabled: true, disabledReason: why, ...help });
+      for (const { name } of every) {
+        const row = document.querySelector(`[data-field="${name}"]`);
+        const shown = shownReasonsIn(row);
+        expect(
+          shown.map((each) => each.textContent),
+          name,
+        ).toEqual([why]);
+        const line = shown[0]?.closest("[id]");
+        expect(line?.id, name).toMatch(/-help$/);
+        expect(row?.querySelector(`[aria-describedby~="${line?.id}"]`), name).not.toBeNull();
+      }
+      expect(screen.queryByText("What it does.")).toBeNull();
+      cleanup();
+    }
+    // Its help again, once it can change.
+    draw({ help: "What it does." });
+    expect(screen.getAllByText("What it does.")).toHaveLength(every.length);
+    for (const row of document.querySelectorAll("[data-field]"))
+      expect(shownReasonsIn(row)).toEqual([]);
   });
 
   it("resets no disabled field, from its menu, its group or its device dot", async () => {

@@ -146,3 +146,16 @@ export function menusFadeOut(slot: FadingMenuSlot): MenuFade {
     },
   };
 }
+
+/** The text of the elements `element`'s `aria-describedby` names, in order. */
+export const descriptionsOf = (element: Element): (string | null | undefined)[] =>
+  (element.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .filter((id) => id !== "")
+    .map((id) => document.getElementById(id)?.textContent);
+
+/** Why the field in `row` is off, as shown on screen: not a button's hidden description (#2272). */
+export const shownReasonsIn = (row: Element | null): Element[] =>
+  [...(row?.querySelectorAll('[data-slot="disabled-reason"]') ?? [])].filter(
+    (each) => each.closest("[hidden]") === null,
+  );

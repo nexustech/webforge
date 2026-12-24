@@ -1,8 +1,10 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import { type ReactNode, useId } from "react";
 import { cn } from "../../lib/cn.js";
 import { Checkbox } from "../ui/checkbox.js";
 import { choiceChipClass } from "../ui/choice-chip.js";
+import { HelpLine } from "../ui/disabled-reason.js";
+import { describedBy } from "../ui/field-control.js";
 import { FileName } from "../ui/file-name.js";
 import { Input } from "../ui/input.js";
 import { Textarea } from "../ui/textarea.js";
@@ -36,6 +38,8 @@ export type FieldProps = {
   readonly label?: string | undefined;
   /** A line under the control that says what to type; already translated. */
   readonly hint?: string | undefined;
+  /** Why it can't be changed now, while it can't: shown in the hint's place (UR-11, #2272). */
+  readonly disabledReason?: DisabledReasonText | undefined;
   /** What to fix, if anything (already translated): shown under the control, which it describes. */
   readonly error?: string | undefined;
   /**
@@ -71,6 +75,7 @@ export function Field({
   name,
   label,
   hint,
+  disabledReason,
   error,
   optional = false,
   reserveError = false,
@@ -81,10 +86,11 @@ export function Field({
   const labelId = useId();
   const hintId = useId();
   const errorId = useId();
-  const describedBy = [
-    hint === undefined ? undefined : hintId,
+  const hinted = hint !== undefined || disabledReason !== undefined;
+  const description = describedBy(
+    hinted ? hintId : undefined,
     error === undefined ? undefined : errorId,
-  ].filter((part) => part !== undefined);
+  );
   return (
     <div
       data-field={name}
@@ -102,12 +108,12 @@ export function Field({
         {children(
           {
             id,
-            ...(describedBy.length === 0 ? {} : { "aria-describedby": describedBy.join(" ") }),
+            ...(description === undefined ? {} : { "aria-describedby": description }),
             ...(error === undefined ? {} : { "aria-invalid": true }),
           },
           {
             labelId,
-            ...(hint === undefined ? {} : { hintId }),
+            ...(hinted ? { hintId } : {}),
             ...(error === undefined ? {} : { errorId }),
           },
         )}
@@ -121,11 +127,7 @@ export function Field({
           <ErrorText id={errorId} message={error} reserve={reserveError} />
         </div>
       )}
-      {hint !== undefined && (
-        <p id={hintId} className="m-0 text-2xs text-muted-foreground">
-          {hint}
-        </p>
-      )}
+      <HelpLine id={hintId} help={hint} reason={disabledReason} />
     </div>
   );
 }

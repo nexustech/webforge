@@ -8,7 +8,7 @@ import {
 import { t } from "@webforge/i18n";
 import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { builtInComponents } from "../shared/component-list.js";
+import { componentsFor } from "../shared/component-list.js";
 import type { AppInfo, Preferences, SiteUiState } from "../shared/ipc-contract.js";
 import { starterSite } from "../shared/starter-site.js";
 import type { WebforgeApi } from "../shared/webforge-api.js";
@@ -82,7 +82,7 @@ export function App({
 }: AppProps) {
   const [api] = useState(() => givenApi ?? window.webforge);
   const [session] = useState(() =>
-    createEditorSession(builtInComponents, loaded?.site ?? starterSite()),
+    createEditorSession(componentsFor, loaded?.site ?? starterSite()),
   );
   const [registry] = useState(createCommandRegistry);
   const [panels] = useState(createPanelRegistry);
@@ -212,8 +212,8 @@ export function App({
                             icon={<PanelRightIcon />}
                           />
                         </div>
-                        {/* Hidden as a whole: its tooltip's wrapper, not only its button, so no
-                          empty item takes a gap in a wide title bar. */}
+                        {/* Hidden as a whole, whatever it draws beside its button, so nothing takes
+                          a gap in a wide title bar. */}
                         <div className="contents @min-[960px]/title-bar:hidden">
                           <PanelsMenu />
                         </div>

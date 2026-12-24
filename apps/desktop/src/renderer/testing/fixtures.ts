@@ -6,7 +6,7 @@ import {
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
-import { builtInComponents } from "../../shared/component-list.js";
+import { componentsFor } from "../../shared/component-list.js";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -90,7 +90,7 @@ export const longStepLabel = (): string =>
  * `pageId` or the home page: what a panel, command or dialog works on.
  */
 export function sessionWith(site: SiteDoc = starterSite(), pageId?: PageId): EditorSession {
-  return createEditorSession(builtInComponents, site, pageId ?? site.homePageId);
+  return createEditorSession(componentsFor, site, pageId ?? site.homePageId);
 }
 
 /**

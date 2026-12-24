@@ -80,7 +80,6 @@ export function QuestionCard({
                 <Button
                   size="sm"
                   variant={index === 0 ? "default" : "outline"}
-                  place="w-full"
                   wrap
                   className="w-full justify-between gap-2 text-left"
                   unavailable={busy && reason("assistant.answering.reason")}

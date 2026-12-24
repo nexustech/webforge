@@ -74,6 +74,39 @@ describe("siteWithCleanRichText (S23)", () => {
     expect(cleaned.theme).toBe(site.theme);
   });
 
+  it("cleans the elements a file puts in a rich text's place, as a list of them", () => {
+    const holder: NodeDoc = {
+      type: "Text",
+      props: { id: "outer", text: [text("inner", HOSTILE)] as never },
+    };
+
+    expect(withCleanRichText([holder], siteLibrary)).toEqual([
+      { type: "Text", props: { id: "outer", text: [text("inner", CLEAN)] } },
+    ]);
+  });
+
+  it("cleans each device's rich text a file sets per device, which no component's is (C4)", () => {
+    const perDevice: NodeDoc = {
+      type: "Text",
+      props: { id: "t", text: { $responsive: { desktop: CLEAN, mobile: HOSTILE } } as never },
+    };
+    const site = siteWith([perDevice]);
+
+    const cleaned = siteWithCleanRichText(site, siteLibrary);
+
+    expect(cleaned.pages[cleaned.homePageId]?.doc.content).toEqual([
+      {
+        type: "Text",
+        props: { id: "t", text: { $responsive: { desktop: CLEAN, mobile: CLEAN } } },
+      },
+    ]);
+    const clean: NodeDoc = {
+      type: "Text",
+      props: { id: "t", text: { $responsive: { desktop: CLEAN } } as never },
+    };
+    expect(withCleanRichText([clean], siteLibrary)[0]).toBe(clean);
+  });
+
   it("gives back the same site when nothing needs cleaning", () => {
     const site = siteWith([text("t", CLEAN)]);
     const clean = { ...site, layout: { ...site.layout, header: [] } };

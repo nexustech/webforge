@@ -562,7 +562,7 @@ describe("LayersPanel (F-ED-12)", () => {
       />,
     );
     const moveUp = screen.getByRole("button", { name: "Move up" });
-    expect(await tooltipOf(moveUp.parentElement)).toBe(
+    expect(await tooltipOf(moveUp)).toBe(
       "Move up The layout is locked in Content mode: switch to Design mode to change it.",
     );
     cleanup();
@@ -577,7 +577,7 @@ describe("LayersPanel (F-ED-12)", () => {
       />,
     );
     const hide = screen.getByRole("button", { name: /^Don't publish/ });
-    expect(await tooltipOf(hide.parentElement)).toMatch(/switch to Design mode/);
+    expect(await tooltipOf(hide)).toMatch(/switch to Design mode/);
     cleanup();
     // Renaming isn't locked: on, so just its name.
     render(
@@ -590,7 +590,7 @@ describe("LayersPanel (F-ED-12)", () => {
       />,
     );
     const rename = screen.getByRole("button", { name: "Rename" });
-    expect(await tooltipOf(rename.parentElement)).toBe("Rename");
+    expect(await tooltipOf(rename)).toBe("Rename");
   });
 
   it("runs the toolbar on the selected layer, and disables what isn't available", async () => {
@@ -616,9 +616,7 @@ describe("LayersPanel (F-ED-12)", () => {
     );
     // Its name with nothing after it, not "Don't publish " (#1011); its tooltip says why it's off.
     const hide = screen.getByRole("button", { name: "Don't publish" });
-    expect(await tooltipOf(hide.parentElement)).toBe(
-      "Don't publish Nothing selected: select an element first.",
-    );
+    expect(await tooltipOf(hide)).toBe("Don't publish Nothing selected: select an element first.");
     expect(screen.getAllByRole("treeitem")[0]?.tabIndex).toBe(0);
     cleanup();
 
@@ -979,11 +977,11 @@ describe("LayersPanel's toolbar at the side column's narrowest (#2729)", () => {
     for (const name of ["Move up", "Move down", "Duplicate", "Delete"]) {
       expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).toBe("true");
     }
-    expect(await tooltipOf(screen.getByRole("button", { name: "Move up" }).parentElement)).toMatch(
+    expect(await tooltipOf(screen.getByRole("button", { name: "Move up" }))).toMatch(
       /switch to Design mode/,
     );
     const hide = screen.getByRole("button", { name: /^Don't publish/ });
-    expect(await tooltipOf(hide.parentElement)).toMatch(/switch to Design mode/);
+    expect(await tooltipOf(hide)).toMatch(/switch to Design mode/);
 
     await userEvent.click(more());
     for (const name of ["Rename", "Expand All", "Collapse All"]) {

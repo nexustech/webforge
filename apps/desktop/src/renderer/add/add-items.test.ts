@@ -6,7 +6,13 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { type ComponentDef, type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import {
+  type ComponentDef,
+  type ComponentLibrary,
+  siteLibrary,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { EditorUsage } from "../../shared/usage.js";
@@ -70,6 +76,16 @@ describe("addItems (F-ED-1, ADR 0005)", () => {
     for (const left of ["Header", "Footer", "FaqItem", "CarouselSlide"]) {
       expect([...sections, ...elements.map((item) => item.type)]).not.toContain(left);
     }
+  });
+
+  it("offers none of a site's own components until C7 decides how they're listed (C1)", () => {
+    const list = withStoredComponents(siteLibrary, [
+      testComponent("section000000000", { place: "section" }),
+      testComponent("element000000000"),
+    ]);
+
+    expect(addItems(list, "sections")).toEqual(addItems(siteLibrary, "sections"));
+    expect(addItems(list, "elements")).toEqual(addItems(siteLibrary, "elements"));
   });
 
   it("offers Custom Code in Advanced mode only (2.11, F-ED-11)", () => {

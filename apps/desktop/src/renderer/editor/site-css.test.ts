@@ -91,7 +91,8 @@ function setup(
   );
   const status = createSiteCssStatus();
   const stop = connectSiteCss(engine, session, compile, status);
-  if (collect) vi.advanceTimersByTime(0);
+  // A list a tick (#895): every one, until the whole site is collected.
+  if (collect) vi.runAllTimers();
   /** Answers request `n` (0-based) and lets the promise settle. */
   const reply = async (n: number) => {
     answers[n]?.(answer(n));
@@ -478,6 +479,43 @@ describe("connectSiteCss", () => {
     expect(engine.setUncompiledCss).toHaveBeenCalledTimes(2);
   });
 
+  it("shows the px sides of the list of components drawn now, the nodes the same (#2158, C1)", () => {
+    // The list `listFor` answers; another once the site's components are said to change.
+    let library: ComponentLibrary = siteLibrary;
+    const site = starterSite();
+    const section = site.pages[site.homePageId]?.doc.content[0];
+    if (section === undefined) throw new Error("no section");
+    section.props.padding = { top: 13 };
+    const session = createEditorSession(() => library, site);
+    const engine = createFakeEngine();
+    const compile = vi.fn(() => new Promise<CanvasCssResult>(() => {}));
+    const stop = connectSiteCss(engine, session, compile, createSiteCssStatus());
+    session.history.run("Renamed site", (draft) => {
+      draft.settings.general.name = "A name";
+    });
+    expect(vi.mocked(engine.setUncompiledCss).mock.lastCall?.[0]).toContain(
+      String.raw`.pt-\[13px\]`,
+    );
+
+    // A Section with no space fields, drawn with a class of its own: no px side to show.
+    const own = siteLibrary.components.Section;
+    if (own === undefined) throw new Error("no Section");
+    const { padding: _padding, ...fields } = own.fields;
+    library = {
+      components: {
+        ...siteLibrary.components,
+        Section: { ...own, fields, render: () => createElement("div", { className: "other" }) },
+      },
+    };
+    // A change to the site that leaves every page's nodes the same objects.
+    session.history.run("Renamed site", (draft) => {
+      draft.settings.general.name = "Another name";
+    });
+
+    expect(engine.setUncompiledCss).toHaveBeenLastCalledWith("");
+    stop();
+  });
+
   it("compiles first the shared sections the page shown has copies of, and only those (#1956)", () => {
     const { compile } = setup(undefined, { site: siteWithShared(), collect: false });
 
@@ -608,8 +646,11 @@ describe("connectSiteCss", () => {
       expect(compile.mock.calls[0]?.[0].candidates).not.toContain(ONLY_ELSEWHERE);
       expect(compile.mock.calls[0]?.[0].candidates).toContain("navbar");
 
-      // One page at a time, between the editor's other work.
+      // One list a tick, between the editor's other work: not the whole site at once, as when
+      // a list never collected passed for collected (C1, #2159).
       vi.advanceTimersByTime(0);
+      expect(compile).toHaveBeenCalledOnce();
+      vi.runAllTimers();
 
       expect(compile).toHaveBeenCalledTimes(2);
       expect(compile.mock.calls[1]?.[0].candidates).toEqual(

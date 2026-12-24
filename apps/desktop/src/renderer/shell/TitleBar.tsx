@@ -118,7 +118,7 @@ export function TitleBar({
             <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
           )}
           <CommandButton commandId={COMMAND_IDS.undo} icon={<Undo2Icon />} />
-          {/* Hidden as a whole where it folds, its tooltip's wrapper too. */}
+          {/* Hidden as a whole where it folds, whatever it draws beside its button. */}
           <div className={folds.undoSteps}>{undoSteps}</div>
           <CommandButton commandId={COMMAND_IDS.redo} icon={<Redo2Icon />} />
         </div>

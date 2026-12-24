@@ -34,6 +34,29 @@ export function DisabledReason({
 }
 
 /**
+ * The line under a field, the Edit panel's or a form's: its help, or, while the field is off, why,
+ * in the help's place (UR-11, #2272). The caller gives both, and never copies one into the other.
+ * Nothing with neither.
+ */
+export function HelpLine({
+  id,
+  help,
+  reason,
+}: {
+  /** What the control's `aria-describedby` names, where it names this line itself. */
+  readonly id?: string | undefined;
+  readonly help: string | undefined;
+  readonly reason: DisabledReasonText | undefined;
+}) {
+  if (help === undefined && reason === undefined) return null;
+  return (
+    <p id={id} className="m-0 text-2xs text-muted-foreground">
+      {reason === undefined ? help : <DisabledReason>{reason}</DisabledReason>}
+    </p>
+  );
+}
+
+/**
  * A menu or command box row's props for why it's off, while it says (#1010): two lines tall, not
  * one (`menuStyles.row` is 24 px), and described by the reason, which is read after its name. Give
  * a row that shows a {@link LabelWithReason} these too.

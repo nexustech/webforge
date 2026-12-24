@@ -10,12 +10,15 @@ import {
   isResponsiveValue,
   type Responsive,
   resolveResponsive,
+  type SnapshotComponent,
   TEXT_STYLES,
   type TextStyle,
 } from "@webforge/model";
 import { z } from "zod";
 import data from "./catalogue-data.json" with { type: "json" };
 import { BUSINESS_FACTS } from "./component-facts.js";
+import { withPlacedSlots } from "./placed-slots.js";
+import { storedDataOf } from "./stored-data.js";
 
 export { type Collects, collectsOf } from "./collects.js";
 export {
@@ -257,6 +260,18 @@ const FILE = catalogueFileSchema.parse(data);
 
 /** Webforge's site components as data (`catalogue-data.json`), the Appearance group put back. */
 export const CATALOGUE: Catalogue = expandCatalogue(FILE);
+
+/**
+ * The catalogue of a site read from its file (C1): Webforge's components with the site's own
+ * `components`, as `catalogueOf` gives the editor's list with them (`withStoredComponents`), which
+ * a test checks. Each slot that accepts a place takes those of its place after its own. Main reads
+ * a site from its file, never from the window (X5), so its publish gate checks the site with this.
+ */
+export function catalogueWith(components: readonly SnapshotComponent[]): Catalogue {
+  if (components.length === 0) return CATALOGUE;
+  const added = components.map((component) => [component.type, storedDataOf(component)] as const);
+  return withPlacedSlots({ ...CATALOGUE, ...Object.fromEntries(added) });
+}
 
 /**
  * The styling fields many components share, each defined once (#1250): the Appearance group's
