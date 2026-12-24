@@ -412,6 +412,65 @@ describe("a site's own components in the editor (C1)", () => {
     expect(shown()).toBe("l");
   });
 
+  it("stores a per-device value with only Desktop's part left plain, as the Edit panel does", async () => {
+    const session = placedSession();
+    const size = CARD.descriptor.fields.size;
+    if (size?.kind !== "select") throw new Error("No Size");
+    const large = { label: "Large", value: "l" };
+    const withSize = (options: typeof size.options) =>
+      changeComponent(session, CARD_ID, {
+        source: CARD.source,
+        descriptor: {
+          ...CARD.descriptor,
+          fields: { ...CARD.descriptor.fields, size: { ...size, responsive: true, options } },
+        },
+      });
+    await withSize([...size.options, { label: "Huge", value: "h" }]);
+    session.edit("props", "Per device", (doc) => {
+      const node = doc.pages[doc.homePageId]?.doc.content.find(
+        (each) => each.props.id === "page-card",
+      );
+      if (node !== undefined) node.props.size = { $responsive: { desktop: "l", tablet: "h" } };
+    });
+
+    await withSize([large]);
+
+    expect(uses(site(session))["page-card"]?.size).toBe("l");
+  });
+
+  it("drops a hand-made file's per-device value with no devices, in an element and in a list item", async () => {
+    const session = placedSession();
+    session.edit("props", "Hand-made", (doc) => {
+      const node = doc.pages[doc.homePageId]?.doc.content.find(
+        (each) => each.props.id === "page-card",
+      );
+      if (node !== undefined) node.props.size = { $responsive: null };
+    });
+
+    await changeComponent(session, CARD_ID, {
+      source: CARD.source,
+      descriptor: { ...CARD.descriptor, label: "Price list" },
+    });
+    expect(uses(site(session))["page-card"]).toEqual({ id: "page-card", title: "Cakes" });
+
+    const list = listSession();
+    list.edit("props", "Hand-made", (doc) => {
+      const node = doc.pages[doc.homePageId]?.doc.content.find(
+        (each) => each.props.id === "list-card",
+      );
+      if (node !== undefined) node.props.prices = [{ id: "p1", name: { $responsive: null } }];
+    });
+    const descriptor = list.history.document.getState().components[CARD_ID]?.descriptor;
+    if (descriptor === undefined) throw new Error("No Price card");
+    expect(
+      await changeComponent(list, CARD_ID, {
+        source: CARD.source,
+        descriptor: { ...descriptor, label: "Price list" },
+      }),
+    ).toBe(true);
+    expect(uses(list.history.document.getState())["list-card"]?.prices).toEqual([{ id: "p1" }]);
+  });
+
   it("keeps its place: a change of place is refused, and makes no step", async () => {
     const session = placedSession();
 

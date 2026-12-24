@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
 import {
+  type Breakpoint,
   type ComponentId,
   eachElement,
   isKeyOf,
@@ -16,6 +17,7 @@ import {
 } from "@webforge/model";
 import { acceptsFieldValue, storedDataOf } from "@webforge/site-components";
 import type { EditorSession } from "./editor-session.js";
+import { normalised } from "./responsive-value.js";
 import { selectedIds, withSelected } from "./selection.js";
 import { copySelection } from "./shared-sections.js";
 
@@ -110,18 +112,22 @@ function valueFor(
 function fitting(field: Fields[string], value: unknown): unknown {
   if (acceptsFieldValue(field, value, { responsive: field.responsive === true })) return value;
   if (!isResponsiveValue(value)) return undefined;
+  // A hand-made file's `{ "$responsive": null }` has no devices: nothing in it fits.
+  const parts: unknown = value.$responsive;
+  if (typeof parts !== "object" || parts === null) return undefined;
+  const { desktop, tablet, mobile } = parts as Partial<Record<Breakpoint, unknown>>;
   const fits = (part: unknown) =>
     part !== undefined && acceptsFieldValue(field, part, { responsive: false });
-  const { desktop, tablet, mobile } = value.$responsive;
   if (!fits(desktop)) return undefined;
   if (field.responsive !== true) return desktop;
-  return {
+  // Plain again when only Desktop's is left, as the Edit panel stores it.
+  return normalised({
     $responsive: {
       desktop,
       ...(fits(tablet) ? { tablet } : {}),
       ...(fits(mobile) ? { mobile } : {}),
     },
-  };
+  });
 }
 
 /** `items` of a list, each with what fits the item fields `after` (see {@link valueFor}). */
