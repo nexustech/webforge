@@ -98,6 +98,7 @@
     "hash": "560b6b216230864a71d96e265713735fc57fa3efe2bee1bd77a7e5665476e627",
     "width": 1200,
     "height": 900,
+    "focal": { "x": 0.58, "y": 0.73 },
     "alt": "An orange van parked outside a house",
     "source": "https://stocksnap.io/photo/transportation-van-6PV7L7ZC8F",
     "author": "Matt Jones",
