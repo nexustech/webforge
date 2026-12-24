@@ -62,6 +62,7 @@ export {
 } from "./collections.js";
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
+export { isStoredComponentType } from "./components.js";
 export { cssVariablesUsed } from "./css-variables.js";
 export { csvRecords } from "./csv.js";
 export type {
@@ -110,6 +111,12 @@ export {
   settingsFactKeys,
   siteFactKeys,
 } from "./facts.js";
+export {
+  choicesOf,
+  type FieldData,
+  fieldDataSchema,
+  RESERVED_ITEM_FIELDS,
+} from "./field-data.js";
 export { safeFileName } from "./file-names.js";
 export type {
   FileTransferDestination,

@@ -1,12 +1,7 @@
-import {
-  type ComponentMessageKey,
-  isComponentMessageKey,
-  plural,
-  t,
-} from "@webforge/i18n/components";
+import { type ComponentMessageKey, plural, t } from "@webforge/i18n/components";
 import {
   type ColorRole,
-  copyTheme,
+  colorFieldsIn,
   eachNode,
   type FontRef,
   type NodeDoc,
@@ -30,20 +25,22 @@ import type {
 import {
   brandedTheme,
   COLOUR_ROLE_KEYS,
-  catalogueFont,
   FONT_ROLES,
-  fontRefOf,
   inverseColors,
+  pairedFonts,
   setTokenValue,
+  switchedTheme,
   textScaleOf,
   textScaleSizes,
   tokenValue,
+  withHeading,
 } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
+import { presetName } from "../shell/theme-names.js";
 
 /** What the theme's edits change the site through: its history, as labelled undo steps. */
-export type ThemeSession = Pick<EditorSession, "edit"> & {
+export type ThemeSession = Pick<EditorSession, "edit" | "library"> & {
   readonly history: Pick<EditorSession["history"], "document">;
 };
 
@@ -151,12 +148,6 @@ const COLOR_HISTORY: Readonly<Record<EssentialColour, ComponentMessageKey>> = {
   "base-100": "theme.history.color.surface",
   "base-content": "theme.history.color.text",
 };
-
-/** A preset's name (`theme.preset.<name>`); its own name for one the catalogue hasn't named yet. */
-export function presetName(preset: string): string {
-  const key = `theme.preset.${preset}`;
-  return isComponentMessageKey(key) ? t(key) : preset;
-}
 
 /** A theme's name: the person's own name for it (2.23), or its preset's. */
 export const themeName = (tokens: ThemeTokens): string =>
@@ -531,12 +522,16 @@ export async function setBrandColours(
   );
 }
 
+/** The theme `session`'s site has once it takes `next`, by the one rule for it. */
+export function themeTaken(session: ThemeSession, next: ThemeTokens): ThemeTokens {
+  const site = session.history.document.getState();
+  return switchedTheme(site, next, colorFieldsIn(session.library.components));
+}
+
 /**
  * Switches the theme to `preset` (D7): asked first, with the pages it changes, then one step,
- * "Changed theme to “Bistro”". The preset's tokens replace the theme's, colours and fonts too, but
- * not the person's own colours (TC-1a, #1217): those are the business's, and the site uses them.
- * One of their own themes brings its own with it, and keeps those the site had that it hasn't.
- * The site's Animations stay as they were (5.44, MO-1): they're the site's choice, not the look's.
+ * "Changed theme to “Bistro”". What the site keeps of its own, its colours and Animations, is
+ * {@link switchedTheme}'s to say.
  */
 export async function switchPreset(
   session: ThemeSession,
@@ -550,17 +545,10 @@ export async function switchPreset(
     confirm: t("theme.preset.confirmButton"),
   });
   if (!ok) return false;
+  // Read after the question: the site as it is when the change is made.
+  const next = themeTaken(session, preset);
   session.edit("props", t("theme.history.preset", { name }), (draft) => {
-    const kept = copyTheme(draft.theme).ownColors ?? [];
-    const next = copyTheme(preset);
-    const brought = next.ownColors ?? [];
-    const ownColors = [
-      ...brought,
-      ...kept.filter(({ id }) => !brought.some((each) => each.id === id)),
-    ];
-    const theme = withSiteAnimations(next, draft.theme);
-    draft.theme =
-      ownColors.length === 0 && next.ownColors === undefined ? theme : { ...theme, ownColors };
+    draft.theme = next;
   });
   return true;
 }
@@ -637,42 +625,13 @@ export function setFont(
 }
 
 /**
- * `fonts` with `heading` for the headings. An accent that is still the headings' font, as the
- * built-in themes and older sites have it until someone picks one, goes with them; one picked on
- * its own stays (#644). Otherwise a change of headings would leave the accent a font nobody chose.
- */
-function withHeading(
-  fonts: Readonly<Record<FontRole, FontRef>>,
-  heading: FontRef,
-): Record<FontRole, FontRef> {
-  const follows = fonts.accent.family === fonts.heading.family;
-  return { ...fonts, heading, accent: follows ? heading : fonts.accent };
-}
-
-/**
  * Sets the headings' and body text's fonts to a tested pairing's (F-DS-2), the accent with the
- * headings while it is their font: see {@link setFonts} and {@link withHeading}.
+ * headings while it is their font: see {@link setFonts} and {@link pairedFonts}.
  */
 export function setPairing(
   session: ThemeSession,
   asks: ThemeAsks,
   pairing: FontPairing,
 ): Promise<boolean> {
-  const heading = catalogueFont(pairing.heading);
-  const body = catalogueFont(pairing.body);
-  if (heading === undefined || body === undefined) return Promise.resolve(false);
-  return setFonts(session, asks, {
-    ...withHeading(theme(session).fonts, fontRefOf(heading)),
-    body: fontRefOf(body),
-  });
-}
-
-/**
- * `next`, a theme the site takes (a preset, or one of the person's own), with the site's own
- * Animations rather than any `next` brings (5.44, MO-1): they're the site's choice, not the look's,
- * so taking a theme never turns movement on or off.
- */
-export function withSiteAnimations(next: ThemeTokens, site: ThemeTokens): ThemeTokens {
-  const { animations: _brought, ...look } = next;
-  return site.animations === undefined ? look : { ...look, animations: site.animations };
+  return setFonts(session, asks, pairedFonts(theme(session).fonts, pairing));
 }

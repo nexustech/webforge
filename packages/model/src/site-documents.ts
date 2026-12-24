@@ -44,7 +44,7 @@ type SiteDocumentKind = (typeof SITE_DOCUMENT_KINDS)[number];
 export type SiteDocument = {
   /**
    * `site`, `settings`, `theme`, `layout`, `media`, `code`, `menu`, `sharedSections`,
-   * `collections` or `page:<PageId>`.
+   * `collections`, `components` or `page:<PageId>`.
    */
   readonly id: string;
   readonly kind: SiteDocumentKind;

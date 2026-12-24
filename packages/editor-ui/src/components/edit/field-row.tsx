@@ -148,6 +148,25 @@ const isWide = (field: EditPanelField) =>
   field.kind === "multiChoice" ||
   (field.kind === "text" && field.multiline === true);
 
+/** Help that is one of `among`, in the room the tallest of them takes ({@link FieldSpec}). */
+function HelpAmong({ help, among }: { readonly help: string; readonly among: readonly string[] }) {
+  return (
+    <div className="grid text-2xs text-muted-foreground *:col-start-1 *:row-start-1">
+      <p>{help}</p>
+      {/* Each drawn unseen in the same place, so the room is right at any width and text size, and
+          by CSS, so it's no text of the page's. */}
+      {among.map((line) => (
+        <span
+          key={line}
+          aria-hidden
+          data-line={line}
+          className="invisible before:content-[attr(data-line)]"
+        />
+      ))}
+    </div>
+  );
+}
+
 /**
  * One field (LF-7): its muted label on the left, about two fifths of the row, with its per-device
  * dot, and its control filling the right, in 24 px rows; a wide control under its label instead.
@@ -303,22 +322,30 @@ export function FieldRow({
           onCommit: () => onCommit(field.name),
         })}
       </div>
-      {/* Under the control, in its column. */}
+      {/* Under the control, in its column; words on the value chosen, across the row. */}
       {errorId === undefined ? null : (
         <p id={errorId} className={cn("text-2xs text-destructive-text", !wide && "col-start-2")}>
           {field.error}
         </p>
       )}
       {helpId === undefined ? null : (
-        <div id={helpId} className={cn("flex flex-col gap-1", !wide && "col-start-2")}>
+        <div
+          id={helpId}
+          className={cn(
+            "flex flex-col gap-1",
+            !wide && (field.helpAmong === undefined ? "col-start-2" : "col-span-2"),
+          )}
+        >
           {field.warning === undefined ? null : (
             <p className="flex items-start gap-1 text-xs text-foreground">
               <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
               {field.warning}
             </p>
           )}
-          {field.help === undefined ? null : (
+          {field.help === undefined ? null : field.helpAmong === undefined ? (
             <p className="text-2xs text-muted-foreground">{field.help}</p>
+          ) : (
+            <HelpAmong help={field.help} among={field.helpAmong} />
           )}
           {field.source === undefined ? null : <SourceLine source={field.source} />}
         </div>

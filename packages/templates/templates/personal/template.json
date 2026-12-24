@@ -3,7 +3,7 @@
   "category": "personal",
   "example": false,
   "site": {
-    "formatVersion": 25,
+    "formatVersion": 26,
     "settings": {
       "general": {
         "name": "Alex Morgan",
@@ -840,6 +840,7 @@
       ]
     },
     "sharedSections": {},
-    "collections": {}
+    "collections": {},
+    "components": {}
   }
 }

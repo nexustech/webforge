@@ -104,6 +104,7 @@ Nothing on your site changes while it waits, and it asks about each thing once i
 While it works:
 
 - **It reads before it changes.** It looks at your pages and their sections through the same tools AI apps use, and changes only what you asked.
+- **It can switch theme:** ask for a new look, or for a theme that suits your business, and it chooses among the built-in ones by the words you see under each ([Choosing a theme](themes.md#choosing-a-theme)). It isn't told about your own, under **My themes**: choose those in the Theme tab.
 - **It designs as AI apps are told to:** through the theme rather than one element at a time, with one strong colour, varied sections, and headings and buttons that say what they mean (see [How an AI is told to design](ai-apps.md#how-an-ai-is-told-to-design)).
 - **Some changes ask you first,** as an AI app's do: one to more than one page, to Site Settings, the header or the footer, or to where visitors' money or details go. Click **Allow** or **Cancel**.
 - **If you're editing,** such as typing or dragging, it waits a moment and tries once more, then tells you.

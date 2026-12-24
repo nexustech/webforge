@@ -1,5 +1,8 @@
+import { isStoredComponentType, siteDocSchema } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { APPEARANCE_TEXT_FIELD_NAMES } from "./appearance.js";
+import { BACKGROUND_FIELD_NAMES } from "./background.js";
 import { siteLibrary } from "./catalogue/index.js";
 import {
   APPEARANCE_TEXT_FIELDS,
@@ -12,12 +15,61 @@ import {
   hideableFieldsOf,
 } from "./catalogue-data.js";
 import { catalogueFileOf } from "./catalogue-of.js";
+import { ENTRANCE_FIELD_NAMES } from "./motion.js";
 
 describe("the catalogue as data (4.8)", () => {
   it("is the library's: after changing a component, run `pnpm catalogue-data`", async () => {
     const data = catalogueFileOf(siteLibrary);
     expect(catalogueFileSchema.safeParse(data).success).toBe(true);
     await expect(`${JSON.stringify(data, null, 2)}\n`).toMatchFileSnapshot("catalogue-data.json");
+  });
+
+  it("has no type a site's own component could have, `custom:<id>` (C1, ADR 0028 point 6)", () => {
+    const types = [...Object.keys(siteLibrary.components), ...Object.keys(CATALOGUE)];
+    expect(types.length).toBeGreaterThan(0);
+    expect(types.filter(isStoredComponentType)).toEqual([]);
+  });
+
+  it("gives no field a name a site's own component may take: every section's and element's are refused (C1)", () => {
+    const defs = Object.values(siteLibrary.components);
+    /** The names every component of `place` has. */
+    const sharedBy = (place: string) => {
+      const sets = defs
+        .filter((def) => (def.place ?? "element") === place)
+        .map((def) => new Set(Object.keys(def.fields)));
+      return [...(sets[0] ?? [])].filter((name) => sets.every((names) => names.has(name)));
+    };
+    const names = new Set([
+      ...sharedBy("section"),
+      ...sharedBy("element"),
+      // A section's background and entrance, which most have, and a layout's.
+      ...BACKGROUND_FIELD_NAMES,
+      ...ENTRANCE_FIELD_NAMES,
+      "variant",
+    ]);
+    expect(names.size).toBeGreaterThan(10);
+    const ownComponent = (name: string) => ({
+      own0000000000000: {
+        id: "own0000000000000",
+        type: "custom:own0000000000000",
+        source: "",
+        descriptor: {
+          label: "Own",
+          place: "element",
+          fields: { [name]: { kind: "text", label: "Text" } },
+          defaults: {},
+        },
+        contract: 1,
+        kept: false,
+      },
+    });
+    expect(
+      siteDocSchema.safeParse(testSite([], { components: ownComponent("caption") })).success,
+    ).toBe(true);
+    const taken = [...names].filter(
+      (name) => siteDocSchema.safeParse(testSite([], { components: ownComponent(name) })).success,
+    );
+    expect(taken).toEqual([]);
   });
 
   it("puts the Appearance group back in each component, as the library has it (2.22b)", () => {

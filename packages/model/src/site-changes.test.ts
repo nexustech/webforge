@@ -71,7 +71,18 @@ const PARTS = [
   "menu",
   "sharedSections",
   "collections",
+  "components",
 ] as const;
+
+/** A site's own component with id `id` (C1), its type `type`. */
+const component = (id: string, type = `custom:${id}`) => ({
+  id,
+  type,
+  source: "export default () => null;",
+  descriptor: { label: "Price card", place: "section", fields: {}, defaults: {} },
+  contract: 1,
+  kept: false,
+});
 
 /**
  * Changes to `of`, valid and not: what the editor sends, and what a broken or hostile renderer
@@ -143,6 +154,15 @@ function changeArbitrary(of: SiteDoc): fc.Arbitrary<SiteDocumentChange> {
       { type: "put", id: "theme", kind: "theme", content: nested(205) },
       { type: "put", id: "layout", kind: "layout", content: { header: [copy], footer: [] } },
       { type: "put", id: "layout", kind: "layout", content: { header: [], footer: [nestedCopy] } },
+      // A component kept under another's id, and one whose type isn't made of its id (C1).
+      { type: "put", id: "components", kind: "components", content: { a: component("b") } },
+      {
+        type: "put",
+        id: "components",
+        kind: "components",
+        content: { a: component("a", "Heading") },
+      },
+      { type: "put", id: "components", kind: "components", content: { a: component("a") } },
     ),
     fc.constant<SiteDocumentChange>({
       type: "put",
@@ -162,6 +182,9 @@ function changeArbitrary(of: SiteDoc): fc.Arbitrary<SiteDocumentChange> {
 }
 
 describe("validateSiteChanges", () => {
+  // 400 runs take 19 to 30 s alone on the shared Windows machine, and took 73.2 s in a full pnpm
+  // check:quick there (#2805, which looks for why): a timeout with room above that, so load can't
+  // fail it.
   it("accepts exactly what checking the whole changed site accepts, with the same site", () => {
     fc.assert(
       fc.property(
@@ -184,7 +207,7 @@ describe("validateSiteChanges", () => {
       ),
       { numRuns: 400 },
     );
-  }, 60_000);
+  }, 150_000);
 
   it("refuses a page nested too deep counted from the site, though not counted from the page", () => {
     const home = site.pages[site.homePageId];
@@ -201,6 +224,34 @@ describe("validateSiteChanges", () => {
 
     expect(siteDocSchema.safeParse(applySiteChanges(site, changes)).success).toBe(false);
     expect(validateSiteChanges(site, changes).success).toBe(false);
+  });
+
+  it("refuses a component whose default has no JSON, as the whole site's check does, never throwing", () => {
+    const itself: Record<string, unknown> = {};
+    itself.again = itself;
+    for (const title of [itself, 10n]) {
+      const own = component("a");
+      const changes: SiteDocumentChange[] = [
+        {
+          type: "put",
+          id: "components",
+          kind: "components",
+          content: {
+            a: {
+              ...own,
+              descriptor: {
+                ...own.descriptor,
+                fields: { title: { kind: "text", label: "Title" } },
+                defaults: { title },
+              },
+            },
+          },
+        },
+      ];
+
+      expect(siteDocSchema.safeParse(applySiteChanges(site, changes)).success).toBe(false);
+      expect(validateSiteChanges(site, changes).success).toBe(false);
+    }
   });
 
   it("shares the parts and pages the changes leave as they are", () => {

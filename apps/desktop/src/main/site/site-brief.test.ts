@@ -69,7 +69,16 @@ describe("what a brief chooses from (4.12a, AIB-5)", () => {
       { id: "trades", name: expect.any(String), theme: "workshop", pages: TRADES.pages },
     ]);
     expect(trades?.recipes.length).toBeGreaterThan(0);
-    expect(choices.themes).toContain("workshop");
+    expect(choices.themes).toContainEqual({
+      id: "bistro",
+      name: "Bistro",
+      about: "Warm and earthy, for cafés, restaurants, pubs and bakeries",
+    });
+    // Main's own catalogue holds every one's words (#2109), so none falls back to its id.
+    for (const { id, name, about } of choices.themes) {
+      expect(name, id).not.toBe(id);
+      expect(about, id).not.toBe("");
+    }
     expect(choices.palettes.length).toBeGreaterThan(0);
   });
 

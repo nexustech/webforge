@@ -34,6 +34,7 @@ describe("siteDocuments and siteFromDocuments", () => {
       "menu",
       "sharedSections",
       "collections",
+      "components",
       ...site.pageOrder.map(pageDocumentId),
     ]);
     expect(documents[0]?.content).toEqual({

@@ -67,8 +67,29 @@ test("an AI app adds a section and changes the theme, each one undo step", async
   });
   await expect(step(page, "AI (Claude): Changed the theme")).toBeVisible();
 
+  // It chooses another theme from the ones the person has, in the same words (#2109), and the
+  // person is asked in theirs.
+  expect(await ask(app, { kind: "query", name: "themeChoices", input: {} })).toMatchObject({
+    status: "done",
+    data: { themes: expect.arrayContaining([expect.objectContaining({ id: "bistro" })]) },
+  });
+  const switched = ask(app, {
+    kind: "command",
+    name: "switchTheme",
+    input: { theme: "bistro" },
+    app: "Claude",
+  });
+  await expect(question).toHaveAccessibleName("Allow Claude to Switch to the Theme “Bistro”?");
+  await answerQuestion(question, "Allow", "The question to allow the switch of theme");
+  expect(await switched).toMatchObject({
+    status: "done",
+    label: "AI (Claude): Changed theme to “Bistro”",
+  });
+  await expect(step(page, "AI (Claude): Changed theme to “Bistro”")).toBeVisible();
+
   // Undo takes an AI app's steps back as any other.
   const undo = page.getByRole("banner").getByRole("button", { name: "Undo", exact: true });
+  await undo.click();
   await undo.click();
   await undo.click();
   await expect(canvas(page).getByText("Fresh bread every morning")).toHaveCount(0);
