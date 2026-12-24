@@ -475,6 +475,12 @@ export interface CanvasEngine {
    */
   setStriped(striped: boolean): void;
   /**
+   * Whether the site's own code sets margins, which leaves a short page's end as it falls (#2809):
+   * called again when the code changes, with `codeSetsMargins` from `@webforge/site-components`.
+   * All of its code, as in the export, though the canvas shows only its `custom.css`.
+   */
+  setOwnMargins(ownMargins: boolean): void;
+  /**
    * Shows the fields of the post shown (6.10a, ADR 0025) in its Blog's design's bound elements,
    * and what an empty one shows instead (a hint), with its address on the web when the site has
    * one (Share buttons', 6.17b). Called with none on a page that isn't an item, and again when the

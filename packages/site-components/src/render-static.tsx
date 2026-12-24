@@ -338,7 +338,7 @@ export function pageContexts(
     ...(joined === undefined ? {} : { joinedHeader: joined }),
     ...(below === undefined ? {} : { belowHeader: below }),
   };
-  const spare = spareHeightOf(regions.content, library, context);
+  const spare = spareHeightOf(regions, library, context);
   return {
     header: withoutAnimations(placed),
     content: {

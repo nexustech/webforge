@@ -7,7 +7,7 @@ import { SPARE_HEIGHT_CLASSES } from "./frame.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderPage } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
-import { keepsFlow, setsMargins, spareHeightOf } from "./spare-height.js";
+import { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 
 // The end of a page shorter than the window (#2809): which of its sections takes the height left
 // over, so a coloured last one is never parted from the Footer by a strip of the page's colour.
@@ -24,7 +24,8 @@ const spare = (
   content: readonly NodeDoc[],
   context: Pick<RenderContext, "looks" | "striped" | "ownMargins"> = {},
   library: ComponentLibrary = siteLibrary,
-) => spareHeightOf(content, library, context);
+) => spareHeightOf({ content }, library, context);
+const keeps = (...content: NodeDoc[]) => keepsFlow({ content }, siteLibrary, {});
 
 describe("spareHeightOf (#2809)", () => {
   it("is nothing for a page that ends in its own colour, or has no sections", () => {
@@ -93,22 +94,32 @@ describe("spareHeightOf (#2809)", () => {
       text("b", { margin: { top: "s" } }),
       dark("c"),
     ];
-    expect(keepsFlow(both, siteLibrary, {})).toBe(true);
+    expect(keeps(...both)).toBe(true);
     expect(spare(both)).toBeUndefined();
     // One margin between two sections merges with nothing.
     const one = [text("a", { margin: { bottom: "l" } }), text("b"), dark("c")];
-    expect(keepsFlow(one, siteLibrary, {})).toBe(false);
+    expect(keeps(...one)).toBe(false);
     expect(spare(one)).toEqual({ section: "c", grows: false });
     const none = [
       text("a", { margin: { bottom: "l" } }),
       text("b", { margin: { top: "none" } }),
       dark("c"),
     ];
-    expect(keepsFlow(none, siteLibrary, {})).toBe(false);
+    expect(keeps(...none)).toBe(false);
   });
 
   it("leaves a coloured section with Space outside above it as it falls, on any device", () => {
     expect(spare([text("a"), dark("b", { margin: { top: "l" } })])).toBeUndefined();
+    // None, chosen or back to: no space to lose, and `mt-auto` is written after `mt-0`.
+    for (const none of ["none", 0]) {
+      expect(spare([text("a"), dark("b", { margin: { top: none } })])).toEqual({
+        section: "b",
+        grows: false,
+      });
+    }
+    // For one device only, its class would win over `mt-auto` there.
+    const desktop = { $responsive: { desktop: { top: "none" }, mobile: {} } };
+    expect(spare([text("a"), dark("b", { margin: desktop })])).toBeUndefined();
     const phones = { $responsive: { desktop: {}, mobile: { top: "l" } } };
     expect(spare([text("a"), dark("b", { margin: phones })])).toBeUndefined();
     expect(spare([text("a"), dark("b", { margin: { bottom: "l" } })])).toEqual({
@@ -118,13 +129,86 @@ describe("spareHeightOf (#2809)", () => {
   });
 });
 
-describe("a site whose own CSS sets margins (#2809)", () => {
-  it("keeps its pages as they fall, as a column would shrink a section centred with them", () => {
-    expect(setsMargins("section { max-width: 60rem; margin: 0 auto; }")).toBe(true);
-    expect(setsMargins("section { color: red; }")).toBe(false);
-    expect(setsMargins(undefined)).toBe(false);
+describe("margins a column would change (#2809)", () => {
+  const code = { css: "", js: "", head: "", bodyEnd: "" };
+
+  it.each([
+    [{ css: "section { max-width: 60rem; margin: 0 auto; }" }],
+    [{ css: "section { padding-block: 0 }" }],
+    [{ css: "@import 'theme.css';" }],
+    [{ js: "section.style.marginTop = '2rem';" }],
+    [{ head: '<link rel="stylesheet" href="theme.css">' }],
+    [{ bodyEnd: "<style>section { margin: 0 auto }</style>" }],
+  ])("finds them in the site's own code: %o", (own) => {
+    expect(codeSetsMargins({ ...code, ...own })).toBe(true);
+  });
+
+  it("finds none in code that sets no section's", () => {
+    expect(codeSetsMargins(undefined)).toBe(false);
+    expect(codeSetsMargins({ ...code, css: "section { color: red; padding: 2rem; }" })).toBe(false);
+    expect(codeSetsMargins({ ...code, bodyEnd: '<div style="margin: 0">Chat</div>' })).toBe(false);
+  });
+
+  it("keeps the pages of a site whose code sets them as they fall", () => {
     expect(spare([text("a"), dark("b")], { ownMargins: true })).toBeUndefined();
     expect(spare([dark("a")], { ownMargins: true })).toBeUndefined();
+  });
+
+  it("finds them in a Custom Code element, in the Header and the Footer too, unless hidden", () => {
+    const holding = (html: string, props: Record<string, unknown> = {}): NodeDoc => ({
+      type: "Section",
+      props: {
+        id: "s",
+        content: [{ type: "CustomCode", props: { id: "c", code: html, ...props } }],
+      },
+    });
+    const style = "<style>section { margin: 0 auto }</style>";
+    expect(keeps(holding(style), dark("b"))).toBe(true);
+    expect(spare([holding(style), dark("b")])).toBeUndefined();
+    expect(keeps(holding(style, { hidden: true }), dark("b"))).toBe(false);
+    expect(keeps(holding('<iframe style="margin: 0"></iframe>'), dark("b"))).toBe(false);
+    const content = [text("a"), dark("b")];
+    for (const around of [{ header: [holding(style)] }, { footer: [holding(style)] }]) {
+      expect(spareHeightOf({ content, ...around }, siteLibrary, {})).toBeUndefined();
+    }
+  });
+
+  it.each([
+    "mx-auto max-w-4xl",
+    "mt-8",
+    "-mt-4",
+    "lg:my-2",
+    "md:-mb-px",
+    "ms-2",
+    "[margin:0_auto]",
+    "py-0",
+    "lg:pt-0",
+    "self-center",
+    "grow",
+    "flex-1",
+    "inline-block",
+  ])("finds one in the Advanced tab's class %s", (className) => {
+    expect(keeps(text("a"), dark("b", { advanced: { className } }))).toBe(true);
+  });
+
+  it.each(["shadow-lg", "max-w-4xl", "min-h-screen", "py-20", "mix-blend-multiply", "flex-col"])(
+    "finds none in the class %s",
+    (className) => {
+      expect(keeps(text("a"), dark("b", { advanced: { className } }))).toBe(false);
+    },
+  );
+
+  it.each([
+    { bottom: "none" },
+    { top: 0 },
+    { $responsive: { desktop: {}, mobile: { top: "none" } } },
+  ])("keeps a page with a section its content's margins pass through: %o", (padding) => {
+    expect(keeps(text("a", { padding }), dark("b"))).toBe(true);
+    expect(keeps(text("a", { padding, hidden: true }), dark("b"))).toBe(false);
+  });
+
+  it("keeps a page with an element in no section", () => {
+    expect(keeps({ type: "Divider", props: { id: "d" } }, dark("b"))).toBe(true);
   });
 });
 

@@ -1,5 +1,14 @@
-import type { SpareHeight } from "@webforge/site-components";
+import type { LayoutDoc, NodeDoc } from "@webforge/model";
+import {
+  ABOVE_THE_HEADER,
+  BELOW_THE_FOOTER,
+  type ComponentLibrary,
+  keepsFlow,
+  type SpareHeight,
+  spareHeightOf,
+} from "@webforge/site-components";
 import { COMPONENT, componentSelector, ROOT_DROP_ZONE } from "./puck-dom.js";
+import type { CanvasParts } from "./render-context-sources.js";
 import { ensureStyle } from "./styles.js";
 import { OPTION_ATTRIBUTES } from "./view-attributes.js";
 import { EXTRA_SPACE } from "./view-options.js";
@@ -59,4 +68,39 @@ ${takesSpace}
 /** Shows `css`, {@link pageFootCss}'s, in the canvas `document`; "" for a page left as it falls. */
 export function applyPageFootCss(document: Document, css: string): void {
   ensureStyle(document, PAGE_FOOT_ATTRIBUTE, css);
+}
+
+/** The Footer's type, in the site's layout (C5). */
+const FOOTER = "Footer";
+
+/**
+ * The types a page's Header and Footer regions hold, on every page. Not Contact buttons, which
+ * `spareHeightOf` passes over.
+ */
+const AROUND_THE_PAGE: ReadonlySet<string> = new Set([...ABOVE_THE_HEADER, "Header", FOOTER]);
+
+/**
+ * {@link pageFootCss} for the page the canvas shows, `composed`, its Header and Footer from
+ * `layout`: the section that takes a short page's spare height, as in the export, or else the
+ * Footer, which the export's page template keeps at the window's foot. "" for a page with no
+ * sections, or whose margins need it as it falls ({@link keepsFlow}).
+ */
+export function pageFootOf(
+  composed: readonly NodeDoc[],
+  layout: LayoutDoc,
+  library: ComponentLibrary,
+  parts: CanvasParts,
+): string {
+  // With a Blog's design round a post, which the layout holds and is the page's own (6.10a).
+  const content = composed.filter((node) => !AROUND_THE_PAGE.has(node.type));
+  if (content.every((node) => BELOW_THE_FOOTER.has(node.type))) return "";
+  const page = { content, header: layout.header, footer: layout.footer };
+  const spare = spareHeightOf(page, library, parts);
+  if (spare === undefined && keepsFlow(page, library, parts)) return "";
+  const footer = layout.footer.find((node) => node.type === FOOTER && node.props.hidden !== true);
+  const end = composed.findLast((node) => node.props.hidden !== true);
+  return pageFootCss(
+    spare ?? (footer === undefined ? undefined : { section: footer.props.id, grows: false }),
+    BELOW_THE_FOOTER.has(end?.type ?? ""),
+  );
 }

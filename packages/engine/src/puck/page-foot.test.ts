@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 
+import type { NodeDoc } from "@webforge/model";
+import { EDITOR_RENDER_CONTEXT, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it } from "vitest";
-import { applyPageFootCss, pageFootCss } from "./page-foot.js";
+import { applyPageFootCss, pageFootCss, pageFootOf } from "./page-foot.js";
+import { splitRenderContext } from "./render-context-sources.js";
 
 afterEach(() => {
   document.head.innerHTML = "";
@@ -44,5 +47,55 @@ describe("applyPageFootCss (#2809)", () => {
     const styles = document.head.querySelectorAll("style[data-webforge-page-foot]");
     expect(styles).toHaveLength(1);
     expect(styles[0]?.textContent).toBe("");
+  });
+});
+
+describe("pageFootOf (#2809)", () => {
+  const node = (type: string, id: string, props: Record<string, unknown> = {}): NodeDoc => ({
+    type,
+    props: { id, ...props },
+  });
+  const text = (id: string, props: Record<string, unknown> = {}) =>
+    node("TextSection", id, { title: "Our story", ...props });
+  const band = text("band", { colors: "inverse" });
+  const header = [node("Header", "header")];
+  const footer = [node("Footer", "footer")];
+  const { parts } = splitRenderContext(EDITOR_RENDER_CONTEXT);
+  const css = (content: NodeDoc[], more: { ownMargins?: boolean; footer?: NodeDoc[] } = {}) => {
+    const layout = { header, footer: more.footer ?? footer };
+    return pageFootOf([...header, ...content, ...layout.footer], layout, siteLibrary, {
+      ...parts,
+      ownMargins: more.ownMargins ?? false,
+    });
+  };
+
+  it("moves the coloured section a page ends in, or the Footer below the page's own colour", () => {
+    expect(css([text("a"), band])).toBe(pageFootCss({ section: "band", grows: false }));
+    expect(css([text("a")])).toBe(pageFootCss({ section: "footer", grows: false }));
+  });
+
+  it("leaves a page with no sections as it falls", () => {
+    expect(css([])).toBe("");
+  });
+
+  it("leaves a page as it falls where margins merge, or the site's own code sets them", () => {
+    const spaced = { margin: { top: "l", bottom: "l" } };
+    expect(css([text("a", spaced), text("b", spaced), band])).toBe("");
+    expect(css([text("a"), band], { ownMargins: true })).toBe("");
+    expect(css([text("a")], { ownMargins: true })).toBe("");
+  });
+
+  it("moves a Blog design's coloured section on a post with nothing in it yet", () => {
+    // The design's sections are in the layout, before the Footer (6.10a).
+    expect(css([], { footer: [text("intro"), band, ...footer] })).toBe(
+      pageFootCss({ section: "band", grows: false }),
+    );
+  });
+
+  it("leaves room below Contact buttons shown after the Footer", () => {
+    const buttons = (props = {}) => [...footer, node("ContactButtons", "buttons", props)];
+    const moved = { section: "band", grows: false };
+    expect(css([text("a"), band], { footer: buttons() })).toBe(pageFootCss(moved, true));
+    expect(css([text("a"), band], { footer: buttons({ hidden: true }) })).toBe(pageFootCss(moved));
   });
 });

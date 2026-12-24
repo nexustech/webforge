@@ -2255,11 +2255,23 @@ describe("buildSite: a page shorter than the window (#2809)", () => {
       const css = "section { max-width: 60rem; margin: 0 auto; }";
       const style = `<style>${css}</style>`;
       const none = { css: "", js: "", head: "", bodyEnd: "" };
-      for (const code of [{ css }, { head: style }, { bodyEnd: style }]) {
-        const centred = await built({
-          ...siteOf([a, section("b", { colors: "inverse" })]),
+      const last = section("b", { colors: "inverse" });
+      const holding: NodeDoc = {
+        type: "Section",
+        props: {
+          id: "holding",
+          content: [{ type: "CustomCode", props: { id: "own", code: style } }],
+        },
+      };
+      const sites = [
+        ...[{ css }, { head: style }, { bodyEnd: style }].map((code) => ({
+          ...siteOf([a, last]),
           code: { ...none, ...code },
-        });
+        })),
+        siteOf([holding, last]),
+      ];
+      for (const site of sites) {
+        const centred = await built(site);
         expect(centred.html).toContain(PLAIN);
         expect(centred.html).not.toContain("mt-auto");
       }

@@ -108,7 +108,7 @@ export type {
 export { shownHeaderIn } from "./shown-header.js";
 export { siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
-export { keepsFlow, setsMargins, spareHeightOf } from "./spare-height.js";
+export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { isDrawn, withStoredComponents } from "./stored-component.js";
 export { storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";

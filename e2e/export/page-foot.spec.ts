@@ -11,13 +11,14 @@ async function placed(page: Page, folder: string) {
   await openSite(page, PAGE_FOOT_SITE, `${folder}/index.html`);
   return page.evaluate(() => {
     const box = (element: Element) => {
-      const { top, height } = element.getBoundingClientRect();
-      return { top: top + scrollY, height, bottom: top + scrollY + height };
+      const { top, width, height } = element.getBoundingClientRect();
+      return { top: top + scrollY, width, height, bottom: top + scrollY + height };
     };
     const footer = document.querySelector("footer.site-footer");
     const title = document.querySelector("#main > section:last-child :is(h1, h2)");
     return {
       sections: [...document.querySelectorAll("#main > section")].map(box),
+      headings: [...document.querySelectorAll("#main h2, #main h1")].map(box),
       footer: footer === null ? undefined : box(footer),
       title: title === null ? undefined : box(title),
       window: innerHeight,
@@ -46,7 +47,7 @@ for (const [width, height] of [
     test("puts the space above the coloured section, which keeps its height", async ({ page }) => {
       const tall = await placed(page, "band-tall");
       expect(tall.page).toBeGreaterThan(height);
-      for (const folder of ["band", "no-footer"]) {
+      for (const folder of ["band", "no-footer", "none", "zero-px"]) {
         const now = await placed(page, folder);
         expect.soft(strip(now), folder).toBe(0);
         expect.soft(now.page, folder).toBe(height);
@@ -91,6 +92,24 @@ for (const [width, height] of [
       const [first, second] = sections;
       // Large: 16 of Tailwind's units, once, not twice.
       expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBeCloseTo(64, 0);
+    });
+
+    test("keeps sections as wide as the site's own code and classes make them", async ({
+      page,
+    }) => {
+      const code = await placed(page, "code");
+      expect(code.sections).toHaveLength(3);
+      for (const section of code.sections)
+        expect(section.width).toBeCloseTo(Math.min(960, width), 0);
+      const { sections } = await placed(page, "classes");
+      expect(sections[0]?.width).toBeCloseTo(Math.min(896, width), 0);
+      // `mt-8`, and no more.
+      expect(last({ ...code, sections }).top - (sections[0]?.bottom ?? 0)).toBeCloseTo(32, 0);
+    });
+
+    test("keeps margins merged through sections with no space inside", async ({ page }) => {
+      const [above, below] = (await placed(page, "through")).headings;
+      expect((below?.top ?? 0) - (above?.bottom ?? 0)).toBeCloseTo(64, 0);
     });
   });
 }

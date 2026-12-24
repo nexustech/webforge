@@ -10,20 +10,15 @@ import {
 } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import {
-  ABOVE_THE_HEADER,
-  BELOW_THE_FOOTER,
   belowHeaderOf,
   type ComponentLibrary,
   componentLabel,
   EDITOR_RENDER_CONTEXT,
   joinedHeaderOf,
-  keepsFlow,
   pageHeadings,
   type RenderContext,
   type SiteBindings,
   samePreviews,
-  setsMargins,
-  spareHeightOf,
 } from "@webforge/site-components";
 import type { ComponentType, ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -71,7 +66,7 @@ import { hidePuckLayout } from "./layout-styles.js";
 import { showDropMark, showOutlineChip } from "./marks.js";
 import { oncePerTurn } from "./once-per-turn.js";
 import type { SlotsOf } from "./page-actions.js";
-import { pageFootCss } from "./page-foot.js";
+import { pageFootOf } from "./page-foot.js";
 import { createPuckOverrides } from "./puck-overrides.js";
 import { type CanvasParts, splitRenderContext, withParts } from "./render-context-sources.js";
 import { createRenderContextStore } from "./render-context-store.js";
@@ -101,15 +96,6 @@ function firstShown(content: readonly NodeDoc[], shared: SharedSectionsDoc): rea
   }
   return [];
 }
-
-/** The Footer's type, in the site's layout (C5). */
-const FOOTER = "Footer";
-
-/**
- * The types a page's Header and Footer regions hold, on every page. Not Contact buttons, which
- * `spareHeightOf` passes over.
- */
-const AROUND_THE_PAGE: ReadonlySet<string> = new Set([...ABOVE_THE_HEADER, "Header", FOOTER]);
 
 /** Whether two lists of the theme's dark colours (HH-2) are the same, in the same order. */
 function sameDarkGrounds(
@@ -323,24 +309,11 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
   /**
    * Finds again what a page shorter than the window does with its spare height (#2809), as
-   * `renderPage` does for the export: the section that takes it, or else the Footer, which the
-   * export's page template keeps at the window's foot. A page with no sections, or whose margins
-   * need it ({@link keepsFlow}), stays as it falls.
+   * `renderPage` does for the export ({@link pageFootOf}).
    */
   const followPageFoot = oncePerTurn(() => {
     if (library === null) return;
-    const { layout, page: shown } = page.docs();
-    // With a Blog's design round a post, which the layout holds and is the page's own (6.10a).
-    const composed = page.composed().content;
-    const content = composed.filter((node) => !AROUND_THE_PAGE.has(node.type));
-    const spare = spareHeightOf(content, library, parts);
-    const footer = layout.footer.find((node) => node.type === FOOTER && node.props.hidden !== true);
-    const still =
-      shown.content.length === 0 || (spare === undefined && keepsFlow(content, library, parts));
-    const last = footer === undefined ? undefined : { section: footer.props.id, grows: false };
-    const end = composed.findLast((node) => node.props.hidden !== true);
-    const endsBelowFooter = BELOW_THE_FOOTER.has(end?.type ?? "");
-    frame.setPageFootCss(still ? "" : pageFootCss(spare ?? last, endsBelowFooter));
+    frame.setPageFootCss(pageFootOf(page.composed().content, page.docs().layout, library, parts));
   });
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */
@@ -581,7 +554,8 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     setSiteCss: (css, bodyClass) => frame.setSiteStyles({ css, bodyClass }),
     setCustomCss(css) {
       frame.setCustomCss(css);
-      const ownMargins = setsMargins(css);
+    },
+    setOwnMargins(ownMargins) {
       if ((parts.ownMargins ?? false) === ownMargins) return;
       changeContext({ parts: withParts(parts, { ownMargins }) });
       followPageFoot();

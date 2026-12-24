@@ -1,5 +1,11 @@
 import type { AppState, PuckAction } from "@puckeditor/core";
-import type { LayoutDoc, NodeDoc, PageDoc } from "@webforge/model";
+import {
+  type LayoutDoc,
+  type NodeDoc,
+  type PageDoc,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+} from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { createCanvasPage } from "./canvas-page.js";
@@ -289,6 +295,46 @@ describe("CanvasPage (R8)", () => {
 
     const shown = page.composed().content.map((node) => node.props.id);
     expect(shown).toEqual(["a0", "b1", expect.any(String), "c2"]);
+    expect(selection.current()).toBe(shown[2]);
+  });
+
+  it("selects the linked copy a Ctrl/Cmd+Shift-drag down the page makes (#2809)", async () => {
+    const library = { components: {} } as unknown as ComponentLibrary;
+    const { page, selection, dragKeys } = canvasPage(true, library);
+    const id = "shared-hours" as SharedSectionId;
+    const copy: NodeDoc = { type: SHARED_COPY_TYPE, props: { id: "c0", sharedSectionId: id } };
+    page.load({
+      page: pageOf(copy, heading("b1"), heading("d2")),
+      layout: NO_LAYOUT,
+      shared: { [id]: { id, name: "Hours", section: heading("s") } },
+    });
+    const zone = "root:default-zone";
+    const [shownCopy, b, d] = page.composed().content as [NodeDoc, NodeDoc, NodeDoc];
+    const state = (content: NodeDoc[], isDragging: boolean) =>
+      ({
+        data: { root: { props: {} }, content },
+        ui: { isDragging, itemSelector: isDragging ? null : { zone, index: 1 } },
+      }) as unknown as AppState;
+    const drop = { sourceZone: zone, sourceIndex: 0, destinationZone: zone, destinationIndex: 1 };
+
+    dragKeys.copy = true;
+    dragKeys.linked = true;
+    const moved = [b, shownCopy, d];
+    page.handleAction(
+      { type: "move", ...drop } as PuckAction,
+      state(moved, true),
+      state([shownCopy, b, d], true),
+    );
+    page.handleAction(
+      { type: "setUi", ui: {} } as PuckAction,
+      state(moved, false),
+      state(moved, true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const shown = page.composed().content.map((node) => node.props.id);
+    expect(shown).toHaveLength(4);
+    expect(shown[2]).not.toBe(shownCopy.props.id);
     expect(selection.current()).toBe(shown[2]);
   });
 });

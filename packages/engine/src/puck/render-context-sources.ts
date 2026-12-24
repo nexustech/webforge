@@ -9,7 +9,7 @@ type Source =
   | "setLooks"
   | "setDarkGrounds"
   | "setStriped"
-  | "setCustomCss"
+  | "setOwnMargins"
   | "setSettings"
   | "setItem"
   | "setPosts"
@@ -44,8 +44,8 @@ export const RENDER_CONTEXT_SOURCES = {
   darkGrounds: "setDarkGrounds",
   // Whether the theme stripes the page (2.13d): the editor sets it again when the theme changes.
   striped: "setStriped",
-  // Whether the site's own CSS sets margins (#2809): found in it each time it's set.
-  ownMargins: "setCustomCss",
+  // Whether the site's own code sets margins (#2809): the editor sets it again as the code changes.
+  ownMargins: "setOwnMargins",
   // Never on the canvas, which always shows Custom Code sanitised.
   rawCustomCode: "export",
   // The Footer's Cookie settings: only an exported site has a consent banner to reopen.

@@ -9,6 +9,7 @@ import {
   type Theme,
 } from "@webforge/model";
 import {
+  codeSetsMargins,
   type DarkGrounds,
   hrefFor,
   listPathOf,
@@ -16,7 +17,6 @@ import {
   pageLinksFor,
   type RenderContext,
   type ResolvedImage,
-  setsMargins,
 } from "@webforge/site-components";
 import { darkGroundsOf, isStriped } from "@webforge/themes";
 import { imageAt } from "./images.js";
@@ -164,8 +164,7 @@ export function renderSiteOf(site: SiteSnapshot): RenderSite {
     looks: theme.looks,
     animations: theme.animations,
     striped: isStriped(theme),
-    // A `<style>` in its HTML for the head or the body's end counts as its custom.css does.
-    ownMargins: [site.code?.css, site.code?.head, site.code?.bodyEnd].some(setsMargins),
+    ownMargins: codeSetsMargins(site.code),
   };
 }
 
