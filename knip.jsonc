@@ -11,9 +11,15 @@
     },
     "apps/*": {},
     "apps/desktop": {
-      // The export worker is a second main-process input in electron.vite.config.ts, and the Help
+      // The export worker and the component compiler are main-process inputs too, in
+      // electron.vite.config.ts, and the Help
       // window (5.4b) a second preload and renderer page.
-      "entry": ["src/worker/export-worker.ts", "src/preload/help.ts", "src/renderer/help/main.tsx"],
+      "entry": [
+        "src/worker/export-worker.ts",
+        "src/worker/component-compiler.ts",
+        "src/preload/help.ts",
+        "src/renderer/help/main.tsx"
+      ],
       // Imported by @webforge/publish, which is bundled from source. Listed as a dependency so
       // electron-vite keeps it external and electron-builder packages it (ADR 0006). better-sqlite3
       // is listed for the same reason, as @webforge/storage imports it (ADR 0003); the app's own

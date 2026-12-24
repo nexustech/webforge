@@ -46,8 +46,10 @@ flowchart TB
   end
   subgraph Worker["utilityProcess: Build worker"]
     PIPE[Pipeline: render → classes → Tailwind/daisyUI → site code (Terser) → images → site files → checks]
-    COMP[Compile job: a custom component's TSX → sucrase → module]
     PUBW[Publishers: FTP/FTPS/SFTP · Netlify, on the build in memory]
+  end
+  subgraph Compiler["utilityProcess: Component compiler"]
+    COMP[One thread, 256 MB at most: a custom component's TSX → sucrase → module]
   end
   subgraph Renderer["Renderer: Editor UI (sandboxed, contextIsolation)"]
     UI[React + shadcn/ui panels]
@@ -65,6 +67,7 @@ flowchart TB
   ENG <--> SITE
   Renderer <-- "typed IPC via preload/contextBridge" --> Main
   Main <-- "MessagePort" --> Worker
+  Main <-- "MessagePort: one source at a time" --> Compiler
   Main <-- "webforge-component:// only: a job out, HTML back (2 MB at most)" --> Hidden
   PREV -- "HTML/CSS from worker cache" --> Browser[(Browsers / phones on LAN)]
   AIAPP[(AI apps on this computer)] -- "MCP, local only, no key (AIA-19)" --> MCP
@@ -81,6 +84,7 @@ flowchart TB
 | **Canvas iframe**                   | Shows the page being edited with the **site's** CSS only (C8, `syncHostStyles: false`). Puck's same-origin `srcdoc` frame, which the engine reaches into, so not sandboxed ([ADR 0023](../docs/adr/0023-app-scheme-and-canvas-boundary.md))                                                                                                                                                                                      | Load editor styles; run any script: custom code that must run while editing goes in a separate view with no preload (ADR 0023)                   |
 | **Hidden view** (custom components) | Draws custom components to HTML: a `BrowserWindow` never shown, on its own partition and `webforge-component://` scheme, with no preload; one for trusted components and one for an AI's code not yet kept in this session, chosen on this computer, never from the site file, and other untrusted code not drawn until confirmed; a 3 s timeout and a memory limit per view ([ADR 0028](../docs/adr/0028-custom-components.md)) | Reach the network, the editor's page or Node; count as one of the app's windows; hold up start-up, the opening of a site, an export or a preview |
 | **Build worker** (`utilityProcess`) | Export/preview builds, image conversion, publishing: it builds a version and uploads it, with the secret main passes for that one job ([ADR 0018](../docs/adr/0018-publishing-from-a-version.md))                                                                                                                                                                                                                                | Block the UI; touch the network except during publish; keep a secret past its job                                                                |
+| **Component compiler** (process)    | Compiles custom components, one source at a time, in one thread limited to 256 MB: 15 s to start, 5 s for a compile, and stopped once idle for two minutes ([ADR 0028's amendment](../docs/adr/0028-custom-components.md#amendment-24-dec-2026-622-2160-a-process-of-its-own-for-compiling))                                                                                                                                     | Run what it compiles; do any other work, as a hostile source can hang it or end it                                                               |
 
 **Electron hardening:** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, no `@electron/remote`, strict CSP, `will-navigate`/`window.open` handlers, Electron Fuses (disable `RunAsNode`, enable ASAR integrity, cookie encryption, turn off `file://`'s extra privileges). The packaged editor and Help load from the app's own scheme, `webforge-app://editor/`, never `file://`, so no page of the app's can read the computer's files ([ADR 0023](../docs/adr/0023-app-scheme-and-canvas-boundary.md), #652).
 
@@ -451,4 +455,4 @@ The autosave commit's 50 ms is the whole commit on a person's machine. CI checks
 | ADR 0025     | Collections: an item is a page, wrapped in its collection's shared design (the Blog, 6.10a)                                                                                                                        | [ADR 0025](../docs/adr/0025-collections.md)                                                                    |
 | ADR 0026     | The assistant: one OpenAI-compatible client in main, OpenRouter sign-in, consent, and the panel's contract (6.9a–d, PH6-5)                                                                                         | [ADR 0026](../docs/adr/0026-assistant.md)                                                                      |
 | ADR 0027     | Main's strings: a catalogue of its own, made from the keys it names                                                                                                                                                | [ADR 0027](../docs/adr/0027-main-strings.md)                                                                   |
-| ADR 0028     | Custom components: compiled by sucrase in the worker, drawn in a hidden view, descriptors kept in the site file so no draw blocks start-up; replaces "no runtime plugin loader"                                    | [ADR 0028](../docs/adr/0028-custom-components.md)                                                              |
+| ADR 0028     | Custom components: compiled by sucrase in a process of its own, drawn in a hidden view, descriptors kept in the site file so no draw blocks start-up; replaces "no runtime plugin loader"                          | [ADR 0028](../docs/adr/0028-custom-components.md)                                                              |

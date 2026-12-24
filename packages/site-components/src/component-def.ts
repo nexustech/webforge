@@ -225,7 +225,8 @@ export type ComponentLibrary = {
   /**
    * Names the list for the export's page cache (#2158): two lists with the same key draw every
    * component alike, so a page drawn with one is kept for the other. Left out, a list is known by
-   * itself only, the same object. A site's own list (C2, #2160) gives a hash of its components.
+   * itself only, the same object. A site's own list names what a build of it depends on
+   * (`withStoredComponents`).
    */
   readonly key?: string | undefined;
 };

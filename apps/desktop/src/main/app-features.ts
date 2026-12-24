@@ -10,6 +10,7 @@ import type { createBackups, createKeptCopies } from "./backups.js";
 import { canvasStylesFeature, type createCanvasStyles } from "./canvas-css.js";
 import { type createElementClipboard, elementClipboardFeature } from "./clipboard.js";
 import type { createCodeTrust } from "./code-trust.js";
+import { type ComponentCompiler, componentCompilerFeature } from "./component-compiler.js";
 import type { createNativeDialogs } from "./dialogs.js";
 import type { createFlushOnClose } from "./flush-on-close.js";
 import type { createMainWindows } from "./main-window.js";
@@ -54,6 +55,7 @@ export type AppFeatureParts = {
   readonly templates: ReturnType<typeof createTemplatesFeature>;
   readonly output: ReturnType<typeof siteOutput>;
   readonly canvasStyles: ReturnType<typeof createCanvasStyles>;
+  readonly componentCompiler: ComponentCompiler;
   readonly updates: ReturnType<typeof createUpdates>;
   readonly ai: ReturnType<typeof aiFeatures>;
   readonly dialogs: ReturnType<typeof createNativeDialogs>;
@@ -103,6 +105,7 @@ export const APP_FEATURE_ORDER = [
   "publishCalls",
   "netlify",
   "usage",
+  "componentCompiler",
 ] as const;
 
 /** One of the app's features, by its place in {@link APP_FEATURE_ORDER}. */
@@ -134,6 +137,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     templates,
     output,
     canvasStyles,
+    componentCompiler,
     updates,
     ai,
     dialogs,
@@ -223,6 +227,8 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     publishCalls: output.publishCalls,
     netlify: output.netlify,
     usage: usageFeatureFor({ electron, crashReports, dialogs, lifecycle }),
+    // The site's own components, compiled (6.22): forgotten as it closes.
+    componentCompiler: componentCompilerFeature(componentCompiler),
   };
   return APP_FEATURE_ORDER.map((name) => ({ name, feature: byName[name] }));
 }

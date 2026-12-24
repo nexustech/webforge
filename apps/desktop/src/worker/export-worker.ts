@@ -1,5 +1,6 @@
 import { createPipeline } from "@webforge/pipeline";
 import { componentsFor } from "../shared/component-list.js";
+import type { ExportWorkerJobType } from "../shared/export-worker-protocol.js";
 import { loadBundledResources, loadStyleResources } from "./bundled-resources.js";
 import { createClassCatalogues } from "./class-catalogue.js";
 import { createCompileCss } from "./compile-css.js";
@@ -40,7 +41,7 @@ const pipeline = createPipeline();
 const preview = createPreviewBuilds(loadBundledResources, { pipeline });
 
 // Each job by its kind, with what it reads, its cancel and its progress its own (A14).
-const dispatch = createJobDispatch(
+const dispatch = createJobDispatch<ExportWorkerJobType>(
   {
     export: (job, { readMedia, signal, onProgress }) =>
       runExport(job, loadBundledResources, {

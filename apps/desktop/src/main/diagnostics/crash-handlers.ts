@@ -9,7 +9,13 @@ import {
 } from "./crash-reports.js";
 
 /** `render-process-gone` / `child-process-gone` details, as Electron reports them. */
-type GoneDetails = { readonly reason: string; readonly exitCode: number; readonly type?: string };
+type GoneDetails = {
+  readonly reason: string;
+  readonly exitCode: number;
+  readonly type?: string;
+  /** A utility process's own name (`serviceName`). */
+  readonly name?: string;
+};
 
 /** The Electron and Node objects the handlers attach to; fakes in tests. */
 export type CrashSources = {
@@ -66,6 +72,11 @@ export type CrashReporting = {
     thread: string,
     crash: { readonly error: unknown } | { readonly exitCode: number },
   ) => void;
+  /**
+   * Writes a report when `worker`, a utility process whose exits its own client judges
+   * (`reportedByClient`), exited when it shouldn't have. Webforge itself goes on.
+   */
+  readonly reportWorkerExit: (worker: string, exitCode: number) => void;
 };
 
 /** A utility process, as far as {@link CrashReporting.watchWorker} listens to it. */
@@ -84,13 +95,16 @@ function processOf(type: string | undefined): CrashProcess {
  * Routes every crash and uncaught error to a local report (F-SITE-7, standards §10). Nothing is
  * ever uploaded: `crashReporter` keeps its minidumps on disk (`uploadToServer: false`) and no
  * other code sends a report anywhere. After an uncaught exception in the main process, which
- * leaves it in an unknown state, `onFatal` ends the app.
+ * leaves it in an unknown state, `onFatal` ends the app. `reportedByClient` names the utility
+ * processes whose exits aren't always a crash of Webforge's, which only their client can tell (a
+ * hostile component ends the component compiler, 6.22): it reports them, by `reportWorkerExit`.
  */
 export function installCrashHandlers(
   sources: CrashSources,
   reports: Pick<CrashReports, "write">,
   context: CrashContext,
   onFatal: () => void,
+  reportedByClient: readonly string[] = [],
 ): CrashReporting {
   sources.crashReporter.start({ uploadToServer: false, compress: true });
 
@@ -123,7 +137,8 @@ export function installCrashHandlers(
     // Electron reports as "killed": that is not a crash.
     const expected =
       details.reason === "clean-exit" ||
-      (details.type === "Utility" && details.reason === "killed");
+      (details.type === "Utility" &&
+        (details.reason === "killed" || reportedByClient.includes(details.name ?? "")));
     if (!expected) {
       write({ process: processOf(details.type), kind: details.reason, exitCode: details.exitCode });
     }
@@ -166,6 +181,10 @@ export function installCrashHandlers(
         ...crash,
         fatal: false,
       });
+    },
+    reportWorkerExit(worker, exitCode) {
+      if (!thisMinute.take()) return;
+      write({ process: "utility", kind: `${worker}-exit`, exitCode, fatal: false });
     },
   };
 }

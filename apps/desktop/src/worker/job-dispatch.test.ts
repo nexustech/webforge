@@ -20,6 +20,7 @@ function dispatchOf(handlers: Partial<JobHandlers>) {
       "class-css": unexpected,
       "item-html": unexpected,
       "compile-css": unexpected,
+      "compile-component": unexpected,
       ...handlers,
     },
     (message) => posted.push(message),
@@ -44,6 +45,19 @@ describe("createJobDispatch (A14)", () => {
       { message: "outcome", id: 7, outcome: { type: "thumbnail-failed" } },
       { message: "outcome", id: 8, outcome: { type: "classes-failed" } },
     ]);
+  });
+
+  it("answers a job another process takes as one it doesn't (6.22)", async () => {
+    const posted: FromWorker[] = [];
+    const dispatch = createJobDispatch<"thumbnail">({ thumbnail: unexpected }, (message) =>
+      posted.push(message),
+    );
+
+    dispatch({ message: "job", id: 3, job: { type: "compile-component", source: "" } });
+
+    await vi.waitFor(() =>
+      expect(posted).toEqual([{ message: "failed", id: 3, detail: "invalid-job" }]),
+    );
   });
 
   it("answers a job it doesn't take, and one whose handler throws, with its id", async () => {

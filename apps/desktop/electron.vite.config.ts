@@ -304,11 +304,13 @@ export default defineConfig(({ command }) => {
         : {}),
       build: {
         rolldownOptions: {
-          // The export worker runs in its own utility process (07); it bundles the pipeline. The
+          // The export worker runs in its own utility process (07); it bundles the pipeline. So does
+          // the component compiler (6.22, ADR 0028), with sucrase and acorn. The
           // storage writer is a worker thread of the main process (R13b, ADR 0013).
           input: {
             index: "src/main/index.ts",
             "export-worker": "src/worker/export-worker.ts",
+            "component-compiler": "src/worker/component-compiler.ts",
             "storage-writer": "src/worker/storage-writer.ts",
           },
           // Main's bundle keeps licence comments and `__PURE__` annotations, not JSDoc (#2207): the
