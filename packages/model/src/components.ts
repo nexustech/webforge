@@ -13,10 +13,17 @@ import { responsiveSchema } from "./responsive.js";
 
 /**
  * The longest source a component can have, in characters: a component of a few hundred lines is
- * a few thousand. The file is outside input, so its part is bounded; compiling it later bounds its
- * output on its own.
+ * a few thousand. The file is outside input, so its part is bounded; its compiled code has a
+ * bound of its own, {@link COMPILED_COMPONENT_MAX}.
  */
 export const COMPONENT_SOURCE_MAX = 100_000;
+
+/**
+ * The longest a component's compiled code can be, in characters (C2): an ordinary one grows
+ * about 1.6 times, and one that's all empty elements 9.8 times. One that repeats a short name for
+ * a long import can grow without end, which this stops.
+ */
+export const COMPILED_COMPONENT_MAX = 10 * COMPONENT_SOURCE_MAX;
 
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
 const COMPONENT_LABEL_MAX = 100;
