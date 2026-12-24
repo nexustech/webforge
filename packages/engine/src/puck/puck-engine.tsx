@@ -10,15 +10,20 @@ import {
 } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import {
+  ABOVE_THE_HEADER,
+  BELOW_THE_FOOTER,
   belowHeaderOf,
   type ComponentLibrary,
   componentLabel,
   EDITOR_RENDER_CONTEXT,
   joinedHeaderOf,
+  keepsFlow,
   pageHeadings,
   type RenderContext,
   type SiteBindings,
   samePreviews,
+  setsMargins,
+  spareHeightOf,
 } from "@webforge/site-components";
 import type { ComponentType, ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -66,6 +71,7 @@ import { hidePuckLayout } from "./layout-styles.js";
 import { showDropMark, showOutlineChip } from "./marks.js";
 import { oncePerTurn } from "./once-per-turn.js";
 import type { SlotsOf } from "./page-actions.js";
+import { pageFootCss } from "./page-foot.js";
 import { createPuckOverrides } from "./puck-overrides.js";
 import { type CanvasParts, splitRenderContext, withParts } from "./render-context-sources.js";
 import { createRenderContextStore } from "./render-context-store.js";
@@ -95,6 +101,17 @@ function firstShown(content: readonly NodeDoc[], shared: SharedSectionsDoc): rea
   }
   return [];
 }
+
+/** The Footer's type, in the site's layout (C5). */
+const FOOTER = "Footer";
+
+/** The types a page's Header and Footer regions hold, on every page. */
+const AROUND_THE_PAGE: ReadonlySet<string> = new Set([
+  ...ABOVE_THE_HEADER,
+  "Header",
+  FOOTER,
+  ...BELOW_THE_FOOTER,
+]);
 
 /** Whether two lists of the theme's dark colours (HH-2) are the same, in the same order. */
 function sameDarkGrounds(
@@ -237,6 +254,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     onDocs: () => {
       followPageHeading();
       followJoinedHeader();
+      followPageFoot();
     },
   });
 
@@ -303,6 +321,32 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       return;
     }
     changeContext({ parts: withParts(parts, { joinedHeader: joined, belowHeader: below }) });
+  });
+
+  /**
+   * Finds again what a page shorter than the window does with its spare height (#2809), as
+   * `renderPage` does for the export: the section that takes it, which draws again with its
+   * classes, or else the Footer, which the export's page template keeps at the window's foot. A
+   * page with no sections, or whose margins need it ({@link keepsFlow}), stays as it falls.
+   */
+  const followPageFoot = oncePerTurn(() => {
+    if (library === null) return;
+    const { layout, page: shown, shared } = page.docs();
+    // A Blog's design round a post is in the layout, and is the page's own (6.10a).
+    const design = (region: readonly NodeDoc[]) =>
+      region.filter((node) => !AROUND_THE_PAGE.has(node.type));
+    const content = [
+      ...design(layout.header),
+      ...expandSharedCopies(shown.content, shared),
+      ...design(layout.footer),
+    ];
+    const spare = spareHeightOf(content, library, parts);
+    const footer = layout.footer.find((node) => node.type === FOOTER && node.props.hidden !== true);
+    const still = shown.content.length === 0 || keepsFlow(content, library, parts);
+    frame.setPageFootCss(still ? "" : pageFootCss(spare, footer?.props.id));
+    const was = parts.spareHeight;
+    if (was?.section === spare?.section && was?.grows === spare?.grows) return;
+    changeContext({ parts: withParts(parts, { spareHeight: spare }) });
   });
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */
@@ -438,6 +482,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       // A page given before the library was has its heading, and its joined Header, found now.
       followPageHeading();
       followJoinedHeader();
+      followPageFoot();
       const editorWindow = el.ownerDocument.defaultView;
       stopEditorListeners =
         editorWindow === null
@@ -540,7 +585,13 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     onCanvasSize: view.onSize,
 
     setSiteCss: (css, bodyClass) => frame.setSiteStyles({ css, bodyClass }),
-    setCustomCss: (css) => frame.setCustomCss(css),
+    setCustomCss(css) {
+      frame.setCustomCss(css);
+      const ownMargins = setsMargins(css);
+      if ((parts.ownMargins ?? false) === ownMargins) return;
+      changeContext({ parts: withParts(parts, { ownMargins }) });
+      followPageFoot();
+    },
     setThemePreviewCss: (css) => frame.setThemePreviewCss(css),
     setUncompiledCss: (css) => frame.setUncompiledCss(css),
 
@@ -587,6 +638,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         takeLibrary(next);
         followPageHeading();
         followJoinedHeader();
+        followPageFoot();
         const doc = canvasDocument() ?? null;
         const typingIn = focusedRichTextId(doc);
         preserveCaret(doc);
@@ -615,12 +667,20 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       changeContext({ parts: { ...parts, looks: next } });
       // A look's Colour can be the first section's text colour, which a joined Header takes.
       followJoinedHeader();
+      // And a look's background colours a section at the page's end.
+      followPageFoot();
     },
 
     setDarkGrounds(darkGrounds) {
       // A theme change that leaves its dark colours as they were draws nothing again.
       if (sameDarkGrounds(parts.darkGrounds, darkGrounds)) return;
       changeContext({ parts: withParts(parts, { darkGrounds }) });
+    },
+
+    setStriped(striped) {
+      if ((parts.striped ?? false) === striped) return;
+      changeContext({ parts: withParts(parts, { striped }) });
+      followPageFoot();
     },
 
     setItem(next) {

@@ -470,6 +470,11 @@ export interface CanvasEngine {
    */
   setDarkGrounds(darkGrounds: RenderContext["darkGrounds"]): void;
   /**
+   * Whether the theme stripes the page (2.13d), which decides what is coloured at a short page's
+   * end (#2809): called again when the theme changes, with `isStriped` from `@webforge/themes`.
+   */
+  setStriped(striped: boolean): void;
+  /**
    * Shows the fields of the post shown (6.10a, ADR 0025) in its Blog's design's bound elements,
    * and what an empty one shows instead (a hint), with its address on the web when the site has
    * one (Share buttons', 6.17b). Called with none on a page that isn't an item, and again when the

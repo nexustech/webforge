@@ -112,6 +112,7 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
     setPreviews: vi.fn(),
     setLooks: vi.fn(),
     setDarkGrounds: vi.fn(),
+    setStriped: vi.fn(),
     setItem: vi.fn(),
     setPosts: vi.fn(),
     perform: vi.fn(() => true),

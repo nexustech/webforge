@@ -458,6 +458,20 @@ export type JoinedHeader = {
 };
 
 /**
+ * The section that takes the height left over on a page shorter than the window (#2809), found by
+ * `spareHeightOf`.
+ */
+export type SpareHeight = {
+  /** The section's id. */
+  readonly section: string;
+  /**
+   * It grows into the space, its content in the middle: the last of a page of only coloured
+   * sections. Otherwise the space goes above it.
+   */
+  readonly grows: boolean;
+};
+
+/**
  * The theme's colours that are dark (HH-2), in the page's colours and in reversed sections' (2.4),
  * as colour refs without an opacity: the roles, their shades and the person's own colours. The
  * export and the editor work them out from the theme (`darkGroundsOf` in `@webforge/themes`); a
@@ -524,6 +538,19 @@ export type RenderContext = SiteBindings & {
    * a joined one does. Left out where the Header is joined, hidden, or the section doesn't fill it.
    */
   readonly belowHeader?: string;
+  /**
+   * The section that takes the height left over where the page is shorter than the window (#2809),
+   * set as {@link joinedHeader} is. Left out where the page ends in its own colour, or can't move
+   * it.
+   */
+  readonly spareHeight?: SpareHeight;
+  /** The theme stripes the page: every second section has another colour (2.13d). */
+  readonly striped?: boolean;
+  /**
+   * The site's own `custom.css` sets margins, so a short page's sections stay as they fall
+   * (`keepsFlow`, #2809).
+   */
+  readonly ownMargins?: boolean;
   /**
    * The id of the section whose title is the page's main heading, `<h1>`, on a page with none of
    * its own (#1173): its first section with a title, as `pageHeadings` decides. Set by

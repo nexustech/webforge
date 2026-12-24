@@ -21,6 +21,8 @@ import { withLook } from "./looks.js";
 import { pageHeadings } from "./main-heading.js";
 import { RichText } from "./rich-text.js";
 import type { BehaviourName, RenderContext, SlotComponent } from "./schema.js";
+import { isShown } from "./shown-header.js";
+import { spareHeightOf } from "./spare-height.js";
 import { drawableIn } from "./stored-component.js";
 
 /** Options of {@link walkNodes} and {@link renderNodesToHtml}. */
@@ -288,6 +290,11 @@ export type RenderedPage = {
   readonly header: string;
   readonly main: string;
   readonly footer: string;
+  /**
+   * One of its sections takes the height left over where the page is shorter than the window
+   * (`RenderContext.spareHeight`): its `<main>` must be a column for that.
+   */
+  readonly mainColumn: boolean;
 };
 
 /** The contexts a page's Header, content and Footer are drawn with ({@link pageContexts}). */
@@ -301,7 +308,8 @@ export type PageContexts = {
  * The contexts `regions`, a page's Header, content and Footer, are drawn with (#2322): the page's
  * main heading where it has none of its own (#1173); the Header on its first section (HH-1) and a
  * first section filling the window under the Header's own band (HH-4), which the Header and the
- * content both draw; and the first section, whose picture loads first (3.15, SEO-4). What the
+ * content both draw; the first section, whose picture loads first (3.15, SEO-4); and the one that takes a
+ * short page's spare height (#2809). What the
  * page's Header and first section are is found here, for this page, never taken from `context`:
  * one the canvas made for the page it shows would be another page's (#2311). The Header's and
  * Footer's sections don't follow the theme's Animations (#2183). {@link renderPage} draws a page
@@ -316,10 +324,11 @@ export function pageContexts(
   library: ComponentLibrary,
   context: RenderContext,
 ): PageContexts {
-  const first = regions.content.find((node) => node.props.hidden !== true)?.props.id;
+  const first = regions.content.find(isShown)?.props.id;
   const {
     joinedHeader: _was,
     belowHeader: _below,
+    spareHeight: _spare,
     ...shown
   } = withPageHeading(regions, library, context);
   const joined = joinedHeaderOf(regions, library, context.looks);
@@ -329,9 +338,14 @@ export function pageContexts(
     ...(joined === undefined ? {} : { joinedHeader: joined }),
     ...(below === undefined ? {} : { belowHeader: below }),
   };
+  const spare = spareHeightOf(regions.content, library, context);
   return {
     header: withoutAnimations(placed),
-    content: typeof first === "string" ? { ...placed, firstSection: first } : placed,
+    content: {
+      ...placed,
+      ...(typeof first === "string" ? { firstSection: first } : {}),
+      ...(spare === undefined ? {} : { spareHeight: spare }),
+    },
     footer: withoutAnimations(shown),
   };
 }
@@ -358,6 +372,7 @@ export function renderPage(
     header: renderNodesToHtml(regions.header, library, contexts.header, options),
     main: renderNodesToHtml(regions.content, library, contexts.content, options),
     footer: renderNodesToHtml(regions.footer, library, contexts.footer, options),
+    mainColumn: contexts.content.spareHeight !== undefined,
   };
 }
 

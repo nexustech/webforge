@@ -26,7 +26,7 @@ const VIEW_STYLE_ATTRIBUTE = "data-webforge-view-css";
 const ELEMENT = COMPONENT;
 
 /** The room *Extra space at the bottom* leaves below the page's last section, in CSS pixels. */
-const EXTRA_SPACE = 320;
+export const EXTRA_SPACE = 320;
 
 /** How tall a name label is on screen, in pixels: it sits that far above its element. */
 const NAME_HEIGHT = 16;
