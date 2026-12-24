@@ -51,7 +51,7 @@ import { closeAll, leaveNothingShowing, removeFolders } from "./state.js";
 const GIVE_UP_AFTER = 5;
 
 /** The cases `round` opens in `window` on this system, in order. */
-export function casesIn(window: FitWindow, round: Round): readonly FitCase[] {
+function casesIn(window: FitWindow, round: Round): readonly FitCase[] {
   return CASES.filter(
     (each) =>
       (each.windows ?? ["editor"]).includes(window) &&

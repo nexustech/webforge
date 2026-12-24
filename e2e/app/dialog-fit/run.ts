@@ -25,7 +25,7 @@ import {
 } from "../launch.js";
 import { reasonlessItems } from "../menu-reasons.js";
 import { chooseFromMenu } from "../menus.js";
-import { saveStatus } from "../save-status.js";
+import { pressSave, saveStatus } from "../save-status.js";
 import { writeSite } from "../test.js";
 import {
   type Context,
@@ -167,7 +167,7 @@ export async function showStartScreen(context: Context): Promise<Context> {
   const { app, page, round } = context;
   if (!(await closeAll(page))) throw new Error("something stayed open over the editor");
   // Saved first: the title bar's step ends on a refused save, which Close Site would try again.
-  await page.keyboard.press("ControlOrMeta+s");
+  await pressSave(app);
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", {
     timeout: timeForRun(CLOSE_SITE_MS),
   });
