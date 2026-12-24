@@ -1,3 +1,4 @@
+import { sharedSectionIdSchema } from "@webforge/model";
 import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
@@ -143,11 +144,28 @@ const settingsSchema = z.strictObject({
   allowRetainingModels: z.boolean().optional(),
 });
 
-/** What the person had selected when they sent the message (§6). */
+/**
+ * Where a selected element is kept, when that isn't the page shown (#2818): the Header or Footer,
+ * or a shared section. As the commands' own `location` takes it, which a test holds it to: their
+ * package stays out of the preload.
+ */
+const keptAtSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("layout"), part: z.enum(["header", "footer"]) }),
+  z.strictObject({ kind: z.literal("shared"), sharedSectionId: sharedSectionIdSchema }),
+]);
+
+/**
+ * What the person had selected when they sent the message (§6): the page shown, and the element's
+ * id where the commands find it, on that page or at `location`.
+ */
 const contextSchema = z.strictObject({
   pageId: z.string().min(1).max(100).optional(),
+  location: keptAtSchema.optional(),
   nodeId: z.string().min(1).max(100).optional(),
 });
+
+/** See {@link contextSchema}. */
+export type MessageContext = z.infer<typeof contextSchema>;
 
 const signInResultSchema = z.strictObject({
   status: z.enum([

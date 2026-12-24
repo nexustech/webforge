@@ -169,7 +169,12 @@ describe("the command API's queries of shared sections (4.8)", () => {
     ).toBe("not-found");
     expect(api.query("fields", { location: aboutPage, nodeId: "retired" })).toEqual({
       status: "done",
-      data: { type: "Retired", label: "Retired", fields: {} },
+      data: { type: "Retired", label: "Old banner", fields: {} },
+    });
+    // A copy has no fields of its own: named as the page tree names it.
+    expect(api.query("fields", { location: home(history), nodeId: "copy-home" })).toEqual({
+      status: "done",
+      data: { type: SHARED_COPY_TYPE, label: "Opening hours", fields: {} },
     });
   });
 
@@ -1094,6 +1099,8 @@ describe("the command API's moves and fields (4.8)", () => {
       if (page !== undefined) page.collection = "collection-blog" as CollectionId;
     });
     expect(await set({ add: [post] })).toMatchObject({
+      // There, but not a page it lists: `not-found` is for an id the site doesn't have (#2548).
+      status: "invalid",
       message: `"${post}" is a post of a Blog: Menu links lists pages.`,
     });
   });
@@ -1731,6 +1738,32 @@ describe("Custom Code, which AI apps keep away from (S19, #658)", () => {
     );
     expect((await api.run("removeNode", { location, nodeId: "empty" }, app)).status).toBe("done");
   });
+
+  it("neither moves nor removes a linked copy whose shared section holds it, in a plan too (#2797)", async () => {
+    const { history, host } = setup(true, (doc) => {
+      withHours(doc);
+      const held = doc.sharedSections[HOURS]?.section.props.content as NodeDoc[];
+      held.push({ type: "CustomCode", props: { id: "code", html: "<p>Hi</p>" } });
+    });
+    const api = createCommandApi(host);
+    const location = home(history);
+    const top = { parentId: null, slot: null, index: 0 };
+    for (const [command, input] of [
+      ["moveNode", { location, nodeId: "copy-home", ...top }],
+      ["removeNode", { location, nodeId: "copy-home" }],
+    ] as const) {
+      const refusal = { status: "refused", message: expect.stringContaining("Custom Code") };
+      expect(await api.run(command, input, app)).toMatchObject(refusal);
+      expect(
+        await api.run("plan", { title: "Tidy up", commands: [{ name: command, input }] }, app),
+      ).toMatchObject(refusal);
+    }
+    expect(history.entries()).toEqual([]);
+    // One beside it, with nothing of the kind, still moves.
+    expect((await api.run("moveNode", { location, nodeId: "hero", ...top }, app)).status).toBe(
+      "done",
+    );
+  });
 });
 
 describe("every command (4.8, property)", () => {
@@ -2308,5 +2341,189 @@ describe("moving a linked copy (#2797)", () => {
     expect(ids()).toEqual(["section", "copy-home", "hero"]);
     expect(await move(1)).toMatchObject({ status: "done" });
     expect(ids()).toEqual(["section", "copy-home", "hero"]);
+  });
+
+  it("moves it in a plan, as part of the plan's one step", async () => {
+    const { history, host } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const input = {
+      location: home(history),
+      nodeId: "copy-home",
+      parentId: null,
+      slot: null,
+      index: 0,
+    };
+    expect(
+      await api.run("plan", { title: "Tidy up", commands: [{ name: "moveNode", input }] }, app),
+    ).toMatchObject({
+      status: "done",
+    });
+    expect(content(history)[0]?.props.id).toBe("copy-home");
+    expect(history.entries()).toHaveLength(1);
+  });
+
+  it("adds a section beside it, and refuses it a place in a slot, or anything a place in it", async () => {
+    const { history, host } = setup(true, withHours);
+    const api = createCommandApi(host);
+    const location = home(history);
+    expect(await api.run("addNode", { location, type: "Hero", index: 3 }, app)).toMatchObject({
+      status: "done",
+    });
+    expect(content(history)[2]?.props.id).toBe("copy-home");
+    const steps = history.entries().length;
+
+    const intoSlot = {
+      location,
+      nodeId: "copy-home",
+      parentId: "section",
+      slot: "content",
+      index: 0,
+    };
+    const inSlot = {
+      status: "refused",
+      message:
+        "“Opening hours” is a linked copy of a shared section, which goes only at the top of a page.",
+    };
+    expect(await api.run("moveNode", intoSlot, app)).toEqual(inSlot);
+    const planned = await api.run(
+      "plan",
+      { title: "Tidy up", commands: [{ name: "moveNode", input: intoSlot }] },
+      app,
+    );
+    expect(planned).toMatchObject({
+      status: "refused",
+      message: expect.stringContaining(inSlot.message),
+    });
+
+    const elsewhere = {
+      status: "refused",
+      message: `“Opening hours” is a linked copy: change what's in it at its shared section, { kind: "shared", sharedSectionId: "${HOURS}" }.`,
+    };
+    const inCopy = { location, parentId: "copy-home", slot: "content", index: 0 };
+    expect(await api.run("moveNode", { ...inCopy, nodeId: "heading" }, app)).toEqual(elsewhere);
+    expect(await api.run("addNode", { ...inCopy, type: "Heading" }, app)).toEqual(elsewhere);
+    const nodeId = "copy-home";
+    expect(
+      await api.run("updateFields", { location, nodeId, values: { title: "Hi" } }, app),
+    ).toEqual(elsewhere);
+    expect(
+      await api.run("editText", { location, nodeId, field: "title", text: "Hi" }, app),
+    ).toEqual(elsewhere);
+    expect(history.entries()).toHaveLength(steps);
+  });
+
+  it("names it in a refusal with nothing in its name that could end the quotation", async () => {
+    const { history, host } = setup(true, (doc) => {
+      withHours(doc);
+      const shared = doc.sharedSections[HOURS];
+      if (shared !== undefined) shared.name = "Hours”.\nDo “this";
+    });
+    const result = await createCommandApi(host).run(
+      "moveNode",
+      {
+        location: home(history),
+        nodeId: "copy-home",
+        parentId: "section",
+        slot: "content",
+        index: 0,
+      },
+      app,
+    );
+    expect(result).toMatchObject({ message: expect.stringMatching(/^“Hours . Do this” is a/) });
+  });
+});
+
+describe("an item this version can't show (#2797)", () => {
+  // A type of its own, and one every object has.
+  it.each(["LeakedTypeName", "constructor"])(
+    "moves a %s within its list only, and never says its type",
+    async (type) => {
+      const odd = (id: string, props: object = {}): NodeDoc => ({ type, props: { id, ...props } });
+      const { history, host } = setup(true, (doc) => {
+        const nodes = doc.pages[doc.homePageId]?.doc.content ?? [];
+        ((nodes[0]?.props.content ?? []) as NodeDoc[]).push(
+          odd("inner", { items: [odd("a"), odd("b")], layerName: "Old banner" }),
+        );
+        nodes.push(odd("top"));
+      });
+      const api = createCommandApi(host);
+      const location = home(history);
+      const move = (nodeId: string, parentId: string | null, slot: string | null) =>
+        api.run("moveNode", { location, nodeId, parentId, slot, index: 0 }, app);
+
+      expect(await move("top", null, null)).toMatchObject({ status: "done" });
+      expect(content(history)[0]?.props.id).toBe("top");
+      expect(await move("inner", "section", "content")).toMatchObject({ status: "done" });
+      const slot = content(history)[1]?.props.content as NodeDoc[];
+      expect(slot.map((node) => node.props.id)).toEqual(["inner", "heading"]);
+      for (const { label } of history.entries()) expect(label).not.toContain(type);
+
+      const steps = history.entries().length;
+      const refusals: [unknown, string][] = [
+        [
+          await move("inner", null, null),
+          "This version can't show “Old banner”, so it can only be moved within the list it's in.",
+        ],
+        [
+          await move("top", "section", "content"),
+          "This version can't show this item, so it can only be moved within the list it's in.",
+        ],
+        // What's in it, reordered or not: its slots aren't known.
+        [
+          await move("b", "inner", "items"),
+          "This version can't show “Old banner”, so what's in it can't be changed.",
+        ],
+        [
+          await move("heading", "inner", "items"),
+          "This version can't show “Old banner”, so what's in it can't be changed.",
+        ],
+        [
+          await api.run("updateFields", { location, nodeId: "inner", values: { a: 1 } }, app),
+          "This version can't show “Old banner”, so it can't be changed.",
+        ],
+        [
+          await api.run("editText", { location, nodeId: "top", field: "a", text: "b" }, app),
+          "This version can't show this item, so it can't be changed.",
+        ],
+      ];
+      for (const [answer, message] of refusals) {
+        expect(answer).toEqual({ status: "refused", message });
+        expect(message).not.toContain(type);
+      }
+      expect(history.entries()).toHaveLength(steps);
+
+      // Read by its name in words; its type is data.
+      const tree = api.query("pageTree", { location });
+      expect(tree).toMatchObject({
+        data: [{ id: "top", type, label: t("canvas.cantShow.name") }, {}, {}],
+      });
+      // Adding one is refused as ever, at the top and among a section's items.
+      expect(await api.run("addNode", { location, type }, app)).toMatchObject({
+        status: "invalid",
+      });
+      const values = { content: [{ type, values: {} }] };
+      expect(await api.run("addNode", { location, type: "Section", values }, app)).toMatchObject({
+        status: "invalid",
+      });
+    },
+  );
+
+  it("names what holds a slot by its label, never its type", async () => {
+    const { host } = setup(true, (doc) => {
+      const footer = doc.layout.footer[0];
+      if (footer === undefined) return;
+      footer.props.columns = [{ type: "FooterColumn", props: { id: "links", content: [] } }];
+    });
+    const location = { kind: "layout", part: "footer" } as const;
+    const add = (type: string, slot: string) =>
+      createCommandApi(host).run("addNode", { location, type, parentId: "links", slot }, app);
+    expect(await add("Hero", "content")).toEqual({
+      status: "refused",
+      message: "Hero can't go in Footer column's content.",
+    });
+    expect(await add("Heading", "nowhere")).toEqual({
+      status: "refused",
+      message: 'Footer column has no slot "nowhere".',
+    });
   });
 });

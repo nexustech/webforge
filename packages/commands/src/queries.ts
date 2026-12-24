@@ -8,7 +8,10 @@ import {
 import {
   type Catalogue,
   fieldValueSchema,
+  givenItemName,
   ICON_NAMES_TAKEN,
+  itemKind,
+  kindIn,
 } from "@webforge/site-components/catalogue-data";
 import {
   FONT_PAIRINGS,
@@ -56,16 +59,21 @@ type TreeNode = {
   readonly slots?: Readonly<Record<string, readonly TreeNode[]>>;
 };
 
+/**
+ * What `node` is called: the name the person gave it in Layers, a linked copy its shared section's,
+ * else its component's. An item this version can't show is named in words, as `type` has its type.
+ */
+const itemName = (catalogue: Catalogue, node: NodeDoc, site: SiteDoc): string =>
+  givenItemName(node, site.sharedSections) ?? itemKind(catalogue, node, site.sharedSections);
+
 /** `node` and what its slots hold, as a page tree shows them, by `catalogue`'s names. */
 function treeNode(node: NodeDoc, site: SiteDoc, catalogue: Catalogue): TreeNode {
-  const component = catalogue[node.type];
-  const named = typeof node.props.layerName === "string" ? node.props.layerName : undefined;
+  const label = itemName(catalogue, node, site);
   if (isSharedCopy(node)) {
-    const shared = site.sharedSections[node.props.sharedSectionId];
     return {
       id: node.props.id,
       type: node.type,
-      label: named ?? shared?.name ?? node.type,
+      label,
       ...(node.props.hidden === true ? { hidden: true } : {}),
       sharedSectionId: node.props.sharedSectionId,
     };
@@ -78,7 +86,7 @@ function treeNode(node: NodeDoc, site: SiteDoc, catalogue: Catalogue): TreeNode 
   return {
     id: node.props.id,
     type: node.type,
-    label: named ?? component?.label ?? node.type,
+    label,
     ...(node.props.hidden === true ? { hidden: true } : {}),
     ...(typeof anchor === "string" && anchor !== "" ? { anchor } : {}),
     ...(slots.length === 0 ? {} : { slots: Object.fromEntries(slots) }),
@@ -145,7 +153,7 @@ export const QUERIES = {
       const placed = nodes === undefined ? undefined : locate(nodes, nodeId);
       if (placed === undefined) return NOT_THERE;
       const { node } = placed;
-      const component = catalogue[node.type];
+      const component = kindIn(catalogue, node.type);
       // What the element draws with, as the export draws it (#670).
       const drawn = effectiveValues(
         node.type,
@@ -183,7 +191,7 @@ export const QUERIES = {
       return {
         data: {
           type: node.type,
-          label: component?.label ?? node.type,
+          label: component?.label ?? itemName(catalogue, node, site),
           fields: Object.fromEntries(fields),
           ...(shared.length === 0
             ? {}

@@ -3,6 +3,9 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import { createCommandApi } from "@webforge/commands";
 import {
   copiedNodeId,
+  insertPage,
+  newId,
+  type PageId,
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type SiteDoc,
@@ -81,5 +84,143 @@ describe("what the assistant is told is selected (#2818)", () => {
         app,
       ),
     ).toMatchObject({ status: "done" });
+  });
+
+  it("is an element in a copy by its own id, at its shared section", async () => {
+    const session = sessionWith(withHours());
+    const { homePageId: pageId } = session.history.document.getState();
+    const told = await toldWith(session, copiedNodeId("copy-1", "hours-title"));
+
+    const location = { kind: "shared", sharedSectionId: HOURS } as const;
+    expect(told).toEqual({ pageId, location, nodeId: "hours-title" });
+    const text = "Open today";
+    expect(
+      await commandsOn(session).run(
+        "editText",
+        { location: told?.location, nodeId: told?.nodeId, field: "text", text },
+        app,
+      ),
+    ).toMatchObject({ status: "done" });
+    const shared = session.history.document.getState().sharedSections[HOURS];
+    expect(JSON.stringify(shared)).toContain(text);
+  });
+
+  it.each(["header", "footer"] as const)("is the %s's at its layout", async (part) => {
+    const session = sessionWith(withHours());
+    const { homePageId: pageId } = session.history.document.getState();
+    const told = await toldWith(session, part);
+
+    expect(told).toEqual({ pageId, location: { kind: "layout", part }, nodeId: part });
+    const { location, nodeId } = told ?? {};
+    expect(commandsOn(session).query("fields", { location, nodeId })).toMatchObject({
+      status: "done",
+      data: { type: part === "header" ? "Header" : "Footer" },
+    });
+  });
+
+  it("is an element of the page by its page and id alone, as is one id the Header has too", async () => {
+    const site = withHours();
+    site.pages[site.homePageId]?.doc.content.push({ type: "Hero", props: { id: "header" } });
+    const pageId = site.homePageId;
+    expect(await toldWith(sessionWith(site), "section-1")).toEqual({ pageId, nodeId: "section-1" });
+    cleanup();
+    // The page's, as the Edit panel edits it.
+    expect(await toldWith(sessionWith(site), "header")).toEqual({ pageId, nodeId: "header" });
+  });
+
+  it("is what a message was written about, as the site is when it goes", async () => {
+    const site = withHours();
+    const about = newId("page");
+    insertPage(site, about, "About");
+    const session = sessionWith(site);
+    const { homePageId: pageId } = site;
+    const { api, send, user } = shown({ delayMs: 5 }, undefined, session);
+    const box = await screen.findByRole("textbox", { name: "Message the assistant" });
+    /** What a message held with `nodeId` selected says, `meanwhile` done before the reply ends. */
+    const heldThen = async (on: PageId, nodeId: string, meanwhile: () => void) => {
+      send.mockClear();
+      await user.type(box, "First{Enter}");
+      await waitFor(() => expect(send).toHaveBeenCalledOnce());
+      session.showPage(on);
+      session.select(nodeId);
+      await user.type(box, "Then this{Enter}");
+      expect(send).toHaveBeenCalledOnce();
+      meanwhile();
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(2), { timeout: 5000 });
+      const told = send.mock.calls[1]?.[2];
+      await waitFor(async () =>
+        expect((await api.conversation("site-1")).every((turn) => turn.state === "done")).toBe(
+          true,
+        ),
+      );
+      return told;
+    };
+
+    // Something else selected since: what it was written about.
+    const inCopy = copiedNodeId("copy-1", "hours-title");
+    expect(await heldThen(pageId, inCopy, () => session.select("section-1"))).toEqual({
+      pageId,
+      location: { kind: "shared", sharedSectionId: HOURS },
+      nodeId: "hours-title",
+    });
+    // Its element deleted since: its page only. Then its page.
+    const remove = () =>
+      session.history.run("Deleted", (draft) => {
+        const content = draft.pages[pageId]?.doc.content;
+        content?.splice(0, 1);
+      });
+    expect(await heldThen(pageId, "section-1", remove)).toEqual({ pageId });
+    const removePage = () => {
+      session.showPage(pageId);
+      session.history.run("Deleted page", (draft) => {
+        delete draft.pages[about];
+        draft.pageOrder = draft.pageOrder.filter((id) => id !== about);
+      });
+    };
+    expect(await heldThen(about, "header", removePage)).toEqual({});
+  });
+});
+
+describe("Show on a reply's change (#2797)", () => {
+  it("selects a linked copy as the canvas knows it, or opens the change's page", async () => {
+    const site = withHours();
+    const about = newId("page");
+    insertPage(site, about, "About");
+    const session = sessionWith(site, about);
+    const pageId = site.homePageId;
+    // A step's changes are in Undo History, or the card has nothing to show.
+    session.history.run("AI (Assistant): Moved “Opening hours”", (draft) => {
+      draft.settings.general.name = "Changed";
+    });
+    const entryId = session.history.entries()[0]?.id ?? "";
+    const step = (change: string, target: { pageId: string; nodeId?: string }) => ({
+      entryId,
+      label: `AI (Assistant): ${change}`,
+      target,
+    });
+    const steps = [
+      step("Moved “Opening hours”", { pageId, nodeId: "copy-2" }),
+      step("Edited Section", { pageId, nodeId: "section-1" }),
+      step("Changed About", { pageId: about }),
+      step("Changed a page since deleted", { pageId: "page-gone", nodeId: "copy-1" }),
+    ];
+    const { user } = shown({ reply: { text: "Done.", steps } }, undefined, session);
+    await user.type(
+      await screen.findByRole("textbox", { name: "Message the assistant" }),
+      "Move it{Enter}",
+    );
+    const show = async (name: string) => {
+      await user.click(await screen.findByRole("button", { name }));
+      const { pageId, nodeId } = session.ui.getState();
+      return { pageId, nodeId };
+    };
+
+    expect(await show("Moved “Opening hours”")).toEqual({
+      pageId,
+      nodeId: copiedNodeId("copy-2", "hours"),
+    });
+    expect(await show("Edited Section")).toEqual({ pageId, nodeId: "section-1" });
+    expect(await show("Changed About")).toMatchObject({ pageId: about });
+    expect(await show("Changed a page since deleted")).toMatchObject({ pageId: about });
   });
 });

@@ -66,6 +66,41 @@ describe("commandHost (4.8)", () => {
     expect(JSON.stringify(answers[4])).toContain("Cakes");
   });
 
+  it("moves a section of the site's own at the top of a page, and names it by its label (#2797)", async () => {
+    const card = testComponent("pricecard0000000", { label: "Price card", place: "section" });
+    const start = starterSite();
+    start.components[card.id] = card;
+    const content = start.pages[start.homePageId]?.doc.content;
+    content?.push({ type: card.type, props: { id: "card" } });
+    const session = createEditorSession(componentsFor, start);
+    const host = commandHost(
+      session,
+      { getState: () => ({ mode: "design" }) as never },
+      createSiteWideConfirm({ askFirst: () => true }),
+    );
+    const api = createCommandApi(host);
+    const move = (parentId: string | null, slot: string | null) =>
+      api.run(
+        "moveNode",
+        {
+          location: { kind: "page", pageId: start.homePageId },
+          nodeId: "card",
+          parentId,
+          slot,
+          index: 0,
+        },
+        { app: "Claude" },
+      );
+
+    expect(await move("section-1", "content")).toEqual({
+      status: "refused",
+      message: "Price card can't go in Section's content.",
+    });
+    expect(await move(null, null)).toMatchObject({ status: "done" });
+    const site = session.history.document.getState();
+    expect(site.pages[site.homePageId]?.doc.content[0]?.props.id).toBe("card");
+  });
+
   it("lists and adds the session's own components, not only Webforge's (#2158)", async () => {
     const { session, api } = setup("design", extraLibrary);
     const listed = api.query("components", { place: "element" });
