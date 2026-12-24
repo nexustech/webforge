@@ -16,7 +16,7 @@ import type { RunsCode } from "../site-code.js";
  * `reserved-name`: a page or its folder is named after a Windows device (`con`, `aux`, `nul`…), so
  * its file can't be written there (R16).
  * `unreadable-image`: a Media image isn't decoded, being larger than 50 megapixels or not the kind
- * of image it is stored as (S12); `image` names it.
+ * of image it is stored as (S12), or its original went while the build ran (#2812); `image` names it.
  */
 export type BuildErrorCode =
   | "invalid-site"
@@ -71,8 +71,8 @@ export type BuiltSite = {
 };
 
 /**
- * How far a build has come (R15), for a progress bar: each image and page as it starts, then the
- * stylesheet and the fonts.
+ * How far a build has come (R15), for a progress bar: each image and page as it starts, each image
+ * again that a page shows across the window (#2812), then the stylesheet and the fonts.
  */
 export type BuildEvent =
   | { readonly stage: "images" | "pages"; readonly done: number; readonly total: number }

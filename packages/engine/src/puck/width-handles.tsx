@@ -1,7 +1,8 @@
 import { t } from "@webforge/i18n";
-import { type Breakpoint, resolveResponsive } from "@webforge/model";
+import { type Breakpoint, resolveResponsive, sameJson } from "@webforge/model";
 import { type ComponentLibrary, fieldsHiddenBy } from "@webforge/site-components";
 import {
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useLayoutEffect,
@@ -11,6 +12,7 @@ import {
 import type { FieldDrag } from "../canvas-engine.js";
 import { startGripDrag } from "./grip-drag.js";
 import { componentSelector, elementOf, shownElementOf } from "./puck-dom.js";
+import { pageSize } from "./spacing-handles.js";
 
 /** A slider field that sets how wide its element is, as its width handles need it (2.17). */
 export type WidthHandleField = {
@@ -96,15 +98,12 @@ export function anchorOf(
   return "centre";
 }
 
-/** The width that puts the moving edge at `x`, for an element at `left`–`right` held by `anchor`. */
-export function widthAt(
-  anchor: WidthAnchor,
-  x: number,
-  element: { readonly left: number; readonly right: number },
-): number {
-  if (anchor === "left") return x - element.left;
-  if (anchor === "right") return element.right - x;
-  return 2 * Math.abs(x - (element.left + element.right) / 2);
+/**
+ * The width of an element `width` wide, held by `anchor`, once the pointer has moved `outward` from
+ * where it pressed a grip: held by its middle, both its edges move.
+ */
+export function widthAt(anchor: WidthAnchor, outward: number, width: number): number {
+  return width + (anchor === "centre" ? 2 : 1) * outward;
 }
 
 /**
@@ -138,7 +137,12 @@ export function nearestStep(
  * screen whatever the zoom. The outline is as wide as Puck's wrapper, which can be wider than the
  * element (a Small Image in a wide column), so the grips sit in a box over the element itself.
  * Each grip is a button 24 × 40 px on screen, its target (UI rules §3, #1821), with its 8 px bar
- * drawn in it by `::before` across the edge as before, the rest of the target outside the element.
+ * drawn in it by `::before` across the edge as before, the rest of the target outside the element,
+ * as far as the page has room there (`--wf-room`): the rest of it goes over the element, its bar
+ * kept across the edge where it can be. One taller than its element ends where the page does
+ * (`--wf-room-below`). **Never past the page's edge** (#2840): there it brought
+ * scrollbars, which narrowed the page and moved the grip back onto it, which took them away again,
+ * until React stopped it and the canvas showed an error in place of the page.
  */
 export const WIDTH_HANDLES_CSS = `
 .wf-width-grips {
@@ -147,8 +151,10 @@ export const WIDTH_HANDLES_CSS = `
   pointer-events: none;
 }
 .wf-width-grip {
+  --wf-reach: clamp(0px, var(--wf-room, 0px), 20px / var(--wf-zoom, 1));
+  --wf-bar-at: min(20px / var(--wf-zoom, 1) - var(--wf-reach), 16px / var(--wf-zoom, 1));
   position: absolute;
-  top: calc(50% - 20px / var(--wf-zoom, 1));
+  top: min(50% - 20px / var(--wf-zoom, 1), 100% + max(0px, var(--wf-room-below, 0px)) - 40px / var(--wf-zoom, 1));
   box-sizing: border-box;
   width: calc(24px / var(--wf-zoom, 1));
   height: calc(40px / var(--wf-zoom, 1));
@@ -170,11 +176,26 @@ export const WIDTH_HANDLES_CSS = `
   border-radius: calc(4px / var(--wf-zoom, 1));
   background: #fff;
 }
-.wf-width-grip[data-side="left"] { left: calc(-20px / var(--wf-zoom, 1)); }
-.wf-width-grip[data-side="left"]::before { right: 0; }
-.wf-width-grip[data-side="right"] { right: calc(-20px / var(--wf-zoom, 1)); }
-.wf-width-grip[data-side="right"]::before { left: 0; }
+.wf-width-grip[data-side="left"] { left: calc(-1 * var(--wf-reach)); }
+.wf-width-grip[data-side="left"]::before { right: var(--wf-bar-at); }
+.wf-width-grip[data-side="right"] { right: calc(-1 * var(--wf-reach)); }
+.wf-width-grip[data-side="right"]::before { left: var(--wf-bar-at); }
 `;
+
+/** Where the grips go, in the page's whole pixels. */
+type GripsAt = {
+  /** The element's left and right edges, in from the outline's. */
+  readonly left: number;
+  readonly right: number;
+  /** The page's room outside each of those edges, below 0 where the edge is past the page's. */
+  readonly roomLeft: number;
+  readonly roomRight: number;
+  /** The page's room below the outline, which a grip taller than the element reaches into. */
+  readonly roomBelow: number;
+};
+
+/** Before they're measured: no room, so the first draw can't widen the page either. */
+const UNMEASURED: GripsAt = { left: 0, right: 0, roomLeft: 0, roomRight: 0, roomBelow: 0 };
 
 /** Props of {@link WidthHandles}. */
 export type WidthHandlesProps = {
@@ -205,9 +226,8 @@ export function WidthHandles({
   onFieldDrag,
 }: WidthHandlesProps) {
   const [readout, setReadout] = useState<string | null>(null);
-  // The element's left and right edges, in from the outline's: where the grips go.
   const gripsBox = useRef<HTMLSpanElement>(null);
-  const [edges, setEdges] = useState({ left: 0, right: 0 });
+  const [at, setAt] = useState(UNMEASURED);
   const remeasure = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const grips = gripsBox.current;
@@ -233,7 +253,14 @@ export function WidthHandles({
       const around = outline.getBoundingClientRect();
       const left = Math.round(shown.left - around.left);
       const right = Math.round(around.right - shown.right);
-      setEdges((edges) => (edges.left === left && edges.right === right ? edges : { left, right }));
+      // From where the grips' box is drawn, and the page's own size, never its scroll size, which
+      // a grip past its edge would grow (#2242, pageSize).
+      const page = pageSize(document);
+      const roomLeft = Math.floor(around.left + left + frame.scrollX);
+      const roomRight = Math.floor(page.width - (around.right - right + frame.scrollX));
+      const roomBelow = Math.floor(page.height - (around.bottom + frame.scrollY));
+      const next = { left, right, roomLeft, roomRight, roomBelow };
+      setAt((now) => (sameJson(now, next) ? now : next));
     };
     resizes.observe(wrapper);
     resizes.observe(outline);
@@ -279,13 +306,17 @@ export function WidthHandles({
       right: box.right - (Number.parseFloat(style.paddingRight) || 0),
     };
     const anchor = anchorOf(rect, inner, props?.alignment);
+    // By how far the pointer moves, not where it is: the width stays until it does, wherever the
+    // grip was pressed (over the element, near the page's edge), and on the held edge too (#2840).
+    const from = event.clientX;
+    const outward = grip.dataset["side"] === "left" ? -1 : 1;
     let current = before;
     report("start", before);
 
     const move = (moved: PointerEvent) => {
       const step = nearestStep(
         field.steps,
-        widthAt(anchor, moved.clientX, rect),
+        widthAt(anchor, outward * (moved.clientX - from), rect.width),
         inner.right - inner.left,
       );
       if (step === undefined) return;
@@ -316,7 +347,7 @@ export function WidthHandles({
   };
 
   return (
-    <span ref={gripsBox} className="wf-width-grips" style={edges}>
+    <span ref={gripsBox} className="wf-width-grips" style={{ left: at.left, right: at.right }}>
       {(["left", "right"] as const).map((side) => (
         <button
           key={side}
@@ -325,6 +356,12 @@ export function WidthHandles({
           aria-hidden
           className="wf-width-grip"
           data-side={side}
+          style={
+            {
+              "--wf-room": `${side === "left" ? at.roomLeft : at.roomRight}px`,
+              "--wf-room-below": `${at.roomBelow}px`,
+            } as CSSProperties
+          }
           data-wf-tip={t("canvas.width.handle", { field: field.label })}
           onPointerDown={begin}
           onClick={(event) => event.stopPropagation()}

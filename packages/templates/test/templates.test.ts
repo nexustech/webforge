@@ -527,6 +527,20 @@ describe("siteFromTemplate (2.14a)", () => {
     }
   });
 
+  it("gives a picture the focal point its images.json sets, and no other one", () => {
+    // Trades' banner is a low strip of a photo whose van is below its middle (#2810).
+    const trades = templates.find(({ template }) => template.id === "trades");
+    if (trades === undefined) throw new Error("no trades template");
+    const site = siteFromTemplate(trades.template, trades.images, {
+      name: "x",
+      theme: DEFAULT_THEME,
+    });
+    const focals = Object.values(site.media).flatMap((item) =>
+      item.kind === "image" && item.focal !== undefined ? [[item.name, item.focal]] : [],
+    );
+    expect(focals).toEqual([["van", { x: 0.58, y: 0.73 }]]);
+  });
+
   it("keeps a theme's own Animations, when the theme it's given already says", () => {
     const cafe = templates.find(({ template }) => template.id === "cafe");
     if (cafe === undefined) throw new Error("no cafe template");

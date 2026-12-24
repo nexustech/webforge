@@ -1,7 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
 import { type ReactNode, use } from "react";
-import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
+import { CARD_ROWS, cardPictureSizes, twoThenThree } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import {
@@ -124,7 +124,7 @@ function TeamMemberView({
   }
   const shown = placedPicture(photo, context);
   const cardSizes = cardPictureSizes({
-    threeFrom: 768,
+    across: twoThenThree(768),
     sectionPx,
     shape: 1,
     ratio: shown === null ? 1 : pictureRatio(shown),

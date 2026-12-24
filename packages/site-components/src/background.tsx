@@ -203,6 +203,7 @@ export function SectionBackground({
         image={image}
         alt=""
         sizes="100vw"
+        spansWindow
         eager={eager}
         className="absolute inset-0 -z-10 h-full w-full object-cover"
       />

@@ -147,6 +147,15 @@ export default [value, ran];`;
       "a dotted one in it",
       "declare namespace A.B { namespace C { const x: 1 } }\nexport default 1",
     ],
+    ["a type of what's called type", "const type = 1;\nexport const a = (b: typeof type) => b"],
+    [
+      "a type of what's called module",
+      "export const a = (module: 1) => {\n  return function b(c: typeof module) { return c };\n}",
+    ],
+    [
+      "a type of what's called namespace",
+      "const namespace = 1;\nexport function a(b: typeof namespace) { return b }",
+    ],
     ["a default interface", "export default interface A {}"],
     ["a type that asks about one", "type A<type> = type extends string ? 1 : 2; export default 1"],
     ["a function called module", "export default function module() {}"],
@@ -231,6 +240,10 @@ describe("a component that's refused", () => {
     ["namespace A { export const x = 1 }\nexport default A.x", "namespace@1"],
     ["namespace A.B { let x = 1 }", "namespace@1"],
     ["module A { let x = 1 }", "namespace@1"],
+    ['module "a b" { let x = 1 }', "namespace@1"],
+    ["module 'a' { let x = 1 }", "namespace@1"],
+    ["namespace \\u0041 { export const x = 1 }", "namespace@1"],
+    ["module \\u0041 { export const x = 1 }", "namespace@1"],
     ["\nexport module A.B { export const x = 1 }", "namespace@2"],
     [`const a = \`\${1}{\`;\nnamespace A {\nnamespace B { let x = \`\${1}{\` } }`, "namespace@2"],
     ["namespace /* } */ A { let x = 1 }", "namespace@1"],
@@ -309,6 +322,16 @@ describe("a component that's refused", () => {
     ],
     // Its line is right at once: reading it again finds the same place, and must stop there.
     ["an empty choice", "const a = (\n  <p>\n    <b>{c ? }</b>\n  </p>\n);", 3],
+    [
+      "a call given a type",
+      'const a = useState<string>("a";\nconst b = <p>{a}</p>;\nconst c = { d: 1 };',
+      1,
+    ],
+    [
+      "an element after three others",
+      "const a = (\n<p b={c}>\n<i b={c} />\n<i b={c} />\n<i b={c} />\n<i d={e +} />\n</p>\n);",
+      6,
+    ],
     ["a line below a comment", "// The title (<h1>)\nconst a = 1 +;\nconst b = { c: 1 };", 2],
     ["a comparison", "const a = b <\n  c d;\nconst e = <a />;", 2],
   ])("gives the line of a syntax error in %s", (_, source, line) => {

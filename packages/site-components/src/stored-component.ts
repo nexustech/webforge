@@ -40,7 +40,7 @@ export const isDrawn = (def: ComponentDef): boolean => def.stored === undefined;
  * `library` with the site's own `components` too (C1): a new list, each slot that accepts a place
  * taking those of its place, named (`key`) by what a build of it depends on. Nothing draws them
  * yet, so that is each one's id and its name, which a build's report gives for one left out (the
- * page cache keeps a page's report under the key); C2 (#2160) adds a hash of each one's source.
+ * page cache keeps a page's report under the key); C5 (#2163) adds a hash of the HTML each draws.
  */
 export function withStoredComponents(
   library: ComponentLibrary,

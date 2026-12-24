@@ -66,6 +66,19 @@ export async function settledFit(page: Page): Promise<string> {
 }
 
 /**
+ * Chooses `scale` in the canvas's Zoom box, "fit" or "50%", and waits until the canvas is drawn at
+ * it. The canvas has settled at Fit before the first ({@link settledFit}).
+ */
+export async function chooseZoom(page: Page, scale: "fit" | `${number}%`): Promise<void> {
+  await page
+    .getByRole("toolbar", { name: "Canvas" })
+    .getByRole("combobox", { name: "Zoom" })
+    .selectOption(scale);
+  if (scale === "fit") await settledFit(page);
+  else await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
+}
+
+/**
  * Clicks `target` with force, and fails if the press landed anywhere but on it, saying where
  * ({@link watchPress}, #2263).
  */
