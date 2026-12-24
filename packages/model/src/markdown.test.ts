@@ -307,6 +307,17 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
     ]);
   });
 
+  it("keeps a price list's footnote stars as text: the looser rule for `**` makes bold alone", () => {
+    expectEach([
+      ["Adults £10***, children £5*", "Adults £10***, children £5*"],
+      ["Price***, see terms*.", "Price***, see terms*."],
+      ["Wow***! So good*", "Wow***! So good*"],
+      ["***Hours:***Mon", "<strong><em>Hours:</em></strong>Mon"],
+      ["**Mon:***closed*", "<strong>Mon:</strong><em>closed</em>"],
+      ["*Yum!***New** menu", "*Yum!*<strong>New</strong> menu"],
+    ]);
+  });
+
   it("writes bold in bold and italics in italics once, however many marks there are", () => {
     const stars = "*".repeat(4_999);
     expectEach([

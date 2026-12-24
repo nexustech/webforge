@@ -89,6 +89,9 @@ type Flanking = {
   /** Whether CommonMark's rule of 3 ({@link pairs}) holds for it where it opens, and closes. */
   readonly opensByThree: boolean;
   readonly closesByThree: boolean;
+  /** Whether it opens, and closes, only by our looser rule for two or more `*`: for bold alone. */
+  readonly opensLoosely: boolean;
+  readonly closesLoosely: boolean;
 };
 
 /**
@@ -133,7 +136,8 @@ function characterAt(text: string, at: number): string {
  * - One `*` beside an unaccented letter or digit is no italics from outside it, so `2*3*4` stays
  *   as written.
  * - Two or more `*` beside punctuation open and close against a letter too, so `**Hours:**Mon` is
- *   bold.
+ *   bold. That is for bold alone ({@link pairs}), so `Adults £10***, children £5*` stays as
+ *   written.
  * The rule of 3 is for a run that could both open and close by CommonMark's own rules, whatever
  * these two make of it, and for what only the second lets a run do.
  */
@@ -145,28 +149,31 @@ function flanking(code: number, length: number, before: string, after: string): 
   const [punctuationBefore, punctuationAfter] = [PUNCTUATION.test(before), PUNCTUATION.test(after)];
   const left = !edgeAfter && (!punctuationAfter || edgeBefore || punctuationBefore);
   const right = !edgeBefore && (!punctuationBefore || edgeAfter || punctuationAfter);
+  const loosely = { opensLoosely: !left, closesLoosely: !right };
   if (code === UNDERSCORE) {
     const opens = left && (!right || punctuationBefore);
     const closes = right && (!left || punctuationAfter);
-    return { opens, closes, opensByThree: closes, closesByThree: opens };
+    return { opens, closes, opensByThree: closes, closesByThree: opens, ...loosely };
   }
-  const byThree = { opensByThree: right || !left, closesByThree: left || !right };
+  const rules = { opensByThree: right || !left, closesByThree: left || !right, ...loosely };
   if (length === 1) {
-    return { opens: left && !isLetter(before), closes: right && !isLetter(after), ...byThree };
+    return { opens: left && !isLetter(before), closes: right && !isLetter(after), ...rules };
   }
   return {
     opens: left || (!edgeAfter && !isMark(after)),
     closes: right || (!edgeBefore && !isMark(before)),
-    ...byThree,
+    ...rules,
   };
 }
 
 /**
  * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: where it holds for either,
- * lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself.
+ * lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself. And one
+ * that opens or closes loosely pairs only while both have the two marks bold takes.
  */
 const pairs = (opener: Run, closer: Run) =>
   opener.code === closer.code &&
+  (!(opener.opensLoosely || closer.closesLoosely) || (opener.left > 1 && closer.left > 1)) &&
   (!(opener.opensByThree || closer.closesByThree) ||
     (opener.length + closer.length) % 3 !== 0 ||
     opener.length % 3 === 0);
@@ -185,9 +192,10 @@ function pairRuns(text: string): Run[] {
   // keeps the pass linear (#974). A kind is all that decides whether a pair can be made.
   const searched = new Map<string, number>();
   const pair = (closer: Run) => {
-    const kind = `${closer.code} ${closer.closesByThree} ${closer.length % 3}`;
-    const stop = searched.get(kind) ?? -1;
+    const { code, length, closesByThree, closesLoosely } = closer;
     while (closer.left > 0) {
+      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${closer.left > 1}`;
+      const stop = searched.get(kind) ?? -1;
       let opener = closer.before;
       while (opener !== undefined && opener.at > stop && !pairs(opener, closer)) {
         opener = opener.before;
@@ -239,7 +247,7 @@ function pairRuns(text: string): Run[] {
 
 /**
  * Bold and italic in escaped text. Bold in bold, or italics in italics, is written once, as it
- * looks the same: so elements nest two deep at most, however many marks there are.
+ * looks the same: so its elements nest two deep at most, however many marks there are.
  */
 function formatted(text: string): string {
   let out = "";
