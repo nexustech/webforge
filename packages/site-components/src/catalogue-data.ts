@@ -17,7 +17,7 @@ import {
 import { z } from "zod";
 import data from "./catalogue-data.json" with { type: "json" };
 import { BUSINESS_FACTS } from "./component-facts.js";
-import { catalogueOfStored } from "./stored-data.js";
+import { storedDataOf } from "./stored-data.js";
 
 export { type Collects, collectsOf } from "./collects.js";
 export {
@@ -262,11 +262,27 @@ export const CATALOGUE: Catalogue = expandCatalogue(FILE);
 
 /**
  * The catalogue of a site read from its file (C1): Webforge's components with the site's own
- * `components`, as the editor's list has them. Main reads a site from its file, never from the
- * window (X5), so its publish gate checks the site with this.
+ * `components`, as `catalogueOf` gives the editor's list with them (`withStoredComponents`), which
+ * a test checks. Each slot that accepts a place takes those of its place after its own. Main reads
+ * a site from its file, never from the window (X5), so its publish gate checks the site with this.
  */
 export function catalogueWith(components: readonly SnapshotComponent[]): Catalogue {
-  return catalogueOfStored(CATALOGUE, components);
+  if (components.length === 0) return CATALOGUE;
+  const added = components.map((component) => [component.type, storedDataOf(component)] as const);
+  const placed = (place: string) =>
+    added.filter(([, data]) => data.place === place).map(([type]) => type);
+  const withSlots = Object.entries(CATALOGUE).map(([type, component]) => {
+    const fields = Object.fromEntries(
+      Object.entries(component.fields).map(([name, field]) => [
+        name,
+        field.kind === "slot" && field.accepts !== undefined
+          ? { ...field, allow: [...(field.allow ?? []), ...placed(field.accepts)] }
+          : field,
+      ]),
+    );
+    return [type, { ...component, fields }] as const;
+  });
+  return Object.fromEntries([...withSlots, ...added]);
 }
 
 /**

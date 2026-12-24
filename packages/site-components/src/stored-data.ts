@@ -1,9 +1,8 @@
 // A site's own component (C1, ADR 0028) as data, read from its descriptor without running its code
 // (point 4). Both the editor's list (`withStoredComponents`) and main's catalogue
-// (`catalogueOfStored`) read it here, so the two agree on its fields and defaults.
+// (`catalogueWith`, in catalogue-data) read it here, so the two agree on its fields and defaults.
 
 import type { FieldData, SnapshotComponent } from "@webforge/model";
-import type { Catalogue } from "./catalogue-data.js";
 import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue } from "./field-values.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
@@ -86,31 +85,4 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
       }),
     ),
   };
-}
-
-/**
- * `catalogue` with the site's own `components` too (C1): main's catalogue of a site it reads from
- * its file, as `catalogueOf` gives the editor's list with them (`withStoredComponents`), which a
- * test checks. Each slot that accepts a place takes those of its place after its own.
- */
-export function catalogueOfStored(
-  catalogue: Catalogue,
-  components: readonly SnapshotComponent[],
-): Catalogue {
-  if (components.length === 0) return catalogue;
-  const added = components.map((component) => [component.type, storedDataOf(component)] as const);
-  const placed = (place: string) =>
-    added.filter(([, data]) => data.place === place).map(([type]) => type);
-  const withSlots = Object.entries(catalogue).map(([type, component]) => {
-    const fields = Object.fromEntries(
-      Object.entries(component.fields).map(([name, field]) => [
-        name,
-        field.kind === "slot" && field.accepts !== undefined
-          ? { ...field, allow: [...(field.allow ?? []), ...placed(field.accepts)] }
-          : field,
-      ]),
-    );
-    return [type, { ...component, fields }] as const;
-  });
-  return Object.fromEntries([...withSlots, ...added]);
 }

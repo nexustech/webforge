@@ -9,7 +9,6 @@ import type {
   PageId,
   SharedSectionId,
   SiteSnapshot,
-  SnapshotComponent,
 } from "@webforge/model";
 import {
   createSite,

@@ -7,7 +7,6 @@ import { catalogueOf } from "./catalogue-of.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import { drawableIn, withStoredComponents } from "./stored-component.js";
-import { catalogueOfStored } from "./stored-data.js";
 
 /** A site's own section, a price card, `descriptor` over its own (C1). */
 const component = (id: string, descriptor: Partial<SnapshotComponent["descriptor"]> = {}) =>
@@ -162,6 +161,5 @@ describe("main's catalogue of a site's own components (C1)", () => {
     expect(catalogueWith(components)).toEqual(
       catalogueOf(withStoredComponents(siteLibrary, components)),
     );
-    expect(catalogueOfStored(CATALOGUE, components)).toEqual(catalogueWith(components));
   });
 });
