@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
-import { CASES, type Context, type KnownFault, nameIn, shown } from "./dialog-fit/cases.js";
+import { caseNamed, type KnownFault, nameIn, shown } from "./dialog-fit/cases.js";
 import { tabRoundFaults } from "./dialog-fit/keyboard.js";
 import { checkCases, type RoundRun } from "./dialog-fit/round.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
-import { faultReport, firstLines, start, startIn } from "./dialog-fit/run.js";
+import { faultReport, firstLines, start } from "./dialog-fit/run.js";
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
 import {
   type Fit,
@@ -120,35 +120,21 @@ test("a fault known in the editor doesn't cover the same dialog on the start scr
 test("a case that can't put back what it changed has the app started again, showing the same window (#2657, #2370)", async () => {
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");
-  const named = (name: string) => {
-    const found = CASES.find((each) => each.name === name);
-    if (found === undefined) throw new Error(`no case ${name}`);
-    return found;
-  };
-  const about = named("About");
   // On the start screen, whose own way back is the longer: a fresh site, closed again. Clear Recent
   // is off there with nothing on the Recent list, so it also shows that site is on it.
-  const clearRecent = named("Confirm: clear the recent sites");
-  const first = await startIn("start", round);
+  const first = await start(round, "start");
   const run: RoundRun = { round, context: first, unchecked: [] };
-  let next: Context | undefined;
   try {
     const goesOn = await checkCases(run, [
-      { ...about, after: () => Promise.reject(new Error("the setting stayed on")) },
-      {
-        ...clearRecent,
-        open: (context) => {
-          next = context;
-          return clearRecent.open(context);
-        },
-      },
+      { ...caseNamed("About"), after: () => Promise.reject(new Error("the setting stayed on")) },
+      caseNamed("Confirm: clear the recent sites"),
     ]);
     expect(run.unchecked).toEqual([
       "About, on the start screen: couldn't be put back (Error: the setting stayed on), so the app was started again",
     ]);
     expect(goesOn).toBe(true);
-    expect(next?.window).toBe("start");
-    expect(next?.app === first.app, "the next case opened in the same app").toBe(false);
+    expect(run.context?.window).toBe("start");
+    expect(run.context?.app === first.app, "the next case opened in the same app").toBe(false);
   } finally {
     await run.context?.app.close();
   }

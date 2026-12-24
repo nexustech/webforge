@@ -8,6 +8,7 @@ import { heroPhoto } from "@webforge/test-utils";
 import { timeForRun } from "../budget.js";
 import { cutSelects } from "../cut-text.js";
 import {
+  columnsFolded,
   type Fit,
   type FitFault,
   type FitRule,
@@ -24,8 +25,8 @@ import {
   waitForCanvas,
 } from "../launch.js";
 import { reasonlessItems } from "../menu-reasons.js";
-import { chooseFromMenu } from "../menus.js";
 import { pressSave, saveStatus } from "../save-status.js";
+import { closeSite } from "../sites.js";
 import { writeSite } from "../test.js";
 import {
   type Context,
@@ -125,11 +126,11 @@ export function seedSite(folder: string): string {
 }
 
 /**
- * Launches the app on a seeded site, in `round`'s appearance, size, text size and display
- * scaling. Not the app specs' fixture (`test.ts`, #1978): a round launches again mid-test when a
- * case leaves something open, and a fixture owns only the test's first launch.
+ * Launches the app on a seeded site, showing `window`, in `round`'s appearance, size, text size and
+ * display scaling. Not the app specs' fixture (`test.ts`, #1978): a round launches again mid-test
+ * when a case leaves something open, and a fixture owns only the test's first launch.
  */
-export async function start(round: Round): Promise<Context> {
+export async function start(round: Round, window: FitWindow = "editor"): Promise<Context> {
   const userData = newUserDataDir();
   const siteFolder = mkdtempSync(join(tmpdir(), "webforge-fit-"));
   folders.push(userData, siteFolder);
@@ -142,20 +143,16 @@ export async function start(round: Round): Promise<Context> {
     theme: round.theme,
   });
   // Closed if a step after the launch throws, the step's own error going on (#2292).
-  let page: Page | undefined;
+  let context: Context | undefined;
   await closedIfItThrows(app, async () => {
-    page = await app.firstWindow();
+    const page = await app.firstWindow();
     await readyForRound(app, page, round);
+    context = { app, page, window: "editor", round };
+    if (window === "start") context = await showStartScreen(context);
   });
-  if (page === undefined) throw new Error("the app gave no window");
-  return { app, page, window: "editor", round };
+  if (context === undefined) throw new Error("the app gave no window");
+  return context;
 }
-
-/**
- * How long File › Close Site may take to show the start screen, on CI: the last save, then the home
- * page's picture for the Recent list, 5 s each (`start-screen.spec.ts`).
- */
-const CLOSE_SITE_MS = 15_000;
 
 /**
  * The start screen, reached from the editor as a person reaches it, with File › Close Site (#2370):
@@ -169,26 +166,11 @@ export async function showStartScreen(context: Context): Promise<Context> {
   // Saved first: the title bar's step ends on a refused save, which Close Site would try again.
   await pressSave(app);
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", {
-    timeout: timeForRun(CLOSE_SITE_MS),
+    timeout: timeForRun(15_000),
   });
-  await chooseFromMenu(app, page, "File", "Close Site");
-  await expect(
-    page.getByRole("heading", { name: "Get started" }),
-    "File › Close Site shows the start screen, asking nothing",
-  ).toBeVisible({ timeout: timeForRun(CLOSE_SITE_MS) });
+  await closeSite(app, page);
   await asRound(app, page, round);
   return { ...context, window: "start" };
-}
-
-/** The app started for `round`, showing `window`: what a case that breaks it is followed by. */
-export async function startIn(window: FitWindow, round: Round): Promise<Context> {
-  const context = await start(round);
-  if (window === "editor") return context;
-  let shown = context;
-  await closedIfItThrows(context.app, async () => {
-    shown = await showStartScreen(context);
-  });
-  return shown;
 }
 
 /**
@@ -207,14 +189,7 @@ export async function readyForRound(app: WebforgeApp, page: Page, round: Round):
 async function asRound(app: WebforgeApp, page: Page, round: Round): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
   await sizeWindow(app, page, round);
-  // Drawn at that size: the side columns fold to their strips a render after the window narrows, and
-  // a case opened before then clicked a tab that had just gone (6 of 20 starts, 24 Dec 2026, #2657).
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
-      }),
-  );
+  await columnsFolded(page);
   // At the round's display scaling, or it fails, never skips (#2639): a system that ignored the
   // switch would check the round at 100% and pass. Only a round that sets one: the others run at
   // the screen's own scaling (2 on a Retina Mac), which `sizeWindow`'s zoom counts from.

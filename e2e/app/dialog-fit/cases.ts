@@ -254,11 +254,16 @@ async function openGripPicker(page: Page): Promise<Locator> {
   return menu;
 }
 
-/** Opens the consent the assistant asks for as it's turned on, from its settings. */
-async function assistantConsent(page: Page): Promise<Locator> {
+/** Opens the assistant's settings from its panel, as they are before it's turned on. */
+async function assistantSettings(page: Page): Promise<Locator> {
   const panel = await sideTab(page, "Left", "Assistant");
   await panel.getByRole("button", { name: "Set Up the Assistant…" }).click();
-  const settings = page.getByRole("dialog", { name: "Assistant", exact: true });
+  return shown(page.getByRole("dialog", { name: "Assistant", exact: true }));
+}
+
+/** Opens the consent the assistant asks for as it's turned on, from its settings. */
+async function assistantConsent(page: Page): Promise<Locator> {
+  const settings = await assistantSettings(page);
   await settings.getByRole("button", { name: "Turn On…", exact: true }).click();
   return shown(page.getByRole("dialog", { name: "Turn On the Assistant?" }));
 }
@@ -493,14 +498,13 @@ export const CASES: readonly FitCase[] = [
           for (const section of await sections.all()) {
             const name = (await section.textContent()) ?? "";
             await section.click();
-            moved.push(...movedFaults(before, await fitOf(target), `its ${name} section`));
+            const fit = await fitOf(target);
+            moved.push(...movedFaults(before, fit, `its ${name} section`));
             moved.push(
-              ...fitFaults(await fitOf(target), round.rules, 0, round.scale !== undefined).map(
-                (fault) => ({
-                  ...fault,
-                  says: `in ${name}, ${fault.says}`,
-                }),
-              ),
+              ...fitFaults(fit, round.rules, 0, round.scale !== undefined).map((fault) => ({
+                ...fault,
+                says: `in ${name}, ${fault.says}`,
+              })),
             );
           }
           sectionFaults.set(page, moved);
@@ -826,11 +830,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Assistant settings",
     kind: "dialog",
-    open: async ({ page }) => {
-      const panel = await sideTab(page, "Left", "Assistant");
-      await panel.getByRole("button", { name: "Set Up the Assistant…" }).click();
-      return shown(page.getByRole("dialog", { name: "Assistant" }));
-    },
+    open: ({ page }) => assistantSettings(page),
   },
   {
     // The app's consent (AIA-6), in its longest wording: OpenRouter's, the provider a new
@@ -1331,6 +1331,13 @@ export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
 /** Lets saves through again after {@link failSaves}. */
 function letSavesThrough(app: WebforgeApp): Promise<void> {
   return mainAnswersAgain(app, COMMIT);
+}
+
+/** The case named `name` in {@link CASES}, for a spec that checks one of them. */
+export function caseNamed(name: string): FitCase {
+  const found = CASES.find((each) => each.name === name);
+  if (found === undefined) throw new Error(`no case ${name}`);
+  return found;
 }
 
 /** The channel a save goes through (`project.commit` in shared/ipc/project.ts). */

@@ -15,7 +15,7 @@ import {
   nameIn,
 } from "./cases.js";
 import { ROUNDS, type Round } from "./rounds.js";
-import { checkCase, expectFaults, firstLines, showStartScreen, startIn } from "./run.js";
+import { checkCase, expectFaults, firstLines, showStartScreen, start } from "./run.js";
 import { closeAll, leaveNothingShowing, removeFolders } from "./state.js";
 
 // Every dialog and panel fits the window (product owner, 26 Nov 2026; #1433): each one the UX/UI
@@ -68,6 +68,17 @@ export type RoundRun = {
   readonly unchecked: string[];
 };
 
+/** Runs `check` as a step named `name`. Whether it could be: said in `run.unchecked` if not. */
+async function checked(run: RoundRun, name: string, check: () => Promise<void>): Promise<boolean> {
+  try {
+    await test.step(name, check);
+    return true;
+  } catch (error) {
+    run.unchecked.push(`${name}: ${firstLines(error)}`);
+    return false;
+  }
+}
+
 /**
  * Checks `cases` in the window `run`'s app shows, each a step of its own. The app is started again,
  * showing the same window, after a case that leaves something open, whose `after` fails or that
@@ -88,11 +99,7 @@ export async function checkCases(run: RoundRun, cases: readonly FitCase[]): Prom
       return false;
     }
     const before = unchecked.length;
-    try {
-      await test.step(name, () => checkCase(current, each));
-    } catch (error) {
-      unchecked.push(`${name}: ${firstLines(error)}`);
-    }
+    await checked(run, name, () => checkCase(current, each));
     // What it left, for the app to be started again: the next case mustn't start from it.
     const left: string[] = [];
     await each.after?.(current).catch((error: unknown) => {
@@ -125,7 +132,7 @@ async function startAgain(run: RoundRun, window: FitWindow): Promise<void> {
   await run.context?.app.close().catch(() => undefined);
   run.context = undefined;
   try {
-    run.context = await startIn(window, run.round);
+    run.context = await start(run.round, window);
   } catch (error) {
     run.unchecked.push(
       `${nameIn("the app", window)}, couldn't be started again: ${firstLines(error)}`,
@@ -164,7 +171,7 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
     // to Home 30 s each on CI, beyond the 10 s every other step has (#2481). Locally, three times as
     // long: a machine busy with other worktrees' checks ran rounds 4–10 times slower than CI (#1690).
     test.setTimeout(timeForRun(5 * 60_000));
-    const run: RoundRun = { round, context: await startIn("editor", round), unchecked: [] };
+    const run: RoundRun = { round, context: await start(round), unchecked: [] };
     const { unchecked } = run;
     const cases = casesIn("editor", round);
     const startCases = casesIn("start", round);
@@ -172,21 +179,17 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
       `[dialog-fit] ${round.name}: ${cases.length} cases in the editor, ${startCases.length} on the start screen`,
     );
     try {
-      let asLeft = await checkCases(run, cases);
-      const editor = run.context;
-      if (asLeft && editor !== undefined) {
-        await test
-          .step("the title bar, its optional controls showing", () => checkTitleBar(editor))
-          .catch((error: unknown) => {
-            unchecked.push(`the title bar: ${firstLines(error)}`);
-            asLeft = false;
-          });
-      }
+      const editor = (await checkCases(run, cases)) ? run.context : undefined;
+      const asLeft =
+        editor !== undefined &&
+        (await checked(run, "the title bar, its optional controls showing", () =>
+          checkTitleBar(editor),
+        ));
 
       // The start screen, in the same app, its site closed. The app is started again first where the
       // editor's cases stopped or the title bar's step failed: closing the site mustn't rest on how
       // they left it.
-      if (asLeft && editor !== undefined) {
+      if (asLeft) {
         try {
           run.context = await showStartScreen(editor);
         } catch (error) {
@@ -200,13 +203,8 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
       }
       const onStart = run.context;
       if (onStart !== undefined) {
-        await test
-          .step(nameIn("the title bar", "start"), () =>
-            expectTitleBarFits(nameIn("the title bar", "start"), onStart),
-          )
-          .catch((error: unknown) => {
-            unchecked.push(`${nameIn("the title bar", "start")}: ${firstLines(error)}`);
-          });
+        const titleBar = nameIn("the title bar", "start");
+        await checked(run, titleBar, () => expectTitleBarFits(titleBar, onStart));
         await checkCases(run, startCases);
       }
     } finally {

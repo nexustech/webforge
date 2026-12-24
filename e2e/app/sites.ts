@@ -1,4 +1,6 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import { timeForRun } from "./budget.js";
+import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 
 type ProjectSummary = {
@@ -111,4 +113,19 @@ export async function openPreview(site: Page, url: string): ReturnType<Page["got
     if (!String(error).includes("net::ERR_NO_BUFFER_SPACE")) throw error;
     return site.goto(url);
   }
+}
+
+/**
+ * How long File › Close Site may take to show the start screen, on CI: the last save, then the home
+ * page's picture for the Recent list, each with its own timeout (5 s and 5 s).
+ */
+const CLOSE_SITE_MS = 15_000;
+
+/** Closes the site open in the editor with File › Close Site, and waits for the start screen. */
+export async function closeSite(app: ElectronApplication, page: Page): Promise<void> {
+  await chooseFromMenu(app, page, "File", "Close Site");
+  await expect(
+    page.getByRole("heading", { name: "Get started" }),
+    "File › Close Site shows the start screen, asking nothing",
+  ).toBeVisible({ timeout: timeForRun(CLOSE_SITE_MS) });
 }

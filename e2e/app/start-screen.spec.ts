@@ -11,7 +11,7 @@ import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { coloursOf, type Point } from "./screen-colour.js";
-import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { closeSite, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";
 
@@ -25,12 +25,6 @@ const STARTER_HEADING = "Welcome";
 test.use({ launch: { site: false } });
 
 const canvas = (page: Page) => editor(page).canvas;
-
-/**
- * How long File › Close Site may take to show the start screen: the last save, then the home
- * page's picture for the Recent list, each with its own timeout (5 s and 5 s).
- */
-const CLOSE_SITE_WAIT = 15_000;
 
 /**
  * The templates whose home pages take longest to picture (#2129): Shop's, the largest page of the
@@ -86,11 +80,8 @@ test("opens Settings on the start screen, and File › Close Site goes back to i
   await newSite.getByRole("button", { name: "Create" }).click();
   await waitForCanvas(page);
 
-  await chooseFromMenu(app, page, "File", "Close Site");
   // Saved, and its picture taken for the Recent list (#1175): up to a few seconds on a cold start.
-  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
-    timeout: CLOSE_SITE_WAIT,
-  });
+  await closeSite(app, page);
   // On the Recent list, and no longer the open one: it opens again from there.
   const card = page.getByRole("listitem").filter({ hasText: "Rosa's Bakery" });
   // A picture of its home page, taken as it closed (#1175).
@@ -118,11 +109,8 @@ test("pictures the home page for the Recent list, not the editor with its select
   await canvas(page).locator("h1").first().click();
   await expect(page.getByRole("navigation", { name: "Where the selection is" })).toBeVisible();
 
-  await chooseFromMenu(app, page, "File", "Close Site");
   // Saved, and its picture taken for the Recent list (#1175): up to a few seconds on a cold start.
-  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
-    timeout: CLOSE_SITE_WAIT,
-  });
+  await closeSite(app, page);
   const picture = page.getByRole("listitem").filter({ hasText: "Rosa's Bakery" }).locator("img");
   await expect(picture).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   // The home page's top 1280 × 800, as the export draws it: never the canvas, whose shape is the
@@ -167,10 +155,7 @@ for (const template of SLOWEST_PICTURES) {
     await waitForCanvas(page);
 
     const started = Date.now();
-    await chooseFromMenu(app, page, "File", "Close Site");
-    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
-      timeout: CLOSE_SITE_WAIT,
-    });
+    await closeSite(app, page);
     const ms = Date.now() - started;
     // Saved, then its home page built alone and drawn off screen: the site switch waits 5 s for the
     // picture, and goes on without one after that (`site-switch.ts`). The time is reported, not
