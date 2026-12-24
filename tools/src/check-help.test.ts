@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OFFER_KEYS } from "@webforge/i18n/offer";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -15,6 +15,7 @@ import {
   OFFER,
   proseOf,
 } from "./check-help.js";
+import { THEME_PAGE } from "./check-theme-help.js";
 
 const tempDir = tempDirFactory("webforge-help-check-");
 afterEach(() => {
@@ -26,6 +27,15 @@ afterEach(() => {
 const SAID = ["Your site is yours.", "Your work is kept.", "AI only if you turn {appName}'s on."];
 const offerPage = (said: readonly string[] = SAID) =>
   `${front("what-you-get")}# What you get\n\n${said.map((each) => `- ${each}`).join("\n")}\n`;
+
+/** The repository's own Themes page, which has every setting (#2113), with its links as plain text. */
+const themePage = () =>
+  `${front("themes")}${readFileSync(
+    join(import.meta.dirname, "../../docs/help", THEME_PAGE),
+    "utf8",
+  )
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "")
+    .replace(/\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")}`;
 
 /**
  * A repository with `pages` in docs/help, a catalogue of `types` and `app.name` set, and the
@@ -45,7 +55,11 @@ function repository(
   ]) {
     mkdirSync(join(root, folder), { recursive: true });
   }
-  for (const [name, text] of Object.entries({ [OFFER.page]: offerPage(), ...pages })) {
+  for (const [name, text] of Object.entries({
+    [OFFER.page]: offerPage(),
+    [THEME_PAGE]: themePage(),
+    ...pages,
+  })) {
     writeFileSync(join(root, HELP_PATHS.pages, name), text);
   }
   writeFileSync(
@@ -247,6 +261,16 @@ describe("what you get, worded once (UC-5, #1526)", () => {
     expect(checkHelp(root, [])).toEqual([]);
     main(root, []);
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/^ {2}README\.md: doesn't say/));
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("fails when the Themes page leaves out a setting (#2113)", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    main(repository({ [THEME_PAGE]: themePage().replace("**Shadows:**", "Shadows:") }), []);
+    expect(error).toHaveBeenCalledTimes(3);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringMatching(/^ {2}themes\.md: the theme setting \*\*Shadows\*\*/),
+    );
     expect(process.exitCode).toBe(1);
   });
 

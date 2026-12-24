@@ -10,7 +10,14 @@ import {
   fieldValueSchema,
   ICON_NAMES_TAKEN,
 } from "@webforge/site-components/catalogue-data";
-import { MOST_CONTRAST_PAIRS, themeContrast } from "@webforge/themes";
+import {
+  FONT_PAIRINGS,
+  MOST_CONTRAST_PAIRS,
+  pairedFonts,
+  pairingOf,
+  THEME_PRESETS,
+  themeContrast,
+} from "@webforge/themes";
 import { z } from "zod";
 import {
   componentDetail,
@@ -27,6 +34,7 @@ import { defineQuery } from "./define.js";
 import { locate, locationSchema, nodesAt } from "./locations.js";
 import { failed, invalid, notFound } from "./plan.js";
 import { nextTheme, themeChanges, themeTokensInput } from "./theme-change.js";
+import { pairingWords, presetWords, themeSettings } from "./theme-words.js";
 
 /** The most icon names one answer lists: a search narrows them (#1250). */
 const ICONS_LISTED = 200;
@@ -286,13 +294,51 @@ export const QUERIES = {
   /** The theme's tokens: colours, fonts, corners, spacing… */
   theme: defineQuery({
     description:
-      "The theme's tokens (colours, fonts, corners, spacing and the rest), as setThemeTokens takes them.",
+      "The theme's tokens (colours, fonts, corners, spacing and the rest), as setThemeTokens takes them: what the site has now. themeSettings says what each one does and the values it takes.",
     input: z.strictObject({}),
     read: (site) => ({ data: site.theme }),
   }),
+  /** What each theme setting does and takes (#2113), from the one description of them (#2111). */
+  themeSettings: defineQuery({
+    description:
+      "Every setting a theme has, for setThemeTokens: its path in the tokens (spacing, typeScale.<style>.<part>), what it does to the pages, and the values it takes. Settings of a kind (the colours, the text styles) are described once, with what each is for. theme gives what the site has now.",
+    input: z.strictObject({}),
+    read: () => ({ data: themeSettings() }),
+  }),
+  /** The built-in themes and font pairings (#2109), in the words the person chooses them by. */
+  themeChoices: defineQuery({
+    description:
+      "The built-in themes and the tested font pairings to choose from, each with its name, what it's like and who it suits (about): match them to the business and the person's style brief. A theme's id is what switchTheme takes; a pairing's tokens are what setThemeTokens takes as they are, worked out for the site's theme as it is now, so with a switch give switchTheme the pairing's id instead. theme is the one the site has, or had before its tokens were changed, and pairing the one its fonts are now, if either is listed.",
+    input: z.strictObject({}),
+    read: (site) => {
+      const { fonts, own, preset } = site.theme;
+      const current = pairingOf(fonts);
+      return {
+        data: {
+          // One of the person's own has only its start in common with a built-in one.
+          ...(own === undefined ? { theme: preset } : {}),
+          ...(current === undefined ? {} : { pairing: current.id }),
+          themes: THEME_PRESETS.map((theme) => ({
+            id: theme.preset,
+            ...presetWords(theme.preset),
+            scheme: theme.scheme,
+          })),
+          pairings: FONT_PAIRINGS.map((pairing) => {
+            const { accent, ...rest } = pairedFonts(fonts, pairing);
+            return {
+              id: pairing.id,
+              ...pairingWords(pairing.id),
+              // The accent only where it goes with the headings: one the person chose stays.
+              tokens: { fonts: accent.family === rest.heading.family ? { ...rest, accent } : rest },
+            };
+          }),
+        },
+      };
+    },
+  }),
   /** A theme change checked, not made (AS-6): what it would change, and what it'd leave hard to read. */
   checkThemeTokens: defineQuery({
-    description: `Checks a theme change without making it: it takes what setThemeTokens takes, changes nothing and asks the person nothing. Answers with changes, each theme value the change would set (its path, its value now and after; null where there is none), and contrast, when the theme would leave colours hard to read: the pairs that fail WCAG AA, as Site Check finds them, at most ${MOST_CONTRAST_PAIRS} with those this change would make first (total counts them all, and more says some aren't listed). The fixes are meant to be sent together, merged into one setThemeTokens call or one after another: each is a shade of one colour, whose tokens setThemeTokens takes as they are, and a pair's fix names the one that makes it read once all are sent. On a theme without reversed colours of its own, a fix for a reversed colour gives it them all, so they stop following the page's colours. Your own colours (ownColors) aren't checked here: Site Check checks one where an element uses it as text. Tokens setThemeTokens would refuse (not a theme, or dropping one of your colours still in use) get the same refusal; it doesn't check Content mode or whether the person would allow the change.`,
+    description: `Checks a theme change without making it: it takes what setThemeTokens takes, changes nothing and asks the person nothing. Answers with changes, each theme value the change would set (its path, its value now and after; null where there is none), and contrast, when the theme would leave colours hard to read: the pairs that fail WCAG AA, as Site Check finds them, at most ${MOST_CONTRAST_PAIRS} with those this change would make first (total counts them all, and more says some aren't listed). The fixes are meant to be sent together, merged into one setThemeTokens call or one after another: each is a shade of one colour, whose tokens setThemeTokens takes as they are, and a pair's fix names the one that makes it read once all are sent. On a theme without reversed colours of its own, a fix for a reversed colour gives it them all, so they stop following the page's colours. Your own colours (ownColors) aren't checked here: Site Check checks one where an element uses it as text. Tokens setThemeTokens would refuse (not a theme, another theme's preset, or dropping one of your colours still in use) get the same refusal; it doesn't check Content mode or whether the person would allow the change.`,
     input: themeTokensInput,
     read: (site, input, { catalogue }) => {
       const next = nextTheme(catalogue, site, input.tokens);

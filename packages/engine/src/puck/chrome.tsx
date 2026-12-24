@@ -211,10 +211,12 @@ ${EMPTY_TABLE_BODY}::after {
 }
 /*
  * One of the site's own components that nothing draws yet (C1): its name in a dashed box, in the
- * chrome's own colours and font, so no site theme makes it unreadable.
+ * chrome's own colours and font, so no site theme makes it unreadable. A name without spaces, of
+ * up to 100 characters, breaks inside the box in a narrow column or on a phone.
  */
 .${NOT_READY_CLASS} {
   box-sizing: border-box;
+  overflow-wrap: anywhere;
   padding: 16px;
   border: 1px dashed ${CHROME_COLOURS.unpublished};
   border-radius: 4px;

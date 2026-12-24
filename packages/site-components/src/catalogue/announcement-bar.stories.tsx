@@ -13,6 +13,7 @@ const defaults = siteLibrary.components.AnnouncementBar?.defaults;
 
 /** The Announcement bar as the Add panel places it, above the Header (6.4). */
 export const AnnouncementBar: Story = {
+  tags: ["wide"],
   args: {
     nodes: [
       { type: "AnnouncementBar", props: { id: "announcement-bar", ...defaults } },

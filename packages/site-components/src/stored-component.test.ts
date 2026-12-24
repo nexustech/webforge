@@ -117,6 +117,55 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
     expect(kept([{ id: "a", caption: "One" }])).toEqual({ rows: [{ id: "a", caption: "One" }] });
   });
 
+  it("keeps a list's own default for an item's field only where that field can hold it", () => {
+    const rows = {
+      kind: "list" as const,
+      label: "Rows",
+      itemLabel: "Row",
+      fields: {
+        caption: { kind: "text" as const, label: "Caption" },
+        size: {
+          kind: "select" as const,
+          label: "Size",
+          options: [{ label: "Small", value: "sm" }],
+        },
+      },
+      defaults: { caption: 42, size: "sm" },
+    };
+    const def = withStoredComponents(siteLibrary, [
+      component("pricecard0000000", { fields: { rows }, defaults: {} }),
+    ]).components["custom:pricecard0000000"];
+
+    // Add item copies a list's defaults into each item: a number in a text field never gets there.
+    const field = def?.fields.rows;
+    expect(field?.kind === "list" ? field.defaults : undefined).toEqual({ size: "sm" });
+  });
+
+  it("sets a field per device only where Webforge's own components may, so rich text never is", () => {
+    const perDevice = {
+      $responsive: { desktop: "<p>Hi</p>", mobile: "<p>Hi<script>x()</script></p>" },
+    };
+    const def = withStoredComponents(siteLibrary, [
+      component("pricecard0000000", {
+        fields: {
+          blurb: { kind: "richtext", label: "Blurb", responsive: true },
+          size: {
+            kind: "select",
+            label: "Size",
+            responsive: true,
+            options: [{ label: "Small", value: "sm" }],
+          },
+        },
+        defaults: { blurb: perDevice, size: { $responsive: { desktop: "sm" } } },
+      }),
+    ]).components["custom:pricecard0000000"];
+
+    expect(def?.fields.blurb?.responsive).toBeUndefined();
+    expect(def?.fields.size?.responsive).toBe(true);
+    // Rich text per device is cleaned nowhere, so its default never reaches a page.
+    expect(def?.defaults).toEqual({ size: { $responsive: { desktop: "sm" } } });
+  });
+
   it("leaves out a field's options only Webforge's own components set", () => {
     const def = withStoredComponents(siteLibrary, [
       component("pricecard0000000", {

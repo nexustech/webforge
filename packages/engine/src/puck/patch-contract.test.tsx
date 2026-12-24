@@ -27,6 +27,8 @@ import { puckPrivateApi } from "./puck-dom.js";
 //  12. A page wider than the canvas once scaled starts at the canvas's left edge, and a zoom keeps
 //      the middle of what was shown: puck-engine.test.tsx; e2e/app/canvas-toolbar.spec.ts (#1829).
 //  13. The canvas's loader timer cleared as the canvas unmounts: below (#2781).
+//  14. A rich-text editor sends nothing as it mounts: rich-text-library.test.tsx; a version
+//      restored while typing in apps/desktop's held-text-list.test.tsx (#2159).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;

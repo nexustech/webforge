@@ -1,6 +1,26 @@
-import { isChildList, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { isChildList, isResponsiveValue, type NodeDoc, type SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "./component-def.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
+
+/**
+ * A rich text field's `value` cleaned: its markup, or each device's where a file sets it per device,
+ * which no component's rich text is but a file can still say (C4); `value` itself when nothing
+ * changed.
+ */
+function cleanRichText(value: unknown): unknown {
+  if (typeof value === "string") return sanitizeStoredRichText(value);
+  if (typeof value !== "object" || value === null || !isResponsiveValue(value)) return value;
+  const devices: Record<string, unknown> = value.$responsive;
+  const cleaned = Object.fromEntries(
+    Object.entries(devices).map(([device, each]) => [
+      device,
+      typeof each === "string" ? sanitizeStoredRichText(each) : each,
+    ]),
+  );
+  return Object.entries(cleaned).every(([device, each]) => each === devices[device])
+    ? value
+    : { $responsive: cleaned };
+}
 
 /** `node` with its rich text cleaned, slots included; `node` itself when nothing changed. */
 function cleanNode(node: NodeDoc, library: ComponentLibrary): NodeDoc {
@@ -9,8 +29,8 @@ function cleanNode(node: NodeDoc, library: ComponentLibrary): NodeDoc {
   const props = Object.fromEntries(
     Object.entries(node.props).map(([name, value]) => {
       const cleaned =
-        fields[name]?.kind === "richtext" && typeof value === "string"
-          ? sanitizeStoredRichText(value)
+        fields[name]?.kind === "richtext"
+          ? cleanRichText(value)
           : isChildList(value)
             ? withCleanRichText(value, library)
             : value;

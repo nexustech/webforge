@@ -112,6 +112,11 @@ export function isMessageKey(key: string): key is MessageKey {
   return app.has(key);
 }
 
+/** The message of `key`, one built from data, if the catalogue has it ({@link isMessageKey}). */
+export function messageFor(key: string): string | undefined {
+  return isMessageKey(key) ? t(key) : undefined;
+}
+
 /**
  * Whether `base` names a plural of the catalogue, `base.one` and `base.other`: for a base built
  * from data, such as a Site Check rule's verdict (`siteCheck.rule.<id>.fail`), which the compiler

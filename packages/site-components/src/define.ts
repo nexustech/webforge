@@ -21,25 +21,12 @@ import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { textValue } from "./bindings.js";
 import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
 import type { BusinessFact } from "./component-facts.js";
+import { TOKEN_KINDS } from "./field-values.js";
 import { isIconName } from "./icons.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
 import { PageHeadingHere, SectionTitleAppearance } from "./typography.js";
-
-/**
- * Field kinds whose values are design tokens (C4): a choice from the component's own options, a
- * step, on or off, a theme colour, a spacing size. Only these may style a component or differ per
- * device; free values (text, links, images) are content.
- */
-const TOKEN_KINDS: ReadonlySet<FieldDef["kind"]> = new Set([
-  "select",
-  "toggle",
-  "slider",
-  "color",
-  "spacing",
-  "box",
-]);
 
 /** The longest name an option group may have (UX-13), in characters. */
 const MAX_OPTION_GROUP = 40;

@@ -120,7 +120,7 @@ export const MAIN_TOOLS = [
     kind: "query",
     input: NOTHING,
     description:
-      "What createSiteFromBrief chooses from: each business type with its kinds, templates (their pages, by id and title) and page recipes; the theme presets; and the curated palettes. Needs no site open.",
+      "What createSiteFromBrief chooses from: each business type with its kinds, templates (their pages, by id and title) and page recipes; the themes, each with its name, what it's like and who it suits (about); and the curated palettes. Needs no site open.",
     answeredBy: "main",
     savesVersionFirst: false,
     forAssistant: false,

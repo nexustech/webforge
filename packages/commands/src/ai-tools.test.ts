@@ -20,12 +20,13 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
   it("gives DG-1's points, one a line, the animations last (5.49)", () => {
     const lines = DESIGN_GUIDANCE.split("\n");
     const points = [
-      "theme preset",
+      "start from the theme that suits",
       "keep its fonts",
       "outline's styleBrief",
       "weigh it before you style",
       "proposing new text with updateSettings",
-      "Change the look in the theme",
+      "A new look: choose a theme (themeChoices, switchTheme)",
+      "not each element",
       "checkThemeTokens",
       "Brand colour",
       "never two of a kind in a row",

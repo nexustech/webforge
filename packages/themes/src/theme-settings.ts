@@ -408,6 +408,21 @@ export function setTokenValue(theme: ThemeTokens, setting: TokenSetting, value: 
   }
 }
 
+/**
+ * Gives `theme`, a draft being changed, `setting`'s token as `from` stores it: none where `from`
+ * has none, so an optional one it never set stays unset ({@link tokenValue} would read its first).
+ */
+export function keepTokenValue(theme: ThemeTokens, from: ThemeTokens, setting: TokenSetting): void {
+  const value = valueAt(from, setting.path);
+  if (value !== undefined) {
+    setTokenValue(theme, setting, value);
+    return;
+  }
+  const [key, inner] = setting.path;
+  const holder = inner === undefined ? theme : valueAt(theme, [key]);
+  if (typeof holder === "object" && holder !== null) Reflect.deleteProperty(holder, inner ?? key);
+}
+
 /** How many sizes each style moves at each of {@link TEXT_SCALES}. */
 const SCALE_STEP: Readonly<Record<TextScale, number>> = { smaller: -1, standard: 0, larger: 1 };
 

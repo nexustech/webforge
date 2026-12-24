@@ -1,4 +1,4 @@
-import { isMessageKey, type MessageKey, t } from "@webforge/i18n";
+import { type MessageKey, messageFor, t } from "@webforge/i18n";
 // biome-ignore lint/plugin/no-fixed-component-list: Diagnostics never names a site's own component, the person's content (#2158)
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IDS } from "@webforge/templates";
@@ -39,21 +39,19 @@ function wordsOf(
   name: string,
   commandLabel: (id: string) => string | undefined,
 ): string | undefined {
-  // A key made from the name, when the catalogue has it.
-  const keyed = (key: string) => (isMessageKey(key) ? t(key) : undefined);
   switch (field) {
     case "sites.started":
-      return keyed(`diagnostics.name.start.${name}`);
+      return messageFor(`diagnostics.name.start.${name}`);
     case "sites.templates":
       return (TEMPLATE_IDS as readonly string[]).includes(name)
-        ? keyed(`template.${name}.name`)
+        ? messageFor(`template.${name}.name`)
         : undefined;
     case "sites.published":
-      return keyed(`diagnostics.name.host.${name}`);
+      return messageFor(`diagnostics.name.host.${name}`);
     case "quickStart.created":
     case "quickStart.cancelled":
       return (QUICK_START_STEPS as readonly string[]).includes(name)
-        ? keyed(`quickStart.step.${name}`)
+        ? messageFor(`quickStart.step.${name}`)
         : undefined;
     case "tour.closedAt":
       // Counted from 0; people count from 1.
@@ -66,7 +64,7 @@ function wordsOf(
       const family = COMMAND_FAMILIES.find((each) => each === name);
       if (family !== undefined) return t(FAMILY_WORDS[family]);
       // Not registered now (Advanced mode's, or another version's): its area's words.
-      return keyed(`diagnostics.name.commandArea.${name.split(".")[0] ?? ""}`);
+      return messageFor(`diagnostics.name.commandArea.${name.split(".")[0] ?? ""}`);
     }
     case "used.added":
       // Webforge's own components only: the summary never names a site's own (#2158), which is
@@ -76,21 +74,21 @@ function wordsOf(
     case "failures.publish":
     case "failures.save":
     case "failures.files":
-      return keyed(`diagnostics.name.failure.${name}`);
+      return messageFor(`diagnostics.name.failure.${name}`);
     case "siteCheck.must":
     case "siteCheck.should":
     case "siteCheck.tip":
-      return keyed(`siteCheck.rule.${name}`);
+      return messageFor(`siteCheck.rule.${name}`);
     case "aiApps.apps":
       return AI_CLIENTS.find((client) => client.id === name)?.label();
     case "aiApps.tools":
     case "assistant.tools":
-      return keyed(`diagnostics.name.tool.${name}`);
+      return messageFor(`diagnostics.name.tool.${name}`);
     case "aiApps.outcomes":
     case "assistant.toolStates":
-      return keyed(`diagnostics.name.outcome.${name}`);
+      return messageFor(`diagnostics.name.outcome.${name}`);
     case "assistant.messages":
-      return keyed(`diagnostics.name.message.${name}`);
+      return messageFor(`diagnostics.name.message.${name}`);
     default:
       return undefined;
   }

@@ -82,7 +82,7 @@ it("sends the text being typed, and keeps the person typing, as it draws with an
   expect(document.activeElement).toBe(now);
 });
 
-it("draws a page that comes with another list of components after the list, while text is held (C1)", async () => {
+it("draws a page that comes with another list of components, while text is held, never as a stand-in (C1)", async () => {
   element = document.createElement("div");
   document.body.append(element);
   engine = createPuckEngine({ iframe: false });
@@ -109,7 +109,8 @@ it("draws a page that comes with another list of components after the list, whil
   const observer = new MutationObserver(() => shown.push(element?.textContent ?? ""));
   observer.observe(element, { childList: true, subtree: true, characterData: true });
 
-  // A keystroke Puck still holds back, then a list with a Badge and a page that has one.
+  // A keystroke Puck still holds back, then a list with a Badge and a page that has one. The page
+  // is Puck's at once; the list follows as soon as the held text is sent, before React draws.
   tiptap.commands.insertContentAt(tiptap.state.doc.content.size - 1, " Indeed.");
   const badge = {
     label: "Badge",
@@ -126,4 +127,50 @@ it("draws a page that comes with another list of components after the list, whil
 
   expect(element.querySelector(".t-badge")?.textContent).toBe("New badge");
   expect(shown.filter((text) => text.includes(t("puck.canvas.unknownElement")))).toEqual([]);
+});
+
+it("sends nothing as another list of components draws its rich texts anew, but the text held, once", async () => {
+  element = document.createElement("div");
+  document.body.append(element);
+  engine = createPuckEngine({ iframe: false });
+  const edits: EngineEdit[] = [];
+  engine.onUserEdit((edit) => edits.push(edit));
+  const three: PageDoc = {
+    root: { props: {} },
+    content: ["One", "Two", "Three"].map((word, index) => ({
+      type: "Text",
+      props: { id: `t${index}`, body: `<p>${word}.</p>` },
+    })),
+  };
+  await act(async () => {
+    engine?.mount(element as HTMLDivElement, {
+      library,
+      theme: { ...DEFAULT_THEME, preset: "test" },
+    });
+    engine?.loadPage(three, { header: [], footer: [] });
+  });
+  await settle();
+  await act(async () => engine?.select("t1"));
+  await settle();
+  const editable = [...element.querySelectorAll(".ProseMirror")].find(
+    (editor) => editor.textContent === "Two.",
+  ) as (HTMLElement & { editor?: TypingEditor }) | undefined;
+  if (editable?.editor === undefined) throw new Error("No rich-text editor");
+  const tiptap = editable.editor;
+  await act(async () => editable.focus());
+  await settle();
+  edits.length = 0;
+
+  // A keystroke Puck still holds back, then another list: every editor mounts anew.
+  tiptap.commands.insertContentAt(tiptap.state.doc.content.size - 1, " Indeed");
+  engine.setLibrary({ components: { Text: { ...text } } });
+  await settle();
+  await settle();
+
+  // Tiptap's `setEditable` sends an "update" as each editor mounts unless told not to (our Puck
+  // patch, ADR 0007 item 14): each would send its text as a change, after any page sent with the
+  // list.
+  const bodies = edits.flatMap((edit) => (edit.page?.content ?? []).map((node) => node.props.body));
+  expect(edits).toHaveLength(1);
+  expect(bodies).toContain("<p>Two. Indeed</p>");
 });
