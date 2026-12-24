@@ -1,8 +1,10 @@
 import { t } from "@webforge/i18n/components";
 import {
+  choicesOf,
   imageValueSchema,
   isResponsiveValue,
   linkValueSchema,
+  RESERVED_ITEM_FIELDS,
   type Responsive,
   responsiveBoxOf,
   type TextStyle,
@@ -25,7 +27,6 @@ import type {
   ComponentPlace,
   DefaultsOf,
   FieldDef,
-  FieldOption,
   RenderPropsOf,
   ValuesOf,
 } from "./schema.js";
@@ -145,20 +146,6 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   readonly lookTarget?: boolean;
 };
 
-/** The choices of a field with a fixed set of them, if it has one. */
-function choicesOf(field: FieldDef): readonly FieldOption[] | undefined {
-  switch (field.kind) {
-    case "select":
-    case "color":
-    case "spacing":
-      return field.options;
-    case "slider":
-      return field.steps;
-    default:
-      return undefined;
-  }
-}
-
 /** `value`, or with `one` applied to each device's value if it is set per device (F-ED-4). */
 function eachDevice(value: unknown, one: (value: unknown) => unknown): unknown {
   if (!isResponsiveValue(value as Responsive<unknown>)) return one(value);
@@ -183,7 +170,7 @@ function desktopOf(value: unknown): unknown {
  * the field's `unset`), else the first choice; an invalid image or link is left out; text is something to render.
  */
 function valueReader(field: FieldDef, initial: unknown): (value: unknown) => unknown {
-  const choices = choicesOf(field)?.map((choice) => choice.value);
+  const choices = choicesOf(field);
   // A field without a default reads as it draws while unset (`unset`): Gradient opacity's 50%.
   const fallback = desktopOf(initial ?? field.unset);
   const one = (value: unknown): unknown => {
@@ -359,12 +346,6 @@ function withAppearance(output: ReactNode, classes: string, lookTarget: boolean)
  *
  * `variants` add the layout choice described at {@link ComponentSpec}.
  */
-/**
- * Names a list field's items can't give a field: `id` is the item's own, and `type` and `props`
- * would make it look like an element, so a site holding it would no longer open (R14).
- */
-const RESERVED_ITEM_FIELDS: ReadonlySet<string> = new Set(["id", "type", "props"]);
-
 export function defineComponent<const F extends Fields, const Variant extends string = never>(
   spec: ComponentSpec<F, Variant> & { readonly defaults: NoInfer<DefaultsOf<F>> },
 ): ComponentDef {
@@ -480,9 +461,8 @@ function build<const F extends Fields, const Variant extends string = never>(
         fail(`puts "${fieldName}" in an option group without an id such as "typography"`);
       }
     }
-    const choices = choicesOf(field);
-    if (choices !== undefined) {
-      const values = choices.map((choice) => choice.value);
+    const values = choicesOf(field);
+    if (values !== undefined) {
       if (values.length === 0) fail(`offers no choices for "${fieldName}"`);
       if (new Set(values).size !== values.length) fail(`offers a choice twice for "${fieldName}"`);
       // A default set per device (F-ED-4) has a value for each device it sets.

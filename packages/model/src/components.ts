@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { RESERVED_NODE_PROPS } from "./documents.js";
-import { type FieldData, fieldDataSchema, fieldNameSchema } from "./field-data.js";
+import { choicesOf, type FieldData, fieldDataSchema, fieldNameSchema } from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
+import { responsiveSchema } from "./responsive.js";
 
 /**
  * A site's own components (ADR 0028, C1): sections and elements the person made, or had an AI app
@@ -93,41 +94,26 @@ const isOwnFieldName = (name: string): boolean =>
 /** A list item's field, as a list field holds it. */
 type ListItemFieldData = Extract<FieldData, { readonly kind: "list" }>["fields"][string];
 
-/** `field`'s choices by value: a select's options, a slider's steps, a colour's or a spacing's. */
-function choicesOf(field: FieldData | ListItemFieldData): readonly string[] | undefined {
-  switch (field.kind) {
-    case "select":
-    case "color":
-    case "spacing":
-      return field.options.map((choice) => choice.value);
-    case "slider":
-      return field.steps.map((choice) => choice.value);
-    default:
-      return undefined;
-  }
-}
-
 /**
- * Whether `value` is one of `choices`: the choice itself, or one for each device (a responsive
- * value, F-ED-4), each one of them.
+ * What a choice field's default may be: one of its `choices`, or, for a field set per device
+ * (`responsive`, F-ED-4), one for each device as `responsiveSchema` reads them.
  */
-const isChoice = (value: unknown, choices: readonly string[]): boolean =>
-  typeof value === "string"
-    ? choices.includes(value)
-    : typeof value === "object" &&
-      value !== null &&
-      !Array.isArray(value) &&
-      Object.values(value).every((each) => typeof each === "string" && choices.includes(each));
+const choiceSchema = (choices: readonly string[], perDevice: boolean): z.ZodType => {
+  const one = z.string().refine((value) => choices.includes(value));
+  return perDevice ? responsiveSchema(one) : one;
+};
 
 /**
  * Checks the choice fields of `fields`, with their `defaults`, at `path`: each has a choice, none
- * repeated, and its default, when it has one, is one of them.
+ * repeated, and its default, when it has one, is one of them. A list's `items` are never set per
+ * device, whatever their fields say, as a value a field may hold is read (`fieldValueSchema`).
  */
 function checkChoices(
   fields: Readonly<Record<string, FieldData | ListItemFieldData>>,
   defaults: Readonly<Record<string, unknown>>,
   path: readonly (string | number)[],
   ctx: z.RefinementCtx,
+  items: boolean,
 ): void {
   for (const [name, field] of Object.entries(fields)) {
     const choices = choicesOf(field);
@@ -139,7 +125,11 @@ function checkChoices(
         path: [...path, "fields", name],
       });
     }
-    if (Object.hasOwn(defaults, name) && !isChoice(defaults[name], choices)) {
+    const perDevice = !items && field.responsive === true;
+    if (
+      Object.hasOwn(defaults, name) &&
+      !choiceSchema(choices, perDevice).safeParse(defaults[name]).success
+    ) {
       ctx.addIssue({
         code: "custom",
         message: "A default is one of its field's choices",
@@ -155,7 +145,7 @@ const descriptorFieldSchema = fieldDataSchema
   })
   .superRefine((field, ctx) => {
     // A list's items' choices, with the defaults a new item takes.
-    if (field.kind === "list") checkChoices(field.fields, field.defaults, [], ctx);
+    if (field.kind === "list") checkChoices(field.fields, field.defaults, [], ctx, true);
   });
 
 /**
@@ -188,7 +178,7 @@ const componentDescriptorSchema = z
         });
       }
     }
-    checkChoices(descriptor.fields, descriptor.defaults, [], ctx);
+    checkChoices(descriptor.fields, descriptor.defaults, [], ctx, false);
     const size = jsonLength({ fields: descriptor.fields, defaults: descriptor.defaults });
     if (size === undefined) {
       ctx.addIssue({ code: "custom", message: "A default can't be stored", path: ["defaults"] });
