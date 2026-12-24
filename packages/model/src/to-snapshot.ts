@@ -1,5 +1,6 @@
 import { settingValues } from "./bindings.js";
 import { collectionItems, collectionOf, itemValues, withoutPictureLinks } from "./collections.js";
+import type { SnapshotComponent } from "./components.js";
 import { fileKey, keptAddressesOf, keptAddressWorks, pageFiles } from "./kept-addresses.js";
 import { isImageMeta } from "./media.js";
 import { type SiteSettings, siteLabelsOf } from "./settings.js";
@@ -138,7 +139,23 @@ export function siteToSnapshot(
     },
     ...(hasCode(site.code) ? { code: site.code } : {}),
     ...collectionsOf(site),
+    ...componentsOf(site),
     ...redirectsOf(site),
+  };
+}
+
+/**
+ * The site's own components (C1), without whether each is kept, a label and never trust (ADR 0028
+ * point 2), and without their source, which nothing in a build runs yet. None for a site without
+ * any.
+ */
+function componentsOf(site: SiteDoc): { components?: Record<string, SnapshotComponent> } {
+  const components = Object.values(site.components);
+  if (components.length === 0) return {};
+  return {
+    components: Object.fromEntries(
+      components.map(({ kept: _kept, source: _source, ...component }) => [component.id, component]),
+    ),
   };
 }
 

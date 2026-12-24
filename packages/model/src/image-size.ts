@@ -19,11 +19,71 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const u16 = (bytes: Uint8Array, at: number) => ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
 const u32 = (bytes: Uint8Array, at: number) => u16(bytes, at) * 0x10000 + u16(bytes, at + 2);
 
-/** Width and height from a PNG's IHDR chunk, which must come first. */
-function pngSize(bytes: Uint8Array): { width: number; height: number } | undefined {
+type Size = { readonly width: number; readonly height: number };
+
+/** `stored` as `orientation` shows it: a quarter turn (5 to 8) swaps its width and height. */
+const shownSize = (stored: Size, orientation: number | undefined): Size =>
+  orientation !== undefined && orientation >= 5 && orientation <= 8
+    ? { width: stored.height, height: stored.width }
+    : stored;
+
+/** The CRC-32 of `bytes` from `start` to `end`, as a PNG chunk is checked by. */
+export function crc32(bytes: Uint8Array, start: number, end: number): number {
+  let crc = 0xffffffff;
+  for (let at = start; at < end; at += 1) {
+    crc ^= bytes[at] ?? 0;
+    for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** PNG chunk types, as the four letters read as a number. */
+const IHDR = 0x49484452;
+const IDAT = 0x49444154;
+const EXIF_CHUNK = 0x65584966; // "eXIf"
+
+/** What a PNG chunk has besides its data: its length, its type and its checksum. */
+const CHUNK_FRAME = 12;
+
+/** How many of a PNG's chunks are read, looking for its EXIF: far more than come before its pixels. */
+const MAX_PNG_CHUNKS = 64;
+
+/** How many bytes of EXIF chunks are checksummed: as much as a JPEG's EXIF can hold. */
+const MAX_EXIF_CHECKED = 65_536;
+
+/**
+ * The orientation (1 to 8) a PNG's EXIF says it's shown at, or `undefined` for one that says none.
+ * As Chromium reads it, which draws the canvas: from the first `eXIf` chunk whose checksum is
+ * right, whatever it holds, and only one before the image data. The size here and the export's
+ * pixels both come from this one reader, so they agree. A crafted file costs next to nothing: it's
+ * read in place, and past {@link MAX_PNG_CHUNKS} or {@link MAX_EXIF_CHECKED} it has no orientation.
+ */
+export function pngOrientation(bytes: Uint8Array): number | undefined {
+  let at = PNG_SIGNATURE.length;
+  let checksLeft = MAX_EXIF_CHECKED;
+  for (let read = 0; read < MAX_PNG_CHUNKS && at + CHUNK_FRAME <= bytes.length; read += 1) {
+    const length = u32(bytes, at);
+    const type = u32(bytes, at + 4);
+    const data = at + 8;
+    const end = data + length;
+    if (type === IDAT || end + 4 > bytes.length) return undefined;
+    if (type === EXIF_CHUNK) {
+      if (length > checksLeft) return undefined;
+      checksLeft -= length;
+      if (crc32(bytes, at + 4, end) === u32(bytes, end)) {
+        return exifOrientation(bytes, data, end, "chromium");
+      }
+    }
+    at = end + 4;
+  }
+  return undefined;
+}
+
+/** A PNG's width and height, as it's shown, from its IHDR chunk, which must come first. */
+function pngSize(bytes: Uint8Array): Size | undefined {
   // Signature (8), chunk length (4), "IHDR" (4), then width and height.
-  const ihdr = String.fromCharCode(...bytes.subarray(12, 16));
-  return ihdr === "IHDR" ? { width: u32(bytes, 16), height: u32(bytes, 20) } : undefined;
+  if (u32(bytes, 12) !== IHDR) return undefined;
+  return shownSize({ width: u32(bytes, 16), height: u32(bytes, 20) }, pngOrientation(bytes));
 }
 
 /** Start-of-frame markers, which carry the size; C4 (DHT), C8 (JPG) and CC (DAC) are not. */
@@ -35,27 +95,31 @@ const JPEG_FRAME_MARKERS = new Set([
 const EXIF_SIGNATURE = [0x45, 0x78, 0x69, 0x66, 0, 0];
 
 /**
- * Whether the EXIF in a JPEG segment's data, from `start` to `end`, says the photo is shown a
- * quarter turn from how it's stored (its orientation is 5 to 8), so its width and height swap;
- * `undefined` for a segment that isn't EXIF or gives no orientation, so a later one may. Read from
- * its first directory, which holds the photo's own tags; nothing past the segment is read, whatever
- * its offsets and counts claim. As lenient as jSquash's reader, which turns the pixels: it doesn't
- * check the tag's type or count. Read in place: a crafted file can hold millions of segments, and a
- * view of each would hold the app up for seconds.
+ * The orientation given by the EXIF in `bytes` from `tiff` (its TIFF header) to `end`; `undefined`
+ * if it gives none. Read from its first directory, which holds the picture's own tags; nothing past
+ * `end` is read, whatever its offsets and counts claim. Read in place: a crafted file can hold
+ * millions of segments, and a view of each would hold the app up for seconds.
+ *
+ * Its two readers differ over a damaged entry, and each picture's size follows the one that turns
+ * its pixels. `jsquash` (a JPEG's) takes the first entry with the tag, without checking its type
+ * or count, though its value may be no orientation there is. `chromium` (a PNG's) takes the first
+ * that is one short from 1 to 8.
  */
-function quarterTurned(bytes: Uint8Array, start: number, end: number): boolean | undefined {
-  const tiff = start + EXIF_SIGNATURE.length;
+function exifOrientation(
+  bytes: Uint8Array,
+  tiff: number,
+  end: number,
+  as: "jsquash" | "chromium",
+): number | undefined {
   if (tiff + 8 > end) return undefined;
-  for (let index = 0; index < EXIF_SIGNATURE.length; index += 1) {
-    if (bytes[start + index] !== EXIF_SIGNATURE[index]) return undefined;
-  }
   const littleEndian = u16(bytes, tiff) === 0x4949; // "II"; "MM" is big-endian.
   if (!littleEndian && u16(bytes, tiff) !== 0x4d4d) return undefined;
   const short = (at: number) =>
     littleEndian ? (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8) : u16(bytes, at);
+  const long = (at: number) =>
+    littleEndian ? short(at + 2) * 0x10000 + short(at) : short(at) * 0x10000 + short(at + 2);
   if (short(tiff + 2) !== 42) return undefined;
-  const [high, low] = littleEndian ? [tiff + 6, tiff + 4] : [tiff + 4, tiff + 6];
-  const directory = tiff + short(high) * 0x10000 + short(low);
+  const directory = tiff + long(tiff + 4);
   if (directory + 2 > end) return undefined;
   const count = short(directory);
   for (let entry = 0; entry < count; entry += 1) {
@@ -64,9 +128,19 @@ function quarterTurned(bytes: Uint8Array, start: number, end: number): boolean |
     if (at + 12 > end) return undefined;
     if (short(at) !== 0x0112) continue;
     const value = short(at + 8);
-    return value === 0 ? undefined : value >= 5 && value <= 8;
+    if (as === "jsquash") return value === 0 ? undefined : value;
+    // Type 3 is a short.
+    if (short(at + 2) === 3 && long(at + 4) === 1 && value >= 1 && value <= 8) return value;
   }
   return undefined;
+}
+
+/** The orientation in a JPEG segment's data, from `start` to `end`; `undefined` if it isn't EXIF. */
+function segmentOrientation(bytes: Uint8Array, start: number, end: number): number | undefined {
+  for (let index = 0; index < EXIF_SIGNATURE.length; index += 1) {
+    if (bytes[start + index] !== EXIF_SIGNATURE[index]) return undefined;
+  }
+  return exifOrientation(bytes, start + EXIF_SIGNATURE.length, end, "jsquash");
 }
 
 /**
@@ -80,10 +154,10 @@ const MAX_READ_AFTER_FRAME = 64;
  * stores one taken upright on its side, with an EXIF orientation that turns it (#2597), and a
  * quarter turn (5 to 8) swaps the two. The export's decoder turns the pixels the same way.
  */
-function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefined {
+function jpegSize(bytes: Uint8Array): Size | undefined {
   let at = 2;
-  let stored: { width: number; height: number } | undefined;
-  let turned: boolean | undefined;
+  let stored: Size | undefined;
+  let orientation: number | undefined;
   let readAfterFrame = 0;
   while (at + 9 < bytes.length && bytes[at] === 0xff) {
     if (stored !== undefined) {
@@ -105,15 +179,16 @@ function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefi
     const end = at + 2 + u16(bytes, at + 2);
     // EXIF is in an APP1 segment, as other data can be: the first that gives an orientation
     // counts. It comes before the frame header as a rule, but may follow it.
-    if (marker === 0xe1) turned ??= quarterTurned(bytes, at + 4, Math.min(end, bytes.length));
+    if (marker === 0xe1) {
+      orientation ??= segmentOrientation(bytes, at + 4, Math.min(end, bytes.length));
+    }
     at = end;
   }
-  if (stored === undefined || turned !== true) return stored;
-  return { width: stored.height, height: stored.width };
+  return stored && shownSize(stored, orientation);
 }
 
 /**
- * A JPEG's or PNG's type and size from its first bytes, without decoding it, a JPEG's as its EXIF
+ * A JPEG's or PNG's type and size from its first bytes, without decoding it, as its EXIF
  * orientation shows it; `undefined` for anything else, a truncated header or an image without a
  * size.
  */

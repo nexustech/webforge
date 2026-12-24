@@ -1,5 +1,6 @@
 import type { ComponentConfig } from "@puckeditor/core";
 import { HIDDEN_ATTRIBUTE } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import {
   type ComponentDef,
   type ComponentLibrary,
@@ -9,12 +10,13 @@ import {
   siteLibrary,
   slotComponent,
   textValue,
+  withStoredComponents,
 } from "@webforge/site-components";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { isTextField, toPuckConfig } from "./config.js";
-import { NOTE_ATTRIBUTE } from "./puck-dom.js";
+import { NOT_READY_CLASS, NOTE_ATTRIBUTE } from "./puck-dom.js";
 import { fixedRenderContext } from "./render-context-store.js";
 import { FormatToolbar, RICH_TEXT_OPTIONS } from "./rich-text.js";
 import { ROOT_ZONE } from "./tree.js";
@@ -243,6 +245,30 @@ describe("toPuckConfig", () => {
     expect(renderToStaticMarkup(<Text id="t" title="Hi" size="large" body="x" />)).toBe(
       "<p>Hi|large</p>",
     );
+  });
+
+  it("draws a site's own component, which nothing draws yet, as a notice with its name (C1)", () => {
+    const own = toPuckConfig(
+      withStoredComponents(library, [
+        testComponent("pricecard0000000", {
+          label: "Price card",
+          fields: { title: { kind: "text", label: "Title" } },
+          defaults: { title: "Ours" },
+        }),
+      ]),
+    );
+    const PriceCard = (own.components["custom:pricecard0000000"] as ComponentConfig).render as (
+      props: Record<string, unknown>,
+    ) => ReactNode;
+
+    expect(renderToStaticMarkup(<PriceCard id="p" title="Ours" />)).toBe(
+      `<div class="${NOT_READY_CLASS}">“Price card” isn’t ready to show yet.</div>`,
+    );
+    // Its fields are its descriptor's, as for any component with text (and its example marks).
+    expect(Object.keys(own.components["custom:pricecard0000000"]?.fields ?? {})).toEqual([
+      "title",
+      "examples",
+    ]);
   });
 
   it("drops into a slot of wrapping rows both ways, as into a grid (#1372)", () => {

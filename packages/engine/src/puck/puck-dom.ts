@@ -29,6 +29,12 @@ export const NOTE_ATTRIBUTE = "data-webforge-note";
  */
 export const EXAMPLE_ATTRIBUTE = "data-webforge-example";
 
+/**
+ * The notice the canvas draws for one of the site's own components that nothing draws yet (C1,
+ * #2159): its name, in a dashed box, in place of what C4 will draw. A build leaves it out.
+ */
+export const NOT_READY_CLASS = "wf-not-ready";
+
 /** The class the canvas gives the page's drop zone, its list of sections (config.tsx). */
 export const SECTIONS_ZONE_CLASS = "wf-sections";
 

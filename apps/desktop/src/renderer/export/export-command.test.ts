@@ -210,6 +210,21 @@ describe("exportReport", () => {
     ]);
   });
 
+  it("names a site's own component left out as not ready yet, by the name it was given (C1)", () => {
+    const report = exportReport(
+      {
+        ...exported,
+        warnings: [{ code: "item-not-ready", page: "index", detail: "Price card" }],
+        warningCount: 1,
+      },
+      bakery(),
+    );
+
+    expect(report.issues).toEqual([
+      "On “Home”, “Price card” isn’t ready to show yet, so it was left out.",
+    ]);
+  });
+
   it("says on which line the site's custom.js has a mistake (3.9)", () => {
     const report = exportReport(
       {

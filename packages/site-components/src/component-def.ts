@@ -186,6 +186,12 @@ export type ComponentDef = {
    * its look; `cardStyle`, it's the section drawn for the theme's card style.
    */
   readonly themeControls?: readonly ThemeControl[];
+  /**
+   * One of the site's own components (C1, ADR 0028), not Webforge's: its id in the site's
+   * `components` part and the contract it was written for. Its fields and defaults are its
+   * descriptor's; nothing draws it until C4 (`drawableIn`).
+   */
+  readonly stored?: { readonly id: string; readonly contract: number };
 };
 
 /** One of {@link ComponentDef}'s `themeControls`. */
