@@ -178,6 +178,9 @@ test.describe("an Image already on a short page", () => {
         const grips = root.querySelector<HTMLElement>(".wf-width-grips");
         const image = root.querySelector(".site-image");
         if (grips === null || image === null) return "no width grips";
+        const ends = image.getBoundingClientRect().bottom;
+        // They follow the Image a frame or two after it moves, and until then add nothing.
+        if (Math.abs(grips.getBoundingClientRect().bottom - ends) > 2) return "grips not there yet";
         const shown = root.scrollHeight;
         grips.style.display = "none";
         const without = root.scrollHeight;

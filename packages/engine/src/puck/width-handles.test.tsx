@@ -44,12 +44,10 @@ describe("the width a handle sets (2.17)", () => {
     expect(anchorOf({ left: 0, right: 800 }, column, "centre")).toBe("centre");
   });
 
-  it("puts the moving edge at the pointer: twice as far from the middle when centred", () => {
-    const element = { left: 100, right: 500 };
-    expect(widthAt("left", 420, element)).toBe(320);
-    expect(widthAt("right", 180, element)).toBe(320);
-    expect(widthAt("centre", 460, element)).toBe(320);
-    expect(widthAt("centre", 140, element)).toBe(320);
+  it("changes the width as far as the pointer moves: twice as far when held by its middle", () => {
+    expect(widthAt("left", -80, 400)).toBe(320);
+    expect(widthAt("right", 80, 400)).toBe(480);
+    expect(widthAt("centre", -40, 400)).toBe(320);
   });
 
   it("snaps to the nearest step, full taking the container's width, none wider than it", () => {
@@ -154,15 +152,21 @@ describe("width handles (2.17)", () => {
     ]);
   });
 
-  it.each([
-    ["right", 760, 759],
-    ["left", 40, 41],
-  ])(
-    "keeps the width as its %s grip is pressed inside the edge and barely moved (#2840)",
-    (side, pressed, moved) => {
+  // A Full Image held by its middle, and by the very edge that's gripped.
+  const GRIPPED = [
+    ["right", "centre", 760],
+    ["left", "centre", 40],
+    ["right", "right", 760],
+    ["left", "left", 40],
+  ] as const;
+
+  it.each(GRIPPED)(
+    "keeps the width as its %s grip is pressed inside the edge and barely moved, aligned %s (#2840)",
+    (side, alignment, pressed) => {
       // Full, as wide as Puck's wrapper. Near the page's edge most of a grip's target is over the
       // Image: the edge moves as far as the pointer does, not to it.
-      show("full", 0, 800);
+      show("full", 0, 800, alignment);
+      const moved = pressed + (side === "left" ? 1 : -1);
 
       at(grip(side), "pointerdown", pressed);
       at(grip(side), "pointermove", moved);
@@ -171,6 +175,24 @@ describe("width handles (2.17)", () => {
       expect(drags.map((drag) => [drag.phase, drag.value])).toEqual([
         ["start", "full"],
         ["commit", "full"],
+      ]);
+    },
+  );
+
+  it.each(GRIPPED)(
+    "reaches every width with its %s grip, aligned %s, and Full again (#2840)",
+    (side, alignment, pressed) => {
+      show("full", 0, 800, alignment);
+      const inward = side === "left" ? 1 : -1;
+      at(grip(side), "pointerdown", pressed);
+      for (let far = 0; far <= 800; far += 10)
+        at(grip(side), "pointermove", pressed + inward * far);
+      at(grip(side), "pointermove", pressed);
+
+      const narrower = (imageWidth?.steps ?? []).map((step) => step.value).reverse();
+      expect(drags.filter((drag) => drag.phase === "update").map((drag) => drag.value)).toEqual([
+        ...narrower.slice(1),
+        "full",
       ]);
     },
   );

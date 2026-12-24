@@ -98,15 +98,12 @@ export function anchorOf(
   return "centre";
 }
 
-/** The width that puts the moving edge at `x`, for an element at `left`–`right` held by `anchor`. */
-export function widthAt(
-  anchor: WidthAnchor,
-  x: number,
-  element: { readonly left: number; readonly right: number },
-): number {
-  if (anchor === "left") return x - element.left;
-  if (anchor === "right") return element.right - x;
-  return 2 * Math.abs(x - (element.left + element.right) / 2);
+/**
+ * The width of an element `width` wide, held by `anchor`, once the pointer has moved `outward` from
+ * where it pressed a grip: held by its middle, both its edges move.
+ */
+export function widthAt(anchor: WidthAnchor, outward: number, width: number): number {
+  return width + (anchor === "centre" ? 2 : 1) * outward;
 }
 
 /**
@@ -309,16 +306,17 @@ export function WidthHandles({
       right: box.right - (Number.parseFloat(style.paddingRight) || 0),
     };
     const anchor = anchorOf(rect, inner, props?.alignment);
-    // From the pointer to the edge it holds: the edge stays put until the pointer moves, wherever
-    // the grip was pressed, over the element too near the page's edge (#2840).
-    const toEdge = (grip.dataset["side"] === "left" ? rect.left : rect.right) - event.clientX;
+    // By how far the pointer moves, not where it is: the width stays until it does, wherever the
+    // grip was pressed (over the element, near the page's edge), and on the held edge too (#2840).
+    const from = event.clientX;
+    const outward = grip.dataset["side"] === "left" ? -1 : 1;
     let current = before;
     report("start", before);
 
     const move = (moved: PointerEvent) => {
       const step = nearestStep(
         field.steps,
-        widthAt(anchor, moved.clientX + toEdge, rect),
+        widthAt(anchor, outward * (moved.clientX - from), rect.width),
         inner.right - inner.left,
       );
       if (step === undefined) return;
