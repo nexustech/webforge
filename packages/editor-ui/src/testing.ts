@@ -90,8 +90,8 @@ export function settleToastsAfterEachTest(): void {
   });
 }
 
-/** The content of a menu that {@link menusFadeOut} fades: a dropdown's, or the title bar's. */
-export type FadingMenuSlot = "dropdown-menu-content" | "menubar-content";
+/** The content that {@link menusFadeOut} fades: a dropdown's, the title bar menu's, or a dialog's. */
+export type FadingMenuSlot = "dropdown-menu-content" | "menubar-content" | "dialog-content";
 
 /** What {@link menusFadeOut} gives its tests. */
 export type MenuFade = {
@@ -102,7 +102,7 @@ export type MenuFade = {
 };
 
 /**
- * Has menus fade out as they close, as in the app, in the tests of the `describe` block that calls
+ * Has menus, or dialogs, fade out as they close, as in the app, in the tests of the `describe` block that calls
  * it (#689, #2397). happy-dom runs no animations: here a menu's content says it fades out once
  * closed, so it stays on the page until {@link MenuFade.endFade}.
  */

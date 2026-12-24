@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { optionalLabel } from "@webforge/editor-ui";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { plural, t } from "@webforge/i18n";
 import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { act } from "react";
@@ -55,6 +56,7 @@ afterEach(async () => {
 
 async function render(
   options: {
+    readonly open?: boolean;
     readonly read?: (url: string) => Promise<ArrayLike<number>>;
     readonly initialStep?: QuickStartStep;
     readonly askAbout?: boolean;
@@ -426,6 +428,53 @@ describe("the style brief an AI app's brief gave (AS-1, #2773)", () => {
     await pressEscape();
     expect(question()?.textContent).toContain(t("ui.unsaved.title"));
     expect(onCancel).not.toHaveBeenCalled();
+  });
+});
+
+describe("a quick start opened while the last is still closing (#2773)", () => {
+  menusFadeOut("dialog-content");
+  const label = optionalLabel(t("site.settings.styleBrief"));
+  const briefed = (name: string, styleBrief: string) => ({
+    initialStep: "details" as const,
+    initialAnswers: { ...emptyAnswers(), name, styleBrief },
+  });
+  const first = briefed("Rapidfix", "Bold.");
+  const second = briefed("Rosa's Bakery", "Warm and calm.");
+
+  it("shows the new brief's answers, none of the last one's, and makes its site", async () => {
+    await render(first);
+    await type(field(label), "Bold, typed over.");
+    await render({ open: false });
+    // Fading out, it stays as it was, what was typed included.
+    expect(field(label)?.value).toBe("Bold, typed over.");
+
+    const { onCreate } = await render(second);
+    expect(field(label)?.value).toBe("Warm and calm.");
+    await click(t("quickStart.create"));
+    expect(onCreate.mock.calls[0]?.[0]).toMatchObject({
+      name: "Rosa's Bakery",
+      styleBrief: "Warm and calm.",
+    });
+  });
+
+  it("starts empty when the person opens their own after a brief's, closed or not", async () => {
+    await render(first);
+    await render({ open: false });
+    await render();
+    expect(shownStep()).toContain(t("quickStart.step.business"));
+    expect(field(t("quickStart.name"))?.value).toBe("");
+
+    await render(second);
+    expect(field(label)?.value).toBe("Warm and calm.");
+    await render();
+    expect(field(t("quickStart.name"))?.value).toBe("");
+  });
+
+  it("keeps what's typed while it stays open", async () => {
+    await render(first);
+    await type(field(label), "Bold, typed over.");
+    await render(first);
+    expect(field(label)?.value).toBe("Bold, typed over.");
   });
 });
 

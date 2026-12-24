@@ -100,6 +100,13 @@ export function QuickStartDialog({ open, ...body }: QuickStartDialogProps) {
     recordUsage({ kind: "quickStart", outcome: "cancelled", step: shown.current });
     body.onCancel();
   };
+  // Each opening, and each brief, starts afresh: one shown while the last is still fading out finds
+  // its content there, answers and all. As it closes nothing changes, so it fades out as it was.
+  const { initialAnswers } = body;
+  const [drawn, setDrawn] = useState({ open, initialAnswers, key: 0 });
+  if (drawn.open !== open || (open && drawn.initialAnswers !== initialAnswers)) {
+    setDrawn({ open, initialAnswers, key: open ? drawn.key + 1 : drawn.key });
+  }
   return (
     <Dialog
       open={open}
@@ -107,9 +114,9 @@ export function QuickStartDialog({ open, ...body }: QuickStartDialogProps) {
         if (!next) cancel();
       }}
     >
-      {/* The content mounts with each opening, so the quick start starts afresh every time. */}
       <DialogContent className="flex [--dialog-height:min(44rem,var(--dialog-max-height))] h-(--dialog-height) flex-col sm:max-w-5xl">
         <QuickStartBody
+          key={drawn.key}
           {...body}
           onCancel={cancel}
           onShown={(step) => {
