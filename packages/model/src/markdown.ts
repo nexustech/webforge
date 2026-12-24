@@ -151,8 +151,8 @@ function flanking(
 }
 
 /**
- * Whether `opener` and `closer` are a pair. CommonMark's rule of 3: when either could both open
- * and close, their lengths don't add up to a multiple of 3, unless both are one.
+ * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: when either could both open
+ * and close, lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself.
  */
 const pairs = (opener: Run, closer: Run) =>
   opener.code === closer.code &&
