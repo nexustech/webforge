@@ -1,3 +1,4 @@
+import { testNode as node } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { renderComponent } from "./component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
@@ -25,10 +26,6 @@ const image = { mediaId: "photo" };
 const offers = (type: string, props: Record<string, unknown>) =>
   renderComponent(type, props, context).match(/a-2560/g)?.length ?? 0;
 
-const node = (type: string, id: string, props: Record<string, unknown>) => ({
-  type,
-  props: { id, ...props },
-});
 const inSection = (contentWidth: string, ...content: unknown[]) =>
   offers("Section", { contentWidth, content });
 const inColumns = (layout: unknown, child: unknown) =>

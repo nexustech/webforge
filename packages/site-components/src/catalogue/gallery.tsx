@@ -148,7 +148,7 @@ function galleryClasses(
 type GalleryShows = {
   readonly counts: Counts;
   readonly shape: CutShape | undefined;
-  readonly first?: string;
+  readonly first?: string | undefined;
 };
 
 /**
@@ -190,10 +190,12 @@ function galleryShows(
   shape: CutShape,
   first: string | undefined,
 ): GalleryShows {
-  if (layout !== "featured") {
-    return { counts: COUNTS[across], shape: layout === "masonry" ? undefined : shape };
-  }
-  return { counts: FEATURED_COUNTS[across], shape, ...(first === undefined ? {} : { first }) };
+  const featured = layout === "featured";
+  return {
+    counts: (featured ? FEATURED_COUNTS : COUNTS)[across],
+    shape: layout === "masonry" ? undefined : shape,
+    first: featured ? first : undefined,
+  };
 }
 
 const GalleryContext = createContext<GalleryShows | undefined>(undefined);

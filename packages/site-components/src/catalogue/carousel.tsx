@@ -4,24 +4,23 @@ import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD, SectionWidthContext } from "../frame.js";
 import {
-  PlacedPicture,
+  Picture,
   type PlacedPictureProps,
   pictureField,
   pictureRatio,
-  placedPicture,
+  pictureToDraw,
 } from "../picture.js";
 import { starterItems } from "../section-items.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
 import { ColumnsLayoutContext, imageSizes, spansWindow } from "./column-layouts.js";
+import { IMAGE_SHAPE } from "./image-shapes.js";
 
 const CAROUSEL_LAYOUTS = ["images", "testimonials", "logos"] as const;
 /** The layout of the Carousel a slide is in: its picture's size is the layout's. */
 const CarouselLayoutContext = createContext<(typeof CAROUSEL_LAYOUTS)[number]>("images");
 /** How high a testimonial's photo and a logo show, in px: `size-16` and `max-h-16`. */
 const SMALL_PX = 64;
-/** The shape the Images layout cuts its pictures to: `aspect-video`. */
-const IMAGES_FRAME = { ratio: 16 / 9 };
 const INTERVALS = ["5", "7", "10"] as const;
 /** Autoplay's options, shown together in the Edit panel. */
 const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
@@ -152,21 +151,31 @@ const carousel = defineComponent({
  * A slide's picture, asking for a file no wider than its Carousel's layout shows it (X2, #2811): in
  * Images, its Carousel's whole width, which at Full is the window's (#2812).
  */
-function SlidePicture(props: Omit<PlacedPictureProps, "sizes">) {
+function SlidePicture({ placed, context, ...props }: Omit<PlacedPictureProps, "sizes">) {
   const layout = useContext(CarouselLayoutContext);
   const columns = useContext(ColumnsLayoutContext);
   const sectionPx = useContext(SectionWidthContext);
-  const image = placedPicture(props.placed, props.context);
-  const ratio = image === null ? 1 : pictureRatio(image);
+  const picture = pictureToDraw(placed, context);
+  if (picture === null) return null;
+  const ratio = pictureRatio(picture.image);
   if (layout !== "images") {
-    return <PlacedPicture {...props} sizes={`${Math.ceil(SMALL_PX * Math.max(1, ratio))}px`} />;
+    const sizes = `${Math.ceil(SMALL_PX * Math.max(1, ratio))}px`;
+    return <Picture {...props} {...picture} sizes={sizes} />;
   }
-  const uncapped = () => undefined;
   return (
-    <PlacedPicture
+    <Picture
       {...props}
-      sizes={imageSizes(uncapped, columns, sectionPx, () => IMAGES_FRAME, ratio)}
-      spansWindow={spansWindow(uncapped, columns, sectionPx)}
+      {...picture}
+      sizes={imageSizes(
+        () => undefined,
+        columns,
+        sectionPx,
+        () => IMAGE_SHAPE.wide,
+        ratio,
+      )}
+      spansWindow={spansWindow(undefined, columns, sectionPx)}
+      // Cut to the layout's shape: on the canvas too, a crop's own doesn't win over it.
+      shaped
     />
   );
 }

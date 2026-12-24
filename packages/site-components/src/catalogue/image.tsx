@@ -94,7 +94,7 @@ function ImagePicture({
   const layout = useContext(ColumnsLayoutContext);
   const sectionPx = useContext(SectionWidthContext);
   const maxPx = (breakpoint: Breakpoint) => IMAGE_WIDTH_PX[resolveResponsive(width, breakpoint)];
-  const across = spansWindow(maxPx, layout, sectionPx);
+  const across = spansWindow(maxPx("desktop"), layout, sectionPx);
   const corners = rounded ? " rounded-box" : "";
   // An Image that keeps its picture's shape on every device draws as it did before shapes, byte
   // for byte: the same classes, the Media crop inline and the same `sizes`, so an existing site's

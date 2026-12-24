@@ -1430,6 +1430,25 @@ describe("renderNodesToHtml", () => {
       expect(sizesIn("logos", "full")).toMatch(/^\d+px$/);
     });
 
+    it("shows a picture cropped in Media at the Images layout's shape on the canvas, not its own (#2811)", () => {
+      const cropped = { ...heroImage, aspectRatio: "1 / 1" };
+      const styleIn = (variant: string) => {
+        const slides = [
+          { type: "CarouselSlide", props: { id: "s1", text: "", image: { mediaId: "hero" } } },
+        ];
+        const html = renderNodesToHtml(
+          [{ type: "Carousel", props: { id: "carousel", variant, slides } }],
+          siteLibrary,
+          { ...context, image: () => cropped },
+        );
+        return /<img[^>]*?style="([^"]*)"/.exec(html)?.[1] ?? "";
+      };
+      // An inline aspect-ratio would beat the layout's 16:9 class.
+      expect(styleIn("images")).not.toMatch(/(^|;)aspect-ratio:/);
+      // A logo keeps its own shape, so its crop's.
+      expect(styleIn("logos")).toMatch(/(^|;)aspect-ratio:1 \/ 1/);
+    });
+
     it("keeps the attributes its script reads, and its name, over Advanced ones (#650)", () => {
       const rootOf = (html: string) => html.slice(0, html.indexOf(">"));
       const own = rootOf(carouselHtml({ autoplay: true }));

@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import decodeJpeg from "@jsquash/jpeg/decode.js";
-import encodeJpeg from "@jsquash/jpeg/encode.js";
 import decodePng from "@jsquash/png/decode.js";
 import encodePng from "@jsquash/png/encode.js";
 import decodeWebp, { init as initWebpDecode } from "@jsquash/webp/decode.js";
@@ -23,6 +22,7 @@ import {
   windowWideFiles,
   windowWideUrl,
 } from "./images.js";
+import { memoryCache } from "./memory-cache.test-helper.js";
 import { loadNodeResources } from "./node-resources.js";
 import type { CodecModules, ImageCache } from "./resources.js";
 
@@ -43,29 +43,11 @@ async function process(
   return result;
 }
 
-/** A cache in memory, counting what it was asked for and given. */
-function memoryCache() {
-  const entries = new Map<string, Uint8Array>();
-  const cache: ImageCache = {
-    get: async (key) => entries.get(key),
-    set: async (key, data) => {
-      entries.set(key, data);
-    },
-  };
-  return { cache, entries };
-}
-
 beforeAll(async () => {
   codecs = (await loadNodeResources()).codecs;
   // Initialise the codecs (and the ImageData stand-in) before building test images.
   await process({ id: "x", name: "x", mimeType: "image/jpeg", data: heroPhoto() });
 }, scaledTestTimeout(60_000));
-
-/** A plain JPEG, 3000 × 200. */
-async function wideJpeg(): Promise<Uint8Array> {
-  const data = new Uint8ClampedArray(3000 * 200 * 4).fill(200);
-  return new Uint8Array(await encodeJpeg(new ImageData(data, 3000, 200)));
-}
 
 async function png(width: number, height: number, alpha: number): Promise<Uint8Array> {
   const data = new Uint8ClampedArray(width * height * 4).fill(200);
@@ -373,7 +355,11 @@ describe("an image shown across the window (#2812)", () => {
   });
 
   it("is in the CSS tab's plan as in the export, and never in a picture's one file", async () => {
-    const item = { ...banner(3000), mimeType: "image/jpeg" as const, data: await wideJpeg() };
+    const item = {
+      ...banner(3000),
+      mimeType: "image/jpeg" as const,
+      data: await cornerPhoto(3000, 200),
+    };
     const size = sniffImage(item.data);
     if (size === undefined) throw new Error("no size");
     const { image } = await process(item);

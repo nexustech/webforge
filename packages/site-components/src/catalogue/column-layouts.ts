@@ -140,16 +140,16 @@ const columnShare = (layout: Responsive<ColumnLayout> | null, breakpoint: Breakp
   layout === null ? 1 : WIDEST_COLUMN[resolveResponsive(layout, breakpoint)];
 
 /**
- * Whether an image at most `maxPx` wide, in Columns laid out as `layout` or in none and in a section
+ * Whether an image at most `maxPx` wide on Desktop (none: as wide as it can be), in Columns laid out as `layout` or in none and in a section
  * `sectionPx` wide, shows across the window on Desktop, so it comes in the widest file too
  * (`Picture`'s `spansWindow`, #2812): nothing caps it, as {@link imageSizes} works it out.
  */
 export const spansWindow = (
-  maxPx: (breakpoint: Breakpoint) => number | undefined,
+  maxPx: number | undefined,
   layout: Responsive<ColumnLayout> | null,
   sectionPx: number | undefined,
 ): boolean =>
-  sectionPx === undefined && maxPx("desktop") === undefined && columnShare(layout, "desktop") === 1;
+  sectionPx === undefined && maxPx === undefined && columnShare(layout, "desktop") === 1;
 
 /** `across`, `wider` times as wide: rounded up once it is, so a file is never narrower than shown. */
 export function widen(across: number, wider: number): number {

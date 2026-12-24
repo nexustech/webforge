@@ -42,9 +42,10 @@ import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { tailwindLoaders } from "../src/css.js";
+import { memoryCache } from "../src/memory-cache.test-helper.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline } from "../src/pipeline.js";
-import type { ImageCache, PipelineResources } from "../src/resources.js";
+import type { PipelineResources } from "../src/resources.js";
 import { buildEvents, buildSite } from "../src/site-build/run.js";
 import type { BuildEvent, BuildMode, BuiltSite } from "../src/site-build/types.js";
 
@@ -1552,13 +1553,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
     "reads nothing and encodes nothing for images the cache has (a second export)",
     async () => {
       const { snapshot, readMedia, reads } = byHash();
-      const entries = new Map<string, Uint8Array>();
-      const imageCache: ImageCache = {
-        get: async (key) => entries.get(key),
-        set: async (key, data) => {
-          entries.set(key, data);
-        },
-      };
+      const { cache: imageCache, entries } = memoryCache();
       const first = await buildSite(snapshot, siteLibrary, { ...resources, readMedia, imageCache });
       const kept = entries.size;
       reads.length = 0;
@@ -2019,7 +2014,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
     props: { id: "beside", title: "Our shop", image: { mediaId: "banner" } },
   };
   /** A site with `content` on its home page, on one in a folder and on the "Page not found" page. */
-  const siteWith = (content: readonly NodeDoc[], width = 3000): SiteSnapshot => {
+  const threePagesOf = (content: readonly NodeDoc[], width = 3000): SiteSnapshot => {
     const base = sampleSite();
     const [home] = base.pages;
     if (home === undefined) throw new Error("no home page");
@@ -2051,7 +2046,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
   it(
     "makes the wider file for the picture across the window, which only that picture offers",
     async () => {
-      const site = await buildSite(siteWith([across, beside]), siteLibrary, resources);
+      const site = await buildSite(threePagesOf([across, beside]), siteLibrary, resources);
 
       expect(picturesOf(site)).toEqual(
         [1280, 1920, 2560, 640].flatMap((width) =>
@@ -2076,7 +2071,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
   ] as const)(
     "makes no wider file for a picture %s",
     async (_name, content, width) => {
-      const site = await buildSite(siteWith(content, width), siteLibrary, resources);
+      const site = await buildSite(threePagesOf(content, width), siteLibrary, resources);
 
       expect(Math.max(...picturesOf(site).map((path) => Number(/-(\d+)\./.exec(path)?.[1])))).toBe(
         1920,
@@ -2094,7 +2089,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
     async (_name, modes) => {
       const { data, ...named } = photo(3000);
       const hash = sha256(data);
-      const site = { ...siteWith([across]), media: [{ ...named, hash }] };
+      const site = { ...threePagesOf([across]), media: [{ ...named, hash }] };
       const reads: string[] = [];
       let mode: BuildMode = "export";
       const stored: PipelineResources = {
@@ -2140,7 +2135,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
   it(
     "comes once the pages are drawn and before the site's other files, and can be cancelled there",
     async () => {
-      const site = siteWith([across]);
+      const site = threePagesOf([across]);
       const events: BuildEvent[] = [];
       await buildSite(site, siteLibrary, resources, { onProgress: (event) => events.push(event) });
       expect(events.map(({ stage }) => stage)).toEqual([
@@ -2173,14 +2168,8 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
     "fails, naming the picture, when its original has gone since its other files were kept",
     async () => {
       const { data, ...named } = photo(3000);
-      const site = { ...siteWith([across]), media: [{ ...named, hash: sha256(data) }] };
-      const entries = new Map<string, Uint8Array>();
-      const imageCache: ImageCache = {
-        get: async (key) => entries.get(key),
-        set: async (key, value) => {
-          entries.set(key, value);
-        },
-      };
+      const site = { ...threePagesOf([across]), media: [{ ...named, hash: sha256(data) }] };
+      const { cache: imageCache, entries } = memoryCache();
       const readMedia = async () => ({ data, mime: "image/png" });
       await buildSite(site, siteLibrary, { ...resources, readMedia, imageCache });
       for (const key of entries.keys()) if (key.includes("/2560.")) entries.delete(key);

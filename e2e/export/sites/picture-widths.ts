@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { blackPng, sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
@@ -56,10 +57,8 @@ export const PLACES: readonly Place[] = [
 const photo = (alt: string) => ({ mediaId: "photo", alt });
 
 let ids = 0;
-const node = (type: string, props: Readonly<Record<string, unknown>>): NodeDoc => ({
-  type,
-  props: { id: `picture-${++ids}`, ...props },
-});
+const node = (type: string, props: Readonly<Record<string, unknown>>) =>
+  testNode(type, `picture-${++ids}`, props);
 
 const section = (contentWidth: string, ...content: NodeDoc[]) =>
   node("Section", { contentWidth, content });
