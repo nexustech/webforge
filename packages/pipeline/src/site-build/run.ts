@@ -2,7 +2,7 @@
 import { isDeviceName, type SiteSnapshot, siteSnapshotSchema } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { withBlogPages } from "../blog-pages.js";
-import { pictureImage } from "../images.js";
+import { pictureImage, withoutWindowWide } from "../images.js";
 import { netlifyFormNames } from "../netlify-forms.js";
 import type { PipelineResources } from "../resources.js";
 import { RUNS_ALL_CODE, RUNS_NO_CODE, withRunnableCode } from "../site-code.js";
@@ -122,7 +122,7 @@ export async function* buildEvents(
     picture !== undefined,
   );
   // A picture's images as Media keeps them, and no favicon or share picture, which it doesn't show.
-  const { images, missing, icons, shareImages } = yield* imageStage(
+  const made = yield* imageStage(
     state,
     picture === undefined ? site : { ...site, icon: undefined, pages: [] },
     mediaIds,
@@ -131,6 +131,11 @@ export async function* buildEvents(
       ? undefined
       : (item, original) => pictureImage(item, original, resources.codecs),
   );
+  const { missing, icons, shareImages } = made;
+  // The one place that says whether a build has the file for across the window (#2812). A preview
+  // doesn't: each takes seconds to make, for a screen of more than 1920 px. Its pages, drawn with
+  // images that have none, can't offer one, so `windowWideStage` finds none to make.
+  const images = preview ? withoutWindowWide(made.images) : made.images;
   const documentPaths = await documentStage(state, site, documentIds, resources);
   const {
     script,
@@ -162,7 +167,7 @@ export async function* buildEvents(
     preview,
     pages,
   });
-  // The pictures the pages show across the window in one more width (#2812).
+  // The pictures the pages show across the window in one more width (#2812), but in a preview.
   yield* windowWideStage(state, site, rendered, images, resources);
   const { cssOptions, cssPath, extras } = yield* styleStage(state, site, rendered, {
     analytics,

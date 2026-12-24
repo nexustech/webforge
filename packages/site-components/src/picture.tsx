@@ -57,7 +57,7 @@ export type PictureProps = {
   /**
    * It shows as wide as the window on Desktop: it offers the image's widest file too, where it has
    * one (`windowWide`, #2812), so it's sharp on a screen wider than 1920 px. The export makes that
-   * file only for a picture drawn so.
+   * file only for a picture drawn so, and a preview makes none.
    */
   readonly spansWindow?: boolean;
   /**

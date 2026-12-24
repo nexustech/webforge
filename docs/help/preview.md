@@ -4,7 +4,7 @@ id: preview
 title: Preview
 summary: See your site in your web browser and on your phone, as visitors will, while you edit, and save a page as an image or a PDF.
 related: [export, site-check, custom-code, pages, layers]
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Preview
@@ -20,6 +20,8 @@ The preview follows you as you work:
 - change the theme or a style and it updates straight away;
 - change a page and it reloads;
 - go to another page in {appName} and the browser goes there too.
+
+On a very wide screen, an image as wide as the window can look a little sharper on your published site than in the preview.
 
 The preview works only on this computer, and only while {appName} is open. Nothing is put on the internet.
 

@@ -574,6 +574,17 @@ export function plannedImage(
 export const windowWideUrl = (image: ResolvedImage): string | undefined =>
   image.windowWide?.fallback.srcset.split(", ").at(-1)?.split(" ")[0];
 
+/** `images` without their files for across the window, so no page offers one (#2812). */
+export const withoutWindowWide = (
+  images: ReadonlyMap<string, ResolvedImage>,
+): ReadonlyMap<string, ResolvedImage> =>
+  new Map(
+    [...images].map(([id, { windowWide: _none, ...image }]): [string, ResolvedImage] => [
+      id,
+      image,
+    ]),
+  );
+
 /**
  * Rewrites an image's URLs for a page `prefix` away from the site root: `../` per folder level, or
  * the root itself for the "Page not found" page (`/` or the web address, F-ED-20).

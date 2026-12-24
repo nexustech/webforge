@@ -46,7 +46,7 @@ import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline } from "../src/pipeline.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
 import { buildEvents, buildSite } from "../src/site-build/run.js";
-import type { BuildEvent, BuiltSite } from "../src/site-build/types.js";
+import type { BuildEvent, BuildMode, BuiltSite } from "../src/site-build/types.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
@@ -2039,11 +2039,11 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
   const picturesOf = (site: BuiltSite) =>
     [...site.files.keys()].filter((path) => path.startsWith("assets/img/"));
   /** Every picture file `path`'s HTML names, from the site's root. */
-  const namedBy = (site: BuiltSite, path: string) =>
+  const namedBy = (site: BuiltSite, path: string, notFoundRoot = "/") =>
     [...text(site, path).matchAll(/(?:\.\.\/|\/)*(assets\/img\/[^\s"',]+)/g)].map(([url, file]) => {
       // As a browser resolves it: up a folder from a page in one, from the root on the 404 page.
       expect(url, path).toBe(
-        `${path === "404.html" ? "/" : path.includes("/") ? "../" : ""}${file}`,
+        `${path === "404.html" ? notFoundRoot : path.includes("/") ? "../" : ""}${file}`,
       );
       return file ?? "";
     });
@@ -2085,43 +2085,54 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
     scaledTestTimeout(60_000),
   );
 
-  it(
-    "makes the same files again from the cache, in a preview and an export, reading nothing",
-    async () => {
+  it.each([
+    ["an export after a preview", ["preview", "export", "export"]],
+    ["a preview after an export", ["export", "preview", "export"]],
+    ["a publish after a preview", ["preview", "publish"]],
+  ] as const)(
+    "leaves the file out of a preview, its page and its files, and never out of %s",
+    async (_name, modes) => {
       const { data, ...named } = photo(3000);
       const hash = sha256(data);
       const site = { ...siteWith([across]), media: [{ ...named, hash }] };
-      let reads = 0;
+      const reads: string[] = [];
+      let mode: BuildMode = "export";
       const stored: PipelineResources = {
         ...resources,
         readMedia: async (asked) => {
-          reads += 1;
+          reads.push(mode);
           return asked === hash ? { data, mime: "image/png" } : undefined;
         },
       };
+      // One pipeline for all of them, as an open site has: its caches are what could mix them up.
       const pipeline = createPipeline();
+      const alone = await buildSite(site, siteLibrary, stored);
+      reads.length = 0;
 
-      const build = async (mode: "preview" | "export") => {
+      for (mode of modes) {
+        let built: BuiltSite | undefined;
         for await (const event of pipeline.build(site, siteLibrary, stored, { mode })) {
-          if (event.stage === "done") return event.site;
+          if (event.stage === "done") built = event.site;
         }
-        throw new Error("The build didn't finish");
-      };
-
-      const previewed = await build("preview");
-      const first = reads;
-      const exported = await build("export");
-      // The pages come from the page cache this time, and still get their file.
-      const again = await build("export");
-
-      expect(reads).toBe(first);
-      expect(picturesOf(previewed)).toContain("assets/img/banner-2560.webp");
-      for (const other of [exported, again]) {
-        expect(picturesOf(other)).toEqual(picturesOf(previewed));
-        for (const path of picturesOf(other)) {
-          expect(other.files.get(path), path).toEqual(previewed.files.get(path));
+        if (built === undefined) throw new Error("The build didn't finish");
+        const files = picturesOf(built);
+        for (const path of ["index.html", "news/first.html", "404.html"]) {
+          // What a page offers is what the site has: neither without the other.
+          // A preview is served below a path of its own, so its "Page not found" page starts there.
+          const named = namedBy(built, path, mode === "preview" ? "" : "/");
+          expect(new Set(named), `${mode}: ${path}`).toEqual(new Set(files));
         }
+        expect(files, mode).toEqual(
+          mode === "preview"
+            ? picturesOf(alone).filter((path) => !path.includes("-2560."))
+            : picturesOf(alone),
+        );
+        for (const path of files)
+          expect(built.files.get(path), path).toEqual(alone.files.get(path));
       }
+      // Its other widths are made once, whichever build is first, and this one once more after.
+      const [first, ...others] = modes;
+      expect(reads).toEqual(first === "preview" ? [first, others[0]] : [first, first]);
     },
     scaledTestTimeout(60_000),
   );
