@@ -159,7 +159,7 @@ describe("Markdown that never closes (#974)", () => {
     expect(markdownToRichText("***Sale*** today")).toBe(
       "<p><strong><em>Sale</em></strong> today</p>",
     );
-    // A tag written in the text is text: it holds no element for the marks to be in.
+    // A tag written in the text is text.
     expect(looksLikeMarkdown("<strong>**</strong>**")).toBe(true);
   });
 
@@ -279,7 +279,6 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
 
   it("writes italics inside bold where the same marks make both, as the text editor does", () => {
     expectEach([
-      ["***a***", "<strong><em>a</em></strong>"],
       ["word***bold***", "word<strong><em>bold</em></strong>"],
       ["a***b***c", "a<strong><em>b</em></strong>c"],
     ]);

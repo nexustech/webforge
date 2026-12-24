@@ -7,7 +7,8 @@ import { escapeHtml } from "./escape.js";
  * and quotes. A heading is a bold paragraph, as rich text has no headings; anything else is its
  * text. Every piece of text is escaped, and links go only to web, email and phone addresses.
  *
- * Bold and italic are CommonMark's, but for what {@link flanking} keeps as owners mean it.
+ * Bold and italic are CommonMark's, but for what {@link flanking} keeps as owners mean it, and two
+ * more: italics go inside bold where the same marks make both, and no pair crosses a line break.
  */
 
 /** A link's address rich text may hold: the web, email and phone. */
@@ -15,7 +16,8 @@ const SAFE_LINK = /^(?:https?:\/\/|mailto:|tel:)/i;
 
 // Every pass over a line below is linear in its length (#974): text pasted from a web page, or a
 // 1 MB post imported, can't stall the window on formatting that never closes. None of them uses
-// a regular expression that can backtrack over the line, and each search only goes forward.
+// a regular expression that can backtrack over the line, and none searches the same part of it
+// again and again.
 
 /** Whether character `code` is a space, as `\s` has it: `NaN`, past either end, isn't. */
 function isSpace(code: number): boolean {
@@ -87,14 +89,12 @@ type Run = {
   readonly length: number;
   readonly opens: boolean;
   readonly closes: boolean;
-  /** Its place among the runs. */
-  readonly order: number;
   /** The marks no pair has used, which stay text. */
   left: number;
   /** The tags it closes, before its marks left over. */
   closers: string;
-  /** The tags it opens, innermost first, after its marks left over. */
-  readonly openers: string[];
+  /** The tags it opens, after its marks left over. */
+  openers: string;
   /** The nearest run before it that may still open. */
   before: Run | undefined;
 };
@@ -122,7 +122,8 @@ function characterAt(text: string, at: number): string {
  * the text's ends): CommonMark's rules, but for two that keep what owners write as they mean it.
  * - One `*` beside an unaccented letter or digit is no italics from outside it, so `2*3*4` stays
  *   as written.
- * - `**` beside punctuation opens and closes against a letter too, so `**Hours:**Mon` is bold.
+ * - Two or more `*` beside punctuation open and close against a letter too, so `**Hours:**Mon` is
+ *   bold.
  */
 function flanking(
   code: number,
@@ -172,29 +173,24 @@ function pairRuns(text: string): Run[] {
   let last: Run | undefined;
   // How far back a closer of each kind has found no opener, so no search goes there again: this
   // keeps the pass linear (#974). A kind is all that decides whether a pair can be made.
-  let searched = new Map<string, number>();
+  const searched = new Map<string, number>();
   const pair = (closer: Run) => {
     const kind = `${closer.code} ${closer.opens} ${closer.length % 3}`;
+    const stop = searched.get(kind) ?? -1;
     while (closer.left > 0) {
-      const stop = searched.get(kind) ?? -1;
       let opener = closer.before;
-      while (opener !== undefined && opener.order > stop && !pairs(opener, closer)) {
+      while (opener !== undefined && opener.at > stop && !pairs(opener, closer)) {
         opener = opener.before;
       }
-      if (opener === undefined || opener.order <= stop) {
-        searched.set(kind, closer.before?.order ?? -1);
+      if (opener === undefined || opener.at <= stop) {
+        searched.set(kind, closer.before?.at ?? -1);
         return;
       }
       // Every pair the two make at once: italics inside the bold, as the text editor writes them.
       const used = Math.min(opener.left, closer.left);
-      if (used % 2 === 1) {
-        opener.openers.push("<em>");
-        closer.closers += "</em>";
-      }
-      for (let bold = 2; bold <= used; bold += 2) {
-        opener.openers.push("<strong>");
-        closer.closers += "</strong>";
-      }
+      const [italics, bolds] = [used % 2, used >> 1];
+      opener.openers = "<strong>".repeat(bolds) + "<em>".repeat(italics) + opener.openers;
+      closer.closers += "</em>".repeat(italics) + "</strong>".repeat(bolds);
       opener.left -= used;
       closer.left -= used;
       closer.before = opener.left === 0 ? opener.before : opener;
@@ -202,10 +198,7 @@ function pairRuns(text: string): Run[] {
   };
   for (let at = 0; at < text.length; ) {
     const code = text.charCodeAt(at);
-    if (isLineBreak(code)) {
-      last = undefined;
-      searched = new Map();
-    }
+    if (isLineBreak(code)) last = undefined;
     if (code !== ASTERISK && code !== UNDERSCORE) {
       at += 1;
       continue;
@@ -218,10 +211,9 @@ function pairRuns(text: string): Run[] {
       at,
       length,
       ...flanking(code, length, characterBefore(text, at), characterAt(text, end)),
-      order: runs.length,
       left: length,
       closers: "",
-      openers: [],
+      openers: "",
       before: last,
     };
     runs.push(run);
@@ -238,11 +230,7 @@ function formatted(text: string): string {
   let from = 0;
   for (const run of pairRuns(text)) {
     const end = run.at + run.length;
-    out +=
-      text.slice(from, run.at) +
-      run.closers +
-      text.slice(end - run.left, end) +
-      run.openers.reverse().join("");
+    out += text.slice(from, run.at) + run.closers + text.slice(end - run.left, end) + run.openers;
     from = end;
   }
   return out + text.slice(from);
@@ -478,7 +466,7 @@ export function looksLikeMarkdown(text: string): boolean {
     // Bold written `**`, looked for as far as a paragraph is formatted.
     return (
       line.includes("**") &&
-      pairRuns(escapeHtml(line.slice(0, INLINE_MAX))).some(
+      pairRuns(line.slice(0, INLINE_MAX)).some(
         (run) => run.code === ASTERISK && run.closers.includes("</strong>"),
       )
     );
