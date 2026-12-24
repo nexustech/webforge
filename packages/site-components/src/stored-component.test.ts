@@ -90,6 +90,25 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
     expect(def?.defaults).toEqual({ size: "lg", blurb: "<p>Hi</p>" });
   });
 
+  it("keeps a list's default only if each item holds the list's own fields, never props", () => {
+    const rows = {
+      kind: "list" as const,
+      label: "Rows",
+      itemLabel: "Row",
+      fields: { caption: { kind: "text" as const, label: "Caption" } },
+      defaults: {},
+    };
+    const kept = (value: unknown) =>
+      withStoredComponents(siteLibrary, [
+        component("pricecard0000000", { fields: { rows }, defaults: { rows: value } }),
+      ]).components["custom:pricecard0000000"]?.defaults;
+
+    // A page holding an item with `props` wouldn't open (R14): the default never reaches one.
+    expect(kept([{ id: "a", props: "x" }])).toEqual({});
+    expect(kept([{ id: "a", type: "Heading" }])).toEqual({});
+    expect(kept([{ id: "a", caption: "One" }])).toEqual({ rows: [{ id: "a", caption: "One" }] });
+  });
+
   it("leaves out a field's options only Webforge's own components set", () => {
     const def = withStoredComponents(siteLibrary, [
       component("pricecard0000000", {
