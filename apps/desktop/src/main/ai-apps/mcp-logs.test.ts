@@ -3,6 +3,7 @@ import { request } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { PROOF_PATH } from "@webforge/mcp-bridge";
+import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { usablePort } from "@webforge/publish/ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
@@ -113,6 +114,15 @@ describe("what AI apps send and get, kept out of the logs (4.9, security review)
           .callTool({ name, arguments: { title: MARKER, text: MARKER, nodeId: MARKER } })
           .catch((error: unknown) => error),
       );
+    }
+    // A brief with its style brief (#2773), and one too long.
+    for (const styleBrief of [`Calm ${MARKER}`, MARKER.repeat(STYLE_BRIEF_MAX)]) {
+      await client
+        .callTool({
+          name: "createSiteFromBrief",
+          arguments: { businessType: "trades", name: MARKER, styleBrief },
+        })
+        .catch(() => undefined);
     }
     await client.callTool({ name: MARKER, arguments: {} }).catch(() => undefined);
     await client.close();

@@ -155,9 +155,11 @@ export async function makeNewSite(
     ...(request.business === undefined ? {} : { business: request.business }),
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
-  // The quick start's *Tell us about your business*, sent only with the assistant on, kept as the
-  // site's first style brief (AS-1, 5.54): the person sees and changes it in Site Settings.
-  if (request.about !== undefined) site.settings.general.styleBrief = request.about;
+  // The site's first style brief (AS-1, 5.54), which the person sees and changes in Site Settings:
+  // the one an AI app's brief gave (#2773), or the quick start's *Tell us about your business*,
+  // sent only with the assistant on. The quick start never sends both; the one named for it wins.
+  const styleBrief = request.styleBrief ?? request.about;
+  if (styleBrief !== undefined) site.settings.general.styleBrief = styleBrief;
   const items = await prepareImages(writer, folder);
   const built = await writer.build(path, request.name, site, items);
   // A build that fails throws with the writer's error code, so the log says what it said when

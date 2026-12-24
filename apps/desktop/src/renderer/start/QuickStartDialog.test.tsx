@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { optionalLabel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
+import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,7 @@ import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import type { EditorUsage } from "../../shared/usage.js";
 import { setUsageLog } from "../usage.js";
 import { QuickStartDialog, type QuickStartStep } from "./QuickStartDialog.js";
+import { emptyAnswers, type QuickStartAnswers } from "./quick-start.js";
 
 const cafe: TemplateSummary = {
   id: "cafe",
@@ -56,6 +58,7 @@ async function render(
     readonly read?: (url: string) => Promise<ArrayLike<number>>;
     readonly initialStep?: QuickStartStep;
     readonly askAbout?: boolean;
+    readonly initialAnswers?: QuickStartAnswers;
   } = {},
 ) {
   const onCreate = vi.fn((_request: NewSiteRequest) => undefined);
@@ -286,7 +289,9 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     expect(shownStep()).toContain(t("quickStart.step.details"));
     expect(document.body.textContent).toContain(t("site.settings.error.webAddress"));
     // Shown where it is: the field with the problem has the focus.
-    expect(document.activeElement).toBe(field(optionalLabel(t("site.settings.webAddress"))));
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(field(optionalLabel(t("site.settings.webAddress")))),
+    );
   });
 
   it("takes the logo's colours, read here, and says when a picture can't be read", async () => {
@@ -340,6 +345,72 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     expect(document.body.textContent).toContain(t("quickStart.blankPages"));
     await click(t("quickStart.back"));
     expect(shownStep()).toContain(t("quickStart.step.look"));
+  });
+});
+
+describe("the style brief an AI app's brief gave (AS-1, #2773)", () => {
+  const label = optionalLabel(t("site.settings.styleBrief"));
+  const briefed = { ...emptyAnswers(), styleBrief: "Warm and calm." };
+  const tooLong = "a".repeat(STYLE_BRIEF_MAX + 1);
+
+  it("is asked on the last step only when the app gave one", async () => {
+    await render({ initialStep: "details" });
+    expect(field(label)).toBeUndefined();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render({ initialStep: "details", initialAnswers: emptyAnswers() });
+    expect(field(label)).toBeUndefined();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render({ initialStep: "details", initialAnswers: briefed });
+    expect(field(label)?.value).toBe("Warm and calm.");
+    expect(document.body.textContent).toContain(t("quickStart.styleBriefHint"));
+  });
+
+  it("is sent as the person left it, and stays to write in once cleared", async () => {
+    const { onCreate } = await render({ initialStep: "details", initialAnswers: briefed });
+    await type(field(label), "");
+    await click(t("quickStart.create"));
+    expect(onCreate.mock.calls[0]?.[0]).not.toHaveProperty("styleBrief");
+    // Kept over a step and back.
+    await goTo(t("quickStart.step.business"));
+    await goTo(t("quickStart.step.details"));
+    await type(field(label), " Bold. ");
+    await click(t("quickStart.create"));
+    expect(onCreate.mock.calls[1]?.[0].styleBrief).toBe("Bold.");
+  });
+
+  it("stops Create from any step while it's too long, focused before a detail that's wrong too", async () => {
+    const { onCreate } = await render({ initialStep: "details", initialAnswers: briefed });
+    await type(field(label), tooLong);
+    await type(field(optionalLabel(t("site.settings.webAddress"))), "http://rosas.example");
+    await goTo(t("quickStart.step.business"));
+    await click(t("quickStart.create"));
+
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(shownStep()).toContain(t("quickStart.step.details"));
+    // Both are marked, and what was typed stays whole.
+    expect(document.body.textContent).toContain(plural("form.error.tooLong", STYLE_BRIEF_MAX));
+    expect(document.body.textContent).toContain(t("site.settings.error.webAddress"));
+    expect(field(label)?.value).toBe(tooLong);
+    await vi.waitFor(() => expect(document.activeElement).toBe(field(label)));
+    // Still there once every form has moved the focus.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(document.activeElement).toBe(field(label));
+  });
+
+  it("asks before Esc throws a change to it away", async () => {
+    const { onCancel } = await render({ initialStep: "details", initialAnswers: briefed });
+    await type(field(label), "Bold.");
+    await act(async () =>
+      document
+        .querySelector('[data-slot="dialog-content"]')
+        ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    );
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+      t("ui.unsaved.title"),
+    );
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });
 

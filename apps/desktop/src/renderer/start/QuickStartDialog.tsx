@@ -51,6 +51,8 @@ import {
   detailsSpec,
   detailsValuesOf,
   EMPTY_DETAILS,
+  type StyleBriefValues,
+  styleBriefSpec,
 } from "./quick-start-form.js";
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
@@ -143,6 +145,9 @@ function QuickStartBody({
     spec,
     initialAnswers === undefined ? EMPTY_DETAILS : detailsValuesOf(initialAnswers),
   );
+  // The style brief an AI app's brief gave (AS-1, #2773); asked only then, and still once cleared.
+  const [briefSpec] = useState(styleBriefSpec);
+  const styleBrief = useForm(briefSpec, { styleBrief: started.styleBrief });
   // Kept while the person moves between steps: the logo's colours once read, and their own colour.
   const [logo, setLogo] = useState<readonly ImageColour[] | null>(null);
   const [hex, setHex] = useState(() =>
@@ -151,19 +156,26 @@ function QuickStartBody({
       : hexOf(DEFAULT_THEME.colors.primary),
   );
   // An answer given, or a detail typed: a click outside keeps them, and Esc or the X asks (#1439).
-  useUnsavedChanges(details.changed || !sameJson(answers, started));
+  useUnsavedChanges(details.changed || styleBrief.changed || !sameJson(answers, started));
   const last = step === QUICK_START_STEPS.length - 1;
   const change = (patch: Partial<QuickStartAnswers>) =>
     setAnswers((current) => ({ ...current, ...patch }));
 
   const create = () => {
-    // Details typed in the wrong form stop it, on the step that shows them.
-    if (!details.submit().ok) {
+    // Details typed in the wrong form, or a style brief too long, stop it, on the step that shows
+    // them: both are checked, so each problem is marked at once.
+    const checked = [styleBrief.submit(), details.submit()];
+    if (checked.some((each) => !each.ok)) {
       setStep(QUICK_START_STEPS.length - 1);
       return;
     }
     recordUsage({ kind: "quickStart", outcome: "created", step: current });
-    onCreate(quickStartRequest({ ...answers, ...detailsAnswers(details.values) }, untitled));
+    onCreate(
+      quickStartRequest(
+        { ...answers, ...styleBrief.values, ...detailsAnswers(details.values) },
+        untitled,
+      ),
+    );
   };
 
   const current = QUICK_START_STEPS[step] ?? "business";
@@ -205,6 +217,7 @@ function QuickStartBody({
           <DetailsStep
             answers={answers}
             details={details}
+            {...(started.styleBrief === "" ? {} : { styleBrief })}
             logo={logo}
             hex={hex}
             read={read}
@@ -539,12 +552,14 @@ function PagesStep({
 
 /**
  * *Colours and details*: the brand colours (the theme's own, three other presets', the logo's or
- * one of the person's own), then the optional contact details (QS-6) and the web address, with a
- * line on what search engines get (SEO-9).
+ * one of the person's own), then the style brief when an AI app's brief gave one (AS-1, #2773), the
+ * optional contact details (QS-6) and the web address, with a line on what search engines get
+ * (SEO-9).
  */
 function DetailsStep({
   answers,
   details,
+  styleBrief,
   logo,
   hex,
   read,
@@ -554,6 +569,8 @@ function DetailsStep({
 }: {
   readonly answers: QuickStartAnswers;
   readonly details: FormState<DetailsValues, BusinessDetails>;
+  /** The style brief's form, when an AI app's brief gave one. */
+  readonly styleBrief?: FormState<StyleBriefValues, unknown>;
   readonly logo: readonly ImageColour[] | null;
   readonly hex: string;
   readonly read: (url: string) => Promise<ArrayLike<number>>;
@@ -565,10 +582,15 @@ function DetailsStep({
   const choiceName = useId();
   const file = useRef<HTMLInputElement>(null);
   const fields = useRef<HTMLDivElement>(null);
-  // After a Create that the details stopped, the first field with a problem, scrolled into view.
+  // After a Create that was stopped, the first field with a problem, scrolled into view. A frame
+  // later, after each form has focused its own first (`Form`), so the first of both has it.
   const { attempts } = details;
   useEffect(() => {
-    if (attempts > 0) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (attempts === 0) return undefined;
+    const frame = requestAnimationFrame(() =>
+      fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [attempts]);
   const [problem, setProblem] = useState<string>();
   const options: readonly { readonly colours: QuickStartColours; readonly label: string }[] = [
@@ -661,14 +683,13 @@ function DetailsStep({
         )}
       </fieldset>
       <ScrollArea type="auto" className="min-h-0 flex-1 rounded-md border border-border bg-panel">
-        <div className="flex flex-col gap-3 p-3">
+        <div ref={fields} className="flex flex-col gap-3 p-3">
+          {styleBrief === undefined ? null : <Form form={styleBrief} />}
           <div className="flex flex-col gap-1">
             <h3 className="m-0 text-sm font-semibold">{t("quickStart.details")}</h3>
             <p className="m-0 text-xs text-muted-foreground">{t("quickStart.detailsText")}</p>
           </div>
-          <div ref={fields}>
-            <Form form={details} />
-          </div>
+          <Form form={details} />
           <p className="m-0 text-xs text-muted-foreground">{t("quickStart.searchNote")}</p>
         </div>
       </ScrollArea>

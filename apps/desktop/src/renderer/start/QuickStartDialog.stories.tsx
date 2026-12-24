@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { optionalLabel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatNumber, plural, t } from "@webforge/i18n";
+import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
+import { emptyAnswers } from "./quick-start.js";
 
 // The quick start (QS-1, 3.11b): four steps, each optional. Creating does nothing here.
 
@@ -150,5 +152,60 @@ export const DetailsProblem: Story = {
     });
     await userEvent.click(body.getByRole("button", { name: t("quickStart.create") }));
     await body.findByText(t("site.settings.error.webAddress"));
+  },
+};
+
+/** The style brief's field on the last step, once it's drawn. */
+const styleBrief = (canvasElement: HTMLElement) =>
+  dialog(canvasElement).findByLabelText(optionalLabel(t("site.settings.styleBrief")));
+
+/**
+ * *Colours and details* as an AI app's brief opens it, with the style brief it gave (AS-1, #2773)
+ * over the contact details. Its count shows as the text nears its limit and moves nothing below.
+ */
+export const DetailsWithStyleBrief: Story = {
+  args: {
+    initialStep: "details",
+    initialAnswers: {
+      ...emptyAnswers(),
+      category: "food",
+      template: "cafe",
+      theme: "bistro",
+      name: "Rosa's Bakery",
+      styleBrief:
+        "Warm and calm, like the shop: cream and soft browns. For families in Leeds. Nothing loud.",
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const brief = await styleBrief(canvasElement);
+    const below = dialog(canvasElement).getByRole("heading", { name: t("quickStart.details") });
+    const top = () => below.getBoundingClientRect().top - brief.getBoundingClientRect().top;
+    const before = top();
+    const words = (brief as HTMLTextAreaElement).value;
+    const near = "a".repeat(STYLE_BRIEF_MAX * 0.8);
+    fireEvent.change(brief, { target: { value: near } });
+    await dialog(canvasElement).findByText(
+      plural("form.count", STYLE_BRIEF_MAX, { length: formatNumber(near.length) }),
+    );
+    await expect(top()).toBe(before);
+    fireEvent.change(brief, { target: { value: words } });
+    await waitFor(() => expect(brief).toHaveValue(words));
+  },
+};
+
+/** A style brief made longer than its limit stops Create: kept whole, marked and focused (#2773). */
+export const DetailsStyleBriefTooLong: Story = {
+  args: DetailsWithStyleBrief.args ?? {},
+  play: async ({ canvasElement }) => {
+    const brief = await styleBrief(canvasElement);
+    const line = "Warm and calm, for families; cream and soft browns, nothing loud. ";
+    fireEvent.change(brief, {
+      target: { value: line.repeat(Math.ceil(STYLE_BRIEF_MAX / line.length) + 1).trim() },
+    });
+    await userEvent.click(
+      dialog(canvasElement).getByRole("button", { name: t("quickStart.create") }),
+    );
+    await dialog(canvasElement).findByText(plural("form.error.tooLong", STYLE_BRIEF_MAX));
+    await waitFor(() => expect(brief).toHaveFocus());
   },
 };

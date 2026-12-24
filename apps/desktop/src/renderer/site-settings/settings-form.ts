@@ -433,7 +433,9 @@ function savedLabel(before: SiteSettings, after: SiteSettings): string {
     return t("site.settings.history.labels");
   }
   // The style brief alone (AS-1, 5.54): named for it.
-  if (onlyStyleBriefChanged(before, after)) return t("site.settings.history.styleBrief");
+  if (onlyStyleBriefChanged(before, after)) {
+    return t("site.settings.history.setting", { setting: t("site.settings.styleBrief") });
+  }
   // One of General's pictures alone (HF-1, HH-2): named for it, as the dialog names it.
   const pictures = PICTURES.filter(({ key }) => before.general[key] !== after.general[key]);
   const [picture] = pictures;
@@ -446,7 +448,7 @@ function savedLabel(before: SiteSettings, after: SiteSettings): string {
     ) &&
     sameJson({ ...before, general: undefined }, { ...after, general: undefined })
   ) {
-    return t("site.settings.history.picture", { setting: t(picture.label) });
+    return t("site.settings.history.setting", { setting: t(picture.label) });
   }
   const sections = SECTIONS.filter((section) => !sameJson(before[section], after[section]));
   const earlier: Readonly<Record<string, unknown>> = before;

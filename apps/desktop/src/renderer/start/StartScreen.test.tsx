@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { act } from "react";
@@ -916,7 +916,7 @@ describe("an AI app's brief (4.12a, AIB-5)", () => {
   };
 
   /** The start screen, with a brief to hand it: what it was answered, in order. */
-  async function withBrief(result?: ProjectResult) {
+  async function withBrief(result?: ProjectResult, handed: SiteBrief = brief) {
     let open: BriefOpener | undefined;
     const answers: string[] = [];
     const project = api([], result);
@@ -929,7 +929,7 @@ describe("an AI app's brief (4.12a, AIB-5)", () => {
     });
     const hand = async () =>
       act(async () => {
-        open?.(brief, async (outcome) => {
+        open?.(handed, async (outcome) => {
           answers.push(outcome);
         });
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -968,6 +968,48 @@ describe("an AI app's brief (4.12a, AIB-5)", () => {
     // No tour offered over the site the app goes on to build (#1246): Help › Take the Tour has it.
     expect(prefs.set).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["kept", undefined, "Bold and simple."],
+    ["replaced", "Calm.", "Calm."],
+    ["cleared", "", undefined],
+  ])(
+    "sends the app's style brief %s, never as a paragraph for the assistant's draft, though it's on (#2773)",
+    async (_, typed, sent) => {
+      assistantEnabled = true;
+      try {
+        const { project, hand } = await withBrief(undefined, {
+          ...brief,
+          styleBrief: "Bold and simple.",
+        });
+        await hand();
+        const area = () =>
+          [...document.querySelectorAll<HTMLTextAreaElement>("[role=dialog] textarea")].find(
+            (each) => each.labels[0]?.textContent?.startsWith("Style brief"),
+          );
+        expect(area()?.value).toBe("Bold and simple.");
+        if (typed !== undefined) {
+          fireEvent.change(area() as HTMLTextAreaElement, { target: { value: typed } });
+        }
+        // Back on the first step, no paragraph is asked for: the app goes on to write the words.
+        for (let step = 0; step < 3; step++) await act(async () => dialogButton("Back")?.click());
+        expect(document.querySelector("[role=dialog]")?.textContent).toContain(
+          "What kind of business is it?",
+        );
+        expect(document.querySelector("[role=dialog]")?.textContent).not.toContain(
+          "Tell us about your business",
+        );
+        await act(async () => dialogButton("Create Site")?.click());
+
+        await vi.waitFor(() => expect(project.create).toHaveBeenCalled());
+        const request = project.create.mock.calls[0]?.[0];
+        expect(request?.styleBrief).toBe(sent);
+        expect(request).not.toHaveProperty("about");
+      } finally {
+        assistantEnabled = false;
+      }
+    },
+  );
 
   it("answers declined when the person closes it, and makes nothing", async () => {
     const { project, answers, hand } = await withBrief();

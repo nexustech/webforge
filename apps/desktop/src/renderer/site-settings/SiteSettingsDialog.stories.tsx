@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { plural, t } from "@webforge/i18n";
+import { formatNumber, plural, t } from "@webforge/i18n";
 import { type SiteDoc, STYLE_BRIEF_MAX } from "@webforge/model";
-import { userEvent, within } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { scrollToTop } from "../testing/stories.js";
 import { SiteSettingsDialog } from "./SiteSettingsDialog.js";
@@ -82,6 +82,25 @@ export const StyleBrief: Story = {
     site: briefed(
       "Warm and calm, like the shop: cream and soft browns. For families in Leeds and the people who stop for coffee on the way to work. Nothing loud, no neon, no stock photos of models.",
     ),
+  },
+  // The count shows as the text nears its limit, and moves nothing below it (#2773).
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body);
+    const named = (key: "site.settings.styleBrief" | "site.settings.language") =>
+      new RegExp(`^${t(key)}`);
+    const brief = dialog.getByRole("textbox", { name: named("site.settings.styleBrief") });
+    const next = dialog.getByLabelText(named("site.settings.language"));
+    const top = () => next.getBoundingClientRect().top - brief.getBoundingClientRect().top;
+    const before = top();
+    const words = (brief as HTMLTextAreaElement).value;
+    const near = "a".repeat(STYLE_BRIEF_MAX * 0.8);
+    fireEvent.change(brief, { target: { value: near } });
+    await dialog.findByText(
+      plural("form.count", STYLE_BRIEF_MAX, { length: formatNumber(near.length) }),
+    );
+    await expect(top()).toBe(before);
+    fireEvent.change(brief, { target: { value: words } });
+    await waitFor(() => expect(brief).toHaveValue(words));
   },
 };
 
