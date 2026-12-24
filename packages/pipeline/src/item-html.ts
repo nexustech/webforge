@@ -8,7 +8,7 @@ import {
 } from "@webforge/site-components";
 import { pagePrefix, pageRender, renderSiteOf } from "./export-context.js";
 import { formatHtml } from "./html.js";
-import { plannedImage } from "./images.js";
+import { plannedImage, withoutWindowWide } from "./images.js";
 import { withThanksPage } from "./thanks-page.js";
 
 /** A page's regions, as `renderPage` draws them. */
@@ -70,12 +70,19 @@ export function itemHtml(
     (header !== undefined && page.hideHeader === true) ||
     (where === footer && page.hideFooter === true);
   if (leftOut) return "";
-  const images = new Map(
+  const planned = new Map(
     site.media.flatMap((item) => {
       const size = sizes.get(item.id);
       return size === undefined ? [] : [[item.id, plannedImage(item, size)] as const];
     }),
   );
+  // Drawn alone, an item inside a section doesn't know how wide the section lets it be: its `sizes`
+  // can be wider than the export's, and it could name the file for across the window where the
+  // export makes none (#2812). So only a section itself may name it.
+  const isSection = [site.layout.header, page.doc.content, site.layout.footer].some((nodes) =>
+    nodes.some((each) => each.props.id === nodeId),
+  );
+  const images = isSection ? planned : withoutWindowWide(planned);
   const documentPaths = new Map(
     (site.documents ?? []).map((item) => [
       item.id as string,

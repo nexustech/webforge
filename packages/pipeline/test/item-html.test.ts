@@ -47,6 +47,43 @@ describe("itemHtml (3.14)", () => {
     expect(about).toContain("files/price-list.pdf");
   });
 
+  it("names the file for across the window for a section, never for an item inside one (#2812)", () => {
+    const sample = sampleSite();
+    const photo = { mediaId: "hero-photo" };
+    const inside = (id: string) => ({ type: "Image", props: { id, image: photo, width: "full" } });
+    const site = {
+      ...sample,
+      pages: sample.pages.map((each) =>
+        each.id !== "home"
+          ? each
+          : {
+              ...each,
+              doc: {
+                root: { props: {} },
+                content: [
+                  {
+                    type: "TextSection",
+                    props: { id: "band", title: "x", backgroundImage: photo },
+                  },
+                  {
+                    type: "Section",
+                    props: { id: "wide", contentWidth: "wide", content: [inside("picture")] },
+                  },
+                ],
+              },
+            },
+      ),
+    };
+    const large = new Map([["hero-photo", { width: 3000, height: 2000 }]]);
+    const html = (nodeId: string) => itemHtml(site, siteLibrary, large, "home", nodeId);
+
+    expect(html("band")).toContain("-2560.webp");
+    // Its section is Wide, so the export makes no such file for it.
+    expect(html("wide")).not.toContain("-2560.");
+    expect(html("picture")).toContain("-1920.webp");
+    expect(html("picture")).not.toContain("-2560.");
+  });
+
   it("finds an item in the Header the page shows", () => {
     expect(page("index.html")).toContain(
       flat(itemHtml(sampleSite(), siteLibrary, SIZES, "home", "header") ?? "missing"),

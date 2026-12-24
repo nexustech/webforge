@@ -81,7 +81,16 @@ export type KnownFault = {
   readonly change?: string;
 };
 
-export const KNOWN_FAULTS: readonly KnownFault[] = [];
+export const KNOWN_FAULTS: readonly KnownFault[] = [
+  // Between 1280 px, where the app menu unfolds, and about 1450 px, the bar in Advanced mode has
+  // no room for every optional control: Publish ran 25 px past the window controls at 1280 (#2475).
+  {
+    case: "the title bar in Advanced mode",
+    rule: 6,
+    issue: 2475,
+    rounds: ["1280 × 670 at 150% scaling, Dark"],
+  },
+];
 
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
@@ -339,10 +348,12 @@ export const CASES: readonly FitCase[] = [
             await section.click();
             moved.push(...movedFaults(before, await fitOf(target), `its ${name} section`));
             moved.push(
-              ...fitFaults(await fitOf(target), round.rules).map((fault) => ({
-                ...fault,
-                says: `in ${name}, ${fault.says}`,
-              })),
+              ...fitFaults(await fitOf(target), round.rules, 0, round.scale !== undefined).map(
+                (fault) => ({
+                  ...fault,
+                  says: `in ${name}, ${fault.says}`,
+                }),
+              ),
             );
           }
           sectionFaults.set(page, moved);

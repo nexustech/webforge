@@ -45,7 +45,7 @@ An image from [Media](media.md).
 
 Slides that visitors move through, one at a time.
 
-- **Layouts:** _Images_, _Testimonials_ or _Logos_. Each **Slide** has an image, a text and a name.
+- **Layouts:** _Images_, _Testimonials_ or _Logos_. Each **Slide** has an image, a text and a name. In _Images_, each image is as wide as the carousel and cut to a wide shape, around its focal point: in a section whose content width is _Full_, that's nearly the whole window.
 - **Play automatically**, with **Next slide after** _5_, _7_ or _10 seconds_. The slides pause while a visitor points at or moves into them. They never play by themselves for visitors whose device asks for less motion.
 - **Name for screen readers:** what the carousel shows, such as "Our work".
 - In the editor the slides are shown one under another, so you can edit each.

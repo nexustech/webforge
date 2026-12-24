@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { optionalLabel } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { takingClicks } from "@webforge/editor-ui/stories";
+import { plural, t } from "@webforge/i18n";
+import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { expectCountMovesNothing, longStyleBrief } from "../testing/stories.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
+import { emptyAnswers } from "./quick-start.js";
 
 // The quick start (QS-1, 3.11b): four steps, each optional. Creating does nothing here.
 
@@ -55,7 +59,9 @@ const dialog = (canvasElement: HTMLElement) => within(canvasElement.ownerDocumen
 /** Your business, answered: the type, the name and what it does. */
 async function answerBusiness(canvasElement: HTMLElement) {
   const body = dialog(canvasElement);
-  await userEvent.click(await body.findByRole("radio", { name: t("template.category.food") }));
+  await userEvent.click(
+    await takingClicks(body.findByRole("radio", { name: t("template.category.food") })),
+  );
   const name = body.getByLabelText(t("quickStart.name"));
   await userEvent.clear(name);
   await userEvent.type(name, "Rosa's Bakery");
@@ -148,7 +154,56 @@ export const DetailsProblem: Story = {
     fireEvent.change(await body.findByLabelText(optionalLabel(t("site.settings.webAddress"))), {
       target: { value: "http://rosas.example" },
     });
-    await userEvent.click(body.getByRole("button", { name: t("quickStart.create") }));
+    await userEvent.click(
+      await takingClicks(body.getByRole("button", { name: t("quickStart.create") })),
+    );
     await body.findByText(t("site.settings.error.webAddress"));
+  },
+};
+
+/** The style brief's field on the last step, once it's drawn. */
+const styleBrief = (canvasElement: HTMLElement) =>
+  dialog(canvasElement).findByLabelText<HTMLTextAreaElement>(
+    optionalLabel(t("site.settings.styleBrief")),
+  );
+
+/**
+ * *Colours and details* as an AI app's brief opens it, with the style brief it gave (AS-1, #2773)
+ * over the contact details. Its count shows as the text nears its limit and moves nothing below.
+ */
+export const DetailsWithStyleBrief: Story = {
+  args: {
+    initialStep: "details",
+    initialAnswers: {
+      ...emptyAnswers(),
+      category: "food",
+      template: "cafe",
+      theme: "bistro",
+      name: "Rosa's Bakery",
+      styleBrief:
+        "Warm and calm, like the shop: cream and soft browns. For families in Leeds. Nothing loud.",
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expectCountMovesNothing(
+      await styleBrief(canvasElement),
+      dialog(canvasElement).getByRole("heading", { name: t("quickStart.details") }),
+    );
+  },
+};
+
+/** A style brief made longer than its limit stops Create: kept whole, marked and focused (#2773). */
+export const DetailsStyleBriefTooLong: Story = {
+  args: DetailsWithStyleBrief.args ?? {},
+  play: async ({ canvasElement }) => {
+    const brief = await styleBrief(canvasElement);
+    fireEvent.change(brief, { target: { value: longStyleBrief(STYLE_BRIEF_MAX + 1) } });
+    await userEvent.click(
+      await takingClicks(
+        dialog(canvasElement).getByRole("button", { name: t("quickStart.create") }),
+      ),
+    );
+    await dialog(canvasElement).findByText(plural("form.error.tooLong", STYLE_BRIEF_MAX));
+    await waitFor(() => expect(brief).toHaveFocus());
   },
 };

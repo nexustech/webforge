@@ -46,6 +46,8 @@ export type QuickStartAnswers = {
    * About pages' words from, once the site opens. Asked only while the assistant is on.
    */
   readonly about: string;
+  /** The site's style brief from an AI app's brief (AS-1, #2773): empty when it gave none. */
+  readonly styleBrief: string;
   /** *A look*: the template, the theme preset. */
   readonly template: TemplateId | null;
   readonly theme: string;
@@ -74,6 +76,7 @@ export function emptyAnswers(): QuickStartAnswers {
     name: "",
     whatYouDo: "",
     about: "",
+    styleBrief: "",
     template: null,
     theme: DEFAULT_THEME.preset,
     leaveOut: [],
@@ -191,6 +194,7 @@ export function quickStartRequest(answers: QuickStartAnswers, untitled: string):
   const address = given(answers.address);
   const webAddress = given(answers.webAddress);
   const about = given(answers.about);
+  const styleBrief = given(answers.styleBrief);
   return {
     name,
     theme: answers.theme,
@@ -214,6 +218,7 @@ export function quickStartRequest(answers: QuickStartAnswers, untitled: string):
     },
     ...(answers.colours.kind === "theme" ? {} : { themeTokens: themeOf(answers) }),
     ...(about === undefined ? {} : { about }),
+    ...(styleBrief === undefined ? {} : { styleBrief }),
   };
 }
 
@@ -243,6 +248,7 @@ export function answersFromBrief(
       : { businessKind: brief.businessKind as BusinessKind }),
     name: brief.name,
     whatYouDo: brief.whatYouDo ?? "",
+    styleBrief: brief.styleBrief ?? "",
     ...(brief.theme === undefined ? {} : { theme: brief.theme }),
     leaveOut: [...(brief.leaveOut ?? [])],
     recipes: [...(brief.recipes ?? [])],

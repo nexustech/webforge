@@ -8,11 +8,21 @@ import { type MediaItem, sniffImage } from "@webforge/model";
 import { EXIF_LENGTH, withOrientation, withPngOrientation } from "@webforge/model/testing";
 import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
-import { heroPhoto } from "@webforge/test-utils";
+import { blackPng, heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { cornerPhoto, cornerPng, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
-import { decodeOriginal, imageAt, makeThumbnail, plannedImage, processImage } from "./images.js";
+import {
+  decodeOriginal,
+  imageAt,
+  makeThumbnail,
+  pictureImage,
+  plannedImage,
+  processImage,
+  windowWideFiles,
+  windowWideUrl,
+} from "./images.js";
+import { memoryCache } from "./memory-cache.test-helper.js";
 import { loadNodeResources } from "./node-resources.js";
 import type { CodecModules, ImageCache } from "./resources.js";
 
@@ -31,18 +41,6 @@ async function process(
   const result = await processImage(item, { hash: sha256(item.data), read }, codecs, { cache });
   if (result === undefined) throw new Error("The image wasn't processed");
   return result;
-}
-
-/** A cache in memory, counting what it was asked for and given. */
-function memoryCache() {
-  const entries = new Map<string, Uint8Array>();
-  const cache: ImageCache = {
-    get: async (key) => entries.get(key),
-    set: async (key, data) => {
-      entries.set(key, data);
-    },
-  };
-  return { cache, entries };
 }
 
 beforeAll(async () => {
@@ -283,6 +281,107 @@ describe("imageAt", () => {
 
     expect(moved.src).toBe("https://rosas.example/assets/img/a-1280.jpg");
     expect(moved.fallback.srcset).toBe("https://rosas.example/assets/img/a-640.jpg 640w");
+  });
+});
+
+describe("an image shown across the window (#2812)", () => {
+  // Low, so its files are quick to make.
+  const banner = (width: number, height = 200) => ({
+    id: "a",
+    name: "banner",
+    mimeType: "image/png" as const,
+    data: blackPng(width, height),
+  });
+  const widthsOf = (srcset: string | undefined) => srcset?.match(/\d+(?=w)/g)?.map(Number);
+
+  it.each([
+    [3000, 2560],
+    [2400, 2400],
+    [1921, 1921],
+  ])("%i px wide: offers one file more, %i px, only there", async (width, widest) => {
+    const { files, image } = await process(banner(width));
+
+    // As every other picture has it, down to its size and the file its links open.
+    expect(widthsOf(image.sources[0]?.srcset)).toEqual([640, 1280, 1920]);
+    expect(widthsOf(image.fallback.srcset)).toEqual([640, 1280, 1920]);
+    expect([image.src, image.width]).toEqual(["assets/img/banner-1920.jpg", 1920]);
+    expect(widthsOf(image.windowWide?.sources[0]?.srcset)).toEqual([640, 1280, 1920, widest]);
+    expect(widthsOf(image.windowWide?.fallback.srcset)).toEqual([640, 1280, 1920, widest]);
+    expect(windowWideUrl(image)).toBe(`assets/img/banner-${widest}.jpg`);
+    // Not made yet: no page may need it.
+    expect(files.map(({ path }) => path)).not.toContain(`banner-${widest}.jpg`);
+  });
+
+  it.each([1920, 1200])("%i px wide: has every pixel already, so nothing more", async (width) => {
+    const item = banner(width);
+    const { image } = await process(item);
+
+    expect(image).not.toHaveProperty("windowWide");
+    expect(windowWideUrl(image)).toBeUndefined();
+    const original = { hash: sha256(item.data), read: async () => item.data };
+    expect(await windowWideFiles(item, original, codecs)).toEqual([]);
+  });
+
+  it("makes that file cut to the crop, the way up it's shown, and keeps it", async () => {
+    const { cache, entries } = memoryCache();
+    // Stored on its side: 3000 × 200 as it's shown, its left 2800 px kept.
+    const data = withPngOrientation(blackPng(200, 3000), 6);
+    const item = { ...banner(1), data, crop: { x: 0, y: 0, width: 2800 / 3000, height: 1 } };
+    const { image } = await process(item, cache);
+    const read = vi.fn(async () => data);
+    const original = { hash: sha256(data), read };
+
+    const made = await windowWideFiles(item, original, codecs, cache);
+
+    expect(made?.map(({ path }) => path)).toEqual(["banner-2560.webp", "banner-2560.jpg"]);
+    expect(windowWideUrl(image)).toBe("assets/img/banner-2560.jpg");
+    const jpeg = await decoded(made?.[1]?.data ?? new Uint8Array(), decodeJpeg);
+    expect([jpeg.width, jpeg.height]).toEqual([2560, Math.round((200 * 2560) / 2800)]);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    const kept = entries.size;
+    expect(await windowWideFiles(item, original, codecs, cache)).toEqual(made);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(entries.size).toBe(kept);
+  });
+
+  it("gives nothing once the original can't be read", async () => {
+    const { cache } = memoryCache();
+    const item = banner(3000);
+    await process(item, cache);
+    const gone = { hash: sha256(item.data), read: async () => undefined };
+
+    expect(await windowWideFiles(item, gone, codecs, cache)).toBeUndefined();
+  });
+
+  it("is in the CSS tab's plan as in the export, and never in a picture's one file", async () => {
+    const item = {
+      ...banner(3000),
+      mimeType: "image/jpeg" as const,
+      data: await cornerPhoto(3000, 200),
+    };
+    const size = sniffImage(item.data);
+    if (size === undefined) throw new Error("no size");
+    const { image } = await process(item);
+
+    expect(image.windowWide).toBeDefined();
+    expect(plannedImage(item, size)).toEqual(image);
+    const original = { hash: sha256(item.data), read: async () => item.data };
+    const picture = await pictureImage(item, original, codecs);
+    expect(picture?.files).toHaveLength(1);
+    expect(picture?.image).not.toHaveProperty("windowWide");
+  });
+
+  it("is moved with the rest of the picture's addresses, for a page in a folder", async () => {
+    const { image } = await process(banner(3000));
+
+    const moved = imageAt(image, "../");
+
+    const addresses = [moved.windowWide?.fallback, ...(moved.windowWide?.sources ?? [])].flatMap(
+      (source) => source?.srcset.split(", ") ?? [],
+    );
+    expect(addresses).toHaveLength(8);
+    for (const address of addresses) expect(address).toMatch(/^\.\.\/assets\/img\/banner-/);
   });
 });
 

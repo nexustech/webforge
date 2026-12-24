@@ -36,6 +36,7 @@ function setUp() {
     { write },
     { ...context, now: () => clock },
     onFatal,
+    ["Compiler"],
   );
   const emit = (event: string, ...args: unknown[]) => listeners.get(event)?.(...args);
   const later = (ms: number) => {
@@ -88,6 +89,19 @@ describe("installCrashHandlers", () => {
       ["gpu", "oom", 9],
       ["utility", "crashed", 1],
       ["other", "crashed", 1],
+    ]);
+  });
+
+  it("leaves a process's exits to its client where told to, which reports those it must (6.22)", () => {
+    const { emit, handlers, written } = setUp();
+
+    emit("child-process-gone", {}, { type: "Utility", name: "Compiler", reason: "oom" });
+    emit("child-process-gone", {}, { type: "Utility", name: "Other", reason: "oom" });
+    handlers.reportWorkerExit("compiler", 134);
+
+    expect(written.map((report) => [report.process, report.kind, report.fatal])).toEqual([
+      ["utility", "oom", true],
+      ["utility", "compiler-exit", false],
     ]);
   });
 

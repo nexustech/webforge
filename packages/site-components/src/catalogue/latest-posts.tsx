@@ -2,7 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { listPath, type SiteCollection, type SiteCollectionItem } from "@webforge/model";
 import { use } from "react";
 import { dateText, stringValue } from "../bindings.js";
-import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
+import { CARD_ROWS, cardPictureSizes, twoThenThree } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
 import { Picture, pictureRatio } from "../picture.js";
@@ -102,7 +102,7 @@ function PostCard({
           image={image}
           alt=""
           sizes={cardPictureSizes({
-            threeFrom: 1024,
+            across: twoThenThree(1024),
             sectionPx,
             shape: 3 / 2,
             ratio: pictureRatio(image),

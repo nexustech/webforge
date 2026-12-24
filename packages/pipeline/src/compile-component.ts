@@ -1,4 +1,9 @@
-import { COMPILED_COMPONENT_MAX, COMPONENT_SOURCE_MAX } from "@webforge/model";
+import {
+  COMPILED_COMPONENT_MAX,
+  COMPONENT_REFUSALS_MAX,
+  COMPONENT_SOURCE_MAX,
+  REFUSED_MODULE_NAME_MAX,
+} from "@webforge/model";
 import {
   type AnyNode,
   type Expression,
@@ -8,7 +13,7 @@ import {
   type Super,
 } from "acorn";
 import { full } from "acorn-walk";
-import { transform } from "sucrase";
+import { transform } from "sucrase/dist/index.js";
 import { readyForSucrase } from "./component-source.js";
 
 // Compiles one of a site's own components (ADR 0028 point 1): its TSX to a CommonJS module, after
@@ -45,12 +50,6 @@ const MODULE_NAMES: ReadonlySet<string> = new Set(["require", "exports"]);
  * refused wherever they are.)
  */
 const AROUND = '"use strict";var module;';
-
-/** The most refusals one compile reports. */
-const REFUSALS_MAX = 20;
-
-/** The longest module name a refusal gives. */
-const NAME_MAX = 200;
 
 /** Why a component's source is refused: a code, which the editor words for people (C8, #2166). */
 type RefusalReason =
@@ -107,7 +106,7 @@ export function compileComponent(source: string): CompiledComponent {
       ...namespaces.map((line) => ({ reason: "namespace", line }) as const),
     ];
     if (refusals.length > 0) {
-      return refused(refusals.sort((a, b) => a.line - b.line).slice(0, REFUSALS_MAX));
+      return refused(refusals.sort((a, b) => a.line - b.line).slice(0, COMPONENT_REFUSALS_MAX));
     }
     const { code } = transform(importsFirst(plain, tree), {
       transforms: ["imports"],
@@ -207,7 +206,7 @@ function refusalOf(node: AnyNode): Omit<ComponentRefusal, "line"> | undefined {
       const name = node.source?.value;
       return typeof name !== "string" || ALLOWED_MODULES.has(name)
         ? undefined
-        : { reason: "import", name: name.slice(0, NAME_MAX) };
+        : { reason: "import", name: name.slice(0, REFUSED_MODULE_NAME_MAX) };
     }
     case "ImportExpression":
       return { reason: "dynamic-import" };

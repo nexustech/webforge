@@ -79,9 +79,13 @@ type Pending = {
  * by that id. Nothing the worker sends is trusted: an outcome its job's schema doesn't take, or a
  * message that isn't the channel's, fails the job and stops the worker, as do a timeout and an
  * exit, which fail the worker's other jobs too. A worker's crash report is left to the crash
- * handlers (R3).
+ * handlers (R3); `onUnaskedExit` hears of an exit the channel didn't ask for, before the jobs under
+ * way end, for a client that judges those itself.
  */
-export function createWorkerChannel(startWorker: () => WorkerProcess): WorkerChannel {
+export function createWorkerChannel(
+  startWorker: () => WorkerProcess,
+  onUnaskedExit?: (exitCode: number) => void,
+): WorkerChannel {
   let worker: WorkerProcess | undefined;
   let nextId = 0;
   const pending = new Map<number, Pending>();
@@ -153,7 +157,11 @@ export function createWorkerChannel(startWorker: () => WorkerProcess): WorkerCha
       }
     });
     started.on("exit", (code) => {
-      if (worker === started) worker = undefined;
+      // One stopped on purpose (`discard`) isn't the channel's any more.
+      if (worker === started) {
+        worker = undefined;
+        onUnaskedExit?.(code);
+      }
       failAll(started, `worker-exit-${code}`);
     });
   };

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { themePreset } from "@webforge/themes";
 import { userEvent, within } from "storybook/test";
@@ -87,7 +88,7 @@ export const ColoursAddingWhileSavingFirst: Story = {
     const page = within(document.body);
     const offer = await page.findByRole("button", { name: "Add to Your Colours…" });
     await scrollToTop(offer.closest("li") ?? offer);
-    await userEvent.click(offer);
+    await userEvent.click(await takingClicks(offer));
     await userEvent.click(await page.findByRole("button", { name: "Add to Your Colours" }));
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
   },

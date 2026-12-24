@@ -392,7 +392,7 @@ export function siteLabelsOf(settings: SiteSettings): Readonly<Record<string, st
 
 /**
  * Whether the style brief is all that changed from `before` to `after` (AS-1, 5.54): such a change
- * is undone as *Changed the style brief*, from Site Settings' Save or an AI's `updateSettings`.
+ * is undone as *Changed Style brief*, from Site Settings' Save or an AI's `updateSettings`.
  */
 export function onlyStyleBriefChanged(before: SiteSettings, after: SiteSettings): boolean {
   const { styleBrief: briefBefore, ...generalBefore } = before.general;

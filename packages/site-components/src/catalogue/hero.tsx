@@ -12,6 +12,12 @@ import {
 } from "../frame.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { ButtonLink, SectionLead, SectionTitle } from "../typography.js";
+import { imageSizes } from "./column-layouts.js";
+
+/** How wide a Hero's picture beside its text is at most, at any content width: `max-w-xl`. */
+const BESIDE_PX = 576;
+/** The picture beside the text on Desktop, above it on a tablet and a phone: `lg:flex-row-reverse`. */
+const BESIDE_FROM_DESKTOP = { $responsive: { desktop: "equal", tablet: "stacked" } } as const;
 
 /** Where a Hero's text sits: centred, or on the left. */
 const HERO_ALIGNMENTS = ["centre", "left"] as const;
@@ -304,6 +310,7 @@ const hero = defineSection({
               image={image}
               alt={alt}
               sizes="100vw"
+              spansWindow
               eager={first}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -343,11 +350,13 @@ const hero = defineSection({
             alt={alt}
             sizes={
               !centred
-                ? "(min-width: 1024px) 50vw, 100vw"
+                ? // Its size in the row too, which this sets: `max-w-xl` caps it, nothing stretches it.
+                  imageSizes(() => BESIDE_PX, BESIDE_FROM_DESKTOP, undefined)
                 : widthPx === undefined
                   ? "100vw"
                   : `(min-width: ${widthPx}px) ${widthPx}px, 100vw`
             }
+            spansWindow={centred && widthPx === undefined}
             eager={first}
             className={
               centred
