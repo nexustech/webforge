@@ -69,6 +69,9 @@ export const theme = {
   // Fonts (F-DS-2): a tested pairing, or a font for headings and one for the rest.
   "theme.fonts.pairing": "Font pairing",
   "theme.fonts.own": "Your own",
+  // Under the Theme tab's lists, where a built-in theme or pairing says who it suits (#2109).
+  "theme.fonts.ownAbout": "These fonts aren't one of the listed pairs",
+  "theme.preset.ownAbout": "A theme of your own, which began as “{name}”",
   "theme.fonts.heading": "Headings",
   "theme.fonts.body": "Body text",
   // The third font (3.22, PF-5): only what an element's or a title's Font sets to Accent uses it.

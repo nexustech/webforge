@@ -303,14 +303,20 @@ export function FieldRow({
           onCommit: () => onCommit(field.name),
         })}
       </div>
-      {/* Under the control, in its column. */}
+      {/* Under the control, in its column; words on the value chosen, across the row. */}
       {errorId === undefined ? null : (
         <p id={errorId} className={cn("text-2xs text-destructive-text", !wide && "col-start-2")}>
           {field.error}
         </p>
       )}
       {helpId === undefined ? null : (
-        <div id={helpId} className={cn("flex flex-col gap-1", !wide && "col-start-2")}>
+        <div
+          id={helpId}
+          className={cn(
+            "flex flex-col gap-1",
+            !wide && (field.helpOnValue === true ? "col-span-2" : "col-start-2"),
+          )}
+        >
           {field.warning === undefined ? null : (
             <p className="flex items-start gap-1 text-xs text-foreground">
               <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
@@ -318,7 +324,14 @@ export function FieldRow({
             </p>
           )}
           {field.help === undefined ? null : (
-            <p className="text-2xs text-muted-foreground">{field.help}</p>
+            <p
+              className={cn(
+                "text-2xs text-muted-foreground",
+                field.helpOnValue === true && "min-h-[2lh]",
+              )}
+            >
+              {field.help}
+            </p>
           )}
           {field.source === undefined ? null : <SourceLine source={field.source} />}
         </div>

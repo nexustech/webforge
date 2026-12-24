@@ -136,12 +136,15 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
   };
   switch (setting.kind) {
     case "theme": {
-      // The person's own may no longer look as the theme it began from: no words for it (#2109).
-      const about = theme.own === undefined ? presetAbout(theme.preset) : undefined;
+      // The person's own may no longer look as the theme it began as: that's all it says (#2109).
+      const about =
+        theme.own === undefined
+          ? presetAbout(theme.preset)
+          : t("theme.preset.ownAbout", { name: presetName(theme.preset) });
       return {
         kind: "select",
         ...common,
-        ...(about === undefined ? {} : { help: about }),
+        ...(about === undefined ? {} : { help: about, helpOnValue: true }),
         options: presetOptions(context),
         value: theme.own === undefined ? theme.preset : ownValue({ own: theme.own }),
       };
@@ -163,11 +166,11 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
     }
     case "pairing": {
       const pairing = pairingOf(theme);
-      const about = pairing === undefined ? undefined : pairingAbout(pairing.id);
+      const about = pairing === undefined ? t("theme.fonts.ownAbout") : pairingAbout(pairing.id);
       return {
         kind: "select",
         ...common,
-        ...(about === undefined ? {} : { help: about }),
+        ...(about === undefined ? {} : { help: about, helpOnValue: true }),
         options: [
           ...FONT_PAIRINGS.map((each) => ({ label: pairingName(each.id), value: each.id })),
           ...(pairing === undefined ? [{ label: t("theme.fonts.own"), value: OWN_PAIRING }] : []),

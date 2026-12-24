@@ -183,6 +183,12 @@ export type FieldSpec<K extends FieldKind = FieldKind> = {
      * control is described by it (`aria-describedby`).
      */
     readonly help?: string;
+    /**
+     * Whether the help says what the value chosen is like, so it changes with it, as a theme's
+     * words do (#2109). It takes the row's width and always has room for two lines, so choosing
+     * another value doesn't move the fields below (#1949, #2434).
+     */
+    readonly helpOnValue?: boolean;
   } & FieldSpecs[P];
 }[K];
 
