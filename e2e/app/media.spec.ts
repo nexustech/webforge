@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
-import { withOrientation } from "@webforge/model/testing";
+import { withOrientation, withPngOrientation } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
-import { heroPhoto, minimalDocx } from "@webforge/test-utils";
+import { blackPng, heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { editor } from "./editor.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
@@ -339,6 +339,41 @@ test.describe(() => {
     ]);
     expect(readFileSync(join(exported, "index.html"), "utf8")).toContain(
       'width="1000" height="1600" alt="Our shop front"',
+    );
+  });
+});
+
+test.describe(() => {
+  test.use({ saved: shopFront({ placed: true }) });
+
+  test("shows, crops and exports a PNG stored turned at the shape the canvas gives it (#2792)", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    await page.getByRole("tab", { name: "Media" }).click();
+    const panel = page.getByRole("region", { name: "Media" });
+    await panel.getByRole("button", { name: "Shop front.jpg" }).click();
+    const file = join(folder, "Shop sign.png");
+    writeFileSync(file, withPngOrientation(blackPng(1600, 1000), 6));
+    await stubFileDialogs(app, file);
+    await panel.getByRole("button", { name: "Replace…" }).click();
+
+    // Media's size, its thumbnail, and the canvas, where Chromium turns the original itself.
+    await expect(panel.getByText("1000 × 1600 px")).toBeVisible();
+    const shape = (image: HTMLImageElement) =>
+      image.complete ? Math.round((image.naturalHeight / image.naturalWidth) * 100) : 0;
+    const thumbnail = panel.getByRole("button", { name: "Shop sign.png" }).locator("img");
+    await expect.poll(() => thumbnail.evaluate(shape)).toBe(160);
+    await expect.poll(() => editor(page).canvas.locator("img").evaluate(shape)).toBe(160);
+
+    await panel.getByRole("radio", { name: "Square" }).click();
+    const exported = join(folder, "exported");
+    await stubFileDialogs(app, exported);
+    expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
+    // Square, where the PNG's stored shape would make it 625 × 1600.
+    expect(readFileSync(join(exported, "index.html"), "utf8")).toContain(
+      'width="1000" height="1000" alt="Our shop front"',
     );
   });
 });

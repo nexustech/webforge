@@ -162,6 +162,7 @@ export {
 export {
   decodableImage,
   MAX_IMAGE_PIXELS,
+  pngOrientation,
   sniffImage,
 } from "./image-size.js";
 export { isRecord } from "./is-record.js";
