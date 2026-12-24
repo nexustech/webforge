@@ -2,13 +2,12 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { listPath, type SiteCollection, type SiteCollectionItem } from "@webforge/model";
 import { use } from "react";
 import { dateText, stringValue } from "../bindings.js";
-import { CARD_ROWS } from "../card-rows.js";
+import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
 import { Picture, pictureRatio } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { PageHeadingHere, SectionTitle } from "../typography.js";
-import { widen } from "./column-layouts.js";
 
 /** Latest posts' key in the library: a page's node of it has this type. */
 export const LATEST_POSTS = "LatestPosts";
@@ -65,19 +64,6 @@ export function postsListed(
   return { tagged, shown };
 }
 
-/**
- * How wide a card's picture shows, for its `sizes`: `CARD_ROWS.twoThreeLgGap8`'s one, two then three
- * across, inside a section `sectionPx` wide, or as wide as the page. A picture wider in proportion
- * than the card's 3:2 (`ratio`, its width ÷ its height) shows wider than the card, to cover its
- * height, so it asks for that width.
- */
-function cardPictureSizes(sectionPx: number | undefined, ratio: number): string {
-  const wider = Math.max(1, ratio / (3 / 2));
-  const third =
-    sectionPx === undefined ? `${widen(33, wider)}vw` : `${widen(sectionPx / 3, wider)}px`;
-  return `(min-width: 1024px) ${third}, (min-width: 640px) ${widen(50, wider)}vw, ${widen(100, wider)}vw`;
-}
-
 /** A post's picture, date, title and summary, as the section's options show them. */
 function PostCard({
   item,
@@ -115,7 +101,12 @@ function PostCard({
         <Picture
           image={image}
           alt=""
-          sizes={cardPictureSizes(sectionPx, pictureRatio(image))}
+          sizes={cardPictureSizes({
+            threeFrom: 1024,
+            sectionPx,
+            shape: 3 / 2,
+            ratio: pictureRatio(image),
+          })}
           shaped
           className="aspect-[3/2] w-full rounded-box object-cover"
         />

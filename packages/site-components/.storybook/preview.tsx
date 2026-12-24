@@ -10,8 +10,9 @@ import { checkKeyboard } from "./keyboard.js";
  */
 const PRESETS = THEME_PRESETS.map((preset) => preset.preset);
 
-/** The device widths of the canvas toolbar (1.15). */
+/** The device widths of the canvas toolbar (1.15), and a full-HD screen (#2638). */
 const DEVICES = {
+  wide: { name: "Wide", styles: { width: "1920px", height: "1080px" }, type: "desktop" },
   desktop: { name: "Desktop", styles: { width: "1280px", height: "800px" }, type: "desktop" },
   tablet: { name: "Tablet", styles: { width: "768px", height: "1024px" }, type: "tablet" },
   mobile: { name: "Mobile", styles: { width: "375px", height: "812px" }, type: "mobile" },

@@ -343,7 +343,7 @@ Every component has stories for its main variants, next to it in `src/catalogue/
 
 - **Rendering:** stories render with `SiteNodes` (`src/stories/site-nodes.tsx`), the export's own renderer, so a story is what a site shows. Its context has a navigation, the image `photo` and the site name.
 - **Running them:** `pnpm --filter @webforge/site-components storybook` opens them, with toolbars for the theme and the device width.
-- **Visual checks:** `pnpm visual` runs axe on every story, plus a keyboard check, on Desktop and Mobile in the three development presets; `VISUAL_ALL_THEMES=1` checks every preset, as the nightly run does. A story tagged `tablet` is checked at Tablet's 768 px too, for a layout that changes there (the Steps' row). CI's Linux container also compares screenshots; make a new story's screenshots before CI with `pnpm visual:docker` (the same container, in Docker) and commit them with the PR.
+- **Visual checks:** `pnpm visual` runs axe on every story, plus a keyboard check, on Desktop and Mobile in the three development presets; `VISUAL_ALL_THEMES=1` checks every preset, as the nightly run does. A story tagged `tablet` is checked at Tablet's 768 px too, for a layout that changes there (the Steps' row). One tagged `wide` is checked at 1920 × 1080 too, in `light` only, for a section with something as wide or as tall as the window: a background, a picture behind the text, content at _Full_ (#2638). CI's Linux container also compares screenshots; make a new story's screenshots before CI with `pnpm visual:docker` (the same container, in Docker) and commit them with the PR.
 
 ```tsx
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -369,7 +369,7 @@ export const Cards: Story = {
 
 - [ ] **Module:** a module in `src/catalogue/` (or added to its family's), and its family listed in `index.ts`.
 - [ ] **`defineSection` or `defineComponent`:** a section has its frame; titles, text and buttons come from the primitives; the label and field labels go through `t()`, with English text in its family's `packages/i18n/src/en/components/<family>.ts`.
-- [ ] **Stories:** for its variants, passing axe on Desktop and Mobile in the three development presets (every preset nightly).
+- [ ] **Stories:** for its variants, passing axe on Desktop and Mobile in the three development presets (every preset nightly); the one that fills the window tagged `wide`.
 - [ ] **Tests:** unit tests for anything its render works out. The export's golden files change only on purpose.
 - [ ] **Behaviours:** a new or changed script type-checks, has its unit test, and `pnpm behaviours` has been run.
 - [ ] **Edit panel:** each field shows in the Edit panel with a meaningful undo label ("Changed Cards layout").

@@ -61,7 +61,7 @@ export const SectionMedium: Story = sectionAt("medium", "Medium");
 export const SectionWide: Story = sectionAt("wide", "Wide");
 
 /** Content width Full: the page's width less the section's padding. */
-export const SectionFull: Story = sectionAt("full", "Full");
+export const SectionFull: Story = { ...sectionAt("full", "Full"), tags: ["wide"] };
 
 /** A new Section with a heading above a Features section: their content lines up (3.21, PF-4). */
 export const SectionAboveFeatures: Story = {
