@@ -20,7 +20,7 @@ export type Round = {
    * The display's scaling, as Windows' Display settings set it (1.5 for 150%): the app is launched
    * with Chromium's `--force-device-scale-factor` (`run.ts`' `start`), and the round fails if the
    * page's `devicePixelRatio` isn't this times `zoom` (#2639). The window's size is still in the
-   * app's own pixels, as a person's screen gives it. 1 when left out.
+   * app's own pixels, as a person's screen gives it. The screen's own when left out.
    */
   readonly scale?: number;
   /** The systems it runs on; every one by default. It is skipped on the rest, saying so. */
@@ -103,9 +103,12 @@ export const ROUNDS: readonly Round[] = [
     changes: false,
     dialogsOnly: true,
   },
-  // At Windows' display scaling, where an edge falls between two screen pixels (#2639): at 150%
-  // one screen pixel is 0.67 of the app's, more than the 0.5 px `fitFaults` allows for the
-  // interface zoom's rounding, so a dialog rounded one pixel past the window is caught. Each size
+  // At Windows' display scaling, where an edge falls between two screen pixels (#2639). These
+  // rounds catch what doesn't fit at these sizes and faults of a whole pixel. Rule 2 measures them
+  // against the window's exact size (652.8 where `innerHeight` says 653), allowing 0.25 px, but
+  // half-pixel rounding passes in practice: Floating UI can move a menu 0.33 px, yet with #2552's
+  // fix undone no menu at these sizes went past the window (24 Dec 2026); `1366-125` holds #2552,
+  // and these rounds don't stand in for it. Each size
   // is whole screen pixels on both sides (1920 × 1005 here, 1920 × 1020 below), as a size between
   // them comes out a pixel off (670 at 125% gave 671), and fits a 1920 × 1080 screen less its
   // taskbar, CI's Windows screen. On Linux, xvfb's screen is 1280 × 1024, smaller than these
@@ -127,8 +130,7 @@ export const ROUNDS: readonly Round[] = [
   },
   // A 1920 × 1080 laptop at Windows' 125%, the commonest screen with scaling, with 125% text as
   // well: laid out at about 1229 × 653, at a `devicePixelRatio` of 1.5625, where the menus fold
-  // into Menu (below 1280) and Floating UI's rounding once pushed the Edit submenu 0.3 px past the
-  // window (#2552). It skips the changes of state, which the round above drives.
+  // into Menu (below 1280). It skips the changes of state, which the round above drives.
   {
     name: "1536 × 816 at 125% scaling and 125% text, Dark",
     slug: "1536-scaled-125-text-125",
