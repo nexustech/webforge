@@ -317,21 +317,19 @@ type Going = {
   readonly shared: SharedSectionsDoc;
 };
 
-/** An item as a refusal names it, where it starts the sentence: "“Old banner”", else "Heading". */
-function itemNamed(catalogue: Catalogue, node: NodeDoc, shared: SharedSectionsDoc): string {
+/** The name given to an item, as a refusal quotes it: none for one without a name. */
+function nameOf(node: NodeDoc, shared?: SharedSectionsDoc): string | undefined {
   const given = givenItemName(node, shared);
-  return quotedName(
-    itemKind(catalogue, node, shared),
-    given === undefined ? undefined : shortName(given),
-    true,
-  );
+  return given === undefined ? undefined : shortName(given);
 }
 
+/** An item as a refusal names it, where it starts the sentence: "“Old banner”", else "Heading". */
+const itemNamed = (catalogue: Catalogue, node: NodeDoc, shared: SharedSectionsDoc): string =>
+  quotedName(itemKind(catalogue, node, shared), nameOf(node, shared), true);
+
 /** What this version can't show, as a refusal names it: by its name, never its stored type. */
-function cantShow(node: NodeDoc): string {
-  const given = givenItemName(node);
-  return `This version can't show ${given === undefined ? "this item" : `“${shortName(given)}”`}`;
-}
+const cantShow = (node: NodeDoc): string =>
+  `This version can't show ${quotedName("this item", nameOf(node))}`;
 
 /** Where what a linked copy shows is changed, as a refusal says it (#2797). */
 const changedAt = (
