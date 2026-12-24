@@ -2,7 +2,8 @@ import { sanitizeRichText } from "./rich-text-html.js";
 
 /**
  * Rich text in an exported page: sanitised HTML in a `display: contents` wrapper, so the
- * paragraphs lay out as if they were direct children of the component.
+ * paragraphs lay out as if they were direct children of the component. A site's own components show
+ * theirs with a `RichText` of their own (packages/component), in the same wrapper.
  */
 export function RichText({ html }: { readonly html: string }) {
   return (

@@ -64,8 +64,10 @@ export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_CONTRACT,
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
+  componentDescriptorSchema,
   isStoredComponentType,
   REFUSED_MODULE_NAME_MAX,
   type SnapshotComponent,
@@ -99,6 +101,7 @@ export {
   siteCodeSchema,
   storedAdvancedSchema,
   themeSchema,
+  UNSAFE_KEYS,
 } from "./documents.js";
 export { type EditorMode, editorModeSchema } from "./editor-mode.js";
 export { escapeHtml, escapeHtmlText, escapeRegExp } from "./escape.js";

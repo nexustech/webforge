@@ -48,7 +48,7 @@ pnpm check:quick  # the static checks, and the unit tests the branch's changes c
 pnpm check     # lint, typecheck, package boundaries, unused code, licences, UI strings, help pages, React Compiler, tests with coverage, compiled tests
 ```
 
-Repository layout: `apps/desktop` (Electron app), `packages/*` (model, history, commands, storage, engine, site-components, templates, themes, pipeline, publish, site-check, help, mcp-bridge, editor-ui, i18n, errors, test-run, test-utils), `e2e/` (Playwright tests) and `tools/` (repository scripts such as the licence check and the checks `pnpm check` runs). See [architecture §4](spec/01-architecture.md#4-package--module-structure-pnpm-monorepo).
+Repository layout: `apps/desktop` (Electron app), `packages/*` (model, history, commands, storage, engine, component, site-components, templates, themes, pipeline, publish, site-check, help, mcp-bridge, editor-ui, i18n, errors, test-run, test-utils), `e2e/` (Playwright tests) and `tools/` (repository scripts such as the licence check and the checks `pnpm check` runs). See [architecture §4](spec/01-architecture.md#4-package--module-structure-pnpm-monorepo).
 
 ## Stack at a glance
 
