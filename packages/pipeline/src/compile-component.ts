@@ -1,7 +1,7 @@
 import { COMPILED_COMPONENT_MAX, COMPONENT_SOURCE_MAX } from "@webforge/model";
 import { type AnyNode, type Expression, type PrivateIdentifier, parse, type Super } from "acorn";
 import { full } from "acorn-walk";
-import { transform } from "sucrase";
+import { getFormattedTokens, type Options, transform } from "sucrase";
 
 // Compiles one of a site's own components (ADR 0028 point 1): its TSX to a CommonJS module, after
 // checking what it imports and calls. Text in, text out: nothing here runs what it reads. At
@@ -22,6 +22,9 @@ const ALLOWED_MODULES: ReadonlySet<string> = new Set([
 /** What runs text as code. */
 const RUNS_TEXT: ReadonlySet<string> = new Set(["eval", "Function"]);
 
+/** What a component is written in, for sucrase. */
+const TSX: Options = { transforms: ["typescript", "jsx"] };
+
 /** CommonJS's own names, which the compiled module's wrapper gives it. */
 const MODULE_NAMES: ReadonlySet<string> = new Set(["require", "module", "exports"]);
 
@@ -38,6 +41,7 @@ type RefusalReason =
   | "dynamic-import"
   | "require"
   | "runs-text"
+  | "namespace"
   | "syntax"
   | "too-complex"
   | "too-large";
@@ -50,6 +54,9 @@ type ComponentRefusal = {
   /** The module an `import` names: the person's own text, so never logged. */
   readonly name?: string;
 };
+
+/** One that a line is always to blame for. */
+type LineRefusal = ComponentRefusal & { readonly line: number };
 
 /** What compiling a component gives: its module's code, or why it's refused. */
 type CompiledComponent =
@@ -71,22 +78,37 @@ export function compileComponent(source: string): CompiledComponent {
     // Plain JavaScript, still a module, each line where it was. An import nothing uses is kept, so
     // one that isn't allowed is refused, not dropped unsaid.
     const plain = transform(source, {
-      transforms: ["typescript", "jsx"],
+      ...TSX,
       jsxRuntime: "automatic",
       production: true,
       disableESTransforms: true,
       keepUnusedImports: true,
     }).code;
-    const refusals = refusalsIn(plain);
-    if (refusals.length > 0) return refused(refusals);
+    const refusals = [...namespacesIn(source), ...refusalsIn(plain)];
+    if (refusals.length > 0) {
+      return refused(refusals.sort((a, b) => a.line - b.line).slice(0, REFUSALS_MAX));
+    }
     const { code } = transform(plain, { transforms: ["imports"], disableESTransforms: true });
     // Before it's read again: a source within the cap can compile to hundreds of millions of
     // characters.
     if (code.length > COMPILED_COMPONENT_MAX) return refused([{ reason: "too-large" }]);
     // What will run, read as it will run: a whole script by itself. A top-level `await` or
     // `import.meta` can't, nor can code that closes the function it's put in to run.
-    parse(code, { ecmaVersion: "latest", sourceType: "script", allowHashBang: false });
-    return { status: "compiled", code };
+    let htmlComment: number | undefined;
+    parse(code, {
+      ecmaVersion: "latest",
+      sourceType: "script",
+      allowHashBang: false,
+      locations: true,
+      onComment: (isBlock, _text, start, _end, at) => {
+        // `<!--` and `-->` start a comment in a script and are operators in a module, so what the
+        // check read as text could run.
+        if (!isBlock && !code.startsWith("//", start)) htmlComment ??= at?.line;
+      },
+    });
+    return htmlComment === undefined
+      ? { status: "compiled", code }
+      : refused([{ reason: "syntax", line: htmlComment }]);
   } catch (error) {
     // Nested too deep to read: the compiler, the parser or the walk ran out of stack.
     if (error instanceof RangeError) return refused([{ reason: "too-complex" }]);
@@ -106,16 +128,16 @@ function lineOf(error: unknown): { line?: number } {
 }
 
 /** What `code`, a module of plain JavaScript, is refused for, by line; a syntax error is thrown. */
-function refusalsIn(code: string): ComponentRefusal[] {
+function refusalsIn(code: string): LineRefusal[] {
   const tree = parse(code, {
     ecmaVersion: "latest",
     sourceType: "module",
     allowHashBang: false,
     locations: true,
   });
-  // By what they say, so one thing the tree has twice (`{ Function }` taken out of an object is a key
-  // and a variable) is said once.
-  const found = new Map<string, ComponentRefusal & { readonly line: number }>();
+  // By what they say, so one thing the tree has twice (`{ Function }` taken out of an object is a
+  // key and a variable) is said once.
+  const found = new Map<string, LineRefusal>();
   full(tree, (each) => {
     // acorn-walk's own type for a node is the plain one; every node of acorn's tree is an AnyNode.
     const node = each as AnyNode;
@@ -125,7 +147,25 @@ function refusalsIn(code: string): ComponentRefusal[] {
       found.set(JSON.stringify([at.line, at.reason, at.name]), at);
     }
   });
-  return [...found.values()].sort((a, b) => a.line - b.line).slice(0, REFUSALS_MAX);
+  return [...found.values()];
+}
+
+/**
+ * TypeScript's `namespace A { … }` in `source`, by line: sucrase leaves the block out without a
+ * word, so what uses it would fail as it runs. One after `declare` has nothing to run. sucrase
+ * lists what it read as text, a row for each token, which is asked for only when the word is there.
+ */
+function namespacesIn(source: string): LineRefusal[] {
+  if (!/\b(?:namespace|module)\s+[\p{ID_Start}$_\\]/u.test(source)) return [];
+  const rows = getFormattedTokens(source, TSX).split("\n");
+  return rows.flatMap((row, index) => {
+    const line = /^(\d+):\S+ +name +(?:namespace|module) .* isType /.exec(row)?.[1];
+    const named = /^\S+ +name /.test(rows[index + 1] ?? "");
+    const declared = /^\S+ +declare /.test(rows[index - 1] ?? "");
+    return line !== undefined && named && !declared
+      ? [{ reason: "namespace", line: Number(line) }]
+      : [];
+  });
 }
 
 /** What one node of the tree is refused for, itself and not what's inside it. */

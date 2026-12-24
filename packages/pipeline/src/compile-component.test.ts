@@ -63,6 +63,10 @@ describe("a component that compiles", () => {
       "const a = { require: 1, eval: 2, constructor: 3 }; export default a.require",
     ],
     ["a class's constructor", "class A { constructor() {} } export default A"],
+    ["a namespace with nothing to run", "declare namespace A { const x: 1 }\nexport default 1"],
+    ["the word namespace", "// namespace A {}\nexport default <p>\nmodule B {`\nnamespace C`}</p>"],
+    ["a type's namespace", "type A = { namespace: string; module: B };\nexport default 1"],
+    ["an HTML comment in a text", 'export default "<!-- a -->"; // <!-- b -->'],
     ["the type Function", "let f: Function; export default 1"],
     ["a constructor only read", "export default (a: object) => a.constructor === Object"],
     ["a name worked out as it runs", "export default (a: any, b: string) => a[b]"],
@@ -124,12 +128,17 @@ describe("a component that's refused", () => {
     ['export default () => (\n  <p onClick={() => eval("1")} />\n)', "runs-text@2"],
     ['enum A {\n  b = eval("1"),\n}', "runs-text@2"],
     ['class A { [eval("a")] = 1 }', "runs-text@1"],
+    ["namespace A { export const x = 1 }\nexport default A.x", "namespace@1"],
+    ["\nexport module A.B { export const x = 1 }", "namespace@2"],
     ["\nconst = 1", "syntax@2"],
     ["\n@sealed class A {}", "syntax@2"],
     ["\nimport.meta.url", "syntax@2"],
     ["\nawait 1", "syntax@2"],
     ["#!/usr/bin/env node\n1", "syntax@1"],
     ["\n}); evil(); (function () {", "syntax@2"],
+    // A module reads `<!--y` as operators and the rest as a text; a script, as a comment and code.
+    ['let y = 1;\n0 <!--y + `\neval("1")\n//`', "syntax@2"],
+    ['let y = 1;\n/**/--> `\neval("1")\n//`', "syntax@2"],
   ])("%j is refused as %s", (source, refusal) => {
     expect(refusals(source)).toEqual([refusal]);
   });
