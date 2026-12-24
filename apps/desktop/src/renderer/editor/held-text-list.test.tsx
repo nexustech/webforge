@@ -14,7 +14,7 @@ import type { ComponentLibrary } from "@webforge/site-components";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary, VersionsApi } from "../../shared/ipc/versions.js";
-import { createVersionActions } from "../versions/version-actions.js";
+import { createVersionActions } from "../versions/index.js";
 import { connectEngine, createEditorSession, type EditorSession } from "./editor-session.js";
 import { canvasLayout } from "./shared-layout.js";
 
