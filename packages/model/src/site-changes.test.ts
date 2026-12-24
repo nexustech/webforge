@@ -182,6 +182,9 @@ function changeArbitrary(of: SiteDoc): fc.Arbitrary<SiteDocumentChange> {
 }
 
 describe("validateSiteChanges", () => {
+  // 400 runs take 19 to 30 s alone on the shared Windows machine, and took 73.2 s in a full pnpm
+  // check:quick there (#2805, which looks for why): a timeout with room above that, so load can't
+  // fail it.
   it("accepts exactly what checking the whole changed site accepts, with the same site", () => {
     fc.assert(
       fc.property(
@@ -204,7 +207,7 @@ describe("validateSiteChanges", () => {
       ),
       { numRuns: 400 },
     );
-  }, 60_000);
+  }, 150_000);
 
   it("refuses a page nested too deep counted from the site, though not counted from the page", () => {
     const home = site.pages[site.homePageId];
