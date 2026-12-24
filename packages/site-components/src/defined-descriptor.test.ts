@@ -1,7 +1,7 @@
 import { componentDescriptorSchema, LOOK_FIELDS, UNSAFE_KEYS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { definedDescriptorSchema } from "./defined-descriptor.js";
-import { MAX_TEXT_LENGTH } from "./field-values.js";
+import { DEFINED_FIELD_OPTIONS, definedDescriptorSchema } from "./defined-descriptor.js";
+import { MAX_TEXT_LENGTH, TOKEN_KINDS } from "./field-values.js";
 import { CARD_HOVER_FIELDS, HOVER_FIELDS, PICTURE_HOVER_FIELDS } from "./motion.js";
 import { webforgeFieldNames } from "./webforge-field-names.test-helper.js";
 
@@ -60,6 +60,12 @@ describe("a site's own component as it's defined (#2803)", () => {
   it.each([
     ["a kind the contract doesn't offer", { ...text, kind: "icon" }, "phone", "fields.own.kind"],
     ["an option it doesn't offer", { ...text, inline: true }, "x", "fields.own.inline"],
+    [
+      "text in the Style tab, which Copy Style would take",
+      { ...text, group: "style" },
+      "x",
+      "fields.own.group",
+    ],
     ["a field set per device", { ...toggle, responsive: true }, true, "fields.own.responsive"],
     [
       "a list item's kind it doesn't offer",
@@ -90,6 +96,15 @@ describe("a site's own component as it's defined (#2803)", () => {
     ["a date's default that isn't a date", { ...text, inputType: "date" }, "soon", "defaults.own"],
     ["a list's default that isn't a list", listOf(), { id: "1", caption: "One" }, "defaults.own"],
     ["an item's value of the wrong kind", listOf(), [{ id: "1", caption: 5 }], "defaults.own"],
+    [
+      "two items with one id",
+      listOf(),
+      [
+        { id: "1", caption: "One" },
+        { id: "1", caption: "Two" },
+      ],
+      "defaults.own.1.id",
+    ],
     ["an item without an id", listOf(), [{ caption: "One" }], "defaults.own"],
     [
       "a list's own default of the wrong kind",
@@ -102,6 +117,18 @@ describe("a site's own component as it's defined (#2803)", () => {
 
     expect(storable(own)).toBe(true);
     expect(refusedAt(own)).toEqual([at]);
+  });
+
+  it("offers a tab only to design tokens, as defineComponent does (C4)", () => {
+    const grouped = Object.entries(DEFINED_FIELD_OPTIONS)
+      .filter(([, options]) => (options as readonly string[]).includes("group"))
+      .map(([kind]) => kind);
+
+    expect(grouped).toEqual(
+      Object.keys(DEFINED_FIELD_OPTIONS).filter((kind) =>
+        (TOKEN_KINDS as ReadonlySet<string>).has(kind),
+      ),
+    );
   });
 
   it("refuses a name no site can hold, for a field or a list item's", () => {

@@ -128,6 +128,7 @@ export {
   choicesOf,
   type FieldData,
   fieldDataSchema,
+  type ListItemFieldData,
   RESERVED_ITEM_FIELDS,
 } from "./field-data.js";
 export { safeFileName } from "./file-names.js";

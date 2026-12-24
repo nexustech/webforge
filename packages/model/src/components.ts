@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { documentIssue, RESERVED_NODE_PROPS } from "./documents.js";
-import { choicesOf, type FieldData, fieldDataSchema, fieldNameSchema } from "./field-data.js";
+import {
+  choicesOf,
+  type FieldData,
+  fieldDataSchema,
+  fieldNameSchema,
+  type ListItemFieldData,
+} from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
 import { responsiveSchema } from "./responsive.js";
 
@@ -111,9 +117,6 @@ const isOwnFieldName = (name: string): boolean =>
   !WEBFORGE_FIELD_NAMES.has(name) &&
   !RENDER_NAMES.has(name) &&
   !LOOK_PREFIX.test(name);
-
-/** A list item's field, as a list field holds it. */
-type ListItemFieldData = Extract<FieldData, { readonly kind: "list" }>["fields"][string];
 
 /**
  * What a choice field's default may be: one of its `choices`, or, for a field set per device

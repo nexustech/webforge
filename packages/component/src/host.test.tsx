@@ -60,18 +60,6 @@ describe("readComponent (#2803)", () => {
     expect(renderToStaticMarkup(draw?.({ title: "One" }))).toBe("<p>ONE</p>");
     expect(renderToStaticMarkup(draw?.({ title: "Two" }))).toBe("<p>TWO</p>");
   });
-
-  it("gives a value as it is where the fields can't be read, which main's check refuses", () => {
-    for (const fields of [undefined, null, "text", { title: null }]) {
-      const own = defineAnything({
-        ...definition,
-        fields,
-        render: ({ title }: { title: string }) => title,
-      });
-
-      expect(renderToStaticMarkup(readComponent(own)?.draw({ title: "Hi" }))).toBe("Hi");
-    }
-  });
 });
 
 describe("RichText (#2803)", () => {

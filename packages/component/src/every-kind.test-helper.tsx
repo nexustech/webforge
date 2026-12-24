@@ -11,11 +11,11 @@ export const everyKind = defineCustomComponent({
   place: "element",
   category: "My components",
   fields: {
-    title: { kind: "text", label: "Title", help: "What it's called", group: "content" },
+    title: { kind: "text", label: "Title", help: "What it's called" },
     day: { kind: "text", label: "Day", inputType: "date" },
     shown: { kind: "toggle", label: "Shown", group: "style" },
-    tone: { kind: "select", label: "Colour", options: SIZES },
-    size: { kind: "slider", label: "Size", steps: SIZES },
+    tone: { kind: "select", label: "Colour", options: SIZES, group: "content" },
+    size: { kind: "slider", label: "Size", steps: SIZES, group: "style" },
     blurb: { kind: "richtext", label: "Description" },
     rows: {
       kind: "list",

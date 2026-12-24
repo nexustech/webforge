@@ -17,10 +17,10 @@ type ReadComponent = {
    */
   readonly descriptor: Named;
   /**
-   * Draws it with `values`. It takes for granted that they're its fields' own, one for each, that
-   * each field allows, with rich text cleaned: main makes them so before they're sent. All it does
-   * to them is give rich text the form `<RichText>` shows. `render` is called as a React component,
-   * so hooks work.
+   * Draws it with `values`. It takes for granted that main took the descriptor, and that they're
+   * its fields' own, one for each, that each field allows, with rich text cleaned: main makes them
+   * so before they're sent. All it does to them is give rich text the form `<RichText>` shows.
+   * `render` is called as a React component, so hooks work.
    */
   readonly draw: (values: Named) => ReactElement;
 };
@@ -36,11 +36,8 @@ export function readComponent(exported: unknown): ReadComponent | undefined {
   if (!isNamed(definition)) return undefined;
   const { render, ...descriptor } = definition;
   if (typeof render !== "function") return undefined;
-  const { fields } = descriptor;
-  const isRichText = (name: string) => {
-    const field = isNamed(fields) ? fields[name] : undefined;
-    return isNamed(field) && field.kind === "richtext";
-  };
+  // Read only as it's drawn, once main has checked it.
+  const fields = descriptor.fields as Readonly<Record<string, { readonly kind: string }>>;
   return {
     descriptor,
     draw: (values) =>
@@ -49,7 +46,9 @@ export function readComponent(exported: unknown): ReadComponent | undefined {
         Object.fromEntries(
           Object.entries(values).map(([name, value]) => [
             name,
-            typeof value === "string" && isRichText(name) ? richTextOf(value) : value,
+            typeof value === "string" && fields[name]?.kind === "richtext"
+              ? richTextOf(value)
+              : value,
           ]),
         ),
       ),

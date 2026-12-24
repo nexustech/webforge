@@ -286,7 +286,8 @@ Point 6 stores the version of the contract a component was written for, and this
 - **Version 1 offers** `defineCustomComponent` and `RichText`, and six kinds of field: `text` (a date too), `toggle`, `select`, `slider`, `richtext` and `list`. C5 adds `media` and `link`, each with its helper. Left out:
   - **an icon field:** a component can draw its own as inline SVG, so all that's missing is the picker;
   - **colours and spacing:** the Edit panel's format for them would become part of the promise. A `select` of theme colours does for most;
-  - **a value for each device.**
+  - **a value for each device;**
+  - **the Style tab for text and lists:** only a toggle, a select or a slider may be there, as in Webforge's own components (C4), since Copy Style takes what is.
 - **What it promises,** for as long as Webforge opens files with `contract: 1`:
   - the two exports, the kinds and their options stay, and so does what `render` gets for each;
   - `render` gets every field, each a value its field allows. Main sees to that before a draw (C3): a value the field can't hold is replaced by the field's default;
@@ -298,6 +299,6 @@ Point 6 stores the version of the contract a component was written for, and this
 - **Webforge ships one React.** A component written for an older number is drawn with the current one. When a new major removes something, the new number brings a look at what was removed, and a migration or a clear message. A test fails when React's major changes.
 - **What a component says of itself is checked in main,** by `definedDescriptorSchema` (`packages/site-components`), as the view has just run someone else's code. It's stricter than the site file's own schema, which can't be tightened without a format step:
   - it takes only what the contract offers;
-  - every field has a default, of a kind it can hold;
+  - every field has a default, of a kind it can hold, and a list's items each have an id of their own;
   - no field has a name a theme's look goes by, such as `hover`.
 - **A file made by hand can hold a component that fails it.** That one isn't compiled or drawn, and says why (C3). Its elements keep their values.

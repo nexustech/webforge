@@ -131,6 +131,9 @@ export const fieldDataSchema = z.discriminatedUnion("kind", [
 /** See {@link fieldDataSchema}. */
 export type FieldData = z.infer<typeof fieldDataSchema>;
 
+/** A list item's field, as a list field holds it. */
+export type ListItemFieldData = z.infer<typeof listItemFieldDataSchema>;
+
 /** A field as {@link choicesOf} reads it: its kind, and a choice field's options or steps. */
 type ChoiceShape = {
   readonly kind: string;

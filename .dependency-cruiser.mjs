@@ -229,6 +229,9 @@ export default {
           // Declared subpath export: @webforge/pipeline/compile-component (compiling a site's own
           // component, with sucrase and acorn, which nothing else loads, #2160).
           "^packages/pipeline/src/compile-component\\.ts$",
+          // Declared subpath export: @webforge/pipeline/testing (compiles a component and runs it,
+          // #2803), for tests only.
+          "^packages/pipeline/src/testing\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
           // the main process needs at start-up, without the export's or FTP's and SFTP's tools,
           // #892).
@@ -626,6 +629,17 @@ export default {
         pathNot: ["\\.test\\.tsx?$", "^packages/storage/src/testing\\.ts$"],
       },
       to: { path: "^packages/storage/src/testing\\.ts$" },
+    },
+    {
+      name: "pipeline-testing-only-in-tests",
+      severity: "error",
+      comment:
+        "@webforge/pipeline/testing (#2803) runs a site's own component where the test runs, not in " +
+        "its hidden view (ADR 0028): tests may take it, and nothing the app ships.",
+      from: {
+        pathNot: ["\\.test\\.tsx?$", "^packages/pipeline/src/testing\\.ts$"],
+      },
+      to: { path: "^packages/pipeline/src/testing\\.ts$" },
     },
     {
       name: "test-helpers-only-in-tests",

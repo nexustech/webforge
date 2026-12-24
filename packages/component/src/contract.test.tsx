@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMPONENT_CONTRACT } from "@webforge/model";
-import { compileComponent } from "@webforge/pipeline/compile-component";
+import { COMPONENT_CONTRACT, type FieldData, type ListItemFieldData } from "@webforge/model";
+import { runComponent } from "@webforge/pipeline/testing";
 import {
   type DEFINED_COMMON_OPTIONS,
   type DEFINED_FIELD_OPTIONS,
@@ -38,23 +38,15 @@ function readOf(exported: unknown) {
   return made;
 }
 
-/** What `source` exports as its default, compiled as Webforge compiles it, and run. */
-function run(source: string): unknown {
-  const compiled = compileComponent(source);
-  if (compiled.status !== "compiled") throw new Error(JSON.stringify(compiled.refusals));
-  const modules: Readonly<Record<string, unknown>> = {
-    react,
-    "react/jsx-runtime": jsxRuntime,
-    "@webforge/component": component,
-  };
-  const exported: { default?: unknown } = {};
-  new Function("require", "exports", "module", compiled.code)(
-    (name: string) => modules[name],
-    exported,
-    {},
-  );
-  return exported.default;
-}
+/** What a component may import, as the hidden view gives it. */
+const MODULES = {
+  react,
+  "react/jsx-runtime": jsxRuntime,
+  "@webforge/component": component,
+};
+
+/** `T` read only, all the way in, as the contract's types are. */
+type Frozen<T> = T extends object ? { readonly [Key in keyof T]: Frozen<T[Key]> } : T;
 
 describe("the contract's types and the module's code (#2803)", () => {
   it("offer the same names, and none of the contract's private ones", () => {
@@ -76,7 +68,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "8f337d0750ca8c3f" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "7f5cefb6ca193e62" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
@@ -96,11 +88,10 @@ describe("the contract's types and the check main makes (#2803)", () => {
     type ItemField = Extract<Field, { readonly kind: "list" }>["fields"][string];
     /** The options of each kind among `Of`, but those every field has. */
     type OptionsOf<Of extends { readonly kind: string }> = {
-      [Kind in Of["kind"]]: Of extends infer Each
-        ? Each extends { readonly kind: Kind }
-          ? Exclude<keyof Each, (typeof DEFINED_COMMON_OPTIONS)[number]>
-          : never
-        : never;
+      [Kind in Of["kind"]]: Exclude<
+        keyof Extract<Of, { readonly kind: Kind }>,
+        (typeof DEFINED_COMMON_OPTIONS)[number]
+      >;
     };
     type Checked<Options extends Readonly<Record<string, readonly string[]>>> = {
       -readonly [Kind in keyof Options]: Options[Kind][number];
@@ -108,6 +99,9 @@ describe("the contract's types and the check main makes (#2803)", () => {
 
     expectTypeOf<OptionsOf<Field>>().toEqualTypeOf<Checked<typeof DEFINED_FIELD_OPTIONS>>();
     expectTypeOf<OptionsOf<ItemField>>().toEqualTypeOf<Checked<typeof DEFINED_ITEM_OPTIONS>>();
+    // And each option takes no value the site's file wouldn't.
+    expectTypeOf<Field>().toExtend<Frozen<FieldData>>();
+    expectTypeOf<ItemField>().toExtend<Frozen<ListItemFieldData>>();
     // Every field has each of the options the check takes on any.
     expectTypeOf<Extract<keyof Field, (typeof DEFINED_COMMON_OPTIONS)[number]>>().toEqualTypeOf<
       (typeof DEFINED_COMMON_OPTIONS)[number]
@@ -132,7 +126,7 @@ describe("the contract's example, which an AI app copies", () => {
   });
 
   it("compiles, passes main's check and draws", () => {
-    const { descriptor, draw } = readOf(run(example ?? ""));
+    const { descriptor, draw } = readOf(runComponent(example ?? "", MODULES).exports.default);
 
     // The same component as the one whose types are checked.
     expect(descriptor).toEqual(readOf(typedExample).descriptor);
@@ -159,6 +153,13 @@ describe("a component the types refuse", () => {
       ...about,
       // @ts-expect-error No field is set per device.
       fields: { title: { kind: "text", label: "Title", responsive: true } },
+      defaults: { title: "x" },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      // @ts-expect-error Text is content, never style.
+      fields: { title: { kind: "text", label: "Title", group: "style" } },
       defaults: { title: "x" },
       render: () => null,
     });

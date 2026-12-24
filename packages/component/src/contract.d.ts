@@ -77,7 +77,11 @@ type Common = {
   readonly label: string;
   /** A line in plain words on what it's for, which an AI app reads too. */
   readonly help?: string;
-  /** The Edit panel's tab it's in: Content, or Style. */
+};
+
+/** A choice can be about what the component says, or how it looks. */
+type Grouped = {
+  /** The Edit panel's tab it's in: Style, unless this says Content. */
   readonly group?: "content" | "style";
 };
 
@@ -103,15 +107,18 @@ type ItemField = (Common & { readonly kind: "text" }) | Toggle | Select | Slider
 type Field =
   /** Plain text. With `inputType: "date"`, a date: `YYYY-MM-DD`, or empty. */
   | (Common & { readonly kind: "text"; readonly inputType?: "date" })
-  | Toggle
-  | Select
-  | Slider
+  | (Toggle & Grouped)
+  | (Select & Grouped)
+  | (Slider & Grouped)
   /**
    * Text with paragraphs, bold, lists and links. Its default is written as HTML, and `render` gets
    * a value only {@link RichText} can show.
    */
   | (Common & { readonly kind: "richtext" })
-  /** Items the person adds, removes and reorders, each with the same fields. */
+  /**
+   * Items the person adds, removes and reorders, each with the same fields. In the component's
+   * `defaults`, each item also has an `id` of its own: `"1"`, `"2"`.
+   */
   | (Common & {
       readonly kind: "list";
       /** What one item is called: "Price". */
@@ -141,7 +148,7 @@ type PlainValue<F> = F extends { readonly kind: "toggle" }
       ? Value
       : string;
 
-/** A list's item: its `id`, for React's `key`, and its fields' values. */
+/** A list's item: its `id`, unlike any other's in the list, for React's `key`; and its fields' values. */
 type Item<Fields> = { readonly id: string } & {
   readonly [Name in keyof Fields]: PlainValue<Fields[Name]>;
 };
@@ -163,11 +170,7 @@ type Values<Fields> = { readonly [Name in keyof Fields]: Value<Fields[Name]> };
 type Defaults<Fields> = { readonly [Name in keyof Fields]: Default<Fields[Name]> };
 
 /** The options a field of `Kind` has. */
-type OptionOf<Kind> = Field extends infer F
-  ? F extends { readonly kind: Kind }
-    ? keyof F
-    : never
-  : never;
+type OptionOf<Kind> = keyof Extract<Field, { readonly kind: Kind }>;
 
 /** Refuses an option a field's kind doesn't have, and a list whose `defaults` leave one out. */
 type Known<Fields> = {
@@ -214,7 +217,10 @@ export declare function defineCustomComponent<
   readonly render: (values: Values<NoInfer<Fields>>) => ReactNode;
 }): CustomComponent;
 
-/** Shows a `richtext` field's value: `<RichText value={blurb} />`. */
+/**
+ * Shows a `richtext` field's value: `<RichText value={blurb} />`. It writes paragraphs and lists, so
+ * put it in a `<div>` or a `<section>`, never in a `<p>`, which a browser would close before it.
+ */
 export declare function RichText(props: { readonly value: RichTextValue }): ReactNode;
 
 // Without this line, a .d.ts exports every name in it, the private ones too.
