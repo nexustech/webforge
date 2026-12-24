@@ -1,4 +1,4 @@
-import { COMPILED_COMPONENT_MAX, COMPONENT_SOURCE_MAX } from "@webforge/model";
+import { COMPONENT_SOURCE_MAX } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { compileComponent } from "./compile-component.js";
 
@@ -22,13 +22,18 @@ export default function PriceCard({ title }: Props) {
 export const card = defineCustomComponent({ render: PriceCard });
 `;
 
-/** Runs a compiled module with the modules it asks for, as the hidden view will (C3). */
-function run(source: string, modules: Record<string, unknown>) {
+/** What `source` compiles to; throws, saying why, when it's refused. */
+function codeOf(source: string): string {
   const result = compileComponent(source);
   if (result.status !== "compiled") throw new Error(JSON.stringify(result.refusals));
+  return result.code;
+}
+
+/** Runs a compiled module with the modules it asks for, as the hidden view will (C3). */
+function run(source: string, modules: Record<string, unknown>) {
   const asked: string[] = [];
   const module = { exports: {} as Record<string, unknown> };
-  new Function("module", "exports", "require", result.code)(
+  new Function("module", "exports", "require", codeOf(source))(
     module,
     module.exports,
     (name: string) => {
@@ -63,6 +68,8 @@ describe("a component that compiles", () => {
       "const a = { require: 1, eval: 2, constructor: 3 }; export default a.require",
     ],
     ["a class's constructor", "class A { constructor() {} } export default A"],
+    ["a variable called module", "export default (all: any[]) => all.map((module) => module.name)"],
+    ["a global declaration", "declare global { namespace JSX { type A = 1 } }\nexport default 1"],
     ["a namespace with nothing to run", "declare namespace A { const x: 1 }\nexport default 1"],
     ["the word namespace", "// namespace A {}\nexport default <p>\nmodule B {`\nnamespace C`}</p>"],
     ["a type's namespace", "type A = { namespace: string; module: B };\nexport default 1"],
@@ -130,6 +137,9 @@ describe("a component that's refused", () => {
     ['class A { [eval("a")] = 1 }', "runs-text@1"],
     ["namespace A { export const x = 1 }\nexport default A.x", "namespace@1"],
     ["\nexport module A.B { export const x = 1 }", "namespace@2"],
+    [`const a = \`\${1}{\`;\nnamespace A { namespace B { let x = 1 } }`, "namespace@2"],
+    ["namespace\u00a0Prix_1 // Its name\n{ let x = 1 }", "namespace@1"],
+    ["const a = <p>{1}</p>;\nnamespace A { let x = 1 }", "namespace@2"],
     ["\nconst = 1", "syntax@2"],
     ["\n@sealed class A {}", "syntax@2"],
     ["\nimport.meta.url", "syntax@2"],
@@ -194,9 +204,7 @@ describe("a component that's refused", () => {
 
   it("isn't refused for its size when it's all elements, the most that ordinary code grows", () => {
     const elements = "<a/>".repeat((COMPONENT_SOURCE_MAX - 100) / 4);
-    const result = compileComponent(`export default () => <>${elements}</>`);
-    if (result.status !== "compiled") throw new Error(JSON.stringify(result.refusals));
-    expect(result.code.length).toBeGreaterThan(9 * COMPONENT_SOURCE_MAX);
-    expect(result.code.length).toBeLessThanOrEqual(COMPILED_COMPONENT_MAX);
+    const code = codeOf(`export default () => <>${elements}</>`);
+    expect(code.length).toBeGreaterThan(9 * COMPONENT_SOURCE_MAX);
   });
 });

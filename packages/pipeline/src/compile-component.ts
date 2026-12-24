@@ -25,8 +25,17 @@ const RUNS_TEXT: ReadonlySet<string> = new Set(["eval", "Function"]);
 /** What a component is written in, for sucrase. */
 const TSX: Options = { transforms: ["typescript", "jsx"] };
 
-/** CommonJS's own names, which the compiled module's wrapper gives it. */
-const MODULE_NAMES: ReadonlySet<string> = new Set(["require", "module", "exports"]);
+/** How a `namespace` or `module` starts: its name, with a brace, a dot or a comment after it. */
+const NAMESPACE_START = /\b(?:namespace|module)\s+[\p{ID_Start}$_\\][^\s{./]*\s*[{./]/u;
+
+/** How acorn reads it: today's JavaScript, with its lines. */
+const JS = { ecmaVersion: "latest", allowHashBang: false, locations: true } as const;
+
+/**
+ * CommonJS's own names, which the compiled module uses, so a component can't, not even for a
+ * variable of its own. `module` it never uses, so only `module.exports` is refused.
+ */
+const MODULE_NAMES: ReadonlySet<string> = new Set(["require", "exports"]);
 
 /** The most refusals one compile reports. */
 const REFUSALS_MAX = 20;
@@ -84,7 +93,7 @@ export function compileComponent(source: string): CompiledComponent {
       disableESTransforms: true,
       keepUnusedImports: true,
     }).code;
-    const refusals = [...namespacesIn(source), ...refusalsIn(plain)];
+    const refusals = [...refusalsIn(plain), ...namespacesIn(source)];
     if (refusals.length > 0) {
       return refused(refusals.sort((a, b) => a.line - b.line).slice(0, REFUSALS_MAX));
     }
@@ -96,10 +105,8 @@ export function compileComponent(source: string): CompiledComponent {
     // `import.meta` can't, nor can code that closes the function it's put in to run.
     let htmlComment: number | undefined;
     parse(code, {
-      ecmaVersion: "latest",
+      ...JS,
       sourceType: "script",
-      allowHashBang: false,
-      locations: true,
       onComment: (isBlock, _text, start, _end, at) => {
         // `<!--` and `-->` start a comment in a script and are operators in a module, so what the
         // check read as text could run.
@@ -129,87 +136,95 @@ function lineOf(error: unknown): { line?: number } {
 
 /** What `code`, a module of plain JavaScript, is refused for, by line; a syntax error is thrown. */
 function refusalsIn(code: string): LineRefusal[] {
-  const tree = parse(code, {
-    ecmaVersion: "latest",
-    sourceType: "module",
-    allowHashBang: false,
-    locations: true,
-  });
+  const tree = parse(code, { ...JS, sourceType: "module" });
   // By what they say, so one thing the tree has twice (`{ Function }` taken out of an object is a
   // key and a variable) is said once.
   const found = new Map<string, LineRefusal>();
   full(tree, (each) => {
     // acorn-walk's own type for a node is the plain one; every node of acorn's tree is an AnyNode.
     const node = each as AnyNode;
-    const line = node.loc?.start.line ?? 1;
-    for (const refusal of refusalsOf(node)) {
-      const at = { ...refusal, line };
-      found.set(JSON.stringify([at.line, at.reason, at.name]), at);
-    }
+    const refusal = refusalOf(node);
+    if (refusal === undefined) return;
+    const at = { ...refusal, line: node.loc?.start.line ?? 1 };
+    found.set(JSON.stringify([at.line, at.reason, at.name]), at);
   });
   return [...found.values()];
 }
 
 /**
  * TypeScript's `namespace A { … }` in `source`, by line: sucrase leaves the block out without a
- * word, so what uses it would fail as it runs. One after `declare` has nothing to run. sucrase
- * lists what it read as text, a row for each token, which is asked for only when the word is there.
+ * word, so what uses it would fail as it runs. Only one outside any braces counts: one inside is in
+ * another namespace, or in a `declare`, which has nothing to run. sucrase lists what it read as
+ * text, a row for each token, which takes seconds for the longest source, so it's asked for only
+ * where the text has `namespace A {` or `namespace A.B`, not for the word alone.
  */
 function namespacesIn(source: string): LineRefusal[] {
-  if (!/\b(?:namespace|module)\s+[\p{ID_Start}$_\\]/u.test(source)) return [];
+  if (!NAMESPACE_START.test(source)) return [];
+  const found: LineRefusal[] = [];
+  let depth = 0;
+  let before = "";
   const rows = getFormattedTokens(source, TSX).split("\n");
-  return rows.flatMap((row, index) => {
-    const line = /^(\d+):\S+ +name +(?:namespace|module) .* isType /.exec(row)?.[1];
+  for (const [index, row] of rows.entries()) {
+    // Its place, its kind and the start of its text.
+    const [, line, kind = "", text = ""] = /^(\d+):\S+ +(\S+) +(\S*)/.exec(row) ?? [];
+    if (kind === "{" || kind === "${") depth += 1;
+    if (kind === "}") depth -= 1;
+    const starts = kind === "name" && (text === "namespace" || text === "module");
     const named = /^\S+ +name /.test(rows[index + 1] ?? "");
-    const declared = /^\S+ +declare /.test(rows[index - 1] ?? "");
-    return line !== undefined && named && !declared
-      ? [{ reason: "namespace", line: Number(line) }]
-      : [];
-  });
+    if (depth === 0 && starts && named && before !== "declare" && / isType /.test(row)) {
+      found.push({ reason: "namespace", line: Number(line) });
+    }
+    before = kind;
+  }
+  return found;
 }
 
 /** What one node of the tree is refused for, itself and not what's inside it. */
-function refusalsOf(node: AnyNode): Omit<ComponentRefusal, "line">[] {
+function refusalOf(node: AnyNode): Omit<ComponentRefusal, "line"> | undefined {
   switch (node.type) {
     case "ImportDeclaration":
     case "ExportAllDeclaration":
     case "ExportNamedDeclaration": {
       const name = node.source?.value;
       return typeof name !== "string" || ALLOWED_MODULES.has(name)
-        ? []
-        : [{ reason: "import", name: name.slice(0, NAME_MAX) }];
+        ? undefined
+        : { reason: "import", name: name.slice(0, NAME_MAX) };
     }
     case "ImportExpression":
-      return [{ reason: "dynamic-import" }];
+      return { reason: "dynamic-import" };
+    // A variable: the walk doesn't visit the names of properties, nor of labels.
     case "Identifier":
-      // A variable: the walk doesn't visit the names of properties, nor of labels.
-      if (RUNS_TEXT.has(node.name)) return [{ reason: "runs-text" }];
-      return MODULE_NAMES.has(node.name) ? [{ reason: "require" }] : [];
-    case "MemberExpression":
-      return runsText(nameOf(node.property, node.computed));
+      return MODULE_NAMES.has(node.name) ? { reason: "require" } : runsText(isRunner(node.name));
+    case "MemberExpression": {
+      const name = nameOf(node.property, node.computed);
+      const { object } = node;
+      return name === "exports" && object.type === "Identifier" && object.name === "module"
+        ? { reason: "require" }
+        : runsText(isRunner(name));
+    }
     case "ObjectPattern":
-      return node.properties.flatMap((property) =>
-        property.type === "Property" ? runsText(nameOf(property.key, property.computed)) : [],
+      return runsText(
+        node.properties.some(
+          (each) => each.type === "Property" && isRunner(nameOf(each.key, each.computed)),
+        ),
       );
-    // A function's constructor is `Function`, or its async or generator like.
     case "CallExpression":
     case "NewExpression":
-      return constructs(node.callee);
+      return runsText(isConstructor(node.callee));
     case "TaggedTemplateExpression":
-      return constructs(node.tag);
+      return runsText(isConstructor(node.tag));
     default:
-      return [];
+      return undefined;
   }
 }
 
-const runsText = (name: string | undefined): Omit<ComponentRefusal, "line">[] =>
-  name !== undefined && RUNS_TEXT.has(name) ? [{ reason: "runs-text" }] : [];
+const runsText = (does: boolean) => (does ? ({ reason: "runs-text" } as const) : undefined);
 
-/** Whether `callee` is something's `constructor`, called by that name. */
-const constructs = (callee: Expression | Super): Omit<ComponentRefusal, "line">[] =>
-  callee.type === "MemberExpression" && nameOf(callee.property, callee.computed) === "constructor"
-    ? [{ reason: "runs-text" }]
-    : [];
+const isRunner = (name: string | undefined): boolean => name !== undefined && RUNS_TEXT.has(name);
+
+/** Something's `constructor`, by that name: a function's is `Function`, or its async like. */
+const isConstructor = (callee: Expression | Super): boolean =>
+  callee.type === "MemberExpression" && nameOf(callee.property, callee.computed) === "constructor";
 
 /** The name a property is read by, where the code itself says it: `a.b`, `a["b"]`, `` a[`b`] ``. */
 function nameOf(key: Expression | PrivateIdentifier, computed: boolean): string | undefined {
