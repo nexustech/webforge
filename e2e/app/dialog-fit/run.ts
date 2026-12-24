@@ -207,6 +207,14 @@ export async function readyForRound(app: WebforgeApp, page: Page, round: Round):
 async function asRound(app: WebforgeApp, page: Page, round: Round): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
   await sizeWindow(app, page, round);
+  // Drawn at that size: the side columns fold to their strips a render after the window narrows, and
+  // a case opened before then clicked a tab that had just gone (6 of 20 starts, 24 Dec 2026, #2657).
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
+      }),
+  );
   // At the round's display scaling, or it fails, never skips (#2639): a system that ignored the
   // switch would check the round at 100% and pass. Only a round that sets one: the others run at
   // the screen's own scaling (2 on a Retina Mac), which `sizeWindow`'s zoom counts from.
