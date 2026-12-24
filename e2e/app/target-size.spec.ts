@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { settledFit, sizeReadout } from "./canvas-click.js";
+import { chooseZoom } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
 import { chooseFromMenu } from "./menus.js";
@@ -376,17 +376,10 @@ test("the canvas's grips are 24 px or more, a section's and an image's, at Fit, 
   await openBothColumns(page);
   const left = editor(page).left;
   const canvas = editor(page).canvas;
-  const zoom = editor(page).toolbar.getByRole("combobox", { name: "Zoom" });
   /** Measures the grips shown at Fit, 50% and 100%, as `what`. */
   const atEachZoom = async (what: string, grips: string) => {
     for (const scale of ["fit", "50%", "100%"] as const) {
-      if (scale === "fit") {
-        await zoom.selectOption("fit");
-        await settledFit(page);
-      } else {
-        await zoom.selectOption(scale);
-        await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
-      }
+      await chooseZoom(page, scale);
       await expect(canvas.locator(grips).first()).toBeVisible();
       // Once the grips have measured the zoom they are drawn at.
       await expect

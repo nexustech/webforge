@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { CANVAS_INNER, drawnHintBox, GRIPS_HELD } from "@webforge/engine/puck-dom";
-import { settledFit, sizeReadout } from "./canvas-click.js";
+import { chooseZoom, settledFit } from "./canvas-click.js";
 import { dontPublish } from "./dont-publish.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
@@ -236,13 +236,7 @@ for (const size of [
         ["50%", "50%"],
         ["100%", "100%"],
       ] as const) {
-        if (scale === undefined) {
-          await zoom.selectOption("fit");
-          await settledFit(page);
-        } else {
-          await zoom.selectOption(scale);
-          await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
-        }
+        await chooseZoom(page, scale ?? "fit");
         // A grip on the page's edge reaches 0.7 px into text 16 px in from it at 33% (5.3 px on
         // screen, the grip 6): 1 px at Fit, none from 50%.
         const allowance = scale === undefined ? 1 : 0;
@@ -264,8 +258,7 @@ for (const size of [
     // The Contact buttons' +, moved clear of its hint, can be pressed where it is at Fit, and still
     // says what it does (#1826).
     await selectLayer(/^(On every page )?Contact buttons /);
-    await zoom.selectOption("fit");
-    await settledFit(page);
+    await chooseZoom(page, "fit");
     const add = canvas().locator(".wf-add").first();
     await expect(add).toHaveAccessibleName("Add a section here");
     await expect(add).toHaveAttribute("data-wf-tip", "Add a section here");
@@ -355,15 +348,8 @@ for (const scale of ["fit", "100%"] as const) {
   }) => {
     await sizeWindow(app, page, { width: 960, height: 600 });
     await openBothColumns(page);
-    const zoom = page
-      .getByRole("toolbar", { name: "Canvas" })
-      .getByRole("combobox", { name: "Zoom" });
-    if (scale === "fit") await settledFit(page);
-    else {
-      await settledFit(page);
-      await zoom.selectOption(scale);
-      await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
-    }
+    await settledFit(page);
+    if (scale !== "fit") await chooseZoom(page, scale);
     await selectLayer(/^Section/);
     await expect(panel().getByRole("heading", { name: "Section", exact: true })).toBeVisible();
     const section = canvas().locator("section").first();
