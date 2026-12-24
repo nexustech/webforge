@@ -1,6 +1,10 @@
 // A component's field as plain data (4.8): its kind and what the kind needs. The catalogue as data
 // (`@webforge/site-components/catalogue-data`) describes Webforge's own components with it, and a
 // site's own components (ADR 0028, C1) are stored with it, so a field is checked by one rule.
+//
+// Site files hold it (a component's descriptor, since format 26), so a change to its shape is a
+// change to the site format: a new SITE_FORMAT_VERSION, with its migration. `components.test.ts`
+// fails until the format's entry in its SHAPES says so.
 
 import { z } from "zod";
 import { BOX_SIDES } from "./box.js";
@@ -29,6 +33,15 @@ const common = {
   /** What an item draws with while it has no value of its own: a gradient's end (CT-10). */
   unset: z.string().optional(),
 };
+
+/**
+ * A list item's field's name: a field's, and never `id`, `type` or `props`, which would make an item
+ * look like an element (`defineComponent` refuses them too).
+ */
+const listItemFieldNameSchema = fieldNameSchema.refine(
+  (name) => name !== "id" && name !== "type" && name !== "props",
+  { message: "A list item's field can't take this name" },
+);
 
 const listItemFieldDataSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...common, kind: z.literal("text"), inline: z.boolean().optional() }),
@@ -96,7 +109,7 @@ export const fieldDataSchema = z.discriminatedUnion("kind", [
     ...common,
     kind: z.literal("list"),
     itemLabel: z.string(),
-    fields: z.record(z.string(), listItemFieldDataSchema),
+    fields: z.record(listItemFieldNameSchema, listItemFieldDataSchema),
     defaults: z.record(z.string(), z.unknown()),
   }),
 ]);

@@ -58,9 +58,105 @@ const nameSchema = (max: number) =>
     .max(max)
     .refine((name) => name.trim() !== "", { message: "A name has some text" });
 
-const descriptorFieldSchema = fieldDataSchema.refine((field) => !LEFT_OUT_KINDS.has(field.kind), {
-  message: "A component's own field can't be of this kind",
-});
+/**
+ * The names Webforge gives every section or element besides the Appearance group's (`look…`): a
+ * section's frame, background and entrance, and a layout's `variant`. A site's own component can't
+ * take one, nor one React or Puck reads on a component's props, nor an element's own (`id`, `note`
+ * and the rest of RESERVED_NODE_PROPS). A test in site-components checks the frame's names are these.
+ */
+const WEBFORGE_FIELD_NAMES: ReadonlySet<string> = new Set([
+  "contentWidth",
+  "colors",
+  "padding",
+  "margin",
+  "entrance",
+  "entranceDelay",
+  "backgroundImage",
+  "overlay",
+  "overlayColor",
+  "variant",
+]);
+
+/** The names React and Puck read on a component's props. */
+const RENDER_NAMES: ReadonlySet<string> = new Set(["key", "ref", "children", "puck", "editMode"]);
+
+/** What starts the name of each of the Appearance group's fields: `lookColor`, `lookPadding`. */
+const LOOK_PREFIX = /^look[A-Z0-9]/;
+
+/** Whether `name` is one a site's own component's field can take. */
+const isOwnFieldName = (name: string): boolean =>
+  !RESERVED_NODE_PROPS.has(name) &&
+  !WEBFORGE_FIELD_NAMES.has(name) &&
+  !RENDER_NAMES.has(name) &&
+  !LOOK_PREFIX.test(name);
+
+/** A list item's field, as a list field holds it. */
+type ListItemFieldData = Extract<FieldData, { readonly kind: "list" }>["fields"][string];
+
+/** `field`'s choices by value: a select's options, a slider's steps, a colour's or a spacing's. */
+function choicesOf(field: FieldData | ListItemFieldData): readonly string[] | undefined {
+  switch (field.kind) {
+    case "select":
+    case "color":
+    case "spacing":
+      return field.options.map((choice) => choice.value);
+    case "slider":
+      return field.steps.map((choice) => choice.value);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Whether `value` is one of `choices`: the choice itself, or one for each device (a responsive
+ * value, F-ED-4), each one of them.
+ */
+const isChoice = (value: unknown, choices: readonly string[]): boolean =>
+  typeof value === "string"
+    ? choices.includes(value)
+    : typeof value === "object" &&
+      value !== null &&
+      !Array.isArray(value) &&
+      Object.values(value).every((each) => typeof each === "string" && choices.includes(each));
+
+/**
+ * Checks the choice fields of `fields`, with their `defaults`, at `path`: each has a choice, none
+ * repeated, and its default, when it has one, is one of them.
+ */
+function checkChoices(
+  fields: Readonly<Record<string, FieldData | ListItemFieldData>>,
+  defaults: Readonly<Record<string, unknown>>,
+  path: readonly (string | number)[],
+  ctx: z.RefinementCtx,
+): void {
+  for (const [name, field] of Object.entries(fields)) {
+    const choices = choicesOf(field);
+    if (choices === undefined) continue;
+    if (choices.length === 0 || new Set(choices).size !== choices.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A field of choices has some, each once",
+        path: [...path, "fields", name],
+      });
+    }
+    if (Object.hasOwn(defaults, name) && !isChoice(defaults[name], choices)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A default is one of its field's choices",
+        path: [...path, "defaults", name],
+      });
+    }
+  }
+}
+
+const descriptorFieldSchema = fieldDataSchema
+  .refine((field) => !LEFT_OUT_KINDS.has(field.kind), {
+    message: "A component's own field can't be of this kind",
+  })
+  .superRefine((field, ctx) => {
+    // A list's items' choices, with the defaults a new item takes.
+    if (field.kind === "list") checkChoices(field.fields, field.defaults, [], ctx);
+  });
 
 /**
  * What a component says of itself, stored with its source so its fields are known without running
@@ -74,9 +170,7 @@ const componentDescriptorSchema = z
     category: nameSchema(COMPONENT_CATEGORY_MAX).optional(),
     fields: z
       .record(
-        fieldNameSchema.refine((name) => !RESERVED_NODE_PROPS.has(name), {
-          message: "This name is Webforge's own",
-        }),
+        fieldNameSchema.refine(isOwnFieldName, { message: "This name is Webforge's own" }),
         descriptorFieldSchema,
       )
       .refine((fields) => Object.keys(fields).length <= COMPONENT_FIELDS_MAX, {
@@ -94,6 +188,7 @@ const componentDescriptorSchema = z
         });
       }
     }
+    checkChoices(descriptor.fields, descriptor.defaults, [], ctx);
     const size = JSON.stringify({
       fields: descriptor.fields,
       defaults: descriptor.defaults,

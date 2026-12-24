@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import v26Site from "../test/fixtures/v26/site.json" with { type: "json" };
 import {
   COMPONENT_SOURCE_MAX,
@@ -8,7 +9,7 @@ import {
   storedComponentType,
 } from "./components.js";
 import type { ComponentId } from "./ids.js";
-import { siteDocSchema } from "./site-doc.js";
+import { SITE_FORMAT_VERSION, siteDocSchema } from "./site-doc.js";
 import { testSite } from "./testing.js";
 
 const stored = Object.values(v26Site.components)[0];
@@ -131,6 +132,103 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
     }
   });
 
+  it("refuses a field named as Webforge names every section's or element's, or as React and Puck read", () => {
+    const names = [
+      ...["contentWidth", "colors", "padding", "margin", "entrance", "entranceDelay"],
+      ...["backgroundImage", "overlay", "overlayColor", "variant"],
+      ...["lookColor", "lookPadding", "lookFuture", "look2"],
+      ...["key", "ref", "children", "puck", "editMode"],
+    ];
+    for (const name of names) {
+      const fields = { [name]: { kind: "text", label: "Text" } };
+      // Each has a field's form, so its being Webforge's refuses it, as a record's key.
+      expect(refusals(withChanges({}, { fields, defaults: {} })), name).toEqual([
+        "Invalid key in record",
+      ]);
+    }
+    // Only the Appearance group's form: `look` and a capital.
+    for (const name of ["lookbook", "look", "outlook"]) {
+      const fields = { [name]: { kind: "text", label: "Text" } };
+      expect(refusals(withChanges({}, { fields, defaults: {} })), name).toEqual([]);
+    }
+  });
+
+  it("names a list's item fields as fields are named, never `id`, `type` or `props`", () => {
+    const listOf = (name: string) => ({
+      items: {
+        kind: "list",
+        label: "Items",
+        itemLabel: "Item",
+        fields: { [name]: { kind: "text", label: "Text" } },
+        defaults: {},
+      },
+    });
+    expect(refusals(withChanges({}, { fields: listOf("caption"), defaults: {} }))).toEqual([]);
+    for (const name of ["id", "type", "props", "Caption", "my-caption", ""]) {
+      expect(refusals(withChanges({}, { fields: listOf(name), defaults: {} })), name).not.toEqual(
+        [],
+      );
+    }
+  });
+
+  it("gives a field of choices some, each once, and a default that is one of them", () => {
+    const options = [
+      { label: "Small", value: "sm" },
+      { label: "Large", value: "lg" },
+    ];
+    const size = (choices: unknown, kind = "select", key = "options") => ({
+      size: { kind, label: "Size", [key]: choices },
+    });
+    expect(refusals(withChanges({}, { fields: size(options), defaults: { size: "lg" } }))).toEqual(
+      [],
+    );
+    // One for each device, each a choice (F-ED-4).
+    const perDevice = { base: "sm", md: "lg" };
+    expect(
+      refusals(withChanges({}, { fields: size(options), defaults: { size: perDevice } })),
+    ).toEqual([]);
+    for (const [kind, key] of [
+      ["select", "options"],
+      ["color", "options"],
+      ["spacing", "options"],
+      ["slider", "steps"],
+    ] as const) {
+      for (const choices of [[], [...options, { label: "Small again", value: "sm" }]]) {
+        expect(
+          refusals(withChanges({}, { fields: size(choices, kind, key), defaults: {} })),
+          `${kind} ${choices.length}`,
+        ).toEqual(["A field of choices has some, each once"]);
+      }
+      for (const value of ["md", 3, { base: "sm", md: "md" }, ["sm"]]) {
+        expect(
+          refusals(
+            withChanges({}, { fields: size(options, kind, key), defaults: { size: value } }),
+          ),
+          `${kind} ${JSON.stringify(value)}`,
+        ).toEqual(["A default is one of its field's choices"]);
+      }
+    }
+  });
+
+  it("checks a list's item choices, with the defaults a new item takes", () => {
+    const list = (defaults: Record<string, unknown>, options = [{ label: "A", value: "a" }]) => ({
+      items: {
+        kind: "list",
+        label: "Items",
+        itemLabel: "Item",
+        fields: { size: { kind: "select", label: "Size", options } },
+        defaults,
+      },
+    });
+    expect(refusals(withChanges({}, { fields: list({ size: "a" }), defaults: {} }))).toEqual([]);
+    expect(refusals(withChanges({}, { fields: list({ size: "b" }), defaults: {} }))).toEqual([
+      "A default is one of its field's choices",
+    ]);
+    expect(refusals(withChanges({}, { fields: list({}, []), defaults: {} }))).toEqual([
+      "A field of choices has some, each once",
+    ]);
+  });
+
   it("has defaults only for its fields", () => {
     expect(refusals(withChanges({}, { defaults: { colour: "red" } }))).toEqual([
       "A default is for one of its fields",
@@ -165,5 +263,38 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
 
   it("is none in a new site", () => {
     expect(testSite().components).toEqual({});
+  });
+});
+
+/**
+ * The shape of the components part at each site format since it began (26): a hash of its JSON
+ * Schema. Site files hold it, and an older build refuses a newer format (ADR 0012), so its shape
+ * changes only with a new SITE_FORMAT_VERSION, which adds its entry here. Never change an entry
+ * that a build has shipped with: only a zod upgrade that writes the same shape differently may,
+ * once the shape is checked to be the same.
+ */
+const SHAPES: Readonly<Record<number, string>> = {
+  26: "452cb9826104d0d8",
+};
+
+/** A short hash of `text` (FNV-1a, 32 bits, twice over): enough to tell two shapes apart. */
+const hashOf = (text: string): string =>
+  [0x811c9dc5, 0x01000193]
+    .map((seed) => {
+      let hash = seed;
+      for (let index = 0; index < text.length; index++) {
+        hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+      }
+      return hash.toString(16).padStart(8, "0");
+    })
+    .join("");
+
+describe("the components part's shape", () => {
+  it("changes only with the site format (ADR 0012)", () => {
+    const shape = hashOf(JSON.stringify(z.toJSONSchema(componentsDocSchema)));
+    expect(
+      shape,
+      `The components part's shape (fieldDataSchema's included) changed: that's a new SITE_FORMAT_VERSION, with its migration, and an entry for it in SHAPES. It was ${SHAPES[SITE_FORMAT_VERSION] ?? "none"}.`,
+    ).toBe(SHAPES[SITE_FORMAT_VERSION]);
   });
 });
