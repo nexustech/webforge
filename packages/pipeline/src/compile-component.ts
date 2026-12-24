@@ -1,7 +1,15 @@
 import { COMPILED_COMPONENT_MAX, COMPONENT_SOURCE_MAX } from "@webforge/model";
-import { type AnyNode, type Expression, type PrivateIdentifier, parse, type Super } from "acorn";
+import {
+  type AnyNode,
+  type Expression,
+  type PrivateIdentifier,
+  type Program,
+  parse,
+  type Super,
+} from "acorn";
 import { full } from "acorn-walk";
-import { getFormattedTokens, type Options, transform } from "sucrase";
+import { transform } from "sucrase";
+import { readyForSucrase } from "./component-source.js";
 
 // Compiles one of a site's own components (ADR 0028 point 1): its TSX to a CommonJS module, after
 // checking what it imports and calls. Text in, text out: nothing here runs what it reads. At
@@ -22,12 +30,6 @@ const ALLOWED_MODULES: ReadonlySet<string> = new Set([
 /** What runs text as code. */
 const RUNS_TEXT: ReadonlySet<string> = new Set(["eval", "Function"]);
 
-/** What a component is written in, for sucrase. */
-const TSX: Options = { transforms: ["typescript", "jsx"] };
-
-/** How a `namespace` or `module` starts: its name, with a brace, a dot or a comment after it. */
-const NAMESPACE_START = /\b(?:namespace|module)\s+[\p{ID_Start}$_\\][^\s{./]*\s*[{./]/u;
-
 /** How acorn reads it: today's JavaScript, with its lines. */
 const JS = { ecmaVersion: "latest", allowHashBang: false, locations: true } as const;
 
@@ -36,6 +38,13 @@ const JS = { ecmaVersion: "latest", allowHashBang: false, locations: true } as c
  * variable of its own. `module` it never uses, so only `module.exports` is refused.
  */
 const MODULE_NAMES: ReadonlySet<string> = new Set(["require", "exports"]);
+
+/**
+ * What the caller has declared around the compiled module, which it runs as a function's body: its
+ * parameters. A `const module` of the component's own can't be there too. (The other two names are
+ * refused wherever they are.)
+ */
+const AROUND = '"use strict";var module;';
 
 /** The most refusals one compile reports. */
 const REFUSALS_MAX = 20;
@@ -75,7 +84,7 @@ type CompiledComponent =
 /**
  * Compiles a component's TSX to the body of a CommonJS module, in strict mode, which `require`s
  * React, its JSX runtime and `@webforge/component` only; or says why it's refused, each reason with
- * its line.
+ * its line. An import used for its types alone is left out, as TypeScript leaves it.
  *
  * The check reads the code's syntax tree, so a word in a text or a comment is no reason to refuse
  * it. It isn't a boundary: a name built as the code runs gets past (`globalThis["ev" + "al"]`).
@@ -84,41 +93,52 @@ type CompiledComponent =
 export function compileComponent(source: string): CompiledComponent {
   if (source.length > COMPONENT_SOURCE_MAX) return refused([{ reason: "too-long" }]);
   try {
-    // Plain JavaScript, still a module, each line where it was. An import nothing uses is kept, so
-    // one that isn't allowed is refused, not dropped unsaid.
-    const plain = transform(source, {
-      ...TSX,
+    const { text, namespaces } = readyForSucrase(source);
+    // Plain JavaScript, still a module, each line where it was.
+    const plain = transform(text, {
+      transforms: ["typescript", "jsx"],
       jsxRuntime: "automatic",
       production: true,
       disableESTransforms: true,
-      keepUnusedImports: true,
     }).code;
-    const refusals = [...refusalsIn(plain), ...namespacesIn(source)];
+    const tree = parse(plain, { ...JS, sourceType: "module" });
+    const refusals = [
+      ...refusalsIn(tree),
+      ...namespaces.map((line) => ({ reason: "namespace", line }) as const),
+    ];
     if (refusals.length > 0) {
       return refused(refusals.sort((a, b) => a.line - b.line).slice(0, REFUSALS_MAX));
     }
-    const { code } = transform(plain, { transforms: ["imports"], disableESTransforms: true });
+    const { code } = transform(importsFirst(plain, tree), {
+      transforms: ["imports"],
+      disableESTransforms: true,
+    });
     // Before it's read again: a source within the cap can compile to hundreds of millions of
     // characters.
     if (code.length > COMPILED_COMPONENT_MAX) return refused([{ reason: "too-large" }]);
     // What will run, read as it will run: a whole script by itself. A top-level `await` or
     // `import.meta` can't, nor can code that closes the function it's put in to run.
     let htmlComment: number | undefined;
-    parse(code, {
+    const script = AROUND + code;
+    parse(script, {
       ...JS,
       sourceType: "script",
       onComment: (isBlock, _text, start, _end, at) => {
         // `<!--` and `-->` start a comment in a script and are operators in a module, so what the
         // check read as text could run.
-        if (!isBlock && !code.startsWith("//", start)) htmlComment ??= at?.line;
+        if (!isBlock && !script.startsWith("//", start)) htmlComment ??= at?.line;
       },
     });
     return htmlComment === undefined
       ? { status: "compiled", code }
       : refused([{ reason: "syntax", line: htmlComment }]);
   } catch (error) {
-    // Nested too deep to read: the compiler, the parser or the walk ran out of stack.
-    if (error instanceof RangeError) return refused([{ reason: "too-complex" }]);
+    if (error instanceof RangeError) {
+      // Longer than any text can be, or nested too deep to read: the compiler, the parser or the
+      // walk ran out of stack.
+      const long = error.message === "Invalid string length";
+      return refused([{ reason: long ? "too-large" : "too-complex" }]);
+    }
     return refused([{ reason: "syntax", ...lineOf(error) }]);
   }
 }
@@ -128,15 +148,42 @@ const refused = (refusals: readonly ComponentRefusal[]): CompiledComponent => ({
   refusals,
 });
 
-/** Where a syntax error of sucrase's or acorn's is: both give its `loc`, which neither types. */
+/** Where a syntax error is: component-source.ts gives its `loc`, and so does acorn, untyped. */
 function lineOf(error: unknown): { line?: number } {
   const line = (error as { loc?: { line?: unknown } } | undefined)?.loc?.line;
   return typeof line === "number" ? { line } : {};
 }
 
-/** What `code`, a module of plain JavaScript, is refused for, by line; a syntax error is thrown. */
-function refusalsIn(code: string): LineRefusal[] {
-  const tree = parse(code, { ...JS, sourceType: "module" });
+/**
+ * `code` with every import before the rest, as they are when a module runs: sucrase gives each its
+ * `require` where it stands, which can be too late for what's above it. All go on the first line,
+ * and the rest stays on its own.
+ */
+function importsFirst(code: string, { body }: Program): string {
+  let first = "";
+  let rest = "";
+  let copied = 0;
+  for (const each of body) {
+    if (each.type !== "ImportDeclaration") continue;
+    for (const { local, ...specifier } of each.specifiers) {
+      const name =
+        specifier.type === "ImportNamespaceSpecifier"
+          ? "*"
+          : specifier.type === "ImportDefaultSpecifier"
+            ? "default"
+            : code.slice(specifier.imported.start, specifier.imported.end);
+      const names = name === "*" ? `* as ${local.name}` : `{${name} as ${local.name}}`;
+      first += `import ${names} from ${JSON.stringify(each.source.value)};`;
+    }
+    rest += code.slice(copied, each.start);
+    rest += code.slice(each.start, each.end).replace(/[^\n\r\u2028\u2029]+/g, "");
+    copied = each.end;
+  }
+  return first + rest + code.slice(copied);
+}
+
+/** What `tree`, a module of plain JavaScript, is refused for, by line. */
+function refusalsIn(tree: Program): LineRefusal[] {
   // By what they say, so one thing the tree has twice (`{ Function }` taken out of an object is a
   // key and a variable) is said once.
   const found = new Map<string, LineRefusal>();
@@ -149,34 +196,6 @@ function refusalsIn(code: string): LineRefusal[] {
     found.set(JSON.stringify([at.line, at.reason, at.name]), at);
   });
   return [...found.values()];
-}
-
-/**
- * TypeScript's `namespace A { … }` in `source`, by line: sucrase leaves the block out without a
- * word, so what uses it would fail as it runs. Only one outside any braces counts: one inside is in
- * another namespace, or in a `declare`, which has nothing to run. sucrase lists what it read as
- * text, a row for each token, which takes seconds for the longest source, so it's asked for only
- * where the text has `namespace A {` or `namespace A.B`, not for the word alone.
- */
-function namespacesIn(source: string): LineRefusal[] {
-  if (!NAMESPACE_START.test(source)) return [];
-  const found: LineRefusal[] = [];
-  let depth = 0;
-  let before = "";
-  const rows = getFormattedTokens(source, TSX).split("\n");
-  for (const [index, row] of rows.entries()) {
-    // Its place, its kind and the start of its text.
-    const [, line, kind = "", text = ""] = /^(\d+):\S+ +(\S+) +(\S*)/.exec(row) ?? [];
-    if (kind === "{" || kind === "${") depth += 1;
-    if (kind === "}") depth -= 1;
-    const starts = kind === "name" && (text === "namespace" || text === "module");
-    const named = /^\S+ +name /.test(rows[index + 1] ?? "");
-    if (depth === 0 && starts && named && before !== "declare" && / isType /.test(row)) {
-      found.push({ reason: "namespace", line: Number(line) });
-    }
-    before = kind;
-  }
-  return found;
 }
 
 /** What one node of the tree is refused for, itself and not what's inside it. */
@@ -192,6 +211,11 @@ function refusalOf(node: AnyNode): Omit<ComponentRefusal, "line"> | undefined {
     }
     case "ImportExpression":
       return { reason: "dynamic-import" };
+    // An import's own name: the walk doesn't visit it.
+    case "ImportSpecifier":
+    case "ImportDefaultSpecifier":
+    case "ImportNamespaceSpecifier":
+      return MODULE_NAMES.has(node.local.name) ? { reason: "require" } : undefined;
     // A variable: the walk doesn't visit the names of properties, nor of labels.
     case "Identifier":
       return MODULE_NAMES.has(node.name) ? { reason: "require" } : runsText(isRunner(node.name));
