@@ -68,10 +68,14 @@ describe("the file for across the window (#2812)", () => {
     expect(inSection("full", inColumns("stacked", picture()))).toBe(2);
   });
 
-  it("is never offered by a Carousel's pictures, at Full too", () => {
+  it("is offered by a Carousel's Images at Full, never by its small photos or logos", () => {
     const slides = [node("CarouselSlide", "slide", { image })];
-    for (const variant of ["images", "testimonials", "logos"]) {
-      expect(inSection("full", node("Carousel", "carousel", { variant, slides }))).toBe(0);
+    const strip = (variant: string) => node("Carousel", "carousel", { variant, slides });
+    expect(inSection("full", strip("images"))).toBe(2);
+    expect(inSection("wide", strip("images"))).toBe(0);
+    expect(inSection("full", inColumns("equal", strip("images")))).toBe(0);
+    for (const variant of ["testimonials", "logos"]) {
+      expect(inSection("full", strip(variant)), variant).toBe(0);
     }
   });
 

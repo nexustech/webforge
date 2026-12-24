@@ -13,7 +13,7 @@ import {
 import { starterItems } from "../section-items.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
-import { ColumnsLayoutContext, imageSizes } from "./column-layouts.js";
+import { ColumnsLayoutContext, imageSizes, spansWindow } from "./column-layouts.js";
 
 const CAROUSEL_LAYOUTS = ["images", "testimonials", "logos"] as const;
 /** The layout of the Carousel a slide is in: its picture's size is the layout's. */
@@ -150,7 +150,7 @@ const carousel = defineComponent({
 
 /**
  * A slide's picture, asking for a file no wider than its Carousel's layout shows it (X2, #2811): in
- * Images, its Carousel's whole width.
+ * Images, its Carousel's whole width, which at Full is the window's (#2812).
  */
 function SlidePicture(props: Omit<PlacedPictureProps, "sizes">) {
   const layout = useContext(CarouselLayoutContext);
@@ -158,17 +158,17 @@ function SlidePicture(props: Omit<PlacedPictureProps, "sizes">) {
   const sectionPx = useContext(SectionWidthContext);
   const image = placedPicture(props.placed, props.context);
   const ratio = image === null ? 1 : pictureRatio(image);
-  const sizes =
-    layout === "images"
-      ? imageSizes(
-          () => undefined,
-          columns,
-          sectionPx,
-          () => IMAGES_FRAME,
-          ratio,
-        )
-      : `${Math.ceil(SMALL_PX * Math.max(1, ratio))}px`;
-  return <PlacedPicture {...props} sizes={sizes} />;
+  if (layout !== "images") {
+    return <PlacedPicture {...props} sizes={`${Math.ceil(SMALL_PX * Math.max(1, ratio))}px`} />;
+  }
+  const uncapped = () => undefined;
+  return (
+    <PlacedPicture
+      {...props}
+      sizes={imageSizes(uncapped, columns, sectionPx, () => IMAGES_FRAME, ratio)}
+      spansWindow={spansWindow(uncapped, columns, sectionPx)}
+    />
+  );
 }
 
 /**
