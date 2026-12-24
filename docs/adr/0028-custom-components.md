@@ -31,7 +31,7 @@ A trial (plan items 5.50 and 5.51) built the riskiest part on a branch that was 
   sucrase is a chunk of 519 kB, loaded by the compile job only. TypeScript would put its 9 MB `typescript.js` into a worker that every export, preview and start-up uses. TypeScript 6 still ships, for the type check only, in a process of its own (point 8).
 
 - **esbuild is still out,** as ADR 0017 decided: a native binary for each system.
-- **The compile job is a worker job** with a paired outcome (#1989): a compiled module, or the check's errors. It runs in the canvas styles worker, the long-lived instance of the export worker that starts with the editor, as in the trial: a style compile there waits 5–9 ms behind twenty component compiles (point 7).
+- **The compile job is a worker job** with a paired outcome (#1989): a compiled module, or the check's errors. (Since 24 Dec 2026 it runs in a process of its own: see the amendment at the end.) It runs in the canvas styles worker, the long-lived instance of the export worker that starts with the editor, as in the trial: a style compile there waits 5–9 ms behind twenty component compiles (point 7).
 - **The compile check refuses, before anything runs:**
   - an import of anything but `react`, `react/jsx-runtime` and `@webforge/component`. sucrase turns a dynamic `import()` into a `require`, so that is refused too;
   - `eval`, `Function` and `new Function`, by a read of the code. The hidden view's page policy, with no `unsafe-eval`, refuses them again;
@@ -238,3 +238,40 @@ Nothing from the web and nothing that runs: X1 and S22's limits stand. The expor
   - the packaged tests: `appWindow` and the `.wforge` tests count the app's pages, and the hidden view is one; the quit test (R13d) fails if the view keeps the app running.
 - **Rebuilding Puck's config for a changed list doesn't reset the canvas.** With one more component, the canvas's document wasn't reloaded and the selection was kept, on all three systems. The Add panel didn't list the new component, as it reads the fixed list: F1's scope.
 - **The installers grow** by 2.1 MB on macOS and 1.7 MB on Windows, the type check included, and stay under the 150 MB budget (architecture §10).
+
+## Amendment, 24 Dec 2026 (6.22, #2160): a process of its own for compiling
+
+Point 1 had the compile run in the canvas styles worker. Building it showed that a source can hang the compiler, or fill its memory, so it runs apart from everything else.
+
+- **The cap on the source's length doesn't bound the work.** sucrase reads nested arrow functions again for each level: 101 characters took 5 s, and 126 take minutes. An import's long name, used through a short alias, compiles 95,000 characters to 420 million.
+- **A thread inside the canvas styles worker wasn't enough.** In the packaged app, on all three systems, a hung one was stopped within 15 ms. But when that 95,000-character source ran out of memory, V8 ended the whole process, and the canvas's styles with it.
+- **So a utility process only compiles** (`worker/component-compiler.ts`, with main's side in `main/component-compiler.ts`).
+  - It starts at the first compile, and stops two minutes after the last, as it takes 76 to 142 MB at rest. Starting it again takes 0.1 to 0.7 s.
+  - Main sends it one source at a time: 15 s to start, then 5 s for the compile. Past either, main ends the process.
+- **Inside it, one thread does the compiling,** which reads as one too many until you know that Electron takes no memory limit on a utility process. `--max-old-space-size=256`, as its `execArgv` or set from inside, left V8's limit at about 4 GB everywhere. A thread takes one: 256 MB.
+  - V8 checks the limit as it clears memory, so a source can pass it for a moment. In one of the Linux runs below, the 95,000-character source got as far as the compiler's own refusal of its size.
+- **There is one way for it to end.** Past its limit, V8 ends either the thread or the process. The process exits when its thread does, so main sees an exit in both cases.
+
+The trials, in the packaged app on CI's runners (24 Dec 2026):
+
+|                                                              |          Linux |        Windows |          macOS |
+| ------------------------------------------------------------ | -------------: | -------------: | -------------: |
+| Start, with the limited thread                               |     194–237 ms |     220–481 ms |     231–647 ms |
+| Memory at rest (working set)                                 |         142 MB |      98–125 MB |         114 MB |
+| 95,000 characters that compile to 420 million                |      exit, 134 |      exit, 134 |        exit, 6 |
+| Memory filled with objects, or with arrays                   | exit, our code | exit, our code | exit, our code |
+| Smallest limit for 99,700 characters of real component parts |          32 MB |          32 MB |          32 MB |
+| Smallest limit for 99,600 characters of empty elements       |          64 MB |          64 MB |          64 MB |
+
+- **What main keeps, in memory only:**
+  - compiled code and refusals, by the SHA-256 of the source. The compiler and its rules aren't in the key, since they can't change while Webforge runs; they would have to be if any of this were ever stored;
+  - a source that ran out of time or memory twice, which is then answered at once.
+
+  A changed source has another key, and closing the site forgets everything.
+- **None of this is written up as a crash of Webforge's.** The finished process and main's side of it were tried in the packaged app on all three systems too: the canvas's styles worker was never restarted, and no report was written. Only main's side knows whether something was compiling, so the crash handlers leave this process's exits to it. An exit while nothing was compiling is still reported. V8's own abort also leaves a minidump, on this computer only, as any native crash does.
+- **The check reads the code's syntax tree** (acorn, and acorn-walk, both MIT), not its text. `\u0065val("1")` and ``import/**/(`fs`)`` pass a search for the words, and "eval" in a sentence fails one. It also refuses:
+  - a call of something's `.constructor`, which is the usual way round `Function`. That includes a harmless `new this.constructor()`;
+  - a TypeScript `namespace`, which sucrase leaves out without a word;
+  - `<!--` and `-->` where a script reads them as a comment and the check read them as code;
+  - compiled code of more than ten times the longest source.
+- **The check still isn't a boundary.** A name built as the code runs gets past it. The hidden view's page policy (point 2) is what stops that.

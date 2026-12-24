@@ -206,6 +206,8 @@ test("ships main's build on React's production build, from app.asar (#2539)", ()
     .map((file) => file.replace(/^[\\/]/, ""))
     .filter((file) => /^out[\\/]main[\\/].+\.js$/.test(file));
   expect(main).toContain(join("out", "main", "export-worker.js"));
+  // Nothing asks for a component's compile until C3 (#2161), so its file is all there is to check.
+  expect(main).toContain(join("out", "main", "component-compiler.js"));
   const scripts = main.map((file) => ({ file, code: extractFile(archive, file).toString("utf8") }));
   expect(reactDevelopmentFiles(scripts)).toEqual([]);
 });

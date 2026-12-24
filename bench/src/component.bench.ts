@@ -1,5 +1,7 @@
 import { COMPONENT_SOURCE_MAX } from "@webforge/model";
 import { compileComponent } from "@webforge/pipeline/compile-component";
+import { createRecentlyUsed } from "@webforge/pipeline/light";
+import { sha256 } from "@webforge/storage/hash";
 import { describe, test } from "vitest";
 import { measure } from "./measure.js";
 
@@ -75,6 +77,15 @@ function compile(source: string): void {
 }
 
 describe("a site's own component", () => {
+  test("give one compiled before, as main keeps it by its source's hash", async ({ bench }) => {
+    const source = longest();
+    const kept = createRecentlyUsed<string>(20_000_000, (code) => code.length);
+    kept.set(sha256(source), source);
+    await measure(bench, "component-kept-longest", () => {
+      if (kept.get(sha256(source)) === undefined) throw new Error("It wasn't kept");
+    });
+  });
+
   test("compile a usual one", async ({ bench }) => {
     await measure(bench, "component-compile", () => compile(CARD));
   });

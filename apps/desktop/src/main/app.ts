@@ -15,6 +15,7 @@ import { createCanvasStyles } from "./canvas-css.js";
 import { captureWindows } from "./capture-windows.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
+import { COMPONENT_COMPILER, createComponentCompiler } from "./component-compiler.js";
 import { createKeychainCredentialStore } from "./credential-store.js";
 import { createNativeDialogs } from "./dialogs.js";
 import { createFlushOnClose } from "./flush-on-close.js";
@@ -51,6 +52,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const rendererDir = join(parts.dir, "../renderer");
   const preloadScript = join(parts.dir, "../preload/index.cjs");
   const exportWorkerScript = join(parts.dir, "export-worker.js");
+  const componentCompilerScript = join(parts.dir, "component-compiler.js");
   const storageWriterScript = join(parts.dir, "storage-writer.js");
 
   // electron-vite sets ELECTRON_RENDERER_URL to the Vite dev server in development only.
@@ -209,6 +211,15 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     undefined,
     fonts.downloadedFamiliesOf,
   );
+  // The site's own components are compiled in a process of their own (6.22), started by the first
+  // one that needs it: the hidden view that draws them will ask (C3, #2161).
+  const componentCompiler = createComponentCompiler(
+    () =>
+      electron.utilityProcess.fork(componentCompilerScript, [], {
+        serviceName: COMPONENT_COMPILER,
+      }),
+    (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
+  );
   // Webforge's own updates (0.5a), started once the window has opened, in a build that has them.
   const updates = createUpdates({
     supported: updatesSupported(app.isPackaged, process.platform),
@@ -258,6 +269,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     templates,
     output,
     canvasStyles,
+    componentCompiler,
     updates,
     ai,
     dialogs,

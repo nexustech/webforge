@@ -356,7 +356,7 @@ A long-running call (an export; a publish, 4.5) is an operation (A14): the rende
 
 Never log or store site content, credentials or personal data on the way; secrets stay in the OS keychain.
 
-A job for a utility process (a build, a thumbnail, the canvas's CSS) is a schema in `workerJobSchema` with its outcome's (`shared/export-worker-protocol.ts`), a handler in `worker/export-worker.ts`'s dispatch table, which TypeScript makes list every kind, and a call from main through `createWorkerChannel(start).run(job, { outcome, timeoutMs, signal?, onProgress?, readMedia? })` (`main/worker-channel.ts`, A14). The channel and the worker's dispatch carry each job's id, its cancel, its progress and its reads of the site's bytes, and fail it on a timeout, an exit or anything the worker sends that isn't asked for. `worker/` imports nothing of `main/`; what both need is in `shared/`.
+A job for a utility process (a build, a thumbnail, the canvas's CSS) is a schema in `workerJobSchema` with its outcome's (`shared/export-worker-protocol.ts`), a handler in `worker/export-worker.ts`'s dispatch table (or in a process of its own, as `worker/component-compiler.ts` is for a site's own components), which TypeScript makes list every kind, and a call from main through `createWorkerChannel(start).run(job, { outcome, timeoutMs, signal?, onProgress?, readMedia? })` (`main/worker-channel.ts`, A14). The channel and the worker's dispatch carry each job's id, its cancel, its progress and its reads of the site's bytes, and fail it on a timeout, an exit or anything the worker sends that isn't asked for. `worker/` imports nothing of `main/`; what both need is in `shared/`.
 
 ## Strings
 

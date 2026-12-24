@@ -1,4 +1,6 @@
 import {
+  COMPILED_COMPONENT_MAX,
+  COMPONENT_SOURCE_MAX,
   fileTransferSignInSchema,
   fileTransferTrustSchema,
   IMAGE_MIME_TYPES,
@@ -193,6 +195,15 @@ const itemHtmlJobSchema = itemHtmlRequestSchema.extend({ type: z.literal("item-h
 /** An item of a page to write as the export would, in the canvas styles worker. */
 export type ItemHtmlJob = z.infer<typeof itemHtmlJobSchema>;
 
+/**
+ * Compiles one of a site's own components (6.22, ADR 0028 point 1). Only the component compiler
+ * answers it, a process of its own (`worker/component-compiler.ts`): the export worker doesn't.
+ */
+const compileComponentJobSchema = z.strictObject({
+  type: z.literal("compile-component"),
+  source: z.string().max(COMPONENT_SOURCE_MAX),
+});
+
 /** Bytes of any buffer kind (a Node `Buffer` too), which `z.instanceof` would narrow. */
 export const bytesSchema = z.custom<Uint8Array>((value) => value instanceof Uint8Array);
 
@@ -260,6 +271,44 @@ const classCssOutcomeSchema = z.discriminatedUnion("type", [
 
 /** The worker's answer to a {@link ClassCssJob}. */
 export type ClassCssOutcome = z.infer<typeof classCssOutcomeSchema>;
+
+/**
+ * A component's compiled module, or why it's refused, by the line of its source. A refusal's `name`
+ * is the module an import names, the person's own text: never logged.
+ */
+const compileComponentOutcomeSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("component-compiled"),
+    code: z.string().max(COMPILED_COMPONENT_MAX),
+  }),
+  z.strictObject({
+    type: z.literal("component-refused"),
+    refusals: z
+      .array(
+        z.strictObject({
+          reason: z.enum([
+            "too-long",
+            "import",
+            "dynamic-import",
+            "require",
+            "runs-text",
+            "namespace",
+            "syntax",
+            "too-complex",
+            "too-large",
+          ]),
+          line: z.int().positive().optional(),
+          name: z.string().max(200).optional(),
+        }),
+      )
+      .min(1)
+      .max(20)
+      .readonly(),
+  }),
+]);
+
+/** What compiling a component gives, when the compiler answers. */
+export type CompileComponentOutcome = z.infer<typeof compileComponentOutcomeSchema>;
 
 /** An item's HTML as the export writes it (3.14), or a failure: always without details. */
 const itemHtmlOutcomeSchema = z.discriminatedUnion("type", [
@@ -400,10 +449,14 @@ export const WORKER_JOBS = {
   "class-css": { job: classCssJobSchema, outcome: classCssOutcomeSchema },
   "item-html": { job: itemHtmlJobSchema, outcome: itemHtmlOutcomeSchema },
   thumbnail: { job: thumbnailJobSchema, outcome: thumbnailOutcomeSchema },
+  "compile-component": { job: compileComponentJobSchema, outcome: compileComponentOutcomeSchema },
 } as const;
 
-/** The kinds of job the worker takes. */
+/** The kinds of job the utility processes take. */
 export type WorkerJobType = keyof typeof WORKER_JOBS;
+
+/** The kinds the export worker takes: all but the component compiler's (6.22). */
+export type ExportWorkerJobType = Exclude<WorkerJobType, "compile-component">;
 
 /** A job of kind `T`; its `type` named again, for a call to infer `T` from the job it's given. */
 export type JobOf<T extends WorkerJobType> = z.infer<(typeof WORKER_JOBS)[T]["job"]> & {
@@ -426,6 +479,7 @@ export const workerJobSchema = z.discriminatedUnion("type", [
   WORKER_JOBS["class-css"].job,
   WORKER_JOBS["item-html"].job,
   WORKER_JOBS.thumbnail.job,
+  WORKER_JOBS["compile-component"].job,
 ]);
 
 /** Any job the worker accepts. */
