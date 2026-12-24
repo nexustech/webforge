@@ -212,8 +212,8 @@ export function App({
                             icon={<PanelRightIcon />}
                           />
                         </div>
-                        {/* Hidden as a whole: its tooltip's wrapper, not only its button, so no
-                          empty item takes a gap in a wide title bar. */}
+                        {/* Hidden as a whole, whatever it draws beside its button, so nothing takes
+                          a gap in a wide title bar. */}
                         <div className="contents @min-[960px]/title-bar:hidden">
                           <PanelsMenu />
                         </div>

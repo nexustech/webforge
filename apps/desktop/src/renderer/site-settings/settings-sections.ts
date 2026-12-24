@@ -332,12 +332,10 @@ function sections(media: SettingsMedia): readonly SettingsSection[] {
           name: "readableByAi",
           path: "search.readableByAi",
           label: t("site.settings.readableByAi"),
-          ...(values.askNoAiTraining
-            ? {
-                help: t("site.settings.readableByAiOffHint"),
-                ...fieldOff(reason("site.settings.readableByAi.off")),
-              }
-            : { help: t("site.settings.readableByAiHint") }),
+          help: t("site.settings.readableByAiHint"),
+          ...fieldOff(
+            values.askNoAiTraining ? reason("site.settings.readableByAi.off") : undefined,
+          ),
         },
         // A request in robots.txt (6.15, CC-9): off unless turned on.
         {

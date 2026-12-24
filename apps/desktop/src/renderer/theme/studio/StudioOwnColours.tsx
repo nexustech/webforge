@@ -111,7 +111,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
         <Button
           size="sm"
           variant="outline"
-          place="ml-auto"
+          className="ml-auto"
           unavailable={full && reason("theme.studio.own.add.full")}
           onClick={() => props.onAdd(newName(colors), props.startColor)}
         >

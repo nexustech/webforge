@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn.js";
+import { describedBy } from "./field-control.js";
 
 /** Whether a {@link TooltipProvider} is above: the app's, a story's or a test's. */
 const Provided = createContext(false);
@@ -56,6 +57,9 @@ function focusVisible(element: Element): boolean {
  * The element the tooltip describes; use `asChild` around a button. Focus opens the tooltip only
  * when it's the keyboard's (5.5): a dialog closed with the mouse gives its button the focus back,
  * and a tooltip shown then would sit over whatever is clicked next.
+ *
+ * `data-tooltip-trigger` marks it for the checks in `e2e`: with `asChild` the control's own
+ * `data-slot` (a `Button`'s) takes the place of this one.
  */
 export function TooltipTrigger({
   onFocus,
@@ -65,10 +69,11 @@ export function TooltipTrigger({
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"
       {...props}
+      data-tooltip-trigger=""
       onFocus={(event) => {
         onFocus?.(event);
         // Radix opens the tooltip on focus unless the event's default is prevented. The element
-        // focused, not the trigger: a wrapper's trigger hears its button's focus.
+        // focused, not the trigger: a `disableable` control's wrapper hears its control's focus.
         if (event.target instanceof Element && !focusVisible(event.target)) {
           event.preventDefault();
         }
@@ -135,18 +140,21 @@ export function useTooltipRoot(whenCut: boolean) {
  * takes focus. In place of the browser's `title`, which is slow, unstyled and never shown on focus
  * (#1011); it names nothing, so an icon still needs its `aria-label`.
  *
- * - `disableable`: the element is a control that can be disabled. A disabled one gets no pointer
- *   events, so the tooltip hangs on a wrapper, enabled or not: a wrapper that came and went would
- *   remount the control, closing a menu it had open. Radix describes the wrapper by the tooltip, so
- *   the control gets the description itself while it's open, as a control under the trigger would,
- *   and for as long as it's disabled, when the keyboard can't reach it to open the tooltip.
- * - `className`: the wrapper's (a `disableable` control's), placing it in its parent's layout as
- *   the control would sit there (`self-start`, `ml-auto`, `w-full`, #2187).
+ * One that's off but keeps the focus and the pointer (`aria-disabled`: a `Button`'s `unavailable`, a
+ * menu item's `reasonAs="tooltip"`) is its tooltip's trigger as any other is, with no wrapper
+ * (#2266). It's described by the tooltip's text before it opens too, from a hidden copy.
+ *
+ * - `disableable`: the element is a control that can be natively `disabled`. A disabled one gets no
+ *   pointer events, so the tooltip hangs on a wrapper, enabled or not: a wrapper that came and went
+ *   would remount the control, closing a menu it had open. Radix describes the wrapper by the
+ *   tooltip, so the control gets the description itself while it's open, as a control under the
+ *   trigger would, and for as long as it's disabled, when the keyboard can't reach it to open the
+ *   tooltip.
  * - `whenCut`: only while its text is cut short, to show the whole of it.
  * - `side`: where it opens, above unless said (`"right"` beside a menu's row, so it covers none of
  *   the rows the pointer moves to next, #2708), and `sideOffset`, how far from the element.
- * - `tooltip` undefined, null, false or "": none for now, with its wrapper kept, so one that comes and goes
- *   (an unavailable button's reason, #1451) doesn't remount its control.
+ * - `tooltip` undefined, null, false or "": none for now, so one that comes and goes (an unavailable
+ *   button's reason, #1451) doesn't remount its control.
  *
  * Not for an element that sets `data-state` itself (a toggle or a tab): the tooltip's would
  * replace it. `ToggleGroupItem` takes a `tooltip` of its own.
@@ -154,7 +162,6 @@ export function useTooltipRoot(whenCut: boolean) {
 export function WithTooltip({
   tooltip,
   disableable = false,
-  className,
   whenCut = false,
   side,
   sideOffset,
@@ -162,7 +169,6 @@ export function WithTooltip({
 }: {
   readonly tooltip: ReactNode | undefined;
   readonly disableable?: boolean;
-  readonly className?: string | undefined;
   readonly whenCut?: boolean;
   readonly side?: ComponentProps<typeof TooltipContent>["side"];
   readonly sideOffset?: number | undefined;
@@ -192,35 +198,44 @@ export function WithTooltip({
   // What it says, on the trigger, for the check that cut text has a tooltip saying it whole
   // (e2e/visual/cut-text-faults.ts, #1731).
   const text = typeof tooltip === "string" && tooltip !== "" ? tooltip : undefined;
+  // One hidden from screen readers (a mouse's shortcut) has no one to describe it to.
+  const hidden = children.props["aria-hidden"];
+  const read = hidden !== true && hidden !== "true";
+  const own = children.props["aria-describedby"];
   if (!disableable) {
+    const off = children.props["aria-disabled"];
+    const described = read && !none && (off === true || off === "true");
     return (
       <Tooltip {...root}>
+        {/* Before the control, not after: `space-y-*` gives every child but the last a margin, which
+            a last child, hidden or not, would hand the control. */}
+        {described && (
+          <span id={description} hidden>
+            {tooltip}
+          </span>
+        )}
         <TooltipTrigger asChild ref={trigger} data-tooltip-text={text}>
-          {children}
+          {/* Named only while the tooltip is closed: open, Radix adds the tooltip's own id to the
+              control's, and the text would be read twice. */}
+          {described
+            ? cloneElement(children, {
+                "aria-describedby": describedBy(own, open ? undefined : description),
+              })
+            : children}
         </TooltipTrigger>
         <TooltipContent {...placement}>{tooltip}</TooltipContent>
       </Tooltip>
     );
   }
   // A disabled button can't take the keyboard's focus, so its tooltip (why it's off) is its
-  // description for as long as it's disabled, not only while the pointer opens it. One hidden
-  // from screen readers (a mouse's shortcut) has no one to describe it to.
-  // One unavailable (`aria-disabled`, #1517) keeps the focus, and is described as it takes it.
-  const hidden = children.props["aria-hidden"];
-  const off = children.props["aria-disabled"];
-  const read = hidden !== true && hidden !== "true";
-  const describes = read && !none;
-  const described =
-    describes && (open || children.props.disabled === true || off === true || off === "true");
-  const describedBy = [children.props["aria-describedby"], described ? description : undefined]
-    .filter((each) => each !== undefined)
-    .join(" ");
+  // description for as long as it's disabled, not only while the pointer opens it.
+  const described = read && !none && (open || children.props.disabled === true);
   return (
     <Tooltip {...root}>
       <TooltipTrigger asChild ref={trigger} data-tooltip-text={text}>
-        <span className={cn("inline-flex", className)}>
+        <span className="inline-flex">
           {cloneElement(children, {
-            "aria-describedby": describedBy === "" ? undefined : describedBy,
+            "aria-describedby": describedBy(own, described ? description : undefined),
           })}
           {read && (
             // A description is read from a hidden element too, and this one isn't read twice. It

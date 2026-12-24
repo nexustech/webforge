@@ -126,15 +126,20 @@ export async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFa
       if (!at.inside) return fault(`left the dialog at key ${pressed}, to ${at.name}`);
       if (at.back) return [];
       passed.push(at.name);
-      // Its own tooltip open, not the last control's still fading: the trigger says when. Off a
-      // trigger this holds at once; one that opens only when its text is cut short stays shut, and
-      // then this is the wait.
+      // Its own tooltip open, not the last control's still fading: the one that describes it, or
+      // the wrapper it hangs on. Not the trigger's `data-state`, which on a menu's button is the
+      // menu's. Off a trigger this holds at once; one that opens only when its text is cut short
+      // stays shut, and then this is the wait.
       await page
         .waitForFunction(
-          () =>
-            document.activeElement
-              ?.closest('[data-slot="tooltip-trigger"]')
-              ?.getAttribute("data-state") !== "closed",
+          () => {
+            const focused = document.activeElement;
+            const trigger = focused?.closest("[data-tooltip-trigger]") ?? null;
+            if (trigger === null) return true;
+            return [focused, trigger]
+              .flatMap((each) => each?.getAttribute("aria-describedby")?.split(" ") ?? [])
+              .some((id) => document.getElementById(id)?.role === "tooltip");
+          },
           undefined,
           { timeout: TOOLTIP_OPENS_MS },
         )

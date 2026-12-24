@@ -187,11 +187,9 @@ export function pageSettingsSpec(
     kind: "text",
     name: "slug",
     label: t("pageSettings.fileName"),
-    help:
-      fixedFile ??
-      t("pages.fileName", {
-        path: fileNameFor(site, slug.trim() === "" ? page.slug : slug, page.folder, page.id),
-      }),
+    help: t("pages.fileName", {
+      path: fileNameFor(site, slug.trim() === "" ? page.slug : slug, page.folder, page.id),
+    }),
     maxLength: PAGE_SLUG_MAX,
     ...fieldOff(fixedFile),
   });

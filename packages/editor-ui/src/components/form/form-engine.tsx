@@ -638,6 +638,7 @@ function FormFieldRow({
         // An on/off field's label is beside its checkbox, which draws it.
         label={field.kind === "toggle" ? undefined : field.label}
         hint={field.help}
+        disabledReason={field.disabledReason}
         error={error}
         reserveError={reserveError}
         announce={announce}
