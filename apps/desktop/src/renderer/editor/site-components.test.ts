@@ -96,11 +96,11 @@ function uses(doc: SiteDoc): Record<string, Record<string, unknown>> {
 const EVERY_USE = ["footer-card", "page-card", "shared-card", "design-card"];
 
 describe("a site's own components in the editor (C1)", () => {
-  it("adds one, not kept, with a new id its type is made of, in one step Undo takes back", () => {
+  it("adds one, not kept, with a new id its type is made of, in one step Undo takes back", async () => {
     const session = sessionWith();
     const { id: _id, type: _type, kept: _kept, ...draft } = CARD;
 
-    const id = addComponent(session, draft);
+    const id = await addComponent(session, draft);
 
     if (id === undefined) throw new Error("Not added");
     expect(site(session).components[id]).toEqual({
@@ -114,21 +114,21 @@ describe("a site's own components in the editor (C1)", () => {
     expect(site(session).components).toEqual({});
   });
 
-  it("adds nothing no file could hold, and makes no step", () => {
+  it("adds nothing no file could hold, and makes no step", async () => {
     const session = sessionWith();
     const { id: _id, type: _type, kept: _kept, ...draft } = CARD;
 
     expect(
-      addComponent(session, { ...draft, descriptor: { ...draft.descriptor, label: "" } }),
+      await addComponent(session, { ...draft, descriptor: { ...draft.descriptor, label: "" } }),
     ).toBe(undefined);
     expect(labels(session)).toEqual([]);
   });
 
-  it("changes its source and descriptor together, dropping what every use can't hold any more", () => {
+  it("changes its source and descriptor together, dropping what every use can't hold any more", async () => {
     const session = placedSession();
     const before = site(session);
 
-    const changed = changeComponent(session, CARD_ID, {
+    const changed = await changeComponent(session, CARD_ID, {
       source: "export default function PriceList() { return null; }",
       descriptor: {
         ...CARD.descriptor,
@@ -151,13 +151,13 @@ describe("a site's own components in the editor (C1)", () => {
     expect(site(session)).toEqual(before);
   });
 
-  it("keeps the values every use can still hold", () => {
+  it("keeps the values every use can still hold", async () => {
     const session = placedSession();
     const size = CARD.descriptor.fields.size;
     if (size?.kind !== "select") throw new Error("No Size");
 
     // Renamed, with one more size: Large is still one of them.
-    changeComponent(session, CARD_ID, {
+    await changeComponent(session, CARD_ID, {
       source: CARD.source,
       descriptor: {
         ...CARD.descriptor,
@@ -174,35 +174,35 @@ describe("a site's own components in the editor (C1)", () => {
     }
   });
 
-  it("changes nothing for a change no file could hold, or a component the site lacks", () => {
+  it("changes nothing for a change no file could hold, or a component the site lacks", async () => {
     const session = placedSession();
 
     expect(
-      changeComponent(session, CARD_ID, {
+      await changeComponent(session, CARD_ID, {
         source: CARD.source,
         descriptor: { ...CARD.descriptor, label: "" },
       }),
     ).toBe(false);
-    expect(changeComponent(session, "nosuchcomponent0" as ComponentId, CARD)).toBe(false);
-    expect(keepComponent(session, "nosuchcomponent0" as ComponentId)).toBe(false);
-    expect(removeComponent(session, "constructor" as ComponentId)).toBe(false);
+    expect(await changeComponent(session, "nosuchcomponent0" as ComponentId, CARD)).toBe(false);
+    expect(await keepComponent(session, "nosuchcomponent0" as ComponentId)).toBe(false);
+    expect(await removeComponent(session, "constructor" as ComponentId)).toBe(false);
     expect(labels(session)).toEqual([]);
   });
 
-  it("marks one kept in one step, and makes none when it's kept already", () => {
+  it("marks one kept in one step, and makes none when it's kept already", async () => {
     const session = placedSession();
 
-    expect(keepComponent(session, CARD_ID)).toBe(true);
+    expect(await keepComponent(session, CARD_ID)).toBe(true);
     expect(site(session).components[CARD_ID]?.kept).toBe(true);
-    expect(keepComponent(session, CARD_ID)).toBe(true);
+    expect(await keepComponent(session, CARD_ID)).toBe(true);
     expect(labels(session)).toEqual(["Kept “Price card”"]);
   });
 
-  it("removes one with every use of it, everywhere, clearing the selection; Undo brings all back", () => {
+  it("removes one with every use of it, everywhere, clearing the selection; Undo brings all back", async () => {
     const session = placedSession();
     const before = site(session);
 
-    expect(removeComponent(session, CARD_ID)).toBe(true);
+    expect(await removeComponent(session, CARD_ID)).toBe(true);
 
     const after = site(session);
     expect(after.components).toEqual({});
@@ -218,7 +218,7 @@ describe("a site's own components in the editor (C1)", () => {
     expect(Object.keys(uses(site(session))).sort()).toEqual([...EVERY_USE].sort());
   });
 
-  it("follows a version restored without it: the list loses it, keeping the selection; Undo gives it back", () => {
+  it("follows a version restored without it: the list loses it, keeping the selection; Undo gives it back", async () => {
     const session = placedSession();
     expect(session.library.components[CARD.type]?.label).toBe("Price card");
     // A version whose page still has the Price card, but whose file has no components part.

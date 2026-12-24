@@ -17,6 +17,7 @@ import type { VersionSummary, VersionsApi } from "../../shared/ipc/versions.js";
 import { createVersionActions } from "../versions/index.js";
 import { connectEngine, createEditorSession, type EditorSession } from "./editor-session.js";
 import { canvasLayout } from "./shared-layout.js";
+import { addComponent, removeComponent } from "./site-components.js";
 
 // What the person is told, which these leave out.
 vi.mock("@webforge/editor-ui", async (original) => ({
@@ -298,5 +299,43 @@ describe("a change that brings another list while text is held (C1, #2159)", () 
     ]);
     expect(labels(session)).toEqual([t("history.editedText", { item: "Text" })]);
     expect(element?.querySelector(".t-badge")).toBeNull();
+  });
+
+  it("adds one of the site's own components after the text being typed, as its own step", async () => {
+    const session = await drawn(plainSite());
+    const { id: _id, type: _type, kept: _kept, ...draft } = CARD;
+
+    await typeHeld(session, "t", "Tell visitors what you do.");
+    await act(async () => {
+      expect(await addComponent(session, draft)).toBeDefined();
+    });
+    await settle();
+
+    expect(session.library).toBe(OWN);
+    expect(labels(session)).toEqual([
+      t("history.editedText", { item: "Text" }),
+      t("history.addedComponent", { name: "Price card" }),
+    ]);
+    expect(JSON.stringify(doc(session))).toContain("Tell visitors what you do. Indeed.");
+  });
+
+  it("removes one of the site's own components after the text being typed, as its own step", async () => {
+    const site = plainSite();
+    site.components = { [CARD.id]: CARD };
+    const session = await drawn(site);
+
+    await typeHeld(session, "t", "Tell visitors what you do.");
+    await act(async () => {
+      expect(await removeComponent(session, CARD.id)).toBe(true);
+    });
+    await settle();
+
+    expect(session.library).toBe(PLAIN);
+    expect(doc(session).components).toEqual({});
+    expect(labels(session)).toEqual([
+      t("history.editedText", { item: "Text" }),
+      t("history.removedComponent", { name: "Price card" }),
+    ]);
+    expect(JSON.stringify(doc(session))).toContain("Tell visitors what you do. Indeed.");
   });
 });

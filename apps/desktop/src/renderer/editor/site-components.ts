@@ -19,10 +19,14 @@ import type { EditorSession } from "./editor-session.js";
  * each one step Undo takes back, named by the component's own name. Nothing in the editor calls
  * them yet: C7 (#2165), C10, C11 (#2169) and C12 (#2170) do, each asking first where it should.
  * Version History's restore changes the part too, through `restoreSite`.
+ *
+ * Each gives the editor another list of components, which draws the canvas anew: so each sends the
+ * text being typed first (`sendHeldText`), then reads the site and edits straight after, nothing
+ * awaited between. What was typed is its own step, before this one (#2159).
  */
 
 /** The parts of an editor session these use. */
-type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit">;
+type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
 
 /** What a site's own component is made of, as whoever makes it writes it. */
 export type ComponentDraft = Pick<StoredComponent, "source" | "descriptor" | "contract">;
@@ -36,10 +40,11 @@ const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefine
  * card”"). Its id, and so its type, are new. Returns its id, or nothing for a draft no file could
  * hold.
  */
-export function addComponent(
+export async function addComponent(
   session: ComponentSession,
   draft: ComponentDraft,
-): ComponentId | undefined {
+): Promise<ComponentId | undefined> {
+  await session.sendHeldText();
   const id = newId("component");
   const parsed = storedComponentSchema.safeParse({
     ...draft,
@@ -91,11 +96,12 @@ function withValuesFor(
  * descriptor can't hold, in the same step. Returns whether it changed: not for a component the site
  * lacks, or a change no file could hold.
  */
-export function changeComponent(
+export async function changeComponent(
   session: ComponentSession,
   id: ComponentId,
   change: Pick<StoredComponent, "source" | "descriptor">,
-): boolean {
+): Promise<boolean> {
+  await session.sendHeldText();
   const site = session.history.document.getState();
   const old = componentOf(site, id);
   if (old === undefined) return false;
@@ -118,7 +124,8 @@ export function changeComponent(
  * card”"). A label only: whether its code runs is decided on this computer (ADR 0028 point 2).
  * Returns whether the site has it.
  */
-export function keepComponent(session: ComponentSession, id: ComponentId): boolean {
+export async function keepComponent(session: ComponentSession, id: ComponentId): Promise<boolean> {
+  await session.sendHeldText();
   const component = componentOf(session.history.document.getState(), id);
   if (component === undefined) return false;
   if (component.kept) return true;
@@ -135,7 +142,11 @@ export function keepComponent(session: ComponentSession, id: ComponentId): boole
  * whole. Whoever calls it asks first, saying how many uses go. A selection that goes with it is
  * cleared. Returns whether the site had it.
  */
-export function removeComponent(session: ComponentSession, id: ComponentId): boolean {
+export async function removeComponent(
+  session: ComponentSession,
+  id: ComponentId,
+): Promise<boolean> {
+  await session.sendHeldText();
   const site = session.history.document.getState();
   const component = componentOf(site, id);
   if (component === undefined) return false;
