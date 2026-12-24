@@ -115,7 +115,7 @@ export const ai = {
   // words: the prompt asks an AI app to build a site: the person's own verb, not the export's
   "ai.prompt.from": "Build a website in {appName} from this description:\n\n{description}\n\nThen:",
   "ai.prompt.start":
-    '1. Start the site. For a new one, call siteChoices, then createSiteFromBrief with the business type and kind, the name, what it does, a template, the colours and the contact details. I check it in {appName} and click Create site, or not. If it answers "waiting", call briefStatus with its briefId until it says what I chose. To change the site I have open instead, call outline.',
+    '1. Start the site. For a new one, call siteChoices, then createSiteFromBrief with the business type and kind, the name, what it does, a template, the colours, the contact details and, if I say how it should look and feel, that as its style brief. I check it in {appName} and click Create site, or not. If it answers "waiting", call briefStatus with its briefId until it says what I chose. To change the site I have open instead, call outline.',
   // words: the AI app's tool is named the components query
   "ai.prompt.catalogue":
     "2. Read the catalogue (the catalogue resource, or the components query) for the sections and elements you can add, and their fields.",

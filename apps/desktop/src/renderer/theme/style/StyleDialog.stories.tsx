@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -126,7 +127,7 @@ export const CssTab: Story = {
   play: async () => {
     // The dialog draws outside the story's root.
     const dialog = within(document.body);
-    await userEvent.click(await dialog.findByRole("tab", { name: "CSS" }));
+    await userEvent.click(await takingClicks(dialog.findByRole("tab", { name: "CSS" })));
     await dialog.findByText("Stylesheet rules", {}, { timeout: 5000 });
   },
 };

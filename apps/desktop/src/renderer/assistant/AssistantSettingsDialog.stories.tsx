@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { createFakeAssistant, FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
@@ -53,7 +54,7 @@ export const KeyNotDeleted: Story = {
     const dialog = await screen.findByRole("dialog", { name: "Assistant" });
     // Measured once it has finished opening, as it zooms in, and turned off.
     await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0));
-    await userEvent.click(await screen.findByRole("button", { name: "Turn Off" }));
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Turn Off" })));
     await screen.findByText("The assistant is off");
     const top = dialog.getBoundingClientRect().top;
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't delete its key/);
@@ -89,7 +90,9 @@ export const ProviderNotChanged: Story = {
     // Measured once it has finished opening, as it zooms in.
     await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0));
     const top = dialog.getBoundingClientRect().top;
-    await userEvent.click(await screen.findByRole("radio", { name: /Ollama on this computer/ }));
+    await userEvent.click(
+      await takingClicks(screen.findByRole("radio", { name: /Ollama on this computer/ })),
+    );
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't change where/);
     expect(screen.getByRole("radio", { name: /OpenRouter/ })).toBeChecked();
     // The line comes in below: the dialog's top edge stays where it was (UI rules §1).
@@ -136,7 +139,7 @@ export const Advanced: Story = {
     />
   ),
   play: async () => {
-    await userEvent.click(await screen.findByText("Advanced"));
+    await userEvent.click(await takingClicks(screen.findByText("Advanced")));
     await screen.findByRole("checkbox", { name: /Review/ });
   },
 };
@@ -164,7 +167,7 @@ export const CostlierModel: Story = {
   ),
   play: async () => {
     await userEvent.selectOptions(
-      await screen.findByRole("combobox", { name: "The model that answers" }),
+      await takingClicks(screen.findByRole("combobox", { name: "The model that answers" })),
       "example/model-large",
     );
     await screen.findByRole("alertdialog", { name: "Use a Costlier Model?" });
@@ -181,7 +184,7 @@ export const ModelsThatKeepRequests: Story = {
     />
   ),
   play: async () => {
-    await userEvent.click(await screen.findByText("Advanced"));
+    await userEvent.click(await takingClicks(screen.findByText("Advanced")));
     await userEvent.click(
       await screen.findByRole("checkbox", { name: /Allow models that may keep requests/ }),
     );
@@ -221,7 +224,7 @@ export const ModelListDidNotAnswer: Story = {
     const first = await screen.findByRole("button", { name: "Try Again" });
     const top = dialog.getBoundingClientRect().top;
 
-    await userEvent.click(first);
+    await userEvent.click(await takingClicks(first));
     expect(dialog.getBoundingClientRect().top).toBe(top);
     // A new Try Again once the list has failed again, with the focus on it.
     await waitFor(() => {

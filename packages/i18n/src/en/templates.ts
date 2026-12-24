@@ -178,6 +178,9 @@ export const templates = {
   "quickStart.colours.unreadable": "That image couldn't be read. Try a PNG, JPEG or WebP file.",
   "quickStart.colours.noColours": "No colours could be found in that image. Try another one.",
   "quickStart.colours.colour": "My brand colour",
+  // Over the contact details, only when an AI app's brief gave one (AS-1, #2773).
+  "quickStart.styleBriefHint":
+    "The AI app wrote this: how your site should look and feel. AI apps and the assistant read it before they style your site. It's kept with your site and never published. Change or clear it here, or later in Site Settings.",
   "quickStart.details": "Contact details",
   // Each field says it may be left empty (UR-4, #1757), and the dialog's subtitle that every
   // question is optional: this says only what an empty one does.

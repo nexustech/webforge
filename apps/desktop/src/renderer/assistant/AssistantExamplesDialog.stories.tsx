@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { screen, userEvent } from "storybook/test";
 import { AssistantExamplesDialog } from "./AssistantExamplesDialog.js";
 
@@ -20,7 +21,7 @@ export const Searched: Story = {
   render: dialog,
   play: async () => {
     await userEvent.type(
-      await screen.findByRole("searchbox", { name: "Search the examples" }),
+      await takingClicks(screen.findByRole("searchbox", { name: "Search the examples" })),
       "animation",
     );
     await screen.findByText("Add some animation to my site.");

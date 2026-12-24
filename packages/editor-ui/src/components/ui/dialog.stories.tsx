@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
+import { takingClicks } from "../../stories.js";
 import { Button } from "./button.js";
 import {
   Dialog,
@@ -51,7 +52,7 @@ export const CloseTooltip: Story = {
   play: async ({ canvasElement }) => {
     // The dialog is in a portal on the body.
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.hover(await body.findByRole("button", { name: "Close" }));
+    await userEvent.hover(await takingClicks(body.findByRole("button", { name: "Close" })));
     await expect(await body.findByRole("tooltip")).toHaveTextContent(/^Close \((Esc|⎋)\)$/);
   },
 };
@@ -94,7 +95,10 @@ export const UnsavedChanges: Story = {
   play: async ({ canvasElement }) => {
     // The dialogs are in portals on the body.
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.type(await body.findByRole("textbox", { name: "Title" }), " and our story");
+    await userEvent.type(
+      await takingClicks(body.findByRole("textbox", { name: "Title" })),
+      " and our story",
+    );
     await userEvent.keyboard("{Escape}");
     const keep = await body.findByRole("button", { name: "Keep Editing" });
     await expect(keep).toHaveFocus();

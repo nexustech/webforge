@@ -1897,6 +1897,13 @@ describe("a counted text (AS-1, 5.54)", () => {
   it("says how much of its limit it uses once it nears it, and describes the field by it", () => {
     render(<Host text={"a".repeat(79)} />);
     expect(screen.queryByText(plural("form.count", 100, { length: 79 }))).toBeNull();
+    // Its line is kept, so showing it moves nothing (#2773), but nothing names or reads it.
+    expect(document.querySelector('[data-slot="count-room"]')?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    expect(
+      screen.getByRole("textbox", { name: /Style brief/ }).hasAttribute("aria-describedby"),
+    ).toBe(false);
     cleanup();
     render(<Host text={"a".repeat(85)} />);
     const count = screen.getByText(plural("form.count", 100, { length: 85 }));
@@ -1936,6 +1943,7 @@ describe("a counted text (AS-1, 5.54)", () => {
 
   it("counts only in a text area, so a one-line field names no count that isn't there", () => {
     render(<Host text={"a".repeat(85)} multiline={false} />);
+    expect(document.querySelector('[data-slot="count-room"]')).toBeNull();
     expect(screen.queryByText(plural("form.count", 100, { length: 85 }))).toBeNull();
     const field = screen.getByRole("textbox", { name: /Style brief/ });
     for (const described of field.getAttribute("aria-describedby")?.split(" ") ?? []) {
