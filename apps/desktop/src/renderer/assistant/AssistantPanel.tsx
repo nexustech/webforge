@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { ReplyStep } from "../../shared/ipc/assistant.js";
 import { AssistantError } from "./AssistantError.js";
-import { type AssistantPanelModel, questionWaiting } from "./assistant-state.js";
+import { type AssistantPanelModel, questionWaiting, type Selected } from "./assistant-state.js";
 import { AppConsentDialog, reachOf, SiteConsent } from "./Consent.js";
 import { ConversationView } from "./ConversationView.js";
 import { ErrorActions } from "./ErrorActions.js";
@@ -36,7 +36,7 @@ export type AssistantPanelProps = {
   /** The site's name, for its consent. */
   readonly siteName: string;
   /** What's selected, sent with a message (ADR 0026 §6). */
-  readonly context: () => { pageId?: string; nodeId?: string };
+  readonly context: () => Selected;
   /** Turns the assistant on at the consent's wording shown (ADR 0026 §4). */
   readonly onAgree: () => void;
   readonly onOpenSettings: () => void;

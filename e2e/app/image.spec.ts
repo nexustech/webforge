@@ -1,4 +1,7 @@
+import type { Page } from "@playwright/test";
+import { chooseZoom, clickOnCanvas, settledFit } from "./canvas-click.js";
 import { editor } from "./editor.js";
+import { sizeWindow } from "./fits.js";
 import { settled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -86,4 +89,107 @@ test("narrows an Image by dragging a grip on its edge, snapping to a width, as o
   await expect.poll(width).toBe(320);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(width).toBe(full);
+});
+
+/**
+ * Whether the selected Image shows its grips on a page that doesn't scroll sideways. By its scroll
+ * width, not whether a scrollbar shows: macOS's can take no width.
+ */
+async function gripsInsidePage(page: Page): Promise<string> {
+  const { canvas } = editor(page);
+  if (await page.getByText("Something went wrong showing this page").isVisible())
+    return "the page broke";
+  if ((await canvas.locator(".wf-width-grip").count()) !== 2) return "no width grips";
+  return canvas
+    .locator("html")
+    .evaluate((root) =>
+      root.scrollWidth <= root.clientWidth
+        ? "inside"
+        : `the page scrolls sideways: ${root.scrollWidth} in ${root.clientWidth}`,
+    );
+}
+
+test("an Image's width grips never widen the page, which broke it at common sizes (#2840)", async ({
+  app,
+  page,
+}) => {
+  await sizeWindow(app, page, { width: 1366, height: 768 });
+  const { left, toolbar } = editor(page);
+  await settledFit(page);
+  await left.getByRole("tab", { name: "Elements" }).click();
+  await left.getByRole("button", { name: "Image", exact: true }).click();
+  // Selected as it's placed.
+  await expect.poll(() => gripsInsidePage(page), { message: "placed, at Fit" }).toBe("inside");
+
+  for (const scale of ["50%", "100%"] as const) {
+    await chooseZoom(page, scale);
+    await expect.poll(() => gripsInsidePage(page), { message: `at ${scale}` }).toBe("inside");
+  }
+  await chooseZoom(page, "fit");
+  for (const device of ["Tablet", "Mobile"]) {
+    await toolbar.getByRole("radio", { name: device }).click();
+    await settledFit(page);
+    await expect.poll(() => gripsInsidePage(page), { message: device }).toBe("inside");
+  }
+});
+
+test.describe("an Image already on a short page", () => {
+  test.use({
+    siteFile: {
+      name: "Short page",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content = [
+          {
+            type: "Section",
+            props: { id: "photos", content: [{ type: "Image", props: { id: "photo" } }] },
+          },
+        ];
+      },
+    },
+  });
+
+  test("can be selected without breaking the page (#2840)", async ({ app, page }) => {
+    await sizeWindow(app, page, { width: 1366, height: 768 });
+    await settledFit(page);
+    await clickOnCanvas(editor(page).canvas.locator(".site-image"));
+    await expect.poll(() => gripsInsidePage(page)).toBe("inside");
+  });
+
+  test("one lower than its grips, at the page's end, never makes the page taller (#2840)", async ({
+    app,
+    page,
+  }) => {
+    await sizeWindow(app, page, { width: 1366, height: 768 });
+    await settledFit(page);
+    const { canvas } = editor(page);
+    await clickOnCanvas(canvas.locator(".site-image"));
+    await expect(canvas.locator(".wf-width-grip")).toHaveCount(2);
+    // A strip that ends a page longer than its frame, with nothing after it.
+    await canvas.locator("head").evaluate((head) => {
+      const style = head.ownerDocument.createElement("style");
+      style.textContent =
+        "footer { display: none !important; } section { padding: 2000px 0 0 !important; } .site-image, .site-image * { height: 10px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }";
+      head.append(style);
+    });
+    const heights = () =>
+      canvas.locator("html").evaluate((root) => {
+        const grips = root.querySelector<HTMLElement>(".wf-width-grips");
+        const image = root.querySelector(".site-image");
+        if (grips === null || image === null) return "no width grips";
+        const ends = image.getBoundingClientRect().bottom;
+        // They follow the Image a frame or two after it moves, and until then add nothing.
+        if (Math.abs(grips.getBoundingClientRect().bottom - ends) > 2) return "grips not there yet";
+        const shown = root.scrollHeight;
+        grips.style.display = "none";
+        const without = root.scrollHeight;
+        grips.style.display = "";
+        const low = image.getBoundingClientRect().height < 40;
+        return low && without > root.clientHeight
+          ? `${shown - without} px taller`
+          : "not at the end";
+      });
+    await expect.poll(heights).toBe("0 px taller");
+  });
 });

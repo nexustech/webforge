@@ -1,5 +1,6 @@
 import {
   copiedNodeId,
+  eachNode,
   expandSharedCopies,
   isSharedCopy,
   type NodeDoc,
@@ -22,6 +23,7 @@ import {
   savableSection,
   saveAsSharedSection,
   sharedSection,
+  shownCopyId,
   updateSectionField,
 } from "./shared-sections.js";
 
@@ -347,5 +349,39 @@ describe("shared sections in the editor (1.29, F-ED-23)", () => {
     expect(theShared(session)).toEqual(shared);
     expect(copiesOn(session)).toEqual([first]);
     expect(deleteSharedSection(session, "gone" as SharedSectionId)).toBe(false);
+  });
+});
+
+describe("a linked copy's two ids (#2797, #2818)", () => {
+  it("gives the canvas's id for a copy, and the copy and element back from it", () => {
+    const session = savedSession();
+    const shared = theShared(session);
+    const { homePageId } = site(session);
+    // A second copy of it, and one whose shared section the site hasn't.
+    const gone = "shared-gone" as SharedSectionId;
+    const more = [
+      { type: SHARED_COPY_TYPE, props: { id: "copy-b", sharedSectionId: shared.id } },
+      { type: SHARED_COPY_TYPE, props: { id: "copy-gone", sharedSectionId: gone } },
+    ];
+    session.history.run("Placed copies", (draft) => {
+      draft.pages[homePageId]?.doc.content.push(...more);
+    });
+    const now = site(session);
+    const linked = copiesOn(session).filter((copy) => copy.props.sharedSectionId === shared.id);
+    expect(linked).toHaveLength(2);
+    for (const copy of linked) {
+      const shown = copySelection(now, homePageId, shownCopyId(now.sharedSections, copy));
+      expect(shown).toMatchObject({ copy, node: { props: { id: shared.section.props.id } } });
+      for (const { node } of eachNode([shared.section])) {
+        const id = copiedNodeId(copy.props.id, node.props.id);
+        const back = copySelection(now, homePageId, id);
+        expect(back?.copy).toBe(copy);
+        expect(back?.node.props.id).toBe(node.props.id);
+      }
+    }
+    const missing = copiesOn(session).at(-1);
+    if (missing === undefined) throw new Error("no copy");
+    expect(shownCopyId(now.sharedSections, missing)).toBe("copy-gone");
+    expect(copySelection(now, homePageId, "copy-gone")).toBeUndefined();
   });
 });

@@ -36,6 +36,7 @@ export {
   givenItemName,
   itemInSentence,
   itemKind,
+  itemName,
   quotedName,
 } from "./component-label.js";
 // A site's own component as its source defines it, checked before it's kept (#2803).

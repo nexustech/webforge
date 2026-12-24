@@ -4,7 +4,7 @@ import type { Breakpoint } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldDrag } from "../canvas-engine.js";
 import { anchorOf, nearestStep, WidthHandles, widthAt, widthHandleField } from "./width-handles.js";
 
@@ -44,12 +44,10 @@ describe("the width a handle sets (2.17)", () => {
     expect(anchorOf({ left: 0, right: 800 }, column, "centre")).toBe("centre");
   });
 
-  it("puts the moving edge at the pointer: twice as far from the middle when centred", () => {
-    const element = { left: 100, right: 500 };
-    expect(widthAt("left", 420, element)).toBe(320);
-    expect(widthAt("right", 180, element)).toBe(320);
-    expect(widthAt("centre", 460, element)).toBe(320);
-    expect(widthAt("centre", 140, element)).toBe(320);
+  it("changes the width as far as the pointer moves: twice as far when held by its middle", () => {
+    expect(widthAt("left", -80, 400)).toBe(320);
+    expect(widthAt("right", 80, 400)).toBe(480);
+    expect(widthAt("centre", -40, 400)).toBe(320);
   });
 
   it("snaps to the nearest step, full taking the container's width, none wider than it", () => {
@@ -84,16 +82,22 @@ describe("width handles (2.17)", () => {
       ),
     );
 
+  /** The Image as the site draws it. */
+  const figure = () => {
+    const found = document.querySelector("figure");
+    if (found === null) throw new Error("no figure");
+    return found;
+  };
+
   /** Shows the handles of an Image `left`–`right` in a column 0–800, its width `width`. */
   function show(width: unknown, left = 240, right = 560, alignment = "centre") {
     // As Puck draws it: the element inside a wrapper of its own, in its column.
     document.body.innerHTML = `<div id="column"><div data-puck-component="i"><figure></figure></div></div>`;
-    const figure = document.querySelector("figure");
     const column = document.getElementById("column");
-    if (figure === null || column === null) throw new Error("no figure");
-    figure.getBoundingClientRect = () => new DOMRect(left, 0, right - left, 200);
+    if (column === null) throw new Error("no column");
+    figure().getBoundingClientRect = () => new DOMRect(left, 0, right - left, 200);
     // Puck's wrapper is the figure's parent, as wide as the column.
-    const wrapper = figure.parentElement;
+    const wrapper = figure().parentElement;
     if (wrapper !== null) wrapper.getBoundingClientRect = () => new DOMRect(0, 0, 800, 200);
     // The outline the grips are drawn in: as wide as Puck's wrapper.
     host = document.createElement("div");
@@ -125,6 +129,7 @@ describe("width handles (2.17)", () => {
     breakpoint = "desktop";
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     act(() => root.unmount());
     document.body.innerHTML = "";
   });
@@ -147,6 +152,51 @@ describe("width handles (2.17)", () => {
     ]);
   });
 
+  // A Full Image held by its middle, and by the very edge that's gripped.
+  const GRIPPED = [
+    ["right", "centre", 760],
+    ["left", "centre", 40],
+    ["right", "right", 760],
+    ["left", "left", 40],
+  ] as const;
+
+  it.each(GRIPPED)(
+    "keeps the width as its %s grip is pressed inside the edge and barely moved, aligned %s (#2840)",
+    (side, alignment, pressed) => {
+      // Full, as wide as Puck's wrapper. Near the page's edge most of a grip's target is over the
+      // Image: the edge moves as far as the pointer does, not to it.
+      show("full", 0, 800, alignment);
+      const moved = pressed + (side === "left" ? 1 : -1);
+
+      at(grip(side), "pointerdown", pressed);
+      at(grip(side), "pointermove", moved);
+      at(grip(side), "pointerup", moved);
+
+      expect(drags.map((drag) => [drag.phase, drag.value])).toEqual([
+        ["start", "full"],
+        ["commit", "full"],
+      ]);
+    },
+  );
+
+  it.each(GRIPPED)(
+    "reaches every width with its %s grip, aligned %s, and Full again (#2840)",
+    (side, alignment, pressed) => {
+      show("full", 0, 800, alignment);
+      const inward = side === "left" ? 1 : -1;
+      at(grip(side), "pointerdown", pressed);
+      for (let far = 0; far <= 800; far += 10)
+        at(grip(side), "pointermove", pressed + inward * far);
+      at(grip(side), "pointermove", pressed);
+
+      const narrower = (imageWidth?.steps ?? []).map((step) => step.value).reverse();
+      expect(drags.filter((drag) => drag.phase === "update").map((drag) => drag.value)).toEqual([
+        ...narrower.slice(1),
+        "full",
+      ]);
+    },
+  );
+
   it("puts the grips on the element's edges, not the wider outline's (2.17)", () => {
     show("small");
     // A Small Image, 240–560 in an 800 px outline: grabbed at its edge, its width doesn't jump.
@@ -156,22 +206,18 @@ describe("width handles (2.17)", () => {
   it("follows the element as its alignment moves it, without a resize (2.17)", () => {
     show("small", 0, 320, "left");
     expect(gripsAt()).toEqual(["0px", "480px"]);
-    const figure = document.querySelector("figure");
-    if (figure === null) throw new Error("no figure");
 
     // Centred: the render that gives it the new alignment measures it again.
-    figure.getBoundingClientRect = () => new DOMRect(240, 0, 320, 200);
+    figure().getBoundingClientRect = () => new DOMRect(240, 0, 320, 200);
     draw({ width: "small", alignment: "centre" });
     expect(gripsAt()).toEqual(["240px", "240px"]);
   });
 
   it("follows the element when the site's styles for its new class arrive later (2.17)", async () => {
     show("small", 0, 320, "left");
-    const figure = document.querySelector("figure");
-    if (figure === null) throw new Error("no figure");
 
     // Right-aligned, once the canvas's CSS has its class: no render of the handles, no resize.
-    figure.getBoundingClientRect = () => new DOMRect(480, 0, 320, 200);
+    figure().getBoundingClientRect = () => new DOMRect(480, 0, 320, 200);
     await act(async () => {
       document.head.append(document.createElement("style"));
       await Promise.resolve();
@@ -212,6 +258,54 @@ describe("width handles (2.17)", () => {
     } finally {
       window.ResizeObserver = real;
     }
+  });
+
+  /** A page `width` × `height` around the Image, which a grip past its right edge narrows by 15. */
+  function pageOf(width: number, height: number, scrollbar = () => false) {
+    const root = document.documentElement;
+    const shown = () => width - (scrollbar() ? 15 : 0);
+    vi.spyOn(root, "clientWidth", "get").mockImplementation(shown);
+    vi.spyOn(root, "clientHeight", "get").mockReturnValue(height);
+    vi.spyOn(root, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, shown(), height),
+    );
+    return shown;
+  }
+  /** A grip's variable, in px; undefined when it isn't set. */
+  const px = (side: string, name: string) => {
+    const value = grip(side).style.getPropertyValue(name);
+    return value === "" ? undefined : Number.parseFloat(value);
+  };
+
+  it("settles where its grips' reach would bring a scrollbar that narrows the page (#2840)", () => {
+    show("full", 0, 800);
+    // The page of a 1366 px window: an Image 16 px in from each side, its grips reaching 29 px (20 on
+    // screen at 69%), as the style has them reach. The outline follows the Image only later, as
+    // Puck's does.
+    const reach = () => Math.min(29, px("right", "--wf-room") ?? 29);
+    const right = () => Number.parseFloat(gripsAt()[1] ?? "") || 0;
+    const shown = pageOf(1024, 700, () => 1008 - right() + reach() > 1024);
+    host.getBoundingClientRect = () => new DOMRect(16, 0, 992, 200);
+    figure().getBoundingClientRect = () => new DOMRect(16, 0, shown() - 32, 200);
+
+    // Without the room it goes back and forth until React throws.
+    draw({ width: "full" });
+
+    expect(shown()).toBe(1024);
+    expect(gripsAt()).toEqual(["0px", "0px"]);
+    expect([px("left", "--wf-room"), px("right", "--wf-room")]).toEqual([16, 16]);
+  });
+
+  it("gives its grips the page's room beside the element, none past its edge (#2840)", () => {
+    pageOf(800, 700);
+    show("small", 0, 320, "left");
+    expect([px("left", "--wf-room"), px("right", "--wf-room")]).toEqual([0, 480]);
+  });
+
+  it("gives its grips the page's room below the outline, so they end where it does (#2840)", () => {
+    pageOf(800, 205);
+    show("small");
+    expect(px("right", "--wf-room-below")).toBe(5);
   });
 
   it("starts from the value for the device the app shows, not the frame's width (2.17)", () => {

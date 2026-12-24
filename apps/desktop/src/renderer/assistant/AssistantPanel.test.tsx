@@ -1,75 +1,19 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createFakeAssistant,
-  earlierTurn,
-  FAKE_STATUS,
-  type FakeAssistantOptions,
-} from "../testing/fake-assistant.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { shown } from "../testing/assistant-panel.test-helper.js";
+import { earlierTurn, FAKE_STATUS, type FakeAssistantOptions } from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { measuredScrollers } from "../testing/scroller.test-helper.js";
 import { atFoot } from "./keep-foot.js";
-import { registerAssistantPanel } from "./register-assistant-panel.js";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-/** The panel on a site, its component drawn as the window would. */
-function shown(
-  options: FakeAssistantOptions = {},
-  before: (api: ReturnType<typeof createFakeAssistant>) => void = () => undefined,
-) {
-  const api = createFakeAssistant({ delayMs: 0, ...options });
-  before(api);
-  const send = vi.spyOn(api, "send");
-  const session = sessionWith();
-  const openSettings = vi.fn();
-  const openCredits = vi.fn();
-  const openExamples = vi.fn();
-  const show = vi.fn();
-  let Panel: () => ReactNode = () => null;
-  const { remove, tryExample } = registerAssistantPanel({
-    panels: {
-      register: (panel) => {
-        Panel = panel.component as () => ReactNode;
-        return () => undefined;
-      },
-      show,
-    },
-    session,
-    api,
-    sessionId: "site-1",
-    openSettings,
-    openCredits,
-    openExamples,
-  });
-  const view = render(<Panel />);
-  return {
-    api,
-    /** The panel drawn again, as switching back to its tab does: unmounted, then mounted anew. */
-    showAgain: () => {
-      view.unmount();
-      render(<Panel />);
-    },
-    send,
-    session,
-    openSettings,
-    openCredits,
-    openExamples,
-    show,
-    remove,
-    tryExample,
-    user: userEvent.setup({ delay: null }),
-  };
-}
 
 describe("the assistant's panel (6.9c)", () => {
   it("says it's loading once its status has taken a second to read (#2009)", async () => {

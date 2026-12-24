@@ -6,6 +6,7 @@ import type {
   AssistantStatus,
   ConversationTurn,
   HeldChange,
+  MessageContext,
   QuestionAnswer,
   ReplyLink,
   ReplyQuestion,
@@ -16,8 +17,8 @@ import { type ConsentReach, reachOf } from "./Consent.js";
 import type { TurnView } from "./ConversationView.js";
 import type { HeldOutcome } from "./HeldCard.js";
 
-/** What was selected when a message was sent (ADR 0026 §6). */
-type MessageContext = Parameters<AssistantApi["send"]>[2];
+/** What was selected when a message was written (ADR 0026 §6), by the id the canvas shows it by. */
+export type Selected = { readonly pageId?: string; readonly nodeId?: string };
 
 /** A question a reply asked the person (5.16), with their answer once given. */
 export type PanelQuestion = ReplyQuestion & { readonly answer?: QuestionAnswer | undefined };
@@ -68,7 +69,7 @@ type AssistantPanelState = {
   readonly waiting:
     | {
         readonly text: string;
-        readonly context: MessageContext;
+        readonly context: Selected;
         /**
          * The reply finished holding changes for the person to review (6.9e): the message waits
          * until they're applied or discarded, as sending it would drop them unseen.
@@ -121,13 +122,13 @@ export type AssistantPanelModel = {
    * Sends a message with what's selected; nothing while a reply is under way or a message is on
    * its way. Whether main took it: a refused message stays for the person to send again.
    */
-  readonly send: (text: string, context: MessageContext) => Promise<boolean>;
+  readonly send: (text: string, context: Selected) => Promise<boolean>;
   readonly stop: () => Promise<void>;
   /**
    * Holds a message sent while a reply is under way (5.19, OL-4), to send when it finishes; one
    * sent while another is held is added to it, so nothing typed is lost.
    */
-  readonly hold: (text: string, context: MessageContext) => void;
+  readonly hold: (text: string, context: Selected) => void;
   /** Gives the held message back to the box to edit (`returned`), unsent. */
   readonly editWaiting: () => void;
   /** Drops the held message, unsent. */
@@ -163,8 +164,15 @@ export type AssistantPanelModel = {
  * The assistant's panel's state for one site (6.9c, ADR 0026 §7): the app's status, this site's
  * consent and its conversation, loaded from main and kept up to date from its events. A reply's
  * events count only for this site's session; the app's (`status`, `limit`) count whatever the site.
+ *
+ * `contextOf` says what main is told of what was selected. It's asked as each message is sent, not
+ * as it's written: one held until a reply ends goes to a site that reply may have changed (#2818).
  */
-export function createAssistantPanel(api: AssistantApi, session: string): AssistantPanelModel {
+export function createAssistantPanel(
+  api: AssistantApi,
+  session: string,
+  contextOf: (selected: Selected) => MessageContext,
+): AssistantPanelModel {
   const state = createStore<AssistantPanelState>(() => ({
     status: undefined,
     site: undefined,
@@ -357,14 +365,14 @@ export function createAssistantPanel(api: AssistantApi, session: string): Assist
    * Sends a message with what's selected; nothing while a reply is under way or a message is on
    * its way. Whether main took it: a refused message stays for the person to send again.
    */
-  const send = async (text: string, context: MessageContext): Promise<boolean> => {
+  const send = async (text: string, context: Selected): Promise<boolean> => {
     if (state.getState().replying !== undefined || sending !== undefined || text.trim() === "") {
       return false;
     }
     sending = text;
     state.setState({ refused: undefined });
     try {
-      const result = await api.send(session, text, context);
+      const result = await api.send(session, text, contextOf(context));
       if (result.status === "sending") {
         ensure(result.replyId, text);
         return true;
