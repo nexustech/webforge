@@ -274,8 +274,6 @@ function classesOfLists(
       ...BOX_CLASS_SAFELIST,
       // A Whole screen Hero's height first on its page, which a page drawn alone lacks (#1489).
       ...FIRST_SCREEN_CLASSES,
-      // The section that takes a short page's spare height (#2809), which changes with the page.
-      ...SPARE_HEIGHT_CLASSES,
     ]),
   ].sort();
 }

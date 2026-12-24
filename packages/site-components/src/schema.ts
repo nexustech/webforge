@@ -547,7 +547,7 @@ export type RenderContext = SiteBindings & {
   /** The theme stripes the page: every second section has another colour (2.13d). */
   readonly striped?: boolean;
   /**
-   * The site's own `custom.css` sets margins, so a short page's sections stay as they fall
+   * The site's own code (3.9) sets margins, so a short page's sections stay as they fall
    * (`keepsFlow`, #2809).
    */
   readonly ownMargins?: boolean;

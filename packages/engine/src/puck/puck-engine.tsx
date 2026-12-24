@@ -11,7 +11,6 @@ import {
 import { emitter } from "@webforge/model/emitter";
 import {
   ABOVE_THE_HEADER,
-  BELOW_THE_FOOTER,
   belowHeaderOf,
   type ComponentLibrary,
   componentLabel,
@@ -105,13 +104,11 @@ function firstShown(content: readonly NodeDoc[], shared: SharedSectionsDoc): rea
 /** The Footer's type, in the site's layout (C5). */
 const FOOTER = "Footer";
 
-/** The types a page's Header and Footer regions hold, on every page. */
-const AROUND_THE_PAGE: ReadonlySet<string> = new Set([
-  ...ABOVE_THE_HEADER,
-  "Header",
-  FOOTER,
-  ...BELOW_THE_FOOTER,
-]);
+/**
+ * The types a page's Header and Footer regions hold, on every page. Not Contact buttons, which
+ * `spareHeightOf` passes over.
+ */
+const AROUND_THE_PAGE: ReadonlySet<string> = new Set([...ABOVE_THE_HEADER, "Header", FOOTER]);
 
 /** Whether two lists of the theme's dark colours (HH-2) are the same, in the same order. */
 function sameDarkGrounds(
@@ -325,28 +322,21 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
   /**
    * Finds again what a page shorter than the window does with its spare height (#2809), as
-   * `renderPage` does for the export: the section that takes it, which draws again with its
-   * classes, or else the Footer, which the export's page template keeps at the window's foot. A
-   * page with no sections, or whose margins need it ({@link keepsFlow}), stays as it falls.
+   * `renderPage` does for the export: the section that takes it, or else the Footer, which the
+   * export's page template keeps at the window's foot. A page with no sections, or whose margins
+   * need it ({@link keepsFlow}), stays as it falls.
    */
   const followPageFoot = oncePerTurn(() => {
     if (library === null) return;
-    const { layout, page: shown, shared } = page.docs();
-    // A Blog's design round a post is in the layout, and is the page's own (6.10a).
-    const design = (region: readonly NodeDoc[]) =>
-      region.filter((node) => !AROUND_THE_PAGE.has(node.type));
-    const content = [
-      ...design(layout.header),
-      ...expandSharedCopies(shown.content, shared),
-      ...design(layout.footer),
-    ];
+    const { layout, page: shown } = page.docs();
+    // With a Blog's design round a post, which the layout holds and is the page's own (6.10a).
+    const content = page.composed().content.filter((node) => !AROUND_THE_PAGE.has(node.type));
     const spare = spareHeightOf(content, library, parts);
     const footer = layout.footer.find((node) => node.type === FOOTER && node.props.hidden !== true);
-    const still = shown.content.length === 0 || keepsFlow(content, library, parts);
-    frame.setPageFootCss(still ? "" : pageFootCss(spare, footer?.props.id));
-    const was = parts.spareHeight;
-    if (was?.section === spare?.section && was?.grows === spare?.grows) return;
-    changeContext({ parts: withParts(parts, { spareHeight: spare }) });
+    const still =
+      shown.content.length === 0 || (spare === undefined && keepsFlow(content, library, parts));
+    const last = footer === undefined ? undefined : { section: footer.props.id, grows: false };
+    frame.setPageFootCss(still ? "" : pageFootCss(spare ?? last));
   });
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */

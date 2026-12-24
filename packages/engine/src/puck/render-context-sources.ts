@@ -64,8 +64,8 @@ export const RENDER_CONTEXT_SOURCES = {
   joinedHeader: "page",
   // The first section filling the window under the Header's own band (HH-4): found with it.
   belowHeader: "page",
-  // The section that takes a short page's spare height (#2809): found again as the page changes.
-  spareHeight: "page",
+  // The section that takes a short page's spare height (#2809): the canvas's own CSS moves it.
+  spareHeight: "export",
   // The post shown, on a Blog's post (6.10a): set again when the page shown or its fields change.
   item: "setItem",
   emptyItem: "setItem",

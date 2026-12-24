@@ -140,7 +140,7 @@ export type RenderSite = {
   readonly animations: Theme["animations"];
   /** Whether the theme stripes the page's sections (2.13d), which a short page's end reads (#2809). */
   readonly striped: boolean;
-  /** Whether the site's `custom.css` sets margins, which a short page's end reads too (#2809). */
+  /** Whether the site's own code sets margins, which a short page's end reads too (#2809). */
   readonly ownMargins: boolean;
 };
 
@@ -164,7 +164,8 @@ export function renderSiteOf(site: SiteSnapshot): RenderSite {
     looks: theme.looks,
     animations: theme.animations,
     striped: isStriped(theme),
-    ownMargins: setsMargins(site.code?.css),
+    // A `<style>` in its HTML for the head or the body's end counts as its custom.css does.
+    ownMargins: [site.code?.css, site.code?.head, site.code?.bodyEnd].some(setsMargins),
   };
 }
 

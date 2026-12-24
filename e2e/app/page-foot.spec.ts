@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
+import { chooseZoom, settledFit, showDevice } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { expect, type SiteFile, test } from "./test.js";
@@ -118,18 +119,14 @@ test.describe("a short page that ends in a coloured section", () => {
     await expect.poll(async () => (await foot(page)).window).toBeGreaterThan(short.window);
     await expectAtFoot(page, "1366 × 768 again");
 
-    const zoom = toolbar.getByRole("combobox", { name: "Zoom" });
-    for (const scale of ["50%", "75%"]) {
-      await zoom.selectOption(scale);
+    await settledFit(page);
+    for (const scale of ["50%", "75%"] as const) {
+      await chooseZoom(page, scale);
       await expectAtFoot(page, scale);
     }
-    await zoom.selectOption("fit");
-    for (const device of ["Tablet", "Mobile", "Desktop"]) {
-      await toolbar.getByRole("radio", { name: device }).click();
-      await expect(toolbar.getByRole("radio", { name: device })).toHaveAttribute(
-        "aria-checked",
-        "true",
-      );
+    await chooseZoom(page, "fit");
+    for (const device of ["Tablet", "Mobile", "Desktop"] as const) {
+      await showDevice(page, device);
       await expectAtFoot(page, device);
     }
 

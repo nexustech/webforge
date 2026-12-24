@@ -2252,15 +2252,17 @@ describe("buildSite: a page shorter than the window (#2809)", () => {
       expect(striped.html.match(/mt-auto/g)).toHaveLength(1);
 
       // The person's own margins, which a column changes: the page as it was.
-      const code = {
-        css: "section { max-width: 60rem; margin: 0 auto; }",
-        js: "",
-        head: "",
-        bodyEnd: "",
-      };
-      const centred = await built({ ...siteOf([a, section("b", { colors: "inverse" })]), code });
-      expect(centred.html).toContain(PLAIN);
-      expect(centred.html).not.toContain("mt-auto");
+      const css = "section { max-width: 60rem; margin: 0 auto; }";
+      const style = `<style>${css}</style>`;
+      const none = { css: "", js: "", head: "", bodyEnd: "" };
+      for (const code of [{ css }, { head: style }, { bodyEnd: style }]) {
+        const centred = await built({
+          ...siteOf([a, section("b", { colors: "inverse" })]),
+          code: { ...none, ...code },
+        });
+        expect(centred.html).toContain(PLAIN);
+        expect(centred.html).not.toContain("mt-auto");
+      }
     },
     scaledTestTimeout(60_000),
   );

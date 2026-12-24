@@ -336,12 +336,16 @@ type SectionPlace = {
   readonly joined: boolean;
 };
 
-/** The classes {@link spareHeightClasses} gives, which the canvas compiles before a page needs them. */
-export const SPARE_HEIGHT_CLASSES: readonly string[] = ["mt-auto", "grow", "content-center"];
-
 /** The classes on the section that takes a short page's spare height (`RenderContext.spareHeight`). */
+const SPARE_HEIGHT = { above: "mt-auto", grows: "grow content-center" } as const;
+
 const spareHeightClasses = ({ grows }: SpareHeight): string =>
-  grows ? "grow content-center" : "mt-auto";
+  grows ? SPARE_HEIGHT.grows : SPARE_HEIGHT.above;
+
+/** Each class of {@link SPARE_HEIGHT}, which only an exported page has: Site Check knows them. */
+export const SPARE_HEIGHT_CLASSES: readonly string[] = Object.values(SPARE_HEIGHT).flatMap(
+  (classes) => classes.split(" "),
+);
 
 /** A section's frame when it says nothing: the page's own background (#1997). */
 const PAGE_BACKGROUND = () => "bg-base-100";

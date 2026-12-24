@@ -1,25 +1,29 @@
-import { type NodeDoc, resolveResponsive, responsiveBoxOf } from "@webforge/model";
+import { boxValueOf, type NodeDoc } from "@webforge/model";
 import { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
 import type { ComponentLibrary } from "./component-def.js";
+import { onAnyDevice } from "./hidden-fields.js";
 import { withLook } from "./looks.js";
-import { DEVICES } from "./responsive-classes.js";
 import type { RenderContext, SpareHeight } from "./schema.js";
 import { sectionGroundOf } from "./section-ground.js";
 import { isShown } from "./shown-header.js";
 import { drawableIn } from "./stored-component.js";
 
-/** The sizes a section's Space outside has on `side`, one for each device that sets it. */
-function marginsOn(values: Readonly<Record<string, unknown>>, side: "top" | "bottom") {
-  const stored = responsiveBoxOf(values.margin);
-  return DEVICES.flatMap((device) => resolveResponsive(stored, device)[side] ?? []);
-}
+/** Whether `on` holds for the size a section's Space outside has on `side`, on any device. */
+const marginOn = (
+  { margin }: Readonly<Record<string, unknown>>,
+  side: "top" | "bottom",
+  on: (size: string | number) => boolean,
+) =>
+  onAnyDevice(margin, (box) => {
+    const size = boxValueOf(box)[side];
+    return size !== undefined && on(size);
+  });
 
-/** Whether any of `sizes` leaves space. */
-const leavesSpace = (sizes: readonly (string | number)[]) =>
-  sizes.some((size) => size !== "none" && size !== 0);
+/** Whether a size of Space outside leaves space. */
+const leavesSpace = (size: string | number) => size !== "none" && size !== 0;
 
-/** Whether `css`, the site's own `custom.css`, sets margins (`RenderContext.ownMargins`). */
-export const setsMargins = (css: string | undefined): boolean => /margin/i.test(css ?? "");
+/** Whether `code`, CSS or HTML of the site's own, sets margins (`RenderContext.ownMargins`). */
+export const setsMargins = (code: string | undefined): boolean => /margin/i.test(code ?? "");
 
 /** What {@link spareHeightOf} reads of the site besides the page. */
 type SpareHeightContext = Pick<RenderContext, "looks" | "striped" | "ownMargins">;
@@ -31,19 +35,23 @@ type SpareHeightContext = Pick<RenderContext, "looks" | "striped" | "ownMargins"
  * margins of the person's own CSS may be `auto`, which centres a section, but in a column shrinks
  * it to its content too.
  */
-export function keepsFlow(
+export const keepsFlow = (
   content: readonly NodeDoc[],
   library: ComponentLibrary,
-  { looks, ownMargins }: SpareHeightContext,
-): boolean {
-  if (ownMargins === true) return true;
-  const sections = sectionsOf(content, library, looks);
-  return sections.some(
+  context: SpareHeightContext,
+): boolean => sectionsKeepFlow(sectionsOf(content, library, context.looks), context);
+
+/** {@link keepsFlow}, of sections already found. */
+const sectionsKeepFlow = (
+  sections: ReturnType<typeof sectionsOf>,
+  { ownMargins }: SpareHeightContext,
+): boolean =>
+  ownMargins === true ||
+  sections.some(
     ({ values }, at) =>
-      leavesSpace(marginsOn(values, "top")) &&
-      leavesSpace(marginsOn(sections[at - 1]?.values ?? {}, "bottom")),
+      marginOn(values, "top", leavesSpace) &&
+      marginOn(sections[at - 1]?.values ?? {}, "bottom", leavesSpace),
   );
-}
 
 /**
  * The sections of `content` a page draws in its flow, top to bottom, with the values they're drawn
@@ -95,9 +103,9 @@ export function spareHeightOf(
   const last = sections.at(-1);
   const first = sections[lastPlain + 1];
   if (last === undefined || first === undefined) return undefined;
-  if (keepsFlow(content, library, context)) return undefined;
+  if (sectionsKeepFlow(sections, context)) return undefined;
   if (lastPlain === -1) return { section: last.id, grows: true };
-  return marginsOn(first.values, "top").length > 0
+  return marginOn(first.values, "top", () => true)
     ? undefined
     : { section: first.id, grows: false };
 }
