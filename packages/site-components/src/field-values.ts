@@ -56,6 +56,20 @@ export type FieldValueShape = {
   | { readonly kind: "list"; readonly fields: Readonly<Record<string, FieldValueShape>> }
 );
 
+/**
+ * Field kinds whose values are design tokens (C4): a choice from the component's own options, a
+ * step, on or off, a theme colour, a spacing size. Only these may style a component or differ per
+ * device; free values (text, links, images) are content.
+ */
+export const TOKEN_KINDS: ReadonlySet<FieldValueShape["kind"]> = new Set([
+  "select",
+  "toggle",
+  "slider",
+  "color",
+  "spacing",
+  "box",
+]);
+
 /** A value set per device (F-ED-4), or one for all. */
 const responsive = (schema: z.ZodType) =>
   z.union([

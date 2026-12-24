@@ -21,6 +21,7 @@ import { withLook } from "./looks.js";
 import { pageHeadings } from "./main-heading.js";
 import { RichText } from "./rich-text.js";
 import type { BehaviourName, RenderContext, SlotComponent } from "./schema.js";
+import { drawableIn } from "./stored-component.js";
 
 /** Options of {@link walkNodes} and {@link renderNodesToHtml}. */
 type NodeListOptions = {
@@ -30,8 +31,10 @@ type NodeListOptions = {
    */
   readonly includeHidden?: boolean;
   /**
-   * Told of each node kept but of a component type the library lacks (#2158, ADR 0028 point 4), as
-   * a hand-edited file can hold: it's left out, with everything in it, so the rest is drawn.
+   * Told of each node kept but that the library can't draw (`drawableIn`), and left out with
+   * everything in it, so the rest is drawn: one of a component type the library lacks, as a newer
+   * version's or a hand-edited file can hold (#2158, ADR 0028 point 4), or one of the site's own
+   * components not drawn yet (C1).
    */
   readonly onUnknown?: ((node: NodeDoc) => void) | undefined;
   /**
@@ -42,14 +45,14 @@ type NodeListOptions = {
 };
 
 /**
- * Which nodes `options` keeps: those of a component type the library has (`onUnknown` told of each
- * other), not hidden in Layers unless `includeHidden`; with everything in them.
+ * Which nodes `options` keeps: those the library can draw (`onUnknown` told of each other), not
+ * hidden in Layers unless `includeHidden`; with everything in them.
  */
 const keeps =
   (options: NodeListOptions, library: ComponentLibrary) =>
   (node: NodeDoc): boolean => {
     if (options.includeHidden !== true && node.props.hidden === true) return false;
-    if (kindIn(library.components, node.type) !== undefined) return true;
+    if (drawableIn(library, node.type)) return true;
     options.onUnknown?.(node);
     return false;
   };

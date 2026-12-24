@@ -180,12 +180,15 @@ function serve(
       throw new McpError(ErrorCode.InvalidParams, "There is no such resource.");
     }
     // The open site's components, a site's own included, as the window has them (#2158), where
-    // its tool calls are answered; Webforge's own with no site open, or none answering.
+    // its tool calls are answered; Webforge's own with no site open. While the window can't
+    // answer, the read fails as a busy tool call does, to be tried again: Webforge's own list
+    // would leave out a site's own components (C1, #2159).
     const answer = await ask(
       { kind: "query", name: RESOURCE_QUERY, input: { uri: params.uri } },
       RESOURCE_ROUTE,
       extra.signal,
     );
+    if (answer.status === "busy") throw new McpError(ErrorCode.InternalError, answer.message);
     const text =
       answer.status === "done" && "data" in answer && typeof answer.data === "string"
         ? answer.data

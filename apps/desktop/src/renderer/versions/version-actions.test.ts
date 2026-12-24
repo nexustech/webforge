@@ -1,6 +1,7 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type NodeDoc, newId, type SiteDoc } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectResult } from "../../shared/ipc/project.js";
@@ -249,6 +250,39 @@ describe("Version History's actions (4.6)", () => {
     expect(toast.error).not.toHaveBeenCalled();
     // Nothing of the site changes.
     expect(session.history.entries()).toEqual([]);
+  });
+
+  it("reads a version with the components of its own it had, which the site may not have now (C1)", async () => {
+    const { site, version } = siteAndVersion();
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      place: "section",
+      fields: { blurb: { kind: "richtext", label: "Blurb" } },
+      defaults: {},
+    });
+    version.components = { [card.id]: card };
+    const home = version.pages[version.homePageId];
+    home?.doc.content.push({ type: card.type, props: { id: "c1", blurb: HOSTILE } });
+    const { actions, versions, preview, doc } = setUp(
+      fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
+      site,
+    );
+    /** The component's rich text as a build of the version gets it, in its snapshot. */
+    const blurbIn = (content: unknown) =>
+      JSON.stringify(content).match(/"id":"c1","blurb":("(?:[^"\\]|\\.)*")/)?.[1];
+
+    // Its rich text cleaned by its own fields (S23), as an opened file's is: the open site's list
+    // lacks the component, so its rich text would reach the build as the file has it. (Its pictures
+    // can't show which list read it yet: a build leaves out a component it can't draw, C4.)
+    expect(await actions.preview(summary())).toBe(true);
+    expect(blurbIn(preview.openVersion.mock.calls[0]?.[1])).toBe('"<p>Hi</p>"');
+    expect(await actions.addPicture("v1", version.homePageId)).toBe(true);
+    expect(blurbIn(vi.mocked(versions.addPicture).mock.calls[0]?.[2])).toBe('"<p>Hi</p>"');
+    expect(await actions.restore(summary())).toBe(true);
+    expect(doc().pages[doc().homePageId]?.doc.content.at(-1)).toEqual({
+      type: card.type,
+      props: { id: "c1", blurb: "<p>Hi</p>" },
+    });
   });
 
   it("gives a saved version its picture, from its own site at the page shown, and lists it again (#1561)", async () => {

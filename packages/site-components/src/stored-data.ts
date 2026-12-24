@@ -1,0 +1,87 @@
+// A site's own component (C1, ADR 0028) as data, read from its descriptor without running its code
+// (point 4). Both the editor's list (`withStoredComponents`) and main's catalogue
+// (`catalogueWith`, in catalogue-data) read it here, so the two agree on its fields and defaults.
+
+import type { FieldData, SnapshotComponent } from "@webforge/model";
+import { kindIn } from "./component-facts.js";
+import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
+import { sanitizeStoredRichText } from "./rich-text-html.js";
+
+/**
+ * The options of a field only Webforge's own components set: the Style dialog's, an option group,
+ * a value drawn while unset, a CSS name, and Site Settings' values or a collection's item it may
+ * show. A site's own component's field has none of them.
+ */
+const WEBFORGE_ONLY: ReadonlySet<string> = new Set([
+  "inDialog",
+  "optionGroup",
+  "unset",
+  "alsoCalled",
+  "bindable",
+  "itemBindable",
+]);
+
+/** A list item's field is the same on every device: never `responsive`. */
+const ITEM_LEFT_OUT: ReadonlySet<string> = new Set([...WEBFORGE_ONLY, "responsive"]);
+
+/** `data` without the options `left` names. */
+const without = (data: object, left: ReadonlySet<string>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(data).filter(([key]) => !left.has(key)));
+
+/**
+ * A field as a site's own component has it: without {@link WEBFORGE_ONLY}'s options, set per
+ * device only where `defineComponent` lets a field be (a design token, C4), and a list's defaults
+ * only where its items' fields take them, as a component's own defaults are kept.
+ */
+function storedField(data: FieldData): FieldData {
+  const field = without(data, WEBFORGE_ONLY);
+  if (!TOKEN_KINDS.has(data.kind)) delete field.responsive;
+  if (data.kind === "list") {
+    const fields = Object.fromEntries(
+      Object.entries(data.fields).map(([name, item]) => [name, without(item, ITEM_LEFT_OUT)]),
+    );
+    field.fields = fields;
+    field.defaults = Object.fromEntries(
+      Object.entries(data.defaults).filter(([name, value]) => {
+        // An item's value is the same on every device.
+        const item = Object.hasOwn(data.fields, name) ? data.fields[name] : undefined;
+        return item !== undefined && acceptsFieldValue(item, value, { responsive: false });
+      }),
+    );
+  }
+  // Only options were taken away, none of which a kind needs.
+  return field as FieldData;
+}
+
+/** What the list and the catalogue hold of a site's own component. */
+export type StoredData = {
+  readonly label: string;
+  readonly place: "section" | "element";
+  readonly category?: string;
+  readonly fields: Readonly<Record<string, FieldData>>;
+  /**
+   * The defaults its fields can hold, rich text cleaned: a new one starts from a field's own empty
+   * value for any other.
+   */
+  readonly defaults: Readonly<Record<string, unknown>>;
+};
+
+/** `component`'s {@link StoredData}, from its descriptor. */
+export function storedDataOf(component: SnapshotComponent): StoredData {
+  const { label, place, category, fields: data, defaults } = component.descriptor;
+  const fields = Object.fromEntries(
+    Object.entries(data).map(([name, field]) => [name, storedField(field)]),
+  );
+  const held: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(defaults)) {
+    const field = kindIn(fields, name);
+    if (field === undefined) continue;
+    if (!acceptsFieldValue(field, value, { responsive: field.responsive === true })) continue;
+    // Rich text from the file is cleaned as a page's is when the site opens (S23).
+    held[name] =
+      field.kind === "richtext" && typeof value === "string"
+        ? sanitizeStoredRichText(value)
+        : value;
+  }
+  return { label, place, ...(category === undefined ? {} : { category }), fields, defaults: held };
+}

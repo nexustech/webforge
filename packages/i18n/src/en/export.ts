@@ -61,6 +61,9 @@ export const exportSite = {
   // A section or element of a component the site's list lacks, as from a newer version (#2158).
   "export.report.itemLeftOut":
     "On “{page}”, an item this version of {appName} can’t show was left out.",
+  // One of the site's own components, named by the person, that nothing draws yet (C1, #2159).
+  "export.report.itemNotReady":
+    "On “{page}”, “{name}” isn’t ready to show yet, so it was left out.",
   "export.report.notMinified":
     "“{page}” wasn't made smaller: its Custom Code isn't valid HTML. It was saved as it is.",
   "export.report.more.one": "And {count} more.",

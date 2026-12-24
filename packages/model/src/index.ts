@@ -62,7 +62,10 @@ export {
 } from "./collections.js";
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
-export { isStoredComponentType } from "./components.js";
+export {
+  isStoredComponentType,
+  type SnapshotComponent,
+} from "./components.js";
 export { cssVariablesUsed } from "./css-variables.js";
 export { csvRecords } from "./csv.js";
 export type {

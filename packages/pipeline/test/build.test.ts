@@ -17,8 +17,18 @@ import {
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
-import { pngHeader, withOrientation, withPngOrientation } from "@webforge/model/testing";
-import { siteLibrary, siteSnapshotFor, starterLayout } from "@webforge/site-components";
+import {
+  pngHeader,
+  testComponent,
+  withOrientation,
+  withPngOrientation,
+} from "@webforge/model/testing";
+import {
+  siteLibrary,
+  siteSnapshotFor,
+  starterLayout,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import {
   blackPng,
@@ -1046,6 +1056,29 @@ describe("buildSite: checks (X5)", () => {
     expect(result.report.warnings).toEqual([{ code: "item-left-out", page: "index", detail: "" }]);
     expect(text(result, "index.html")).toContain("Still here");
     expect(text(result, "index.html")).not.toContain("NoSuchComponent");
+  });
+
+  it("leaves out a site's own component, not drawn yet, naming it once a page (C1)", async () => {
+    const library = withStoredComponents(siteLibrary, [
+      testComponent("pricecard0000000", { label: "Price card" }),
+      testComponent("badge00000000000", { label: "Badge" }),
+    ]);
+    const site = siteWith([
+      { type: "custom:pricecard0000000", props: { id: "p1" } },
+      { type: "custom:pricecard0000000", props: { id: "p2" } },
+      { type: "custom:badge00000000000", props: { id: "b" } },
+      { type: "NoSuchComponent", props: { id: "n" } },
+      { type: "Heading", props: { id: "h", text: "Still here" } },
+    ]);
+
+    const result = await buildSite(site, library, resources);
+
+    expect(result.report.warnings).toEqual([
+      { code: "item-left-out", page: "index", detail: "" },
+      { code: "item-not-ready", page: "index", detail: "Price card" },
+      { code: "item-not-ready", page: "index", detail: "Badge" },
+    ]);
+    expect(text(result, "index.html")).toContain("Still here");
   });
 
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {
