@@ -83,6 +83,7 @@ const WARNING_TEXTS = {
   "custom-script": "export.report.customScript",
   "missing-kept-file": "export.report.missingKeptFile",
   "item-left-out": "export.report.itemLeftOut",
+  "item-not-ready": "export.report.itemNotReady",
 } as const;
 
 /** The report of `result`, an export of `site` (07): each warning by the title of its page. */
@@ -107,10 +108,11 @@ export function exportReport(
     issues: result.warnings.map((warning) =>
       t(WARNING_TEXTS[warning.code], {
         page: titles.get(warning.page) ?? warning.page,
-        // The line of custom.js's mistake, the name of a missing kept file; the other warnings'
-        // texts use neither.
+        // The line of custom.js's mistake, the name of a missing kept file, the name of a site's
+        // own component not drawn yet; the other warnings' texts use none of them.
         line: warning.detail,
         file: warning.detail,
+        name: warning.detail,
       }),
     ),
     more: Math.max(0, result.warningCount - result.warnings.length),

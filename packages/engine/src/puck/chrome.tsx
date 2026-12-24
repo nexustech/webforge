@@ -37,6 +37,7 @@ import {
   elementOf,
   HOVERED_COMPONENT,
   HOVERED_OUTLINE,
+  NOT_READY_CLASS,
   NOTE_ATTRIBUTE,
   OVERLAY,
   OVERLAY_PORTAL,
@@ -207,6 +208,20 @@ ${EMPTY_TABLE_BODY}::after {
 .${UNPUBLISHED_BADGE_CLASS} > .${UNPUBLISHED_BADGE_CLASS}__show {
   background: var(--wf-outline-color);
   color: ${CHROME_COLOURS.onFill};
+}
+/*
+ * One of the site's own components that nothing draws yet (C1): its name in a dashed box, in the
+ * chrome's own colours and font, so no site theme makes it unreadable.
+ */
+.${NOT_READY_CLASS} {
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px dashed ${CHROME_COLOURS.unpublished};
+  border-radius: 4px;
+  background: ${CHROME_COLOURS.onFill};
+  color: ${CHROME_COLOURS.unpublished};
+  font: 400 14px/20px system-ui, sans-serif;
+  text-align: center;
 }
 /* Not Puck's dashed outline for its controls inside an element: its buttons have their own. */
 ${ENTRY} .${UNPUBLISHED_BADGE_CLASS}${OVERLAY_PORTAL} {

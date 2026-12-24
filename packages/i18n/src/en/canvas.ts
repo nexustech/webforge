@@ -186,6 +186,8 @@ export const canvas = {
   "canvas.cantShow.name": "Item that can’t be shown",
   // As a sentence names it: "Deleted item that can’t be shown" (D2).
   "canvas.cantShow.inSentence": "item that can’t be shown",
+  // One of the site's own components (named by the person) that nothing draws yet (C1, #2159).
+  "canvas.notReady": "“{name}” isn’t ready to show yet.",
   "editPanel.cantShow":
     "This version of {appName} can’t show this item, so there’s nothing in it to edit. It’s kept in your site, as it was: to edit it, open the site in the version it came from.",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).

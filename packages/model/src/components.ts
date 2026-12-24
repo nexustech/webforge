@@ -103,30 +103,45 @@ const componentDescriptorSchema = z
     }
   });
 
+/** What a stored component is, before its type is checked against its id. */
+const componentShape = z.strictObject({
+  id: componentIdSchema,
+  /** How it's placed on a page: always {@link storedComponentType} of its id. */
+  type: z.string(),
+  /** Its source, TSX: the site's content, never run unless trusted on this computer. */
+  source: z.string().max(COMPONENT_SOURCE_MAX),
+  descriptor: componentDescriptorSchema,
+  /** The version of the components' contract it was written for (ADR 0028): 1 for now. */
+  contract: z.int().positive(),
+  /**
+   * The person kept it, as made (C12): a label for the list, and never trust. Whether its code
+   * runs is decided on this computer, whatever the file says (ADR 0028 point 2).
+   */
+  kept: z.boolean(),
+});
+
+/** Whether a component's type is made of its id, as {@link storedComponentType} makes it. */
+const typeOfItsId = (component: { readonly id: ComponentId; readonly type: string }) =>
+  component.type === storedComponentType(component.id);
+
+const typeIssue = () => ({ message: "A component's type is made of its id", path: ["type"] });
+
 /** One of a site's own components, as its file keeps it. */
-export const storedComponentSchema = z
-  .strictObject({
-    id: componentIdSchema,
-    /** How it's placed on a page: always {@link storedComponentType} of its id. */
-    type: z.string(),
-    /** Its source, TSX: the site's content, never run unless trusted on this computer. */
-    source: z.string().max(COMPONENT_SOURCE_MAX),
-    descriptor: componentDescriptorSchema,
-    /** The version of the components' contract it was written for (ADR 0028): 1 for now. */
-    contract: z.int().positive(),
-    /**
-     * The person kept it, as made (C12): a label for the list, and never trust. Whether its code
-     * runs is decided on this computer, whatever the file says (ADR 0028 point 2).
-     */
-    kept: z.boolean(),
-  })
-  .refine((component) => component.type === storedComponentType(component.id), {
-    message: "A component's type is made of its id",
-    path: ["type"],
-  });
+export const storedComponentSchema = componentShape.refine(typeOfItsId, typeIssue());
 
 /** See {@link storedComponentSchema}. */
 export type StoredComponent = z.infer<typeof storedComponentSchema>;
 
 /** The site's own components by id: the `components` part of its file. */
 export const componentsDocSchema = z.record(componentIdSchema, storedComponentSchema);
+
+/**
+ * One of a site's own components as a build gets it (`SiteSnapshot.components`): without `kept`,
+ * which nothing in a build reads, as it's never trust.
+ */
+export const snapshotComponentSchema = componentShape
+  .omit({ kept: true })
+  .refine(typeOfItsId, typeIssue());
+
+/** See {@link snapshotComponentSchema}. */
+export type SnapshotComponent = z.infer<typeof snapshotComponentSchema>;

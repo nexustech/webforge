@@ -10,12 +10,14 @@ import {
   isResponsiveValue,
   type Responsive,
   resolveResponsive,
+  type SnapshotComponent,
   TEXT_STYLES,
   type TextStyle,
 } from "@webforge/model";
 import { z } from "zod";
 import data from "./catalogue-data.json" with { type: "json" };
 import { BUSINESS_FACTS } from "./component-facts.js";
+import { catalogueOfStored } from "./stored-data.js";
 
 export { type Collects, collectsOf } from "./collects.js";
 export {
@@ -257,6 +259,15 @@ const FILE = catalogueFileSchema.parse(data);
 
 /** Webforge's site components as data (`catalogue-data.json`), the Appearance group put back. */
 export const CATALOGUE: Catalogue = expandCatalogue(FILE);
+
+/**
+ * The catalogue of a site read from its file (C1): Webforge's components with the site's own
+ * `components`, as the editor's list has them. Main reads a site from its file, never from the
+ * window (X5), so its publish gate checks the site with this.
+ */
+export function catalogueWith(components: readonly SnapshotComponent[]): Catalogue {
+  return catalogueOfStored(CATALOGUE, components);
+}
 
 /**
  * The styling fields many components share, each defined once (#1250): the Appearance group's

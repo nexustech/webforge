@@ -9,7 +9,7 @@ import {
 } from "@webforge/model";
 import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
-import { builtInComponents } from "../../shared/component-list.js";
+import { componentsFor } from "../../shared/component-list.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { type ComponentListFor, createEditorSession } from "../editor/editor-session.js";
 import { insertBlog, insertPost } from "../site/index.js";
@@ -31,7 +31,7 @@ const heading = (id: string, text: string): NodeDoc => ({ type: "Heading", props
 /** A site with Smith on two pages and in a shared section placed on both, and its session. */
 function setUp(
   edit?: (draft: SiteDoc, about: PageId, shared: SharedSectionId) => void,
-  listFor: ComponentListFor = builtInComponents,
+  listFor: ComponentListFor = componentsFor,
 ) {
   const about = newId("page");
   const shared = newId("sharedSection");

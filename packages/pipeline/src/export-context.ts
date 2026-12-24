@@ -60,7 +60,8 @@ export type BuildWarning = {
     | "form-unset"
     | "custom-script"
     | "missing-kept-file"
-    | "item-left-out";
+    | "item-left-out"
+    | "item-not-ready";
   /** The page path the problem is on; "" for the whole site (the icon's). */
   readonly page: string;
   readonly detail: string;
