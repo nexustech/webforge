@@ -57,6 +57,9 @@ function focusVisible(element: Element): boolean {
  * The element the tooltip describes; use `asChild` around a button. Focus opens the tooltip only
  * when it's the keyboard's (5.5): a dialog closed with the mouse gives its button the focus back,
  * and a tooltip shown then would sit over whatever is clicked next.
+ *
+ * `data-tooltip-trigger` marks it for the checks in `e2e`: with `asChild` the control's own
+ * `data-slot` (a `Button`'s) takes the place of this one.
  */
 export function TooltipTrigger({
   onFocus,
@@ -66,6 +69,7 @@ export function TooltipTrigger({
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"
       {...props}
+      data-tooltip-trigger=""
       onFocus={(event) => {
         onFocus?.(event);
         // Radix opens the tooltip on focus unless the event's default is prevented. The element
