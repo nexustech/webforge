@@ -1,11 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { toast } from "@webforge/editor-ui";
-import { StoryToaster } from "@webforge/editor-ui/stories";
+import { StoryToaster, takingClicks } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { screen, userEvent } from "storybook/test";
 import { createStore } from "zustand/vanilla";
-import { takingClicks } from "../testing/stories.js";
 import { PhonePreviewDialog, type PhoneState } from "./PhonePreviewDialog.js";
 
 /** The dialog showing `state`, as Preview on Phone… opens it; `onStop` runs on Stop Phone Preview. */

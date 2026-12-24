@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../../shared/starter-site.js";
 import { preferencesForTest } from "../../testing/fixtures.js";
 import { stylePreviewsForTest } from "../../testing/item-previews.js";
-import { dialogStory, takingClicks } from "../../testing/stories.js";
+import { dialogStory } from "../../testing/stories.js";
 import { itemCssForTest, themeAsksForTest } from "../../testing/theme-fixtures.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { openStyle } from "./style-apply.js";

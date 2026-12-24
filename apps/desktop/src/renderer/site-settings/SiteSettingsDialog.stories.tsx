@@ -1,14 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { plural, t } from "@webforge/i18n";
 import { type SiteDoc, STYLE_BRIEF_MAX } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
-import {
-  expectCountMovesNothing,
-  longStyleBrief,
-  scrollToTop,
-  takingClicks,
-} from "../testing/stories.js";
+import { expectCountMovesNothing, longStyleBrief, scrollToTop } from "../testing/stories.js";
 import { SiteSettingsDialog } from "./SiteSettingsDialog.js";
 
 /** A bakery's site with some settings filled in. */

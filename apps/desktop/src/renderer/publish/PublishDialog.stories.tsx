@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { screen, userEvent, waitFor, within } from "storybook/test";
 import type { ListedDestination } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
-import { takingClicks } from "../testing/stories.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
 
 const HOST_KEY = "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8";

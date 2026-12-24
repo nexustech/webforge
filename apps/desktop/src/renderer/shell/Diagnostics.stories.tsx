@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import { screen, userEvent } from "storybook/test";
 import type { Diagnostics } from "../../shared/diagnostics.js";
-import { takingClicks } from "../testing/stories.js";
 import { DiagnosticsDialog } from "./Diagnostics.js";
 
 // Help › Diagnostics… (5.41, BD-2): what the usage summary holds, in words, before a tester saves

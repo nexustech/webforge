@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { createFakeAssistant, FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
-import { takingClicks } from "../testing/stories.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
 // The assistant's settings (6.9c, AIA-6, AIA-8), opened from Settings › Assistant, on 6.9a's

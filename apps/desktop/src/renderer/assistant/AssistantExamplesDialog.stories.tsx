@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { screen, userEvent } from "storybook/test";
-import { takingClicks } from "../testing/stories.js";
 import { AssistantExamplesDialog } from "./AssistantExamplesDialog.js";
 
 // Things You Can Ask (5.21, OL-8): example requests for the assistant by topic, each with Try It,

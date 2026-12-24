@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import type { PageId } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
-import { takingClicks } from "../testing/stories.js";
 import { LinkDialog } from "./LinkDialog.js";
 import type { PageTarget } from "./link-targets.js";
 

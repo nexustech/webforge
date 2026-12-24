@@ -160,16 +160,6 @@ export async function scrollToTop(element: HTMLElement): Promise<void> {
   }
 }
 
-/**
- * `found`, once it takes clicks: a dialog that has just opened doesn't for a moment, as the page
- * behind it stops taking them first (#2829). For a play's first click or typing in a dialog.
- */
-export async function takingClicks<T extends Element>(found: T | Promise<T>): Promise<T> {
-  const element = await found;
-  await waitFor(() => expect(getComputedStyle(element).pointerEvents).not.toBe("none"));
-  return element;
-}
-
 /** A line of a long style brief, for {@link longStyleBrief}. */
 const STYLE_BRIEF_LINE = "Warm and calm, for families; cream and soft browns, nothing loud. ";
 

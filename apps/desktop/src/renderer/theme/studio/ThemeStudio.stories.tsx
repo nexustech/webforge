@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { themePreset } from "@webforge/themes";
 import { userEvent, within } from "storybook/test";
@@ -7,7 +8,7 @@ import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { siteWideForTest } from "../../testing/fixtures.js";
 import { itemPreviewsForTest } from "../../testing/item-previews.js";
-import { dialogStory, scrollToTop, takingClicks } from "../../testing/stories.js";
+import { dialogStory, scrollToTop } from "../../testing/stories.js";
 import { ownThemesForTest } from "../../testing/theme-fixtures.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
 import { ThemeStudio } from "./ThemeStudio.js";

@@ -1,11 +1,11 @@
 /**
  * Helpers for stories (#2689), as `@webforge/editor-ui/stories`: the notices drawn in the story's
- * appearance, as the app draws them, a press that must move nothing (#2692), and a label that must
- * wrap from its own left edge (#2695). Not `./testing`,
+ * appearance, as the app draws them, a wait for a dialog to take clicks (#2829), a press that must
+ * move nothing (#2692), and a label that must wrap from its own left edge (#2695). Not `./testing`,
  * which is for Vitest only and settles toasts after each test: Storybook loads no Vitest. The app
  * never imports this entry.
  */
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Toaster } from "./components/ui/sonner.js";
 
 /** Storybook's globals, as a story's render gets them: the theme toolbar's choice among them. */
@@ -26,6 +26,16 @@ export function storyTheme(globals: StoryGlobals): "dark" | "light" {
  */
 export function StoryToaster({ globals }: { readonly globals: StoryGlobals }) {
   return <Toaster theme={storyTheme(globals)} />;
+}
+
+/**
+ * `found`, once it takes clicks: a dialog that has just opened doesn't for a moment, as the page
+ * behind it stops taking them first (#2829). For a play's first click or typing in a dialog.
+ */
+export async function takingClicks<T extends Element>(found: T | Promise<T>): Promise<T> {
+  const element = await found;
+  await waitFor(() => expect(getComputedStyle(element).pointerEvents).not.toBe("none"));
+  return element;
 }
 
 /**

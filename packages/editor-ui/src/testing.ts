@@ -95,16 +95,16 @@ export type FadingMenuSlot = "dropdown-menu-content" | "menubar-content" | "dial
 
 /** What {@link menusFadeOut} gives its tests. */
 export type MenuFade = {
-  /** The open menu's content fades in, as in the app, which #689 tells a closing menu by. */
+  /** The open one's content fades in, as in the app, which #689 tells a closing menu by. */
   readonly fadeIn: () => Promise<void>;
-  /** Ends the closing menu's fade, which takes its content off the page. */
+  /** Ends the closing one's fade, which takes its content off the page. */
   readonly endFade: () => Promise<void>;
 };
 
 /**
- * Has menus, or dialogs, fade out as they close, as in the app, in the tests of the `describe` block that calls
- * it (#689, #2397). happy-dom runs no animations: here a menu's content says it fades out once
- * closed, so it stays on the page until {@link MenuFade.endFade}.
+ * Has menus, or dialogs, fade out as they close, as in the app, in the tests of the `describe`
+ * block that calls it (#689, #2397, #2773). happy-dom runs no animations: here the `slot`'s content
+ * says it fades out once closed, so it stays on the page until {@link MenuFade.endFade}.
  */
 export function menusFadeOut(slot: FadingMenuSlot): MenuFade {
   const content = (state: "open" | "closed") =>

@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { pressKeepsSizes } from "@webforge/editor-ui/stories";
+import { pressKeepsSizes, takingClicks } from "@webforge/editor-ui/stories";
 import { screen, userEvent, within } from "storybook/test";
 import { claudeDesktop } from "../../shared/ai-clients/claude-desktop.js";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
-import { takingClicks } from "../testing/stories.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
 
 /** Where AI apps reach {appName} in the stories. */

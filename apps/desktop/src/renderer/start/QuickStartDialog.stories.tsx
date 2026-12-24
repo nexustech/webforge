@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { optionalLabel } from "@webforge/editor-ui";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { plural, t } from "@webforge/i18n";
 import { STYLE_BRIEF_MAX } from "@webforge/model";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
-import { expectCountMovesNothing, longStyleBrief, takingClicks } from "../testing/stories.js";
+import { expectCountMovesNothing, longStyleBrief } from "../testing/stories.js";
 import { QuickStartDialog } from "./QuickStartDialog.js";
 import { emptyAnswers } from "./quick-start.js";
 
