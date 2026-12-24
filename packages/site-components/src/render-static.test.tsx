@@ -826,7 +826,7 @@ describe("renderNodesToHtml", () => {
       '<div class="hero-content max-w-[74rem] flex-col gap-10 lg:flex-row-reverse text-left">',
     );
     expect(html).toContain(
-      '<source type="image/webp" srcSet="assets/img/hero-640.webp 640w" sizes="(min-width: 1024px) 50vw, 100vw"/>',
+      '<source type="image/webp" srcSet="assets/img/hero-640.webp 640w" sizes="(min-width: 1024px) min(576px, 50vw), (min-width: 768px) min(576px, 100vw), min(576px, 100vw)"/>',
     );
     expect(html).toContain(
       'alt="Loaves on a shelf" loading="eager" fetchPriority="high" decoding="async"',
@@ -1573,24 +1573,80 @@ describe("renderNodesToHtml", () => {
       );
     });
 
-    it("asks for images as wide as it shows them, by how many go across (#1531)", () => {
-      // Four across: what every Gallery's images asked for before.
-      expect(galleryHtml()).toContain(
-        'sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"',
+    /** `props`' Gallery with a picture `width` × `height`, and every `<img>` tag it draws. */
+    const picturesOf = (width: number, height: number, props: Record<string, unknown> = {}) =>
+      renderNodesToHtml(
+        [
+          {
+            type: "Gallery",
+            props: {
+              id: "gallery",
+              images: ["a", "b"].map((id) => ({
+                type: "GalleryImage",
+                props: { id, image: { mediaId: id }, caption: "" },
+              })),
+              ...props,
+            },
+          },
+        ],
+        siteLibrary,
+        {
+          ...context,
+          image: () => ({
+            ...heroImage,
+            width,
+            height,
+            windowWide: {
+              ...heroImage,
+              fallback: { type: "image/jpeg", srcset: "assets/img/hero-2560.jpg 2560w" },
+            },
+          }),
+        },
+      ).match(/<img[^>]*>/g) ?? [];
+
+    it("asks for images as wide as it shows them, by how many go across (#1531, #2811)", () => {
+      // A share of the section's content width, and never more than that share of the window.
+      expect(picturesOf(640, 640)[0]).toContain(
+        'sizes="(min-width: 1024px) min(288px, 25vw), (min-width: 768px) 33vw, 50vw"',
       );
-      expect(galleryHtml({ across: "6" })).toContain(
-        'sizes="(min-width: 1024px) 16vw, (min-width: 768px) 33vw, 50vw"',
+      expect(picturesOf(640, 640, { across: "6" })[0]).toContain(
+        'sizes="(min-width: 1024px) min(192px, 17vw), (min-width: 768px) 33vw, 50vw"',
       );
-      expect(galleryHtml({ across: "2" })).toContain(
+      expect(picturesOf(640, 640, { across: "2", contentWidth: "full" })[0]).toContain(
         'sizes="(min-width: 1024px) 50vw, (min-width: 768px) 50vw, 50vw"',
       );
+    });
+
+    it("asks for more of a picture its shape cuts the sides off, never in Natural shapes (#2811)", () => {
+      // Twice as wide as high: cut square, the whole of it is two squares wide.
+      expect(picturesOf(640, 320)[0]).toContain(
+        'sizes="(min-width: 1024px) min(576px, 50vw), (min-width: 768px) 66vw, 100vw"',
+      );
+      expect(picturesOf(640, 320, { shape: "wide" })[0]).toContain("min(324px, 29vw)");
+      expect(picturesOf(640, 320, { variant: "masonry" })[0]).toContain("min(288px, 25vw)");
+      // One higher than its shape loses its top and bottom, so it shows as wide as its column.
+      expect(picturesOf(320, 640)[0]).toContain("min(288px, 25vw)");
+    });
+
+    it("offers the window's file only to a first image as wide as the window (#2812)", () => {
+      const across = { variant: "featured", across: "2" };
+      const offers = (props: Record<string, unknown>) =>
+        picturesOf(640, 640, props).map((img) => img.includes("hero-2560.jpg"));
+      expect(offers({ ...across, contentWidth: "full" })).toEqual([true, false]);
+      expect(offers({ ...across, contentWidth: "wide" })).toEqual([false, false]);
+      expect(offers({ ...across, across: "3", contentWidth: "full" })).toEqual([false, false]);
+      expect(offers({ variant: "grid", across: "2", contentWidth: "full" })).toEqual([
+        false,
+        false,
+      ]);
     });
 
     describe("the first image large's first image (#2025)", () => {
       // Three images found, "a" to "c"; any other isn't. Each image's `sizes`, from its `<img>`.
       const found: RenderContext = {
         ...context,
-        image: (id) => (["a", "b", "c"].includes(id) ? heroImage : null),
+        // Square, as the Gallery's shape is: none of it is cut off.
+        image: (id) => (["a", "b", "c"].includes(id) ? { ...heroImage, height: 640 } : null),
       };
       const image = (id: string, props: Record<string, unknown> = {}) => ({
         type: "GalleryImage",
@@ -1609,42 +1665,49 @@ describe("renderNodesToHtml", () => {
         ].map((match) => match[1]);
       const sizes = (wide: number, tablet: number, phone: number) =>
         `(min-width: 1024px) ${wide}vw, (min-width: 768px) ${tablet}vw, ${phone}vw`;
+      const full = { contentWidth: "full" };
 
       it("asks for the first image two columns wide, and the rest one, as each count shows them", () => {
         const three = [image("a"), image("b"), image("c")];
         // Each count: the first's, then the rest's. Four across keeps four on a tablet.
         const expected: Record<string, readonly [string, string]> = {
           "2": [sizes(100, 100, 100), sizes(50, 50, 50)],
-          "3": [sizes(66, 66, 100), sizes(33, 33, 50)],
+          "3": [sizes(67, 67, 100), sizes(33, 33, 50)],
           "4": [sizes(50, 50, 100), sizes(25, 25, 50)],
-          "5": [sizes(40, 66, 100), sizes(20, 33, 50)],
-          "6": [sizes(33, 66, 100), sizes(16, 33, 50)],
+          "5": [sizes(40, 67, 100), sizes(20, 33, 50)],
+          "6": [sizes(33, 67, 100), sizes(17, 33, 50)],
         };
         for (const [across, [first, rest]] of Object.entries(expected)) {
-          expect(sizesIn(three, { across })).toEqual([first, rest, rest]);
+          expect(sizesIn(three, { across, ...full })).toEqual([first, rest, rest]);
         }
       });
 
       it("hands first to the next image when one is hidden in Layers, not chosen or not found", () => {
         const two = sizes(50, 50, 100);
         const one = sizes(25, 25, 50);
-        expect(sizesIn([image("a", { hidden: true }), image("b"), image("c")])).toEqual([two, one]);
+        expect(sizesIn([image("a", { hidden: true }), image("b"), image("c")], full)).toEqual([
+          two,
+          one,
+        ]);
         expect(
-          sizesIn([{ type: "GalleryImage", props: { id: "x", caption: "" } }, image("b")]),
+          sizesIn([{ type: "GalleryImage", props: { id: "x", caption: "" } }, image("b")], full),
         ).toEqual([two]);
-        expect(sizesIn([image("missing"), image("b"), image("c")])).toEqual([two, one]);
+        expect(sizesIn([image("missing"), image("b"), image("c")], full)).toEqual([two, one]);
         expect(sizesIn([image("missing")])).toEqual([]);
       });
 
       it("asks the same for a linked first image, which the grid makes large as well", () => {
         const linked = image("a", { link: { kind: "url", url: "https://example.com" } });
-        expect(sizesIn([linked, image("b")])).toEqual([sizes(50, 50, 100), sizes(25, 25, 50)]);
+        expect(sizesIn([linked, image("b")], full)).toEqual([
+          sizes(50, 50, 100),
+          sizes(25, 25, 50),
+        ]);
       });
 
       it("leaves a Grid's and Natural shapes' first image as wide as the rest", () => {
         const one = sizes(25, 33, 50);
         for (const variant of ["grid", "masonry"]) {
-          expect(sizesIn([image("a"), image("b")], { variant })).toEqual([one, one]);
+          expect(sizesIn([image("a"), image("b")], { variant, ...full })).toEqual([one, one]);
         }
       });
     });

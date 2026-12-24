@@ -135,6 +135,22 @@ export const ColumnsLayoutContext = createContext<Responsive<ColumnLayout> | nul
  */
 export type ImageFrame = { readonly ratio: number } | { readonly height: number } | null;
 
+/** The most of its Columns an image's column takes on a device: all of it outside Columns. */
+const columnShare = (layout: Responsive<ColumnLayout> | null, breakpoint: Breakpoint): number =>
+  layout === null ? 1 : WIDEST_COLUMN[resolveResponsive(layout, breakpoint)];
+
+/**
+ * Whether an image at most `maxPx` wide, in Columns laid out as `layout` or in none and in a section
+ * `sectionPx` wide, shows across the window on Desktop, so it comes in the widest file too
+ * (`Picture`'s `spansWindow`, #2812): nothing caps it, as {@link imageSizes} works it out.
+ */
+export const spansWindow = (
+  maxPx: (breakpoint: Breakpoint) => number | undefined,
+  layout: Responsive<ColumnLayout> | null,
+  sectionPx: number | undefined,
+): boolean =>
+  sectionPx === undefined && maxPx("desktop") === undefined && columnShare(layout, "desktop") === 1;
+
 /** `across`, `wider` times as wide: rounded up once it is, so a file is never narrower than shown. */
 export function widen(across: number, wider: number): number {
   return wider === 1 ? Math.round(across) : Math.ceil(across * wider);
@@ -158,8 +174,7 @@ export function imageSizes(
   frame: (breakpoint: Breakpoint) => ImageFrame = () => null,
   ratio = 1,
 ): string {
-  const share = (breakpoint: Breakpoint) =>
-    layout === null ? 1 : WIDEST_COLUMN[resolveResponsive(layout, breakpoint)];
+  const share = (breakpoint: Breakpoint) => columnShare(layout, breakpoint);
   /** How much wider than its frame the picture shows, cut to a shape. */
   const scale = (cut: ImageFrame) =>
     cut !== null && "ratio" in cut ? Math.max(1, ratio / cut.ratio) : 1;

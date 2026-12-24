@@ -1,13 +1,24 @@
 import { optionsOf, t } from "@webforge/i18n/components";
+import { createContext, useContext } from "react";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD } from "../frame.js";
-import { PlacedPicture, pictureField } from "../picture.js";
+import {
+  PlacedPicture,
+  type PlacedPictureProps,
+  pictureField,
+  pictureRatio,
+  placedPicture,
+} from "../picture.js";
 import { starterItems } from "../section-items.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
 
 const CAROUSEL_LAYOUTS = ["images", "testimonials", "logos"] as const;
+/** The layout of the Carousel a slide is in: its picture's size is the layout's. */
+const CarouselLayoutContext = createContext<(typeof CAROUSEL_LAYOUTS)[number]>("images");
+/** How high a testimonial's photo and a logo show, in px: `size-16` and `max-h-16`. */
+const SMALL_PX = 64;
 const INTERVALS = ["5", "7", "10"] as const;
 /** Autoplay's options, shown together in the Edit panel. */
 const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
@@ -124,13 +135,27 @@ const carousel = defineComponent({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region the keyboard must reach (axe's scrollable-region-focusable).
           tabIndex={0}
         >
-          <Slides />
+          <CarouselLayoutContext value={values.variant}>
+            <Slides />
+          </CarouselLayoutContext>
         </div>
         <p className="sr-only" data-wf-carousel-status="" aria-live="polite" />
       </section>
     );
   },
 });
+
+/** A slide's picture, asking for a file no wider than its Carousel's layout shows it (X2, #2811). */
+function SlidePicture(props: Omit<PlacedPictureProps, "sizes">) {
+  const layout = useContext(CarouselLayoutContext);
+  const image = placedPicture(props.placed, props.context);
+  const ratio = image === null ? 1 : pictureRatio(image);
+  const sizes =
+    layout === "images"
+      ? "(min-width: 768px) 50vw, 100vw"
+      : `${Math.ceil(SMALL_PX * Math.max(1, ratio))}px`;
+  return <PlacedPicture {...props} sizes={sizes} />;
+}
 
 /**
  * One slide of a Carousel: an image, a text and a name, shown as its Carousel's layout asks. Images
@@ -152,10 +177,9 @@ const carouselSlide = defineComponent({
     return (
       <div className="site-carousel-slide flex shrink-0 basis-full snap-start group-data-[layout=logos]/carousel:basis-1/2 md:group-data-[layout=logos]/carousel:basis-1/4">
         <figure className="flex w-full flex-col items-center gap-4 text-center group-data-[layout=logos]/carousel:justify-center">
-          <PlacedPicture
+          <SlidePicture
             placed={values.image}
             context={context}
-            sizes="(min-width: 768px) 50vw, 100vw"
             className="h-auto w-full rounded-box object-cover group-data-[layout=images]/carousel:aspect-video group-data-[layout=logos]/carousel:max-h-16 group-data-[layout=logos]/carousel:w-auto group-data-[layout=logos]/carousel:rounded-none group-data-[layout=logos]/carousel:object-contain group-data-[layout=testimonials]/carousel:size-16 group-data-[layout=testimonials]/carousel:rounded-full"
           />
           <p

@@ -11,7 +11,7 @@ import { codeStage } from "./code-stage.js";
 import { documentStage } from "./document-stage.js";
 import { extrasStage } from "./extras-stage.js";
 import { fontStage } from "./font-stage.js";
-import { imageStage } from "./image-stage.js";
+import { imageStage, windowWideStage } from "./image-stage.js";
 import { pageFiles } from "./page-files.js";
 import { renderStage } from "./render-stage.js";
 import { styleStage } from "./style-stage.js";
@@ -162,6 +162,8 @@ export async function* buildEvents(
     preview,
     pages,
   });
+  // The pictures the pages show across the window in one more width (#2812).
+  yield* windowWideStage(state, site, rendered, images, resources);
   const { cssOptions, cssPath, extras } = yield* styleStage(state, site, rendered, {
     analytics,
     resources,

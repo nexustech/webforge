@@ -22,7 +22,12 @@ import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../pictu
 import { responsiveClasses } from "../responsive-value-classes.js";
 import type { ResolvedImage } from "../schema.js";
 import { ALIGNMENT_FIELD } from "./button.js";
-import { ColumnsLayoutContext, type ImageFrame, imageSizes } from "./column-layouts.js";
+import {
+  ColumnsLayoutContext,
+  type ImageFrame,
+  imageSizes,
+  spansWindow,
+} from "./column-layouts.js";
 import { IMAGE_SHAPE, IMAGE_SHAPES, type ImageShape } from "./image-shapes.js";
 
 const IMAGE_WIDTHS = ["small", "medium", "large", "full"] as const;
@@ -89,6 +94,7 @@ function ImagePicture({
   const layout = useContext(ColumnsLayoutContext);
   const sectionPx = useContext(SectionWidthContext);
   const maxPx = (breakpoint: Breakpoint) => IMAGE_WIDTH_PX[resolveResponsive(width, breakpoint)];
+  const across = spansWindow(maxPx, layout, sectionPx);
   const corners = rounded ? " rounded-box" : "";
   // An Image that keeps its picture's shape on every device draws as it did before shapes, byte
   // for byte: the same classes, the Media crop inline and the same `sizes`, so an existing site's
@@ -99,6 +105,7 @@ function ImagePicture({
         image={image}
         alt={alt}
         sizes={imageSizes(maxPx, layout, sectionPx)}
+        spansWindow={across}
         className={`h-auto w-full${corners}`}
       />
     );
@@ -125,6 +132,7 @@ function ImagePicture({
         (breakpoint) => cut(breakpoint).frame,
         pictureRatio(image),
       )}
+      spansWindow={across}
       className={`w-full object-cover ${classes}${corners}`}
       shaped
     />

@@ -1,17 +1,18 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { isRecord } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
+import { cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
+import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
 import { Lightbox } from "../lightbox.js";
-import { Picture, pictureField, placedImage, placedPicture } from "../picture.js";
+import { Picture, pictureField, pictureRatio, placedImage, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
 import { starterItems } from "../section-items.js";
 import { SectionTitle } from "../typography.js";
 import type { GAPS } from "./basic.js";
-import { CUT_SHAPES, type CutShape } from "./image-shapes.js";
+import { CUT_SHAPES, type CutShape, IMAGE_SHAPE } from "./image-shapes.js";
 
 const GALLERY_LAYOUTS = ["grid", "masonry", "featured"] as const;
 type GalleryLayout = (typeof GALLERY_LAYOUTS)[number];
@@ -139,25 +140,15 @@ function galleryClasses(
 }
 
 /**
- * How wide an image shows, for its `sizes` (X2): a share of the screen on a phone, a tablet and a
- * wide page, by how many go across there and how many columns it spans (the first image large's
- * first, two, #2025). Four across in a grid gives what every Gallery's images had; Natural shapes
- * made before, three across, now ask for the third they show, not a quarter.
- */
-function gallerySizes([phone, tablet, wide]: Counts, span = 1): string {
-  const share = (count: number) => Math.floor((100 * Math.min(span, count)) / count);
-  return `(min-width: 1024px) ${share(wide)}vw, (min-width: 768px) ${share(tablet)}vw, ${share(phone)}vw`;
-}
-
-/**
- * What a Gallery tells its images (#1531): how wide they show, and whether its classes cut them to
- * one shape, so a crop's own shape on the canvas doesn't win over it (`Picture`'s `shaped`). With
- * the first image large, which image is first and how wide it shows (#2025).
+ * What a Gallery tells its images (#1531): how many go across, and the shape its classes cut them to
+ * (none in Natural shapes), so each asks for the width it shows (#2811) and a crop's own shape on the
+ * canvas doesn't win over it (`Picture`'s `shaped`). With the first image large, which image that is
+ * (#2025).
  */
 type GalleryShows = {
-  readonly sizes: string;
-  readonly shaped: boolean;
-  readonly first?: { readonly id: string; readonly sizes: string };
+  readonly counts: Counts;
+  readonly shape: CutShape | undefined;
+  readonly first?: string;
 };
 
 /**
@@ -192,21 +183,17 @@ function firstShown(values: Readonly<Record<string, unknown>>, context: RenderCo
   return undefined;
 }
 
-/** How a Gallery shows its images, by layout and images across (#1531, #2025). */
+/** How a Gallery shows its images, by layout, images across and shape (#1531, #2025). */
 function galleryShows(
   layout: GalleryLayout,
   across: Across,
+  shape: CutShape,
   first: string | undefined,
 ): GalleryShows {
   if (layout !== "featured") {
-    return { sizes: gallerySizes(COUNTS[across]), shaped: layout !== "masonry" };
+    return { counts: COUNTS[across], shape: layout === "masonry" ? undefined : shape };
   }
-  const counts = FEATURED_COUNTS[across];
-  return {
-    sizes: gallerySizes(counts),
-    shaped: true,
-    ...(first === undefined ? {} : { first: { id: first, sizes: gallerySizes(counts, 2) } }),
-  };
+  return { counts: FEATURED_COUNTS[across], shape, ...(first === undefined ? {} : { first }) };
 }
 
 const GalleryContext = createContext<GalleryShows | undefined>(undefined);
@@ -300,7 +287,12 @@ const gallery = defineSection({
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
           <SectionTitle>{values.title}</SectionTitle>
           <GalleryShowsImages
-            shows={galleryShows(values.variant, values.across, firstShown(stored, context))}
+            shows={galleryShows(
+              values.variant,
+              values.across,
+              values.shape,
+              firstShown(stored, context),
+            )}
           >
             <Images
               className={galleryClasses(values.variant, values.across, values.shape, values.gap)}
@@ -313,24 +305,44 @@ const gallery = defineSection({
   },
 });
 
-/** How a Gallery's image shows: as its Gallery shows it, else four across in a grid. */
-function useGalleryShows(): GalleryShows {
-  return useContext(GalleryContext) ?? { sizes: gallerySizes(COUNTS["4"]), shaped: true };
-}
+/** How a Gallery's image shows without its Gallery: four across in a grid, as a new one's. */
+const ALONE: GalleryShows = { counts: COUNTS["4"], shape: "square" };
 
 /**
- * A Gallery's image's picture, as wide as its Gallery shows it, cut to its shape: as wide as two
- * columns if it's the first image of the first image large (#2025).
+ * A Gallery's image's picture, cut to its Gallery's shape and asking for the width it shows there
+ * (X2): its share of the section's content width, or of the window at Full (#2811). The first image
+ * of the first image large is two columns wide (#2025); two across at Full, that's the window (#2812).
  */
 function GalleryPicture({
   imageId,
   ...props
-}: Omit<Parameters<typeof Picture>[0], "sizes" | "shaped" | "id"> & {
+}: Omit<Parameters<typeof Picture>[0], "sizes" | "spansWindow" | "shaped" | "id"> & {
   /** The Gallery's image's node id, not the `<img>`'s. */
   readonly imageId: string;
 }) {
-  const { sizes, shaped, first } = useGalleryShows();
-  return <Picture {...props} sizes={first?.id === imageId ? first.sizes : sizes} shaped={shaped} />;
+  const { counts, shape, first } = useContext(GalleryContext) ?? ALONE;
+  const sectionPx = useContext(SectionWidthContext);
+  const [phone, tablet, wide] = counts;
+  const span = first === imageId ? 2 : 1;
+  const sizes = cardPictureSizes({
+    across: [
+      [1024, wide],
+      [768, tablet],
+      [0, phone],
+    ],
+    span,
+    sectionPx,
+    shape: shape === undefined ? undefined : IMAGE_SHAPE[shape].ratio,
+    ratio: pictureRatio(props.image),
+  });
+  return (
+    <Picture
+      {...props}
+      sizes={sizes}
+      spansWindow={sectionPx === undefined && span >= wide}
+      shaped={shape !== undefined}
+    />
+  );
 }
 
 /**

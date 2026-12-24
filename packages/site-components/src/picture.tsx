@@ -55,6 +55,12 @@ export type PictureProps = {
   /** The `sizes` attribute: how wide the image is shown, e.g. `(min-width: 1024px) 50vw, 100vw`. */
   readonly sizes: string;
   /**
+   * It shows as wide as the window on Desktop: it offers the image's widest file too, where it has
+   * one (`windowWide`, #2812), so it's sharp on a screen wider than 1920 px. The export makes that
+   * file only for a picture drawn so.
+   */
+  readonly spansWindow?: boolean;
+  /**
    * The page's first picture, above the fold: loaded at once and first (`fetchpriority="high"`,
    * 3.15, SEO-4), instead of lazily.
    */
@@ -84,6 +90,7 @@ export function Picture({
   image,
   alt,
   sizes,
+  spansWindow = false,
   eager = false,
   inView = false,
   className,
@@ -91,15 +98,16 @@ export function Picture({
   shaped = false,
   id,
 }: PictureProps) {
+  const { sources, fallback } = spansWindow ? (image.windowWide ?? image) : image;
   return (
     <picture className={pictureClassName}>
-      {image.sources.map((source) => (
+      {sources.map((source) => (
         <source key={source.type} type={source.type} srcSet={source.srcset} sizes={sizes} />
       ))}
       <img
         id={id}
         src={image.src}
-        srcSet={image.fallback.srcset}
+        srcSet={fallback.srcset}
         sizes={sizes}
         width={image.width}
         height={image.height}

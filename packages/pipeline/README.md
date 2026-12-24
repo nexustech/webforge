@@ -20,7 +20,8 @@ Builds a self-contained static site from a `SiteSnapshot` and writes it to a fol
     - readable CSS compiled with Tailwind v4 and daisyUI from the classes the pages use (X4);
     - `assets/js/webforge.<hash>.js`, only when a component needs it;
     - the fonts the theme uses, and only those (2.2);
-    - WebP images with a JPEG/PNG fallback at 640/1280/1920 px, never upscaled (X2).
+    - WebP images with a JPEG/PNG fallback at 640/1280/1920 px, never upscaled (X2);
+    - for a picture some page shows as wide as the window, that picture at 2560 px too, or as wide as its original (#2812). A component says so with `Picture`'s `spansWindow`: a section's background, a Hero's picture behind its text or centred at Full, an Image at Full, the first of a Gallery's _First image large_, two across at Full. The pages' HTML names the file, so it's made after they're drawn (`windowWideStage`). A visitor loads it on any screen with clearly more than 1920 pixels across: a monitor wider than that, a laptop or tablet with a sharp screen, many phones held sideways. A phone held upright doesn't.
 
     Throws `BuildError` (`invalid-site`, `missing-font`). Broken page links, and an element of a component the list lacks (left out), are reported as warnings.
   - `writeSiteFolder(files, folder)`: writes to a staging folder and swaps it in. Replaces only an empty folder or one holding nothing but an earlier export (the `.webforge-export` marker lists the files it wrote), else throws `WriteError` (`folder-not-empty`, `write-failed`).
