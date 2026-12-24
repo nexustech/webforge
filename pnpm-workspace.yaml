@@ -145,9 +145,10 @@ overrides:
   "semver@>=7.0.0 <7.8.6": ^7.8.6
 
 # picomatch ≤4.0.7 has a high ReDoS advisory (GHSA-fc5q-39xc-vjpf) with no patched version, which
-# CI's dependency audit fails on. It is reached only through test tooling (vitest > vite,
-# and vite's tinyglobby and fdir), which match the test files' globs: nothing the app or a site
-# ships loads it. Approved by the product owner (18 Nov). Remove this once picomatch is patched
+# CI's dependency audit fails on. It is reached through test tooling (vitest > vite, and vite's
+# tinyglobby and fdir), which match the test files' globs, and through sucrase's tinyglobby, which
+# only sucrase's command line loads, not the library the app bundles (#2160): nothing the app or a
+# site ships loads it. Approved by the product owner (18 Nov). Remove this once picomatch is patched
 # (#1154).
 # Every entry here holds only while its package stays out of what the app ships: CI's Dependency
 # audit runs tools/src/audit-ignores.ts, which fails if a vulnerable copy of one is in the app's
