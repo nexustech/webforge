@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, SharedSectionId } from "./ids.js";
+import { SHARED_COPY_TYPE } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
 import {
   designAt,
   eachElement,
   elementAt,
   elementsAt,
+  mapSiteElements,
   pageWithCopy,
   unpublishedRoots,
 } from "./site-elements.js";
@@ -267,5 +269,63 @@ describe("unpublishedRoots (#1512)", () => {
       "draft:draft-off",
     );
     expect(unpublishedRoots(doc, { page: "missing" as typeof home })).toEqual([]);
+  });
+});
+
+describe("mapSiteElements (C1)", () => {
+  /** Every element's id, in every place, as {@link eachElement} visits them. */
+  const ids = (doc: SiteDoc) => {
+    const found: string[] = [];
+    eachElement(doc, (element) => found.push(element.props.id));
+    return found;
+  };
+  /** `site()` with a copy of its shared section on the home page. */
+  const withCopy = (): SiteDoc => {
+    const base = site();
+    const home = base.pages[base.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const copy = { type: SHARED_COPY_TYPE, props: { id: "copy", sharedSectionId: HOURS } };
+    return {
+      ...base,
+      pages: {
+        ...base.pages,
+        [home.id]: { ...home, doc: { ...home.doc, content: [...home.doc.content, copy] } },
+      },
+    };
+  };
+
+  it("is the site itself when nothing changes", () => {
+    const doc = withCopy();
+    expect(mapSiteElements(doc, (element) => element)).toBe(doc);
+  });
+
+  it("leaves elements out everywhere, a shared section with every copy of it, keeping the rest", () => {
+    const doc = withCopy();
+    const out = new Set(["inner", "under", "header", "design-title", "shared"]);
+    const after = mapSiteElements(doc, (element) =>
+      out.has(element.props.id) ? undefined : element,
+    );
+
+    expect(ids(after)).toEqual(["footer", "outer", "hidden", "design-top", "design-bottom"]);
+    expect(after.sharedSections).toEqual({});
+    expect(JSON.stringify(after.pages)).not.toContain('"copy"');
+    // What didn't change is the stored object still; the original is untouched.
+    expect(after.layout.footer).toBe(doc.layout.footer);
+    expect(after.collections[BLOG]?.design.after).toBe(doc.collections[BLOG]?.design.after);
+    expect(ids(doc)).toContain("shared");
+  });
+
+  it("changes an element in a slot, and what holds it, only", () => {
+    const doc = withCopy();
+    const after = mapSiteElements(doc, (element) =>
+      element.props.id === "under"
+        ? { ...element, props: { ...element.props, title: "New" } }
+        : element,
+    );
+
+    const home = after.pages[after.homePageId]?.doc.content;
+    expect(JSON.stringify(home)).toContain('"title":"New"');
+    expect(after.sharedSections).toBe(doc.sharedSections);
+    expect(after.layout.header).toBe(doc.layout.header);
   });
 });

@@ -50,7 +50,7 @@ export function sourceOf(value: unknown, breakpoint: Breakpoint): Breakpoint {
 }
 
 /** Drops empty overrides; a value with none left is plain again. */
-function normalised(value: ResponsiveValue<unknown>): Responsive<unknown> {
+export function normalised(value: ResponsiveValue<unknown>): Responsive<unknown> {
   const { desktop, tablet, mobile } = value.$responsive;
   if (tablet === undefined && mobile === undefined) {
     return desktop;

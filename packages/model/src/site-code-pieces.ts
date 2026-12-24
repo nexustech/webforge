@@ -114,8 +114,10 @@ export function siteCodePieces(site: SiteDoc): SiteCodePiece[] {
 /**
  * `site` with the code `keeps` doesn't keep blanked, as a build that leaves it out draws it:
  * Settings' parts (its CSS when {@link cssNeedsTrust}) and Custom Code elements, in shared sections
- * and collections' designs too (#936). The allowed addresses stay; Site Check applies them only
- * once confirmed.
+ * and collections' designs too (#936), and the source of each of the site's own components (C1),
+ * whatever its `kept` says, which is a label and never trust (ADR 0028 point 2): its descriptor
+ * stays, so the list of components is the same. The allowed addresses stay; Site Check applies
+ * them only once confirmed.
  */
 export function withKeptCode(site: SiteDoc, keeps: (text: string) => boolean): SiteDoc {
   /** Blank code is kept whatever `keeps` says: there's nothing in it to leave out. */
@@ -175,5 +177,11 @@ export function withKeptCode(site: SiteDoc, keeps: (text: string) => boolean): S
         },
       ]),
     ) as SiteDoc["collections"],
+    components: Object.fromEntries(
+      Object.entries(site.components).map(([id, component]) => [
+        id,
+        { ...component, source: part(component.source) },
+      ]),
+    ) as SiteDoc["components"],
   };
 }

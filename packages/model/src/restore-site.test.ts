@@ -3,7 +3,10 @@ import fc from "fast-check";
 import { applyPatches, enablePatches, produceWithPatches } from "immer";
 import { describe, expect, it } from "vitest";
 import { siteDocArbitrary } from "../test/arbitraries.js";
+import v25Site from "../test/fixtures/v25/site.json" with { type: "json" };
+import v26Site from "../test/fixtures/v26/site.json" with { type: "json" };
 import type { PageId } from "./ids.js";
+import { migrateSite } from "./migrations.js";
 import type { SiteDoc } from "./site-doc.js";
 import { changedDocuments, pageDocumentId, restoreSite } from "./site-documents.js";
 
@@ -92,4 +95,18 @@ describe("restoreSite (#664)", () => {
     },
     TIMEOUT_MS,
   );
+
+  it("restores the site's own components, and a version saved before them to none (C1)", () => {
+    const site = migrateSite(v26Site);
+    expect(Object.keys(site.components)).toEqual(["pricecard0000000"]);
+
+    // A version saved at 25, before the part, reads as a site without any: restoring it removes
+    // them in the same step, and Undo brings them back.
+    const before = restored(site, migrateSite(v25Site));
+    expect(before.after.components).toEqual({});
+    expect(before.undo().components).toEqual(site.components);
+
+    // And back again: a version that has them restores them.
+    expect(restored(before.after, site).after.components).toEqual(site.components);
+  });
 });

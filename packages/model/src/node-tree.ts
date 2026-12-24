@@ -156,16 +156,18 @@ export function removeNode(nodes: NodeDoc[], id: string): boolean {
 
 /**
  * `nodes` as `change` makes each of them, the nodes in their slots ({@link childListsOf}) changed
- * first. Only what changes is new: a node `change` gives back as it was, with nothing below it
- * changed, is kept, and so are `nodes` themselves when none changed. `change` returns a new node
- * for one it changes and never alters the one it's given, which may be the stored one.
+ * first, or left out, with everything in it, where `change` gives `undefined`. Only what changes is
+ * new: a node `change` gives back as it was, with nothing below it changed, is kept, and so are
+ * `nodes` themselves when none changed. `change` returns a new node for one it changes and never
+ * alters the one it's given, which may be the stored one.
  */
 export function mapNodes(
   nodes: readonly NodeDoc[],
-  change: (node: NodeDoc) => NodeDoc,
+  change: (node: NodeDoc) => NodeDoc | undefined,
 ): readonly NodeDoc[] {
   let changed = false;
-  const next = nodes.map((node) => {
+  const next: NodeDoc[] = [];
+  for (const node of nodes) {
     let props: Record<string, unknown> | undefined;
     for (const [name, children] of childListsOf(node)) {
       const mapped = mapNodes(children, change);
@@ -176,7 +178,7 @@ export function mapNodes(
     const given = props === undefined ? node : { ...node, props: props as NodeDoc["props"] };
     const result = change(given);
     if (result !== node) changed = true;
-    return result;
-  });
+    if (result !== undefined) next.push(result);
+  }
   return changed ? next : nodes;
 }
