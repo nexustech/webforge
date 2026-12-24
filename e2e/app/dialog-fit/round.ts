@@ -11,8 +11,8 @@ import { checkCase, expectFaults, firstLines, start } from "./run.js";
 import { closeAll, removeFolders } from "./state.js";
 
 // Every dialog and panel fits the window (product owner, 26 Nov 2026; #1433): each one the UX/UI
-// review of 25 Nov 2026 opened (its §2), at 960 × 600 and 1366 × 768, in Dark and Light, and at
-// 125% text, held to the same rules (`fits.ts`):
+// review of 25 Nov 2026 opened (its §2), at 960 × 600 and 1366 × 768, in Dark and Light, at 125%
+// text, and at Windows' 150% and 125% display scaling (#2639), held to the same rules (`fits.ts`):
 // - 2: inside the window, its top below the title bar;
 // - 3: nothing in it scrolls sideways;
 // - 4: when something inside it scrolls, it doesn't scroll itself as well;
@@ -55,6 +55,10 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
 
   const title = `every dialog and panel fits the window, ${round.name} (#1433)`;
   const check = async () => {
+    test.skip(
+      round.systems !== undefined && !round.systems.includes(process.platform),
+      `${round.name} runs on ${round.systems?.join(" and ")} only (rounds.ts says why)`,
+    );
     // About sixty cases, each opened, measured and closed: 40 s to 3 minutes a round in CI, the
     // rounds that drive each case's changes of state the longest. A round whose cases can't be
     // checked stops after GIVE_UP_AFTER of them, each given up in 10 s, well within this: Add Page
