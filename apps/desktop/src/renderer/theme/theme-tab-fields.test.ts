@@ -91,6 +91,14 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
     expect(said(paired)).toBe(began);
   });
 
+  it("says nothing of a theme begun from one this app doesn't list, the person's own too (#2109)", () => {
+    for (const theme of [ownWay(), { ...ownWay(), own: ownTheme.own }]) {
+      const field = themeTabFields(theme, [], false).find(({ name }) => name === "preset");
+      expect(field).toBeDefined();
+      expect(field?.help).toBeUndefined();
+    }
+  });
+
   it("shows no codes and one Text size in Simple mode (LF-16)", () => {
     const simple = themeTabFields(DEFAULT_THEME, [], false);
     expect(simple.filter((field) => "code" in field && field.code === true)).toEqual([]);

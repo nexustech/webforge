@@ -124,12 +124,11 @@ function presetOptions({ theme, own }: FieldContext) {
  * look nothing like it: that says which theme it began as. None for one this app doesn't list.
  */
 function themeAbout(theme: ThemeTokens): string | undefined {
+  const about = presetAbout(theme.preset);
+  if (about === undefined) return undefined;
   const name = presetName(theme.preset);
   if (theme.own !== undefined) return t("theme.preset.ownAbout", { name });
-  const about = presetAbout(theme.preset);
-  return about === undefined || looksAsBuiltIn(theme)
-    ? about
-    : t("theme.preset.changedAbout", { name });
+  return looksAsBuiltIn(theme) ? about : t("theme.preset.changedAbout", { name });
 }
 
 /** Every line {@link themeAbout} may say, for the room they take. */
