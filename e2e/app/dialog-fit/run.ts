@@ -24,11 +24,20 @@ import {
   waitForCanvas,
 } from "../launch.js";
 import { reasonlessItems } from "../menu-reasons.js";
+import { chooseFromMenu } from "../menus.js";
+import { saveStatus } from "../save-status.js";
 import { writeSite } from "../test.js";
-import { type Context, type FitCase, KNOWN_FAULTS, type KnownFault } from "./cases.js";
+import {
+  type Context,
+  type FitCase,
+  type FitWindow,
+  KNOWN_FAULTS,
+  type KnownFault,
+  nameIn,
+} from "./cases.js";
 import { keyboardFaults, tabRoundFaults } from "./keyboard.js";
 import type { Round } from "./rounds.js";
-import { folders, sectionFaults } from "./state.js";
+import { closeAll, folders, sectionFaults } from "./state.js";
 
 // How dialog-fit's rounds run a case (#1433): the app started with its seeded site, each case
 // opened, held to its round's rules and closed, and the faults reported. Split out of
@@ -139,7 +148,47 @@ export async function start(round: Round): Promise<Context> {
     await readyForRound(app, page, round);
   });
   if (page === undefined) throw new Error("the app gave no window");
-  return { app, page, round };
+  return { app, page, window: "editor", round };
+}
+
+/**
+ * How long File › Close Site may take to show the start screen, on CI: the last save, then the home
+ * page's picture for the Recent list, 5 s each (`start-screen.spec.ts`).
+ */
+const CLOSE_SITE_MS = 15_000;
+
+/**
+ * The start screen, reached from the editor as a person reaches it, with File › Close Site (#2370):
+ * in the app already running, so a round's start screen costs no launch. The window starts over, so
+ * it's made ready for the round again: the text size is only checked, as `sizeWindow` presses keys
+ * for a zoom that has changed and fails where they do nothing.
+ */
+export async function showStartScreen(context: Context): Promise<Context> {
+  const { app, page, round } = context;
+  if (!(await closeAll(page))) throw new Error("something stayed open over the editor");
+  // Saved first: the title bar's step ends on a refused save, which Close Site would try again.
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", {
+    timeout: timeForRun(CLOSE_SITE_MS),
+  });
+  await chooseFromMenu(app, page, "File", "Close Site");
+  await expect(
+    page.getByRole("heading", { name: "Get started" }),
+    "File › Close Site shows the start screen, asking nothing",
+  ).toBeVisible({ timeout: timeForRun(CLOSE_SITE_MS) });
+  await asRound(app, page, round);
+  return { ...context, window: "start" };
+}
+
+/** The app started for `round`, showing `window`: what a case that breaks it is followed by. */
+export async function startIn(window: FitWindow, round: Round): Promise<Context> {
+  const context = await start(round);
+  if (window === "editor") return context;
+  let shown = context;
+  await closedIfItThrows(context.app, async () => {
+    shown = await showStartScreen(context);
+  });
+  return shown;
 }
 
 /**
@@ -151,6 +200,11 @@ export async function readyForRound(app: WebforgeApp, page: Page, round: Round):
   // in three times that, on a machine that may be busy (#1690).
   page.setDefaultTimeout(timeForRun(10_000));
   await waitForCanvas(page);
+  await asRound(app, page, round);
+}
+
+/** The window in `round`'s appearance, at its size, text size and display scaling. */
+async function asRound(app: WebforgeApp, page: Page, round: Round): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
   await sizeWindow(app, page, round);
   // At the round's display scaling, or it fails, never skips (#2639): a system that ignored the
@@ -256,8 +310,15 @@ async function reasonFaults(
 export async function checkCase(context: Context, each: FitCase): Promise<void> {
   const { page, round } = context;
   const target = await each.open(context);
-  // A menu holds no scroll area of its own to check rule 4 against.
-  const rules = round.rules.filter((rule) => rule !== 6 && (each.kind !== "menu" || rule !== 4));
+  const onStart = context.window === "start";
+  const rules = round.rules.filter(
+    (rule) =>
+      rule !== 6 &&
+      // A menu holds no scroll area of its own to check rule 4 against.
+      (each.kind !== "menu" || rule !== 4) &&
+      // The keyboard's two are the editor's alone (`Round.rules`).
+      (!onStart || (rule !== 7 && rule !== 8)),
+  );
   // A menu hangs from its title in the title bar, over its last 2 px.
   const overlap = each.kind === "menu" ? 2 : 0;
   let fit: Fit = await fitOf(target);
@@ -272,6 +333,7 @@ export async function checkCase(context: Context, each: FitCase): Promise<void> 
     faults.push(...(await tabRoundFaults(page, target)));
   if (round.changes) {
     for (const change of each.changes ?? []) {
+      if (onStart && change.editorOnly === true) continue;
       await change.run(target, context);
       const after = await fitOf(target);
       for (const fault of movedFaults(fit, after, change.name)) {
@@ -292,5 +354,5 @@ export async function checkCase(context: Context, each: FitCase): Promise<void> 
     }
     sectionFaults.delete(page);
   }
-  expectFaults(each.name, round, faults);
+  expectFaults(nameIn(each.name, context.window), round, faults);
 }

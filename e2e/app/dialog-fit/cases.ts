@@ -22,7 +22,14 @@ import {
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain, mainAnswersAgain } from "../main-answers.js";
-import { chooseFromMenu, openTitleBarMenu } from "../menus.js";
+import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
+import {
+  askModelServer,
+  assistantAsNew,
+  MODEL_REPLY,
+  type ModelServer,
+  startModelServer,
+} from "../model-server.js";
 import { answerQuestion } from "../questions.js";
 import { saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
@@ -35,16 +42,44 @@ import { closeAll, folders, sectionFaults } from "./state.js";
 // panel added later is added here, to CASES (docs/extending.md). Split out of dialog-fit.spec.ts
 // (#1984).
 
-/** The app, its window and the round it's in. */
-export type Context = { readonly app: WebforgeApp; readonly page: Page; readonly round: Round };
+/**
+ * What the app's window shows (#2370): the editor, with the seeded site open, or the start screen,
+ * once that site is closed.
+ */
+export type FitWindow = "editor" | "start";
+
+/** The app, its page, what its window shows and the round it's in. */
+export type Context = {
+  readonly app: WebforgeApp;
+  readonly page: Page;
+  readonly window: FitWindow;
+  readonly round: Round;
+};
+
+/**
+ * What a case, or the title bar, is called in `window`, in reports and in {@link KNOWN_FAULTS}: a
+ * fault known in one window never covers the other.
+ */
+export const nameIn = (name: string, window: FitWindow): string =>
+  window === "start" ? `${name}, on the start screen` : name;
 
 /** A change of state inside a dialog, through which its top stays put (rule 5). */
-type Change = { readonly name: string; run(target: Locator, context: Context): Promise<void> };
+type Change = {
+  readonly name: string;
+  /** What it changes is in the editor's window alone, so the start screen's skips it. */
+  readonly editorOnly?: true;
+  run(target: Locator, context: Context): Promise<void>;
+};
 
 /** A dialog, menu or panel: how to open it, and the changes of state to drive in it. */
 export type FitCase = {
   readonly name: string;
   readonly kind: "dialog" | "menu" | "panel";
+  /**
+   * The windows it's opened in; the editor's alone by default. One that opens on the start screen
+   * too is opened there by the same `open` (#2370).
+   */
+  readonly windows?: readonly FitWindow[];
   /** Opens it, and gives the element measured: the dialog, the menu or the panel's region. */
   open(context: Context): Promise<Locator>;
   readonly changes?: readonly Change[];
@@ -67,6 +102,7 @@ export type FitCase = {
  * check until it removes the entry.
  */
 export type KnownFault = {
+  /** The case's name; on the start screen, as {@link nameIn} gives it. */
   readonly case: string;
   readonly rule: FitRule;
   readonly issue: number;
@@ -91,6 +127,9 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     rounds: ["1280 × 670 at 150% scaling, Dark"],
   },
 ];
+
+/** A case the start screen has as well as the editor (#2370). */
+const BOTH: readonly FitWindow[] = ["editor", "start"];
 
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
@@ -215,6 +254,111 @@ async function openGripPicker(page: Page): Promise<Locator> {
   return menu;
 }
 
+/** Opens the consent the assistant asks for as it's turned on, from its settings. */
+async function assistantConsent(page: Page): Promise<Locator> {
+  const panel = await sideTab(page, "Left", "Assistant");
+  await panel.getByRole("button", { name: "Set Up the Assistant…" }).click();
+  const settings = page.getByRole("dialog", { name: "Assistant", exact: true });
+  await settings.getByRole("button", { name: "Turn On…", exact: true }).click();
+  return shown(page.getByRole("dialog", { name: "Turn On the Assistant?" }));
+}
+
+/**
+ * The Assistant panel with the assistant on (#2657), as a person with a model on this computer has
+ * it: a reply, and the message box with a long message in it. The model is `model-server.ts`'
+ * stand-in, chosen by the assistant's own LM Studio setting, which takes no key. Off again after
+ * it, as new: on, _Start a Site_ gains a question, and the panel has no _Set Up the Assistant…_.
+ */
+function assistantTurnedOn(): FitCase {
+  let server: ModelServer | undefined;
+  const box = (panel: Locator) => panel.getByRole("textbox", { name: "Message the assistant" });
+  const send = (panel: Locator) => panel.getByRole("button", { name: "Send", exact: true });
+  return {
+    name: "the Assistant panel, turned on",
+    kind: "panel",
+    open: async ({ page }) => {
+      server = await startModelServer();
+      const panel = await sideTab(page, "Left", "Assistant");
+      await askModelServer(page, server);
+      const consent = await assistantConsent(page);
+      await expect(
+        consent.getByText("Nothing leaves this computer: the model runs on it."),
+      ).toBeVisible();
+      await consent.getByRole("button", { name: "Turn On", exact: true }).click();
+      await expect(consent).toHaveCount(0);
+      expect(await closeAll(page), "the assistant's settings closed").toBe(true);
+      await expect(box(panel)).toBeVisible();
+      return panel;
+    },
+    changes: [
+      {
+        name: "a message answered",
+        run: async (panel) => {
+          await box(panel).fill("Make the Hero's title shorter");
+          await send(panel).click();
+          await expect(panel.getByText(MODEL_REPLY), "the stand-in's reply shown").toBeVisible();
+          expect(server?.answered(), "messages the stand-in answered").toBe(1);
+        },
+      },
+      {
+        // The box grows with its text to a third of the panel, then scrolls inside itself (#2648).
+        // Measured here: a box that never grew would keep every rule of the round.
+        name: "a long message typed",
+        run: async (panel) => {
+          const heightOf = () => box(panel).evaluate((area) => area.getBoundingClientRect().height);
+          const before = await heightOf();
+          await box(panel).fill(
+            Array.from({ length: 60 }, (_, line) => `Line ${line + 1} of a long message`).join(
+              "\n",
+            ),
+          );
+          await expect
+            .poll(heightOf, { message: "the message box taller with a long message in it" })
+            .toBeGreaterThan(before + 1);
+          const grown = await box(panel).evaluate((area) => ({
+            height: area.getBoundingClientRect().height,
+            scrolls: area.scrollHeight - area.clientHeight,
+          }));
+          const room = await settled(
+            panel.getByRole("tabpanel", { name: "Assistant", exact: true }),
+            "the Assistant tab's panel",
+          );
+          const button = await settled(send(panel), "Send");
+          expect
+            .soft(grown.height, "the message box at most a third of the panel")
+            .toBeLessThanOrEqual(room.height / 3 + 1);
+          expect.soft(grown.scrolls, "the message box scrolling inside itself").toBeGreaterThan(1);
+          expect.soft(button.y, "Send's top inside the panel").toBeGreaterThanOrEqual(room.y);
+          expect
+            .soft(button.y + button.height, "Send's bottom inside the panel")
+            .toBeLessThanOrEqual(room.y + room.height + 0.5);
+        },
+      },
+    ],
+    after: async ({ page }) => {
+      try {
+        // The settings or the consent, when it stopped part-way.
+        await closeAll(page);
+        const panel = await sideTab(page, "Left", "Assistant");
+        if (await box(panel).isVisible()) {
+          await box(panel).fill("");
+          const again = panel.getByRole("button", { name: "New Conversation" });
+          // Off while nothing has been said, as in a round that drives no changes.
+          if ((await again.getAttribute("aria-disabled")) !== "true") {
+            await again.click();
+            await expect(panel.getByText(MODEL_REPLY)).toHaveCount(0);
+          }
+        }
+        await assistantAsNew(page);
+        await expect(panel.getByRole("button", { name: "Set Up the Assistant…" })).toBeVisible();
+      } finally {
+        await server?.close();
+        server = undefined;
+      }
+    },
+  };
+}
+
 /**
  * How long each of Add Page › Blog's click, its first post's showing, and the switch back to Home
  * and its showing may take (#2481): 30 s each on CI, about twice the 14.5 s a slow Windows runner
@@ -227,6 +371,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Start a Site",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "File", "Start a Site…");
       return shown(page.getByRole("dialog", { name: "Start a site" }));
@@ -252,6 +397,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "New Site",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "File", "New Site…");
       return shown(page.getByRole("dialog", { name: "New Site" }));
@@ -331,6 +477,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Settings",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ page }) => {
       await page.keyboard.press("ControlOrMeta+Comma");
       return shown(page.getByRole("dialog", { name: "Settings", exact: true }));
@@ -564,6 +711,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "AI Apps",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "File", "AI Apps…");
       return shown(page.getByRole("dialog", { name: "AI Apps" }));
@@ -611,6 +759,7 @@ export const CASES: readonly FitCase[] = [
       {
         // Its row with the box ticked: on for this site until it's unticked (UA-9, #2659).
         name: "Work without asking on this site ticked for Claude Code",
+        editorOnly: true,
         run: async (dialog) => {
           const box = dialog.getByRole("checkbox", {
             name: "Work without asking on this site: Claude Code",
@@ -684,6 +833,17 @@ export const CASES: readonly FitCase[] = [
     },
   },
   {
+    // The app's consent (AIA-6), in its longest wording: OpenRouter's, the provider a new
+    // installation has.
+    name: "Turn On the Assistant?",
+    kind: "dialog",
+    open: async ({ page }) => {
+      const consent = await assistantConsent(page);
+      await expect(consent.getByText(/^OpenRouter and the model's maker receive it/)).toBeVisible();
+      return consent;
+    },
+  },
+  {
     // Things You Can Ask (5.21), checked since it gained an example (5.48, #2086).
     name: "Things You Can Ask",
     kind: "dialog",
@@ -696,6 +856,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "About",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "Help", /^About /);
       return shown(page.getByRole("dialog"));
@@ -704,6 +865,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Open-Source Licences",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "Help", "Open-Source Licences");
       const dialog = await shown(page.getByRole("dialog", { name: "Open-Source Licences" }));
@@ -717,6 +879,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Diagnostics",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "Help", "Diagnostics…");
       const dialog = await shown(page.getByRole("dialog", { name: "Diagnostics" }));
@@ -737,6 +900,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Keyboard Shortcuts",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ app, page }) => {
       await chooseFromMenu(app, page, "Help", "Keyboard Shortcuts");
       return shown(page.getByRole("dialog", { name: "Keyboard Shortcuts" }));
@@ -746,6 +910,7 @@ export const CASES: readonly FitCase[] = [
   {
     name: "Commands",
     kind: "dialog",
+    windows: BOTH,
     open: async ({ page }) => {
       await page.getByRole("button", { name: /^Search commands/ }).click();
       return shown(page.getByRole("dialog", { name: "Commands" }));
@@ -756,6 +921,18 @@ export const CASES: readonly FitCase[] = [
         run: async (_target, { page }) => page.keyboard.type("theme"),
       },
     ],
+  },
+  {
+    // File › Open Recent › Clear Recent…, which is off with no unpinned site on the list. The site
+    // seeded is on it in both windows, open in the editor's and just closed on the start screen,
+    // which an app started again part-way reaches by closing its site too (round.ts).
+    name: "Confirm: clear the recent sites",
+    kind: "dialog",
+    windows: BOTH,
+    open: async ({ app, page }) => {
+      await chooseFromSubmenu(app, page, "File", "Open Recent", "Clear Recent…");
+      return shown(page.getByRole("alertdialog", { name: "Clear the list of recent sites?" }));
+    },
   },
   {
     name: "Confirm: delete a page",
@@ -856,6 +1033,8 @@ export const CASES: readonly FitCase[] = [
     (menu): FitCase => ({
       name: `the ${menu} menu`,
       kind: "menu",
+      // The start screen has no Edit or Site menu: both are for a site that's open.
+      ...(menu === "Edit" || menu === "Site" ? {} : { windows: BOTH }),
       when: () => !nativeMenus,
       open: async ({ page }) => {
         await openTitleBarMenu(page, menu);
@@ -944,6 +1123,7 @@ export const CASES: readonly FitCase[] = [
       open: ({ page }) => sideTab(page, "Left", name),
     }),
   ),
+  assistantTurnedOn(),
   {
     name: "the Layers panel",
     kind: "panel",
