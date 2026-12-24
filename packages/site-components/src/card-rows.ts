@@ -53,27 +53,47 @@ export const CARD_ROWS = {
     "flex flex-wrap justify-center gap-8 *:w-full sm:*:w-[calc((100%-var(--spacing)*8)/2)] lg:*:w-[calc((100%-var(--spacing)*16)/3)]",
 } as const;
 
+/** How many go across a row, from each window width in px, the widest first and the last from 0. */
+type Across = readonly (readonly [from: number, across: number])[];
+
+/** Two then three across, from `threeFrom` px, as the rows above that go so. */
+export const twoThenThree = (threeFrom: 768 | 1024): Across => [
+  [threeFrom, 3],
+  [640, 2],
+  [0, 1],
+];
+
 /**
- * How wide the picture across the top of a card shows, for its `sizes`, in one of the rows above
- * that go two then three across: three from `threeFrom` px, in a section `sectionPx` wide or, with
- * none, as wide as the page (#2558, #2638). A picture wider in proportion (`ratio`, its width ÷ its
- * height) than the `shape` it's cut to shows wider than the card, to cover its height, so it asks
- * for that width.
+ * How wide a picture in a row of equal columns shows, for its `sizes`: a card's across its top, or a
+ * Gallery's own, `across` the row on each width of window and `span` columns wide, in a section
+ * `sectionPx` wide or, with none, as wide as the page (#2558, #2638, #2811). A picture wider in
+ * proportion (`ratio`, its width ÷ its height) than the `shape` it's cut to (none: its own) shows
+ * wider than its column, to cover its height, so it asks for that width.
  */
 export function cardPictureSizes({
-  threeFrom,
+  across,
+  span = 1,
   sectionPx,
   shape,
   ratio,
 }: {
-  readonly threeFrom: 768 | 1024;
+  readonly across: Across;
+  readonly span?: number;
   readonly sectionPx: number | undefined;
-  readonly shape: number;
+  readonly shape: number | undefined;
   readonly ratio: number;
 }): string {
-  const wider = Math.max(1, ratio / shape);
-  const fluid = `${widen(33, wider)}vw`;
-  // Below the section's own width, a third of the window is less than a third of the section.
-  const third = sectionPx === undefined ? fluid : `min(${widen(sectionPx / 3, wider)}px, ${fluid})`;
-  return `(min-width: ${threeFrom}px) ${third}, (min-width: 640px) ${widen(50, wider)}vw, ${widen(100, wider)}vw`;
+  const wider = shape === undefined ? 1 : Math.max(1, ratio / shape);
+  return across
+    .map(([from, count], index) => {
+      const share = Math.min(span, count) / count;
+      const fluid = `${widen(Math.round(100 * share), wider)}vw`;
+      // Below the section's own width, a share of the window is less than that of the section.
+      const shown =
+        index > 0 || sectionPx === undefined
+          ? fluid
+          : `min(${widen(sectionPx * share, wider)}px, ${fluid})`;
+      return from === 0 ? shown : `(min-width: ${from}px) ${shown}`;
+    })
+    .join(", ");
 }

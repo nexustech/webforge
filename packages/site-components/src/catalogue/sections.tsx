@@ -1,6 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ComponentDef } from "../component-def.js";
 import {
+  CONTENT_WIDTH_PX,
   contentWidthClass,
   defineSection,
   narrowerWidth,
@@ -10,6 +11,7 @@ import {
 } from "../frame.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";
+import { imageSizes } from "./column-layouts.js";
 
 const TEXT_IMAGE_LAYOUTS = ["imageRight", "imageLeft"] as const;
 const CTA_LAYOUTS = ["banner", "split"] as const;
@@ -34,6 +36,11 @@ const textSection = defineSection({
     </div>
   ),
 });
+
+/** Two equal columns from a tablet up, one above the other on a phone: `md:grid-cols-2`. */
+const BESIDE_FROM_TABLET = {
+  $responsive: { desktop: "equal", tablet: "equal", mobile: "stacked" },
+} as const;
 
 /** Text beside an image, the image on the right or the left (2.6). */
 const textImage = defineSection({
@@ -68,7 +75,11 @@ const textImage = defineSection({
           <div className={values.variant === "imageLeft" ? "md:order-first" : undefined}>
             <Picture
               {...picture}
-              sizes="(min-width: 768px) 50vw, 100vw"
+              sizes={imageSizes(
+                () => undefined,
+                BESIDE_FROM_TABLET,
+                CONTENT_WIDTH_PX[values.contentWidth],
+              )}
               className="h-auto w-full rounded-box shadow-lg"
             />
           </div>

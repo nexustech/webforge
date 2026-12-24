@@ -4,7 +4,7 @@ id: preview
 title: Preview
 summary: See your site in your web browser and on your phone, as visitors will, while you edit, and save a page as an image or a PDF.
 related: [export, site-check, custom-code, pages, layers]
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Preview
@@ -21,11 +21,13 @@ The preview follows you as you work:
 - change a page and it reloads;
 - go to another page in {appName} and the browser goes there too.
 
+On a very wide screen, an image as wide as the window can look a little sharper on your published site than in the preview.
+
 The preview works only on this computer, and only while {appName} is open. Nothing is put on the internet.
 
 ## Drafts and things you don't publish
 
-The preview shows your website as it will be published, with one difference: it shows your [draft pages](pages.md#draft-pages) too, so you can check them before they go live. Open a draft from the page itself; the menu leaves it out, as your website's will.
+The preview shows your website as it will be published, but it shows your [draft pages](pages.md#draft-pages) too, so you can check them before they go live. Open a draft from the page itself; the menu leaves it out, as your website's will.
 
 Anything set to **Don't publish** in [Layers](layers.md#what-you-can-do) isn't in the preview, as it won't be on your website. When the page has any, **Opened in your browser** says how many items it leaves out, and stays until you close it. Click **Show** there to select the first on the page. Anything you **Hide while editing** is in the preview, as it is on your website.
 

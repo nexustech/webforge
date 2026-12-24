@@ -3,11 +3,17 @@ import type { MediaItem, SiteSnapshot } from "@webforge/model";
 import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import type { SiteIcon } from "../html.js";
-import { type ImageOriginal, processImage, UndecodableImageError } from "../images.js";
+import {
+  type ImageOriginal,
+  processImage,
+  UndecodableImageError,
+  windowWideFiles,
+  windowWideUrl,
+} from "../images.js";
 import type { PipelineResources } from "../resources.js";
 import { iconFiles, shareImageFile } from "../site-images.js";
 import { bytesOf, stopIfCancelled } from "./shared.js";
-import { BuildError, type BuildEvent, type BuildState } from "./types.js";
+import { BuildError, type BuildEvent, type BuildState, type DrawnPage } from "./types.js";
 
 /**
  * What `make` makes from Media image `item`, an original it refuses to decode (S12) failing the
@@ -23,6 +29,12 @@ async function decodingOf<T>(item: MediaItem, make: () => Promise<T>): Promise<T
     throw error;
   }
 }
+
+/** `item`'s original as the encoder takes it. Its hash keys the cache: found there, it isn't read. */
+const originalOf = (item: MediaItem, resources: PipelineResources): ImageOriginal => ({
+  hash: item.hash ?? sha256(item.data ?? new Uint8Array()),
+  read: () => bytesOf(item, resources),
+});
 
 /** Makes an image's files and how pages place it; none if its original can't be read. */
 type MakeImage = (
@@ -59,11 +71,6 @@ export async function* imageStage(
   const images = new Map<string, ResolvedImage>();
   const missing = new Set<string>();
   const imageIds = [...mediaIds].sort();
-  // The hash keys the cache, so an image found there is never read.
-  const originalOf = (item: MediaItem) => ({
-    hash: item.hash ?? sha256(item.data ?? new Uint8Array()),
-    read: () => bytesOf(item, resources),
-  });
   // The stage counts the favicon set and each share picture too (3.4), made after the images.
   const shareIds = [
     ...new Set(
@@ -88,7 +95,7 @@ export async function* imageStage(
   for (const id of imageIds) {
     const processed = yield* step(
       site.media.find((media) => media.id === id),
-      (item) => makeImage(item, originalOf(item)),
+      (item) => makeImage(item, originalOf(item, resources)),
     );
     if (processed === undefined) {
       missing.add(id);
@@ -113,7 +120,7 @@ export async function* imageStage(
   let icons: readonly SiteIcon[] = [];
   if (site.icon !== undefined) {
     const made = yield* step(mediaById.get(site.icon), (icon) =>
-      iconFiles(icon, originalOf(icon), resources.codecs, resources.imageCache),
+      iconFiles(icon, originalOf(icon, resources), resources.codecs, resources.imageCache),
     );
     for (const file of made?.files ?? []) files.set(file.path, file.data);
     icons = made?.icons ?? [];
@@ -127,7 +134,7 @@ export async function* imageStage(
   const shareFiles = new Map<string, string | undefined>();
   for (const id of shareIds) {
     const made = yield* step(mediaById.get(id), (item) =>
-      shareImageFile(item, originalOf(item), resources.codecs, resources.imageCache),
+      shareImageFile(item, originalOf(item, resources), resources.codecs, resources.imageCache),
     );
     if (made !== undefined) files.set(made.path, made.data);
     shareFiles.set(id, made?.path);
@@ -144,4 +151,51 @@ export async function* imageStage(
     }
   }
   return { images, missing, icons, shareImages };
+}
+
+/** Each file of `assets/img/` a page names, in a `src`, a `srcset` or a link. */
+const IMAGE_URL = /assets\/img\/[^\s"',]+/g;
+
+/**
+ * The images' last step, once the pages are drawn (#2812): the wider file of each picture a page
+ * shows across the window (`Picture`'s `spansWindow`), a progress event before each. The pages' HTML
+ * says which, so no page names a file the site lacks and no file is made that none names.
+ *
+ * Before the site's other files (`extrasStage`), which leave the place of every file made already.
+ * An image whose original has gone since its other widths were kept fails the build: a page names
+ * its file by now.
+ */
+export async function* windowWideStage(
+  state: BuildState,
+  site: SiteSnapshot,
+  rendered: readonly DrawnPage[],
+  images: ReadonlyMap<string, ResolvedImage>,
+  resources: PipelineResources,
+): AsyncGenerator<BuildEvent, void> {
+  const { files, signal } = state;
+  const wide = site.media.flatMap((item) => {
+    const image = images.get(item.id);
+    const url = image === undefined ? undefined : windowWideUrl(image);
+    return url === undefined ? [] : [{ item, url }];
+  });
+  if (wide.length === 0) return;
+  const named = new Set(
+    rendered.flatMap(({ header, main, footer }) =>
+      [header, main, footer].flatMap((html) => html.match(IMAGE_URL) ?? []),
+    ),
+  );
+  const shown = wide.filter(({ url }) => named.has(url));
+  for (const [done, { item }] of shown.entries()) {
+    stopIfCancelled(signal);
+    yield { stage: "images", done, total: shown.length };
+    const made = await decodingOf(item, () =>
+      windowWideFiles(item, originalOf(item, resources), resources.codecs, resources.imageCache),
+    );
+    if (made === undefined) {
+      throw new BuildError("unreadable-image", "The image's original can't be read", {
+        image: item.id,
+      });
+    }
+    for (const file of made) files.set(`assets/img/${file.path}`, file.data);
+  }
 }

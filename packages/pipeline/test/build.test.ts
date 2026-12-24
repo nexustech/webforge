@@ -42,10 +42,12 @@ import { transform } from "lightningcss";
 import { compile } from "tailwindcss";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { tailwindLoaders } from "../src/css.js";
+import { memoryCache } from "../src/memory-cache.test-helper.js";
 import { loadNodeResources } from "../src/node-resources.js";
-import type { ImageCache, PipelineResources } from "../src/resources.js";
+import { createPipeline } from "../src/pipeline.js";
+import type { PipelineResources } from "../src/resources.js";
 import { buildEvents, buildSite } from "../src/site-build/run.js";
-import type { BuildEvent, BuiltSite } from "../src/site-build/types.js";
+import type { BuildEvent, BuildMode, BuiltSite } from "../src/site-build/types.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
@@ -1551,13 +1553,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
     "reads nothing and encodes nothing for images the cache has (a second export)",
     async () => {
       const { snapshot, readMedia, reads } = byHash();
-      const entries = new Map<string, Uint8Array>();
-      const imageCache: ImageCache = {
-        get: async (key) => entries.get(key),
-        set: async (key, data) => {
-          entries.set(key, data);
-        },
-      };
+      const { cache: imageCache, entries } = memoryCache();
       const first = await buildSite(snapshot, siteLibrary, { ...resources, readMedia, imageCache });
       const kept = entries.size;
       reads.length = 0;
@@ -1996,6 +1992,194 @@ describe("buildSite: section backgrounds (2.26)", () => {
       expect(exported.report.warnings).toEqual([
         { code: "form-unset", page: "about", detail: "noAddress" },
       ]);
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
+describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
+  // Low, so its files are quick to make.
+  const photo = (width: number) => ({
+    id: "banner",
+    name: "banner",
+    mimeType: "image/png" as const,
+    data: blackPng(width, 200),
+  });
+  const across: NodeDoc = {
+    type: "TextSection",
+    props: { id: "across", title: "Our story", backgroundImage: { mediaId: "banner" } },
+  };
+  const beside: NodeDoc = {
+    type: "TextImage",
+    props: { id: "beside", title: "Our shop", image: { mediaId: "banner" } },
+  };
+  /** A site with `content` on its home page, on one in a folder and on the "Page not found" page. */
+  const threePagesOf = (content: readonly NodeDoc[], width = 3000): SiteSnapshot => {
+    const base = sampleSite();
+    const [home] = base.pages;
+    if (home === undefined) throw new Error("no home page");
+    const page = (path: string) => ({
+      ...home,
+      id: path.replace("/", "-"),
+      path,
+      doc: { root: { props: {} }, content: content.map((node) => ({ ...node })) },
+    });
+    return {
+      ...base,
+      media: [photo(width)],
+      documents: [],
+      pages: ["index", "news/first", "404"].map(page),
+    };
+  };
+  const picturesOf = (site: BuiltSite) =>
+    [...site.files.keys()].filter((path) => path.startsWith("assets/img/"));
+  /** Every picture file `path`'s HTML names, from the site's root. */
+  const namedBy = (site: BuiltSite, path: string, notFoundRoot = "/") =>
+    [...text(site, path).matchAll(/(?:\.\.\/|\/)*(assets\/img\/[^\s"',]+)/g)].map(([url, file]) => {
+      // As a browser resolves it: up a folder from a page in one, from the root on the 404 page.
+      expect(url, path).toBe(
+        `${path === "404.html" ? notFoundRoot : path.includes("/") ? "../" : ""}${file}`,
+      );
+      return file ?? "";
+    });
+
+  it(
+    "makes the wider file for the picture across the window, which only that picture offers",
+    async () => {
+      const site = await buildSite(threePagesOf([across, beside]), siteLibrary, resources);
+
+      expect(picturesOf(site)).toEqual(
+        [1280, 1920, 2560, 640].flatMap((width) =>
+          ["jpg", "webp"].map((extension) => `assets/img/banner-${width}.${extension}`),
+        ),
+      );
+      for (const path of ["index.html", "news/first.html", "404.html"]) {
+        const named = namedBy(site, path);
+        for (const file of named) expect(site.files.has(file), `${path}: ${file}`).toBe(true);
+        expect(named).toContain("assets/img/banner-2560.webp");
+        const [, beside] = text(site, path).match(/<picture>.*?<\/picture>/gs) ?? [];
+        expect(beside).toContain("banner-1920.webp");
+        expect(beside).not.toContain("banner-2560");
+      }
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it.each([
+    ["shown only beside text", [beside], 3000],
+    ["no wider than 1920 px", [across], 1920],
+  ] as const)(
+    "makes no wider file for a picture %s",
+    async (_name, content, width) => {
+      const site = await buildSite(threePagesOf(content, width), siteLibrary, resources);
+
+      expect(Math.max(...picturesOf(site).map((path) => Number(/-(\d+)\./.exec(path)?.[1])))).toBe(
+        1920,
+      );
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it.each([
+    ["an export after a preview", ["preview", "export", "export"]],
+    ["a preview after an export", ["export", "preview", "export"]],
+    ["a publish after a preview", ["preview", "publish"]],
+  ] as const)(
+    "leaves the file out of a preview, its page and its files, and never out of %s",
+    async (_name, modes) => {
+      const { data, ...named } = photo(3000);
+      const hash = sha256(data);
+      const site = { ...threePagesOf([across]), media: [{ ...named, hash }] };
+      const reads: string[] = [];
+      let mode: BuildMode = "export";
+      const stored: PipelineResources = {
+        ...resources,
+        readMedia: async (asked) => {
+          reads.push(mode);
+          return asked === hash ? { data, mime: "image/png" } : undefined;
+        },
+      };
+      // One pipeline for all of them, as an open site has: its caches are what could mix them up.
+      const pipeline = createPipeline();
+      const alone = await buildSite(site, siteLibrary, stored);
+      reads.length = 0;
+
+      for (mode of modes) {
+        let built: BuiltSite | undefined;
+        for await (const event of pipeline.build(site, siteLibrary, stored, { mode })) {
+          if (event.stage === "done") built = event.site;
+        }
+        if (built === undefined) throw new Error("The build didn't finish");
+        const files = picturesOf(built);
+        for (const path of ["index.html", "news/first.html", "404.html"]) {
+          // What a page offers is what the site has: neither without the other.
+          // A preview is served below a path of its own, so its "Page not found" page starts there.
+          const named = namedBy(built, path, mode === "preview" ? "" : "/");
+          expect(new Set(named), `${mode}: ${path}`).toEqual(new Set(files));
+        }
+        expect(files, mode).toEqual(
+          mode === "preview"
+            ? picturesOf(alone).filter((path) => !path.includes("-2560."))
+            : picturesOf(alone),
+        );
+        for (const path of files)
+          expect(built.files.get(path), path).toEqual(alone.files.get(path));
+      }
+      // Its other widths are made once, whichever build is first, and this one once more after.
+      const [first, ...others] = modes;
+      expect(reads).toEqual(first === "preview" ? [first, others[0]] : [first, first]);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "comes once the pages are drawn and before the site's other files, and can be cancelled there",
+    async () => {
+      const site = threePagesOf([across]);
+      const events: BuildEvent[] = [];
+      await buildSite(site, siteLibrary, resources, { onProgress: (event) => events.push(event) });
+      expect(events.map(({ stage }) => stage)).toEqual([
+        "images",
+        "pages",
+        "pages",
+        "pages",
+        "images",
+        "styles",
+        "fonts",
+      ]);
+      expect(events[4]).toEqual({ stage: "images", done: 0, total: 1 });
+
+      const stop = new AbortController();
+      const seen: BuildEvent[] = [];
+      const cancelled = buildSite(site, siteLibrary, resources, {
+        signal: stop.signal,
+        onProgress: (event) => {
+          seen.push(event);
+          if (event.stage === "pages" && event.done === 2) stop.abort();
+        },
+      });
+      await expect(cancelled).rejects.toMatchObject({ code: "cancelled" });
+      expect(seen.at(-1)?.stage).toBe("pages");
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "fails, naming the picture, when its original has gone since its other files were kept",
+    async () => {
+      const { data, ...named } = photo(3000);
+      const site = { ...threePagesOf([across]), media: [{ ...named, hash: sha256(data) }] };
+      const { cache: imageCache, entries } = memoryCache();
+      const readMedia = async () => ({ data, mime: "image/png" });
+      await buildSite(site, siteLibrary, { ...resources, readMedia, imageCache });
+      for (const key of entries.keys()) if (key.includes("/2560.")) entries.delete(key);
+
+      const gone = { ...resources, readMedia: async () => undefined, imageCache };
+
+      await expect(buildSite(site, siteLibrary, gone)).rejects.toMatchObject({
+        code: "unreadable-image",
+        image: "banner",
+      });
     },
     scaledTestTimeout(60_000),
   );

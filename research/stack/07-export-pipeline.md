@@ -167,6 +167,8 @@ Browsers restrict some features when a page is opened from disk. The pipeline mu
    - **Images with transparency:** fallback is **PNG**, since JPEG can't store transparency (WebP keeps the alpha channel).
    - Always set `width`/`height` (prevents layout shift); `loading="lazy"` below the fold; first visible image eager.
    - **1920 px is the largest width, but for pictures as wide as the window, which also come at 2560 px** (product owner, 24 Dec 2026; figures on #2638, built in #2812). A 2560 px file changes nothing on a 1920 × 1080 screen, at 125% scaling too. On a screen with more pixels across, only pictures as wide as the window gain, and slightly. Giving every picture one would add 12 to 30 MB to a site with 20 large photos and 53 seconds to its first export (4 to 13 MB and 37 seconds in WebP only). For window-wide pictures alone it's 1 to 2.5 MB and 5 seconds.
+   - **A preview leaves the 2560 px files out** (the coordinating session, 24 Dec 2026): each takes 3 to 4 seconds to make from a large, sharp photo, so twelve would add 46 seconds to a site's first preview. An export and a publish have them.
+   - **Which screens load the 2560 px file** (#2812): any whose window is clearly more than 1920 device pixels across. That's a monitor wider than 1920 pixels, a laptop or tablet with a sharp screen, and many phones held sideways. A phone held upright loads the 1280 px file, and a 1920 × 1080 screen the 1920 px one. `e2e/export/picture-widths.spec.ts` checks a 2560 × 1440 screen, a sharp laptop, a 1920 × 1080 screen and phones held upright, in three browsers.
 2. **Always JPEG/PNG for non-browser consumers:**
    - **Open Graph / social share image:** JPEG, 1200×630.
    - **Favicons:** `favicon.ico` + PNG sizes + `apple-touch-icon.png`.

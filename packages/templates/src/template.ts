@@ -1,5 +1,6 @@
 import {
   copyTheme,
+  focalPointSchema,
   IMAGE_MIME_TYPES,
   type ImageMeta,
   mediaIdSchema,
@@ -59,6 +60,11 @@ export const templateImageSchema = z.strictObject({
   hash: sha256HexSchema,
   width: z.int().positive(),
   height: z.int().positive(),
+  /**
+   * What to keep in view wherever a page cuts the image, as Media's focal point: a fraction across
+   * and down, so it holds for a larger copy of the same picture too. Its middle, without one.
+   */
+  focal: focalPointSchema.optional(),
   alt: z.string(),
   /** Where the image came from: its page on the web, or how it was made. */
   source: z.string().min(1).max(500),
@@ -163,6 +169,7 @@ export function siteFromTemplate(
       width: image.width,
       height: image.height,
       alt: image.alt,
+      ...(image.focal === undefined ? {} : { focal: image.focal }),
     };
     site.media[meta.id] = meta;
   }

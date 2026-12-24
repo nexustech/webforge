@@ -5,7 +5,10 @@ import type { FitRule } from "../fits.js";
 // spec file of its own beside this one, `<slug>.spec.ts` (#2739), which `dialog-fit-checks.spec.ts`
 // checks is there.
 
-/** A round: one window size, appearance and text size, with the rules checked in it. */
+/**
+ * A round: one window size, appearance, text size and display scaling, with the rules checked in
+ * it.
+ */
 export type Round = {
   readonly name: string;
   /** Its spec file's name in this folder: `<slug>.spec.ts` (`round.ts`' `fitRound`). */
@@ -13,6 +16,15 @@ export type Round = {
   readonly width: number;
   readonly height: number;
   readonly zoom: number;
+  /**
+   * The display's scaling, as Windows' Display settings set it (1.5 for 150%): the app is launched
+   * with Chromium's `--force-device-scale-factor` (`run.ts`' `start`), and the round fails if the
+   * page's `devicePixelRatio` isn't this times `zoom` (#2639). The window's size is still in the
+   * app's own pixels, as a person's screen gives it. The screen's own when left out.
+   */
+  readonly scale?: number;
+  /** The systems it runs on; every one by default. It is skipped on the rest, saying so. */
+  readonly systems?: readonly NodeJS.Platform[];
   readonly theme: "dark" | "light";
   readonly rules: readonly FitRule[];
   /** Whether each case's changes of state are driven, for rule 5. */
@@ -90,5 +102,45 @@ export const ROUNDS: readonly Round[] = [
     rules: [2, 6, 9],
     changes: false,
     dialogsOnly: true,
+  },
+  // At Windows' display scaling, where an edge falls between two screen pixels (#2639). These
+  // rounds catch what doesn't fit at these sizes and faults of a whole pixel. Rule 2 measures them
+  // against the window's exact size (652.8 where `innerHeight` says 653), allowing 0.25 px, but
+  // half-pixel rounding passes in practice: Floating UI can move a menu 0.33 px, yet with #2552's
+  // fix undone no menu at these sizes went past the window (24 Dec 2026); `1366-125` holds #2552,
+  // and these rounds don't stand in for it. Each size
+  // is whole screen pixels on both sides (1920 × 1005 here, 1920 × 1020 below), as a size between
+  // them comes out a pixel off (670 at 125% gave 671), and fits a 1920 × 1080 screen less its
+  // taskbar, CI's Windows screen. On Linux, xvfb's screen is 1280 × 1024, smaller than these
+  // windows: xvfb has no window manager to hold a window to its screen, so the window runs past
+  // its edge, and the page lays out at its full size, which is what the rules measure (24 Dec
+  // 2026). Not on macOS: it has no fractional scaling for a person to choose, and a Retina
+  // screen's scaling is 2, so these rounds would check a screen no Mac has.
+  {
+    name: "1280 × 670 at 150% scaling, Dark",
+    slug: "1280-scaled-150",
+    width: 1280,
+    height: 670,
+    zoom: 1,
+    scale: 1.5,
+    systems: ["linux", "win32"],
+    theme: "dark",
+    rules: [2, 3, 4, 5, 6, 9, 10],
+    changes: true,
+  },
+  // A 1920 × 1080 laptop at Windows' 125%, the commonest screen with scaling, with 125% text as
+  // well: laid out at about 1229 × 653, at a `devicePixelRatio` of 1.5625, where the menus fold
+  // into Menu (below 1280). It skips the changes of state, which the round above drives.
+  {
+    name: "1536 × 816 at 125% scaling and 125% text, Dark",
+    slug: "1536-scaled-125-text-125",
+    width: 1536,
+    height: 816,
+    zoom: 1.25,
+    scale: 1.25,
+    systems: ["linux", "win32"],
+    theme: "dark",
+    rules: [2, 3, 4, 6, 9, 10],
+    changes: false,
   },
 ];

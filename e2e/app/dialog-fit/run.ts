@@ -116,9 +116,9 @@ export function seedSite(folder: string): string {
 }
 
 /**
- * Launches the app on a seeded site, in `round`'s appearance, size and text size. Not the app
- * specs' fixture (`test.ts`, #1978): a round launches again mid-test when a case leaves something
- * open, and a fixture owns only the test's first launch.
+ * Launches the app on a seeded site, in `round`'s appearance, size, text size and display
+ * scaling. Not the app specs' fixture (`test.ts`, #1978): a round launches again mid-test when a
+ * case leaves something open, and a fixture owns only the test's first launch.
  */
 export async function start(round: Round): Promise<Context> {
   const userData = newUserDataDir();
@@ -126,7 +126,10 @@ export async function start(round: Round): Promise<Context> {
   folders.push(userData, siteFolder);
   const app = await launchDesktopApp({
     userDataDir: userData,
-    args: [seedSite(siteFolder)],
+    args: [
+      seedSite(siteFolder),
+      ...(round.scale === undefined ? [] : [`--force-device-scale-factor=${round.scale}`]),
+    ],
     theme: round.theme,
   });
   // Closed if a step after the launch throws, the step's own error going on (#2292).
@@ -141,7 +144,7 @@ export async function start(round: Round): Promise<Context> {
 
 /**
  * The window made ready for `round`: its waits shortened, its canvas shown, in the round's
- * appearance, at its size and text size.
+ * appearance, at its size, text size and display scaling.
  */
 export async function readyForRound(app: WebforgeApp, page: Page, round: Round): Promise<void> {
   // A case that can't find what it clicks gives up in 10 s, not at the test's timeout; locally
@@ -150,6 +153,18 @@ export async function readyForRound(app: WebforgeApp, page: Page, round: Round):
   await waitForCanvas(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", round.theme);
   await sizeWindow(app, page, round);
+  // At the round's display scaling, or it fails, never skips (#2639): a system that ignored the
+  // switch would check the round at 100% and pass. Only a round that sets one: the others run at
+  // the screen's own scaling (2 on a Retina Mac), which `sizeWindow`'s zoom counts from.
+  if (round.scale !== undefined) {
+    const scale = round.scale * round.zoom;
+    await expect
+      .poll(() => page.evaluate(() => window.devicePixelRatio), {
+        message: `${round.name}: the page's devicePixelRatio isn't ${scale}. Did the app ignore --force-device-scale-factor=${round.scale}?`,
+        timeout: timeForRun(10_000),
+      })
+      .toBeCloseTo(scale, 3);
+  }
 }
 
 /** Whether the known fault `entry` accounts for `fault`: its rule, after its change if it names one. */
@@ -246,7 +261,9 @@ export async function checkCase(context: Context, each: FitCase): Promise<void> 
   // A menu hangs from its title in the title bar, over its last 2 px.
   const overlap = each.kind === "menu" ? 2 : 0;
   let fit: Fit = await fitOf(target);
-  const faults = fitFaults(fit, rules, overlap);
+  // To the window's exact edge at a display scaling (#2639).
+  const exact = round.scale !== undefined;
+  const faults = fitFaults(fit, rules, overlap, exact);
   if (rules.includes(9)) faults.push(...(await selectFaults(target)));
   faults.push(...(await reasonFaults(each, rules, target)));
   if (rules.includes(7) && each.kind === "dialog")
@@ -261,7 +278,7 @@ export async function checkCase(context: Context, each: FitCase): Promise<void> 
         faults.push({ ...fault, change: change.name });
       }
       const changed = [
-        ...fitFaults(after, rules, overlap),
+        ...fitFaults(after, rules, overlap, exact),
         ...(rules.includes(9) ? await selectFaults(target) : []),
         ...(await reasonFaults(each, rules, target)),
       ];
