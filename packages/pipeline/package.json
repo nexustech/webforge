@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./compile-component": "./src/compile-component.ts",
     "./light": "./src/light.ts",
-    "./node": "./src/node-resources.ts"
+    "./node": "./src/node-resources.ts",
+    "./testing": "./src/testing.ts"
   },
   "devDependencies": {
     "@types/html-minifier-terser": "7.0.2",

@@ -333,6 +333,7 @@
         "**/*.stories.tsx",
         "**/.storybook/*.{ts,tsx}",
         "**/*.d.ts",
+        "packages/component/src/example.test-helper.tsx",
         ".dependency-cruiser.mjs",
         ".dependency-cruiser.d.mts"
       ],

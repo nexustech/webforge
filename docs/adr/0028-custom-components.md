@@ -1,4 +1,4 @@
-# 0028. Custom components: compiled in the worker, drawn in a hidden view, kept in the site file
+# 0028. Custom components: compiled in a process of their own, drawn in a hidden view, kept in the site file
 
 - Status: Accepted
 - Date: 2026-12-07
@@ -277,3 +277,28 @@ The trials, in the packaged app on CI's runners (24 Dec 2026). The process's own
   - compiled code of more than ten times the longest source.
 - **An import that's used only for its types, or not at all, is left out** instead of refused, as TypeScript leaves it out. No code of it is left to run.
 - **The check still isn't a boundary.** A name built as the code runs gets past it. The hidden view's page policy (point 2) is what stops that.
+
+## Amendment, 24 Dec 2026 (#2803): the components' contract, and what version 1 promises
+
+Point 6 stores the version of the contract a component was written for, and this ADR didn't say what the contract holds, nor when its number changes. A component is written once and may never be touched again, so both are settled before the first one is made.
+
+- **The contract is a package of its own,** `@webforge/component` (`packages/component`). It loads nothing but React, and only the hidden view loads it. Its types are written by hand in `contract.d.ts`, whose text C9 gives to the type check and C11 to an AI app, so what an AI is told and what is checked can't differ.
+- **Version 1 offers** `defineCustomComponent` and `RichText`, and six kinds of field: `text` (a date too), `toggle`, `select`, `slider`, `richtext` and `list`. C5 adds `media` and `link`, each with its helper. Left out:
+  - **an icon field:** a component can draw its own as inline SVG, so all that's missing is the picker;
+  - **colours and spacing:** the Edit panel's format for them would become part of the promise. A `select` of theme colours does for most;
+  - **a value for each device;**
+  - **the Style tab for text and lists:** only a toggle, a select or a slider may be there, as in Webforge's own components (C4), since Copy Style takes what is.
+- **What it promises,** for as long as Webforge opens files with `contract: 1`:
+  - the two exports, the kinds and their options stay, and so does what `render` gets for each;
+  - `render` gets every field, each a value its field allows. Main sees to that before a draw (C3): a value the field can't hold is replaced by the field's default;
+  - `render` is called as a React component and drawn once to HTML. Hooks work; effects and event handlers never run.
+- **What it doesn't promise:** how often `render` is called, and in what order; what's inside a rich text value, or inside what `defineCustomComponent` returns; the element `RichText` wraps its text in; and Tailwind's and daisyUI's class names, which Webforge's own sections depend on just as much.
+- **Any change to what's offered makes a new number, additions included.** The number is all a file says. Without a new one, an older Webforge would open a component that uses a later helper and fail as it draws it, where it could have said that a newer version made it. Only a removal, or a changed meaning, needs a migration (C15).
+- **Version 1 stays open until C7 merges,** as nobody can put a component in a site before that. C5 and C6 can add to it freely. A release made before C7 doesn't close it.
+- **An edited component takes the current number,** as its source is checked against the current contract then. One that's only opened or drawn keeps its own.
+- **Webforge ships one React.** A component written for an older number is drawn with the current one. When a new major removes something, the new number brings a look at what was removed, and a migration or a clear message. A test fails when React's major changes.
+- **What a component says of itself is checked in main,** by `definedDescriptorSchema` (`packages/site-components`), as the view has just run someone else's code. It's stricter than the site file's own schema, which can't be tightened without a format step:
+  - it takes only what the contract offers;
+  - every field has a default, of a kind it can hold, and a list's items each have an id of their own;
+  - no field has a name a theme's look goes by, such as `hover`.
+- **A file made by hand can hold a component that fails it.** That one isn't compiled or drawn, and says why (C3). Its elements keep their values.

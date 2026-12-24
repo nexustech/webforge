@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { documentIssue, RESERVED_NODE_PROPS } from "./documents.js";
-import { choicesOf, type FieldData, fieldDataSchema, fieldNameSchema } from "./field-data.js";
+import {
+  choicesOf,
+  type FieldData,
+  fieldDataSchema,
+  fieldNameSchema,
+  type ListItemFieldData,
+} from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
 import { responsiveSchema } from "./responsive.js";
 
@@ -24,6 +30,14 @@ export const COMPONENT_SOURCE_MAX = 100_000;
  * a long import can grow without end, which this stops.
  */
 export const COMPILED_COMPONENT_MAX = 10 * COMPONENT_SOURCE_MAX;
+
+/**
+ * The version of the components' contract (`@webforge/component`) a component made now is written
+ * for. Any change to what the contract offers makes a new one, additions included: the number is
+ * all a file says, so it's how an older Webforge knows it can't draw a component (ADR 0028's
+ * amendment of 24 Dec 2026). Version 1 stays open until C7 (#2165) merges.
+ */
+export const COMPONENT_CONTRACT = 1;
 
 /** The most refusals one compile of a component reports. */
 export const COMPONENT_REFUSALS_MAX = 20;
@@ -104,9 +118,6 @@ const isOwnFieldName = (name: string): boolean =>
   !RENDER_NAMES.has(name) &&
   !LOOK_PREFIX.test(name);
 
-/** A list item's field, as a list field holds it. */
-type ListItemFieldData = Extract<FieldData, { readonly kind: "list" }>["fields"][string];
-
 /**
  * What a choice field's default may be: one of its `choices`, or, for a field set per device
  * (`responsive`, F-ED-4), one for each device as `responsiveSchema` reads them.
@@ -166,7 +177,7 @@ const descriptorFieldSchema = fieldDataSchema
  * it (ADR 0028 point 4): its name, where it goes, its Add panel group, its fields and their
  * defaults, each field as the catalogue describes one.
  */
-const componentDescriptorSchema = z
+export const componentDescriptorSchema = z
   .strictObject({
     label: nameSchema(COMPONENT_LABEL_MAX),
     place: z.enum(["section", "element"]),
@@ -221,7 +232,7 @@ const componentShape = z.strictObject({
   /** Its source, TSX: the site's content, never run unless trusted on this computer. */
   source: z.string().max(COMPONENT_SOURCE_MAX),
   descriptor: componentDescriptorSchema,
-  /** The version of the components' contract it was written for (ADR 0028): 1 for now. */
+  /** The version of the components' contract it was written for (ADR 0028): {@link COMPONENT_CONTRACT} then. */
   contract: z.int().positive(),
   /**
    * The person kept it, as made (C12): a label for the list, and never trust. Whether its code

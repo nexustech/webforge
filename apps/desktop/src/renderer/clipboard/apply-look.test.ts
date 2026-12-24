@@ -9,7 +9,8 @@ import {
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -130,6 +131,36 @@ describe("lookFieldsOf (2.27)", () => {
         expect(LOOK_FIELDS, `${type}.${name}`).toContain(name);
       }
     }
+  });
+
+  it("is none of a site's own component's, whatever its fields are called (#2803)", () => {
+    // Webforge refuses these names as a component is defined, but a site's file could hold them.
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      fields: { hover: { kind: "text", label: "Hover" }, hoverSpeed: { kind: "text", label: "S" } },
+      defaults: { hover: "x", hoverSpeed: "y" },
+    });
+    const def = withStoredComponents(siteLibrary, [card]).components[card.type];
+    if (def === undefined) throw new Error("no Price card");
+    expect(Object.keys(def.fields)).toEqual(["hover", "hoverSpeed"]);
+    expect(lookFieldsOf(def)).toEqual([]);
+
+    const { session, home } = setUp((site) => {
+      site.components[card.id] = card;
+      site.pages[site.homePageId]?.doc.content.push(
+        section("own", [
+          { type: card.type, props: { id: "one", hover: "mine" } },
+          { type: card.type, props: { id: "two", hover: "theirs" } },
+        ]),
+      );
+    });
+    session.select("one");
+    // Style This… and Apply Look are off, and there's no look to give the other one.
+    const site = session.history.document.getState();
+    expect(ownLookRefusal(site, session.library, { pageId: home, nodeId: "one" }, false)).toBe(
+      reason("style.command.none"),
+    );
+    expect(lookChange(session, "site")).toBeUndefined();
   });
 });
 

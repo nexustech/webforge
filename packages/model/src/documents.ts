@@ -194,7 +194,7 @@ export const nodeDocSchema: z.ZodType<NodeDoc> = z.object({
  * (prototype pollution). Documents come from files a person may open from anywhere, so none may
  * hold such a key, at any depth.
  */
-const UNSAFE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+export const UNSAFE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 
 /**
  * How deeply a document may nest objects and arrays (R14): far deeper than any page needs (a node
