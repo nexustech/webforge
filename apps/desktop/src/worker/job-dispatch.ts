@@ -20,9 +20,9 @@ export type JobContext = {
 };
 
 /**
- * A handler for each kind of job `T` the worker takes, all of them unless it says which, answering the outcome `WORKER_JOBS` pairs with
- * it: one that answers another kind's fails to compile. The worker doesn't check its own outcomes;
- * main checks each against its job's.
+ * A handler for each kind of job `T` the worker takes, all of them unless it says which, answering
+ * the outcome `WORKER_JOBS` pairs with it: one that answers another kind's fails to compile. The
+ * worker doesn't check its own outcomes; main checks each against its job's.
  */
 export type JobHandlers<T extends WorkerJobType = WorkerJobType> = {
   readonly [K in T]: (job: JobOf<K>, context: JobContext) => OutcomeOf<K> | Promise<OutcomeOf<K>>;
@@ -66,8 +66,8 @@ export function createJobDispatch<T extends WorkerJobType>(
       onProgress: (progress) => post({ message: "progress", id, progress }),
     };
     try {
-      const run = handle as (each: WorkerJob, context: JobContext) => unknown;
-      post({ message: "outcome", id, outcome: await run(job.data, context) });
+      const answer = handle as (each: WorkerJob, context: JobContext) => unknown;
+      post({ message: "outcome", id, outcome: await answer(job.data, context) });
     } catch {
       post({ message: "failed", id, detail: "unexpected" });
     } finally {
