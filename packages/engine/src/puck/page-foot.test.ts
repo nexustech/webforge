@@ -30,6 +30,11 @@ describe("pageFootCss (#2809)", () => {
     expect(css).toContain("min-height: var(--wf-viewport-h, 100vh);");
     expect(css).toContain("min-height: calc(var(--wf-viewport-h, 100vh) + 320px);");
   });
+
+  it("leaves room below what follows the Footer, for its + and grips", () => {
+    const css = pageFootCss({ section: "footer", grows: false }, true);
+    expect(css).toContain("min-height: calc(var(--wf-viewport-h, 100vh) - 128px);");
+  });
 });
 
 describe("applyPageFootCss (#2809)", () => {

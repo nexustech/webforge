@@ -11,6 +11,7 @@ import {
 import { emitter } from "@webforge/model/emitter";
 import {
   ABOVE_THE_HEADER,
+  BELOW_THE_FOOTER,
   belowHeaderOf,
   type ComponentLibrary,
   componentLabel,
@@ -330,13 +331,16 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     if (library === null) return;
     const { layout, page: shown } = page.docs();
     // With a Blog's design round a post, which the layout holds and is the page's own (6.10a).
-    const content = page.composed().content.filter((node) => !AROUND_THE_PAGE.has(node.type));
+    const composed = page.composed().content;
+    const content = composed.filter((node) => !AROUND_THE_PAGE.has(node.type));
     const spare = spareHeightOf(content, library, parts);
     const footer = layout.footer.find((node) => node.type === FOOTER && node.props.hidden !== true);
     const still =
       shown.content.length === 0 || (spare === undefined && keepsFlow(content, library, parts));
     const last = footer === undefined ? undefined : { section: footer.props.id, grows: false };
-    frame.setPageFootCss(still ? "" : pageFootCss(spare ?? last));
+    const end = composed.findLast((node) => node.props.hidden !== true);
+    const endsBelowFooter = BELOW_THE_FOOTER.has(end?.type ?? "");
+    frame.setPageFootCss(still ? "" : pageFootCss(spare ?? last, endsBelowFooter));
   });
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */

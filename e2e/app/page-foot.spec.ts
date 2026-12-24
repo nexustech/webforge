@@ -85,12 +85,13 @@ async function foot(page: Page) {
 async function expectAtFoot(page: Page, what: string, extra = 0) {
   await expect
     .poll(async () => {
-      const { strip, below, space } = await foot(page);
-      return { strip, below, space: space > 20 };
+      const { strip, below, space, window, height } = await foot(page);
+      // The canvas's frame follows its page a moment after the window's height does.
+      const steady = Math.abs(height - window - extra) < 2;
+      return { strip, below, space: space > 20, steady };
     }, what)
-    .toEqual({ strip: 0, below: 0, space: true });
+    .toEqual({ strip: 0, below: 0, space: true, steady: true });
   const before = await foot(page);
-  expect(Math.abs(before.height - before.window - extra), what).toBeLessThan(2);
   // Longer than the canvas takes to follow its page: one that fed itself would have grown.
   await editor(page)
     .canvas.locator("body")
