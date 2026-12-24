@@ -1399,6 +1399,37 @@ describe("renderNodesToHtml", () => {
         context,
       );
 
+    it("asks for its section's width for Images, and for a small photo's in the other layouts (#2811)", () => {
+      const sizesIn = (variant: string, contentWidth: string) => {
+        const slides = [
+          { type: "CarouselSlide", props: { id: "s1", text: "", image: { mediaId: "hero" } } },
+        ];
+        const html = renderNodesToHtml(
+          [
+            {
+              type: "Section",
+              props: {
+                id: "section",
+                contentWidth,
+                content: [{ type: "Carousel", props: { id: "carousel", variant, slides } }],
+              },
+            },
+          ],
+          siteLibrary,
+          context,
+        );
+        return /<img[^>]*?sizes="([^"]*)"/.exec(html)?.[1];
+      };
+      expect(sizesIn("images", "wide")).toBe(
+        "(min-width: 1024px) 1152px, (min-width: 768px) 100vw, 100vw",
+      );
+      expect(sizesIn("images", "full")).toBe(
+        "(min-width: 1024px) 100vw, (min-width: 768px) 100vw, 100vw",
+      );
+      expect(sizesIn("testimonials", "wide")).toMatch(/^\d+px$/);
+      expect(sizesIn("logos", "full")).toMatch(/^\d+px$/);
+    });
+
     it("keeps the attributes its script reads, and its name, over Advanced ones (#650)", () => {
       const rootOf = (html: string) => html.slice(0, html.indexOf(">"));
       const own = rootOf(carouselHtml({ autoplay: true }));

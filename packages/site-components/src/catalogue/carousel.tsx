@@ -2,7 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { createContext, useContext } from "react";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD } from "../frame.js";
+import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD, SectionWidthContext } from "../frame.js";
 import {
   PlacedPicture,
   type PlacedPictureProps,
@@ -13,12 +13,15 @@ import {
 import { starterItems } from "../section-items.js";
 import { StrokeIcon } from "../stroke-icon.js";
 import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
+import { ColumnsLayoutContext, imageSizes } from "./column-layouts.js";
 
 const CAROUSEL_LAYOUTS = ["images", "testimonials", "logos"] as const;
 /** The layout of the Carousel a slide is in: its picture's size is the layout's. */
 const CarouselLayoutContext = createContext<(typeof CAROUSEL_LAYOUTS)[number]>("images");
 /** How high a testimonial's photo and a logo show, in px: `size-16` and `max-h-16`. */
 const SMALL_PX = 64;
+/** The shape the Images layout cuts its pictures to: `aspect-video`. */
+const IMAGES_FRAME = { ratio: 16 / 9 };
 const INTERVALS = ["5", "7", "10"] as const;
 /** Autoplay's options, shown together in the Edit panel. */
 const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
@@ -145,14 +148,25 @@ const carousel = defineComponent({
   },
 });
 
-/** A slide's picture, asking for a file no wider than its Carousel's layout shows it (X2, #2811). */
+/**
+ * A slide's picture, asking for a file no wider than its Carousel's layout shows it (X2, #2811): in
+ * Images, its Carousel's whole width.
+ */
 function SlidePicture(props: Omit<PlacedPictureProps, "sizes">) {
   const layout = useContext(CarouselLayoutContext);
+  const columns = useContext(ColumnsLayoutContext);
+  const sectionPx = useContext(SectionWidthContext);
   const image = placedPicture(props.placed, props.context);
   const ratio = image === null ? 1 : pictureRatio(image);
   const sizes =
     layout === "images"
-      ? "(min-width: 768px) 50vw, 100vw"
+      ? imageSizes(
+          () => undefined,
+          columns,
+          sectionPx,
+          () => IMAGES_FRAME,
+          ratio,
+        )
       : `${Math.ceil(SMALL_PX * Math.max(1, ratio))}px`;
   return <PlacedPicture {...props} sizes={sizes} />;
 }
@@ -180,6 +194,9 @@ const carouselSlide = defineComponent({
           <SlidePicture
             placed={values.image}
             context={context}
+            // In the slide's centred column, a picture without a width of its own shrinks to its
+            // `sizes`. A testimonial's photo and a logo have theirs.
+            pictureClassName="group-data-[layout=images]/carousel:w-full"
             className="h-auto w-full rounded-box object-cover group-data-[layout=images]/carousel:aspect-video group-data-[layout=logos]/carousel:max-h-16 group-data-[layout=logos]/carousel:w-auto group-data-[layout=logos]/carousel:rounded-none group-data-[layout=logos]/carousel:object-contain group-data-[layout=testimonials]/carousel:size-16 group-data-[layout=testimonials]/carousel:rounded-full"
           />
           <p

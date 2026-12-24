@@ -111,3 +111,22 @@ for (const { name, width, height, density } of [
     });
   });
 }
+
+for (const { width, height } of [
+  { width: 390, height: 844 },
+  { width: 820, height: 1180 },
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+]) {
+  // It was drawn as wide as its `sizes` said: half the window, whatever its Carousel's width.
+  test(`a Carousel's image fills it at ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openSite(page, PICTURE_WIDTHS_SITE, "index.html");
+    const strips = page.locator('[data-layout="images"] [data-wf-carousel-track]');
+    const widths = await strips.evaluateAll((all) =>
+      all.map((strip) => [strip.clientWidth, strip.querySelector("img")?.clientWidth]),
+    );
+    expect(widths).toHaveLength(3);
+    for (const [strip, image] of widths) expect.soft(image).toBe(strip);
+  });
+}
