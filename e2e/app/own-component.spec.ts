@@ -78,7 +78,9 @@ test.describe("A section made for the site, not ready to show yet", () => {
     await clickOnCanvas(notice);
     const title = right.getByLabel("Title");
     await title.fill("Cakes from £12");
-    await title.press("Tab");
+    // Not left with Tab: on macOS the focus goes round to New Site, whose tooltip then covers the
+    // Undo History tab (#2834).
+    await title.blur();
     // The edit reached the document: it's a step of its own, the newest, in Undo History.
     await left.getByRole("tab", { name: "Undo History" }).click();
     const current = page.locator(`${UNDO_STEP}[aria-current="step"]`);
