@@ -1,7 +1,8 @@
 import { t } from "@webforge/i18n";
 import {
   type ComponentId,
-  eachNode,
+  eachElement,
+  isKeyOf,
   mapSiteElements,
   type NodeDoc,
   newId,
@@ -13,6 +14,7 @@ import {
 } from "@webforge/model";
 import { acceptsFieldValue, storedDataOf } from "@webforge/site-components";
 import type { EditorSession } from "./editor-session.js";
+import { copySelection } from "./shared-sections.js";
 
 /**
  * A site's own components in the editor (C1, ADR 0028): adding, changing, keeping and removing one,
@@ -25,6 +27,13 @@ import type { EditorSession } from "./editor-session.js";
  * awaited between. What was typed is its own step, before this one (#2159).
  */
 
+/** The id of every element in `site`, wherever it's kept, a copy of a shared section included. */
+function elementIds(site: SiteDoc): Set<string> {
+  const ids = new Set<string>();
+  eachElement(site, (node) => ids.add(node.props.id));
+  return ids;
+}
+
 /** The parts of an editor session these use. */
 type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
 
@@ -33,7 +42,7 @@ export type ComponentDraft = Pick<StoredComponent, "source" | "descriptor" | "co
 
 /** The site's own component `id`, if it has it (never `constructor` and the like). */
 const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
-  Object.hasOwn(site.components, id) ? site.components[id] : undefined;
+  isKeyOf(site.components, id) ? site.components[id] : undefined;
 
 /**
  * Adds `draft` as one of the site's own components, not kept yet (C12), in one step ("Added “Price
@@ -64,22 +73,24 @@ export async function addComponent(
   return id;
 }
 
+/** A component's fields, as its list of components has them. */
+type Fields = ReturnType<typeof storedDataOf>["fields"];
+
 /**
- * `node` without the values of `names` that `fields` no longer has, or can't hold: what a changed
- * descriptor dropped, or whose kind changed. The element then shows that field's default.
+ * `node` without the values of the fields in `before` that `after` no longer has, has as another
+ * kind, or can't hold: what a changed descriptor dropped. A value of another kind goes even where
+ * the new kind would take it: text that becomes rich text was never cleaned as rich text (S23).
+ * The element then shows that field's default.
  */
-function withValuesFor(
-  node: NodeDoc,
-  names: readonly string[],
-  fields: ReturnType<typeof storedDataOf>["fields"],
-): NodeDoc {
+function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
   const props: Record<string, unknown> = { ...node.props };
   let dropped = false;
-  for (const name of names) {
+  for (const [name, old] of Object.entries(before)) {
     if (!Object.hasOwn(props, name)) continue;
-    const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    const field = Object.hasOwn(after, name) ? after[name] : undefined;
     if (
       field !== undefined &&
+      field.kind === old.kind &&
       acceptsFieldValue(field, props[name], { responsive: field.responsive === true })
     ) {
       continue;
@@ -93,8 +104,9 @@ function withValuesFor(
 /**
  * Gives component `id` a new source and descriptor together (ADR 0028 point 4), in one step
  * ("Changed “Price card”"). Each use of it, anywhere in the site, loses the values the new
- * descriptor can't hold, in the same step. Returns whether it changed: not for a component the site
- * lacks, or a change no file could hold.
+ * descriptor can't hold, in the same step. Its place stays: a section's uses are where sections
+ * go, an element's where elements go, so a change of place is a new component. Returns whether it
+ * changed: not for a component the site lacks, a change of place, or a change no file could hold.
  */
 export async function changeComponent(
   session: ComponentSession,
@@ -105,16 +117,19 @@ export async function changeComponent(
   const site = session.history.document.getState();
   const old = componentOf(site, id);
   if (old === undefined) return false;
+  if (change.descriptor.place !== old.descriptor.place) return false;
   const parsed = storedComponentSchema.safeParse({ ...old, ...change });
   if (!parsed.success) return false;
   const next = parsed.data;
-  const names = Object.keys(old.descriptor.fields);
-  const { fields } = storedDataOf(next);
+  const before = storedDataOf(old).fields;
+  const after = storedDataOf(next).fields;
   const cleaned = mapSiteElements(site, (node) =>
-    node.type === old.type ? withValuesFor(node, names, fields) : node,
+    node.type === old.type ? withValuesFor(node, before, after) : node,
   );
   session.edit("props", t("history.changedComponent", { name: next.descriptor.label }), (doc) => {
-    restoreSite(doc, { ...cleaned, components: { ...site.components, [id]: next } });
+    // The elements as a whole, the one component by itself: a step holds only what changed.
+    restoreSite(doc, cleaned);
+    doc.components[id] = next;
   });
   return true;
 }
@@ -138,7 +153,7 @@ export async function keepComponent(session: ComponentSession, id: ComponentId):
 
 /**
  * Removes component `id` and every use of it, wherever it is (pages, the Header and Footer, shared
- * sections and collections' designs), in one step ("Removed “Price card”") that Undo takes back
+ * sections and collections' designs), in one step ("Deleted “Price card”") that Undo takes back
  * whole. Whoever calls it asks first, saying how many uses go. A selection that goes with it is
  * cleared. Returns whether the site had it.
  */
@@ -150,22 +165,29 @@ export async function removeComponent(
   const site = session.history.document.getState();
   const component = componentOf(site, id);
   if (component === undefined) return false;
-  const gone = new Set<string>();
-  const without = mapSiteElements(site, (node) => {
-    if (node.type !== component.type) return node;
-    for (const { node: inside } of eachNode([node])) gone.add(inside.props.id);
-    return undefined;
-  });
-  const { [id]: _removed, ...components } = site.components;
+  const without = mapSiteElements(site, (node) =>
+    node.type === component.type ? undefined : node,
+  );
   const ui = session.ui.getState();
-  const nodeId = ui.nodeId !== null && gone.has(ui.nodeId) ? null : ui.nodeId;
+  // Whether a selected element went, as the site holds it (one in a copy of a shared section is
+  // the shared one's), from the site before and after: a copy goes with its shared section,
+  // though nothing calls `change` for it.
+  const before = elementIds(site);
+  const after = elementIds(without);
+  const went = (nodeId: string) => {
+    const held = copySelection(site, ui.pageId, nodeId)?.node.props.id ?? nodeId;
+    return before.has(held) && !after.has(held);
+  };
+  const nodeId = ui.nodeId !== null && went(ui.nodeId) ? null : ui.nodeId;
+  const others = (ui.others ?? []).filter((id) => !went(id));
   session.edit(
     "remove",
-    t("history.removedComponent", { name: component.descriptor.label }),
+    t("history.deletedComponent", { name: component.descriptor.label }),
     (doc) => {
-      restoreSite(doc, { ...without, components: components as SiteDoc["components"] });
+      restoreSite(doc, without);
+      delete doc.components[id];
     },
-    { selectionAfter: { ...ui, nodeId }, apply: true },
+    { selectionAfter: { ...ui, nodeId, others }, apply: true },
   );
   return true;
 }

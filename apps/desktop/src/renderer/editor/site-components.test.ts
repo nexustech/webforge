@@ -1,6 +1,7 @@
 import {
   type CollectionId,
   type ComponentId,
+  copiedNodeId,
   eachElement,
   type NodeDoc,
   restoreSite,
@@ -174,6 +175,36 @@ describe("a site's own components in the editor (C1)", () => {
     }
   });
 
+  it("drops a value whose field changes kind, even one the new kind would take (S23)", async () => {
+    const session = placedSession();
+
+    // Text that becomes rich text was never cleaned as rich text: it goes, and the default shows.
+    await changeComponent(session, CARD_ID, {
+      source: CARD.source,
+      descriptor: {
+        ...CARD.descriptor,
+        fields: { ...CARD.descriptor.fields, title: { kind: "richtext", label: "Title" } },
+        defaults: {},
+      },
+    });
+
+    for (const props of Object.values(uses(site(session)))) {
+      expect(props).toEqual({ id: props.id, size: "l" });
+    }
+  });
+
+  it("keeps its place: a change of place is refused, and makes no step", async () => {
+    const session = placedSession();
+
+    expect(
+      await changeComponent(session, CARD_ID, {
+        source: CARD.source,
+        descriptor: { ...CARD.descriptor, place: "element" },
+      }),
+    ).toBe(false);
+    expect(labels(session)).toEqual([]);
+  });
+
   it("changes nothing for a change no file could hold, or a component the site lacks", async () => {
     const session = placedSession();
 
@@ -211,11 +242,41 @@ describe("a site's own components in the editor (C1)", () => {
     expect(after.sharedSections).toEqual({});
     expect(JSON.stringify(after.pages)).not.toContain(SHARED_COPY_TYPE);
     expect(session.ui.getState().nodeId).toBeNull();
-    expect(labels(session)).toEqual(["Removed “Price card”"]);
+    expect(labels(session)).toEqual(["Deleted “Price card”"]);
 
     session.history.undo();
     expect(site(session)).toEqual(before);
     expect(Object.keys(uses(site(session))).sort()).toEqual([...EVERY_USE].sort());
+  });
+
+  it("clears a selected copy of a shared section that goes with it", async () => {
+    const session = placedSession();
+    session.select("copy");
+
+    await removeComponent(session, CARD_ID);
+
+    expect(session.ui.getState().nodeId).toBeNull();
+    session.history.undo();
+    expect(session.ui.getState().nodeId).toBe("copy");
+  });
+
+  it("clears an element selected in a copy, and those in a multi-selection, that go with it", async () => {
+    const session = placedSession();
+    const site0 = site(session);
+    const home = site0.pages[site0.homePageId]?.doc.content ?? [];
+    const kept = home.find((node) => node.type !== CARD.type && node.type !== SHARED_COPY_TYPE);
+    if (kept === undefined) throw new Error("No other section");
+    // The shared section's own element, as the canvas selects it in the copy: `copy~shared-card`.
+    session.select(copiedNodeId("copy", "shared-card"));
+
+    await removeComponent(session, CARD_ID);
+    expect(session.ui.getState().nodeId).toBeNull();
+
+    // A multi-selection keeps what stays and loses what went.
+    const again = placedSession();
+    again.selectElements([kept.props.id, "page-card"]);
+    await removeComponent(again, CARD_ID);
+    expect(again.ui.getState()).toMatchObject({ nodeId: kept.props.id, others: [] });
   });
 
   it("follows a version restored without it: the list loses it, keeping the selection; Undo gives it back", async () => {

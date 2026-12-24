@@ -63,7 +63,7 @@ export const history = {
   "history.addedComponent": "Added “{name}”",
   "history.changedComponent": "Changed “{name}”",
   "history.keptComponent": "Kept “{name}”",
-  "history.removedComponent": "Removed “{name}”",
+  "history.deletedComponent": "Deleted “{name}”",
   // An element the user named in Layers, used as {item} above.
   "history.namedItem": "“{name}”",
 } as const;

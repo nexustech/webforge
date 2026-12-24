@@ -1,7 +1,7 @@
 import { type Collection, isCollectionIn } from "./collections.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
-import { childListsOf, findNode, isChildList } from "./node-tree.js";
+import { findNode, isChildList, mapNodes } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { isSharedCopy } from "./shared-sections.js";
@@ -218,33 +218,6 @@ export function unpublishedRoots(
 }
 
 /**
- * `nodes` with each of them as `change` makes it, the nodes in their slots changed first, or left
- * out, with everything in it, where `change` gives `undefined`. Only what changes is new, as in
- * `mapNodes`: `nodes` themselves when nothing does.
- */
-function changedList(
-  nodes: readonly NodeDoc[],
-  change: (node: NodeDoc) => NodeDoc | undefined,
-): readonly NodeDoc[] {
-  let changed = false;
-  const next: NodeDoc[] = [];
-  for (const node of nodes) {
-    let props: Record<string, unknown> | undefined;
-    for (const [name, children] of childListsOf(node)) {
-      const mapped = changedList(children, change);
-      if (mapped === children) continue;
-      props ??= { ...node.props };
-      props[name] = mapped;
-    }
-    const given = props === undefined ? node : { ...node, props: props as NodeDoc["props"] };
-    const result = change(given);
-    if (result !== node) changed = true;
-    if (result !== undefined) next.push(result);
-  }
-  return changed ? next : nodes;
-}
-
-/**
  * `site` with every element in it as `change` makes it, wherever it's kept ({@link eachElement}'s
  * places), or left out, with everything in it, where `change` gives `undefined`. A shared section
  * whose section is left out goes, and so does every copy of it. Only what changes is new: `site`
@@ -258,7 +231,7 @@ export function mapSiteElements(
   const sharedSections: Record<string, SiteDoc["sharedSections"][SharedSectionId]> = {};
   const gone = new Set<string>();
   for (const [id, entry] of Object.entries(site.sharedSections)) {
-    const [section] = changedList([entry.section], change);
+    const [section] = mapNodes([entry.section], change);
     if (section !== entry.section) sharedChanged = true;
     if (section === undefined) gone.add(id);
     else sharedSections[id] = section === entry.section ? entry : { ...entry, section };
@@ -267,7 +240,7 @@ export function mapSiteElements(
     isSharedCopy(node) && gone.has(node.props.sharedSectionId) ? undefined : change(node);
   let changed = sharedChanged;
   const list = (nodes: readonly NodeDoc[]): NodeDoc[] => {
-    const mapped = changedList(nodes, everywhere);
+    const mapped = mapNodes(nodes, everywhere);
     if (mapped !== nodes) changed = true;
     return mapped as NodeDoc[];
   };

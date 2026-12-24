@@ -334,7 +334,7 @@ describe("a change that brings another list while text is held (C1, #2159)", () 
     expect(doc(session).components).toEqual({});
     expect(labels(session)).toEqual([
       t("history.editedText", { item: "Text" }),
-      t("history.removedComponent", { name: "Price card" }),
+      t("history.deletedComponent", { name: "Price card" }),
     ]);
     expect(JSON.stringify(doc(session))).toContain("Tell visitors what you do. Indeed.");
   });
