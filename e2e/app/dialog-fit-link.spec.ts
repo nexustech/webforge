@@ -39,7 +39,7 @@ seeded(
     // `start()` gives it elsewhere; the window is then made the round's size with it open.
     const opened = { ...round, width: 1366, height: 768 };
     await readyForRound(app, page, opened);
-    const context = { app, page, round: opened };
+    const context = { app, page, window: "editor", round: opened } as const;
     const link = CASES.find((each) => each.name === "Link");
     if (link === undefined) throw new Error("no Link case");
     const dialog = await link.open(context);
