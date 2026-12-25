@@ -96,6 +96,7 @@ export const main = {
   "help.report.screenshot.fileType": "PNG image",
   "help.report.screenshot.saveTitle": "Save the Screenshot",
   "help.window.title": "{appName} Help",
+  "media.unnamedImage": "An image",
   "preview.notFound":
     "This page isn't in the preview. Go back to the home page, or open Preview again from {appName}.",
   "preview.notReady": "The preview isn't ready yet. Reload this page in a moment.",

@@ -58,7 +58,7 @@ export function createOpening(
   let running: Running | undefined;
   /** The latest site taken: its job, and its images, which a problem names as Media does (#2859). */
   let latest: { readonly job: PreviewJob; readonly media: SiteContent["media"] } | undefined;
-  /** The one last asked to be built: an image it has may have gone from Media since. */
+  /** The one last asked to be built. */
   let requested: typeof latest;
   // Each site taken in turn: one whose fonts take longer to read never replaces a later one.
   let taken = 0;
@@ -66,6 +66,7 @@ export function createOpening(
   const build = () => {
     if (running === undefined || latest === undefined || latest === requested) return;
     requested = latest;
+    running.server.building();
     running.builder.request(latest.job);
   };
 
@@ -89,12 +90,17 @@ export function createOpening(
     const builder = deps.startBuilder(
       (outcome) => {
         if (outcome.type === "previewed") {
-          server.update(outcome);
+          server.update(outcome, builder.busy());
           return;
         }
         log.error("Webforge could not build the preview", { detail: outcome.detail });
         // An edit since is being built: its outcome is the one to tell.
         if (builder.busy()) return;
+        // One made while nothing watched hasn't been asked for: it may have fixed this already.
+        if (latest !== requested) {
+          build();
+          return;
+        }
         const { problem } = outcome;
         // Nothing for the person to fix, so the next page asked for tries again: never by itself,
         // or a build that always fails would go on for ever. A problem waits for the edit.

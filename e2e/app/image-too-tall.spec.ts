@@ -100,3 +100,39 @@ test("names an image too tall to publish wherever it stops the site, until it's 
   }).toPass({ timeout: 60_000 });
   expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
 });
+
+test("keeps a page already open while the image is too tall, then follows the editor again", async ({
+  app,
+  page,
+  context,
+}) => {
+  test.slow();
+  const url = await previewAddress(app, page);
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  await panel.getByRole("button", { name: "Full menu.png" }).click();
+  await panel.getByRole("radio", { name: "Square" }).click();
+  // It works, cropped, and the browser shows it.
+  const status = async () => (await context.request.get(url)).status();
+  await expect.poll(status, { timeout: 60_000 }).toBe(200);
+  const site = await context.newPage();
+  const connected = site.waitForResponse(/__webforge\/events/);
+  await openPreview(site, url);
+  await connected;
+  await expect(site.locator("h1")).toHaveText("Our menu");
+
+  // Too tall again: the page open stays, wherever the editor goes, while one asked for says why.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(status, { timeout: 60_000 }).toBe(503);
+  const shown = page.getByRole("combobox", { name: "Page shown" });
+  await shown.selectOption({ label: "Page not found" });
+  await site.waitForTimeout(1_500);
+  await expect(site).toHaveURL(/\/index\.html$/);
+  await expect(site.locator("h1")).toHaveText("Our menu");
+
+  // Cropped again, in Media, as Redo would take the editor back to the page it was first done on:
+  // the browser goes where the editor is, with nothing pressed in it.
+  await panel.getByRole("radio", { name: "Square" }).click();
+  await expect(site).toHaveURL(/\/404\.html$/, { timeout: 60_000 });
+  await expect(site).toHaveTitle(/^Page not found/);
+});

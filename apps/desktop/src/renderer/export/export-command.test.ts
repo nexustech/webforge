@@ -97,10 +97,10 @@ describe("exportFailure", () => {
     expect(exportFailure({ status: "failed", reason: "image-too-tall", image: "huge" }, site)).toBe(
       "The image “Shop front.png” can't be exported: it's too tall. An image can be up to 16,383 pixels tall. Crop it in Media, or replace it with a shorter one, and export again.",
     );
-    // An image no longer in Media is named by its id.
+    // An image no longer in Media is never named by its id.
     expect(
       exportFailure({ status: "failed", reason: "unreadable-image", image: "constructor" }, site),
-    ).toContain("“constructor”");
+    ).toContain("“An image”");
   });
 
   it("says nothing when the person cancels", () => {

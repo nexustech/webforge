@@ -21,7 +21,7 @@ The preview follows you as you work:
 - change a page and it reloads;
 - go to another page in {appName} and the browser goes there too.
 
-If something on your site stops the preview, such as an image that's too tall or damaged, the page in your browser names it and says what to do. Put it right in {appName}, then reload the page. A page that's already open stays as it was until then.
+If something on your site stops the preview, such as an image that's too tall or damaged, the page in your browser names it and says what to do. Put it right in {appName}, then reload the page. If your site was already open in your browser, it stays as it was, and catches up by itself once the problem is fixed.
 
 On a very wide screen, an image as wide as the window can look a little sharper on your published site than in the preview.
 

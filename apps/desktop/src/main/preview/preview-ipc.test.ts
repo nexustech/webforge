@@ -314,7 +314,7 @@ describe("createPreview (3.2)", () => {
     finish({ type: "preview-failed", detail: "missing-font" });
     preview.show("about.html");
 
-    expect(server.update.mock.calls).toEqual([[build]]);
+    expect(server.update.mock.calls).toEqual([[build, false]]);
     // A failed build answers the pages waiting for the first one at once.
     expect(server.failed).toHaveBeenCalledOnce();
     expect(server.show).toHaveBeenCalledWith("about.html");
@@ -346,7 +346,7 @@ describe("createPreview (3.2)", () => {
         "The preview can't be shown: the image “Menu 2026.png” is too tall. An image can be up to 16,383 pixels tall. In Webforge, crop it in Media, or replace it with a shorter one, then reload this page.",
       ],
       [
-        "The preview can't be shown: the image “gone” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
+        "The preview can't be shown: the image “An image” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
       ],
       [
         "The preview can't be shown: Windows keeps the name of the page “Contact us”, or its folder's, for itself. In Webforge, rename it in the Pages panel, then reload this page.",
@@ -357,10 +357,12 @@ describe("createPreview (3.2)", () => {
     error.mockRestore();
   });
 
-  it("names an image gone from Media since the build began, never by its id (#2859)", async () => {
-    const { preview, server, finish } = previewOf();
+  it("builds a site changed since instead of telling a failure it may have fixed (#2859)", async () => {
+    const { preview, server, built, finish } = previewOf();
     await preview.open(SITE_A, withPicture(site("One")), "index.html");
+    // Nobody watching yet, so it isn't built at once.
     await preview.update(SITE_A, site("Without it"));
+    expect(built()).toEqual(["One"]);
 
     finish({
       type: "preview-failed",
@@ -368,7 +370,8 @@ describe("createPreview (3.2)", () => {
       problem: { code: "image-too-tall", image: "menu" },
     });
 
-    expect(server.failed).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Menu 2026.png"));
+    expect(built()).toEqual(["One", "Without it"]);
+    expect(server.failed).not.toHaveBeenCalled();
   });
 
   it("builds again for the next page asked for after a failure that names nothing, never by itself (#2859)", async () => {

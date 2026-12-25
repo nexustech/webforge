@@ -8,8 +8,9 @@ import type { NamedBuildFailure } from "../../shared/what-to-fix.js";
  * its image named as Media shows it in `media`: site content, so never logged.
  */
 export function problemMessage(problem: NamedBuildFailure, media: SiteContent["media"]): string {
-  const id = problem.image ?? "";
-  const image = media.find((item) => item.id === id)?.fileName ?? id;
+  // Never its id (#2859), though a build only names an image it was given.
+  const image =
+    media.find((item) => item.id === problem.image)?.fileName ?? t("media.unnamedImage");
   switch (problem.code) {
     case "reserved-name":
       return t("preview.stopped.reservedName", { page: problem.page ?? "" });

@@ -166,6 +166,8 @@ export const shell = {
   "preview.notFound":
     "This page isn't in the preview. Go back to the home page, or open Preview again from {appName}.",
   "preview.notReady": "The preview isn't ready yet. Reload this page in a moment.",
+  // In a message's quotes, in place of the file name of an image no longer in Media.
+  "media.unnamedImage": "An image",
   // The server's answer when a page or an image stops the site being built (#2859).
   "preview.stopped.imageTooTall":
     "The preview can't be shown: the image “{image}” is too tall. An image can be up to {max} pixels tall. In {appName}, crop it in Media, or replace it with a shorter one, then reload this page.",
