@@ -109,7 +109,7 @@ export function exportReport(
       t(WARNING_TEXTS[warning.code], {
         page: titles.get(warning.page) ?? warning.page,
         // The line of custom.js's mistake, the name of a missing kept file, the name of a site's
-        // own component not drawn yet; the other warnings' texts use none of them.
+        // own component left out; the other warnings' texts use none of them.
         line: warning.detail,
         file: warning.detail,
         name: warning.detail,
