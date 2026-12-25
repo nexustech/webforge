@@ -6,6 +6,7 @@ export {
   nearestColour,
   resolveColorRef,
   shadeOf,
+  shownColors,
 } from "./colors.js";
 export type { ContrastIssue, OwnColorIssue } from "./contrast.js";
 export {

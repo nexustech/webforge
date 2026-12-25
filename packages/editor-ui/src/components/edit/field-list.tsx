@@ -11,6 +11,7 @@ import { cn } from "../../lib/cn.js";
 import { LabelWithReason, reasonsShown, tipWithReason } from "../ui/disabled-reason.js";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../ui/dropdown-menu.js";
 import { EmptyState, LiveEmptyState } from "../ui/empty-state.js";
+import { describedBy } from "../ui/field-control.js";
 import { PointMenu, QUIET_CONTROL_CLASSES, useRowMenus } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
@@ -218,10 +219,6 @@ export function FieldList({
         // Folded over a field that shows a warning, its heading has the sign, as no one would see
         // the field's own. Open, the field says what's wrong.
         const warns = !open && inGroup.some(warned);
-        const described = [
-          ...(dotted ? [`${bodyId}-changed`] : []),
-          ...(warns ? [`${bodyId}-warned`] : []),
-        ].join(" ");
         // Copy takes the group's values; paste sets those of them that this group has too, of the
         // same kind, and that can change now (SP-7). A line that leads elsewhere holds none, nor
         // does a block.
@@ -293,7 +290,10 @@ export function FieldList({
                     changed.length > 0 ? "text-ring" : "text-foreground",
                   )}
                   data-changed={changed.length > 0 ? "" : undefined}
-                  aria-describedby={described === "" ? undefined : described}
+                  aria-describedby={describedBy(
+                    dotted ? `${bodyId}-changed` : undefined,
+                    warns ? `${bodyId}-warned` : undefined,
+                  )}
                   onClick={() => onToggle(key)}
                   onContextMenu={menus.of(`group:${key}`).onContextMenu}
                   onKeyDown={(event) => {

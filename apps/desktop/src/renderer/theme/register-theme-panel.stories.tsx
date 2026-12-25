@@ -74,7 +74,7 @@ function ownColours() {
   return site;
 }
 
-/** Your colours, and those outside the theme, in the narrow column (TS-23). */
+/** Your colours, and those outside the theme (TS-23). */
 export const YourColours: Story = withGroupOpen("Your colours", ownColours());
 
 /**
@@ -110,5 +110,33 @@ export const EveryColourNarrowest: Story = {
     await scrollToTop(heading);
     const codes = canvas.getAllByRole<HTMLInputElement>("textbox", { name: /hex code$/i });
     await expect(codes.filter((code) => code.scrollWidth > code.clientWidth)).toEqual([]);
+  },
+};
+
+/** A site whose one colour of the person's own, with a long name, is the nearest to a one-off. */
+function longNamed() {
+  const site = ownColours();
+  site.theme.ownColors = site.theme.ownColors?.filter(({ id }) => id === "cream");
+  return site;
+}
+
+/** Your colours at the column's narrowest: a long name's button wraps, and none leaves the column. */
+export const YourColoursNarrowest: Story = {
+  ...panelStory((panels, session) => registerThemePanel(panels, session, themePanelDepsForTest()), {
+    site: longNamed(),
+    width: SIDE_MIN_PX,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole("button", { name: "Your colours" });
+    await userEvent.click(heading);
+    const use = await canvas.findByRole("button", { name: /^Use “Cream from the menus/ });
+    await scrollToTop(canvas.getByRole("heading", { name: "Colours outside your theme" }));
+    const section = use.closest("section");
+    const edge = section?.getBoundingClientRect().right ?? 0;
+    const past = [...(section?.querySelectorAll("button") ?? [])].filter(
+      (each) => each.getBoundingClientRect().right > edge,
+    );
+    await expect(past).toEqual([]);
   },
 };

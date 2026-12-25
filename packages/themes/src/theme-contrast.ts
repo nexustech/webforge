@@ -6,7 +6,7 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import { z } from "zod";
-import { hexOf, inverseColors } from "./colors.js";
+import { hexOf, inverseColors, shownColors } from "./colors.js";
 import {
   type ContrastIssue,
   type ContrastPair,
@@ -71,9 +71,6 @@ export type ThemeContrast = z.infer<typeof themeContrastSchema>;
 
 type Palette = ContrastIssue["palette"];
 
-const colorsOf = (tokens: ThemeTokens, palette: Palette) =>
-  palette === "colors" ? tokens.colors : inverseColors(tokens);
-
 const keyOf = (pair: ContrastPair) => `${pair.palette}/${pair.background}/${pair.foreground}`;
 
 /**
@@ -81,8 +78,8 @@ const keyOf = (pair: ContrastPair) => `${pair.palette}/${pair.background}/${pair
  * else the text's, as the Theme tab suggests a shade for the colour it shows.
  */
 function colourToFix(before: ThemeTokens, after: ThemeTokens, issue: ContrastIssue): ColorRole {
-  const was = colorsOf(before, issue.palette);
-  const now = colorsOf(after, issue.palette);
+  const was = shownColors(before, issue.palette);
+  const now = shownColors(after, issue.palette);
   const changed = (role: ColorRole) => hexOf(was[role]) !== hexOf(now[role]);
   return changed(issue.background) && !changed(issue.foreground)
     ? issue.background
@@ -115,7 +112,7 @@ function shadeFor(
   palette: Palette,
   role: ColorRole,
 ): Oklch | undefined {
-  const now = colorsOf(tokens, palette)[role];
+  const now = shownColors(tokens, palette)[role];
   // The reversed colours that follow this one: any that move when it does.
   const moved = withShade(tokens, palette, role, { ...now, l: now.l > 0.5 ? 0 : 1 });
   const shown = inverseColors(tokens);

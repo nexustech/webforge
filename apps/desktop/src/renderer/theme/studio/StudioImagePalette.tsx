@@ -98,6 +98,9 @@ export function StudioImagePalette({
           type="button"
           size="sm"
           variant="outline"
+          // The Theme tab's column can be narrower than its words.
+          wrap
+          className="max-w-full py-0.5 text-left"
           aria-haspopup="dialog"
           onClick={() => setPicking(true)}
         >
@@ -136,7 +139,7 @@ export function StudioImagePalette({
                 </li>
               ))}
             </ul>
-            <div className="ml-auto flex gap-1.5">
+            <div className="ml-auto flex flex-wrap justify-end gap-1.5">
               <Button type="button" size="sm" variant="secondary" onClick={() => setShown(null)}>
                 {t("theme.image.dismiss")}
               </Button>

@@ -160,7 +160,8 @@ type FieldSpecs = {
   /**
    * Drawn by the app: a part with controls and words of its own, which makes its changes itself and
    * holds no value (the Theme tab's *Your colours*, 5.60). It has the panel's width, and its label
-   * isn't drawn: the search finds it by that, and its group's heading or its own names it.
+   * isn't drawn: the search finds it by that, and its group's heading or its own names it. It says
+   * its own warnings: its field's `warning` only marks its group while folded.
    */
   readonly block: Nothing;
 };

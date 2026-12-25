@@ -1,6 +1,7 @@
 import { useEditorLevel } from "@webforge/editor-ui";
 import type { Oklch, OneOffUse, ThemeTokens } from "@webforge/model";
 import { hexToOklch, nearestColour, ownColorIssues } from "@webforge/themes";
+import { useDeferredValue } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
 import { elementPlaceName } from "../editor/element-place.js";
 import { canShowElement, showElement } from "../editor/show-element.js";
@@ -103,7 +104,8 @@ export function OneOffColours({
   beforeShow = atOnce,
 }: ToolProps & { readonly beforeShow?: (show: () => void) => void }) {
   const advanced = useEditorLevel() === "advanced";
-  const site = useDocument(session, (now) => now);
+  // Beside the page in the Theme tab, so a change there is drawn before the site is walked for it.
+  const site = useDeferredValue(useDocument(session, (now) => now));
   const library = useComponents(session);
   const isColorField = colorFieldsOf(library);
   const oneOffs = oneOffsOf(site, library);

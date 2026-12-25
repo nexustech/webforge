@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { TEXT_SIZES, type TextStyle, type ThemeTokens } from "@webforge/model";
 import {
   isTokenSetting,
@@ -36,17 +36,23 @@ export const valueLabel = (setting: TokenSetting, value: string): string =>
 /** A setting of one part of one text style. */
 export type TextStepSetting = Extract<ThemeSetting, { readonly kind: "textStep" }>;
 
-/** The words of a text style's part's value: 48 px, Semibold, Relaxed. */
-function textPartLabel(part: TextStepSetting["part"], value: string | number): string {
-  const size = TEXT_SIZES.find((each) => each === value);
-  if (part === "size" && size !== undefined)
-    return t("theme.textSize.option", { px: TEXT_PX[size] });
-  return named(`theme.studio.${part}.${value}`) ?? String(value);
+/** A text style's part's values as a select's options, each in words: 48 px, Semibold, Relaxed. */
+export function textPartOptions({ part }: TextStepSetting): { value: string; label: string }[] {
+  switch (part) {
+    case "size":
+      return TEXT_SIZES.map((size) => ({
+        value: size,
+        label: t("theme.textSize.option", { px: TEXT_PX[size] }),
+      }));
+    case "weight":
+      return optionsOf("theme.studio.weight.", WEIGHTS).map(({ value, label }) => ({
+        value: String(value),
+        label,
+      }));
+    case "leading":
+      return optionsOf("theme.studio.leading.", LEADINGS);
+  }
 }
-
-/** A text style's part's values as a select's options, each in words. */
-export const textPartOptions = ({ part, values }: TextStepSetting) =>
-  values.map((value) => ({ value: String(value), label: textPartLabel(part, value) }));
 
 /** The change of a text style's `part` to a select's `value`, if it is one of the part's values. */
 export function textStepChange(
