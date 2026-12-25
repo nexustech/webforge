@@ -232,7 +232,7 @@ describe("a refresh under way as the pair goes (6.37b)", () => {
     "sign-out": ({ service }) => service.gitHubSignOut(),
     "turn-off": ({ service }) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION),
     "new sign-in": (set) => signIn(set, set.gitHub),
-  } satisfies Record<string, (set: Awaited<ReturnType<typeof held>>) => Promise<unknown>>;
+  } satisfies Record<string, (set: Awaited<ReturnType<typeof held>>) => unknown>;
   const ends = Object.keys(ENDS) as (keyof typeof ENDS)[];
 
   it.each(ends)("keeps nothing over a %s while the entry can't be read", async (end) => {
@@ -285,17 +285,17 @@ describe("a refresh under way as the pair goes (6.37b)", () => {
     ["no network", noNetwork],
     ["GitHub in trouble", () => new Response("", { status: 503 })],
   ])(
-    "leaves the pair of a sign-in made meanwhile, and gives its token, on %s",
+    "leaves a pair that isn't the one it replaces, and gives its token, on %s",
     async (_what, reply) => {
       loggedLines();
-      const { service, credentials, asking, release } = await held(reply);
+      const { credentials, asking, release } = await held(reply);
       const newer = JSON.stringify({
         accessToken: `${MARKER}-access-9`,
         accessEnds: Date.now() + WHOLE,
         accessLasts: WHOLE,
         refreshToken: `${MARKER}-refresh-9`,
       });
-      await service.gitHubSignOut();
+      // Put straight in the store, uncounted: the entry's own text tells it.
       await credentials.set(COPILOT_KEY, newer);
       release();
       expect(await asking).toEqual(token(9, 480));
