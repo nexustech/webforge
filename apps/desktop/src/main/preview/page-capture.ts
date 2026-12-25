@@ -2,7 +2,7 @@ import type { Debugger, WebContents } from "electron";
 import { z } from "zod";
 import { SITE_PICTURE } from "../../shared/site-picture.js";
 import type { AppElectron } from "../app-parts.js";
-import { captureWindows } from "../capture-windows.js";
+import { hiddenWindows } from "../hidden-windows.js";
 import { log } from "../log.js";
 import { createSecureWebPreferences, hardenSession } from "../security.js";
 
@@ -271,7 +271,7 @@ export function electronCaptureWindows(
       },
     });
     // Never taken for the editor's window (#1561).
-    captureWindows.add(window);
+    hiddenWindows.add(window);
     return window;
   };
 }

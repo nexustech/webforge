@@ -532,6 +532,8 @@ function taggedForMotion(): boolean {
  */
 async function stillWindows(app: ElectronApplication): Promise<void> {
   const sheet = async (frame: Frame) => {
+    // The hidden view that draws a site's own components (6.23) shows nothing, and may be hung.
+    if (frame.url().startsWith("webforge-component:")) return;
     if (frame.parentFrame() !== null) {
       const sandbox = await frame
         .frameElement()
