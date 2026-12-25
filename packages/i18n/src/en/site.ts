@@ -107,6 +107,11 @@ export const site = {
     "“{name}” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
   "site.media.rejected.unsupported":
     "“{name}” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+  // The same where only an image, or only a document, can go: it names what that place takes (#2752).
+  "site.media.rejected.unsupported.image":
+    "“{name}” isn't an image Media takes, so it wasn't added. Save it as JPEG or PNG, then add it again.",
+  "site.media.rejected.unsupported.file":
+    "“{name}” isn't a file Media takes, so it wasn't added. Save it as PDF or an Office file, then add it again.",
   "site.media.rejected.tooLarge":
     "“{name}” is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
   "site.media.failed.readOnly":

@@ -65,7 +65,11 @@ export async function chooseAndImport(
     if (id === operationId) counted(progress);
   });
   try {
-    const answer = importOutcome(() => media.choose(siteSession(), operationId, wanted), notify);
+    const answer = importOutcome(
+      () => media.choose(siteSession(), operationId, wanted),
+      notify,
+      wanted.kind,
+    );
     // The dialog is open until the first count: no notice over it, and none if nothing is chosen.
     const first = await Promise.race([started.promise, answer.then(() => undefined)]);
     if (first === undefined) {

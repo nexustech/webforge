@@ -526,7 +526,9 @@ test.describe(() => {
     const sign = join(folder, "Shop sign.png");
     writeFileSync(sign, blackPng(800, 600));
     const oven = join(folder, "Oven.jpg");
-    writeFileSync(oven, heroPhoto());
+    // Bytes of its own: the shop front's photo is in the site's file already.
+    const ovenPhoto = withOrientation(heroPhoto(), 1);
+    writeFileSync(oven, ovenPhoto);
     await page.getByRole("tab", { name: "Media" }).click();
     const panel = page.getByRole("region", { name: "Media" });
     await panel.getByRole("button", { name: "Shop front.jpg" }).click();
@@ -550,6 +552,7 @@ test.describe(() => {
     const store = ProjectStore.open(sitePath, { readOnly: true });
     try {
       expect(store.hasBlob(sha256(new Uint8Array(readFileSync(sign))))).toBe(true);
+      expect(store.hasBlob(sha256(ovenPhoto))).toBe(false);
       expect(Object.values(store.readSite().media)).toMatchObject([
         { id: "shop", kind: "image", fileName: "Shop sign.png" },
       ]);

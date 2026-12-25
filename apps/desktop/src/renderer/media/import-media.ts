@@ -5,6 +5,7 @@ import {
   MAX_MEDIA_BYTES,
   MAX_MEDIA_FILES,
   type MediaApi,
+  type MediaWanted,
   type RejectedFile,
 } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
@@ -230,18 +231,30 @@ export async function importDrop(
 /** What a file that wasn't added says, by why. */
 const REJECTED_MESSAGE = {
   "too-large": "site.media.rejected.tooLarge",
-  unsupported: "site.media.rejected.unsupported",
   "not-text": "site.media.rejected.notText",
   "not-image": "site.media.rejected.notImage",
   "not-file": "site.media.rejected.notFile",
 } as const;
 
+/** The same for one Media can't take, by the kind wanted: each names only what can go there. */
+const UNSUPPORTED_MESSAGE = {
+  any: "site.media.rejected.unsupported",
+  image: "site.media.rejected.unsupported.image",
+  file: "site.media.rejected.unsupported.file",
+} as const satisfies Record<MediaWanted["kind"], string>;
+
 /** What a failed import says, by why. */
 const failureMessage = (reason: Failure) =>
   reason === "read-only" ? refusal("site.media.failed.readOnly") : t("site.media.failed.unknown");
 
-/** What the user is told about files that weren't added, or about an import that failed. */
-export function importMessages(result: DropImportResult): string[] {
+/**
+ * What the user is told about files that weren't added, or about an import that failed. `kind` is
+ * what was asked for: a drop and a paste take any.
+ */
+export function importMessages(
+  result: DropImportResult,
+  kind: MediaWanted["kind"] = "any",
+): string[] {
   switch (result.status) {
     case "canceled":
       return [];
@@ -251,7 +264,9 @@ export function importMessages(result: DropImportResult): string[] {
     case "partly":
       return [
         ...result.rejected.map(({ fileName, reason }) =>
-          t(REJECTED_MESSAGE[reason], { name: fileName }),
+          t(reason === "unsupported" ? UNSUPPORTED_MESSAGE[kind] : REJECTED_MESSAGE[reason], {
+            name: fileName,
+          }),
         ),
         ...(result.status === "partly" ? [failureMessage(result.reason)] : []),
       ];
@@ -262,10 +277,12 @@ export function importMessages(result: DropImportResult): string[] {
  * Runs an import (a drop, the Add dialog or Replace) and tells the user about anything left out.
  * Gives back the items it brought, for the caller to add to Media or put in an item's place, and
  * whether it brought all it was asked to: a drop whose later request failed keeps what came in.
+ * `kind` is as for {@link importMessages}.
  */
 export async function importOutcome(
   request: () => Promise<DropImportResult>,
   notify: (message: string) => void,
+  kind?: MediaWanted["kind"],
 ): Promise<{ readonly items: readonly MediaMeta[]; readonly complete: boolean }> {
   let result: DropImportResult;
   try {
@@ -274,7 +291,7 @@ export async function importOutcome(
     reportFailure("media.import", error);
     result = { status: "failed", reason: "unknown" };
   }
-  for (const message of importMessages(result)) notify(message);
+  for (const message of importMessages(result, kind)) notify(message);
   return result.status === "imported" || result.status === "partly"
     ? { items: result.items, complete: result.status === "imported" }
     : { items: [], complete: false };
