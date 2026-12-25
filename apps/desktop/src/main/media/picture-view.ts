@@ -24,7 +24,7 @@ const PICTURE_MS = 60_000;
 const REQUESTS_MAX = 20;
 
 /** What came of a picture in the window: the bytes made, why there are none, or the window went. */
-export type PictureOutcome =
+type PictureOutcome =
   | { readonly status: "made"; readonly data: Uint8Array<ArrayBuffer> }
   | { readonly status: "failed"; readonly reason: PictureFailure }
   | { readonly status: "lost"; readonly timedOut: boolean };
@@ -165,7 +165,7 @@ export function createPictureView(deps: PictureViewDeps): PictureView {
       });
     }
     if (current?.given === true && idAfter(PICTURE_PATHS.picture) === current.job.id) {
-      return new Response(new Uint8Array(current.picture), {
+      return new Response(current.picture as Uint8Array<ArrayBuffer>, {
         headers: { "content-type": "application/octet-stream" },
       });
     }

@@ -9,6 +9,7 @@ import {
   type ImportOutcome,
   type ImportProgress,
   importOutcome,
+  NOTHING_ADDED,
   type Notify,
   quarterly,
 } from "./import-media.js";
@@ -18,7 +19,7 @@ import {
  * one delay a notice counts the files that came in, *Adding to Media…*, with Cancel, which asks
  * `cancel` to stop. The notice is gone once the work answers; the caller says what came in.
  */
-export async function addWithProgress<Added = ImportOutcome>(options: {
+export async function addWithProgress<Added>(options: {
   readonly cancel: () => Promise<unknown>;
   readonly run: (onProgress: (progress: ImportProgress) => void) => Promise<Added>;
   /** What it comes to when `run` throws. */
@@ -111,12 +112,8 @@ export async function chooseAndImport(
   const { result, stopped, total } = await followImport<ImportOutcome>(
     media,
     (operationId) =>
-      importOutcome(
-        () => media.choose(siteSession(), operationId, wanted),
-        notify,
-        wanted.kind,
-      ),
-    { items: [], changed: [], complete: false },
+      importOutcome(() => media.choose(siteSession(), operationId, wanted), notify, wanted.kind),
+    NOTHING_ADDED,
   );
   const { items, changed } = result;
   return { items, changed, stopped, total: total ?? items.length };
@@ -126,19 +123,16 @@ export async function chooseAndImport(
  * `clipboard` as a paste reads it (#2861): image files, or a large image, being added show the
  * notice and Cancel of {@link followImport}. Stopped, a paste brings nothing.
  */
-export const readWithNotice = (
-  clipboard: Pick<ClipboardApi, "read">,
-  media: ImportCalls,
-): PasteSource => ({
-  async read() {
+export const readWithNotice =
+  (clipboard: Pick<ClipboardApi, "read">, media: ImportCalls): PasteSource["read"] =>
+  async () => {
     const { result, stopped } = await followImport<ClipboardReadResult>(
       media,
       (operationId) => clipboard.read(siteSession(), operationId),
       { status: "failed", reason: "unknown" },
     );
     return stopped && result.status === "media" ? { ...result, items: [], changed: [] } : result;
-  },
-});
+  };
 
 /** Where a paste comes from: what the clipboard holds, its images stored in the open site. */
 export type PasteSource = { read(): Promise<ClipboardReadResult> };

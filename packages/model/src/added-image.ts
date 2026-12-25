@@ -7,7 +7,9 @@ import {
   type Size,
   shownSize,
   sniffImage,
+  u16le,
   u32,
+  u32le,
 } from "./image-size.js";
 import type { IMAGE_MIME_TYPES } from "./media.js";
 
@@ -81,9 +83,7 @@ const ANIMATION_FLAG = 0x02;
 /** How many of a WebP's chunks are read: a still one has six at most, and what a program adds. */
 const MAX_WEBP_CHUNKS = 64;
 
-const u16le = (bytes: Uint8Array, at: number) => (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8);
 const u24le = (bytes: Uint8Array, at: number) => u16le(bytes, at) | ((bytes[at + 2] ?? 0) << 16);
-const u32le = (bytes: Uint8Array, at: number) => u16le(bytes, at + 2) * 0x10000 + u16le(bytes, at);
 
 /** The size a lossy WebP's frame at `at` gives: 14 bits each, after its start code. */
 function lossySize(bytes: Uint8Array, at: number, end: number): Size | undefined {
@@ -108,7 +108,7 @@ function losslessSize(
 }
 
 /** Whether `bytes` say they are a WebP, whatever the rest holds. */
-const looksLikeWebp = (bytes: Uint8Array): boolean =>
+export const looksLikeWebp = (bytes: Uint8Array): boolean =>
   u32(bytes, 0) === RIFF && u32(bytes, 8) === WEBP;
 
 /**

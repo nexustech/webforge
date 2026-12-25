@@ -95,7 +95,12 @@ async function prepareFile(
   if (made.status === "failed") return importFailed();
   if (made.status === "prepared") {
     const { media } = made;
-    if (media.kind === "image" && media.mimeType === to.mimeType && media.width === to.width) {
+    if (
+      media.kind === "image" &&
+      media.mimeType === to.mimeType &&
+      media.width === to.width &&
+      media.height === to.height
+    ) {
       return { ...made, fileName: name, conversion: to };
     }
     site.writer.discard(made);

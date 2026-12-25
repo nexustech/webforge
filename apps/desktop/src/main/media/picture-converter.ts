@@ -1,15 +1,10 @@
 import type { ImageConversion } from "@webforge/model";
-import type { PictureFailure } from "../../shared/picture-view-protocol.js";
+import { createTurns } from "../in-turn.js";
+import type { ConvertedPicture, Pictures } from "../site/pictures.js";
 import { createPictureView, type PictureView, type PictureViewDeps } from "./picture-view.js";
 
 /** How long the window stays open with nothing to do: an import's next picture finds it open. */
 const IDLE_MS = 5_000;
-
-/** What came of making a picture usable: its bytes, why there are none, or it was stopped. */
-export type ConvertedPicture =
-  | { readonly status: "made"; readonly data: Uint8Array<ArrayBuffer> }
-  | { readonly status: "failed"; readonly reason: PictureFailure }
-  | { readonly status: "canceled" };
 
 /** What the converter is made with. */
 export type PictureConverterDeps = PictureViewDeps & {
@@ -18,13 +13,7 @@ export type PictureConverterDeps = PictureViewDeps & {
 };
 
 /** Makes added pictures usable; see {@link createPictureConverter}. */
-export type PictureConverter = {
-  /** Makes `picture` as `to` says, once those before it are done. Never rejects. */
-  convert(
-    picture: Uint8Array,
-    to: ImageConversion,
-    signal?: AbortSignal,
-  ): Promise<ConvertedPicture>;
+export type PictureConverter = Pictures & {
   /** Stops every picture, under way or waiting, and closes the window. */
   close(): void;
 };
@@ -39,8 +28,7 @@ export type PictureConverter = {
 export function createPictureConverter(deps: PictureConverterDeps): PictureConverter {
   let view: PictureView | undefined;
   let resting: ReturnType<typeof setTimeout> | undefined;
-  /** The picture before, whose end the next waits for. */
-  let before: Promise<unknown> = Promise.resolve();
+  const inTurn = createTurns();
   /** Aborted as the converter closes, then a new one: it stops the pictures there were by then. */
   let open = new AbortController();
 
@@ -68,12 +56,12 @@ export function createPictureConverter(deps: PictureConverterDeps): PictureConve
     clearTimeout(resting);
     stop.addEventListener("abort", endView, { once: true });
     try {
-      for (const again of [true, false]) {
+      for (let tries = 0; tries < 2; tries += 1) {
         const outcome = await attempt(picture, to);
         if (stop.aborted) return { status: "canceled" };
         if (outcome === undefined) break;
         if (outcome.status !== "lost") return outcome;
-        if (outcome.timedOut || !again) break;
+        if (outcome.timedOut) break;
       }
       return { status: "failed", reason: "not-converted" };
     } finally {
@@ -85,8 +73,7 @@ export function createPictureConverter(deps: PictureConverterDeps): PictureConve
   return {
     convert(picture, to, signal) {
       const stop = signal === undefined ? open.signal : AbortSignal.any([open.signal, signal]);
-      const turn = before.then(() => run(picture, to, stop));
-      before = turn;
+      const turn = inTurn(() => run(picture, to, stop));
       // One still waiting for its turn is stopped at once too.
       return new Promise((resolve, reject) => {
         const canceled = () => resolve({ status: "canceled" });

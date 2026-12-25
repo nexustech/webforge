@@ -3,10 +3,8 @@ import { PICTURE_VIEW_SCHEME } from "../../shared/picture-view-protocol.js";
 import type { AppFeature } from "../app-feature.js";
 import type { AppElectron } from "../app-parts.js";
 import { logFailure } from "../log.js";
+import type { Pictures } from "../site/pictures.js";
 import type { PictureConverter } from "./picture-converter.js";
-
-/** What makes added pictures usable, as a site's imports ask it (#2861). */
-export type Pictures = Pick<PictureConverter, "convert">;
 
 /** What {@link createPictures} works with. */
 export type PicturesDeps = {

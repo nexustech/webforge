@@ -13,11 +13,12 @@ import {
 } from "../../shared/ipc/media.js";
 import { createWriterJobs, readAtMost } from "../../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
+import { createImports } from "../imports-under-way.js";
 import { IPC_FAILED } from "../ipc.js";
 import type { ProjectSession } from "../project-session.js";
 import { sessionForTest } from "../project-session.test-helper.js";
 import type { ImportFileOptions, ImportFileResult, ImportSource } from "../site/site-import.js";
-import { createImports, mediaCallsFeature } from "./media-ipc.js";
+import { mediaCallsFeature } from "./media-ipc.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 /** The operation each `choose` here runs as (A14). */

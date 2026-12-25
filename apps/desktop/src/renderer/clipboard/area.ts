@@ -22,7 +22,7 @@ export const clipboardCommandsArea: Area<EditorContext> = {
       const clipboardCommands = registerClipboardCommands(commands, session, {
         clipboard: {
           write: api.clipboard.write,
-          read: readWithNotice(api.clipboard, api.media).read,
+          read: readWithNotice(api.clipboard, api.media),
         },
         beforeAction: connection.flush,
         notify: toast,

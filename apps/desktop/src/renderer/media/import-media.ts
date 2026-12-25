@@ -288,10 +288,7 @@ const failureMessage = (reason: Failure) =>
  * What the user is told about files that weren't added, or about an import that failed. `kind` is
  * what was asked for: a drop and a paste take any.
  */
-export function importMessages(
-  result: DropImportResult,
-  kind: MediaWanted["kind"] = "any",
-): string[] {
+function importMessages(result: DropImportResult, kind: MediaWanted["kind"] = "any"): string[] {
   switch (result.status) {
     case "canceled":
       return [];
@@ -353,7 +350,7 @@ export function changedMessage(changed: readonly ChangedImage[] = []): string | 
 }
 
 /** How long the notice of changed pictures stays: it can name several files. */
-export const CHANGED_NOTICE_MS = 10_000;
+const CHANGED_NOTICE_MS = 10_000;
 
 /** Shows the person a message; `toast`, or a stand-in for it in a test. */
 export type Notify = (message: string, options?: { readonly duration: number }) => void;
@@ -375,6 +372,9 @@ export type ImportOutcome = {
   readonly changed: readonly ChangedImage[];
   readonly complete: boolean;
 };
+
+/** What an import that failed, or was given nothing, brought. */
+export const NOTHING_ADDED: ImportOutcome = { items: [], changed: [], complete: false };
 
 /**
  * Runs an import (a drop, the Add dialog or Replace) and tells the user about anything left out or
@@ -402,5 +402,5 @@ export async function importOutcome(
         changed: result.changed ?? [],
         complete: result.status === "imported",
       }
-    : { items: [], changed: [], complete: false };
+    : NOTHING_ADDED;
 }

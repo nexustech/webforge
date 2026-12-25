@@ -5,7 +5,7 @@ import { bundleFeature } from "../bundle/bundle-ipc.js";
 import { electronBundleFetch } from "../bundle/bundle-net.js";
 import type { ElementClipboard } from "../clipboard.js";
 import { clipboardFeature } from "../clipboard-ipc.js";
-import type { ImportsUnderWay } from "../media/media-ipc.js";
+import type { ImportsUnderWay } from "../imports-under-way.js";
 import { filePostsParts, postsFeature } from "../posts-ipc.js";
 import { type ProjectDeps, type ProjectDialogs, projectFeature } from "../project-ipc.js";
 import type { ProjectSession } from "../project-session.js";

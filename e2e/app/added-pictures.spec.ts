@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { ElectronApplication, Page } from "@playwright/test";
-import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
+import type { ImageMeta, SiteDoc } from "@webforge/model";
 import { withWebpOrientation } from "@webforge/model/testing";
-import { heroPhoto } from "@webforge/test-utils";
 import { crashReportFiles } from "../app-output.js";
 import { clickOnCanvas } from "./canvas-click.js";
+import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
+import { closeEditorWindow, hiddenWindows } from "./hidden-windows.js";
+import { shopFront } from "./shop-front.js";
 import { exportFromEditor, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -15,38 +16,7 @@ import { expect, test as fixture } from "./test.js";
 // are made usable as they're added, in a hidden window of their own, by Chromium itself.
 
 const test = fixture.extend({
-  siteFile: {
-    name: "Bakery",
-    build: (site, store) => {
-      site.settings.general.language = "en-GB";
-      const id = "shop" as MediaId;
-      const size = { width: 1600, height: 1000 };
-      const { hash } = store.putAsset({
-        mediaId: id,
-        data: heroPhoto(),
-        mime: "image/jpeg",
-        originalName: "Shop front.jpg",
-        ...size,
-      });
-      site.media = {
-        [id]: {
-          id,
-          hash,
-          name: "shop-front",
-          fileName: "Shop front.jpg",
-          kind: "image",
-          mimeType: "image/jpeg",
-          alt: "Our shop front",
-          ...size,
-        },
-      };
-      const home = site.pages[site.homePageId];
-      if (home === undefined) throw new Error("no home page");
-      home.doc.content = [
-        { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: id } } },
-      ];
-    },
-  },
+  siteFile: { name: "Bakery", ...shopFront({ placed: true }) },
   launch: async ({ launch, folder }, use) => {
     await use({ ...launch, userDataDir: join(folder, "user-data") });
   },
@@ -131,12 +101,7 @@ const named = (colours: readonly (readonly number[])[]) =>
   });
 
 /** The hidden windows pictures are converted in, as they are now. */
-const converters = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .filter(({ webContents }) => webContents.getURL().startsWith("webforge-picture:"))
-      .map((window) => ({ visible: window.isVisible(), focused: window.isFocused() })),
-  );
+const converters = (app: ElectronApplication) => hiddenWindows(app, "webforge-picture:");
 
 const readSite = (page: Page) =>
   page.evaluate(async () => {
@@ -329,11 +294,7 @@ test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, pa
   await clickOnCanvas(editor(page).canvas.locator(".site-hero"), { position: { x: 6, y: 6 } });
   const path = join(folder, "Counter.webp");
   writeFileSync(path, turned);
-  await app.evaluate(async ({ clipboard, ClipboardItem }, uri) => {
-    await clipboard.write([
-      new ClipboardItem({ "text/uri-list": new Blob([uri], { type: "text/uri-list" }) }),
-    ]);
-  }, pathToFileURL(path).href);
+  await copyFile(app, path);
   await page.keyboard.press("ControlOrMeta+v");
   await expect(
     notice(page).filter({ hasText: "“Counter.webp” was converted to a JPEG." }),
@@ -360,13 +321,6 @@ test("closes with the editor's window, though a picture's window is still there"
     timeout: 30_000,
   });
   expect(await converters(app)).toHaveLength(1);
-  // As a person closes it: not waited for, as the app may end before it answers.
-  void app
-    .evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()
-        .find(({ webContents }) => !webContents.getURL().startsWith("webforge-picture:"))
-        ?.close();
-    })
-    .catch(() => undefined);
+  closeEditorWindow(app, "webforge-picture:");
   await app.saidClosed;
 });

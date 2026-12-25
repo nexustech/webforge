@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { pngHeader, testSite, webpExtended, webpOf, webpPicture } from "@webforge/model/testing";
 import { ProjectStore, VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
+import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { createWriterJobs, type WriterHandlers, writerHandlers } from "./writer-jobs.js";
 
 // The storage writer's two steps (R13b): preparing reads, checks and hashes a file without
@@ -256,6 +257,30 @@ describe("createWriterJobs", () => {
       reason: "animated",
     });
     expect(await prepare(webpOf())).toEqual({ status: "rejected", reason: "unreadable" });
+  });
+
+  it("says a file over the size limit is of the other kind, when it is (#2861)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
+    const large = (name: string, start: Uint8Array) => {
+      const path = join(tempDir(), name);
+      writeFileSync(path, start);
+      truncateSync(path, MAX_MEDIA_BYTES + 1);
+      return { path };
+    };
+    const photo = large("shop.jpg", heroPhoto());
+    const prices = large("prices.pdf", new TextEncoder().encode("%PDF-1.7"));
+    const reasonFor = async (source: { path: string }, kind?: "image" | "file") => {
+      const answer = await jobs.prepare(1, basename(source.path), source, kind);
+      return answer.status === "rejected" ? answer.reason : answer.status;
+    };
+
+    expect(await reasonFor(prices, "image")).toBe("not-image");
+    expect(await reasonFor(photo, "file")).toBe("not-file");
+    // Of the kind wanted, or where either can go, made smaller it would do.
+    expect(await reasonFor(photo, "image")).toBe("too-large");
+    expect(await reasonFor(prices, "file")).toBe("too-large");
+    expect(await reasonFor(photo)).toBe("too-large");
+    expect(await reasonFor(prices)).toBe("too-large");
   });
 
   it("skips a folder, and a file that is gone", async () => {

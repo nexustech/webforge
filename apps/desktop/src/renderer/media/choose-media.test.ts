@@ -1,21 +1,9 @@
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
-import type { MediaId, MediaMeta } from "@webforge/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClipboardApi, ClipboardReadResult } from "../../shared/ipc/clipboard.js";
 import type { MediaProgress } from "../../shared/ipc/media.js";
+import { PHOTO } from "../testing/fixtures.js";
 import { readWithNotice } from "./choose-media.js";
-
-const PHOTO: MediaMeta = {
-  id: "photo" as MediaId,
-  hash: "a".repeat(64),
-  name: "photo",
-  fileName: "photo.jpg",
-  kind: "image",
-  mimeType: "image/jpeg",
-  width: 640,
-  height: 480,
-  alt: "",
-};
 
 /** A clipboard main is still reading, and main's side of its import. */
 function pasting() {
@@ -37,7 +25,7 @@ function pasting() {
       return stopListening;
     },
   };
-  const read = readWithNotice(clipboard, media).read();
+  const read = readWithNotice(clipboard, media)();
   const operationId = clipboard.read.mock.calls[0]?.[1] ?? "";
   return {
     read,

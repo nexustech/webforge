@@ -7,8 +7,8 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectSession } from "../project-session.js";
 import { scoped, sessionForTest } from "../project-session.test-helper.js";
+import type { Pictures } from "../site/pictures.js";
 import { importMediaFiles } from "./media-import.js";
-import type { Pictures } from "./pictures.js";
 
 const tempDir = tempDirFactory("webforge-media-import-");
 const sessions: ProjectSession[] = [];

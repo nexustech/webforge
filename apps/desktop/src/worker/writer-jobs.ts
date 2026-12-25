@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { type FileHandle, open, stat } from "node:fs/promises";
 import type { MessagePort } from "node:worker_threads";
 import { errorCode } from "@webforge/errors";
-import { addedImage, MAX_IMAGE_PIXELS } from "@webforge/model";
+import { addedImage } from "@webforge/model";
 import {
   type BlobAsset,
   buildSiteFile,
@@ -16,7 +16,7 @@ import {
 import { sha256 } from "@webforge/storage/hash";
 import { isTextName } from "../shared/document-files.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
-import { sniffMedia } from "../shared/media-files.js";
+import { looksLikeImage, sniffMedia } from "../shared/media-files.js";
 import { ownBuffer } from "../shared/own-buffer.js";
 import {
   type BuildSiteOutcome,
@@ -56,14 +56,20 @@ export async function readAtMost(
   return Buffer.concat(chunks, total);
 }
 
+/** A file over the size limit: how it starts, which says whether it's an image, and no more. */
+type TooLarge = { readonly start: Uint8Array };
+
+/** How many bytes say whether a file is an image. */
+const START_BYTES = 16;
+
 /**
  * The bytes of the file at `path`, read through one open handle: its size is checked on that
- * handle, and no more than the size limit is read (`too-large` when it is over). `undefined` for
+ * handle, and no more than the size limit is read (only its {@link TooLarge start} when it is over). `undefined` for
  * a folder, a pipe or a device, or a file that is gone (a copy pasted after the file moved). The
  * path is looked at before it is opened, and opened without waiting, so one that isn't a regular
  * file never holds the import up: opening a pipe would wait for a writer that may never come.
  */
-async function readFile(path: string): Promise<Uint8Array | "too-large" | undefined> {
+async function readFile(path: string): Promise<Uint8Array | TooLarge | undefined> {
   const found = await stat(path).catch(() => undefined);
   if (found === undefined || !found.isFile()) {
     return undefined;
@@ -79,10 +85,12 @@ async function readFile(path: string): Promise<Uint8Array | "too-large" | undefi
     if (!info.isFile()) {
       return undefined;
     }
-    if (info.size > MAX_MEDIA_BYTES) {
-      return "too-large";
-    }
-    return (await readAtMost(handle, MAX_MEDIA_BYTES)) ?? "too-large";
+    const data =
+      info.size > MAX_MEDIA_BYTES ? undefined : await readAtMost(handle, MAX_MEDIA_BYTES);
+    if (data !== undefined) return data;
+    const start = new Uint8Array(START_BYTES);
+    await handle.read(start, 0, START_BYTES, 0);
+    return { start };
   } finally {
     await handle.close();
   }
@@ -233,7 +241,11 @@ export function createWriterJobs(
       if (data === undefined) {
         return { status: "skipped" };
       }
-      if (data === "too-large" || data.byteLength > MAX_MEDIA_BYTES) {
+      if ("start" in data || data.byteLength > MAX_MEDIA_BYTES) {
+        // One of the other kind is said to be that: made smaller, it still couldn't go there.
+        const isImage = looksLikeImage("start" in data ? data.start : data);
+        if (kind === "image" && !isImage) return { status: "rejected", reason: "not-image" };
+        if (kind === "file" && isImage) return { status: "rejected", reason: "not-file" };
         return { status: "rejected", reason: "too-large" };
       }
       const added = addedImage(data);
@@ -249,11 +261,8 @@ export function createWriterJobs(
         // Saved as plain text, it still couldn't go where an image is wanted.
         return { status: "rejected", reason: kind === "image" ? "not-image" : "not-text" };
       }
-      if (kind !== undefined && media.kind !== kind) {
-        return { status: "rejected", reason: kind === "image" ? "not-image" : "not-file" };
-      }
-      if (media.kind === "image" && media.width * media.height > MAX_IMAGE_PIXELS) {
-        return { status: "rejected", reason: "too-large" };
+      if (kind === "image" && media.kind !== "image") {
+        return { status: "rejected", reason: "not-image" };
       }
       const hash = sha256(data);
       prepared.set(id, { data, hash, media });
@@ -324,13 +333,8 @@ export function writerHandlers(jobs: WriterJobs): WriterHandlers {
 }
 
 /** What of a job's outcome can move to the main process: the bytes of a picture to convert. */
-const movable = (outcome: unknown): ArrayBuffer[] =>
-  typeof outcome === "object" &&
-  outcome !== null &&
-  "data" in outcome &&
-  outcome.data instanceof Uint8Array
-    ? ownBuffer(outcome.data)
-    : [];
+const movable = (outcome: WriterOutcomeOf<WriterJobType>): ArrayBuffer[] =>
+  outcome.status === "convert" ? ownBuffer(outcome.data) : [];
 
 /**
  * Answers the main process's messages on `port` with `jobs` (ADR 0013): the thread's loop, and a
@@ -353,7 +357,10 @@ export function serveWriter(port: MessagePort, jobs: WriterJobs): void {
     }
     const { id, type, ...request } = parsed.data;
     // TypeScript can't link the handler looked up to its request; `WriterHandlers` types each one.
-    const handle = handlers[type] as (each: typeof request, id: number) => unknown;
+    const handle = handlers[type] as (
+      each: typeof request,
+      id: number,
+    ) => WriterOutcomeOf<WriterJobType> | Promise<WriterOutcomeOf<WriterJobType>>;
     // A job that throws, sync or not, is answered as failed, as one that can't be read is.
     void Promise.resolve()
       .then(() => handle(request, id))

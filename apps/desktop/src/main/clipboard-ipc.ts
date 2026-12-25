@@ -1,8 +1,9 @@
 import { type ClipboardReadResult, clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { ElementClipboard } from "./clipboard.js";
+import type { ImportsUnderWay } from "./imports-under-way.js";
 import { registerDomain } from "./ipc.js";
-import { type ImportsUnderWay, mediaImporter } from "./media/media-ipc.js";
+import { mediaImporter } from "./media/media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { staleFailure, withSite } from "./with-site.js";
 

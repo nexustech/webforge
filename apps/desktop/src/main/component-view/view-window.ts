@@ -1,9 +1,6 @@
 import { COMPONENT_VIEW_SCHEME } from "../../shared/component-view-protocol.js";
 import type { AppElectron } from "../app-parts.js";
-import { type OpenSealedWindow, type SealedWindow, sealedWindows } from "../sealed-windows.js";
-
-/** A view's window (6.23, ADR 0028 point 2), as `component-view.ts` uses it; a fake in tests. */
-export type ViewWindow = SealedWindow;
+import { type OpenSealedWindow, sealedWindows } from "../sealed-windows.js";
 
 /** Opens a view at its own address; undefined when there are two already. */
 export type OpenView = OpenSealedWindow;

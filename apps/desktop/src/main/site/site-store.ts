@@ -1,9 +1,9 @@
 import { type ProjectStore, ReadOnlyProjectError } from "@webforge/storage";
 import type { StaleReason } from "../../shared/ipc/project.js";
 import { logFailure } from "../log.js";
-import type { Pictures } from "../media/pictures.js";
 import type { StorageWriter, WriterAsk } from "../storage-writer.js";
 import type { GateKind } from "../store-gate.js";
+import type { Pictures } from "./pictures.js";
 
 /**
  * The open site as one opening of it reaches its store (A13): {@link ProjectSession.site}. Each

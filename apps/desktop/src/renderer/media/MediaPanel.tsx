@@ -28,7 +28,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { addedSomeNotice, addWithProgress, chooseAndImport } from "./choose-media.js";
 import { documentFacts, documentIcon } from "./document-types.js";
-import { importDrop, importOutcome, type Notify } from "./import-media.js";
+import { importDrop, importOutcome, NOTHING_ADDED, type Notify } from "./import-media.js";
 import {
   addMedia,
   CROP_PRESETS,
@@ -171,7 +171,7 @@ export function MediaPanel({
           () => importDrop(files, media, { onProgress, signal: stop.signal, operationId }),
           notify,
         ),
-      failed: { items: [], changed: [], complete: false },
+      failed: NOTHING_ADDED,
     });
     const added = result.items;
     // The progress notice has gone. Stopped, or a later request failed, the step's Undo notice says

@@ -1,18 +1,12 @@
 import { isAbsolute } from "node:path";
-import {
-  type MediaProgress,
-  type MediaWanted,
-  mediaChannels,
-  mediaInternalChannels,
-} from "../../shared/ipc/media.js";
+import { type MediaWanted, mediaChannels, mediaInternalChannels } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
+import type { ImportsUnderWay } from "../imports-under-way.js";
 import { registerDomain } from "../ipc.js";
-import { createOperations } from "../operations.js";
 import type { ProjectSession } from "../project-session.js";
 import { recordUsage } from "../usage/usage.js";
 import { staleFailure, withSite } from "../with-site.js";
-import type { ImportMediaOptions } from "./media-import.js";
 
 /**
  * Counts in the usage summary (5.40) the files an import left out and why, or why it failed: by
@@ -38,35 +32,6 @@ export type MediaDialogs = {
   /** Asks for the files `wanted` to import; `undefined` if the user cancels. */
   chooseMediaFiles(wanted: MediaWanted): Promise<readonly string[] | undefined>;
 };
-
-/**
- * The imports under way, by operation (A14): files chosen (#2748), dropped or pasted (#2861).
- * Media's Cancel stops any of them, so they are kept together.
- */
-export type ImportsUnderWay = {
-  /** Runs `work` as import `id`, or answers `refused()` when there's one of that id already. */
-  run<T>(
-    id: string,
-    refused: () => T,
-    work: (options: Required<Pick<ImportMediaOptions, "signal" | "onProgress">>) => Promise<T>,
-  ): Promise<T>;
-  cancel(id: string): void;
-};
-
-/** No imports under way yet; `sendProgress` tells the editor's window how far one has come. */
-export function createImports(
-  sendProgress: (operationId: string, progress: MediaProgress) => void,
-): ImportsUnderWay {
-  const operations = createOperations();
-  return {
-    run: (id, refused, work) =>
-      operations.run(id, refused, (signal) =>
-        // Told from 0 at once, so the window can show the files being added, and stop them.
-        work({ signal, onProgress: (done, total) => sendProgress(id, { done, total }) }),
-      ),
-    cancel: operations.cancel,
-  };
-}
 
 /** An import asked for by an id already under way: nothing is added. */
 const refused = (): MediaImportResult => ({ status: "canceled" });

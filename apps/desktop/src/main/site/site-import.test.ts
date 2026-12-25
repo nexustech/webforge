@@ -3,9 +3,9 @@ import { changedDocuments } from "@webforge/model";
 import { pngHeader, testSite, webpOf, webpPicture } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Pictures } from "../media/pictures.js";
 import type { ProjectSession } from "../project-session.js";
 import { scoped, sessionForTest } from "../project-session.test-helper.js";
+import type { Pictures } from "./pictures.js";
 
 const tempDir = tempDirFactory("webforge-site-media-");
 const WEBP = webpOf(webpPicture(800, 600));

@@ -1,11 +1,12 @@
 import type { Protocol } from "electron";
 import { MEDIA_SCHEME, mediaChannels } from "../../shared/ipc/media.js";
 import type { AppFeature } from "../app-feature.js";
+import type { ImportsUnderWay } from "../imports-under-way.js";
 import { registerDomain } from "../ipc.js";
 import type { ProjectSession } from "../project-session.js";
 import type { WorkerProcess } from "../worker-process.js";
 import { createWorkerRequests } from "../worker-requests.js";
-import { type ImportsUnderWay, type MediaDialogs, mediaCallsFeature } from "./media-ipc.js";
+import { type MediaDialogs, mediaCallsFeature } from "./media-ipc.js";
 import { createMediaResponder } from "./media-protocol.js";
 
 /** What Media is served and imported with (1.16, #985). */

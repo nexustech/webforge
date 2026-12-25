@@ -613,9 +613,9 @@ function pasteMedia(
   if (item === undefined) {
     return false;
   }
-  const selected = selectedNode(session);
+  const selected = inPlace ? selectedNode(session) : undefined;
   const field =
-    !inPlace || selected === undefined || items.length > 1 || item.kind !== "image"
+    selected === undefined || items.length > 1 || item.kind !== "image"
       ? undefined
       : Object.entries(session.library.components[selected.node.type]?.fields ?? {}).find(
           ([, def]) => def.kind === "media",

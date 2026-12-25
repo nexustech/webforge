@@ -15,9 +15,9 @@ import { type ComponentCompiler, componentCompilerFeature } from "./component-co
 import { componentViewFeature } from "./component-view/component-view-feature.js";
 import type { createNativeDialogs } from "./dialogs.js";
 import type { createFlushOnClose } from "./flush-on-close.js";
+import { createImports } from "./imports-under-way.js";
 import type { createMainWindows } from "./main-window.js";
 import { mediaFeature } from "./media/media-feature.js";
-import { createImports } from "./media/media-ipc.js";
 import type { createMyThemes } from "./my-themes.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";

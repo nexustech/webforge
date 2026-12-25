@@ -170,11 +170,11 @@ describe("chooseAndImport", () => {
   it.each([
     [
       "any",
-      "“photo.jpg” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+      "“photo.jpg” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, WebP, PDF or an Office file, then add it again.",
     ],
     [
       "image",
-      "“photo.jpg” isn't an image Media takes, so it wasn't added. Save it as JPEG or PNG, then add it again.",
+      "“photo.jpg” isn't an image Media takes, so it wasn't added. Save it as JPEG, PNG or WebP, then add it again.",
     ],
     [
       "file",
@@ -188,8 +188,8 @@ describe("chooseAndImport", () => {
         items: [],
         rejected: [{ fileName: "photo.jpg", reason: "unsupported" }],
       }),
-      cancelChoose: async () => null,
-      onChooseProgress: () => () => undefined,
+      cancelImport: async () => null,
+      onImportProgress: () => () => undefined,
     };
 
     await chooseAndImport(media, notify, { files: "one", kind });

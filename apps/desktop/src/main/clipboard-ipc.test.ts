@@ -10,8 +10,8 @@ import {
 } from "./clipboard.js";
 import { type ClipboardDeps, clipboardFeature } from "./clipboard-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { createImports } from "./imports-under-way.js";
 import { IPC_FAILED } from "./ipc.js";
-import { createImports } from "./media/media-ipc.js";
 import { sessionForTest } from "./project-session.test-helper.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";

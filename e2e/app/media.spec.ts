@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
-import type { MediaId } from "@webforge/model";
 import { withOrientation, withPngOrientation } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { sha256 } from "@webforge/storage/hash";
@@ -9,6 +8,7 @@ import { blackPng, heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { editor } from "./editor.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
+import { shopFront } from "./shop-front.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, type SiteFile, writeSite } from "./test.js";
 
@@ -46,61 +46,6 @@ let sitePath: string;
 
 /** A site a test saves in Media before the launch, as `build` changes it (`writeSite`, test.ts). */
 type Saved = Pick<SiteFile, "build">;
-
-/**
- * Media with Shop front.jpg in it, its alt text "Our shop front", and a Hero titled "Fresh bread":
- * the photo placed on the Hero with `placed`, and cropped round a focal point with `cropped`, as
- * the Media and Edit panels leave it. `data` is another photo's bytes, saved at the same size.
- */
-const shopFront = ({
-  placed,
-  cropped = false,
-  data = heroPhoto(),
-}: {
-  placed: boolean;
-  cropped?: boolean;
-  data?: Uint8Array;
-}): Saved => ({
-  build: (site, store) => {
-    site.settings.general.language = "en-GB";
-    const { hash } = store.putAsset({
-      mediaId: "shop",
-      data,
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    site.media = {
-      ["shop" as MediaId]: {
-        id: "shop" as MediaId,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
-        width: 1600,
-        height: 1000,
-        alt: "Our shop front",
-        ...(cropped
-          ? { focal: { x: 0.5, y: 0.4 }, crop: { x: 0.1875, y: 0, width: 0.625, height: 1 } }
-          : {}),
-      },
-    };
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content = [
-      {
-        type: "Hero",
-        props: {
-          id: "hero",
-          title: "Fresh bread",
-          ...(placed ? { image: { mediaId: "shop" } } : {}),
-        },
-      },
-    ];
-  },
-});
 
 /**
  * The fixture (test.ts), each test's app opening Media, an empty site file in the test's folder

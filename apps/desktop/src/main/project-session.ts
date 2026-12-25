@@ -39,12 +39,12 @@ import {
 import { dailyVersionCheck } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
 import { log, logFailure } from "./log.js";
-import type { Pictures } from "./media/pictures.js";
 import { type NewSiteFill, newSiteStore } from "./new-site.js";
 import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
 import { type SessionStoreOptions, type SessionStores, sessionStores } from "./session-stores.js";
+import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
 import { samePath, withProjectExtension } from "./site/site-paths.js";
 import { type SiteStore, storeFailure } from "./site/site-store.js";

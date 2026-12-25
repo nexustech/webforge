@@ -2,7 +2,7 @@ import type { ImageConversion } from "@webforge/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../../shared/ipc/media.js";
 import type { PictureJob } from "../../shared/picture-view-protocol.js";
-import type { SealedWindow } from "../sealed-windows.js";
+import { fakeSealedWindow } from "../fake-sealed-window.test-helper.js";
 import { createPictureConverter, type PictureConverterDeps } from "./picture-converter.js";
 
 const PHOTO: ImageConversion = {
@@ -14,39 +14,12 @@ const PHOTO: ImageConversion = {
 };
 const PICTURE = new Uint8Array([1, 2, 3]);
 
-/** A window with no page: a test asks and answers as its page would, or as it never does. */
-function fakeWindow(origin: string, respond: (request: Request) => Promise<Response>) {
-  let gone: (exitCode?: number) => void = () => undefined;
-  const window: SealedWindow & { destroyed: boolean } = {
-    destroyed: false,
-    processId: () => 7,
-    onGone: (listener) => {
-      gone = listener;
-    },
-    destroy: () => {
-      window.destroyed = true;
-    },
-  };
-  const get = (path: string) => respond(new Request(`${origin}${path}`));
-  const post = (path: string, body: Uint8Array<ArrayBuffer> | string) =>
-    respond(new Request(`${origin}${path}`, { method: "POST", body }));
-  return {
-    window,
-    get,
-    post,
-    /** Asks for the next picture: it answers once there is one. */
-    next: async () => (await get("/next")).json() as Promise<PictureJob>,
-    crash: (exitCode = 5) => gone(exitCode),
-    close: () => gone(),
-  };
-}
-
 function setUp(changes: Partial<PictureConverterDeps> = {}) {
-  const windows: ReturnType<typeof fakeWindow>[] = [];
+  const windows: ReturnType<typeof fakeSealedWindow<PictureJob>>[] = [];
   const onStartCrash = vi.fn();
   const converter = createPictureConverter({
     open: (origin, respond) => {
-      const made = fakeWindow(origin, respond);
+      const made = fakeSealedWindow<PictureJob>(origin, respond);
       windows.push(made);
       return made.window;
     },
