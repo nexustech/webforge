@@ -216,6 +216,16 @@ describe("a sign-in, before the browser opens (#2865)", () => {
     expect(signIn.start).not.toHaveBeenCalled();
   });
 
+  it("fails, once, when the settings can't be read, and the next is asked as usual", async () => {
+    // Nothing else hears it: Vitest fails a run in which a rejection isn't handled.
+    const read = vi.fn(async () => emptyFile(new Date(2026, 11, 15)));
+    read.mockRejectedValueOnce(new Error("EBUSY"));
+    const { keys, signIn } = await setUp({ kind: "openrouter" }, { read });
+    signIn.start.mockResolvedValue({ status: "refused" });
+    await expect(keys.signIn("browser")).rejects.toThrow("EBUSY");
+    expect(await keys.signIn("browser")).toEqual({ status: "refused" });
+  });
+
   it("opens only the second of two", async () => {
     const { keys, signIn, first, release } = await reading();
     signIn.start.mockResolvedValue({ status: "refused" });

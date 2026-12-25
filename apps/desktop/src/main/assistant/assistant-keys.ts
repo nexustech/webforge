@@ -192,9 +192,11 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
         return keepIf(OPENROUTER_KEY, outcome.key, async () => turnedOff === before);
       })();
       signingIn = signing;
-      void signing.finally(() => {
+      const ended = () => {
         if (signingIn === signing) signingIn = null;
-      });
+      };
+      // A failure is for the caller, who has `signing` itself.
+      signing.then(ended, ended);
       return signing;
     },
     finishSignIn: async (code) => {

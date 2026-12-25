@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FileCredentialStore } from "../credential-store.js";
 import type { Turns } from "../in-turn.js";
 import { logFailure } from "../log.js";
+import { pause } from "../pause.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
 import { type GitHubPair, type GitHubRequests, refreshPair } from "./github-sign-in.js";
 
@@ -17,6 +18,9 @@ import { type GitHubPair, type GitHubRequests, refreshPair } from "./github-sign
  * token is on its way for a moment.
  */
 const LEAST_LEFT_MS = 75 * 60_000;
+
+/** How many times the entry is read, a moment apart, while another program holds its file. */
+const READ_ATTEMPTS = 5;
 
 /** The entry: a field a newer version adds is no reason to sign in again. */
 const pairSchema: z.ZodType<GitHubPair> = z.object({
@@ -69,11 +73,19 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
     secondsLeft: Math.floor((accessEnds - Date.now()) / 1000),
   });
 
-  /** Does `change` in the turn, if the entry is still `kept`'s: no sign-out, turn-off or new sign-in since. */
-  const ifStill = (kept: Kept, change: () => Promise<FreshToken>): Promise<FreshToken | "gone"> =>
-    turn(async () =>
-      (await credentials.get(COPILOT_KEY)) === kept.entry ? change() : ("gone" as const),
-    );
+  /**
+   * Whether the entry is still `kept`'s: `gone` after a sign-out, a turn-off or a new sign-in. One
+   * that can't be read is read again: its file may be held for a moment, as by antivirus.
+   */
+  const stateOf = async (kept: Kept): Promise<"same" | "gone" | "unreadable"> => {
+    for (let attempt = 1; ; attempt++) {
+      const entry = await credentials.get(COPILOT_KEY);
+      if (entry !== null) return entry === kept.entry ? "same" : "gone";
+      if (!(await credentials.has(COPILOT_KEY).catch(() => true))) return "gone";
+      if (attempt >= READ_ATTEMPTS) return "unreadable";
+      await pause(100 * attempt, new AbortController().signal);
+    }
+  };
 
   const remove = () =>
     credentials
@@ -85,17 +97,23 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
   /** Replaces `kept` with a new pair from GitHub, and gives the new token once it's kept. */
   const replace = async (kept: Kept): Promise<FreshToken> => {
     const answer = await refreshPair(options, kept.pair.refreshToken);
-    const { status } = answer;
-    if (status === "offline" || status === "failed") return { status };
-    const done = await ifStill(kept, async () => {
-      if (answer.status !== "refreshed") {
+    const done = await turn(async (): Promise<FreshToken | "gone"> => {
+      const state = await stateOf(kept);
+      if (state === "gone") return state;
+      if (answer.status === "offline" || answer.status === "failed") {
+        return { status: answer.status };
+      }
+      if (answer.status === "refused") {
+        // Not deleted unread: it may be a newer sign-in's.
+        if (state === "unreadable") return { status: "keychain-unavailable" };
         await remove();
         return { status: "not-signed-in" };
       }
+      // Kept over one that can't be read too: the old pair ended as GitHub gave this one.
       try {
         await credentials.set(COPILOT_KEY, keptAs(answer.pair));
       } catch (error) {
-        // The old pair ended as GitHub gave this one, which can't be kept: neither is any use.
+        // Neither pair is any use now.
         logFailure("Webforge could not keep the GitHub sign-in", error);
         await remove();
         return { status: "keychain-unavailable" };

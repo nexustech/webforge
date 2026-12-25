@@ -167,24 +167,54 @@ describe("the GitHub token to use (6.37b)", () => {
 
 describe("a refresh under way as the pair goes (6.37b)", () => {
   /** A refresh whose answer GitHub holds until `release`. */
-  async function held(reply?: () => Response) {
+  async function held(reply?: Parameters<Fake["once"]>[0]) {
     const set = await signedIn(MINUTE);
     const { promise: gate, resolve: release } = Promise.withResolvers<void>();
     set.gitHub.once(async () => {
       await gate;
-      return (
-        reply?.() ??
-        Response.json({
-          access_token: `${MARKER}-late`,
-          expires_in: 28_800,
-          refresh_token: `${MARKER}-late`,
-        })
-      );
+      if (reply !== undefined) return reply();
+      return Response.json({
+        access_token: `${MARKER}-late`,
+        expires_in: 28_800,
+        refresh_token: `${MARKER}-late`,
+      });
     });
     const asking = set.service.freshGitHubToken();
     await vi.waitFor(() => expect(set.gitHub.asked).toEqual(["refresh"]));
     return { ...set, asking, release };
   }
+
+  /** What `asking` gives, time passing until it does: its reads are real, its pauses aren't. */
+  async function answerOf<T>(asking: Promise<T>): Promise<T> {
+    const settled = vi.fn();
+    asking.then(settled, settled);
+    await vi.waitFor(() => expect(settled).toHaveBeenCalled(), { timeout: 10_000 });
+    return asking;
+  }
+
+  it("keeps the new pair though the file is held for a moment as GitHub answers", async () => {
+    const { service, credentials, asking, release } = await held();
+    // As a file another program holds: `get` says nothing's kept, and `has` throws.
+    vi.spyOn(credentials, "get").mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    vi.spyOn(credentials, "has").mockRejectedValueOnce(new Error("EBUSY"));
+    release();
+    expect(await answerOf(asking)).toEqual(expect.objectContaining({ token: `${MARKER}-late` }));
+    expect(await credentials.get(COPILOT_KEY)).toContain(`${MARKER}-late`);
+    expect(await service.freshGitHubToken()).toEqual(expect.objectContaining({ status: "ok" }));
+  });
+
+  it.each([
+    ["keeps the new pair over", undefined, expect.objectContaining({ token: `${MARKER}-late` })],
+    ["leaves", refusal("bad_refresh_token"), { status: "keychain-unavailable" }],
+  ])("%s an entry that still can't be read", async (_what, reply, answer) => {
+    const { credentials, asking, release, kept } = await held(reply);
+    const before = await kept();
+    const unread = vi.spyOn(credentials, "get").mockResolvedValue(null);
+    release();
+    expect(await answerOf(asking)).toEqual(answer);
+    unread.mockRestore();
+    expect((await kept()) === before).toBe(reply !== undefined);
+  });
 
   it.each(["sign-out", "turn-off"])(
     "keeps nothing after a %s, which doesn't wait for it",
@@ -202,9 +232,12 @@ describe("a refresh under way as the pair goes (6.37b)", () => {
   it.each([
     ["a new pair", undefined],
     ["a refusal", () => Response.json({ error: "bad_refresh_token" })],
+    ["no network", noNetwork],
+    ["GitHub in trouble", () => new Response("", { status: 503 })],
   ])(
     "leaves the pair of a sign-in made meanwhile, and gives its token, on %s",
     async (_what, reply) => {
+      loggedLines();
       const { service, credentials, asking, release } = await held(reply);
       const newer = JSON.stringify({
         accessToken: `${MARKER}-access-9`,
