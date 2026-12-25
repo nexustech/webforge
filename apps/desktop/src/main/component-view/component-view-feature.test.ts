@@ -54,8 +54,8 @@ describe("componentViewFeature (6.23)", () => {
     });
     const ipc = fakeIpc(APP_URL);
     feature.register?.(ipc.ipc, (url) => url === APP_URL);
-    const draw = (title: string, session = SESSION) =>
-      ipc.invoke(componentsChannels.draw, session, card, { title });
+    const draw = (title: string, session = SESSION, component = card) =>
+      ipc.invoke(componentsChannels.draw, session, component, { title });
 
     expect(await draw("x", "33333333-3333-4333-8333-333333333333")).toEqual({
       status: "failed",
@@ -72,19 +72,22 @@ describe("componentViewFeature (6.23)", () => {
     expect(await drawing).toEqual({ status: "drawn", html: "<p>One</p>" });
 
     // Its process has more for itself than the limit, though less of it in use.
-    const second = draw("Two");
+    const second = draw("Two", SESSION, { ...card, source: "another" });
     await view.next();
-    expect(await second).toEqual({ status: "failed", reason: "stopped" });
+    // Then in a view of its own, where it's known to be the one that did it.
+    await expect.poll(() => opened.length).toBe(2);
+    await opened[1]?.next();
+    expect(await second).toEqual({ status: "failed", reason: "failing" });
     expect(getAppMetrics).toHaveBeenCalled();
 
     const third = draw("Three");
-    await expect.poll(() => opened.length).toBe(2);
+    await expect.poll(() => opened.length).toBe(3);
     feature.page?.gone?.();
     expect(await third).toEqual({ status: "failed", reason: "closed" });
-    expect(opened[1]?.window.destroyed).toBe(true);
+    expect(opened[2]?.window.destroyed).toBe(true);
 
     const fourth = draw("Four");
-    await expect.poll(() => opened.length).toBe(3);
+    await expect.poll(() => opened.length).toBe(4);
     feature.site?.closed?.();
     expect(await fourth).toEqual({ status: "failed", reason: "closed" });
   });
@@ -110,5 +113,93 @@ describe("componentViewFeature (6.23)", () => {
     expect(await (await opened[0]?.get("/view.js"))?.text()).toBe("page()");
     feature.page?.gone?.();
     expect(await drawing).toEqual({ status: "failed", reason: "closed" });
+  });
+
+  /** The feature with a `load` the test settles, and what was loaded of it. */
+  function setUp() {
+    const drawing = {
+      draw: vi.fn(async () => ({ status: "drawn", html: "x" }) as const),
+      stop: vi.fn(),
+      forget: vi.fn(),
+    };
+    const loads: PromiseWithResolvers<{ drawingInViews: () => typeof drawing }>[] = [];
+    let quitting = false;
+    const feature = componentViewFeature(
+      {
+        electron: {} as AppElectron,
+        session: { staleReason: () => undefined, projectId: () => "site" },
+        trust: { trusted: async () => () => true },
+        compiler: { compile: async (code) => ({ type: "component-compiled", code }) },
+        mayStart: () => !quitting,
+        pageScript: "",
+        reportCrash: vi.fn(),
+      },
+      () => {
+        const next = Promise.withResolvers<{ drawingInViews: () => typeof drawing }>();
+        loads.push(next);
+        return next.promise;
+      },
+    );
+    const ipc = fakeIpc(APP_URL);
+    feature.register?.(ipc.ipc, (url) => url === APP_URL);
+    return {
+      feature,
+      drawing,
+      loads,
+      arrives: () => loads.at(-1)?.resolve({ drawingInViews: () => drawing }),
+      quit: () => {
+        quitting = true;
+      },
+      draw: () => ipc.invoke(componentsChannels.draw, SESSION, card, {}),
+    };
+  }
+
+  it("loads nothing before the first draw, not even as the site and the window go", () => {
+    const { feature, loads } = setUp();
+    feature.page?.gone?.();
+    feature.site?.closed?.();
+    expect(loads).toHaveLength(0);
+  });
+
+  it("loads once for two draws at once, and tells it from then on as the site and window go", async () => {
+    const { feature, drawing, loads, arrives, draw } = setUp();
+    const both = [draw(), draw()];
+    arrives();
+    expect(await Promise.all(both)).toEqual([
+      { status: "drawn", html: "x" },
+      { status: "drawn", html: "x" },
+    ]);
+    await draw();
+    expect(loads).toHaveLength(1);
+    feature.page?.gone?.();
+    expect(drawing.stop).toHaveBeenCalledOnce();
+    feature.site?.closed?.();
+    expect(drawing.forget).toHaveBeenCalledOnce();
+  });
+
+  it.each(["site", "window", "quit"])(
+    "answers closed when the %s goes as it loads",
+    async (what) => {
+      const { feature, drawing, arrives, quit, draw } = setUp();
+      const asked = draw();
+      if (what === "site") feature.site?.closed?.();
+      else if (what === "window") feature.page?.gone?.();
+      else quit();
+      arrives();
+      expect(await asked).toEqual({ status: "failed", reason: "closed" });
+      expect(drawing.draw).not.toHaveBeenCalled();
+    },
+  );
+
+  it("loads again at the next draw after a load that failed", async () => {
+    const { loads, arrives, draw } = setUp();
+    const both = [draw(), draw()];
+    loads[0]?.reject(new Error("No file"));
+    const unknown = { status: "failed", reason: "unknown" };
+    expect(await Promise.all(both)).toEqual([unknown, unknown]);
+    const next = draw();
+    arrives();
+    expect(await next).toEqual({ status: "drawn", html: "x" });
+    expect(loads).toHaveLength(2);
   });
 });
