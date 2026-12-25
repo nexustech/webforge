@@ -6,6 +6,7 @@ export {
   nearestColour,
   resolveColorRef,
   shadeOf,
+  shownColors,
 } from "./colors.js";
 export type { ContrastIssue, OwnColorIssue } from "./contrast.js";
 export {
@@ -89,6 +90,7 @@ export {
   COLOUR_ROLE_KEYS,
   EVERY_COLOUR,
   FONT_ROLES,
+  IMAGE_COLOURS,
   isEssentialColour,
   isTokenSetting,
   LEADINGS,

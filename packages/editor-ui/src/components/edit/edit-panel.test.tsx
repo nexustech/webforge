@@ -1501,6 +1501,53 @@ describe("style field renderers (1.14 part 2)", () => {
     expect(onClosedGroupsChange).toHaveBeenLastCalledWith(["style:text"]);
   });
 
+  it("marks a folded group that has a warning in it, and an open one by its field's own", async () => {
+    const text = { id: "text", label: "Text" };
+    render(
+      <EditPanel
+        kind="Heading"
+        heading="Heading"
+        single
+        fields={[
+          {
+            name: "bold",
+            kind: "toggle",
+            label: "Bold",
+            group: "content",
+            value: true,
+            optionGroup: text,
+            warning: "Hard to read",
+          },
+          {
+            name: "wide",
+            kind: "toggle",
+            label: "Wide",
+            group: "content",
+            value: true,
+            optionGroup: { id: "layout", label: "Layout" },
+          },
+        ]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup();
+    const heading = (name: string) => screen.getByRole("button", { name });
+    const said = "Something here has a warning: open the group to see it.";
+    const describes = (name: string) =>
+      document.getElementById(heading(name).getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(heading("Text").querySelector("svg.text-warning")).toBeNull();
+
+    await user.click(heading("Text"));
+    await user.click(heading("Layout"));
+    expect(heading("Text").querySelector("svg.text-warning")).not.toBeNull();
+    expect(describes("Text")).toBe(said);
+    expect(heading("Layout").querySelector("svg.text-warning")).toBeNull();
+
+    await user.click(heading("Text"));
+    expect(heading("Text").querySelector("svg.text-warning")).toBeNull();
+  });
+
   it("shows a grey dot while a field uses Desktop's value on this device (UX-19)", () => {
     renderStyle({ responsive: true });
 

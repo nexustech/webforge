@@ -46,16 +46,14 @@ export async function stubFileDialogs(app: ElectronApplication, filePath: string
 }
 
 /**
- * File → Export Site… as the person goes through it (3.3): past the web address prompt when it's
- * asked, with the export dialog as it opens, until the report shows. Gives the report's text, and
- * closes it. A site whose code its owner hasn't confirmed asks about it first (#649): `code` is
- * the answer.
+ * Starts File → Export Site… as the person does (3.3): past the web address prompt when it's asked,
+ * with the export dialog as it opens. A site whose code its owner hasn't confirmed asks about it
+ * first (#649): `code` is the answer.
  */
-export async function exportFromEditor(
+export async function beginExport(
   page: Page,
-  timeout = 30_000,
   code?: "Keep the code" | "Leave it out",
-): Promise<string> {
+): Promise<void> {
   await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
   if (code !== undefined) {
     const asked = page.getByRole("alertdialog", {
@@ -70,6 +68,15 @@ export async function exportFromEditor(
     await answerQuestion(prompt, "Export without it", "The question for the web address");
   }
   await options.getByRole("button", { name: "Export…" }).click();
+}
+
+/** {@link beginExport}, until the report shows. Gives the report's text, and closes it. */
+export async function exportFromEditor(
+  page: Page,
+  timeout = 30_000,
+  code?: "Keep the code" | "Leave it out",
+): Promise<string> {
+  await beginExport(page, code);
   const report = page.getByRole("dialog", { name: "Site exported" });
   await expect(report).toBeVisible({ timeout });
   const text = (await report.textContent()) ?? "";

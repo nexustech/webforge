@@ -5,6 +5,7 @@ import type { Finding } from "@webforge/site-check";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { COLOUR_ROLE_KEYS } from "@webforge/themes";
 import { elementPlaceName, ON_PAGE, pageName, quotablePageName } from "../editor/element-place.js";
+import { imageFileName } from "../editor/image-file-name.js";
 import { colourRefName, type ShortfallWords, shortfallWords } from "../fields/index.js";
 
 /** The menu item `id`, dropdowns' items included. */
@@ -57,7 +58,7 @@ export function describePlace(
     case "pages":
       return t("siteCheck.place.pages");
     case "media":
-      return String(values.name ?? site.media[place.mediaId]?.fileName ?? place.mediaId);
+      return String(values.name ?? imageFileName(place.mediaId, site));
     case "theme":
       // In the Theme tab's words (#1174): "Brand is hard to read on Third surface".
       return t(

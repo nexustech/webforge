@@ -10,6 +10,8 @@ import {
   brandedTheme,
   brandFromImage,
   hexToOklch,
+  inverseColors,
+  ownColorIssues,
   readableShade,
   THEME_SETTING_GROUPS,
   THEME_SETTINGS,
@@ -18,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import { type ProvenanceInput, provenanceOf } from "../editor/provenance.js";
 import {
+  OWN_COLOURS_FIELD,
   suggestedShade,
   THEME_TAB_ROWS,
   themeTabFields,
@@ -111,8 +114,9 @@ describe("the Theme tab's fields (5.57)", () => {
           (field.code !== false || field.warnings.some((each) => /\d:1/.test(each)))) ||
         (field.kind === "select" && field.options.some(({ label }) => /\bpx\b/.test(label))),
     );
-    // Every colour of the page and each kind of text, so it looks at something.
-    expect(coded).toHaveLength(COLOR_ROLES.length + TEXT_STYLES.length);
+    // Every colour of the page and of reversed sections, and each kind of text, so it looks at
+    // something.
+    expect(coded).toHaveLength(COLOR_ROLES.length * 2 + TEXT_STYLES.length);
     expect(coded.filter((field) => !folded.has(field.optionGroup?.id ?? ""))).toEqual([]);
   });
 
@@ -122,14 +126,22 @@ describe("the Theme tab's fields (5.57)", () => {
     expect(names).toEqual([
       "preset",
       ...open.map((role) => `color.${role}`),
+      "imageColours",
+      "ownColors",
+      "oneOffColours",
       ...open.map((role) => `everyColour.${role}`),
       ...COLOR_ROLES.filter((role) => !open.includes(role)).map((role) => `color.${role}`),
+      ...COLOR_ROLES.map((role) => `inverse.${role}`),
       "fonts.pairing",
       "fonts.heading",
       "fonts.body",
       "fonts.accent",
       "textScale",
       ...["h1", "h2", "h3", "h4", "h5", "h6", "body", "small"].map((style) => `textSize.${style}`),
+      ...["h1", "h2", "h3", "h4", "h5", "h6", "body", "small"].flatMap((style) => [
+        `typeScale.${style}.weight`,
+        `typeScale.${style}.leading`,
+      ]),
       "token.animations",
       "token.headings.case",
       "token.headings.tracking",
@@ -154,10 +166,48 @@ describe("the Theme tab's fields (5.57)", () => {
     expect(names).toEqual(THEME_TAB_ROWS.map((row) => row.name));
   });
 
-  it("shows every essential setting", () => {
-    const shown = new Set(THEME_TAB_ROWS.map(({ setting }) => setting.id));
-    const essentials = THEME_SETTINGS.filter((setting) => setting.essential);
-    expect(essentials.filter(({ id }) => !shown.has(id))).toEqual([]);
+  it("has every setting of the theme (TS-23)", () => {
+    const shown = new Set(THEME_TAB_ROWS.map(({ name }) => themeTabSettingOf(name)?.id));
+    expect(THEME_SETTINGS.filter(({ id }) => !shown.has(id))).toEqual([]);
+  });
+
+  it("tells a group's rows apart by name: Heading 1 weight, Heading 1 line height", () => {
+    const labels = themeTabFields(DEFAULT_THEME, [])
+      .filter((field) => field.optionGroup?.id === "textWeight")
+      .map((field) => field.label);
+    expect(labels.slice(0, 2)).toEqual(["Heading 1 weight", "Heading 1 line height"]);
+    expect(new Set(labels).size).toBe(TEXT_STYLES.length * 2);
+  });
+
+  it("shows reversed sections' colours as the theme has them, and a shade that reads there", () => {
+    // Pale words on a pale colour in reversed sections alone, for a theme with colours of its own
+    // there; and one without, whose own are made from the page's.
+    const theme = copyTheme(DEFAULT_THEME);
+    if (theme.inverse === undefined) throw new Error("the default theme has reversed colours");
+    theme.inverse["base-content"] = { ...theme.inverse["base-100"] };
+    const { inverse: _own, ...without } = copyTheme(DEFAULT_THEME);
+    without.colors["neutral-content"] = { ...without.colors.neutral };
+    for (const tokens of [theme, without]) {
+      const field = themeTabFields(tokens, []).find(({ name }) => name === "inverse.base-content");
+      if (field?.kind !== "themeColor") throw new Error("no reversed text colour");
+      expect(field.value).toEqual(inverseColors(tokens)["base-content"]);
+      expect(field.warnings.length).toBeGreaterThan(0);
+      expect(field.suggestion?.()).toEqual({
+        value: readableShade(tokens, "base-content", "inverse"),
+        label: "Use a lighter shade",
+      });
+      // The page's own reads, so it has none.
+      expect(suggestedShade(tokens, "colors", "base-content")).toBeUndefined();
+    }
+  });
+
+  it("gives Your colours no sign for a colour that's hard to read as text: it may be a background's", () => {
+    const theme = copyTheme(DEFAULT_THEME);
+    theme.ownColors = [{ id: "cream", name: "Cream", color: { l: 0.95, c: 0.03, h: 90 } }];
+    expect(ownColorIssues(theme)).not.toEqual([]);
+    const field = themeTabFields(theme, []).find(({ name }) => name === OWN_COLOURS_FIELD);
+    expect(field?.kind).toBe("block");
+    expect(field?.warning).toBeUndefined();
   });
 
   it("finds a group's rows by the group's name, folded or open", () => {
@@ -171,7 +221,7 @@ describe("the Theme tab's fields (5.57)", () => {
     const theme = copyTheme(DEFAULT_THEME);
     // On this light theme, a pale colour reads once darker, and pale words on it once darker too.
     theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
-    const darker = suggestedShade(theme, "primary");
+    const darker = suggestedShade(theme, "colors", "primary");
     expect(darker?.label).toBe("Use a darker shade");
     expect(darker?.value).toEqual(readableShade(theme, "primary"));
     expect(darker?.value.l).toBeLessThan(0.85);
@@ -180,7 +230,7 @@ describe("the Theme tab's fields (5.57)", () => {
     const dark = copyTheme(DEFAULT_THEME);
     dark.colors.neutral = { l: 0.25, c: 0.02, h: 260 };
     dark.colors["neutral-content"] = { l: 0.5, c: 0.02, h: 260 };
-    const lighter = suggestedShade(dark, "neutral-content");
+    const lighter = suggestedShade(dark, "colors", "neutral-content");
     expect(lighter?.label).toBe("Use a lighter shade");
     expect(lighter?.value.l).toBeGreaterThan(0.5);
 
@@ -192,7 +242,7 @@ describe("the Theme tab's fields (5.57)", () => {
     expect(asked()).toBe(darker);
     expect(asked()).toBe(darker);
     // None for a colour that reads, and another theme has its own.
-    expect(suggestedShade(DEFAULT_THEME, "primary")).toBeUndefined();
+    expect(suggestedShade(DEFAULT_THEME, "colors", "primary")).toBeUndefined();
   });
 
   it("reveals what the Edit panel's Theme's: … names as a field the tab draws (CT-3)", () => {
@@ -224,11 +274,13 @@ describe("the Theme tab's fields (5.57)", () => {
     expect(themeTabGroupOf("color.primary")).toBe("colors");
   });
 
-  it("finds the setting each field is for, and none for a field the tab doesn't draw", () => {
+  it("finds the setting each field is for, and none for a tool's or a name it doesn't have", () => {
     expect(themeTabSettingOf("color.primary")).toMatchObject({ kind: "colour", role: "primary" });
     // A colour's second row is the same setting.
     expect(themeTabSettingOf("everyColour.primary")).toBe(themeTabSettingOf("color.primary"));
     expect(themeTabSettingOf("textSize.h2")?.id).toBe("typeScale.h2.size");
-    expect(themeTabSettingOf("inverse.primary")).toBeUndefined();
+    expect(themeTabSettingOf("inverse.primary")).toMatchObject({ palette: "inverse" });
+    expect(themeTabSettingOf("oneOffColours")).toBeUndefined();
+    expect(themeTabSettingOf("nothing")).toBeUndefined();
   });
 });

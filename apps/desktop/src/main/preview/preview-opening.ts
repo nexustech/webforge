@@ -4,6 +4,7 @@ import { snapshotOf } from "../export/export-ipc.js";
 import { log } from "../log.js";
 import type { PreviewBuilder } from "./preview-builder.js";
 import type { PreviewDeps } from "./preview-deps.js";
+import { problemMessage } from "./preview-problem.js";
 import type { PreviewScope, PreviewServer } from "./preview-server.js";
 
 /**
@@ -55,15 +56,18 @@ export function createOpening(
   hooks: OpeningHooks,
 ): Opening {
   let running: Running | undefined;
-  let latest: PreviewJob | undefined;
-  let stale = false;
+  /** The latest site taken: its job, and its images, which a problem names as Media does (#2859). */
+  let latest: { readonly job: PreviewJob; readonly media: SiteContent["media"] } | undefined;
+  /** The one last asked to be built. */
+  let requested: typeof latest;
   // Each site taken in turn: one whose fonts take longer to read never replaces a later one.
   let taken = 0;
 
   const build = () => {
-    if (running === undefined || latest === undefined || !stale) return;
-    stale = false;
-    running.builder.request(latest);
+    if (running === undefined || latest === undefined || latest === requested) return;
+    requested = latest;
+    running.server.building();
+    running.builder.request(latest.job);
   };
 
   const stop = async () => {
@@ -71,7 +75,7 @@ export function createOpening(
     const stopping = running;
     running = undefined;
     latest = undefined;
-    stale = false;
+    requested = undefined;
     if (stopping === undefined) return;
     stopping.builder.close();
     await stopping.server.close();
@@ -86,16 +90,32 @@ export function createOpening(
     const builder = deps.startBuilder(
       (outcome) => {
         if (outcome.type === "previewed") {
-          server.update(outcome);
+          server.update(outcome, builder.busy());
           return;
         }
         log.error("Webforge could not build the preview", { detail: outcome.detail });
-        server.failed();
+        // An edit since is being built: its outcome is the one to tell.
+        if (builder.busy()) return;
+        // One made while nothing watched hasn't been asked for: it may have fixed this already.
+        if (latest !== requested) {
+          build();
+          return;
+        }
+        const { problem } = outcome;
+        // Nothing for the person to fix, so the next page asked for tries again: never by itself,
+        // or a build that always fails would go on for ever. A problem waits for the edit.
+        if (problem === undefined) {
+          requested = undefined;
+          server.failed();
+        } else server.failed(problemMessage(problem, requested?.media ?? []));
       },
       (hash) => site.readMedia(hash),
     );
     // A browser that starts watching gets the latest edits built.
-    server.onWatch(build);
+    server.onWatch(() => {
+      build();
+      return builder.busy();
+    });
     server.onPhoneStopped(hooks.phoneStopped);
     running = { server, builder, sessionId, shown: false };
     return running;
@@ -109,8 +129,7 @@ export function createOpening(
       const turn = ++taken;
       const job = await deps.jobFor(snapshotOf(site));
       if (turn !== taken) return;
-      latest = job;
-      stale = true;
+      latest = { job, media: site.media };
     },
     build,
     async listen(sessionId, scope, host) {

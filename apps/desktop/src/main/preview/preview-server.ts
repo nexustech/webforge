@@ -7,7 +7,7 @@ import { listenOnUsablePort } from "@webforge/publish/ports";
 import { THEME_VALUES_MARKER } from "@webforge/themes";
 import { z } from "zod";
 import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
-import { LIVE_RELOAD_SCRIPT } from "./preview-live-reload.js";
+import { logFailure } from "../log.js";
 
 /** A build the preview shows: the worker's answer, the files that changed and those gone. */
 export type PreviewBuild = Extract<PreviewOutcome, { type: "previewed" }>;
@@ -43,8 +43,16 @@ export type PreviewServer = {
    * kept a page open, for a while (S9).
    */
   onPhoneStopped(listener: () => void): void;
-  /** Takes a build: its files are served from now on, and the browsers told what changed. */
-  update(build: PreviewBuild): void;
+  /**
+   * A build has been asked for: a browser that opens the preview from now on is told if it fails
+   * for something the person can fix ({@link failed}), as it may have been given an older build.
+   */
+  building(): void;
+  /**
+   * Takes a build: its files are served from now on, and the browsers told what changed. `more`
+   * when another build is under way already.
+   */
+  update(build: PreviewBuild, more?: boolean): void;
   /**
    * Takes a version's build (Version History's Preview, 4.6): served on this computer under
    * {@link VERSION_PATH}, as it is, without the live reload script, so the editor's changes never
@@ -59,12 +67,21 @@ export type PreviewServer = {
   showCapture(build: PreviewBuild | undefined): void;
   /** Takes the editor to `page` (`about.html`): the browsers showing another page go there. */
   show(page: string): void;
-  /** A build failed: pages waiting for the first one are told it isn't ready, at once. */
-  failed(): void;
+  /**
+   * A build failed: pages waiting for one are answered at once. With a `message`, which says what
+   * the person can fix (#2859), every page asked for gets it until a build works, and a browser
+   * opened since the build was asked for is sent to it. One already open stays as it is, and goes
+   * where the editor went once a build works. Without a message, the last good build is still
+   * served, and before the first a page is told it isn't ready.
+   */
+  failed(message?: string): void;
   /** How many browsers are showing the preview now. */
   watching(): number;
-  /** Called when a browser starts showing the preview, so the latest edits can be built. */
-  onWatch(listener: () => void): void;
+  /**
+   * Called when a browser starts showing the preview, so the latest edits can be built; returns
+   * whether a build is under way, which a page asked for while there's a problem waits for.
+   */
+  onWatch(listener: () => boolean): void;
   /** Stops listening, closing every connection. */
   close(): Promise<void>;
 };
@@ -131,8 +148,8 @@ export function changedValues(before: string, after: string): string | undefined
   return after.slice(to);
 }
 
-/** How long a page asked for before the first build waits for it before giving up. */
-const FIRST_BUILD_WAIT_MS = 120_000;
+/** How long a page asked for waits for a build, where it needs one, before giving up. */
+const BUILD_WAIT_MS = 120_000;
 
 /** How often an open event stream is told the server is still there (a phone may drop it). */
 const KEEP_ALIVE_MS = 20_000;
@@ -186,6 +203,10 @@ const watchedSchema = z.object({
     .regex(/^\d{1,15}$/)
     .transform(Number)
     .catch(0),
+  /** The person came to it by Back or Forward (#2531). */
+  back: z.literal("1").optional().catch(undefined),
+  /** The browser tab it's in, by a name of the script's own (#2859). */
+  tab: z.string().max(40).catch(""),
 });
 
 /** What a `css` event says: the stylesheet to take in place. */
@@ -202,11 +223,19 @@ const eventMessage = (event: string, data: unknown) =>
  * listener has its own base, the phone's a new one each time it starts, and answers only requests
  * naming its own address (S9, S24). The phone's stops by itself after `phoneIdleMs` unused. Pages
  * get the live reload script; `__webforge/events` is the stream of what changed. Until the first
- * build, a page asked for waits for it.
+ * build, a page asked for waits for it; after one that failed for something the person can fix,
+ * pages say what (#2859).
  */
 export function createPreviewServer(
-  options: { readonly phoneIdleMs?: number } = {},
+  options: {
+    readonly phoneIdleMs?: number;
+    /** Loads the live reload script; a test's own can fail. */
+    readonly loadScript?: () => Promise<string>;
+  } = {},
 ): PreviewServer {
+  const loadScript =
+    options.loadScript ??
+    (async () => (await import("./preview-live-reload.js")).LIVE_RELOAD_SCRIPT);
   const phoneIdleMs = options.phoneIdleMs ?? PHONE_IDLE_MS;
   const base = newBase();
   const encoder = new TextEncoder();
@@ -223,11 +252,28 @@ export function createPreviewServer(
   /** The version of the last change that reloaded every page: an asset's, or a full build's. */
   let everything = 0;
   let built = false;
-  /** The pages asked for before the first build, each answered with it, or as not ready. */
-  const waiting = new Set<(ready: boolean) => void>();
-  /** The open event streams, each with the listener it came through. */
-  const streams = new Map<ServerResponse, Listener>();
-  const watchers = new Set<() => void>();
+  /** What stopped the last build, in words for the person who can fix it (#2859). */
+  let problem: string | undefined;
+  /** Whether there has been one: a script that missed its end is told as it connects. */
+  let hadProblem = false;
+  /** Each browser tab that has shown the preview, in the order they first did (#2859). */
+  const tabs = new Map<string, number>();
+  /**
+   * What was open when the first build since the last good one was asked for: its streams, and how
+   * many tabs had shown the preview. None while the last good build is the latest.
+   */
+  let openBefore:
+    | { readonly streams: ReadonlySet<ServerResponse>; readonly tabs: number }
+    | undefined;
+  /** The pages waiting for a build, each answered with it, or with why there is none. */
+  const waiting = new Set<() => void>();
+  /** The editor's last move to a page: a new object each time, told apart by which it is (#2531). */
+  let shown = { page: "" };
+  /** What {@link shown} was when each page was last asked for. */
+  const askedAt = new Map<string, typeof shown>();
+  /** The open event streams, each with the listener it came through and its tab. */
+  const streams = new Map<ServerResponse, { readonly listener: Listener; readonly tab: string }>();
+  const watchers = new Set<() => boolean>();
   const phoneStopped = new Set<() => void>();
   const servers = new Map<PreviewScope, Listener>();
 
@@ -247,7 +293,7 @@ export function createPreviewServer(
     clearTimeout(phone.idle);
     phone.idle = setTimeout(() => {
       if (servers.get("network") !== phone) return;
-      if ([...streams.values()].includes(phone)) {
+      if ([...streams.values()].some(({ listener }) => listener === phone)) {
         stillUsed(phone);
         return;
       }
@@ -261,6 +307,24 @@ export function createPreviewServer(
   const send = (event: string, data: unknown) => {
     const message = eventMessage(event, data);
     for (const stream of streams.keys()) stream.write(message);
+  };
+
+  const whatIsOpen = () => ({ streams: new Set(streams.keys()), tabs: tabs.size });
+
+  /**
+   * Whether `stream`'s tab was opened since the build that failed was asked for: it may have been
+   * given the last good build, and nobody has told it what's wrong (#2859).
+   */
+  const openedSince = (stream: ServerResponse, tab: string) =>
+    openBefore !== undefined &&
+    !openBefore.streams.has(stream) &&
+    (tabs.get(tab) ?? openBefore.tabs) >= openBefore.tabs;
+
+  /** Forgets the problem, if there was one: the pages kept where they were go on. */
+  const goOn = () => {
+    if (problem === undefined) return;
+    problem = undefined;
+    send("works", {});
   };
 
   /**
@@ -277,9 +341,17 @@ export function createPreviewServer(
    */
   const stampOf = (page: string) => Math.max(pageVersion(page), stylesheetVersion());
 
-  const notReady = (response: ServerResponse) => {
+  /** Tells the watchers a browser shows the preview; whether a build is under way for it. */
+  const watched = () => [...watchers].map((watcher) => watcher()).includes(true);
+
+  const answerWaiting = () => {
+    for (const answer of [...waiting]) answer();
+  };
+
+  /** Why there's no page: plain text, as it can hold a name the person typed. */
+  const noPage = (response: ServerResponse) => {
     response.writeHead(503, { ...COMMON_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
-    response.end(t("preview.notReady"));
+    response.end(problem ?? t("preview.notReady"));
   };
 
   const notFound = (response: ServerResponse) => {
@@ -320,6 +392,19 @@ export function createPreviewServer(
     response.end(head ? undefined : body);
   };
 
+  /**
+   * The live reload script, loaded once a page asks for it: main's start-up never needs it. A
+   * failure isn't kept: the next request tries again.
+   */
+  const serveScript = async (response: ServerResponse, head: boolean) => {
+    const script = await loadScript();
+    response.writeHead(200, {
+      ...COMMON_HEADERS,
+      "Content-Type": "text/javascript; charset=utf-8",
+    });
+    response.end(head ? undefined : script);
+  };
+
   const openStream = (
     listener: Listener,
     request: IncomingMessage,
@@ -331,23 +416,39 @@ export function createPreviewServer(
       "Content-Type": "text/event-stream; charset=utf-8",
       Connection: "keep-alive",
     });
-    // A dropped stream comes back after a second. It isn't told the page shown: a visitor who
-    // followed a link to another page stays there until the editor shows another.
+    // A dropped stream comes back after a second.
     response.write("retry: 1000\n\n");
     // A page that connects behind what is built catches up at once (#2521): one reloading as the
     // next build landed missed what that build sent, as nothing was listening then. Told to this
     // browser alone: a page behind its own changes reloads; one behind the stylesheet alone (it
     // loaded during a colour drag, say) swaps it, so a drag never keeps a page reloading.
-    const { page, v } = watchedSchema.parse(Object.fromEntries(url.searchParams));
-    if (pageVersion(page) > v) response.write(eventMessage("reload", { pages: [], all: true }));
-    else if (stylesheetVersion() > v) response.write(eventMessage("css", SWAP_STYLESHEET));
-    streams.set(response, listener);
+    const { page, v, back, tab } = watchedSchema.parse(Object.fromEntries(url.searchParams));
+    if (tab !== "" && !tabs.has(tab)) tabs.set(tab, tabs.size);
+    // While there's a problem, a page would be reloaded to its message: right for one opened since
+    // the build was asked for, while the rest are kept as they are, whatever else they're told.
+    const unaware = problem !== undefined && openedSince(response, tab);
+    if (problem !== undefined && !unaware) response.write(eventMessage("stopped", {}));
+    // The editor showed another page after this one was asked for, before it could be told (#2531):
+    // it goes there, which is all it needs. A visitor who has followed a link since asked for their
+    // page after that, so they stay. One who came Back may have it from their browser with nothing
+    // asked, so they stay too.
+    const asked = askedAt.get(page);
+    const missedShow = back === undefined && asked !== undefined && asked !== shown;
+    if (missedShow && shown.page !== page) {
+      response.write(eventMessage("show", { page: shown.page }));
+    } else if (unaware || pageVersion(page) > v) {
+      response.write(eventMessage("reload", { pages: [], all: true }));
+    } else if (stylesheetVersion() > v) {
+      response.write(eventMessage("css", SWAP_STYLESHEET));
+    }
+    if (hadProblem && problem === undefined) response.write(eventMessage("works", {}));
+    streams.set(response, { listener, tab });
     const alive = setInterval(() => response.write(": alive\n\n"), KEEP_ALIVE_MS);
     request.on("close", () => {
       clearInterval(alive);
       streams.delete(response);
     });
-    for (const watcher of watchers) watcher();
+    watched();
   };
 
   const handle = (
@@ -384,11 +485,10 @@ export function createPreviewServer(
       return;
     }
     if (path === "__webforge/live.js") {
-      response.writeHead(200, {
-        ...COMMON_HEADERS,
-        "Content-Type": "text/javascript; charset=utf-8",
+      serveScript(response, head).catch((error: unknown) => {
+        logFailure("Webforge could not serve the preview's script", error);
+        response.destroy();
       });
-      response.end(head ? undefined : LIVE_RELOAD_SCRIPT);
       return;
     }
     if (path === "__webforge/events") {
@@ -417,24 +517,70 @@ export function createPreviewServer(
       return;
     }
     const wanted = pageFile(path);
-    if (built) {
+    // As it's asked for, before any wait: the editor may show another page while it's held (#2531).
+    const asked = shown;
+    const serve = () => {
+      // Only a page there is, so what's kept is never more than the site's pages.
+      if (!head && html && files.has(wanted)) askedAt.set(wanted, asked);
       serveFile(wanted, listener, request, response, head);
+    };
+    const html = wanted.endsWith(".html");
+    // The latest edits are asked for before a page is given: if they can't be built, it's a page
+    // opened since, which is told so (#2859).
+    const building = (html || !built) && watched();
+    // A problem is looked at before the browser's own copy of the page can be called current (a
+    // 304). What an open page shows, its images and styles, is served all the same.
+    const servable = () => built && (problem === undefined || !html);
+    if (servable()) {
+      serve();
       return;
     }
-    // Before the first build: wait for it, then answer; a browser opened at once gets its page.
-    for (const watcher of watchers) watcher();
-    const answer = (ready: boolean) => {
+    // Before the first build, or once edits may have fixed the problem: wait for the build, then
+    // answer; a browser opened at once gets its page. With nothing to build, the problem stands.
+    if (!building && problem !== undefined) {
+      noPage(response);
+      return;
+    }
+    const answer = () => {
       clearTimeout(timer);
       waiting.delete(answer);
-      if (ready) serveFile(wanted, listener, request, response, head);
-      else notReady(response);
+      if (servable()) serve();
+      else noPage(response);
     };
-    const timer = setTimeout(() => answer(false), FIRST_BUILD_WAIT_MS);
+    const timer = setTimeout(answer, BUILD_WAIT_MS);
     waiting.add(answer);
     request.on("close", () => {
       clearTimeout(timer);
       waiting.delete(answer);
     });
+  };
+
+  /** Tells the browsers what `build` `changed`, whose `stylesheet` was the one before it. */
+  const tellBrowsers = (
+    build: PreviewBuild,
+    changed: readonly string[],
+    stylesheet: Uint8Array | undefined,
+  ) => {
+    if (changed.length === 0) return;
+    if (changed.every((path) => path === PREVIEW_STYLESHEET)) {
+      // The theme's values alone (a colour, a size): sent as they are, nothing to download.
+      const next = files.get(PREVIEW_STYLESHEET);
+      const values =
+        stylesheet === undefined || next === undefined
+          ? undefined
+          : changedValues(decoder.decode(stylesheet), decoder.decode(next));
+      if (values !== undefined) send("values", { css: values });
+      else send("css", SWAP_STYLESHEET);
+      return;
+    }
+    // Pages that changed reload; anything else (an image, the script) reloads every page.
+    const pages = changed.filter((path) => path.endsWith(".html"));
+    const assets = changed.some((path) => !path.endsWith(".html") && path !== PREVIEW_STYLESHEET);
+    const all = build.full || assets;
+    if (all) everything = version;
+    send("reload", { pages, all });
+    // The stylesheet changed with some pages: the pages that don't reload take it in place.
+    if (!all && changed.includes(PREVIEW_STYLESHEET)) send("css", SWAP_STYLESHEET);
   };
 
   return {
@@ -479,7 +625,10 @@ export function createPreviewServer(
       servers.delete(scope);
       await closeServer(running);
     },
-    update(build) {
+    building() {
+      openBefore ??= whatIsOpen();
+    },
+    update(build, more = false) {
       const stylesheet = files.get(PREVIEW_STYLESHEET);
       if (build.full) files = new Map();
       for (const { path, data } of build.changed) files.set(path, data);
@@ -487,31 +636,12 @@ export function createPreviewServer(
       const changed = [...build.changed.map((file) => file.path), ...build.removed];
       // A removed page's version moves on too: one served before is behind (#2521).
       for (const path of changed) versions.set(path, ++version);
-      if (!built) {
-        built = true;
-        for (const answer of [...waiting]) answer(true);
-        return;
-      }
-      if (changed.length === 0) return;
-      if (changed.every((path) => path === PREVIEW_STYLESHEET)) {
-        // The theme's values alone (a colour, a size): sent as they are, nothing to download.
-        const next = files.get(PREVIEW_STYLESHEET);
-        const values =
-          stylesheet === undefined || next === undefined
-            ? undefined
-            : changedValues(decoder.decode(stylesheet), decoder.decode(next));
-        if (values !== undefined) send("values", { css: values });
-        else send("css", SWAP_STYLESHEET);
-        return;
-      }
-      // Pages that changed reload; anything else (an image, the script) reloads every page.
-      const pages = changed.filter((path) => path.endsWith(".html"));
-      const assets = changed.some((path) => !path.endsWith(".html") && path !== PREVIEW_STYLESHEET);
-      const all = build.full || assets;
-      if (all) everything = version;
-      send("reload", { pages, all });
-      // The stylesheet changed with some pages: the pages that don't reload take it in place.
-      if (!all && changed.includes(PREVIEW_STYLESHEET)) send("css", SWAP_STYLESHEET);
+      openBefore = more ? whatIsOpen() : undefined;
+      if (built) tellBrowsers(build, changed, stylesheet);
+      // After what changed: a page kept where it was then goes on to the editor's page.
+      goOn();
+      built = true;
+      answerWaiting();
     },
     showVersion(build) {
       versionFiles = new Map(build.changed.map(({ path, data }) => [path, data]));
@@ -520,17 +650,32 @@ export function createPreviewServer(
       captureFiles = new Map(build?.changed.map(({ path, data }) => [path, data]));
     },
     show(page) {
+      shown = { page };
       send("show", { page });
     },
-    failed() {
-      for (const answer of [...waiting]) answer(false);
+    failed(message) {
+      if (message === undefined) {
+        openBefore = undefined;
+        goOn();
+      } else {
+        problem = message;
+        hadProblem = true;
+        for (const [stream, { tab }] of streams) {
+          stream.write(
+            openedSince(stream, tab)
+              ? eventMessage("reload", { pages: [], all: true })
+              : eventMessage("stopped", {}),
+          );
+        }
+      }
+      answerWaiting();
     },
     watching: () => streams.size,
     onWatch(listener) {
       watchers.add(listener);
     },
     async close() {
-      for (const answer of [...waiting]) answer(false);
+      answerWaiting();
       for (const stream of streams.keys()) stream.end();
       streams.clear();
       const stopping = [...servers.values()];

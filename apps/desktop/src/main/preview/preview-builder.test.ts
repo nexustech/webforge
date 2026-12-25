@@ -37,7 +37,9 @@ const settle = async () => {
 const reply = (made: ReturnType<typeof fakeWorker>, outcome: Record<string, unknown>) =>
   made.answer({ id: made.jobs.at(-1)?.id, ...outcome });
 
-function builderOf(options: { idleMs?: number; readMedia?: () => Promise<undefined> } = {}) {
+function builderOf(
+  options: { idleMs?: number; readMedia?: () => Promise<undefined>; onBuilt?: () => void } = {},
+) {
   const workers: ReturnType<typeof fakeWorker>[] = [];
   const outcomes: PreviewOutcome[] = [];
   const builder = createPreviewBuilder(
@@ -48,7 +50,10 @@ function builderOf(options: { idleMs?: number; readMedia?: () => Promise<undefin
     },
     {
       readMedia: options.readMedia ?? (async () => undefined),
-      onBuilt: (outcome) => outcomes.push(outcome),
+      onBuilt: (outcome) => {
+        outcomes.push(outcome);
+        options.onBuilt?.();
+      },
       ...(options.idleMs === undefined ? {} : { idleMs: options.idleMs }),
     },
   );
@@ -81,6 +86,22 @@ describe("createPreviewBuilder (3.2)", () => {
     expect(outcomes).toEqual([built, built]);
     // One worker for them all: it keeps what it built.
     expect(names()).toHaveLength(2);
+  });
+
+  it("is busy until the last build asked for is told, not while an earlier one is (#2859)", async () => {
+    const busy: boolean[] = [];
+    const { builder, latest } = builderOf({ onBuilt: () => busy.push(builder.busy()) });
+    expect(builder.busy()).toBe(false);
+
+    builder.request(job("one"));
+    builder.request(job("two"));
+    expect(builder.busy()).toBe(true);
+    for (let build = 0; build < 2; build += 1) {
+      reply(latest(), built);
+      await settle();
+    }
+
+    expect(busy).toEqual([true, false]);
   });
 
   it("answers the worker's reads of the site's images", async () => {

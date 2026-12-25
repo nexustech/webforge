@@ -340,6 +340,33 @@ describe("runExport", () => {
   );
 
   it(
+    "names an image too tall to export, writing nothing (#2851)",
+    async () => {
+      const destination = join(tempDir(), "site");
+      const site = sampleSite();
+      const tall = {
+        ...site,
+        media: site.media.map((item) =>
+          item.id === "hero-photo"
+            ? { ...item, mimeType: "image/png" as const, data: pngHeader(640, 20_000, 29) }
+            : item,
+        ),
+      };
+
+      const outcome = await runExport(await job(tall, destination), loadResources, channel());
+
+      expect(outcome).toEqual({
+        type: "failed",
+        code: "image-too-tall",
+        detail: "image-too-tall",
+        image: "hero-photo",
+      });
+      expect(existsSync(destination)).toBe(false);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
     "names the page to rename when Windows keeps its name, writing nothing (R16)",
     async () => {
       const destination = join(tempDir(), "site");

@@ -1,26 +1,20 @@
 import { Check, cn, Message, Select } from "@webforge/editor-ui";
 import { type MessageKey, t } from "@webforge/i18n";
-import { optionsOf } from "@webforge/i18n/components";
-import { TEXT_SIZES, type TextStyle, type ThemeTokens } from "@webforge/model";
-import {
-  isTokenSetting,
-  LEADINGS,
-  oklchCss,
-  type ThemeSetting,
-  type TokenSetting,
-  tokenValue,
-  WEIGHTS,
-} from "@webforge/themes";
+import type { TextStyle, ThemeTokens } from "@webforge/model";
+import { isTokenSetting, oklchCss, type TokenSetting, tokenValue } from "@webforge/themes";
 import { type CSSProperties, useId } from "react";
 import { previewFamily, TEXT_PX } from "../../fields/index.js";
-import { settingLabel, tokenOptions } from "../theme-controls.js";
+import {
+  settingLabel,
+  type TextStepSetting,
+  textPartOptions,
+  textStepChange,
+  tokenOptions,
+} from "../theme-controls.js";
 import { STUDIO_SETTINGS } from "./studio-settings.js";
 
 /** A text style's step, as the type scale keeps it. */
 type TextStep = ThemeTokens["typeScale"][TextStyle];
-
-/** One part of one text style: a cell of the table. */
-type TextStepSetting = Extract<ThemeSetting, { readonly kind: "textStep" }>;
 
 /** One of a text style's parts: a column of the table. */
 type TextPart = TextStepSetting["part"];
@@ -46,24 +40,6 @@ const PART_HEADINGS: Readonly<Record<TextPart, MessageKey>> = {
 /** The tokens shown with the text: links' underline. */
 const TOKENS = STUDIO_SETTINGS.text.filter(isTokenSetting);
 
-/** The change of `part` to `value`, if it is one of the part's values. */
-function stepChange(part: TextPart, value: string | number): Partial<TextStep> | undefined {
-  switch (part) {
-    case "size": {
-      const size = TEXT_SIZES.find((each) => each === value);
-      return size === undefined ? undefined : { size };
-    }
-    case "weight": {
-      const weight = WEIGHTS.find((each) => each === value);
-      return weight === undefined ? undefined : { weight };
-    }
-    case "leading": {
-      const leading = LEADINGS.find((each) => each === value);
-      return leading === undefined ? undefined : { leading };
-    }
-  }
-}
-
 /** Each line height in CSS, as Tailwind's `leading-*` has them. */
 const LEADING_CSS: Readonly<Record<TextStep["leading"], number>> = {
   tight: 1.25,
@@ -72,27 +48,24 @@ const LEADING_CSS: Readonly<Record<TextStep["leading"], number>> = {
 };
 
 /** A select of `options` for one part of a text style, labelled by its row and its column. */
-function StepSelect<V extends string | number>({
+function StepSelect({
   labelledBy,
   value,
   options,
   onChange,
 }: {
   readonly labelledBy: string;
-  readonly value: V;
-  readonly options: readonly { readonly value: V; readonly label: string }[];
-  readonly onChange: (value: V) => void;
+  readonly value: string;
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly onChange: (value: string) => void;
 }) {
   return (
     <Select
       aria-labelledby={labelledBy}
       className="h-7 w-full text-xs"
-      options={options.map((option) => ({ value: String(option.value), label: option.label }))}
-      value={String(value)}
-      onChange={(event) => {
-        const chosen = options.find((option) => String(option.value) === event.currentTarget.value);
-        if (chosen !== undefined) onChange(chosen.value);
-      }}
+      options={options}
+      value={value}
+      onChange={(event) => onChange(event.currentTarget.value)}
     />
   );
 }
@@ -153,17 +126,6 @@ export function StudioText({
 }) {
   const columnId = useId();
   const rowId = useId();
-  // Each part's values in words; a cell offers those its setting has.
-  const words: Readonly<
-    Record<TextPart, readonly { readonly value: string | number; readonly label: string }[]>
-  > = {
-    size: TEXT_SIZES.map((size) => ({
-      value: size,
-      label: t("theme.textSize.option", { px: TEXT_PX[size] }),
-    })),
-    weight: optionsOf("theme.studio.weight.", WEIGHTS),
-    leading: optionsOf("theme.studio.leading.", LEADINGS),
-  };
   const textColour = oklchCss(theme.colors["base-content"]);
   return (
     <div className="flex flex-col gap-4">
@@ -216,12 +178,10 @@ export function StudioText({
                       {setting === undefined ? null : (
                         <StepSelect
                           labelledBy={`${nameId} ${columnId}-${part}`}
-                          value={step[part]}
-                          options={words[part].filter((each) =>
-                            setting.values.includes(each.value),
-                          )}
+                          value={String(step[part])}
+                          options={textPartOptions(setting)}
                           onChange={(value) => {
-                            const change = stepChange(part, value);
+                            const change = textStepChange(part, value);
                             if (change !== undefined) onStep(style, change);
                           }}
                         />

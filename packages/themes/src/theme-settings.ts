@@ -155,11 +155,15 @@ type Undecided<Setting> = Setting extends unknown ? Omit<Setting, "essential"> :
 /** The group with all the page's colours: the five essential ones are shown there again, with codes. */
 export const EVERY_COLOUR = "everyColour";
 
+/** The group with the colours an image suggests: a way to set the brand colours, with no setting. */
+export const IMAGE_COLOURS = "imageColours";
+
 /**
  * The groups that start folded in the Theme tab, the same in Simple and Advanced mode (TS-20):
  * codes, sizes in px and what few people change, one step away. Every other group starts open.
  */
 const FOLDED_GROUPS: ReadonlySet<string> = new Set([
+  IMAGE_COLOURS,
   "ownColours",
   EVERY_COLOUR,
   "reversed",
@@ -368,9 +372,14 @@ export const THEME_SETTINGS: readonly ThemeSetting[] = SETTINGS.map((setting) =>
 /** A group of the theme's settings, and whether it starts folded in the Theme tab (TS-20). */
 type ThemeSettingGroup = { readonly id: string; readonly folded: boolean };
 
-/** The groups, in the order they show: the theme's own, then the tokens'. */
+/**
+ * The groups, in the order they show: the theme's own, then the tokens'. Colours from an image,
+ * which hold no setting, follow the colours they set.
+ */
 export const THEME_SETTING_GROUPS: readonly ThemeSettingGroup[] = [
-  ...new Set(THEME_SETTINGS.map((setting) => setting.group)),
+  ...new Set(
+    THEME_SETTINGS.flatMap(({ group }) => (group === "colors" ? [group, IMAGE_COLOURS] : [group])),
+  ),
 ].map((id) => ({ id, folded: FOLDED_GROUPS.has(id) }));
 
 /**

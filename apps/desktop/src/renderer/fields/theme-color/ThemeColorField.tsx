@@ -58,7 +58,7 @@ export function ThemeColorField({
   const suggested = suggestion === undefined ? undefined : oklchSchema.safeParse(suggestion.value);
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {/* Its colour is a change once it closes, not at every step of a drag, which only shows
             it (5.30); the stored colour shows again when a change is declined (D7). */}
         <ColourPicker
@@ -79,7 +79,8 @@ export function ThemeColorField({
             <Input
               id={hexId}
               aria-labelledby={`${labelId} ${hexLabelId}`}
-              className="w-0 flex-1 font-mono text-xs"
+              // Room for a whole code, "#405f39": under the swatch where the column is too narrow.
+              className="w-0 min-w-[calc(7ch+1.25rem)] flex-1 font-mono text-xs"
               value={text}
               spellCheck={false}
               disabled={disabled}

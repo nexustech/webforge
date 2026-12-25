@@ -19,6 +19,8 @@ export type PreviewBuilder = {
    * while a build runs is built once, with every edit before it, never one by one.
    */
   request(job: PreviewJob): void;
+  /** Whether a build is under way, or waiting: its outcome is still to come. */
+  busy(): boolean;
   /** Stops the worker, and what it kept in memory goes with it: the site or its preview closed. */
   close(): void;
 };
@@ -62,6 +64,7 @@ export function createPreviewBuilder(
       waiting = job;
       next();
     },
+    busy: () => building || waiting !== undefined,
     close() {
       closed = true;
       waiting = undefined;

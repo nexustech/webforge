@@ -51,6 +51,22 @@ describe("createDrawing (5.22, #2511)", () => {
     await saved;
   });
 
+  it("gives the problem that stopped its build, and nothing for a failure that names none (#2859)", async () => {
+    const { drawing, builder, finish } = drawingOf();
+    const draw = vi.fn(async () => "drawn");
+    const problem = { code: "image-too-tall", image: "menu" } as const;
+    const named = drawing.render(SITE_A, siteContent("Now"), "index.html", draw);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    finish({ type: "preview-failed", detail: "image-too-tall", problem });
+    expect(await named).toEqual({ problem });
+
+    const unnamed = drawing.render(SITE_A, siteContent("Now"), "index.html", draw);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
+    finish({ type: "preview-failed", detail: "missing-font" });
+    expect(await unnamed).toEqual({});
+    expect(draw).not.toHaveBeenCalled();
+  });
+
   it("sees a stop made while its build runs: it reads the running preview, never a copy", async () => {
     const { drawing, state, builder, finish } = drawingOf();
     const draw = vi.fn(async () => "drawn");
@@ -62,7 +78,7 @@ describe("createDrawing (5.22, #2511)", () => {
     state.running = { server: fakePreviewServer().server, sessionId: SITE_A, shown: true };
     finish(BUILT);
 
-    expect(await drawn).toBeUndefined();
+    expect(await drawn).toEqual({});
     expect(draw).not.toHaveBeenCalled();
     expect(started?.server.showCapture).not.toHaveBeenCalled();
     // The new preview was shown: the drawing leaves it running.
@@ -76,14 +92,14 @@ describe("createDrawing (5.22, #2511)", () => {
     const first = drawing.render(SITE_A, siteContent("Now"), "index.html", draw);
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     finish(BUILT);
-    expect(await first).toBe("drawn");
+    expect(await first).toEqual({ drawn: "drawn" });
     expect(state.running).toBeUndefined();
 
     const second = drawing.render(SITE_A, siteContent("Now"), "index.html", draw);
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
     if (state.running !== undefined) state.running.shown = true;
     finish(BUILT);
-    expect(await second).toBe("drawn");
+    expect(await second).toEqual({ drawn: "drawn" });
     expect(state.running?.shown).toBe(true);
   });
 
@@ -99,14 +115,14 @@ describe("createDrawing (5.22, #2511)", () => {
       expect(builder.request).toHaveBeenCalledOnce();
 
       await vi.advanceTimersByTimeAsync(1_000);
-      expect(await late).toBeUndefined();
+      expect(await late).toEqual({});
       expect(builder.close).toHaveBeenCalledOnce();
 
       // Then the next is built and drawn.
       await vi.advanceTimersByTimeAsync(0);
       expect(builder.request).toHaveBeenCalledTimes(2);
       finish(BUILT);
-      expect(await next).toMatch(/^http:\/\/127\.0\.0\.1:5001\/.*\/index\.html$/);
+      expect((await next).drawn).toMatch(/^http:\/\/127\.0\.0\.1:5001\/.*\/index\.html$/);
       expect(draw).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
@@ -127,13 +143,13 @@ describe("createDrawing (5.22, #2511)", () => {
     givenUp.abort();
     finish(BUILT);
 
-    expect(await first).toMatch(/index\.html$/);
+    expect((await first).drawn).toMatch(/index\.html$/);
     // The next is the second built: the one given up never was.
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
     expect(built()).toEqual(["First", "Next"]);
-    expect(await dropped).toBeUndefined();
+    expect(await dropped).toEqual({});
     finish(BUILT);
-    expect(await next).toMatch(/index\.html$/);
+    expect((await next).drawn).toMatch(/index\.html$/);
   });
 
   it("starts no builder for a drawing given up while its job is made (#2129)", async () => {
@@ -153,7 +169,7 @@ describe("createDrawing (5.22, #2511)", () => {
     givenUp.abort();
     jobMade?.();
 
-    expect(await dropped).toBeUndefined();
+    expect(await dropped).toEqual({});
     expect(deps.startBuilder).not.toHaveBeenCalled();
     expect(builder.request).not.toHaveBeenCalled();
   });
@@ -190,7 +206,7 @@ describe("createDrawing (5.22, #2511)", () => {
     givenUp.abort();
     started?.();
 
-    expect(await dropped).toBeUndefined();
+    expect(await dropped).toEqual({});
     expect(jobFor).not.toHaveBeenCalled();
     expect(deps.startBuilder).not.toHaveBeenCalled();
     // The preview it started, shown to nobody, is stopped again.
@@ -211,13 +227,13 @@ describe("createDrawing (5.22, #2511)", () => {
     givenUp.abort();
 
     await vi.waitFor(() => expect(builder.close).toHaveBeenCalledOnce());
-    expect(await dropped).toBeUndefined();
+    expect(await dropped).toEqual({});
     expect(started?.server.showCapture).not.toHaveBeenCalled();
     // Its preview, started for it and shown to nobody, is stopped before the next drawing starts.
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
     expect(state.running).not.toBe(started);
     finish(BUILT);
-    expect(await next).toMatch(/index\.html$/);
+    expect((await next).drawn).toMatch(/index\.html$/);
     expect(draw).toHaveBeenCalledOnce();
   });
 });

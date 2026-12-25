@@ -1,8 +1,9 @@
 import type { Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
-import { BuildError, RUNS_ALL_CODE } from "@webforge/pipeline";
+import { RUNS_ALL_CODE } from "@webforge/pipeline";
 import type { ComponentLibrary } from "@webforge/site-components";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
 import type { JobProgress } from "../shared/worker-channel-protocol.js";
+import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
 import { atMostOnceASecond } from "./once-a-second.js";
 
@@ -68,10 +69,21 @@ export function createPreviewBuilds(
       }
       return { type: "preview-failed", detail: "unexpected" };
     } catch (error) {
-      return {
-        type: "preview-failed",
-        detail: error instanceof BuildError ? error.code : "unexpected",
-      };
+      return previewFailureOf(error);
     }
+  };
+}
+
+/** How a preview's build that threw `error` failed, with the page or image it names (#2859). */
+function previewFailureOf(error: unknown): PreviewOutcome {
+  const failure = buildFailureOf(error);
+  if (failure?.type !== "failed") {
+    return { type: "preview-failed", detail: failure?.type ?? "unexpected" };
+  }
+  const { type: _type, detail, code, ...toFix } = failure;
+  return {
+    type: "preview-failed",
+    detail,
+    ...(code === "build-failed" ? {} : { problem: { code, ...toFix } }),
   };
 }

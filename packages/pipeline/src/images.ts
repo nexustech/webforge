@@ -6,7 +6,17 @@ import resize, { initResize } from "@jsquash/resize";
 import type { WorkerResizeOptions } from "@jsquash/resize/meta.js";
 import encodeWebp, { init as initWebpEncode } from "@jsquash/webp/encode.js";
 import type { EncodeOptions as WebpEncodeOptions } from "@jsquash/webp/meta.js";
-import { decodableImage, type MediaItem, pngOrientation } from "@webforge/model";
+import {
+  croppedArea,
+  decodableImage,
+  exportedFit,
+  heightAtWidth,
+  isRecord,
+  MAX_EXPORTED_IMAGE_HEIGHT,
+  type MediaItem,
+  pngOrientation,
+  WIDEST_IMAGE,
+} from "@webforge/model";
 import type { ImageSource, ResolvedImage } from "@webforge/site-components";
 import { z } from "zod";
 import type {} from "./codec-globals.js";
@@ -15,8 +25,7 @@ import type { CodecModules, ImageCache } from "./resources.js";
 import { turnPixels } from "./turn-pixels.js";
 
 /** Widths exported for each image, never wider than the original (X2). */
-const IMAGE_WIDTHS = [640, 1280, 1920] as const;
-const WIDEST = IMAGE_WIDTHS[2];
+const IMAGE_WIDTHS = [640, 1280, WIDEST_IMAGE] as const;
 
 /**
  * The width a picture shown across the window comes in too (#2812), so it stays sharp on a screen
@@ -105,12 +114,30 @@ export function initCodecs(codecs: CodecModules): Promise<void> {
 }
 
 /**
- * An original that isn't decoded (S12): its first bytes say it's another type than the one it's
- * stored as, or larger than `MAX_IMAGE_PIXELS`. A small file can claim a huge size, and a site file
- * may come from anyone, so every decode checks first.
+ * An original that can't be decoded: its first bytes say it's another type than the one it's stored
+ * as, or larger than `MAX_IMAGE_PIXELS` (S12), or its decoder finds the rest damaged (#2851). A small
+ * file can claim a huge size, and a site file may come from anyone, so every decode checks first.
  */
 export class UndecodableImageError extends Error {
   override readonly name = "UndecodableImageError";
+}
+
+/** An image taller than a WebP can be, at the size it's exported (#2851, `exportedFit`). */
+export class ImageTooTallError extends Error {
+  override readonly name = "ImageTooTallError";
+}
+
+/**
+ * Whether `error` is a decoder's own, for a damaged file: mozjpeg's exits (`ExitStatus`, not an
+ * `Error`), and the PNG decoder's fails to unwrap. Each then decodes the next image as if nothing had
+ * happened. Anything else says nothing about the image: running out of memory is a `RangeError` or a
+ * WebAssembly `RuntimeError`. Mozjpeg can also exit for that, which can't be told apart here; seen
+ * only with images far over `MAX_IMAGE_PIXELS`, which it's never given.
+ */
+function isDamage(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  if (error.name === "ExitStatus") return true;
+  return error instanceof Error && error.message.includes("unwrap_throw");
 }
 
 /** An original's size from its header, if it may be decoded; else {@link UndecodableImageError}. */
@@ -123,7 +150,8 @@ function decodableSize(data: Uint8Array, mimeType: MediaItem["mimeType"]) {
 }
 
 /**
- * Decodes an original JPEG or PNG, once its header says it may be ({@link UndecodableImageError}).
+ * Decodes an original JPEG or PNG, once its header says it may be; {@link UndecodableImageError} if
+ * it doesn't, or the rest of the file is damaged.
  * It's turned the way up its EXIF says, as a phone's photo is stored (#2597) and a PNG can be
  * (#2792), as browsers show it and `sniffImage` sizes it: what's encoded from it carries no EXIF.
  */
@@ -135,14 +163,20 @@ export async function decodeOriginal(
   // The decoders take an ArrayBuffer; copy so a view into a larger buffer cannot leak extra bytes.
   // Not `data.slice()`: a Node `Buffer`'s is a view still.
   const bytes = new Uint8Array(data).buffer;
-  if (mimeType === "image/jpeg") return decodeJpeg(bytes, { preserveOrientation: true });
-  // jSquash has no such option for a PNG.
-  return turnPixels(await decodePng(bytes), pngOrientation(data) ?? 1);
+  try {
+    if (mimeType === "image/jpeg") return await decodeJpeg(bytes, { preserveOrientation: true });
+    // jSquash has no such option for a PNG.
+    return turnPixels(await decodePng(bytes), pngOrientation(data) ?? 1);
+  } catch (error) {
+    if (!isDamage(error)) throw error;
+    throw new UndecodableImageError("The image's file is damaged", { cause: error });
+  }
 }
 
 /**
  * A small WebP preview of an original image, {@link THUMBNAIL_WIDTH} pixels wide (or the
- * original's width, if narrower), for the editor's Media panel and image field.
+ * original's width, if narrower), for the editor's Media panel and image field. One too tall for a
+ * WebP at that width is made narrower, so Media shows the image an export refuses (#2851).
  */
 export async function makeThumbnail(
   data: Uint8Array,
@@ -151,11 +185,13 @@ export async function makeThumbnail(
 ): Promise<Uint8Array> {
   await initCodecs(codecs);
   const original = await decodeOriginal(data, mimeType);
-  const width = Math.min(THUMBNAIL_WIDTH, original.width);
-  const height = Math.max(1, Math.round((original.height * width) / original.width));
+  const fitting = Math.floor((original.width * MAX_EXPORTED_IMAGE_HEIGHT) / original.height);
+  const width = Math.max(1, Math.min(THUMBNAIL_WIDTH, original.width, fitting));
+  // An image too thin to fit even 1 px wide is squashed to fit.
+  const height = Math.min(heightAtWidth(original, width), MAX_EXPORTED_IMAGE_HEIGHT);
   const { thumbnail } = IMAGE_PRESETS;
   const scaled =
-    width === original.width
+    width === original.width && height === original.height
       ? original
       : await resize(original, {
           ...thumbnail.resize,
@@ -169,10 +205,7 @@ export async function makeThumbnail(
 
 /** The part of `image` inside `crop` (fractions of it), as a new image; at least 1 × 1 pixel. */
 export function cropPixels(image: ImageData, crop: NonNullable<MediaItem["crop"]>): ImageData {
-  const x = Math.min(Math.round(crop.x * image.width), image.width - 1);
-  const y = Math.min(Math.round(crop.y * image.height), image.height - 1);
-  const width = Math.max(1, Math.min(Math.round(crop.width * image.width), image.width - x));
-  const height = Math.max(1, Math.min(Math.round(crop.height * image.height), image.height - y));
+  const { x, y, width, height } = croppedArea(image, crop);
   const data = new Uint8ClampedArray(width * height * 4);
   for (let row = 0; row < height; row++) {
     const start = ((y + row) * image.width + x) * 4;
@@ -252,17 +285,21 @@ function widthsFor(plan: Plan): number[] {
   return [
     ...new Set([
       ...IMAGE_WIDTHS.filter((width) => width < plan.width),
-      Math.min(plan.width, WIDEST),
+      Math.min(plan.width, WIDEST_IMAGE),
     ]),
   ].sort((a, b) => a - b);
 }
 
 /**
  * The width of `plan`'s one file more, for where it shows across the window ({@link WINDOW_WIDTH}):
- * none for an image its other widths already give whole.
+ * none for an image its other widths already give whole, or that would be too tall so wide (#2851).
  */
-const windowWidthsFor = (plan: Plan): number[] =>
-  plan.width > WIDEST ? [Math.min(plan.width, WINDOW_WIDTH)] : [];
+function windowWidthsFor(plan: Plan): number[] {
+  const width = Math.min(plan.width, WINDOW_WIDTH);
+  return width > WIDEST_IMAGE && heightAtWidth(plan, width) <= MAX_EXPORTED_IMAGE_HEIGHT
+    ? [width]
+    : [];
+}
 
 /** Which widths of an image to make: {@link widthsFor} or {@link windowWidthsFor}. */
 type WidthsOf = (plan: Plan) => readonly number[];
@@ -277,9 +314,6 @@ type Encoded = {
 
 /** An image's plan and encodings. */
 type Encodings = { readonly plan: Plan; readonly encoded: readonly Encoded[] };
-
-/** How high an image of `plan`'s size is, `width` pixels wide. */
-const heightAt = (plan: Plan, width: number) => Math.round((plan.height * width) / plan.width);
 
 /** The extension of an image's fallback files. */
 const fallbackExtensionOf = (plan: Plan) => (plan.transparent ? "png" : "jpg");
@@ -308,7 +342,7 @@ async function fromCache(
       cacheKey(original, item, `${width}.${fallbackExtensionOf(plan)}`),
     );
     if (webp === undefined || fallback === undefined) return undefined;
-    encoded.push({ width, height: heightAt(plan, width), webp, fallback });
+    encoded.push({ width, height: heightAtWidth(plan, width), webp, fallback });
   }
   return { plan, encoded };
 }
@@ -338,7 +372,7 @@ async function encode(data: Uint8Array, item: MediaItem, widthsOf: WidthsOf): Pr
   const { original, plan } = await cutOriginal(data, item);
   const encoded: Encoded[] = [];
   for (const width of widthsOf(plan)) {
-    const height = heightAt(plan, width);
+    const height = heightAtWidth(plan, width);
     const scaled =
       width === original.width
         ? original
@@ -369,7 +403,8 @@ async function remember(
 
 /**
  * `item`'s encodings at `widthsOf` its plan: from `cache` if every one is there, else made and kept
- * in it. `undefined` if the original can't be read.
+ * in it. `undefined` if the original can't be read. {@link ImageTooTallError} for an image too tall
+ * at the widest it's exported, told from its header and crop, so before anything is decoded.
  */
 async function encodingsOf(
   item: MediaItem,
@@ -382,6 +417,9 @@ async function encodingsOf(
   if (kept !== undefined) return kept;
   const data = await original.read();
   if (data === undefined) return undefined;
+  if (exportedFit(decodableSize(data, item.mimeType), item.crop).tooTall) {
+    throw new ImageTooTallError("The image is taller than an exported one can be");
+  }
   await initCodecs(codecs);
   const made = await encode(data, item, widthsOf);
   if (cache !== undefined) await remember(cache, original, item, made);
@@ -523,17 +561,15 @@ export function plannedImage(
   assetsUrl = ASSETS_URL,
 ): ResolvedImage {
   // As `cropPixels` cuts it.
-  const crop = item.crop ?? { x: 0, y: 0, width: 1, height: 1 };
-  const x = Math.min(Math.round(crop.x * size.width), size.width - 1);
-  const y = Math.min(Math.round(crop.y * size.height), size.height - 1);
+  const { width, height } = croppedArea(size, item.crop);
   const plan: Plan = {
-    width: Math.max(1, Math.min(Math.round(crop.width * size.width), size.width - x)),
-    height: Math.max(1, Math.min(Math.round(crop.height * size.height), size.height - y)),
+    width,
+    height,
     transparent: item.mimeType === "image/png",
   };
   const sizes = widthsFor(plan).map((width) => ({
     width,
-    height: heightAt(plan, width),
+    height: heightAtWidth(plan, width),
   }));
   return resolvedImage(item, plan, sizes, assetsUrl, windowWidthsFor(plan));
 }

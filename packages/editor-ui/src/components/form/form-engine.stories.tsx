@@ -105,6 +105,7 @@ const FORM_KINDS = {
     validate: () => undefined,
   },
   pages: { kind: "pages", name: "pages", label: "Add", from: "others" },
+  block: { kind: "block", name: "block", label: "Your colours" },
 } satisfies { readonly [K in FieldKind]: FormField & { readonly kind: K } };
 
 const VALUES: FormValues = {
@@ -125,17 +126,19 @@ const VALUES: FormValues = {
 
 /**
  * The app draws these kinds (a link, a Media image, an icon, code, a theme's colour and font, CSS
- * classes): a stand-in shows where.
+ * classes, a block): a stand-in shows where.
  */
 const APP_DRAWN: FieldRenderers = Object.fromEntries(
-  (["link", "image", "icon", "code", "themeColor", "font", "classes"] as const).map((kind) => [
-    kind,
-    ({ id }: { readonly id: string }) => (
-      <output id={id} className="text-xs text-muted-foreground">
-        Drawn by the app
-      </output>
-    ),
-  ]),
+  (["link", "image", "icon", "code", "themeColor", "font", "classes", "block"] as const).map(
+    (kind) => [
+      kind,
+      ({ id }: { readonly id: string }) => (
+        <output id={id} className="text-xs text-muted-foreground">
+          Drawn by the app
+        </output>
+      ),
+    ],
+  ),
 );
 
 /** A form of `spec` from `initial`, with a Save button that shows what saving gave. */

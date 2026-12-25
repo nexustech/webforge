@@ -1,7 +1,7 @@
 import encodeJpeg from "@jsquash/jpeg/encode.js";
 import encodePng from "@jsquash/png/encode.js";
 import resize from "@jsquash/resize";
-import type { MediaItem } from "@webforge/model";
+import { heightAtWidth, type MediaItem } from "@webforge/model";
 import type { SiteIcon } from "./html.js";
 import {
   cropKey,
@@ -267,7 +267,7 @@ export async function shareImageFile(
     if (image === undefined) return undefined;
     const cut = coverCrop(image, SHARE_WIDTH / SHARE_HEIGHT, focalInCrop(item));
     const width = Math.min(SHARE_WIDTH, cut.width);
-    const height = Math.max(1, Math.round((width * cut.height) / cut.width));
+    const height = heightAtWidth(cut, width);
     const jpeg = await encodeJpeg(onWhite(await scaled(cut, width, height)), {
       quality: JPEG_QUALITY,
     });

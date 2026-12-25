@@ -231,6 +231,8 @@ export const canvas = {
   "editPanel.group.locked": "Some options here are off for now: each says why under it.",
   /** A group heading's description when a setting in it is set here, beside its dot (#1517). */
   "editPanel.group.changed": "Changed",
+  // A folded group with a warning in it: on its heading, for the pointer and a screen reader.
+  "editPanel.group.warned": "Something here has a warning: open the group to see it.",
   // The Edit panel's groups (UX-13): Ctrl/Cmd + Enter on a group's title opens or closes them all.
   "editPanel.expandAll": "Expand All",
   "editPanel.collapseAll": "Collapse All",

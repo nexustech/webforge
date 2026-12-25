@@ -23,8 +23,8 @@ export type FindingPlace =
   | { readonly kind: "pages" }
   /** An item in Media. */
   | { readonly kind: "media"; readonly mediaId: MediaId }
-  /** The theme's colours. */
-  | { readonly kind: "theme" }
+  /** A setting of the theme, by its id (`THEME_SETTINGS`): `colors.neutral`. */
+  | { readonly kind: "theme"; readonly setting: string }
   /** The web address in Site Settings. */
   | { readonly kind: "address" }
   /** A part of the site's own code, in Settings' Custom Code (3.9). */
