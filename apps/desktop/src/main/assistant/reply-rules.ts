@@ -194,6 +194,13 @@ export function openingOf(
   };
 }
 
+/** `opening`'s turns and message as one, for a model sent no more: labelled, as site text is. */
+export function asOneMessage({ earlier, message }: ReplyOpening): string {
+  if (earlier.length === 0) return message;
+  const turns = earlier.map((turn) => ({ person: turn.message, you: turn.reply }));
+  return `The conversation so far, oldest first:\n${labelledSiteText({ turns })}\n\nThe person's message now:\n${message}`;
+}
+
 /** A turn's reply, with the questions it asked and their answers (5.16), to follow on from. */
 function withAnswers(turn: ConversationTurn): string {
   const answered = (turn.questions ?? []).flatMap(({ question, answer }) => {
@@ -214,11 +221,7 @@ type CallAnswer =
   | {
       readonly status: "answered";
       readonly text: string;
-      /**
-       * The reply ends once this is given: the last of its suggestions, beside its last words
-       * (5.17). Without it the model's turn goes on, so an engine whose suggestions end the turn by
-       * themselves gives such an answer to them as a failed call.
-       */
+      /** The reply ends once this is given: its suggestions, beside its last words (5.17). */
       readonly ends?: ReplyOutcome;
     }
   | Ended;

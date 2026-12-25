@@ -264,7 +264,7 @@ const newerVersion: Provider = {
 };
 
 /** What Copilot's entry asks of its runtime (`copilot-holder.ts`). */
-type CopilotUse = Required<Pick<Provider, "chosen">> & {
+type CopilotEntry = Required<Pick<Provider, "chosen">> & {
   readonly models: () => Promise<ModelList>;
   readonly engine: (model: string) => AssistantEngine;
 };
@@ -277,7 +277,7 @@ const COPILOT_REACH: ConsentReach = { reach: "server", host: "github.com" };
  * its replies and drafts run through `copilot`. In use only where it's offered ({@link providersWith}): 6.37d gives it its status, for
  * Settings to show.
  */
-const copilotWith = ({ models, engine, chosen }: CopilotUse): Provider => ({
+const copilotWith = ({ models, engine, chosen }: CopilotEntry): Provider => ({
   key: { name: COPILOT_KEY, checkUrl: null, forAddress: false, required: true },
   // OpenRouter's sign-in isn't its own: `github-account.ts` is.
   signsIn: false,
@@ -298,7 +298,7 @@ export type ProviderOf = (settings: KeptProvider) => Provider;
  * The providers, with Copilot where it's offered. Where it isn't, `copilot` is undefined, and its
  * settings read as those of a provider only a newer version knows.
  */
-export function providersWith(copilot: CopilotUse | undefined): ProviderOf {
+export function providersWith(copilot: CopilotEntry | undefined): ProviderOf {
   if (copilot === undefined) return alwaysOffered;
   const provider = copilotWith(copilot);
   return (settings) => (settings.kind === "copilot" ? provider : alwaysOffered(settings));

@@ -1,9 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { streamedAnswer } from "@webforge/test-utils/model-server";
 import { engineOf } from "./assistant-engine.js";
 import { fakeModel } from "./copilot/fake-model.test-helper.js";
 import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
 import type { FakeTurn, ModelRequest } from "./copilot/fake-runtime-process.test-helper.js";
+import { madeUpTokens } from "./copilot/token-source.test-helper.js";
 import { createCopilotHolder } from "./copilot-holder.js";
 import type { AssistantEngine } from "./reply-target.js";
 
@@ -13,27 +15,18 @@ import type { AssistantEngine } from "./reply-target.js";
  */
 
 /** The model, played by the test: given each call's number, from 1, and what it was sent. */
-export type ModelAnswer = (call: number, request: ModelRequest) => FakeTurn;
+export type PlayedModel = (call: number, request: ModelRequest) => FakeTurn;
 
 /** One answer as an OpenAI-style server streams it, until `signal` aborts for one that hangs. */
 function streamed(turn: FakeTurn, call: number, signal: AbortSignal | null | undefined): Response {
   if (turn.refused !== undefined) {
     return new Response("{}", { status: typeof turn.refused === "number" ? turn.refused : 500 });
   }
-  const calls = turn.calls ?? [];
-  const deltas: unknown[] = [];
-  if (turn.text !== undefined) deltas.push({ delta: { content: turn.text } });
-  calls.forEach(({ name, input = {} }, index) => {
-    const asked = { name, arguments: JSON.stringify(input) };
-    deltas.push({
-      delta: { tool_calls: [{ index, id: `call-${call}-${index}`, function: asked }] },
-    });
+  const text = streamedAnswer(call, {
+    ...(turn.text === undefined ? {} : { text: turn.text }),
+    ...(turn.calls === undefined ? {} : { calls: turn.calls }),
+    ...(turn.hangs === true ? { finish: null } : turn.finish && { finish: turn.finish }),
   });
-  const finish = turn.finish ?? (calls.length > 0 ? "tool_calls" : "stop");
-  if (turn.hangs !== true) deltas.push({ delta: {}, finish_reason: finish });
-  const text = deltas
-    .map((choice) => `data: ${JSON.stringify({ choices: [choice] })}\n\n`)
-    .join("");
   return new Response(
     new ReadableStream({
       start: (controller) => {
@@ -46,7 +39,7 @@ function streamed(turn: FakeTurn, call: number, signal: AbortSignal | null | und
 }
 
 /** A server on the internet, as `fetch`, and what it was sent. */
-export function httpModel(answer: ModelAnswer) {
+export function httpModel(answer: PlayedModel) {
   const requests: ModelRequest[] = [];
   const fetchFn = (async (_url: string | URL | Request, init?: RequestInit) => {
     const body: ModelRequest = JSON.parse(String(init?.body));
@@ -57,7 +50,7 @@ export function httpModel(answer: ModelAnswer) {
 }
 
 /** An engine, ready for `answer`, and what its model is sent. */
-type OpenEngine = (answer: ModelAnswer) => Promise<{
+type OpenEngine = (answer: PlayedModel) => Promise<{
   readonly engine: AssistantEngine;
   readonly requests: readonly ModelRequest[];
 }>;
@@ -80,8 +73,7 @@ export function bothEngines(dir: string) {
   const copilot = createCopilotHolder({
     userData,
     path: runtime.path,
-    token: async () => ({ status: "ok", token: "made-up-token", secondsLeft: 7_200 }),
-    refused: async () => "provider-error",
+    ...madeUpTokens,
   });
   const throughCopilot: OpenEngine = async (answer) => {
     const { address, requests } = await fakeModel(answer);

@@ -11,6 +11,7 @@ import {
   sessionOptions,
 } from "./session.js";
 import { errorOf } from "./token-source.js";
+import { createWatch } from "./watch.js";
 
 /**
  * One message to Copilot and all that comes of it, a reply's or a draft's (6.37c): the runtime held
@@ -33,20 +34,25 @@ export type ExchangeEnd =
 
 export type ExchangeAsk = Pick<SessionAsk, "model" | "system" | "message" | "tools" | "call"> & {
   readonly signal: AbortSignal;
+  /** The most one message may be, in tokens. */
+  readonly maxTokens: number;
+  /** How long all of it may take. Without one, it's given up once nothing arrives (`watch.ts`). */
+  readonly totalMs?: number;
   /** The model's words as they come: whole, for a message that didn't come in pieces. */
   readonly onText: (text: string) => void;
   /**
-   * Hears each event. `ours` gives whether all it was offered is still ours: before any call of the
-   * model's is answered, as a name that isn't ours has the list read again.
+   * Hears each event but the one that ends it. `ours` gives whether all it was offered is still
+   * ours: before any call of the model's is answered, as a name that isn't ours has the list read
+   * again. False once the exchange has ended early.
    */
   readonly onEvent: (event: SessionEvent, ours: () => Promise<boolean>) => void;
 };
 
 /**
- * The longest message the model may write, in characters: Copilot's models take no limit in tokens,
- * so this is `REPLY_CAPS.maxTokens` as text.
+ * How much of a message goes for one token, in characters: Copilot's models take no limit in
+ * tokens, so a message is held to its limit as text. English has about four to a token.
  */
-const MESSAGE_MAX = 16_000;
+const CHARS_PER_TOKEN = 4;
 
 /**
  * How long the SDK waits for the model's last word: far past any reply, a question's wait included.
@@ -56,19 +62,15 @@ const LONGEST_MS = 24 * 3_600_000;
 
 /** Runs one exchange. Never rejects. */
 export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<ExchangeEnd> {
-  const { signal } = ask;
-  const { promise: own, resolve } = Promise.withResolvers<ExchangeEnd>();
-  const stopped = new Promise<ExchangeEnd>((stop) => {
-    const now = () => stop({ status: "stopped" });
-    if (signal.aborted) now();
-    else signal.addEventListener("abort", now, { once: true });
-  });
-  /** Stop doesn't wait for GitHub to say what was wrong, either. */
-  const ended = Promise.race([own, stopped]);
+  const { promise: ended, resolve } = Promise.withResolvers<ExchangeEnd>();
   let over = false;
-  const isOver = () => over || signal.aborted;
-  const end = (how: ExchangeEnd | Promise<ExchangeEnd>) => {
+  /** Nothing more is passed on. */
+  const finish = () => {
     over = true;
+    watch.stop();
+  };
+  const end = (how: ExchangeEnd) => {
+    finish();
     resolve(how);
   };
 
@@ -76,12 +78,17 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
   let given = "";
   const fail = (failure: Failure) => {
     if (typeof failure === "string") return end({ status: "failed", error: failure });
-    end(
-      copilot.tokens
-        .refused(given, failure.ask)
-        .then((status) => ({ status: "failed", error: errorOf(status) }) as const),
+    // Stop doesn't wait for GitHub to say what was wrong: the first to resolve it wins.
+    finish();
+    copilot.tokens.refused(given, failure.ask).then(
+      (status) => resolve({ status: "failed", error: errorOf(status) }),
+      () => resolve({ status: "failed", error: "failed" }),
     );
   };
+  const watch = createWatch(() => fail("offline"), ask.totalMs);
+  const stop = () => end({ status: "stopped" });
+  if (ask.signal.aborted) stop();
+  else ask.signal.addEventListener("abort", stop, { once: true });
 
   const names = new Set(ask.tools.map((tool) => tool.function.name));
   let session: CopilotSession | undefined;
@@ -91,21 +98,32 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
   const called = new Map<string, string>();
   let ours = Promise.resolve(true);
 
-  /** A call to `name`: one we didn't offer is a name the model made up, or a tool that isn't ours. */
-  const look = (id: string, name: string) => {
-    if (called.get(id) === name) return;
-    called.set(id, name);
-    if (names.has(name)) return;
+  /** Calls the model made: one we didn't offer is a name it made up, or a tool that isn't ours. */
+  const look = (calls: readonly { readonly toolCallId: string; readonly name: string }[]) => {
+    const unseen = calls.filter(({ toolCallId, name }) => called.get(toolCallId) !== name);
+    for (const { toolCallId, name } of unseen) called.set(toolCallId, name);
+    if (unseen.every(({ name }) => names.has(name))) return;
     ours = ours.then(
       async (still) => still && session !== undefined && (await offersOnly(session, ask.tools)),
     );
     void ours.then((still) => {
-      if (!still && !isOver()) fail(notOurs("list"));
+      if (!still && !over) fail(notOurs("list"));
     });
   };
+  /** The runtime may be done, by itself, before its list was read again: that's waited for. */
+  const stillOurs = () =>
+    Promise.race([ours, ended.then(({ status }) => status === "finished" && ours)]);
 
   /** How much of its message under way the model has written. */
   let written = 0;
+  /** The last message to come in pieces. */
+  let inPieces = "";
+  const say = (text: string) => {
+    if (text === "") return;
+    written += text.length;
+    ask.onText(text);
+    if (written > ask.maxTokens * CHARS_PER_TOKEN) end({ status: "too-long" });
+  };
 
   /** What `event` says of the exchange itself. */
   const heed = (event: SessionEvent) => {
@@ -114,11 +132,24 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
         if (told || event.data.content !== ask.system) fail(notOurs("text"));
         told = true;
         return;
+      case "assistant.turn_start":
+        written = 0;
+        return;
+      case "assistant.message_delta":
+        inPieces = event.data.messageId;
+        say(event.data.deltaContent);
+        return;
       case "assistant.message":
-        for (const { toolCallId, name } of event.data.toolRequests ?? []) look(toolCallId, name);
+        look(event.data.toolRequests ?? []);
+        // An answer that wasn't streamed comes whole.
+        if (event.data.messageId !== inPieces) say(event.data.content);
+        return;
+      case "assistant.usage":
+        // The model's own limit: the runtime would ask it to go on.
+        if (event.data.finishReason === "length") end({ status: "too-long" });
         return;
       case "tool.execution_start":
-        look(event.data.toolCallId, event.data.toolName);
+        look([{ toolCallId: event.data.toolCallId, name: event.data.toolName }]);
         return;
       case "tool.execution_complete":
         // One that isn't ours answers that there's no such tool.
@@ -143,44 +174,17 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
     }
   };
 
-  /** The last message to come in pieces. */
-  let inPieces = "";
-  const say = (text: string) => {
-    if (text === "") return;
-    written += text.length;
-    ask.onText(text);
-  };
-  /** Passes on what `event` holds of the model's words. */
-  const read = (event: SessionEvent) => {
-    if (event.type === "assistant.turn_start") written = 0;
-    if (event.type === "assistant.message_delta") {
-      inPieces = event.data.messageId;
-      say(event.data.deltaContent);
-    }
-    // An answer that wasn't streamed comes whole.
-    if (event.type === "assistant.message" && event.data.messageId !== inPieces) {
-      say(event.data.content);
-    }
-  };
-  /** Ends a message that's longer than it may be. */
-  const measure = (event: SessionEvent) => {
-    // The model's own limit: the runtime would ask it to go on.
-    const cut = event.type === "assistant.usage" && event.data.finishReason === "length";
-    if (cut || written > MESSAGE_MAX) end({ status: "too-long" });
-  };
-
   const hear = (event: SessionEvent) => {
-    if (isOver()) return;
+    if (over) return;
+    watch.heard(event);
     heed(event);
-    if (isOver()) return;
-    read(event);
-    ask.onEvent(event, () => ours);
-    measure(event);
+    if (!over) ask.onEvent(event, stillOurs);
   };
 
   const talk = async (held: RuntimeHold) => {
     const options = sessionOptions(held.folder, {
       ...ask,
+      call: (call) => watch.during(ask.call(call)),
       token: async () => {
         const now = await copilot.tokens.token();
         if (now.status === "ok") given = now.token;
@@ -190,23 +194,23 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
     });
     const opened = await openSession(held, options, ask.tools).catch(() => undefined);
     if (opened === undefined) {
-      if (!isOver()) fail(notOpened());
+      if (!over) fail(notOpened());
       return;
     }
     if (opened === "not-ours") {
-      if (!isOver()) fail(notOurs("list"));
+      if (!over) fail(notOurs("list"));
       return;
     }
     session = opened;
     try {
-      if (isOver()) return;
+      if (over) return;
       await Promise.race([opened.sendAndWait({ prompt: ask.message }, LONGEST_MS), ended]);
-      if (!isOver()) end({ status: "finished" });
+      if (!over) end({ status: "finished" });
     } catch {
       // Nothing but this says that it ended: an error of the session's came as an event before.
       const now = await copilot.tokens.token();
       // A sign-out or a turn-off stops it, and is no crash.
-      if (!isOver()) fail(now.status === "ok" ? exited() : errorOf(now.status));
+      if (!over) fail(now.status === "ok" ? exited() : errorOf(now.status));
     } finally {
       await closeSession(opened);
     }
@@ -217,11 +221,13 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
     if (begun.status !== "held") return fail(begun.status);
     given = begun.token;
     try {
-      if (!isOver()) await talk(begun.held);
+      if (!over) await talk(begun.held);
     } finally {
       begun.held.release();
     }
   };
-  run().catch(() => fail("failed"));
-  return ended.catch(() => ({ status: "failed", error: "failed" }));
+  run().catch(() => {
+    if (!over) fail("failed");
+  });
+  return ended;
 }

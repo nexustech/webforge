@@ -17,6 +17,7 @@ import type {
 } from "./copilot/fake-runtime-process.test-helper.js";
 import { COPILOT_TOKEN, copilotService } from "./copilot-service.test-helper.js";
 import { noNetwork, pairAnswer } from "./fake-github.test-helper.js";
+import { replyRequest } from "./tool-layer.test-helper.js";
 
 /**
  * Replies and drafts through Copilot, from the service down to a stand-in for its runtime (6.37c):
@@ -148,15 +149,7 @@ describe("a reply and a draft through Copilot (6.37c)", () => {
     const read = vi.spyOn(credentials, "get");
     const engine = engineOf(target, fetch);
     const { client } = await assistantClient(async () => ({ status: "done", data: {} }));
-    const outcome = await engine.runReply({
-      ...{ tools: client, earlier: [], message: "Hello", selection: {} },
-      signal: new AbortController().signal,
-      stillOpen: () => true,
-      addCost: async () => false,
-      counted: async () => undefined,
-      onText: () => undefined,
-      onTool: () => undefined,
-    });
+    const outcome = await engine.runReply(replyRequest(client));
     expect(outcome).toMatchObject({ status: "failed", error: "consent-needed" });
     const drafted = await engine.runDraft(REWRITE, {
       signal: new AbortController().signal,
@@ -412,6 +405,8 @@ describe("the end of a reply through Copilot from outside (6.37c)", () => {
     await service.stop(replyId);
     expect(await endOf(replyId)).toMatchObject({ type: "reply-done", stop: "stopped" });
     expect(performance.now() - from).toBeLessThan(2_000);
+    // Its end after the test needn't be forced.
+    plan({});
   });
 
   it.each<[string, (service: Awaited<ReturnType<typeof setUp>>["service"]) => unknown, object]>([

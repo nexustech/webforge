@@ -63,47 +63,46 @@ export function createCallQueue(names: ReadonlySet<string>, signal: AbortSignal)
     finished: (id: string): void => slots.get(id)?.reached.resolve(null),
     /**
      * Takes the calls of one model call, once those of the last are done, as `begin` says for them.
-     * `ours` is asked before each: whether the runtime still offers our tools alone. Told as the
-     * model asks, before the runtime starts any.
+     * Told as the model asks, before the runtime starts any.
      */
     take: (
       calls: readonly AskedCall[],
-      ours: () => Promise<boolean>,
       begin: (calls: readonly ChatToolCall[]) => Turn,
     ): Promise<void> => {
-      for (const { toolCallId, name } of calls)
+      for (const { toolCallId, name } of calls) {
         if (names.has(name)) slots.set(toolCallId, newSlot());
-      const mine = new Map(slots);
-      const done = before.then(() => answerAll(calls, mine, ours, begin));
+      }
+      const asked = calls.map(({ toolCallId: id, name, arguments: input = {} }) => ({
+        slot: names.has(name) ? slots.get(id) : undefined,
+        call: {
+          id,
+          type: "function" as const,
+          function: { name, arguments: JSON.stringify(input) },
+        },
+      }));
+      const done = before.then(() => answerAll(asked, begin(asked.map(({ call }) => call))));
       before = done.catch(() => undefined);
       return done;
     },
   };
 
   async function answerAll(
-    calls: readonly AskedCall[],
-    slotsOf: ReadonlyMap<string, Slot>,
-    ours: () => Promise<boolean>,
-    begin: (calls: readonly ChatToolCall[]) => Turn,
+    asked: readonly { readonly slot: Slot | undefined; readonly call: ChatToolCall }[],
+    turn: Turn,
   ): Promise<void> {
-    const taken = calls.map(({ toolCallId: id, name, arguments: input = {} }) => ({
-      id,
-      type: "function" as const,
-      function: { name, arguments: JSON.stringify(input) },
-    }));
-    const turn = begin(taken);
     let last: { readonly slot: Slot; readonly text: string } | undefined;
-    for (const call of taken) {
-      const mine = names.has(call.function.name) ? slotsOf.get(call.id) : undefined;
-      const reached = mine && (await Promise.race([mine.reached.promise, stopped]));
-      if (!(await ours()) || signal.aborted) return;
+    for (const { slot, call } of asked) {
+      const reached = slot && (await Promise.race([slot.reached.promise, stopped]));
+      if (signal.aborted) return;
       // The runtime shows arguments that aren't JSON as an empty input, which may be a good one.
-      if (reached === null) call.function.arguments = UNREADABLE;
-      const text = await turn.answer(call);
+      const refused = reached === null;
+      const text = await turn.answer(
+        refused ? { ...call, function: { ...call.function, arguments: UNREADABLE } } : call,
+      );
       if (text === undefined) return;
-      if (mine === undefined || reached === null) continue;
+      if (slot === undefined || refused) continue;
       last?.slot.answered.resolve(last.text);
-      last = { slot: mine, text };
+      last = { slot, text };
     }
     const more = await turn.after();
     if (more === undefined || last === undefined) return;

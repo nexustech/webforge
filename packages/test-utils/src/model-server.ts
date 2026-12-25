@@ -17,6 +17,8 @@ export const MODEL_REPLY =
 export type ModelAnswer = {
   readonly text?: string;
   readonly calls?: readonly { readonly name: string; readonly input?: unknown }[];
+  /** Why it stopped, where that isn't its words' or its calls' end; null for one left unfinished. */
+  readonly finish?: string | null;
 };
 
 /** A request for an answer, as it came. */
@@ -42,14 +44,14 @@ export type ModelServerOptions = {
 };
 
 /** An answer as an OpenAI-style server streams it. */
-function streamed(id: number, { text, calls = [] }: ModelAnswer): string {
-  const chunk = (delta: object, finish: string | null) =>
+export function streamedAnswer(id: number, { text, calls = [], finish }: ModelAnswer): string {
+  const chunk = (delta: object, reason: string | null) =>
     `data: ${JSON.stringify({
       id: `answer-${id}`,
       object: "chat.completion.chunk",
       created: 1,
       model: STAND_IN_MODEL,
-      choices: [{ index: 0, delta, finish_reason: finish }],
+      choices: [{ index: 0, delta, finish_reason: reason }],
     })}\n\n`;
   const toolCalls = calls.map(({ name, input = {} }, index) => ({
     index,
@@ -60,8 +62,12 @@ function streamed(id: number, { text, calls = [] }: ModelAnswer): string {
   return [
     text === undefined ? "" : chunk({ role: "assistant", content: text }, null),
     toolCalls.length === 0 ? "" : chunk({ role: "assistant", tool_calls: toolCalls }, null),
-    chunk({}, toolCalls.length === 0 ? "stop" : "tool_calls"),
-    "data: [DONE]\n\n",
+    ...(finish === null
+      ? []
+      : [
+          chunk({}, finish ?? (toolCalls.length === 0 ? "stop" : "tool_calls")),
+          "data: [DONE]\n\n",
+        ]),
   ].join("");
 }
 
@@ -84,7 +90,7 @@ export async function startModelServer({
       requests.push({ headers: request.headers, body });
       const answer = answers[requests.length - 1] ?? { text: MODEL_REPLY };
       response.writeHead(200, { "Content-Type": "text/event-stream" });
-      response.end(streamed(requests.length, answer));
+      response.end(streamedAnswer(requests.length, answer));
       return;
     }
     response.writeHead(404);

@@ -1,9 +1,9 @@
 import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { ToolEvent } from "./assistant-calls.js";
-import { bothEngines, type ModelAnswer } from "./engines.test-helper.js";
+import { bothEngines, type PlayedModel } from "./engines.test-helper.js";
 import { REPLY_CAPS, type ReplyRequest } from "./reply-rules.js";
-import { toolLayer } from "./tool-layer.test-helper.js";
+import { replyRequest, toolLayer } from "./tool-layer.test-helper.js";
 
 /**
  * The reply's rules over both engines (6.37c): one table, so what holds of a reply over HTTP holds
@@ -27,7 +27,7 @@ describe.each([
 ])("a reply $name", ({ open }) => {
   /** Runs a reply against the model `answer` plays and the tools' `answers`. */
   async function reply(
-    answer: ModelAnswer,
+    answer: PlayedModel,
     answers: Parameters<typeof toolLayer>[0] = {},
     more: Partial<ReplyRequest> = {},
   ) {
@@ -35,20 +35,16 @@ describe.each([
     const { client, called } = toolLayer(answers);
     const tools: ToolEvent[] = [];
     const said: string[] = [];
-    const outcome = await engine.runReply({
-      tools: client,
-      earlier: [],
-      message: "Make the hero say Fresh bread",
-      selection: { pageId: "home", nodeId: "hero" },
-      signal: new AbortController().signal,
-      addCost: async () => false,
-      counted: async () => undefined,
-      onText: (delta) => said.push(delta),
-      onTool: (event) => tools.push(event),
-      stillOpen: () => true,
-      busyRetryMs: 1,
-      ...more,
-    });
+    const outcome = await engine.runReply(
+      replyRequest(client, {
+        message: "Make the hero say Fresh bread",
+        selection: { pageId: "home", nodeId: "hero" },
+        onText: (delta) => said.push(delta),
+        onTool: (event) => tools.push(event),
+        busyRetryMs: 1,
+        ...more,
+      }),
+    );
     /** Each request's tool results, as the model reads them. */
     const results = requests.map(({ messages }) =>
       messages.flatMap(({ role, content }) => (role === "tool" ? [content ?? ""] : [])),
@@ -101,26 +97,15 @@ describe.each([
       under -= 1;
       return step(id);
     };
-    const { client, called } = toolLayer({ editText: () => step("x") });
-    const callTool = client.callTool;
     const names = ["a", "b", "c", "d"];
     const got = await reply(
       (call) =>
         call === 1
           ? { calls: names.map((text) => ({ name: "editText", input: { text } })) }
           : { text: "Done." },
-      {},
-      {
-        tools: {
-          ...client,
-          callTool: (async (...args: Parameters<typeof callTool>) => {
-            await answer("x");
-            return callTool(...args);
-          }) as typeof callTool,
-        },
-      },
+      { editText: () => answer("x") },
     );
-    expect(called.map(({ args }) => args)).toEqual(names.map((text) => ({ text })));
+    expect(got.called.map(({ args }) => args)).toEqual(names.map((text) => ({ text })));
     expect(got.outcome).toMatchObject({ status: "done", stop: "end" });
     expect(got.outcome.steps).toHaveLength(4);
   });
@@ -237,7 +222,7 @@ describe.each([
   });
 
   it("ends with Stop, and with its site closed, while a question waits", async () => {
-    const asking: ModelAnswer = () => ({
+    const asking: PlayedModel = () => ({
       calls: [
         {
           name: "askPerson",

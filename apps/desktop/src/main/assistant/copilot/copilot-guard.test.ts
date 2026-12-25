@@ -14,8 +14,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { z } from "zod";
 import { assistantClient } from "../../ai-apps/assistant-client.test-helper.js";
 import type { ChatTool } from "../chat-client.js";
-import { draftChat } from "../drafts.js";
+import { draftOpening } from "../drafts.js";
 import { openingOf, startReply } from "../reply-rules.js";
+import { replyRequest } from "../tool-layer.test-helper.js";
 import type { CopilotUse } from "./begin.js";
 import { copilotReply } from "./copilot-reply.js";
 import { fakeModel } from "./fake-model.test-helper.js";
@@ -23,6 +24,7 @@ import { fakeRuntime } from "./fake-runtime.test-helper.js";
 import { type CopilotRuntime, createCopilotRuntime, type RuntimeHold } from "./runtime.js";
 import { runtimePath } from "./runtime-path.js";
 import { openSession, type SessionAsk, type SessionCall, sessionOptions } from "./session.js";
+import { madeUpTokens } from "./token-source.test-helper.js";
 
 /**
  * The guard on what Copilot's runtime sends (6.37c, ADR 0030, the fourth layer of `session.ts`):
@@ -50,19 +52,7 @@ beforeAll(async () => {
   held = hold;
 
   const { client } = await assistantClient(async () => ({ status: "done", data: {} }));
-  const request = {
-    tools: client,
-    earlier: [],
-    message: MESSAGE,
-    selection: {},
-    signal: new AbortController().signal,
-    stillOpen: () => true,
-    addCost: async () => false,
-    counted: async () => undefined,
-    onText: vi.fn(),
-    onTool: vi.fn(),
-    ask: vi.fn(),
-  };
+  const request = replyRequest(client, { message: MESSAGE, ask: vi.fn() });
   const started = await startReply(request);
   if (started.status !== "started") throw new Error("The reply didn't start");
   const { system, message } = openingOf(request);
@@ -192,18 +182,19 @@ describe("what Copilot's runtime sends (6.37c)", () => {
   it(
     "is a draft's own two texts, with no tools",
     async () => {
-      const { messages } = draftChat(
-        { kind: "rewrite", how: "shorter", text: "We bake every day." },
-        "any",
-        new AbortController().signal,
-      );
-      const [system, message] = messages.map(({ content }) => content ?? "");
-      if (system === undefined || message === undefined) throw new Error("A draft has two texts");
+      const { system, message } = draftOpening({
+        kind: "rewrite",
+        how: "shorter",
+        text: "We bake every day.",
+      });
       const got = await sent({ system, message, tools: [] });
       if (got.status !== "sent") throw new Error("Not sent");
 
       expect(got.requests).toHaveLength(1);
-      expect(got.requests[0]?.body.messages).toEqual(messages);
+      expect(got.requests[0]?.body.messages).toEqual([
+        { role: "system", content: system },
+        { role: "user", content: message },
+      ]);
       expect(got.requests[0]?.body.tools ?? []).toEqual([]);
     },
     scaledTestTimeout(60_000),
@@ -299,10 +290,7 @@ describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
               real.createSession(atStandIn(options, baseUrl)),
           } as unknown as RuntimeHold["client"],
         }),
-        tokens: {
-          token: async () => ({ status: "ok", token: "made-up-token", secondsLeft: 7_200 }),
-          refused: async () => "provider-error",
-        },
+        tokens: madeUpTokens,
       };
       const asked: string[] = [];
       const { client } = await assistantClient(async (request) => {
@@ -311,15 +299,15 @@ describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
       });
       const said: string[] = [];
       const states: string[] = [];
-      const outcome = await copilotReply(copilot, "any", {
-        ...{ tools: client, earlier: [], message: MESSAGE, selection: {} },
-        signal: new AbortController().signal,
-        stillOpen: () => true,
-        addCost: async () => false,
-        counted: async () => undefined,
-        onText: (delta) => said.push(delta),
-        onTool: ({ tool, state }) => states.push(`${tool} ${state}`),
-      });
+      const outcome = await copilotReply(
+        copilot,
+        "any",
+        replyRequest(client, {
+          message: MESSAGE,
+          onText: (delta) => said.push(delta),
+          onTool: ({ tool, state }) => states.push(`${tool} ${state}`),
+        }),
+      );
       expect(outcome).toMatchObject({ status: "done", stop: "end", costUsd: null });
       expect(said.join("")).toBe("Looking. All done.");
       expect(asked).toEqual(["outline"]);
@@ -351,12 +339,12 @@ describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
           ...reply,
           model: "any",
           call: async () => LONG,
-          token: async () => ({ status: "ok", token: "made-up-token", secondsLeft: 7_200 }),
+          token: madeUpTokens.token,
           onEvent: (event) => events.push(event),
         });
         const session = await openSession(hold, options, reply.tools);
         if (session === "not-ours") throw new Error("Not ours");
-        await session.sendAndWait({ prompt: reply.message }, 30_000);
+        await session.sendAndWait({ prompt: reply.message }, scaledTestTimeout(30_000));
         expect(heard(events)).toEqual(heard(real.events));
         expect(callsEnded(events)).toEqual(callsEnded(real.events));
       } finally {

@@ -1,15 +1,14 @@
 import type { SessionEvent } from "@microsoft/copilot-sdk";
-import { LOCAL_FIRST_MS } from "../assistant-providers.js";
-import { type ChatToolCall, IDLE_MS } from "../chat-client.js";
+import type { ChatToolCall } from "../chat-client.js";
 import {
+  asOneMessage,
   openingOf,
-  type ReplyOpening,
+  REPLY_CAPS,
   type ReplyOutcome,
   type ReplyRequest,
   type ReplyRun,
   startReply,
 } from "../reply-rules.js";
-import { labelledSiteText } from "../site-text.js";
 import type { CopilotUse } from "./begin.js";
 import { createCallQueue, type Turn } from "./call-queue.js";
 import { type ExchangeEnd, exchange } from "./exchange.js";
@@ -41,47 +40,44 @@ export async function copilotReply(
     outcome ??= how;
     over.abort();
   };
-  const watch = createWatch(() => end(() => run.failed("offline")));
   const queue = createCallQueue(new Set(run.tools.map((tool) => tool.function.name)), signal);
 
   /** The model calls the runtime has begun, and those `run` has counted: it's asked before each. */
   let begun = 0;
   let counted = 1;
-  /** Counts up to the model call `nth`: whether the reply goes on to it. */
+  /** Counts the model call `nth`, if it isn't yet: whether the reply goes on to it. */
   const goesOnTo = (nth: number): boolean => {
-    while (counted < nth) {
-      counted += 1;
-      const now = run.starting();
-      if (now === undefined) continue;
-      end(() => now);
-      return false;
-    }
-    return true;
+    if (counted >= nth) return true;
+    counted = nth;
+    const now = run.starting();
+    if (now !== undefined) end(() => now);
+    return now === undefined;
   };
 
   /** What the rules make of the calls of model call `nth`, beside its `text`. */
-  const turnOf = (nth: number, text: string, calls: readonly ChatToolCall[]): Turn => {
+  const turnOf = (
+    nth: number,
+    text: string,
+    calls: readonly ChatToolCall[],
+    ours: () => Promise<boolean>,
+  ): Turn => {
     const answer = run.answering(text, calls);
     return {
-      answer: (call) =>
-        watch.paused(async () => {
-          const answered = await answer(call);
-          const last = answered.status === "ended" ? answered.outcome : answered.ends;
-          if (last !== undefined) end(() => last);
-          // Not answered at the end, so the runtime makes no model call more.
-          return answered.status === "ended" || last !== undefined ? undefined : answered.text;
-        }),
-      after: () => {
-        if (!goesOnTo(nth + 1)) return Promise.resolve(undefined);
-        return watch.paused(() => checked(run, end));
+      answer: async (call) => {
+        if (!(await ours()) || signal.aborted) return undefined;
+        const answered = await answer(call);
+        const last = answered.status === "ended" ? answered.outcome : answered.ends;
+        if (last !== undefined) end(() => last);
+        // Not answered at the end, so the runtime makes no model call more.
+        return answered.status === "ended" || last !== undefined ? undefined : answered.text;
       },
+      after: async () => (goesOnTo(nth + 1) ? checked(run, end) : undefined),
     };
   };
 
   /** The latest model call's turn: the queue has done those before it by its end. */
   let answering = Promise.resolve();
   const onEvent = (event: SessionEvent, ours: () => Promise<boolean>) => {
-    watch.heard(event);
     switch (event.type) {
       case "assistant.turn_start":
         begun += 1;
@@ -92,7 +88,7 @@ export async function copilotReply(
         if (calls.length === 0) return;
         const nth = begun;
         answering = queue
-          .take(calls, ours, (taken) => turnOf(nth, content, taken))
+          .take(calls, (taken) => turnOf(nth, content, taken, ours))
           .catch(() => end(() => run.failed("failed")));
         return;
       }
@@ -106,17 +102,17 @@ export async function copilotReply(
   const ended = await exchange(copilot, {
     model,
     system: opening.system,
-    message: messageOf(opening),
+    message: asOneMessage(opening),
     tools: run.tools,
     call: queue.call,
     signal,
+    maxTokens: REPLY_CAPS.maxTokens,
     onText: request.onText,
     onEvent,
   });
   // The runtime answers a made-up name itself, so it may be done before the rules have had it.
   if (ended.status === "finished") await answering;
   end(() => outcomeOf(run, ended));
-  watch.stop();
   await answering;
   return outcome?.() ?? run.failed("failed");
 }
@@ -142,53 +138,4 @@ function outcomeOf(run: ReplyRun, ended: ExchangeEnd): ReplyOutcome {
     case "failed":
       return run.failed(ended.error);
   }
-}
-
-/** The one message a session is sent: the earlier turns go in it, labelled, as site text is. */
-function messageOf({ earlier, message }: ReplyOpening): string {
-  if (earlier.length === 0) return message;
-  const turns = earlier.map((turn) => ({ person: turn.message, you: turn.reply }));
-  return `The conversation so far, oldest first:\n${labelledSiteText({ turns })}\n\nThe person's message now:\n${message}`;
-}
-
-/**
- * Notices that nothing is arriving any more. A model may think for minutes before its first word
- * without a sign of it, so a model call has as long to start as a local model has; after that, as
- * long between events as any stream has (`IDLE_MS`). A tool call or a question to the person counts
- * against neither.
- */
-function createWatch(late: () => void) {
-  let limit = LOCAL_FIRST_MS;
-  let paused = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
-  const restart = () => {
-    clearTimeout(timer);
-    if (paused === 0 && !stopped) timer = setTimeout(late, limit);
-  };
-  restart();
-  return {
-    heard: ({ type }: Pick<SessionEvent, "type">) => {
-      // A call that failed is made again.
-      if (type === "assistant.turn_start" || type === "model.call_failure") limit = LOCAL_FIRST_MS;
-      if (type === "assistant.streaming_delta" || type === "assistant.reasoning_delta") {
-        limit = IDLE_MS;
-      }
-      restart();
-    },
-    paused: async <T>(work: () => Promise<T>): Promise<T> => {
-      paused += 1;
-      restart();
-      try {
-        return await work();
-      } finally {
-        paused -= 1;
-        restart();
-      }
-    },
-    stop: () => {
-      stopped = true;
-      restart();
-    },
-  };
 }

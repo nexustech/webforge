@@ -1,12 +1,13 @@
 import type { CreateSessionOptions, SessionEvent } from "@microsoft/copilot-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loggedLines } from "../../log-capture.test-helper.js";
-import type { ReplyRequest } from "../reply-rules.js";
-import { toolLayer } from "../tool-layer.test-helper.js";
+import { REPLY_CAPS, type ReplyRequest } from "../reply-rules.js";
+import { replyRequest, toolLayer } from "../tool-layer.test-helper.js";
 import type { CopilotUse } from "./begin.js";
 import { copilotDraft } from "./copilot-draft.js";
 import { copilotReply } from "./copilot-reply.js";
 import type { RuntimeHold } from "./runtime.js";
+import { madeUpTokens } from "./token-source.test-helper.js";
 
 // How long a reply and a draft wait, and how they let go, on a stopped clock (6.37c): the session
 // is the test's own. What they do with a runtime is `both-engines.test.ts`'s and
@@ -51,10 +52,7 @@ function stubSession({ opens = true, closes = true } = {}) {
         folder: {},
         release,
       }) as unknown as RuntimeHold,
-    tokens: {
-      token: async () => ({ status: "ok", token: "made-up-token", secondsLeft: 7_200 }),
-      refused,
-    },
+    tokens: { ...madeUpTokens, refused },
   };
   return {
     copilot,
@@ -80,16 +78,7 @@ async function replying(stub: ReturnType<typeof stubSession>, more: Partial<Repl
     outline: () => ({ status: "done", data: "the outline" }),
     pageTree: () => ({ status: "done", data: "the tree" }),
   });
-  void copilotReply(stub.copilot, "model-a", {
-    ...{ tools: client, earlier: [], message: "Hello", selection: {} },
-    signal: new AbortController().signal,
-    stillOpen: () => true,
-    addCost: async () => false,
-    counted: async () => undefined,
-    onText: () => undefined,
-    onTool: () => undefined,
-    ...more,
-  }).then(ended);
+  void copilotReply(stub.copilot, "model-a", replyRequest(client, more)).then(ended);
   await vi.advanceTimersByTimeAsync(0);
   return ended;
 }
@@ -181,7 +170,7 @@ describe("how long a reply through Copilot waits (6.37c)", () => {
   it("ends one message that runs past what a model call may write", async () => {
     const stub = stubSession();
     const ended = await replying(stub);
-    const half = "x".repeat(8_000);
+    const half = "x".repeat((REPLY_CAPS.maxTokens * 4) / 2);
     // Each message has the whole of it: the first's words don't count toward the second's.
     for (const _message of [1, 2]) {
       await stub.say("assistant.turn_start");
@@ -223,6 +212,31 @@ describe("what a reply through Copilot makes of its events (6.37c)", () => {
     await completes(stub);
     expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "provider-error" }));
     expect(lines.join("")).toContain("copilot-not-ours");
+  });
+
+  it("reads the tool list once for a message's made-up names, and Stop doesn't wait for it", async () => {
+    const stub = stubSession();
+    const stop = new AbortController();
+    const ended = await replying(stub, { signal: stop.signal });
+    const { tools } = stub.session.rpc;
+    const reads = vi.spyOn(tools, "getCurrentMetadata");
+    const names = ["shell", "view", "grep"];
+    const madeUp = (id: string) =>
+      stub.say("assistant.message", {
+        content: "",
+        toolRequests: names.map((name) => ({ toolCallId: `${id}-${name}`, name })),
+      });
+    await stub.say("assistant.turn_start");
+    await madeUp("a");
+    expect(reads).toHaveBeenCalledTimes(1);
+    // The runtime goes quiet as it's asked again.
+    reads.mockImplementation(() => new Promise<never>(() => undefined));
+    await stub.say("assistant.turn_start");
+    await madeUp("b");
+    expect(reads).toHaveBeenCalledTimes(2);
+    stop.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ stop: "stopped" }));
   });
 
   it("ends when the connection breaks part way through the words, and says none twice", async () => {

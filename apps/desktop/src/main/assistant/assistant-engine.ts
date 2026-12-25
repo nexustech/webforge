@@ -8,13 +8,6 @@ import type { AssistantEngine, ReplyTarget } from "./reply-target.js";
  * target needs, and never how it works.
  */
 
-/**
- * How long a draft from a server on the internet may take in all. One on this computer or the local
- * network has no such limit (#2660): it has its endpoint's `firstChunkMs` to start, then the stall
- * rule, as a reply has; a long draft from a slow model can take many minutes, and Cancel ends it.
- */
-export const DRAFT_TIMEOUT_MS = 120_000;
-
 /** The engine for `target`. */
 export const engineOf = (target: ReplyTarget, fetchFn: typeof fetch): AssistantEngine =>
   "engine" in target ? target.engine : httpEngine(target.endpoint, target.model, fetchFn);
@@ -33,7 +26,7 @@ const httpEngine = (
     return runReply({ ...request, fetchFn, endpoint, model });
   },
   runDraft: async (request, { signal, countCutCost }) => {
-    const { draftChat } = await import("./drafts.js");
+    const { DRAFT_TIMEOUT_MS, draftChat } = await import("./drafts.js");
     const result = await streamChatWithin(
       fetchFn,
       endpoint,
