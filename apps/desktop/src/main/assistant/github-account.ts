@@ -31,9 +31,9 @@ export type GitHubAccount = Pick<
   "gitHubCode" | "gitHubSignedIn" | "gitHubSignOut"
 > & {
   /** Ends a sign-in under way: a Cancel, a turn-off, or the window's page gone. */
-  end(): void;
+  endGitHubSignIn(): void;
   /** The token for Copilot's runtime (6.37c), its pair replaced first if it's near its end. */
-  fresh: GitHubTokens["fresh"];
+  freshGitHubToken: GitHubTokens["fresh"];
 };
 
 const NOT_OFFERED = { status: "not-offered" } as const;
@@ -44,7 +44,7 @@ export function createGitHubAccount(options: GitHubAccountOptions): GitHubAccoun
   /** How the last sign-in whose code was shown ends, for `gitHubSignedIn`. */
   let ending: Promise<GitHubSignedInResult> | undefined;
   /** One for all its callers, who share a replacement under way. */
-  let tokens: Promise<GitHubTokens> | undefined;
+  let tokens: GitHubTokens | undefined;
 
   return {
     gitHubCode: async () => {
@@ -83,18 +83,12 @@ export function createGitHubAccount(options: GitHubAccountOptions): GitHubAccoun
       await options.changed();
       return { status: "signed-out" };
     },
-    end: signIns.end,
-    fresh: async () => {
+    endGitHubSignIn: signIns.end,
+    freshGitHubToken: async () => {
       if (!options.offered) return { status: "not-signed-in" };
-      tokens ??= import("./github-tokens.js").then(
-        ({ createGitHubTokens }) => createGitHubTokens(options),
-        (error: unknown) => {
-          // The next one asked loads it again.
-          tokens = undefined;
-          throw error;
-        },
-      );
-      return (await tokens).fresh();
+      const { createGitHubTokens } = await import("./github-tokens.js");
+      tokens ??= createGitHubTokens(options);
+      return tokens.fresh();
     },
   };
 }

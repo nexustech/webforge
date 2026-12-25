@@ -7,7 +7,13 @@ import { reversingCipher } from "../credential-store.test-helper.js";
 import { fakeTime } from "../fake-time.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
-import { fakeGitHub, gitHubService, noNetwork, refusal } from "./fake-github.test-helper.js";
+import {
+  fakeGitHub,
+  gitHubService,
+  noNetwork,
+  pairAnswer,
+  refusal,
+} from "./fake-github.test-helper.js";
 
 vi.mock("../pause.js", async () => (await import("../fake-time.test-helper.js")).fakePause);
 
@@ -173,11 +179,7 @@ describe("a refresh under way as the pair goes (6.37b)", () => {
     set.gitHub.once(async () => {
       await gate;
       if (reply !== undefined) return reply();
-      return Response.json({
-        access_token: `${MARKER}-late`,
-        expires_in: 28_800,
-        refresh_token: `${MARKER}-late`,
-      });
+      return pairAnswer(`${MARKER}-late`, `${MARKER}-late`);
     });
     const asking = set.service.freshGitHubToken();
     await vi.waitFor(() => expect(set.gitHub.asked).toEqual(["refresh"]));

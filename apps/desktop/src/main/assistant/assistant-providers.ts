@@ -126,7 +126,7 @@ export type Provider = {
     readonly forAddress: boolean;
     readonly required: boolean;
   } | null;
-  /** Whether one signs in to it in the browser, for a key to keep. */
+  /** Whether OpenRouter's sign-in gives its key: Copilot's own is `github-account.ts`. */
   readonly signsIn: boolean;
   /** Whether a key may go to it: never over plain `http:` to another computer (#976). */
   readonly keySafe: boolean;

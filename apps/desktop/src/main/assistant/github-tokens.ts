@@ -4,7 +4,7 @@ import type { Turns } from "../in-turn.js";
 import { logFailure } from "../log.js";
 import { pause } from "../pause.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
-import { type GitHubPair, type GitHubRequests, refreshPair } from "./github-sign-in.js";
+import { type GitHubPair, type GitHubRequests, parsed, refreshPair } from "./github-sign-in.js";
 
 /**
  * The pair of tokens a GitHub sign-in gives (6.37b, ADR 0030 §4), kept as one entry of the
@@ -63,7 +63,7 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
       const kept = await credentials.has(COPILOT_KEY).catch(() => true);
       return kept ? "keychain-unavailable" : "not-signed-in";
     }
-    const pair = pairIn(entry);
+    const pair = pairSchema.safeParse(parsed(entry)).data;
     return pair === undefined ? "not-signed-in" : { entry, pair };
   };
 
@@ -100,10 +100,9 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
     const done = await turn(async (): Promise<FreshToken | "gone"> => {
       const state = await stateOf(kept);
       if (state === "gone") return state;
-      if (answer.status === "offline" || answer.status === "failed") {
-        return { status: answer.status };
-      }
-      if (answer.status === "refused") {
+      if (answer.status !== "refreshed") {
+        const { status } = answer;
+        if (status !== "refused") return { status };
         // Not deleted unread: it may be a newer sign-in's.
         if (state === "unreadable") return { status: "keychain-unavailable" };
         await remove();
@@ -140,13 +139,4 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
       return running;
     },
   };
-}
-
-/** The pair in the entry's text, if it holds one. */
-function pairIn(entry: string): GitHubPair | undefined {
-  try {
-    return pairSchema.safeParse(JSON.parse(entry)).data;
-  } catch {
-    return undefined;
-  }
 }

@@ -96,8 +96,6 @@ async function ask(
   signal?: AbortSignal,
 ): Promise<Answer> {
   const limit = AbortSignal.timeout(REQUEST_MS);
-  let status: number;
-  let text: string | undefined;
   try {
     const response = await fetchFn(url, {
       method: "POST",
@@ -110,22 +108,20 @@ async function ask(
       redirect: "error",
       signal: signal === undefined ? limit : AbortSignal.any([signal, limit]),
     });
-    status = response.status;
-    const body = await bodyOf(response, ANSWER_MAX_BYTES);
-    text = body === "too-large" ? undefined : new TextDecoder().decode(body);
+    const bytes = await bodyOf(response, ANSWER_MAX_BYTES);
+    const body = bytes === "too-large" ? undefined : parsed(new TextDecoder().decode(bytes));
+    const inTrouble = response.status >= 500 || response.status === 429;
+    if (inTrouble && refusalIn(body) === undefined) return { status: "unavailable" };
+    return { status: "answered", body };
   } catch {
     return { status: "offline" };
   }
-  const body = parsed(text);
-  const known = refusalSchema.safeParse(body).success;
-  if (!known && (status >= 500 || status === 429)) return { status: "unavailable" };
-  return { status: "answered", body };
 }
 
 /** `text` as JSON, or undefined. */
-function parsed(text: string | undefined): unknown {
+export function parsed(text: string): unknown {
   try {
-    return JSON.parse(text ?? "");
+    return JSON.parse(text);
   } catch {
     return undefined;
   }

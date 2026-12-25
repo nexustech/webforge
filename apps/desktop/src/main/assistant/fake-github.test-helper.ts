@@ -39,8 +39,19 @@ export const noNetwork: Reply = () => {
   throw new TypeError(`fetch failed ${MARKER}`);
 };
 
-export function fakeGitHub(options: { readonly interval?: number } = {}) {
-  let interval = options.interval ?? 5;
+/** GitHub's answer with a pair of tokens. */
+export const pairAnswer = (accessToken: string, refreshToken: string): Response =>
+  Response.json({
+    access_token: accessToken,
+    expires_in: 28_800,
+    refresh_token: refreshToken,
+    refresh_token_expires_in: 15_897_600,
+    scope: "",
+    token_type: "bearer",
+  });
+
+export function fakeGitHub() {
+  let interval = 5;
   let person: "away" | "approved" | "refused" = "away";
   let made = 0;
   let refreshToken: string | undefined;
@@ -53,14 +64,7 @@ export function fakeGitHub(options: { readonly interval?: number } = {}) {
   const pair = () => {
     made += 1;
     refreshToken = `${MARKER}-refresh-${made}`;
-    return Response.json({
-      access_token: `${MARKER}-access-${made}`,
-      expires_in: 28_800,
-      refresh_token: refreshToken,
-      refresh_token_expires_in: 15_897_600,
-      scope: "",
-      token_type: "bearer",
-    });
+    return pairAnswer(`${MARKER}-access-${made}`, refreshToken);
   };
 
   const answer = (url: string, fields: URLSearchParams): Response | Promise<Response> => {

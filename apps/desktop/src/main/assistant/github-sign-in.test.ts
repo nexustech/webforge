@@ -13,6 +13,7 @@ import {
   fakeGitHub,
   gitHubService,
   noNetwork,
+  pairAnswer,
   refusal,
   USER_CODE,
 } from "./fake-github.test-helper.js";
@@ -218,11 +219,7 @@ describe("a sign-in to GitHub that's ended (6.37b)", () => {
     const { promise: gate, resolve: release } = Promise.withResolvers<void>();
     set.gitHub.once(async () => {
       await gate;
-      return Response.json({
-        access_token: `${MARKER}-late`,
-        expires_in: 28_800,
-        refresh_token: `${MARKER}-late`,
-      });
+      return pairAnswer(`${MARKER}-late`, `${MARKER}-late`);
     });
     await pass(5);
     expect(set.gitHub.asked).toEqual(["code", "poll"]);

@@ -1,6 +1,6 @@
 import { runEachAsync, throwAfter } from "@webforge/errors";
 import { sameJson } from "@webforge/model";
-import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
+import type { AssistantModel, AssistantStatus, SignInResult } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { ASSISTANT_KEYS, type FileCredentialStore } from "../credential-store.js";
 import { createTurns } from "../in-turn.js";
@@ -25,9 +25,6 @@ import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
  * was given for, and never after the assistant was turned off while it was being checked.
  */
 
-/** What signing in to OpenRouter came to, as the window hears it. */
-type SignInResult = Awaited<ReturnType<AssistantApi["signIn"]>>;
-
 export type AssistantKeysOptions = {
   /** Its `has` tells a key that's kept but can't be read, as in a locked keychain, from none. */
   readonly credentials: FileCredentialStore;
@@ -44,21 +41,10 @@ export type AssistantKeysOptions = {
 /** The keys and the calls that keep them, with what the settings ask of them. */
 export type AssistantKeys = Pick<
   AssistantService,
-  | "signIn"
-  | "finishSignIn"
-  | "cancelSignIn"
-  | "gitHubCode"
-  | "gitHubSignedIn"
-  | "gitHubSignOut"
-  | "setKey"
-  | "models"
+  "signIn" | "finishSignIn" | "cancelSignIn" | "setKey" | "models"
 > &
-  KeysForSettings & {
-    /** Ends a sign-in to GitHub under way: the window's page, which shows its code, has gone. */
-    endGitHubSignIn(): void;
-    /** The GitHub token to use now (`github-tokens.ts`). */
-    freshGitHubToken: GitHubAccount["fresh"];
-  };
+  KeysForSettings &
+  GitHubAccount;
 
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
@@ -160,7 +146,7 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       turnedOff += 1;
       signIns.end();
       options.signIn.cancel();
-      gitHub.end();
+      gitHub.endGitHubSignIn();
       // One only a newer version knows goes too (#2865). If they can't be listed, those this one
       // knows are tried all the same, and the caller hears that one may be left.
       const unlisted: unknown[] = [];
@@ -209,13 +195,9 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     cancelSignIn: async () => {
       signIns.end();
       options.signIn.cancel();
-      gitHub.end();
+      gitHub.endGitHubSignIn();
     },
-    gitHubCode: gitHub.gitHubCode,
-    gitHubSignedIn: gitHub.gitHubSignedIn,
-    gitHubSignOut: gitHub.gitHubSignOut,
-    endGitHubSignIn: gitHub.end,
-    freshGitHubToken: gitHub.fresh,
+    ...gitHub,
     setKey: async (key) => {
       // What the key is for, as one turn sees it: no change of provider or turning off half done.
       const asked = await turn(async () => ({
