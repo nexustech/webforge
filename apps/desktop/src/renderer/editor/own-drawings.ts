@@ -8,9 +8,13 @@ import {
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
-import { cleanedDrawing, OWN_DRAWING_CLASSES, type OwnDrawing } from "@webforge/site-components";
+import {
+  cleanedDrawing,
+  OWN_DRAWING_CLASSES,
+  OWN_DRAWING_MAX,
+  type OwnDrawing,
+} from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
-import { CANDIDATE_LENGTH_MAX } from "../../shared/ipc/canvas.js";
 import type { ComponentsApi, DrawFailure, DrawResult } from "../../shared/ipc/components.js";
 import { reportFailure } from "../log.js";
 
@@ -83,7 +87,10 @@ const UNTRUSTED: OwnDrawing = { problem: "untrusted" };
 
 /** `result` as the canvas shows it: a new object, which it's cleaned by once. */
 function drawingOf(result: DrawResult): OwnDrawing | undefined {
-  if (result.status === "drawn") return { html: result.html };
+  if (result.status === "drawn") {
+    // One too long is never shown, so only that is kept of it.
+    return result.html.length > OWN_DRAWING_MAX ? { problem: "values" } : { html: result.html };
+  }
   if (result.status === "untrusted") return UNTRUSTED;
   const problem = PROBLEMS[result.reason];
   return problem === undefined ? undefined : { problem };
@@ -193,9 +200,8 @@ export function createOwnDrawings({
     const drawing = new Set<string>();
     let ready = false;
     let stopped = false;
+    /** Asks once more for what couldn't be drawn just then: one time until the page changes. */
     let again: ReturnType<typeof setTimeout> | undefined;
-    /** Whether an ask was already made again since the page last changed. */
-    let askedAgain = false;
 
     const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId));
 
@@ -230,10 +236,9 @@ export function createOwnDrawings({
         const answer = await ask(one);
         drawing.delete(id);
         if (stopped) return;
-        if (answer === undefined) askAgainLater();
-        // Trusted while it was asked for: that answer is out of date.
-        else if (answer === UNTRUSTED && trust !== untrusted) queue.add(nodeId);
-        else {
+        if (answer === undefined) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
+        // Else it was trusted while it was asked for: that answer is out of date, and it waits again.
+        else if (answer !== UNTRUSTED || trust === untrusted) {
           keep(one, answer);
           // The values have changed since: a drawing shows all the same until theirs comes, so
           // what's being typed is followed, unless theirs is here already or the component is
@@ -277,15 +282,6 @@ export function createOwnDrawings({
       }
     };
 
-    const askAgainLater = () => {
-      if (askedAgain || again !== undefined) return;
-      again = setTimeout(() => {
-        again = undefined;
-        askedAgain = true;
-        askAll();
-      }, DRAW_AGAIN_MS);
-    };
-
     let last: { readonly site: SiteDoc; readonly pageId: string } | undefined;
     const update = () => {
       const site = session.history.document.getState();
@@ -301,7 +297,8 @@ export function createOwnDrawings({
         if (!wanted.has(nodeId)) gone = shown.delete(nodeId) || gone;
       }
       if (gone) tell();
-      askedAgain = false;
+      clearTimeout(again);
+      again = undefined;
       askAll();
     };
 
@@ -330,12 +327,10 @@ export function createOwnDrawings({
   return { classes, connect };
 }
 
-/** The classes in `drawing` as it's shown that a compile takes, and none for one that isn't. */
+/** The classes in `drawing` as it's shown, and none for one that isn't. */
 function classesOf(drawing: OwnDrawing): string[] {
   const shown = cleanedDrawing(drawing);
-  if (!("html" in shown)) return [];
-  const found = classesOfHtml(shown.html).filter((name) => name.length <= CANDIDATE_LENGTH_MAX);
-  return [...OWN_DRAWING_CLASSES, ...found];
+  return "html" in shown ? [...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)] : [];
 }
 
 /** Whether page `pageId` shows the same of `before` and `after`, as far as drawings go. */

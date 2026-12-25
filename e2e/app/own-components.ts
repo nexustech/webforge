@@ -48,14 +48,9 @@ export default defineCustomComponent({
  * The component `label`, which `render` draws (see {@link ownComponent}), as a site's file keeps it
  * under `id`: its source says of itself what the site keeps of it, or main doesn't draw it.
  */
-export const storedOwn = (
-  id: string,
-  label: string,
-  render: string,
-  before = "",
-): StoredComponent => ({
+export const storedOwn = (id: string, label: string, render: string): StoredComponent => ({
   ...testComponent(id, { ...DESCRIPTOR, label }),
-  source: ownComponent(render, before, label),
+  source: ownComponent(render, "", label),
 });
 
 /** Trusts `sources` for the open site, as its owner does when they keep a component (C8). */

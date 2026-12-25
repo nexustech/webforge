@@ -9,7 +9,11 @@ import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
+import {
+  type CanvasCssRequest,
+  type CanvasCssResult,
+  canvasChannels,
+} from "../../shared/ipc/canvas.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
@@ -1016,6 +1020,19 @@ describe("the classes in what the site's own components drew (C4)", () => {
       draft.theme.preset = "other";
     });
     expect(compile.mock.lastCall?.[0].candidates).toContain("own-two");
+  });
+
+  it("are left out when too long for a compile, which would refuse them all", () => {
+    const { compile, drawn, edit } = setup();
+    const long = (name: string) => `bg-[${name.repeat(80)}]`;
+    drawn.setState(["own-one", long("own")], true);
+    edit("Added a class", (draft) => {
+      const node = draft.pages[draft.homePageId]?.doc.content[0];
+      if (node !== undefined) node.props.advanced = { className: long("adv") };
+    });
+    const request = compile.mock.lastCall?.[0];
+    expect(request?.candidates).toContain("own-one");
+    expect(canvasChannels.compileCss.request.safeParse([request]).success).toBe(true);
   });
 
   it("compile nothing once the canvas has gone", () => {

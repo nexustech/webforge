@@ -3,7 +3,9 @@ import { join } from "node:path";
 import type { Locator } from "@playwright/test";
 import { SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import type { NodeDoc, SiteDoc, StoredComponent } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, showDevice } from "./canvas-click.js";
+import { boxOf } from "./drag.js";
 import { editor } from "./editor.js";
 import { storedOwn, trustSources } from "./own-components.js";
 import { CANVAS_AREA } from "./selectors.js";
@@ -39,11 +41,10 @@ const FIXED = storedOwn(
 /** One as tall as the window. */
 const TALL = storedOwn("tall000000000000", "Tall", 'return <p className="min-h-screen">Tall</p>;');
 const ALL = [CARD, PLACED, LARGER, FIXED, TALL];
+const SOURCES = ALL.map(({ source }) => source);
 
-const own = (component: StoredComponent, id: string, title: string): NodeDoc => ({
-  type: component.type,
-  props: { id, title },
-});
+const own = (component: StoredComponent, id: string, title: string) =>
+  testNode(component.type, id, { title });
 
 const contentOf = (site: SiteDoc): NodeDoc[] => {
   const home = site.pages[site.homePageId];
@@ -75,8 +76,7 @@ const test = fixture.extend({
 
 /** `inner`'s box, which must be inside `outer`'s, to a pixel's rounding. */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
-  const [box, around] = [await inner.boundingBox(), await outer.boundingBox()];
-  if (box === null || around === null) throw new Error("not on the canvas");
+  const [box, around] = [await boxOf(inner, "what's inside"), await boxOf(outer, "its place")];
   expect(box.x).toBeGreaterThanOrEqual(around.x - 1);
   expect(box.y).toBeGreaterThanOrEqual(around.y - 1);
   expect(box.x + box.width).toBeLessThanOrEqual(around.x + around.width + 1);
@@ -94,10 +94,7 @@ test("is drawn once its code is trusted, follows edits and Undo, and an export l
 
   // Trusted in main alone, the canvas doesn't know until the editor hears that more code is: here
   // from the export's question about the site's own script.
-  await trustSources(
-    page,
-    ALL.map(({ source }) => source),
-  );
+  await trustSources(page, SOURCES);
   const exported = join(folder, "exported");
   await stubFileDialogs(app, exported);
   const report = await exportFromEditor(page, 30_000, "Keep the code");
@@ -145,10 +142,7 @@ test("is drawn once its code is trusted, follows edits and Undo, and an export l
 
 test("keeps what it draws inside its place on the page", async ({ page, relaunch }) => {
   await expect(editor(page).canvas.getByText("keep the code in “Placed”")).toBeVisible();
-  await trustSources(
-    page,
-    ALL.map(({ source }) => source),
-  );
+  await trustSources(page, SOURCES);
   // Opened again, its code is trusted from the start.
   const { page: again } = await relaunch();
   const { canvas } = editor(again);

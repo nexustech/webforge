@@ -27,7 +27,11 @@ import {
 } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
+import {
+  CANDIDATE_LENGTH_MAX,
+  type CanvasCssRequest,
+  type CanvasCssResult,
+} from "../../shared/ipc/canvas.js";
 import { reportFailure } from "../log.js";
 import type { EditorSession } from "./editor-session.js";
 import { themePreviewOf } from "./theme-preview.js";
@@ -163,6 +167,14 @@ export function classesOfHtml(html: string): string[] {
   return found.filter((name) => name !== "");
 }
 
+/**
+ * `classes` as a compile of the canvas's CSS takes them: sorted, without duplicates, and without
+ * any too long for it, as one of those in Custom Code, an Advanced class or what the site's own
+ * component drew would have the whole compile refused.
+ */
+export const cssCandidates = (classes: readonly string[]): string[] =>
+  [...new Set(classes)].filter((name) => name.length <= CANDIDATE_LENGTH_MAX).sort();
+
 /** The ids in static `html`, in order. */
 const idsOfHtml = (html: string): string[] =>
   [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
@@ -261,21 +273,16 @@ function siteLists(site: SiteDoc): readonly (readonly NodeDoc[])[] {
   ];
 }
 
-/**
- * The classes of `lists`, those in what the site's own components `drew` (C4), which no list
- * renders, and every spacing class (1.32), sorted and without duplicates.
- */
+/** The classes of `lists` and every spacing class (1.32), sorted and without duplicates. */
 function classesOfLists(
   lists: readonly (readonly NodeDoc[])[],
   site: SiteDoc,
   session: EditorSession,
-  drew: readonly string[],
 ): string[] {
   const classes = lists.flatMap((nodes) => listClasses(nodes, session, site.theme.looks));
   return [
     ...new Set([
       ...classes,
-      ...drew,
       ...underHeaderPxClasses(classes),
       ...BOX_CLASS_SAFELIST,
       // A Whole screen Hero's height first on its page, which a page drawn alone lacks (#1489).
@@ -288,12 +295,8 @@ function classesOfLists(
  * Every class name the site's pages, Header and Footer use, and every spacing class a spacing
  * handle can drag to (1.32), sorted and without duplicates.
  */
-export function siteClasses(
-  site: SiteDoc,
-  session: EditorSession,
-  drew: readonly string[] = [],
-): string[] {
-  return classesOfLists(siteLists(site), site, session, drew);
+export function siteClasses(site: SiteDoc, session: EditorSession): string[] {
+  return classesOfLists(siteLists(site), site, session);
 }
 
 /**
@@ -357,13 +360,8 @@ function shownLists(site: SiteDoc, pageId: PageId): readonly (readonly NodeDoc[]
  * The classes of what the canvas shows now (#895): the Header, the Footer, a post's Blog design
  * (6.10a) and the page `pageId`, with the spacing classes, as {@link siteClasses} has them.
  */
-function shownClasses(
-  site: SiteDoc,
-  session: EditorSession,
-  pageId: PageId,
-  drew: readonly string[],
-): string[] {
-  return classesOfLists(shownLists(site, pageId), site, session, drew);
+function shownClasses(site: SiteDoc, session: EditorSession, pageId: PageId): string[] {
+  return classesOfLists(shownLists(site, pageId), site, session);
 }
 
 /** The px sides' classes of each list of nodes (#1944), kept as {@link classesOfList} keeps its. */
@@ -533,9 +531,10 @@ export function connectSiteCss(
     const site = session.history.document.getState();
     let candidates: string[];
     try {
-      candidates = collected
-        ? siteClasses(site, session, drawn.getState())
-        : shownClasses(site, session, session.ui.getState().pageId, drawn.getState());
+      const found = collected
+        ? siteClasses(site, session)
+        : shownClasses(site, session, session.ui.getState().pageId);
+      candidates = cssCandidates([...found, ...drawn.getState()]);
     } catch {
       // A render that throws: the canvas keeps the styles it has.
       return;

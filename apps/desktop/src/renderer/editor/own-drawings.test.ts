@@ -5,11 +5,10 @@ import {
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
-import { testComponent } from "@webforge/model/testing";
-import type { OwnDrawing } from "@webforge/site-components";
+import { testComponent, testNode } from "@webforge/model/testing";
+import { OWN_DRAWING_MAX, type OwnDrawing } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canvasChannels } from "../../shared/ipc/canvas.js";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -24,7 +23,7 @@ const card = testComponent("pricecard0000000", {
 const badge = testComponent("badge00000000000", { label: "Badge", place: "section" });
 
 const of = (component: StoredComponent, id: string, props: Record<string, unknown> = {}) =>
-  ({ type: component.type, props: { id, ...props } }) as NodeDoc;
+  testNode(component.type, id, props);
 
 const contentOf = (site: SiteDoc, pageId = site.homePageId): NodeDoc[] => {
   const page = site.pages[pageId];
@@ -121,19 +120,19 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawings.classes.getState()).toEqual(expect.arrayContaining(["p-8", "text-xl"]));
   });
 
-  it("leaves out classes a compile of the canvas's CSS refuses, which would cost the page all of it", async () => {
-    const { asks, drawings, session } = setUp([of(card, "a"), of(badge, "b")]);
-    const long = `bg-[${"x".repeat(250)}]`;
-    await asks[0]?.answer(drawn(`<p class="p-8 ${long}">Cakes</p>`));
-    expect(drawings.classes.getState()).toContain("p-8");
-    expect(drawings.classes.getState()).not.toContain(long);
+  it("keeps no more classes than one compile takes, the latest drawing's first", async () => {
+    const { asks, drawings } = setUp([of(card, "a"), of(badge, "b")]);
+    await asks[0]?.answer(drawn('<p class="p-8">Cakes</p>'));
+    const many = Array.from({ length: 18_000 }, (_, n) => `z${n.toString(36)}`);
+    await asks[1]?.answer(drawn(`<p class="${many.join(" ")}">Badge</p>`));
+    expect(drawings.classes.getState()).toHaveLength(CLASSES_MAX);
+    expect(drawings.classes.getState()).toContain("z0");
+  });
 
-    const many = Array.from({ length: 24_000 }, (_, n) => n.toString(36)).join(" ");
-    await asks[1]?.answer(drawn(`<p class="${many} ">Badge</p>`));
-    const candidates = drawings.classes.getState();
-    expect(candidates).toHaveLength(CLASSES_MAX);
-    const { theme } = session.history.document.getState();
-    expect(canvasChannels.compileCss.request.safeParse([{ theme, candidates }]).success).toBe(true);
+  it("keeps nothing of a drawing too long to show", async () => {
+    const { asks, shown } = setUp([of(card, "a")]);
+    await asks[0]?.answer(drawn(`<p>${"x".repeat(OWN_DRAWING_MAX)}</p>`));
+    expect(shown("a")).toEqual({ problem: "values" });
   });
 
   it("asks for nothing until the canvas has shown the site (S42)", () => {
@@ -181,7 +180,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(shown("a")).toBeUndefined();
     session.showPage(home);
     expect(shown("a")).toEqual({ html: "<p>1</p>" });
-    edit((content) => content.unshift({ type: "Hero", props: { id: "hero" } } as NodeDoc));
+    edit((content) => content.unshift(testNode("Hero", "hero")));
     expect(asks).toHaveLength(2);
   });
 
@@ -283,8 +282,11 @@ describe("the site's own components drawn for the canvas (C4)", () => {
       await asks[2]?.answer(failed(reason));
       await vi.advanceTimersByTimeAsync(10 * DRAW_AGAIN_MS);
       expect(asks).toHaveLength(3);
+      // The page changed, so it may be asked once more again.
       setTitle("a", "3");
-      await asks[3]?.answer(drawn("<p>3</p>"));
+      await asks[3]?.answer(failed(reason));
+      await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+      await asks[4]?.answer(drawn("<p>3</p>"));
       expect(shown("a")).toEqual({ html: "<p>3</p>" });
     },
   );
@@ -315,7 +317,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     edit((_, site) => {
       site.components = {};
     });
-    edit((content) => content.push({ type: "Hero", props: { id: "hero" } } as NodeDoc));
+    edit((content) => content.push(testNode("Hero", "hero")));
     expect(draw).not.toHaveBeenCalled();
     expect(engine.setDrawings).not.toHaveBeenCalled();
   });
