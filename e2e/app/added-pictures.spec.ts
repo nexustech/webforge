@@ -6,6 +6,7 @@ import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
 import { withWebpOrientation } from "@webforge/model/testing";
 import { heroPhoto } from "@webforge/test-utils";
 import { crashReportFiles } from "../app-output.js";
+import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { exportFromEditor, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -325,7 +326,7 @@ test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, pa
   expect(named(shown)).toEqual(["blue", "red", "white", "green"]);
 
   // Copied in the file manager, and pasted into the Hero.
-  await editor(page).canvas.locator("img").click();
+  await clickOnCanvas(editor(page).canvas.locator(".site-hero"), { position: { x: 6, y: 6 } });
   const path = join(folder, "Counter.webp");
   writeFileSync(path, turned);
   await app.evaluate(async ({ clipboard, ClipboardItem }, uri) => {
