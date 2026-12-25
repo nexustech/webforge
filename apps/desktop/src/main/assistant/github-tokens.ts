@@ -1,10 +1,16 @@
 import { z } from "zod";
 import type { FileCredentialStore } from "../credential-store.js";
-import type { Turns } from "../in-turn.js";
+import { createTurns, type Turns } from "../in-turn.js";
 import { logFailure } from "../log.js";
 import { pause } from "../pause.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
-import { type GitHubPair, type GitHubRequests, parsed, refreshPair } from "./github-sign-in.js";
+import {
+  askIfTaken,
+  type GitHubPair,
+  type GitHubRequests,
+  parsed,
+  refreshPair,
+} from "./github-sign-in.js";
 
 /**
  * The pair of tokens a GitHub sign-in gives (6.37b, ADR 0030 §4), kept as one entry of the
@@ -37,7 +43,7 @@ export const keptAs = (pair: GitHubPair): string => JSON.stringify(pair);
 type Kept = { readonly entry: string; readonly pair: GitHubPair; readonly changes: number };
 
 /** A token to use now, or why there's none. */
-type FreshToken =
+export type FreshToken =
   | { readonly status: "ok"; readonly token: string; readonly secondsLeft: number }
   | { readonly status: "not-signed-in" | "offline" | "keychain-unavailable" | "failed" };
 
@@ -45,7 +51,23 @@ type FreshToken =
 export type GitHubTokens = {
   /** The token to use, with at least 75 minutes left: the pair is replaced first if it has less. */
   fresh(): Promise<FreshToken>;
+  /**
+   * Finds out why a call with `token`, which had time left, was refused (6.37c), and gives what to
+   * tell the person. `unauthorized` is the model's own 401; `other` is any failure that may be the
+   * token's, and GitHub is asked about it first.
+   *
+   * The kept pair goes only on GitHub's word: when it refuses the refresh too, as after the person
+   * removed the permission there. A pair that came from here is never replaced here again, so a
+   * fault at GitHub can't use up pair after pair. Nothing is sent again by itself.
+   */
+  refused(token: string, failure: TokenFailure): Promise<TokenRefusal>;
 };
+
+/** How a call with a token failed. */
+export type TokenFailure = "unauthorized" | "other";
+
+/** What a refused call comes to: `provider-error` is "try again", with a new token if one was due. */
+export type TokenRefusal = Exclude<FreshToken["status"], "ok"> | "unauthorized" | "provider-error";
 
 export type GitHubTokensOptions = GitHubRequests & {
   readonly credentials: Pick<FileCredentialStore, "get" | "has" | "set" | "delete">;
@@ -104,8 +126,14 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
         logFailure("Webforge could not delete an ended GitHub sign-in", error),
       );
 
-  /** Replaces `kept` with a new pair from GitHub, and gives the new token once it's kept. */
-  const replace = async (kept: Kept): Promise<FreshToken> => {
+  /** The token of a pair asked for because the one before it was refused. */
+  let fromRefusal: string | undefined;
+
+  /**
+   * Replaces `kept` with a new pair from GitHub, and gives the new token once it's kept: `refused`
+   * says the old one was refused, rather than near its end.
+   */
+  const replace = async (kept: Kept, refused = false): Promise<FreshToken> => {
     const answer = await refreshPair(options, kept.pair.refreshToken);
     const done = await turn(async (): Promise<FreshToken | "gone"> => {
       const state = await stateOf(kept);
@@ -127,6 +155,7 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
         await remove();
         return { status: "keychain-unavailable" };
       }
+      fromRefusal = refused ? answer.pair.accessToken : undefined;
       return tokenOf(answer.pair);
     });
     // Signed out, or in again, meanwhile: what's kept now answers.
@@ -148,14 +177,31 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
     return lastsEnough(kept.pair) ? tokenOf(kept.pair) : replace(kept);
   };
 
+  const whyRefused = async (token: string, failure: TokenFailure): Promise<TokenRefusal> => {
+    const kept = await read();
+    if (typeof kept === "string") return kept;
+    // Another call's refresh has replaced it already: the next message has the new one.
+    if (kept.pair.accessToken !== token) return "provider-error";
+    if (failure === "other") {
+      const taken = await askIfTaken(options, token);
+      if (taken !== "refused") return taken === "offline" ? taken : "provider-error";
+    }
+    if (token === fromRefusal) return "unauthorized";
+    const next = await replace(kept, true);
+    return next.status === "ok" ? "provider-error" : next.status;
+  };
+
+  /** A token asked for and a refusal looked into take turns: each may replace the pair. */
+  const inTurn = createTurns();
   /** The reading and any replacing under way: one asked meanwhile gets the same answer. */
   let running: Promise<FreshToken> | null = null;
   return {
     fresh: () => {
-      running ??= current().finally(() => {
+      running ??= inTurn(current).finally(() => {
         running = null;
       });
       return running;
     },
+    refused: (token, failure) => inTurn(() => whyRefused(token, failure)),
   };
 }

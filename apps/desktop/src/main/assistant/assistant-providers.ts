@@ -98,7 +98,7 @@ const isKnown = (settings: KeptProvider): settings is ProviderSettings =>
 type ProviderChoice = NonNullable<Parameters<AssistantApi["update"]>[0]["provider"]>;
 
 /** Where requests go (§4): this computer, OpenRouter, or a named server by its host. */
-type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
+export type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
 
 /** An endpoint ready for `streamChat`, and the model to ask; or why there's none. */
 export type EndpointResult =
@@ -116,13 +116,13 @@ type CallSettings = {
 /** A provider with its settings: what the assistant asks of it. */
 export type Provider = {
   /**
-   * The key Settings takes for it: where it's kept, the address that checks it, and whether it
-   * was given for that address alone, so it's forgotten when the provider changes, and whether
+   * The key Settings takes for it: where it's kept, the address that checks it (null for one that
+   * isn't typed: Copilot's sign-in), whether it was given for that address alone, so it's forgotten when the provider changes, and whether
    * nothing is sent without it (OpenRouter's, which one signs in for). None for a local server.
    */
   readonly key: {
     readonly name: string;
-    readonly checkUrl: string;
+    readonly checkUrl: string | null;
     readonly forAddress: boolean;
     readonly required: boolean;
   } | null;
@@ -261,6 +261,42 @@ const newerVersion: Provider = {
   endpoint: async () => ({ status: "consent-needed" }),
 };
 
+/** Where Copilot's requests go. 6.37d gives it a reach of its own, with its own consent. */
+const COPILOT_REACH: ConsentReach = { reach: "server", host: "github.com" };
+
+/**
+ * A person's own Copilot subscription (6.37c, ADR 0030), its models listed by `models`. In use only
+ * where it's offered ({@link providersWith}): 6.37d gives it its status, for Settings to show.
+ */
+const copilotWith = (models: () => Promise<ModelList>): Provider => ({
+  key: { name: COPILOT_KEY, checkUrl: null, forAddress: false, required: true },
+  // OpenRouter's sign-in isn't its own: `github-account.ts` is.
+  signsIn: false,
+  keySafe: true,
+  listsZdr: false,
+  reach: COPILOT_REACH,
+  status: () => ({ kind: "newer-version" }),
+  models,
+  // Its replies and drafts come with its engine, 6.37c's second part.
+  endpoint: async () => ({ status: "failed" }),
+});
+
+/** The provider each kept setting names. */
+export type ProviderOf = (settings: KeptProvider) => Provider;
+
+/**
+ * {@link providerOf}, with Copilot where it's offered. Where it isn't, `models` is undefined, and
+ * its settings read as those of a provider only a newer version knows.
+ */
+export function providersWith(models: (() => Promise<ModelList>) | undefined): ProviderOf {
+  if (models === undefined) return providerOf;
+  const copilot = copilotWith(models);
+  return (settings) => (isCopilot(settings) ? copilot : providerOf(settings));
+}
+
+/** Whether `settings` are Copilot's. */
+export const isCopilot = (settings: KeptProvider): boolean => settings.kind === "copilot";
+
 /** Each kind's provider, from its settings. */
 const PROVIDERS = {
   openrouter: () => openRouter,
@@ -269,7 +305,7 @@ const PROVIDERS = {
   server,
 } satisfies { readonly [K in ProviderKind]: (settings: SettingsOf[K]) => Provider };
 
-/** The provider `settings` names. */
+/** The provider `settings` names, of those always offered. */
 export function providerOf(settings: KeptProvider): Provider {
   if (!isKnown(settings)) return newerVersion;
   switch (settings.kind) {

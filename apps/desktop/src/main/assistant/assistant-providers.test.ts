@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  COPILOT_KEY,
   OPENROUTER_BASE_URL,
   OPENROUTER_KEY,
   providerOf,
+  providersWith,
   SERVER_KEY,
   settingsOf,
 } from "./assistant-providers.js";
@@ -154,5 +156,23 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
       .filter((name) => name !== "assistant-providers.ts")
       .filter((name) => /\bprovider\??\.kind\b/.test(readFileSync(new URL(name, folder), "utf8")));
     expect(readers).toEqual([]);
+  });
+});
+
+describe("Copilot among the providers (6.37c)", () => {
+  it("is there where it's offered, needing GitHub's sign-in and a yes to GitHub", async () => {
+    const models = async () => ({ status: "offline" }) as const;
+    const copilot = providersWith(models)({ kind: "copilot" });
+    // Checked by the runtime's own list, never by an address with the key.
+    expect(copilot.key).toMatchObject({ name: COPILOT_KEY, checkUrl: null, required: true });
+    expect(copilot.reach).toEqual({ reach: "server", host: "github.com" });
+    expect(copilot.models).toBe(models);
+    expect(providersWith(models)({ kind: "openrouter" })).toBe(providerOf({ kind: "openrouter" }));
+  });
+
+  it("is a provider only a newer version knows, where it isn't", () => {
+    const { reach, key } = providersWith(undefined)({ kind: "copilot" });
+    expect(reach).toEqual({ reach: "newer-version" });
+    expect(key).toBeNull();
   });
 });

@@ -12,15 +12,28 @@ import {
   type AssistantKeysOptions,
   createAssistantKeys,
 } from "./assistant-keys.js";
-import { type EndpointResult, providerOf } from "./assistant-providers.js";
+import {
+  type ConsentReach,
+  type EndpointResult,
+  isCopilot,
+  providersWith,
+} from "./assistant-providers.js";
 import {
   type AssistantReplies,
   type AssistantRepliesOptions,
   createAssistantReplies,
   type Preflight,
 } from "./assistant-replies.js";
-import { covers, createAssistantSettings, givenFor, monthOf } from "./assistant-settings.js";
+import {
+  type AssistantFile,
+  covers,
+  createAssistantSettings,
+  givenFor,
+  monthOf,
+} from "./assistant-settings.js";
+import { type CopilotHolder, createCopilotHolder } from "./copilot-holder.js";
 import { endpointFor } from "./endpoint.js";
+import type { FreshToken } from "./github-tokens.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**
@@ -50,6 +63,8 @@ export type AssistantServiceOptions = Pick<
   readonly signIn: OpenRouterSignIn;
   /** GitHub's sign-in (6.37b), documented on `AssistantKeysOptions`. */
   readonly gitHub: AssistantKeysOptions["gitHub"];
+  /** Where Copilot's runtime is, for a test's stand-in: its own place, without one. */
+  readonly copilotPath?: () => string;
   /** The app's name, for OpenRouter's title header: it carries no content. */
   readonly appName: string;
   readonly now?: () => Date;
@@ -62,7 +77,9 @@ export type AssistantServiceOptions = Pick<
  */
 export type Assistant = AssistantService &
   Pick<AssistantReplies, "endAll"> &
-  Pick<AssistantKeys, "endGitHubSignIn" | "freshGitHubToken"> & {
+  Pick<AssistantKeys, "endGitHubSignIn" | "freshGitHubToken" | "gitHubTokenRefused"> & {
+    /** Copilot's runtime (6.37c): its left folders swept once the window is open, and its stop. */
+    readonly copilot: Pick<CopilotHolder, "sweep" | "stop">;
     /** Each site's conversation, by its project id, in memory only (§6): the replies keep it. */
     readonly conversations: Map<string, ConversationTurn[]>;
     /**
@@ -77,8 +94,20 @@ export type Assistant = AssistantService &
     addCost(usd: number): Promise<AssistantStatus["month"]>;
   };
 
+/** Whether `file`'s yes is to the present wording, and for where requests go: `reach`. */
+const consentedTo = (file: AssistantFile, reach: ConsentReach) =>
+  file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, reach);
+
 /** The assistant's service in main (see the top of this file). */
 export function createAssistantService(options: AssistantServiceOptions): Assistant {
+  const copilot = createCopilotHolder({
+    userData: options.dir,
+    ...(options.copilotPath === undefined ? {} : { path: options.copilotPath }),
+    token: copilotToken,
+    refused: async (token, failure) =>
+      (await gitHubConsented()) ? keys.gitHubTokenRefused(token, failure) : "consent-needed",
+  });
+  const providerOf = providersWith(options.gitHub.offered ? copilot.models : undefined);
   const settings = createAssistantSettings({
     dir: options.dir,
     now: options.now ?? (() => new Date()),
@@ -88,9 +117,14 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       listed: () => keys.listed(),
       turn: (work) => keys.turn(work),
       forgetKeysOf: (from, to) => keys.forgetKeysOf(from, to),
-      leaving: () => keys.leaving(),
-      forgetAll: () => keys.forgetAll(),
+      leaving: (to) => {
+        keys.leaving(to);
+        copilot.chosen(isCopilot(to));
+      },
+      // Its sign-in goes, so the runtime stops at once: not waited for, as this has the keys' turn.
+      forgetAll: () => keys.forgetAll().finally(() => void copilot.stop()),
     },
+    providerOf,
     projectOf: options.projectOf,
     emit: options.emit,
     changed,
@@ -101,6 +135,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     gitHub: options.gitHub,
     fetchFn: options.fetchFn,
     settings,
+    providerOf,
     changed,
   });
   const { read } = settings;
@@ -137,7 +172,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     const hasKey = chosen.key !== null && (await options.credentials.get(chosen.key.name)) !== null;
     const now = chosen.reach;
     const status: AssistantStatus = {
-      enabled: file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now),
+      enabled: consentedTo(file, now),
       consentVersion: file.consentVersion,
       consentReach: givenFor(file.consentReach),
       provider: chosen.status(hasKey),
@@ -150,6 +185,22 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     return { status, chosen, hasKey };
   };
   const status = async (): Promise<AssistantStatus> => (await look()).status;
+
+  /** Whether the consent covers GitHub, whichever provider is chosen now. */
+  async function gitHubConsented(): Promise<boolean> {
+    return consentedTo(await read(), providerOf({ kind: "copilot" }).reach);
+  }
+
+  /**
+   * The token Copilot's code uses, for a model list, a reply, a draft and the runtime's own ask
+   * part way through: only while the consent covers GitHub, read before it's asked for and again
+   * after, as a turn-off may have come while GitHub answered and the store not let the pair go.
+   */
+  async function copilotToken(): Promise<FreshToken | { readonly status: "consent-needed" }> {
+    if (!(await gitHubConsented())) return { status: "consent-needed" };
+    const fresh = await keys.freshGitHubToken();
+    return (await gitHubConsented()) ? fresh : { status: "consent-needed" };
+  }
 
   /** The status, told to the window too: Settings and the panel follow it. */
   async function changed(): Promise<AssistantStatus> {
@@ -176,7 +227,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   }
   async function endpoint(): Promise<EndpointResult> {
     const file = await read();
-    const found = await endpointFor(file, options.credentials, options.appName);
+    const found = await endpointFor(providerOf, file, options.credentials, options.appName);
     // The model's prices, for a cut call's estimate (#2670): as last listed, else as kept with it,
     // so a model chosen before they were kept has them once its list is read again.
     const pricesUsd =
@@ -196,9 +247,15 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     cancelSignIn: keys.cancelSignIn,
     gitHubCode: keys.gitHubCode,
     gitHubSignedIn: keys.gitHubSignedIn,
-    gitHubSignOut: keys.gitHubSignOut,
+    gitHubSignOut: async () => {
+      const ended = await keys.gitHubSignOut();
+      if (ended.status !== "not-offered") void copilot.stop();
+      return ended;
+    },
     endGitHubSignIn: keys.endGitHubSignIn,
     freshGitHubToken: keys.freshGitHubToken,
+    gitHubTokenRefused: keys.gitHubTokenRefused,
+    copilot,
     setKey: keys.setKey,
     models: keys.models,
     siteConsent: settings.siteConsent,

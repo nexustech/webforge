@@ -10,7 +10,7 @@ import {
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
-import { COPILOT_KEY, OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
+import { COPILOT_KEY, OPENROUTER_KEY, providerOf, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
 
 // No model is marked tested until 6.9b's trials, so nothing would be preselected: here the first
@@ -45,6 +45,7 @@ async function setUp(
     signIn,
     gitHub: { offered: false, clientId: undefined },
     fetchFn,
+    providerOf,
     settings: {
       read: options.read ?? (async () => file.current),
       preselect,
@@ -344,7 +345,7 @@ describe("a model list that comes late (#2532)", () => {
     const { keys, answer, release } = await held();
     release();
     await answer;
-    keys.leaving();
+    keys.leaving({ kind: "openrouter" });
     expect(keys.listed()).toEqual([]);
   });
 });

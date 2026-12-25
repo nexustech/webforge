@@ -221,6 +221,18 @@ test("ships main's build on React's production build, from app.asar (#2539)", ()
   expect(reactDevelopmentFiles(scripts)).toEqual([]);
 });
 
+test("ships nothing of Copilot's runtime or its SDK yet (6.37c)", () => {
+  const dir = resourcesDir();
+  test.skip(dir === undefined, "Linux is not a release target");
+  if (dir === undefined) return;
+  // 6.37e ships them, with Copilot offered. Until then neither is in the installer.
+  const inside = listPackage(join(dir, "app.asar"), { isPack: false });
+  const beside = readdirSync(dir, { recursive: true, encoding: "utf8" });
+  expect(
+    [...inside, ...beside].filter((file) => /copilot-(sdk|runtime\b)|koffi/.test(file)),
+  ).toEqual([]);
+});
+
 test("ships every catalogue font beside app.asar, byte for byte, within the font budget (2.2)", () => {
   const dir = resourcesDir();
   test.skip(dir === undefined, "Linux is not a release target");

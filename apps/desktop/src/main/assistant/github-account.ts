@@ -40,6 +40,8 @@ export type GitHubAccount = Pick<
   gitHubPairForgotten(): void;
   /** The token for Copilot's runtime (6.37c), its pair replaced first if it's near its end. */
   freshGitHubToken: GitHubTokens["fresh"];
+  /** Why a call with that token was refused, its pair replaced or removed if GitHub says so. */
+  gitHubTokenRefused: GitHubTokens["refused"];
 };
 
 const NOT_OFFERED = { status: "not-offered" } as const;
@@ -55,6 +57,12 @@ export function createGitHubAccount(options: GitHubAccountOptions): GitHubAccoun
   let changes = 0;
   const pairChanged = () => {
     changes += 1;
+  };
+
+  const keeper = async () => {
+    const { createGitHubTokens } = await import("./github-tokens.js");
+    tokens ??= createGitHubTokens({ ...options, changes: () => changes });
+    return tokens;
   };
 
   return {
@@ -99,9 +107,11 @@ export function createGitHubAccount(options: GitHubAccountOptions): GitHubAccoun
     gitHubPairForgotten: pairChanged,
     freshGitHubToken: async () => {
       if (!options.offered) return { status: "not-signed-in" };
-      const { createGitHubTokens } = await import("./github-tokens.js");
-      tokens ??= createGitHubTokens({ ...options, changes: () => changes });
-      return tokens.fresh();
+      return (await keeper()).fresh();
+    },
+    gitHubTokenRefused: async (token, failure) => {
+      if (!options.offered) return "not-signed-in";
+      return (await keeper()).refused(token, failure);
     },
   };
 }

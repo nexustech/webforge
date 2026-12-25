@@ -52,6 +52,9 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
     service?.endGitHubSignIn();
   };
   return {
+    // The folders a crash left of Copilot's runtime (6.37c), and the runtime itself.
+    started: () => void service?.copilot.sweep(),
+    closing: async () => service?.copilot.stop(),
     // A site closed, or another opened over it: its drafts and replies end with it.
     site: { closed: endAll },
     // The window's page going (a reload, a hand-off's, the window closed): its own end (#2682).

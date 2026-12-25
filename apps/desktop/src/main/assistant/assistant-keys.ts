@@ -5,7 +5,7 @@ import type { AssistantService } from "../assistant-ipc.js";
 import { ASSISTANT_KEYS, type FileCredentialStore } from "../credential-store.js";
 import { createTurns } from "../in-turn.js";
 import { logFailure, logFailures } from "../log.js";
-import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
+import { OPENROUTER_KEY, PROVIDER_KEYS, type ProviderOf } from "./assistant-providers.js";
 import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
 import {
   createGitHubAccount,
@@ -34,6 +34,8 @@ export type AssistantKeysOptions = {
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
   readonly settings: Pick<AssistantSettings, "read" | "preselect">;
+  /** The provider a kept setting names, Copilot's where it's offered. */
+  readonly providerOf: ProviderOf;
   /** Tells the window the status after a change, and gives it. */
   readonly changed: () => Promise<AssistantStatus>;
 };
@@ -48,6 +50,7 @@ export type AssistantKeys = Pick<
 
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
+  const { providerOf } = options;
   /**
    * The models last listed for the provider chosen now, for `update({ modelId })` to keep the
    * chosen one's details: let go when the provider changes, never another provider's (#2532).
@@ -210,11 +213,12 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
         turnedOff,
       }));
       const provider = providerOf(asked.provider);
-      // A local server takes no key.
-      if (provider.key === null) return { status: "failed" };
+      // A local server takes no key, and no one types Copilot's sign-in.
+      const checkUrl = provider.key?.checkUrl ?? null;
+      if (provider.key === null || checkUrl === null) return { status: "failed" };
       // A key for a server over plain http that isn't on this computer is never kept (#976).
       if (!provider.keySafe) return { status: "insecure-server" };
-      const checked = await checkKey(provider.key.checkUrl, key);
+      const checked = await checkKey(checkUrl, key);
       if (checked !== "ok") return { status: checked };
       // Checked over the network outside the turn, kept in it: only for the provider it was
       // checked with, read again through the settings' own store, so a key typed for one address

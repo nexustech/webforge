@@ -6,6 +6,7 @@ import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createTurns } from "../in-turn.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { loggedLines } from "../log-capture.test-helper.js";
+import { providerOf } from "./assistant-providers.js";
 import { covers, createAssistantSettings, givenFor } from "./assistant-settings.js";
 
 const tempDir = tempDirFactory("webforge-assistant-settings-");
@@ -29,6 +30,7 @@ function setUp(clock: { now: Date }, files?: JsonStoreFiles, dir = tempDir()) {
     dir,
     now: () => clock.now,
     keys,
+    providerOf,
     projectOf: () => undefined,
     emit,
     changed,

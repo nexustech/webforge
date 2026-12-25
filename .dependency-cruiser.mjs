@@ -203,6 +203,15 @@ export default {
       to: { path: "(^|/)node_modules/(@measured/puck|@puckeditor/[^/]+)/" },
     },
     {
+      name: "only-copilot-imports-its-sdk",
+      severity: "error",
+      comment:
+        "GitHub's Copilot SDK starts a program that can read files and run commands: what keeps it " +
+        "to Webforge's own tools and text is in one folder (6.37c, ADR 0030).",
+      from: { pathNot: "^apps/desktop/src/main/assistant/copilot/" },
+      to: { path: "(^|/)node_modules/@microsoft/copilot-sdk[^/]*/" },
+    },
+    {
       name: "only-editor-ui-imports-shadcn",
       severity: "error",
       comment: "Only editor-ui and the desktop renderer use shadcn/ui (Radix primitives).",
@@ -306,6 +315,9 @@ export default {
           // Declared subpath export: @webforge/test-utils/netlify (a stand-in for Netlify's API,
           // which publish's tests call and e2e's mock Netlify answers HTTP with, #70).
           "^packages/test-utils/src/netlify\\.ts$",
+          // Declared subpath export: @webforge/test-utils/model-server (a stand-in for a model, which
+          // the E2E suite's assistant and the Copilot runtime's guard ask, 6.37c).
+          "^packages/test-utils/src/model-server\\.ts$",
           // Declared subpath export: @webforge/test-utils/sources (finds the source files a test
           // scans with one `git grep`, #1566): Node only, so neither the root entry nor the
           // renderer's kit loads it.

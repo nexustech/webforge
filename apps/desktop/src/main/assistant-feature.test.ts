@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { assistantChannels, type DraftRequest } from "../shared/ipc/assistant.js";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
-import type { AssistantServiceOptions } from "./assistant/assistant-service.js";
+import type { Assistant, AssistantServiceOptions } from "./assistant/assistant-service.js";
 import { assistantFeature } from "./assistant-feature.js";
 import type { FileCredentialStore } from "./credential-store.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -11,14 +11,22 @@ const given = vi.hoisted(() => ({
   options: undefined as AssistantServiceOptions | undefined,
   /** The service the feature made last: what ends what's under way. */
   service: undefined as
-    | { readonly endAll: () => void; readonly endGitHubSignIn: () => void }
+    | {
+        readonly endAll: () => void;
+        readonly endGitHubSignIn: () => void;
+        readonly copilot: Assistant["copilot"];
+      }
     | undefined,
 }));
 vi.mock("./assistant/assistant-service.js", () => ({
   createAssistantService: (options: AssistantServiceOptions) => {
     given.options = options;
     // A site that's no longer open: each call answers at once.
-    given.service = { endAll: vi.fn(), endGitHubSignIn: vi.fn() };
+    given.service = {
+      endAll: vi.fn(),
+      endGitHubSignIn: vi.fn(),
+      copilot: { sweep: vi.fn(async () => undefined), stop: vi.fn(async () => undefined) },
+    };
     return {
       ...given.service,
       send: vi.fn(async () => ({ status: "no-site" })),
@@ -55,6 +63,7 @@ function registered(saved: SaveVersionResult) {
     feature,
     endAll: vi.mocked(given.service.endAll),
     endGitHubSignIn: vi.mocked(given.service.endGitHubSignIn),
+    copilot: given.service.copilot,
     fake,
   };
 }
@@ -97,6 +106,17 @@ describe("a sign-in to GitHub (6.37b)", () => {
     feature.page?.loading?.();
     feature.page?.gone?.();
     expect(endGitHubSignIn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Copilot's runtime (6.37c)", () => {
+  it("has what a crash left swept once the window is open, and stops as Webforge quits", async () => {
+    const { feature, copilot } = registered({ status: "skipped" });
+    expect(copilot.sweep).not.toHaveBeenCalled();
+    feature.started?.();
+    expect(copilot.sweep).toHaveBeenCalledTimes(1);
+    await feature.closing?.();
+    expect(copilot.stop).toHaveBeenCalledTimes(1);
   });
 });
 
