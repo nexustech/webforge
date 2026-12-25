@@ -261,7 +261,12 @@ test("a hostile component reaches nothing: no network, no storage, no page, noth
 function networkUse(log: string): string[] {
   const { constants, events } = JSON.parse(log) as {
     constants: { logEventTypes: Record<string, number> };
-    events: { type: number; source: { id: number }; params?: { address?: string } }[];
+    events: {
+      type: number;
+      phase: number;
+      source: { id: number };
+      params?: { address?: string };
+    }[];
   };
   const names = new Map(Object.entries(constants.logEventTypes).map(([name, id]) => [id, name]));
   expect(events.length).toBeGreaterThan(0);
@@ -273,8 +278,17 @@ function networkUse(log: string): string[] {
       .filter(({ params }) => params?.address === "[2001:4860:4860::8888]:443")
       .map(({ source }) => source.id),
   );
+  // And Chromium may still be using a socket of its own from before the log began, such as the one it
+  // fetches a spelling dictionary with. Every socket's first event is that it's alive (phase 1), so
+  // one without it isn't the component's, which is first drawn once the log has begun.
+  const opened = new Set(
+    events
+      .filter(({ type, phase }) => names.get(type) === "SOCKET_ALIVE" && phase === 1)
+      .map(({ source }) => source.id),
+  );
   return events.flatMap(({ type, source, params }) => {
     const name = names.get(type) ?? "";
+    if (name === "UDP_BYTES_SENT" && !opened.has(source.id)) return [];
     if (name === "UDP_CONNECT" && tried.has(source.id)) return [];
     const text = JSON.stringify(params ?? {});
     const connects = /^(TCP_CONNECT_ATTEMPT|UDP_CONNECT|UDP_BYTES_SENT)$/.test(name);
