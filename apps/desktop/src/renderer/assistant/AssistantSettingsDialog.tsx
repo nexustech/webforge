@@ -114,12 +114,13 @@ export function AssistantSettingsDialog({
    * means only a key couldn't be deleted, so it stays on this computer.
    */
   const [offFailed, setOffFailed] = useOpeningState<ConsentReach | null>(opened);
-  const reach = status === undefined ? undefined : reachOf(status);
+  // None for a provider only a newer version knows (6.37a): there's no turning that on here.
+  const reach = status === undefined ? null : reachOf(status);
   // Said only while requests go where they went: a change of where they go, or of the model's
   // maker, turns the assistant off too (its consent doesn't cover them), and that off isn't Turn
   // Off's, nor is a key kept because of it.
   const failedAt = offFailed ?? null;
-  const offFailedHere = failedAt !== null && reach !== undefined && sameJson(failedAt, reach);
+  const offFailedHere = failedAt !== null && reach !== null && sameJson(failedAt, reach);
   const enabled = status?.enabled;
   const wasEnabled = useRef(enabled);
   useEffect(() => {
@@ -145,7 +146,7 @@ export function AssistantSettingsDialog({
   const turnOff = () => {
     const ask = ++offAsks.current;
     // Where requests went as it was asked: the status's own buttons are shown only once it's read.
-    const asked = reach ?? null;
+    const asked = reach;
     // Cleared as it's asked again, so a second failure is said, and read out, again.
     setOffFailed(null);
     void callMain(() => api.setEnabled(false, ASSISTANT_CONSENT_VERSION), {
@@ -180,11 +181,16 @@ export function AssistantSettingsDialog({
                 {t(status.enabled ? "assistant.settings.on" : "assistant.settings.off")}
               </h3>
               {status.enabled ? (
-                <Button size="sm" variant="outline" onClick={turnOff}>
+                // Never off itself: `false` keeps it the same button as Turn On…, focus and all.
+                <Button size="sm" variant="outline" unavailable={false} onClick={turnOff}>
                   {t("assistant.settings.turnOff")}
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => setAsking(true)}>
+                <Button
+                  size="sm"
+                  unavailable={reach === null && reason("assistant.settings.turnOn.noProvider")}
+                  onClick={() => setAsking(true)}
+                >
                   {t("assistant.settings.turnOn")}
                 </Button>
               )}
@@ -209,7 +215,9 @@ export function AssistantSettingsDialog({
               ) : null}
             </section>
             <ProviderSection status={status} api={api} onStatus={setStatus} />
-            <ModelSection status={status} api={api} onStatus={setStatus} />
+            {reach === null ? null : (
+              <ModelSection status={status} api={api} onStatus={setStatus} />
+            )}
             <section aria-labelledby={`${id}-limit`} className="flex flex-col gap-2">
               <h3 id={`${id}-limit`} className="m-0 text-sm font-semibold">
                 {t("assistant.settings.limit")}
@@ -259,10 +267,10 @@ export function AssistantSettingsDialog({
             {t("assistant.settings.close")}
           </DialogCancel>
         </DialogFooter>
-        {status === undefined ? null : (
+        {reach === null ? null : (
           <AppConsentDialog
             open={asking}
-            reach={reachOf(status)}
+            reach={reach}
             onAgree={() => {
               setAsking(false);
               act(api.setEnabled(true, ASSISTANT_CONSENT_VERSION), "assistant.enable");

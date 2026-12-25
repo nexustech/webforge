@@ -54,10 +54,15 @@ const providerSchema = z.discriminatedUnion("kind", [
     /** As for Ollama and LM Studio. */
     onLocalNetwork: z.boolean(),
   }),
+  /** Chosen in a newer version, and unknown to this one (6.37a): off until another is chosen. */
+  z.strictObject({ kind: z.literal("newer-version") }),
 ]);
 
-/** Whether requests leave this computer: the consent's wording, and whether a site is asked. */
-const reachSchema = z.enum(["this-computer", "openrouter", "server"]);
+/**
+ * Whether requests leave this computer: the consent's wording, and whether a site is asked.
+ * `newer-version` is somewhere only a newer version knows (6.37a): nothing is sent there.
+ */
+const reachSchema = z.enum(["this-computer", "openrouter", "server", "newer-version"]);
 
 /**
  * A model's price per token, in US dollars, as OpenRouter lists it: what the cost of a model call

@@ -125,6 +125,25 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
     for (const url of asked) expect(url.startsWith("https://openrouter.ai/api/v1/")).toBe(true);
   });
 
+  it("asks nothing of a provider only a newer version knows, and gives it no key (6.37a)", async () => {
+    const provider = providerOf({ kind: "copilot", account: 1 });
+    expect(provider).toMatchObject({
+      key: null,
+      keySafe: false,
+      reach: { reach: "newer-version" },
+    });
+    expect(provider.status(true)).toEqual({ kind: "newer-version" });
+    const fetchFn = vi.fn<typeof fetch>();
+    const credentials = { get: vi.fn(async () => "a-key") };
+    expect(await provider.models(fetchFn, false, credentials)).toEqual({
+      status: "consent-needed",
+    });
+    const call = { model: "a/model", allowRetaining: false, title: "Webforge" };
+    expect(await provider.endpoint(credentials, call)).toEqual({ status: "consent-needed" });
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(credentials.get).not.toHaveBeenCalled();
+  });
+
   it("is the one module of the assistant that tells providers apart by kind", () => {
     // Elsewhere, `provider.kind` is a difference by kind that belongs in this module's entries.
     // It finds the kind read as `provider.kind` (or `provider?.kind`), as all 21 reads were: a
