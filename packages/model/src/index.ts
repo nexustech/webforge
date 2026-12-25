@@ -183,7 +183,6 @@ export {
 export {
   croppedArea,
   decodableImage,
-  type ExportedFit,
   exportedFit,
   heightAtWidth,
   MAX_EXPORTED_IMAGE_HEIGHT,

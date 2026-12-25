@@ -61,7 +61,7 @@ function tooTall(size: Size, crop: Crop | undefined): boolean {
 }
 
 /** Whether an image can be exported, or how wide the whole of it must be made first. */
-export type ExportedFit =
+type ExportedFit =
   | { readonly tooTall: false }
   | {
       readonly tooTall: true;
