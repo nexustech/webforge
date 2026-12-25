@@ -31,10 +31,10 @@ import { reactDevelopmentFiles } from "./react-build.js";
  * build leaves out JSDoc (licence comments and annotations stay), which took the graph from
  * 1,554,282 bytes to 1,155,885. 1.18 MB from then (8 Dec 2026, owner: tightened after #2207
  * dropped JSDoc): 1,156,398 bytes on `main` once #1991's walker merged (#2201), with 2% to spare.
- * 1.164 MB once Netlify's calls and the zip of Claude Desktop's extension load at their first use
- * (#2884): 1,141,635 bytes, again with 2% to spare.
+ * 1.168 MB once Netlify's calls and the zip of Claude Desktop's extension load at their first use
+ * (#2884): 1,141,635 bytes, and about 3,170 for PRs 2898 and 2900, again with 2% to spare.
  */
-const BUDGET_BYTES = 1_164_000;
+const BUDGET_BYTES = 1_167_700;
 
 /** Packages only the export worker, a publish, the MCP server or Site Check needs. */
 const NOT_AT_START = [
