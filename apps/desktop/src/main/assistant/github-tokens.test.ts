@@ -1,6 +1,9 @@
+import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
+import { createCredentialStore } from "../credential-store.js";
+import { reversingCipher } from "../credential-store.test-helper.js";
 import { fakeTime } from "../fake-time.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
@@ -9,6 +12,16 @@ import { fakeGitHub, gitHubService, noNetwork, refusal } from "./fake-github.tes
 vi.mock("../pause.js", async () => (await import("../fake-time.test-helper.js")).fakePause);
 
 const tempDir = tempDirFactory("webforge-github-");
+
+/** The service over `gitHub` and a real store in `dir`: another on the same one is a restart. */
+function serviceIn(
+  dir: string,
+  gitHub: ReturnType<typeof fakeGitHub>,
+  given?: Parameters<typeof gitHubService>[3],
+) {
+  const credentials = createCredentialStore(join(dir, "credentials.json"), reversingCipher());
+  return { credentials, ...gitHubService(dir, credentials, gitHub, given) };
+}
 const MINUTE = 60_000;
 /** A token's 8 hours. */
 const WHOLE = 480 * MINUTE;
@@ -20,7 +33,7 @@ afterEach(() => {
 });
 
 /** Signs in to `service`'s GitHub. */
-async function signIn({ service }: ReturnType<typeof gitHubService>, gitHub: Fake) {
+async function signIn({ service }: ReturnType<typeof serviceIn>, gitHub: Fake) {
   await service.gitHubCode();
   const ended = service.gitHubSignedIn();
   gitHub.approve();
@@ -33,7 +46,7 @@ type Fake = ReturnType<typeof fakeGitHub>;
 async function signedIn(left: number) {
   const gitHub = fakeGitHub();
   const dir = tempDir();
-  const set = gitHubService(dir, gitHub);
+  const set = serviceIn(dir, gitHub);
   await signIn(set, gitHub);
   vi.setSystemTime(Date.now() + WHOLE - left);
   gitHub.asked.length = 0;
@@ -144,7 +157,7 @@ describe("the GitHub token to use (6.37b)", () => {
     void before.service.freshGitHubToken();
     await vi.waitFor(() => expect(set).toHaveBeenCalled());
 
-    const after = gitHubService(dir, gitHub);
+    const after = serviceIn(dir, gitHub);
     expect(await after.service.freshGitHubToken()).toEqual({ status: "not-signed-in" });
     expect(await after.credentials.has(COPILOT_KEY)).toBe(false);
     await signIn(after, gitHub);

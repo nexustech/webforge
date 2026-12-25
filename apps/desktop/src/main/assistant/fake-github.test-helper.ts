@@ -1,10 +1,11 @@
-import { join } from "node:path";
 import { afterEach, vi } from "vitest";
 import type { AssistantEvent } from "../../shared/ipc/assistant.js";
-import { createCredentialStore } from "../credential-store.js";
-import { reversingCipher } from "../credential-store.test-helper.js";
 import { MARKER } from "../log-capture.test-helper.js";
-import { type Assistant, createAssistantService } from "./assistant-service.js";
+import {
+  type Assistant,
+  type AssistantServiceOptions,
+  createAssistantService,
+} from "./assistant-service.js";
 
 /**
  * GitHub's sign-in with a code, as its page describes it (6.37b): it hands out a code, answers each
@@ -137,15 +138,15 @@ export function fakeGitHub(options: { readonly interval?: number } = {}) {
 }
 
 /**
- * The assistant's service over `gitHub` and a real folder, with Copilot offered. Another on the
- * same `dir` is the app started again.
+ * The assistant's service over `gitHub` and a real folder, with Copilot offered. The test gives the
+ * store: only it may open one (dependency-cruiser's `publish-secrets-only-through-publish-secrets`).
  */
 export function gitHubService(
   dir: string,
+  credentials: AssistantServiceOptions["credentials"],
   gitHub: Pick<ReturnType<typeof fakeGitHub>, "fetchFn">,
   given: { readonly offered?: boolean; readonly clientId?: string | undefined } = {},
 ) {
-  const credentials = createCredentialStore(join(dir, "credentials.json"), reversingCipher());
   const events: AssistantEvent[] = [];
   const never = () => {
     throw new Error("Nothing of a reply is asked for here");
@@ -164,5 +165,5 @@ export function gitHubService(
     cancelQuestions: () => undefined,
     saveVersionBefore: never,
   });
-  return { service, credentials, events };
+  return { service, events };
 }

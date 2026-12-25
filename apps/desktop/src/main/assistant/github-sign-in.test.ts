@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
+import { createCredentialStore } from "../credential-store.js";
+import { reversingCipher } from "../credential-store.test-helper.js";
 import { fakeTime } from "../fake-time.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
@@ -18,6 +20,16 @@ import {
 vi.mock("../pause.js", async () => (await import("../fake-time.test-helper.js")).fakePause);
 
 const tempDir = tempDirFactory("webforge-github-");
+
+/** The service over `gitHub` and a real store in `dir`: another on the same one is a restart. */
+function serviceIn(
+  dir: string,
+  gitHub: ReturnType<typeof fakeGitHub>,
+  given?: Parameters<typeof gitHubService>[3],
+) {
+  const credentials = createCredentialStore(join(dir, "credentials.json"), reversingCipher());
+  return { credentials, ...gitHubService(dir, credentials, gitHub, given) };
+}
 const FAILED = "Webforge could not sign in to GitHub";
 const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
@@ -30,7 +42,7 @@ afterEach(() => {
 /** A sign-in whose code is on screen, waiting for the person. */
 async function waiting(gitHub = fakeGitHub()) {
   const dir = tempDir();
-  const set = gitHubService(dir, gitHub);
+  const set = serviceIn(dir, gitHub);
   const code = await set.service.gitHubCode();
   const ended = set.service.gitHubSignedIn();
   return { ...set, dir, gitHub, code, ended };
@@ -131,7 +143,7 @@ describe("signing in to GitHub with a code (6.37b)", () => {
       const lines = loggedLines();
       const gitHub = fakeGitHub();
       gitHub.once(reply);
-      const { service } = gitHubService(tempDir(), gitHub);
+      const { service } = serviceIn(tempDir(), gitHub);
       expect(await service.gitHubCode()).toEqual({ status: "failed" });
 
       const { gitHub: second, ended } = await waiting();
@@ -153,7 +165,7 @@ describe("signing in to GitHub with a code (6.37b)", () => {
   it("is offline at once when the code can't be asked for", async () => {
     const gitHub = fakeGitHub();
     gitHub.once(noNetwork);
-    const { service } = gitHubService(tempDir(), gitHub);
+    const { service } = serviceIn(tempDir(), gitHub);
     expect(await service.gitHubCode()).toEqual({ status: "offline" });
     expect(await service.gitHubSignedIn()).toEqual({ status: "cancelled" });
   });
@@ -163,7 +175,7 @@ describe("signing in to GitHub with a code (6.37b)", () => {
     async (clientId) => {
       const lines = loggedLines();
       const gitHub = fakeGitHub();
-      const { service } = gitHubService(tempDir(), gitHub, { clientId });
+      const { service } = serviceIn(tempDir(), gitHub, { clientId });
       expect(await service.gitHubCode()).toEqual({ status: "failed" });
       expect(gitHub.fetchFn).not.toHaveBeenCalled();
       expect(lines).toEqual([`${FAILED} (code=no-client-id)`]);
@@ -246,7 +258,7 @@ describe("a sign-in to GitHub that's ended (6.37b)", () => {
 
   it("answers cancelled for a code asked for and cancelled before GitHub gave it", async () => {
     const gitHub = fakeGitHub();
-    const { service } = gitHubService(tempDir(), gitHub);
+    const { service } = serviceIn(tempDir(), gitHub);
     const asking = service.gitHubCode();
     await service.cancelSignIn();
     expect(await asking).toEqual({ status: "cancelled" });
@@ -279,7 +291,7 @@ describe("signing out of GitHub (6.37b)", () => {
 describe("while Copilot isn't offered (6.37b)", () => {
   it("answers so to every call, with nothing asked of GitHub or read from the store", async () => {
     const gitHub = fakeGitHub();
-    const { service, credentials } = gitHubService(tempDir(), gitHub, { offered: false });
+    const { service, credentials } = serviceIn(tempDir(), gitHub, { offered: false });
     const calls = (["get", "has", "set", "delete", "names"] as const).map((each) =>
       vi.spyOn(credentials, each),
     );
