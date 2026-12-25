@@ -1,12 +1,11 @@
 import type { NodeDoc } from "@webforge/model";
-import { appearanceColourClasses, backgroundColoursOf, hasOwnBackground } from "./appearance.js";
-import { backgroundText, hasBackground, overlayOf } from "./background.js";
+import { appearanceColourClasses, backgroundColoursOf } from "./appearance.js";
+import { backgroundText, overlayOf } from "./background.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";
-import { drawsPictureBehind } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
-
-import { HEADER, shownHeaderIn } from "./shown-header.js";
+import { sectionGroundOf } from "./section-ground.js";
+import { HEADER, isShown, shownHeaderIn } from "./shown-header.js";
 
 /**
  * The page's Header joined to its first section (HH-1), from the Header it shows (`header`, the
@@ -32,8 +31,7 @@ export function joinedHeaderOf(
   const background =
     withLook(header.props, HEADER, looks).background ?? headerDef?.defaults?.background;
   if (background !== "section") return undefined;
-  const shown = (node: NodeDoc) => node.props.hidden !== true;
-  const first = regions.header.slice(at + 1).find(shown) ?? regions.content.find(shown);
+  const first = regions.header.slice(at + 1).find(isShown) ?? regions.content.find(isShown);
   const def = first === undefined ? undefined : library.components[first.type];
   if (first === undefined || def === undefined || typeof first.props.id !== "string") {
     return undefined;
@@ -42,19 +40,9 @@ export function joinedHeaderOf(
     ...def.defaults,
     ...withLook(first.props, first.type, looks),
   };
-  const inverse = values.colors === "inverse";
+  const { inverse, picture, ground, pageColoured } = sectionGroundOf(def, values);
   // On the page's own colours the Header looks as it does with its own background: it keeps it.
-  const ground = def.sectionGround?.(values);
-  // A picture behind its content, as a Hero draws one, whatever colour its overlay is (HH-3).
-  const picture = hasBackground(values) || drawsPictureBehind(def, values);
-  if (
-    !inverse &&
-    (ground === undefined || ground === "base-100") &&
-    !picture &&
-    !hasOwnBackground(values)
-  ) {
-    return undefined;
-  }
+  if (pageColoured) return undefined;
   const drawn = def.sectionText?.(values) ?? backgroundText(values);
   const text = [drawn === undefined ? "" : `text-${drawn}`, appearanceColourClasses(values)]
     .filter((part) => part !== "")
@@ -111,13 +99,12 @@ export function belowHeaderOf(
   library: ComponentLibrary,
   looks?: RenderContext["looks"],
 ): string | undefined {
-  const shown = (node: NodeDoc) => node.props.hidden !== true;
   const at = shownHeaderIn(regions.header);
   // Nothing above the page's first section: it keeps the whole window.
-  if (at < 0 && !regions.header.some(shown)) return undefined;
+  if (at < 0 && !regions.header.some(isShown)) return undefined;
   if (joinedHeaderOf(regions, library, looks) !== undefined) return undefined;
-  const after = at < 0 ? undefined : regions.header.slice(at + 1).find(shown);
-  const first = after ?? regions.content.find(shown);
+  const after = at < 0 ? undefined : regions.header.slice(at + 1).find(isShown);
+  const first = after ?? regions.content.find(isShown);
   const def = first === undefined ? undefined : library.components[first.type];
   if (first === undefined || def?.fillsWindow === undefined || typeof first.props.id !== "string") {
     return undefined;

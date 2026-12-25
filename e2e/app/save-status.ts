@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import type { WebforgeApp } from "./launch.js";
 
 /**
  * How long autosave waits after the last change before it saves: `IDLE_MS` in
@@ -17,4 +18,21 @@ export const IDLE_MS = 2_000;
  */
 export function saveStatus(page: Page): Locator {
   return page.getByRole("banner").getByRole("status").and(page.locator("[data-status]"));
+}
+
+/**
+ * Presses Ctrl/Cmd+S through Electron's input pipeline, as a real key press arrives: Playwright's
+ * keyboard goes straight to the page and skips the main process's before-input-event, where main
+ * takes the key (the page never sees it).
+ */
+export async function pressSave(app: WebforgeApp): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+    const modifiers = [process.platform === "darwin" ? "meta" : "control"] as (
+      | "meta"
+      | "control"
+    )[];
+    contents?.sendInputEvent({ type: "keyDown", keyCode: "S", modifiers });
+    contents?.sendInputEvent({ type: "keyUp", keyCode: "S", modifiers });
+  });
 }

@@ -192,6 +192,8 @@ export async function* windowWideStage(
       windowWideFiles(item, originalOf(item, resources), resources.codecs, resources.imageCache),
     );
     if (made === undefined) {
+      // Cancelled meanwhile, that's the answer, not a picture the person should mend.
+      stopIfCancelled(signal);
       throw new BuildError("unreadable-image", "The image's original can't be read", {
         image: item.id,
       });

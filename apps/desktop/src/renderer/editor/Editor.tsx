@@ -8,7 +8,7 @@ import {
 } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
-import { darkGroundsOf } from "@webforge/themes";
+import { darkGroundsOf, isStriped } from "@webforge/themes";
 import {
   type ReactNode,
   type RefObject,
@@ -225,6 +225,7 @@ export function Editor({
     engine.setPreviews(canvasPreviews(editPreviews.getState(), session.ui.getState().viewport));
     engine.setLooks(site.theme.looks);
     engine.setDarkGrounds(darkGroundsOf(site.theme));
+    engine.setStriped(isStriped(site.theme));
     engine.mount(element, {
       library: session.library,
       theme: site.theme,
@@ -301,7 +302,8 @@ export function Editor({
     return history.document.subscribe(show);
   }, [engine, history]);
 
-  // The theme's dark colours, where the Header shows the logo for dark backgrounds (HH-2): worked
+  // The theme's dark colours, where the Header shows the logo for dark backgrounds (HH-2), and
+  // whether it stripes the page, which a short page's end reads (#2809): worked
   // out again only when the theme changes, and drawn again only when they do.
   useEffect(() => {
     if (engine === null) return;
@@ -311,6 +313,7 @@ export function Editor({
       if (next === theme) return;
       theme = next;
       engine.setDarkGrounds(darkGroundsOf(next));
+      engine.setStriped(isStriped(next));
     };
     show();
     return history.document.subscribe(show);

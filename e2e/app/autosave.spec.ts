@@ -9,7 +9,7 @@ import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { type LargeSiteEdits, largeSiteEdits } from "./large-site.js";
 import type { WebforgeApp } from "./launch.js";
-import { IDLE_MS, saveStatus } from "./save-status.js";
+import { IDLE_MS, pressSave, saveStatus } from "./save-status.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -231,23 +231,6 @@ async function recordSaveTimes(page: Page): Promise<void> {
 /** The {@link SaveTimes} recorded in `page` since {@link recordSaveTimes}. */
 async function saveTimes(page: Page): Promise<SaveTimes> {
   return page.evaluate(() => ({ ...(window as unknown as Recording).saveTimes }));
-}
-
-/**
- * Presses Ctrl/Cmd+S through Electron's input pipeline, as a real key press arrives: Playwright's
- * keyboard goes straight to the page and skips the main process's before-input-event, where main
- * takes the key (the page never sees it).
- */
-async function pressSave(app: WebforgeApp): Promise<void> {
-  await app.evaluate(({ BrowserWindow }) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-    const modifiers = [process.platform === "darwin" ? "meta" : "control"] as (
-      | "meta"
-      | "control"
-    )[];
-    contents?.sendInputEvent({ type: "keyDown", keyCode: "S", modifiers });
-    contents?.sendInputEvent({ type: "keyUp", keyCode: "S", modifiers });
-  });
 }
 
 /** `at` as ms after `from`, rounded, for a test's report: "+1234". */

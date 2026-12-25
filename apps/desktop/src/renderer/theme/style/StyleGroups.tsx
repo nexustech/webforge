@@ -10,6 +10,11 @@ export type StyleGroupsProps = {
   readonly session: EditorSession;
 };
 
+/** What the dialog draws its fields with, besides the Edit panel's own (`hasBuiltInRenderer`). */
+export const dialogRenderers = (session: EditorSession): FieldRenderers => ({
+  color: colourField({ session }),
+});
+
 /**
  * What *Style this ‹kind›…* edits: the selected item's Appearance fields as the Style tab has them
  * (3.13a), then the deeper groups (3.13b, CT-2): Background, Border, Corners, Shadow, Title,
@@ -17,9 +22,7 @@ export type StyleGroupsProps = {
  * keeps the preview and where the changes apply.
  */
 export function StyleGroups({ session }: StyleGroupsProps) {
-  const [renderers] = useState<FieldRenderers>(() => ({
-    color: colourField({ session }),
-  }));
+  const [renderers] = useState(() => dialogRenderers(session));
   return (
     <FieldRenderersProvider renderers={renderers}>
       <EditPanelHost

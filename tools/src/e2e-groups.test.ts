@@ -13,6 +13,7 @@ import {
   SYSTEMS,
   systemOf,
 } from "./e2e-groups.js";
+import { ciJobs } from "./lib/ci-jobs.test-helper.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -182,17 +183,17 @@ describe("ci.yml", () => {
   const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
 
   it("runs each system's app tests in GROUPS parts, named app-1 to app-n", () => {
-    expect(ci).toContain(
-      `part: [app-1, app-2, app-3, export]\n        app-groups: [${GROUPS.linux}]`,
-    );
+    expect(ci).toContain(`part: [app-1, app-2, app-3]\n        app-groups: [${GROUPS.linux}]`);
     // Windows' and macOS's legs come from the `changes` job's `legs` (#2215).
     expect(ci).toContain(`local win_groups=${GROUPS.windows} mac_groups=${GROUPS.macos} `);
   });
 
-  it("gives Linux's E2E job Playwright's limit and 9 minutes for the rest", () => {
-    const linux = ci.slice(ci.indexOf("\n  e2e-linux:"), ci.indexOf("\n  e2e:"));
-    expect(linux).toContain(`\n    timeout-minutes: ${SUITE_MINUTES.linux + 9}\n`);
-  });
+  it.each(["e2e-linux", "e2e-linux-export"])(
+    "gives Linux's %s job Playwright's limit and 9 minutes for the rest",
+    (name) => {
+      expect(ciJobs(ci).get(name)).toContain(`\n    timeout-minutes: ${SUITE_MINUTES.linux + 9}\n`);
+    },
+  );
 
   it("gives Windows' and macOS's E2E jobs Playwright's limit and time for the rest", () => {
     expect(ci).toContain(

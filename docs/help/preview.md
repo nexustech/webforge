@@ -9,7 +9,7 @@ updated: 2026-12-24
 
 # Preview
 
-**Preview** shows your site in your web browser, exactly as visitors will see it, with working links, menus, forms and animations.
+**Preview** shows your site in your web browser, as visitors will see it, with working links, menus, forms and animations.
 
 ## On this computer
 

@@ -66,6 +66,7 @@ import { hidePuckLayout } from "./layout-styles.js";
 import { showDropMark, showOutlineChip } from "./marks.js";
 import { oncePerTurn } from "./once-per-turn.js";
 import type { SlotsOf } from "./page-actions.js";
+import { pageFootOf } from "./page-foot.js";
 import { createPuckOverrides } from "./puck-overrides.js";
 import { type CanvasParts, splitRenderContext, withParts } from "./render-context-sources.js";
 import { createRenderContextStore } from "./render-context-store.js";
@@ -237,6 +238,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     onDocs: () => {
       followPageHeading();
       followJoinedHeader();
+      followPageFoot();
     },
   });
 
@@ -303,6 +305,15 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       return;
     }
     changeContext({ parts: withParts(parts, { joinedHeader: joined, belowHeader: below }) });
+  });
+
+  /**
+   * Finds again what a page shorter than the window does with its spare height (#2809), as
+   * `renderPage` does for the export ({@link pageFootOf}).
+   */
+  const followPageFoot = oncePerTurn(() => {
+    if (library === null) return;
+    frame.setPageFootCss(pageFootOf(page.composed().content, page.docs().layout, library, parts));
   });
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */
@@ -438,6 +449,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       // A page given before the library was has its heading, and its joined Header, found now.
       followPageHeading();
       followJoinedHeader();
+      followPageFoot();
       const editorWindow = el.ownerDocument.defaultView;
       stopEditorListeners =
         editorWindow === null
@@ -540,7 +552,14 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     onCanvasSize: view.onSize,
 
     setSiteCss: (css, bodyClass) => frame.setSiteStyles({ css, bodyClass }),
-    setCustomCss: (css) => frame.setCustomCss(css),
+    setCustomCss(css) {
+      frame.setCustomCss(css);
+    },
+    setOwnMargins(ownMargins) {
+      if ((parts.ownMargins ?? false) === ownMargins) return;
+      changeContext({ parts: withParts(parts, { ownMargins }) });
+      followPageFoot();
+    },
     setThemePreviewCss: (css) => frame.setThemePreviewCss(css),
     setUncompiledCss: (css) => frame.setUncompiledCss(css),
 
@@ -587,6 +606,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         takeLibrary(next);
         followPageHeading();
         followJoinedHeader();
+        followPageFoot();
         const doc = canvasDocument() ?? null;
         const typingIn = focusedRichTextId(doc);
         preserveCaret(doc);
@@ -615,12 +635,20 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       changeContext({ parts: { ...parts, looks: next } });
       // A look's Colour can be the first section's text colour, which a joined Header takes.
       followJoinedHeader();
+      // And a look's background colours a section at the page's end.
+      followPageFoot();
     },
 
     setDarkGrounds(darkGrounds) {
       // A theme change that leaves its dark colours as they were draws nothing again.
       if (sameDarkGrounds(parts.darkGrounds, darkGrounds)) return;
       changeContext({ parts: withParts(parts, { darkGrounds }) });
+    },
+
+    setStriped(striped) {
+      if ((parts.striped ?? false) === striped) return;
+      changeContext({ parts: withParts(parts, { striped }) });
+      followPageFoot();
     },
 
     setItem(next) {

@@ -1,5 +1,5 @@
 import { DEFAULT_THEME } from "@webforge/model";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExportJob } from "../../shared/export-worker-protocol.js";
 import type { WorkerProcess } from "../worker-process.js";
 import { createExportRunner, type ExportOptions } from "./export-worker-client.js";
@@ -77,13 +77,13 @@ function fakeWorker() {
 }
 
 /** A runner over workers the test makes, one per start. */
-function runnerOf(timeoutMs?: number) {
+function runnerOf(limits?: Parameters<typeof createExportRunner>[1]) {
   const workers: ReturnType<typeof fakeWorker>[] = [];
   const runner = createExportRunner(() => {
     const made = fakeWorker();
     workers.push(made);
     return made.worker;
-  }, timeoutMs);
+  }, limits);
   const latest = () => workers.at(-1) ?? fakeWorker();
   /** Waits until the latest worker has been sent `count` messages: runs start once it's their turn. */
   const sent = (count = 1) =>
@@ -92,6 +92,10 @@ function runnerOf(timeoutMs?: number) {
     );
   return { runner, workers, latest, sent };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
   const publishJob = {
@@ -131,6 +135,22 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
     await expect(publishing).resolves.toMatchObject({ type: "published", check: "live" });
     expect(progress).toHaveBeenCalledWith({ stage: "uploading", done: 1, total: 3 });
     expect(workers).toHaveLength(1);
+  });
+
+  it("stops a publish at its limit over the whole job, though it's moving, until #2850", async () => {
+    vi.useFakeTimers();
+    const { runner, latest } = runnerOf({ idleMs: 60_000, publishTimeoutMs: 1_000 });
+    const publishing = runner.publish(publishJob, { readMedia: async () => undefined });
+    await vi.advanceTimersByTimeAsync(900);
+    const progress = { stage: "uploading", done: 1, total: 3 };
+    latest().send({ message: "progress", id: latest().lastJob(), progress });
+    await vi.advanceTimersByTimeAsync(100);
+
+    await expect(publishing).resolves.toEqual({
+      type: "failed",
+      code: "failed",
+      detail: "timeout",
+    });
   });
 
   it("fails a publish whose worker answers something else, by code only", async () => {
@@ -274,23 +294,43 @@ describe("createExportRunner", () => {
     await vi.waitFor(() => expect(workers).toHaveLength(2));
   });
 
-  it("stops a worker that does not answer in time", async () => {
+  it("stops a worker that reports nothing for the limit", async () => {
     vi.useFakeTimers();
-    try {
-      const { runner, latest } = runnerOf(1_000);
-      const outcome = runner.run(job, options());
+    const { runner, latest } = runnerOf({ idleMs: 1_000 });
+    const outcome = runner.run(job, options());
 
-      await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
 
-      await expect(outcome).resolves.toEqual({
-        type: "failed",
-        code: "build-failed",
-        detail: "timeout",
-      });
-      expect(latest().worker.kill).toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    await expect(outcome).resolves.toEqual({
+      type: "failed",
+      code: "build-failed",
+      detail: "timeout",
+    });
+    expect(latest().worker.kill).toHaveBeenCalled();
+  });
+
+  it("lets an export that keeps moving finish, past ten minutes, and cancels one (#2842)", async () => {
+    vi.useFakeTimers();
+    // The app's own limit: each picture takes nine of its ten minutes.
+    const { runner, latest } = runnerOf();
+    const picture = async (done: number) => {
+      await vi.advanceTimersByTimeAsync(9 * 60_000);
+      const progress = { stage: "images", done, total: 4 };
+      latest().send({ message: "progress", id: latest().lastJob(), progress });
+    };
+    const outcome = runner.run(job, options());
+    for (let done = 0; done < 4; done++) await picture(done);
+    latest().reply(exported);
+    await expect(outcome).resolves.toEqual(exported);
+
+    const controller = new AbortController();
+    const cancelled = runner.run(job, options({ signal: controller.signal }));
+    for (let done = 0; done < 2; done++) await picture(done);
+    controller.abort();
+    expect(latest().worker.posted.at(-1)).toEqual({ message: "cancel", id: 1 });
+    latest().reply({ type: "cancelled" });
+    await expect(cancelled).resolves.toEqual({ type: "cancelled" });
+    expect(latest().worker.kill).not.toHaveBeenCalled();
   });
 
   it("stops the worker when the site closes, so its cached images go too (R15)", async () => {

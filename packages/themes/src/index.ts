@@ -69,6 +69,7 @@ export type { ThemeContrast } from "./theme-contrast.js";
 export { MOST_CONTRAST_PAIRS, themeContrast, themeContrastSchema } from "./theme-contrast.js";
 export {
   darkGroundsOf,
+  isStriped,
   oklchCss,
   radiusCss,
   shadowCss,

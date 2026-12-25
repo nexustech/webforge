@@ -5,6 +5,7 @@ import {
   type ItemValue,
   type NodeDoc,
   type SiteCollection,
+  type SiteDoc,
   type SocialProfile,
   tagPath,
 } from "@webforge/model";
@@ -82,6 +83,9 @@ export type ItemContext = {
   readonly own?: OwnItemContext | undefined;
 };
 
+/** The {@link ItemContext} of the person's own items ({@link ownItemContexts}). */
+type SiteItemContext = ItemContext & { readonly own: OwnItemContext };
+
 /** What tells what the person's own item shows of the samples, or why it shows nothing. */
 export type OwnItemContext = {
   /** The item's context without any sample. */
@@ -93,14 +97,16 @@ export type OwnItemContext = {
 };
 
 /**
- * What *Style this ‹kind›…* draws the person's own item with (#1772): the canvas's Site Settings
- * (`bindings`), so it shows the site's own contact details as the page does. A contact detail the
- * site hasn't set is {@link previewContext}'s sample, so Contact buttons without any still show
- * their look; the preview then says so. Without the logo, which a preview can't draw (no Media),
- * and without the canvas's hints, which are the editor's words, not the site (§8.2): a button
- * without its link is greyed out without them, as the Add panel's.
+ * What the person's own items are drawn with, in *Style this ‹kind›…* (#1772) and in a shared
+ * section's card (`own.bare`, #2837): the canvas's Site Settings (`bindings`) and pictures
+ * (`image`), so they show the site's own contact details and images as the page does. A contact
+ * detail the site hasn't set is {@link previewContext}'s sample, so Contact buttons without any
+ * still show their look; the preview then says so. Without the logo, which only the Header shows,
+ * and it has no *Style this…* (#1801), and without the canvas's hints, which are the editor's
+ * words, not the site (§8.2): a button without its link is greyed out without them, as the Add
+ * panel's.
  */
-function ownItemContext(bindings: SiteBindings): ItemContext {
+function ownItemContext(bindings: SiteBindings, image: RenderContext["image"]): SiteItemContext {
   const { logo: _logo, logoOnDark: _logoOnDark, ...canvas } = bindings;
   const {
     emptySetting: _emptySetting,
@@ -109,7 +115,7 @@ function ownItemContext(bindings: SiteBindings): ItemContext {
     elementHint: _elementHint,
     ...shown
   } = canvas;
-  const bare: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS };
+  const bare: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS, image };
   const samples = sampleSettings();
   /** `bare` with the samples of `details` filled in. */
   const filled = (details: readonly SampleDetail[]): RenderContext => {
@@ -125,24 +131,30 @@ function ownItemContext(bindings: SiteBindings): ItemContext {
     own: {
       bare,
       samples: missing.map((detail) => ({ detail, context: filled([detail]) })),
-      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas },
+      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas, image },
     },
   };
 }
 
+/** What of the site its own items are drawn with. */
+type SiteDrawnWith = Pick<SiteDoc, "settings" | "media">;
+
 /**
- * {@link ownItemContext} for the site's settings now (#1772): the same object until they change,
- * as `settingsNow` gives the same until then, so a preview shown draws again only for a change.
+ * {@link ownItemContext} for the site now: the same object until its settings (#1772) or its Media
+ * (#2837) change, so a preview shown draws again only for a change to them. `bindingsOf` and
+ * `imagesOf` are the canvas's.
  */
-export function ownItemContexts<Settings>(
-  settingsNow: () => Settings,
-  bindingsOf: (settings: Settings) => SiteBindings,
-): () => ItemContext {
-  let drawnFrom: { readonly settings: Settings; readonly context: ItemContext } | undefined;
+export function ownItemContexts(
+  siteNow: () => SiteDrawnWith,
+  bindingsOf: (settings: SiteDoc["settings"]) => SiteBindings,
+  imagesOf: (media: SiteDoc["media"]) => RenderContext["image"],
+): () => SiteItemContext {
+  let drawnFrom: (SiteDrawnWith & { readonly context: SiteItemContext }) | undefined;
   return () => {
-    const settings = settingsNow();
-    if (drawnFrom === undefined || drawnFrom.settings !== settings) {
-      drawnFrom = { settings, context: ownItemContext(bindingsOf(settings)) };
+    const { settings, media } = siteNow();
+    if (drawnFrom?.settings !== settings || drawnFrom.media !== media) {
+      const context = ownItemContext(bindingsOf(settings), imagesOf(media));
+      drawnFrom = { settings, media, context };
     }
     return drawnFrom.context;
   };

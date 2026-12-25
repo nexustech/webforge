@@ -1,5 +1,11 @@
 import type { AppState, PuckAction } from "@puckeditor/core";
-import type { LayoutDoc, NodeDoc, PageDoc } from "@webforge/model";
+import {
+  type LayoutDoc,
+  type NodeDoc,
+  type PageDoc,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+} from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { createCanvasPage } from "./canvas-page.js";
@@ -26,6 +32,7 @@ function canvasPage(ready = true, library: ComponentLibrary | null = null) {
     index: Number(id.at(-1)),
   }));
   const editorRevisions = new Map([["a", 2]]);
+  const dragKeys = { copy: false, linked: false, pressed: false };
   const page = createCanvasPage({
     sync,
     // Only its presence is used here: Puck is ready.
@@ -36,11 +43,11 @@ function canvasPage(ready = true, library: ComponentLibrary | null = null) {
     selection,
     commands: { edited: vi.fn() },
     pauses: typingPauses(),
-    dragKeys: { copy: false, linked: false, pressed: false },
+    dragKeys,
     editorRevisions,
     frameDocument: () => null,
   });
-  return { page, sync, dispatched, selection, puck, editorRevisions };
+  return { page, sync, dispatched, selection, puck, editorRevisions, dragKeys };
 }
 
 describe("CanvasPage (R8)", () => {
@@ -251,5 +258,83 @@ describe("CanvasPage (R8)", () => {
     // The drop selects what it placed: reported once the drag is over.
     page.handleAction(setUi, state(false, 1), state(true, null));
     expect(reported).toEqual(["b1"]);
+  });
+
+  it("selects the copy a Ctrl/Cmd-drag down the page makes, not what was dragged (#2809)", async () => {
+    const library = { components: {} } as unknown as ComponentLibrary;
+    const { page, selection, dragKeys } = canvasPage(true, library);
+    const [a, b, c] = [heading("a0"), heading("b1"), heading("c2")];
+    page.load({ page: pageOf(a, b, c), layout: NO_LAYOUT, shared: {} });
+    const state = (content: NodeDoc[], isDragging: boolean) =>
+      ({
+        data: { root: { props: {} }, content },
+        ui: {
+          isDragging,
+          itemSelector: isDragging ? null : { zone: "root:default-zone", index: 1 },
+        },
+      }) as unknown as AppState;
+    const zone = "root:default-zone";
+    const move = {
+      type: "move",
+      sourceZone: zone,
+      sourceIndex: 0,
+      destinationZone: zone,
+      destinationIndex: 1,
+    } as PuckAction;
+
+    // Puck moves it past its neighbour, then selects that place.
+    dragKeys.copy = true;
+    page.handleAction(move, state([b, a, c], true), state([a, b, c], true));
+    page.handleAction(
+      { type: "setUi", ui: {} } as PuckAction,
+      state([b, a, c], false),
+      state([b, a, c], true),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const shown = page.composed().content.map((node) => node.props.id);
+    expect(shown).toEqual(["a0", "b1", expect.any(String), "c2"]);
+    expect(selection.current()).toBe(shown[2]);
+  });
+
+  it("selects the linked copy a Ctrl/Cmd+Shift-drag down the page makes (#2809)", async () => {
+    const library = { components: {} } as unknown as ComponentLibrary;
+    const { page, selection, dragKeys } = canvasPage(true, library);
+    const id = "shared-hours" as SharedSectionId;
+    const copy: NodeDoc = { type: SHARED_COPY_TYPE, props: { id: "c0", sharedSectionId: id } };
+    page.load({
+      page: pageOf(copy, heading("b1"), heading("d2")),
+      layout: NO_LAYOUT,
+      shared: { [id]: { id, name: "Hours", section: heading("s") } },
+    });
+    const zone = "root:default-zone";
+    const [shownCopy, b, d] = page.composed().content as [NodeDoc, NodeDoc, NodeDoc];
+    const state = (content: NodeDoc[], isDragging: boolean) =>
+      ({
+        data: { root: { props: {} }, content },
+        ui: { isDragging, itemSelector: isDragging ? null : { zone, index: 1 } },
+      }) as unknown as AppState;
+    const drop = { sourceZone: zone, sourceIndex: 0, destinationZone: zone, destinationIndex: 1 };
+
+    dragKeys.copy = true;
+    dragKeys.linked = true;
+    const moved = [b, shownCopy, d];
+    page.handleAction(
+      { type: "move", ...drop } as PuckAction,
+      state(moved, true),
+      state([shownCopy, b, d], true),
+    );
+    page.handleAction(
+      { type: "setUi", ui: {} } as PuckAction,
+      state(moved, false),
+      state(moved, true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const shown = page.composed().content.map((node) => node.props.id);
+    expect(shown).toHaveLength(4);
+    expect(shown[2]).not.toBe(shownCopy.props.id);
+    expect(selection.current()).toBe(shown[2]);
   });
 });
