@@ -106,9 +106,10 @@ export function nearestHolder(
 
 /**
  * The element `nodeId` on page `pageId`, wherever it is kept: the page's own, one of the shared
- * Header or Footer the page shows (F-ED-7), or one of a linked copy on it (F-ED-23).
+ * Header or Footer the page shows (F-ED-7), or one of a linked copy on it (F-ED-23). The one answer
+ * to which of them an id is, for the Edit panel and for what the assistant is told (#2818).
  */
-function selectedOn(site: SiteDoc, pageId: PageId, nodeId: string | null) {
+export function selectedOn(site: SiteDoc, pageId: PageId, nodeId: string | null) {
   const page = site.pages[pageId]?.doc;
   if (page === undefined || nodeId === null) {
     return undefined;

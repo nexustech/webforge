@@ -2,7 +2,6 @@ import { isStoredComponentType, siteDocSchema } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { APPEARANCE_TEXT_FIELD_NAMES } from "./appearance.js";
-import { BACKGROUND_FIELD_NAMES } from "./background.js";
 import { siteLibrary } from "./catalogue/index.js";
 import {
   APPEARANCE_TEXT_FIELDS,
@@ -15,7 +14,7 @@ import {
   hideableFieldsOf,
 } from "./catalogue-data.js";
 import { catalogueFileOf } from "./catalogue-of.js";
-import { ENTRANCE_FIELD_NAMES } from "./motion.js";
+import { webforgeFieldNames } from "./webforge-field-names.test-helper.js";
 
 describe("the catalogue as data (4.8)", () => {
   it("is the library's: after changing a component, run `pnpm catalogue-data`", async () => {
@@ -31,22 +30,7 @@ describe("the catalogue as data (4.8)", () => {
   });
 
   it("gives no field a name a site's own component may take: every section's and element's are refused (C1)", () => {
-    const defs = Object.values(siteLibrary.components);
-    /** The names every component of `place` has. */
-    const sharedBy = (place: string) => {
-      const sets = defs
-        .filter((def) => (def.place ?? "element") === place)
-        .map((def) => new Set(Object.keys(def.fields)));
-      return [...(sets[0] ?? [])].filter((name) => sets.every((names) => names.has(name)));
-    };
-    const names = new Set([
-      ...sharedBy("section"),
-      ...sharedBy("element"),
-      // A section's background and entrance, which most have, and a layout's.
-      ...BACKGROUND_FIELD_NAMES,
-      ...ENTRANCE_FIELD_NAMES,
-      "variant",
-    ]);
+    const names = webforgeFieldNames();
     expect(names.size).toBeGreaterThan(10);
     const ownComponent = (name: string) => ({
       own0000000000000: {

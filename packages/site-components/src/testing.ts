@@ -39,3 +39,6 @@ export const extraLibrary: ComponentLibrary = withComponents(siteLibrary, {
     render: () => null,
   }),
 });
+
+// For the test that a site's own components show rich text as these do (packages/component, #2803).
+export { BODY_TEXT_CLASSES } from "./typography.js";

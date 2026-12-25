@@ -64,8 +64,10 @@ export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_CONTRACT,
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
+  componentDescriptorSchema,
   isStoredComponentType,
   REFUSED_MODULE_NAME_MAX,
   type SnapshotComponent,
@@ -99,6 +101,7 @@ export {
   siteCodeSchema,
   storedAdvancedSchema,
   themeSchema,
+  UNSAFE_KEYS,
 } from "./documents.js";
 export { type EditorMode, editorModeSchema } from "./editor-mode.js";
 export { escapeHtml, escapeHtmlText, escapeRegExp } from "./escape.js";
@@ -125,6 +128,7 @@ export {
   choicesOf,
   type FieldData,
   fieldDataSchema,
+  type ListItemFieldData,
   RESERVED_ITEM_FIELDS,
 } from "./field-data.js";
 export { safeFileName } from "./file-names.js";
@@ -174,7 +178,6 @@ export {
   newId,
   pageId,
   pageIdSchema,
-  sharedSectionIdSchema,
   themeIdSchema,
 } from "./ids.js";
 export {
@@ -375,6 +378,7 @@ export {
   pageAnchors,
   SHARED_COPY_TYPE,
   SHARED_SECTION_NAME_MAX,
+  sharedPlaceSchema,
   sharedSectionNamed,
   sharedSectionOf,
 } from "./shared-sections.js";

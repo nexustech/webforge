@@ -7,7 +7,7 @@ import {
   singleLightboxHtml,
 } from "@webforge/site-components";
 import { buildSiteCss, classCandidates, type SiteCssOptions } from "../css.js";
-import { BODY_CLASS } from "../html.js";
+import { BODY_CLASS, mainClass } from "../html.js";
 import { minifiedCss } from "../minify.js";
 import { PREVIEW_STYLESHEET } from "../preview-stylesheet.js";
 import type { PipelineResources } from "../resources.js";
@@ -56,6 +56,8 @@ export async function* styleStage(
   const consent = analytics === undefined ? undefined : consentBannerHtml(analytics, siteText);
   const markup = rendered.flatMap((entry) => [
     entry.header,
+    // The page template's own classes: without `flex-1` the Footer isn't at the window's foot.
+    `<main class="${mainClass(entry.mainColumn)}">`,
     entry.main,
     entry.footer,
     enlarges(entry) ? lightbox : "",

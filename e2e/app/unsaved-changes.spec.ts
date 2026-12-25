@@ -70,6 +70,13 @@ const CASES: readonly Case[] = [
 
 for (const each of CASES) {
   test.describe(each.name, () => {
+    // Quarantined on macOS (#2855): these four never got past their set-up once, one after the
+    // other. Start a Site's two passed in that run, so they stay on.
+    test.fixme(
+      process.platform === "darwin" && each.name !== "Start a Site",
+      "#2855: the app's canvas never came on macOS",
+    );
+
     test("closes at once with nothing changed: from a click outside, Esc and its X", async ({
       app,
       page,

@@ -4,6 +4,7 @@ import type { ViewOptions } from "../canvas-engine.js";
 import { keepElementsGroups } from "./element-roles.js";
 import { keepElementsEnabled } from "./enabled-elements.js";
 import { NO_VIEW_OPTIONS } from "./engine-support.js";
+import { applyPageFootCss } from "./page-foot.js";
 import {
   applyCustomCss,
   applySiteStyles,
@@ -39,6 +40,8 @@ export type CanvasFrame = {
   setThemePreviewCss(css: string): void;
   /** Rules the site's CSS has yet to be compiled with (#1944), right after it; "" for none. */
   setUncompiledCss(css: string): void;
+  /** Where a page shorter than the window has its spare height (#2809); "" for nowhere. */
+  setPageFootCss(css: string): void;
   setDocumentInfo(info: CanvasDocumentInfo): void;
   /** The canvas went away. */
   forget(): void;
@@ -62,6 +65,7 @@ export function createCanvasFrame(
   let customCss = "";
   let themePreviewCss = "";
   let uncompiledCss = "";
+  let pageFootCss = "";
   /** Stops keeping the canvas's elements enabled; set in Content mode (see `keepElementsEnabled`). */
   let stopKeepingEnabled: (() => void) | null = null;
   let stopViewOptions: (() => void) | null = null;
@@ -130,6 +134,7 @@ export function createCanvasFrame(
       if (document !== undefined && uncompiledCss !== "") {
         applyUncompiledCss(document, uncompiledCss);
       }
+      if (document !== undefined && pageFootCss !== "") applyPageFootCss(document, pageFootCss);
       if (document !== undefined && documentInfo !== null)
         applyDocumentInfo(document, documentInfo);
       stopGroups?.();
@@ -172,6 +177,11 @@ export function createCanvasFrame(
     setUncompiledCss(css) {
       uncompiledCss = css;
       if (frameDocument !== null) applyUncompiledCss(frameDocument, css);
+    },
+    setPageFootCss(css) {
+      if (css === pageFootCss) return;
+      pageFootCss = css;
+      if (frameDocument !== null) applyPageFootCss(frameDocument, css);
     },
     setDocumentInfo(info) {
       documentInfo = info;

@@ -27,6 +27,16 @@ export type SharedSection = {
   readonly section: NodeDoc;
 };
 
+/**
+ * Where an element is kept when that isn't a page's own content: the Header or Footer, or a shared
+ * section. The AI commands' `location` is a page or one of these, and so is what the assistant is
+ * told is selected (#2818).
+ */
+export const sharedPlaceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("layout"), part: z.enum(["header", "footer"]) }),
+  z.strictObject({ kind: z.literal("shared"), sharedSectionId: sharedSectionIdSchema }),
+]);
+
 /** The node type of a linked copy of a shared section. */
 export const SHARED_COPY_TYPE = "SharedSectionCopy";
 

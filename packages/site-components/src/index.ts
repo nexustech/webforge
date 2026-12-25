@@ -49,7 +49,7 @@ export { componentLabel } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
 export { videoEmbed } from "./embed.js";
 export { acceptsFieldValue, MAX_TEXT_LENGTH } from "./field-values.js";
-export { boxFieldClasses, marginClasses, sectionPadding } from "./frame.js";
+export { boxFieldClasses, marginClasses, SPARE_HEIGHT_CLASSES, sectionPadding } from "./frame.js";
 export { secondOfOne } from "./held-once.js";
 export { ICON_NAMES, iconNameOf, isIconName, LucideIcon } from "./icons.js";
 export { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
@@ -103,10 +103,12 @@ export type {
   RenderContext,
   ResolvedImage,
   SiteBindings,
+  SpareHeight,
 } from "./schema.js";
 export { shownHeaderIn } from "./shown-header.js";
 export { siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
+export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { isDrawn, withStoredComponents } from "./stored-component.js";
 export { storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";

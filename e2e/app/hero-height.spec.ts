@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { showDevice } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { expect, type SiteFile, test } from "./test.js";
 
@@ -87,16 +88,6 @@ async function wholeScreen(page: Page) {
   await right.locator('[data-field="height"] select').selectOption("screen");
 }
 
-/** Shows the canvas at `device`'s view. */
-async function view(page: Page, device: "Desktop" | "Tablet" | "Mobile") {
-  const { toolbar } = editor(page);
-  await toolbar.getByRole("radio", { name: device }).click();
-  await expect(toolbar.getByRole("radio", { name: device })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-}
-
 test.describe("a Whole screen Hero under the Header", () => {
   test.use({ siteFile: heroSite(false) });
 
@@ -106,7 +97,7 @@ test.describe("a Whole screen Hero under the Header", () => {
     await wholeScreen(page);
     const at = sizes(page);
     for (const device of ["Desktop", "Tablet", "Mobile"] as const) {
-      await view(page, device);
+      await showDevice(page, device);
       // The window less the Header: the two fill the part of the page in view.
       await expect
         .poll(async () => {
@@ -131,7 +122,7 @@ test.describe("a Whole screen Hero under an Announcement bar and the Header", ()
     await wholeScreen(page);
     const at = sizes(page);
     for (const device of ["Desktop", "Tablet", "Mobile"] as const) {
-      await view(page, device);
+      await showDevice(page, device);
       // The bar, the Header and the Hero fill the part of the page in view.
       await expect
         .poll(async () => {

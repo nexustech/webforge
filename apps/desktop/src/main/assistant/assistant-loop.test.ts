@@ -1,10 +1,14 @@
-import { DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
+import { AI_TOOLS, DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
+import type { SharedSectionId } from "@webforge/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { assistantChannels } from "../../shared/ipc/assistant.js";
 import type { ToolClient, ToolEvent } from "./assistant-calls.js";
 import { applyHeld } from "./assistant-held-apply.js";
 import { REPLY_CAPS, type ReplyOptions, runReply } from "./assistant-loop.js";
 import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { cuttingServer } from "./cut-call.test-helper.js";
+import { labelledSiteText } from "./site-text.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */
 type Call = {
@@ -1242,5 +1246,77 @@ describe("a stopped reply's cost (#2670)", () => {
     );
     expect(outcome).toMatchObject({ status: "failed", error: "offline" });
     await vi.waitFor(() => expect(costs).toEqual([0.02]));
+  });
+});
+
+describe("what the model is told is selected (#2818)", () => {
+  /** The person's message as the model gets it, with `selection`. */
+  const told = async (selection: ReplyOptions["selection"]) => {
+    const { bodies } = await reply([{ text: "Done." }], {}, { selection });
+    return String(bodies[0]?.messages.at(-1)?.content);
+  };
+  const intro = "Make the hero say Fresh bread\n\nWhat the person has selected, by id:\n";
+
+  it("is a page's element as ever, word for word", async () => {
+    const selection = { pageId: "home", nodeId: "hero" };
+    expect(await told(selection)).toBe(`${intro}{\n  "pageId": "home",\n  "nodeId": "hero"\n}`);
+    expect(await told({ pageId: "home" })).toBe(`${intro}${labelledSiteText({ pageId: "home" })}`);
+    expect(await told({})).toBe("Make the hero say Fresh bread");
+  });
+
+  it.each([
+    [
+      { kind: "shared", sharedSectionId: "shared-hours" as SharedSectionId },
+      "uses this shared section",
+    ],
+    [{ kind: "layout", part: "footer" }, "shows the Footer"],
+    [{ kind: "layout", part: "header" }, "shows the Header"],
+  ] as const)(
+    "is an element kept at %o with its location, and how far it reaches",
+    async (location, reach) => {
+      const selection = { pageId: "home", location, nodeId: "title" };
+      expect(await told(selection)).toBe(
+        `${intro}${labelledSiteText(selection)}\nIt isn't in the page's own content: use this location with its id. A change to it shows on every page that ${reach}.`,
+      );
+    },
+  );
+
+  it("takes each place a command takes, besides the page shown, and no other", () => {
+    const placesIn = (schema: z.ZodType, at: (json: never) => unknown) => {
+      const { oneOf } = at(z.toJSONSchema(schema) as never) as {
+        oneOf: { properties: { kind: { const: string } } }[];
+      };
+      return Object.fromEntries(oneOf.map((each) => [each.properties.kind.const, each]));
+    };
+    const pageTree = AI_TOOLS.find(({ name }) => name === "pageTree");
+    if (pageTree === undefined) throw new Error("no pageTree");
+    const { page, ...elsewhere } = placesIn(
+      pageTree.input,
+      (json: { properties: { location: unknown } }) => json.properties.location,
+    );
+    expect(page).toBeDefined();
+    expect(
+      placesIn(
+        assistantChannels.send.request,
+        (json: { prefixItems: { properties: { location: unknown } }[] }) =>
+          json.prefixItems[2]?.properties.location,
+      ),
+    ).toEqual(elsewhere);
+
+    const takes = (context: object) =>
+      assistantChannels.send.request.safeParse([
+        "00000000-0000-4000-8000-000000000001",
+        "Hi",
+        context,
+      ]).success;
+    const nodeId = "title";
+    expect(takes({ pageId: "home", nodeId })).toBe(true);
+    expect(takes({ pageId: "home", location: { kind: "layout", part: "footer" }, nodeId })).toBe(
+      true,
+    );
+    const shared = { kind: "shared", sharedSectionId: "shared-hours" };
+    expect(takes({ pageId: "home", location: shared, nodeId })).toBe(true);
+    expect(takes({})).toBe(true);
+    expect(takes({ pageId: "home", location: { kind: "design" }, nodeId })).toBe(false);
   });
 });

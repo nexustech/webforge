@@ -36,8 +36,16 @@ export {
   givenItemName,
   itemInSentence,
   itemKind,
+  itemName,
   quotedName,
 } from "./component-label.js";
+// A site's own component as its source defines it, checked before it's kept (#2803).
+export {
+  DEFINED_COMMON_OPTIONS,
+  DEFINED_FIELD_OPTIONS,
+  DEFINED_ITEM_OPTIONS,
+  definedDescriptorSchema,
+} from "./defined-descriptor.js";
 // What a field may hold (#667), the rule the editor uses too, and the icon names it takes (#1251).
 export { fieldValueSchema, ICON_NAMES_TAKEN } from "./field-values.js";
 // The fields a component's layout or values leave unused, as the Edit panel hides them (#670).

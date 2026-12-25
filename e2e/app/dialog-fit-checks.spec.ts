@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
-import { type KnownFault, shown } from "./dialog-fit/cases.js";
+import { caseNamed, type KnownFault, nameIn, shown } from "./dialog-fit/cases.js";
 import { tabRoundFaults } from "./dialog-fit/keyboard.js";
+import { checkCases, type RoundRun } from "./dialog-fit/round.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import { faultReport, firstLines, start } from "./dialog-fit/run.js";
 import { closeAll, removeFolders } from "./dialog-fit/state.js";
@@ -98,6 +99,45 @@ test("a known fault holds only after its change, and says when it's fixed (#1433
   };
   const anyChange: KnownFault = { case: "the View menu", rule: 2, issue: 1536 };
   expect(faultReport("the View menu", round, [over], [anyChange]).unexpected).toEqual([]);
+});
+
+test("a fault known in the editor doesn't cover the same dialog on the start screen (#2370)", () => {
+  const round = ROUNDS[0];
+  if (round === undefined) throw new Error("no rounds");
+  const known: readonly KnownFault[] = [{ case: "Settings", rule: 3, issue: 1 }];
+  const wide: FitFault = { rule: 3, says: "scrolls sideways" };
+  const inEditor = faultReport(nameIn("Settings", "editor"), round, [wide], known);
+  expect(inEditor.unexpected, inEditor.message).toEqual([]);
+  const onStart = faultReport(nameIn("Settings", "start"), round, [wide], known);
+  expect(onStart.unexpected, onStart.message).toEqual([3]);
+  expect(onStart.message).toBe(
+    "Settings, on the start screen, 960 × 600, Dark: rule 3: scrolls sideways",
+  );
+  // Nor does its being gone from the start screen say the editor's is fixed.
+  expect(faultReport(nameIn("Settings", "start"), round, [], known).fixed).toEqual([]);
+});
+
+test("a case that can't put back what it changed has the app started again, showing the same window (#2657, #2370)", async () => {
+  const round = ROUNDS[0];
+  if (round === undefined) throw new Error("no rounds");
+  // On the start screen, whose own way back is the longer: a fresh site, closed again. Clear Recent
+  // is off there with nothing on the Recent list, so it also shows that site is on it.
+  const first = await start(round, "start");
+  const run: RoundRun = { round, context: first, unchecked: [] };
+  try {
+    const goesOn = await checkCases(run, [
+      { ...caseNamed("About"), after: () => Promise.reject(new Error("the setting stayed on")) },
+      caseNamed("Confirm: clear the recent sites"),
+    ]);
+    expect(run.unchecked).toEqual([
+      "About, on the start screen: couldn't be put back (Error: the setting stayed on), so the app was started again",
+    ]);
+    expect(goesOn).toBe(true);
+    expect(run.context?.window).toBe("start");
+    expect(run.context?.app === first.app, "the next case opened in the same app").toBe(false);
+  } finally {
+    await run.context?.app.close();
+  }
 });
 
 test("rule 2 fails when no title bar is measured (#1433)", () => {

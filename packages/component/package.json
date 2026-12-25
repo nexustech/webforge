@@ -1,0 +1,27 @@
+{
+  "name": "@webforge/component",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/contract.d.ts",
+      "default": "./src/index.ts"
+    },
+    "./contract.d.ts": "./src/contract.d.ts",
+    "./host": "./src/host.ts"
+  },
+  "dependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@webforge/model": "workspace:*",
+    "@webforge/pipeline": "workspace:*",
+    "@webforge/site-components": "workspace:*",
+    "react-dom": "catalog:",
+    "vitest": "catalog:"
+  }
+}

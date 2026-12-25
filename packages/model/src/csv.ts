@@ -1,3 +1,5 @@
+import { UNSAFE_KEYS } from "./documents.js";
+
 /**
  * CSV as spreadsheets save it (RFC 4180, 6.10b's post import): fields separated by commas, or by
  * semicolons where a spreadsheet in a language with decimal commas saves them so, quoted with `"`
@@ -53,8 +55,6 @@ function separatorOf(text: string): "," | ";" {
   return count(";") > count(",") ? ";" : ",";
 }
 
-const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
-
 /**
  * The rows of a CSV with a header row as records by column name (in lower case, trimmed). A row
  * shorter than the header has its missing fields empty.
@@ -67,7 +67,7 @@ export function csvRecords(text: string): Record<string, string>[] {
     const record: Record<string, string> = {};
     names.forEach((name, column) => {
       // A column named after what every object has would change the record itself.
-      if (name === "" || UNSAFE.has(name) || Object.hasOwn(record, name)) return;
+      if (name === "" || UNSAFE_KEYS.has(name) || Object.hasOwn(record, name)) return;
       record[name] = row[column] ?? "";
     });
     return record;
