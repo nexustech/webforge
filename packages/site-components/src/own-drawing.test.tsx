@@ -45,6 +45,10 @@ describe("a drawing of a site's own component, as it may be shown (C4, ADR 0028 
     "<section><p></p></section>",
     "<p>&nbsp;</p>",
     '<p class=""></p>',
+    '<h2 class="text-3xl font-bold"></h2>',
+    '<section><h2 class="text-3xl"></h2><p style="color: red"> </p></section>',
+    '<img src="https://example.com/cake.jpg">',
+    '<img class="w-full" src="https://example.com/cake.jpg" alt="A cake">',
   ])("has nothing to show in %j", (html) => {
     expect(htmlOf(html)).toEqual({ problem: "empty" });
   });
@@ -55,6 +59,9 @@ describe("a drawing of a site's own component, as it may be shown (C4, ADR 0028 
     '<div class="h-8 bg-primary"></div>',
     '<svg><circle r="2"></circle></svg>',
     '<img src="data:image/png;base64,AAAA">',
+    '<img class="w-full" alt="A cake > a bun" src="data:image/png;base64,AAAA">',
+    '<h2 class="text-3xl">Cakes</h2>',
+    '<section class="h-8 bg-primary"><h2 class="text-3xl"></h2></section>',
   ])("has something to show in %j", (html) => {
     expect(htmlOf(html)).toHaveProperty("html");
   });

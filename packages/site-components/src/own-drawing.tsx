@@ -18,7 +18,7 @@ export type OwnDrawing = { readonly html: string } | { readonly problem: OwnDraw
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned: cleaning runs where
- * the page is drawn, on the editor's own thread, and the worst this long takes under a second.
+ * the page is drawn, on the editor's own thread, and the worst this long takes a second or two.
  * `contract.d.ts` in packages/component tells whoever writes a component.
  */
 export const OWN_DRAWING_MAX = 100_000;
@@ -32,8 +32,19 @@ type CleanedDrawing = { readonly html: string } | { readonly problem: OwnDrawing
 /** What each drawing was cleaned to. */
 const cleaned = new WeakMap<OwnDrawing, CleanedDrawing>();
 
-/** Something that shows without any text: a picture, a line, or an element with a look of its own. */
-const SHOWS_WITHOUT_TEXT = /<(?:img|svg|hr)\b|\s(?:class|style)="[^"]/i;
+/** The tags that hold text: with none in it, a class or a style on one is no more to see. */
+const TEXT_TAG =
+  "h[1-6]|p|span|a|li|strong|b|em|i|u|s|small|mark|sub|sup|blockquote|q|cite|code|pre|kbd|abbr|" +
+  "time|address|summary|dt|dd|caption|figcaption|br";
+
+/**
+ * Something that shows without any text, in cleaned HTML: a picture that kept its address (one on
+ * the web loses it), a line, or an element with a look of its own that isn't there for its text.
+ */
+const SHOWS_WITHOUT_TEXT = new RegExp(
+  `<(?:(?:svg|hr)\\b|img\\s[^>]*?\\bsrc="[^"]|(?!(?:img|${TEXT_TAG})\\b)[^>]*\\s(?:class|style)="[^"])`,
+  "i",
+);
 
 /** Whether `html`, cleaned, would leave nothing on the page to see or click. */
 const isEmpty = (html: string): boolean => !SHOWS_WITHOUT_TEXT.test(html) && plainText(html) === "";
@@ -48,7 +59,9 @@ function clean(drawing: OwnDrawing): CleanedDrawing {
 
 /**
  * `drawing` as it may be shown, on the canvas and in an exported page alike (ADR 0028 point 7):
- * nothing in it runs, loads or posts. Cleaned once, however often it's drawn.
+ * nothing in it runs or posts, and no address in its attributes or styles loads. A class can still
+ * name one (`bg-[url(https://…)]`): the canvas's content security policy blocks that request, and
+ * an exported page has no such policy (#2163). Cleaned once, however often it's drawn.
  */
 export function cleanedDrawing(drawing: OwnDrawing): CleanedDrawing {
   const known = cleaned.get(drawing);

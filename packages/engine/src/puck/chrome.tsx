@@ -226,8 +226,9 @@ ${EMPTY_TABLE_BODY}::after {
   text-align: center;
 }
 /*
- * What one of the site's own components drew (C4): a part it fixes to the window stays inside it,
- * so it can't cover the canvas. The export has the same markup without this.
+ * What one of the site's own components drew (C4): a part it fixes to the window (\`fixed inset-0\`)
+ * is placed by it instead, so it doesn't cover the canvas. Nothing is clipped: a part larger than
+ * it still covers what follows. The export has the same markup without this.
  */
 .${OWN_DRAWING_CLASS} {
   contain: layout;

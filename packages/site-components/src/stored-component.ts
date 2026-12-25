@@ -29,7 +29,8 @@ function storedComponentDef(component: SnapshotComponent): ComponentDef {
 /**
  * Whether a build can draw an element of `type` with `library`: one of its components, and not a
  * site's own component, which a build leaves out, saying so, until C5 (#2163) draws them there. The
- * canvas draws those already (`RenderContext.drawing`), so it never asks this.
+ * canvas draws those already (`RenderContext.drawing`) without asking this; its spare height does
+ * ask (`spare-height.ts`), so it passes over their sections until then.
  */
 export function drawableIn(library: ComponentLibrary, type: string): boolean {
   const def = kindIn(library.components, type);
