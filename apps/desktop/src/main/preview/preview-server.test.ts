@@ -383,22 +383,27 @@ describe("the preview server (3.2)", () => {
       const { server: preview, port } = await started();
       preview.update(FIRST);
       preview.failed(PROBLEM);
-      let ask: () => void = () => undefined;
+      let ask = Promise.withResolvers<void>();
       preview.onWatch(() => {
-        ask();
+        ask.resolve();
         return true;
       });
       const asking = () => {
-        const asked = new Promise<void>((resolve) => {
-          ask = resolve;
-        });
-        return { asked, page: get(port, preview.base) };
+        ask = Promise.withResolvers();
+        return { asked: ask.promise, page: get(port, preview.base) };
       };
 
       const still = asking();
       await still.asked;
       preview.failed("Another problem.");
       expect(await still.page).toMatchObject({ status: 503, body: "Another problem." });
+
+      // The build failed with nothing to name: the last good page, not that it isn't ready.
+      const unnamed = asking();
+      await unnamed.asked;
+      preview.failed();
+      expect((await unnamed.page).body).toContain("Home");
+      preview.failed(PROBLEM);
 
       const fixed = asking();
       await fixed.asked;

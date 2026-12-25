@@ -87,12 +87,9 @@ test("a browser still loading goes where the editor went, and Back stays Back (#
   const url = await previewAddress(app, page);
   const site = await context.newPage();
   // The page's script held back: it can't hear the editor, as one reloading can't.
-  let letGo: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    letGo = resolve;
-  });
+  const held = Promise.withResolvers<void>();
   await site.route("**/__webforge/live.js", async (route) => {
-    await held;
+    await held.promise;
     await route.continue();
   });
   const asked = site.waitForRequest("**/__webforge/live.js");
@@ -100,7 +97,7 @@ test("a browser still loading goes where the editor went, and Back stays Back (#
   await asked;
   await showPageNotFound(page);
   await expect(editor(page).canvas.locator("h1")).toHaveText("Sorry, this page doesn't exist");
-  letGo();
+  held.resolve();
   await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
 
   // Back: the home page, where it stays once its stream is open and it has had time to be told.

@@ -11,6 +11,7 @@ import {
   decodableImage,
   exportedFit,
   heightAtWidth,
+  isRecord,
   MAX_EXPORTED_IMAGE_HEIGHT,
   type MediaItem,
   pngOrientation,
@@ -134,8 +135,8 @@ export class ImageTooTallError extends Error {
  * only with images far over `MAX_IMAGE_PIXELS`, which it's never given.
  */
 function isDamage(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  if ("name" in error && error.name === "ExitStatus") return true;
+  if (!isRecord(error)) return false;
+  if (error.name === "ExitStatus") return true;
   return error instanceof Error && error.message.includes("unwrap_throw");
 }
 
@@ -560,7 +561,7 @@ export function plannedImage(
   assetsUrl = ASSETS_URL,
 ): ResolvedImage {
   // As `cropPixels` cuts it.
-  const { width, height } = item.crop === undefined ? size : croppedArea(size, item.crop);
+  const { width, height } = croppedArea(size, item.crop);
   const plan: Plan = {
     width,
     height,

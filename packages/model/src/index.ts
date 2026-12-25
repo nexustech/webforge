@@ -236,6 +236,7 @@ export {
   cropSchema,
   DOCUMENT_EXTENSIONS,
   FILE_MIME_TYPES,
+  fileNameSchema,
   focalPointSchema,
   IMAGE_MIME_TYPES,
   imageChangeOf,

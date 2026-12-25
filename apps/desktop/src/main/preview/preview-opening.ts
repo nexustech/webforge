@@ -58,16 +58,14 @@ export function createOpening(
   let running: Running | undefined;
   /** The latest site taken: its job, and its images, which a problem names as Media does (#2859). */
   let latest: { readonly job: PreviewJob; readonly media: SiteContent["media"] } | undefined;
-  /** The images of the site built last: one may have gone from Media since. */
-  let built: SiteContent["media"] = [];
-  let stale = false;
+  /** The one last asked to be built: an image it has may have gone from Media since. */
+  let requested: typeof latest;
   // Each site taken in turn: one whose fonts take longer to read never replaces a later one.
   let taken = 0;
 
   const build = () => {
-    if (running === undefined || latest === undefined || !stale) return;
-    stale = false;
-    built = latest.media;
+    if (running === undefined || latest === undefined || latest === requested) return;
+    requested = latest;
     running.builder.request(latest.job);
   };
 
@@ -76,8 +74,7 @@ export function createOpening(
     const stopping = running;
     running = undefined;
     latest = undefined;
-    built = [];
-    stale = false;
+    requested = undefined;
     if (stopping === undefined) return;
     stopping.builder.close();
     await stopping.server.close();
@@ -101,8 +98,10 @@ export function createOpening(
         const { problem } = outcome;
         // Nothing for the person to fix, so the next page asked for tries again: never by itself,
         // or a build that always fails would go on for ever. A problem waits for the edit.
-        if (problem === undefined) stale = true;
-        server.failed(problem === undefined ? undefined : problemMessage(problem, built));
+        if (problem === undefined) {
+          requested = undefined;
+          server.failed();
+        } else server.failed(problemMessage(problem, requested?.media ?? []));
       },
       (hash) => site.readMedia(hash),
     );
@@ -125,7 +124,6 @@ export function createOpening(
       const job = await deps.jobFor(snapshotOf(site));
       if (turn !== taken) return;
       latest = { job, media: site.media };
-      stale = true;
     },
     build,
     async listen(sessionId, scope, host) {

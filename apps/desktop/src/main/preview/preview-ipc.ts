@@ -9,6 +9,7 @@ import {
 } from "../../shared/ipc/preview.js";
 import type { SiteContent } from "../../shared/ipc/site.js";
 import type { AppFeature } from "../app-feature.js";
+import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
 import { recordUsage } from "../usage/usage.js";
@@ -252,10 +253,7 @@ export async function savePage(
   const { drawn, problem } = await preview.render(sessionId, site, page.page, (url) =>
     saves.capture(url, page.width, page.kind),
   );
-  if (problem !== undefined) {
-    const { code, ...toFix } = problem;
-    return { status: "failed", reason: code, ...toFix };
-  }
+  if (problem !== undefined) return failedRunResult(problem);
   if (drawn === undefined) return { status: "failed", reason: "draw" };
   try {
     await saves.write(path, drawn.data);

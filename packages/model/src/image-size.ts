@@ -1,5 +1,4 @@
-import type { z } from "zod";
-import type { cropSchema, IMAGE_MIME_TYPES } from "./media.js";
+import type { IMAGE_MIME_TYPES, ImageCrop } from "./media.js";
 
 /**
  * The most pixels an image may have (50 megapixels, e.g. 8660 × 5774). A small file can claim a
@@ -31,14 +30,12 @@ const u32 = (bytes: Uint8Array, at: number) => u16(bytes, at) * 0x10000 + u16(by
 
 type Size = { readonly width: number; readonly height: number };
 
-/** The part of an image to show, as fractions of it ({@link cropSchema}). */
-type Crop = z.infer<typeof cropSchema>;
-
-/** The pixels of an image of `size` that `crop` keeps, from its top left: at least 1 × 1. */
+/** The pixels of an image of `size` that `crop` keeps, at least 1 × 1: all of it without one. */
 export function croppedArea(
   size: Size,
-  crop: Crop,
+  crop: ImageCrop | undefined,
 ): Size & { readonly x: number; readonly y: number } {
+  if (crop === undefined) return { x: 0, y: 0, width: size.width, height: size.height };
   const x = Math.min(Math.round(crop.x * size.width), size.width - 1);
   const y = Math.min(Math.round(crop.y * size.height), size.height - 1);
   return {
@@ -54,8 +51,8 @@ export const heightAtWidth = (size: Size, width: number): number =>
   Math.max(1, Math.round((size.height * width) / size.width));
 
 /** Whether an image of `size`, cut to `crop`, is too tall at the widest it's exported (X2). */
-function tooTall(size: Size, crop: Crop | undefined): boolean {
-  const shown = crop === undefined ? size : croppedArea(size, crop);
+function tooTall(size: Size, crop: ImageCrop | undefined): boolean {
+  const shown = croppedArea(size, crop);
   const height = heightAtWidth(shown, Math.min(shown.width, WIDEST_IMAGE));
   return height > MAX_EXPORTED_IMAGE_HEIGHT;
 }
@@ -74,9 +71,9 @@ type ExportedFit =
  * fit if so. Told from its size alone, so nothing is decoded: the export refuses such an image by
  * name.
  */
-export function exportedFit(size: Size, crop?: Crop): ExportedFit {
+export function exportedFit(size: Size, crop?: ImageCrop): ExportedFit {
   if (!tooTall(size, crop)) return { tooTall: false };
-  const { height } = crop === undefined ? size : croppedArea(size, crop);
+  const { height } = croppedArea(size, crop);
   // Rounding a crop's edges can leave it a pixel too tall at the first width.
   for (
     let width = Math.floor((size.width * MAX_EXPORTED_IMAGE_HEIGHT) / height);

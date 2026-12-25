@@ -1,6 +1,6 @@
 import type { CanvasEngine } from "@webforge/engine";
 import { t } from "@webforge/i18n";
-import { type ImageMeta, isImageMeta, mediaItem, type SiteDoc } from "@webforge/model";
+import { croppedArea, type ImageMeta, isImageMeta, mediaItem, type SiteDoc } from "@webforge/model";
 import type { ResolvedImage } from "@webforge/site-components";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 
@@ -36,8 +36,8 @@ export function canvasImage(
   // free span 1 - width, that is x / (1 - width).
   const along = (start: number, size: number, fallback: number) =>
     size >= 1 ? fallback : start / (1 - size);
-  const width = Math.round(crop.width * item.width);
-  const height = Math.round(crop.height * item.height);
+  // As the export cuts it.
+  const { width, height } = croppedArea(item, crop);
   return {
     ...base,
     width,

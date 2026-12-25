@@ -237,11 +237,11 @@ export function createPreviewServer(
   /** What stopped the last build, in words for the person who can fix it (#2859). */
   let problem: string | undefined;
   /** The pages waiting for a build, each answered with it, or with why there is none. */
-  const waiting = new Set<(ready: boolean) => void>();
-  /** The page the editor showed last, and how many times it has shown one (#2531). */
-  let shown = { page: "", count: 0 };
-  /** What {@link shown}'s count was when each page was last asked for. */
-  const askedAt = new Map<string, number>();
+  const waiting = new Set<() => void>();
+  /** The editor's last move to a page: a new object each time, told apart by which it is (#2531). */
+  let shown = { page: "" };
+  /** What {@link shown} was when each page was last asked for. */
+  const askedAt = new Map<string, typeof shown>();
   /** The open event streams, each with the listener it came through. */
   const streams = new Map<ServerResponse, Listener>();
   const watchers = new Set<() => boolean>();
@@ -297,8 +297,8 @@ export function createPreviewServer(
   /** Tells the watchers a browser shows the preview; whether a build is under way for it. */
   const watched = () => [...watchers].map((watcher) => watcher()).includes(true);
 
-  const answerWaiting = (ready: boolean) => {
-    for (const answer of [...waiting]) answer(ready);
+  const answerWaiting = () => {
+    for (const answer of [...waiting]) answer();
   };
 
   /** Why there's no page: plain text, as it can hold a name the person typed. */
@@ -367,12 +367,15 @@ export function createPreviewServer(
     // it goes there, which is all it needs. A visitor who has followed a link since asked for their
     // page after that, so they stay. One who came Back may have it from their browser with nothing
     // asked, so they stay too.
-    const missedShow = back === undefined && (askedAt.get(page) ?? shown.count) < shown.count;
+    const asked = askedAt.get(page);
+    const missedShow = back === undefined && asked !== undefined && asked !== shown;
     if (missedShow && shown.page !== page) {
       response.write(eventMessage("show", { page: shown.page }));
-    } else if (pageVersion(page) > v)
+    } else if (pageVersion(page) > v) {
       response.write(eventMessage("reload", { pages: [], all: true }));
-    else if (stylesheetVersion() > v) response.write(eventMessage("css", SWAP_STYLESHEET));
+    } else if (stylesheetVersion() > v) {
+      response.write(eventMessage("css", SWAP_STYLESHEET));
+    }
     streams.set(response, listener);
     const alive = setInterval(() => response.write(": alive\n\n"), KEEP_ALIVE_MS);
     request.on("close", () => {
@@ -450,7 +453,7 @@ export function createPreviewServer(
     }
     const wanted = pageFile(path);
     // As it's asked for, before any wait: the editor may show another page while it's held (#2531).
-    const asked = shown.count;
+    const asked = shown;
     const serve = () => {
       // Only a page there is, so what's kept is never more than the site's pages.
       if (!head && wanted.endsWith(".html") && files.has(wanted)) askedAt.set(wanted, asked);
@@ -458,7 +461,8 @@ export function createPreviewServer(
     };
     // A problem is looked at before the browser's own copy of the page can be called current (a
     // 304). What an open page shows, its images and styles, is served all the same.
-    if (built && (problem === undefined || !wanted.endsWith(".html"))) {
+    const servable = () => built && (problem === undefined || !wanted.endsWith(".html"));
+    if (servable()) {
       serve();
       return;
     }
@@ -468,13 +472,13 @@ export function createPreviewServer(
       noPage(response);
       return;
     }
-    const answer = (ready: boolean) => {
+    const answer = () => {
       clearTimeout(timer);
       waiting.delete(answer);
-      if (ready) serve();
+      if (servable()) serve();
       else noPage(response);
     };
-    const timer = setTimeout(() => answer(false), BUILD_WAIT_MS);
+    const timer = setTimeout(answer, BUILD_WAIT_MS);
     waiting.add(answer);
     request.on("close", () => {
       clearTimeout(timer);
@@ -563,7 +567,7 @@ export function createPreviewServer(
       problem = undefined;
       if (built) tellBrowsers(build, changed, stylesheet);
       built = true;
-      answerWaiting(true);
+      answerWaiting();
     },
     showVersion(build) {
       versionFiles = new Map(build.changed.map(({ path, data }) => [path, data]));
@@ -572,19 +576,19 @@ export function createPreviewServer(
       captureFiles = new Map(build?.changed.map(({ path, data }) => [path, data]));
     },
     show(page) {
-      shown = { page, count: shown.count + 1 };
+      shown = { page };
       send("show", { page });
     },
     failed(message) {
       problem = message;
-      answerWaiting(false);
+      answerWaiting();
     },
     watching: () => streams.size,
     onWatch(listener) {
       watchers.add(listener);
     },
     async close() {
-      answerWaiting(false);
+      answerWaiting();
       for (const stream of streams.keys()) stream.end();
       streams.clear();
       const stopping = [...servers.values()];

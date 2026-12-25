@@ -17,7 +17,7 @@ import {
 import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "@webforge/publish/codes";
 import { catalogueFontSchema, fontFileNameSchema } from "@webforge/themes";
 import { z } from "zod";
-import { exportWarningSchema, MAX_REPORTED_WARNINGS } from "./ipc/site.js";
+import { EXPORT_FAILURES, exportWarningSchema, MAX_REPORTED_WARNINGS } from "./ipc/site.js";
 import { NAMED_BUILD_FAILURES, whatToFixSchema } from "./what-to-fix.js";
 
 /**
@@ -344,13 +344,7 @@ const exportOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("cancelled") }),
   z.strictObject({
     type: z.literal("failed"),
-    code: z.enum([
-      "folder-not-empty",
-      "write-failed",
-      "build-failed",
-      "too-large",
-      ...NAMED_BUILD_FAILURES,
-    ]),
+    code: z.enum(EXPORT_FAILURES),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string(),
     ...whatToFixSchema.shape,

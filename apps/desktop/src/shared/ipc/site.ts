@@ -3,6 +3,7 @@ import {
   cropSchema,
   exportChoicesSchema,
   FILE_MIME_TYPES,
+  fileNameSchema,
   focalPointSchema,
   IMAGE_MIME_TYPES,
   mediaNameSchema,
@@ -20,7 +21,7 @@ const exportMediaSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]+$/),
   name: mediaNameSchema,
   /** Its name in Media, for main to name it in a preview it stopped (#2859): never logged. */
-  fileName: z.string().max(1000).optional(),
+  fileName: fileNameSchema.optional(),
   mimeType: z.enum(IMAGE_MIME_TYPES),
   hash: sha256HexSchema,
   alt: z.string(),
