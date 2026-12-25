@@ -1,6 +1,7 @@
-import { refusal, t } from "@webforge/i18n";
+import { formatList, plural, refusal, t } from "@webforge/i18n";
 import type { MediaMeta } from "@webforge/model";
 import {
+  type ChangedImage,
   MAX_IMPORT_REQUEST_BYTES,
   MAX_MEDIA_BYTES,
   MAX_MEDIA_FILES,
@@ -30,18 +31,41 @@ export type DropImportResult =
       readonly status: "partly";
       readonly items: readonly MediaMeta[];
       readonly rejected: readonly RejectedFile[];
+      readonly changed?: readonly ChangedImage[];
       readonly reason: Failure;
     };
 
-/** The result of a drop's import with `items` and `rejected` so far, given the latest request's. */
+/** What a drop's requests have brought so far, added up as each answers. */
+type SoFar = {
+  readonly items: MediaMeta[];
+  readonly rejected: RejectedFile[];
+  readonly changed: ChangedImage[];
+};
+
+const nothingYet = (): SoFar => ({ items: [], rejected: [], changed: [] });
+
+/** Adds what a request brought to what came before it. */
+function addTo(sum: SoFar, latest: Extract<DropImportResult, { items: unknown }>): void {
+  sum.items.push(...latest.items);
+  sum.rejected.push(...latest.rejected);
+  sum.changed.push(...(latest.changed ?? []));
+}
+
+/** What was brought, as a result has it: `changed` left out when it's empty, as main leaves it. */
+const brought = ({ items, rejected, changed }: SoFar) => ({
+  items,
+  rejected,
+  ...(changed.length === 0 ? {} : { changed }),
+});
+
+/** The result of a drop's import with `sum` so far, given the latest request's. */
 const soFar = (
-  items: readonly MediaMeta[],
-  rejected: readonly RejectedFile[],
+  sum: SoFar,
   latest: Extract<MediaImportResult, { status: "failed" | "canceled" }>,
 ): DropImportResult =>
-  items.length === 0 || latest.status === "canceled"
+  sum.items.length === 0 || latest.status === "canceled"
     ? latest
-    : { status: "partly", items, rejected, reason: latest.reason };
+    : { status: "partly", ...brought(sum), reason: latest.reason };
 
 /** What a drop's import can be told and asked (#1745). */
 export type ImportOptions = {
@@ -49,6 +73,11 @@ export type ImportOptions = {
   readonly onProgress?: (progress: ImportProgress) => void;
   /** Stops it before the next request; what came in so far comes back. */
   readonly signal?: AbortSignal;
+  /**
+   * The operation every request is part of (A14, #2861), one after another, so main can be asked to
+   * stop the one under way (`cancelImport`); a new one without it.
+   */
+  readonly operationId?: string;
 };
 
 /**
@@ -120,11 +149,12 @@ function batches<F extends { readonly size: number }>(
 export async function importDroppedFiles(
   files: readonly DroppedFileLike[],
   media: Pick<MediaApi, "import">,
-  { onProgress, signal }: ImportOptions = {},
+  { onProgress, signal, operationId = crypto.randomUUID() }: ImportOptions = {},
   count: ImportProgress = { done: 0, total: files.length },
 ): Promise<DropImportResult> {
-  const items: MediaMeta[] = [];
-  const rejected: RejectedFile[] = [];
+  const stopped = () => signal?.aborted === true;
+  const sum = nothingYet();
+  const { rejected } = sum;
   // Each file by its place in the drop, never its name: two of the same name are two files, and
   // main may name one it adds differently (#1788).
   const placed = files.map((file, index) => ({ file, index, size: file.size }));
@@ -147,7 +177,7 @@ export async function importDroppedFiles(
     placed.filter(({ file }) => !tooLarge(file)),
     most,
   )) {
-    if (signal?.aborted === true) break;
+    if (stopped()) break;
     reached(group[0]?.index ?? 0);
     sentUpTo = (group.at(-1)?.index ?? 0) + 1;
     const read = await Promise.all(
@@ -161,22 +191,23 @@ export async function importDroppedFiles(
         }
       }),
     );
+    // Cancel pressed while they were read: main has nothing under way to stop.
+    if (stopped()) break;
     const payload = read.filter((file) => file !== undefined);
     if (payload.length > 0) {
-      const result = await media.import(siteSession(), payload);
+      const result = await media.import(siteSession(), operationId, payload);
       if (result.status !== "imported") {
-        return soFar(items, rejected, result);
+        return soFar(sum, result);
       }
-      items.push(...result.items);
-      rejected.push(...result.rejected);
+      addTo(sum, result);
       // Only what came in is counted, so the count and the end agree.
       done += result.items.length;
       onProgress?.({ done, total: count.total });
     }
   }
   // Stopped, those it never reached aren't said; otherwise every one is.
-  reached(signal?.aborted === true ? sentUpTo : files.length);
-  return { status: "imported", items, rejected };
+  reached(stopped() ? sentUpTo : files.length);
+  return { status: "imported", ...brought(sum) };
 }
 
 /**
@@ -189,9 +220,8 @@ export async function importDrop(
   media: Pick<MediaApi, "import" | "importFiles">,
   options: ImportOptions = {},
 ): Promise<DropImportResult> {
-  const { onProgress, signal } = options;
-  const items: MediaMeta[] = [];
-  const rejected: RejectedFile[] = [];
+  const { onProgress, signal, operationId = crypto.randomUUID() } = options;
+  const sum = nothingYet();
   const withoutPath: File[] = [];
   const total = files.length;
   // A few files a request, so the count moves as they go in (#1745).
@@ -200,12 +230,15 @@ export async function importDrop(
   for (let start = 0; start < files.length; start += most) {
     if (signal?.aborted === true) break;
     const group = files.slice(start, start + most);
-    const { result, withoutPath: left } = await media.importFiles(siteSession(), group);
+    const { result, withoutPath: left } = await media.importFiles(
+      siteSession(),
+      operationId,
+      group,
+    );
     if (result.status !== "imported") {
-      return soFar(items, rejected, result);
+      return soFar(sum, result);
     }
-    items.push(...result.items);
-    rejected.push(...result.rejected);
+    addTo(sum, result);
     for (const index of left) {
       const file = group[index];
       if (file !== undefined) withoutPath.push(file);
@@ -215,25 +248,33 @@ export async function importDrop(
     onProgress?.({ done, total });
   }
   if (withoutPath.length > 0 && signal?.aborted !== true) {
-    const sent = await importDroppedFiles(withoutPath, media, options, { done, total });
+    const sent = await importDroppedFiles(
+      withoutPath,
+      media,
+      { ...options, operationId },
+      { done, total },
+    );
     if (sent.status === "failed" || sent.status === "canceled") {
-      return soFar(items, rejected, sent);
+      return soFar(sum, sent);
     }
-    items.push(...sent.items);
-    rejected.push(...sent.rejected);
+    addTo(sum, sent);
     if (sent.status === "partly") {
-      return { status: "partly", items, rejected, reason: sent.reason };
+      return { status: "partly", ...brought(sum), reason: sent.reason };
     }
   }
-  return { status: "imported", items, rejected };
+  return { status: "imported", ...brought(sum) };
 }
 
 /** What a file that wasn't added says, by why. */
 const REJECTED_MESSAGE = {
   "too-large": "site.media.rejected.tooLarge",
+  "too-thin": "site.media.rejected.tooThin",
   "not-text": "site.media.rejected.notText",
   "not-image": "site.media.rejected.notImage",
   "not-file": "site.media.rejected.notFile",
+  animated: "site.media.rejected.animated",
+  unreadable: "site.media.rejected.unreadable",
+  "not-converted": "site.media.rejected.notConverted",
 } as const;
 
 /** The same for one Media can't take, by the kind wanted: each names only what can go there. */
@@ -251,10 +292,7 @@ const failureMessage = (reason: Failure) =>
  * What the user is told about files that weren't added, or about an import that failed. `kind` is
  * what was asked for: a drop and a paste take any.
  */
-export function importMessages(
-  result: DropImportResult,
-  kind: MediaWanted["kind"] = "any",
-): string[] {
+function importMessages(result: DropImportResult, kind: MediaWanted["kind"] = "any"): string[] {
   switch (result.status) {
     case "canceled":
       return [];
@@ -273,17 +311,94 @@ export function importMessages(
   }
 }
 
+/** How many pictures a notice names, before "and 3 more". */
+const NAMED = 5;
+
+/** `pictures`' names as a list, the first {@link NAMED} of them. */
+const namesOf = (pictures: readonly ChangedImage[]) =>
+  formatList(
+    pictures.slice(0, NAMED).map(({ fileName }) => t("history.namedItem", { name: fileName })),
+    { more: Math.max(0, pictures.length - NAMED) },
+  );
+
+/** What a type of picture is called. */
+const TYPE_NAMES = { "image/jpeg": "JPEG", "image/png": "PNG" } as const;
+
 /**
- * Runs an import (a drop, the Add dialog or Replace) and tells the user about anything left out.
+ * What the person is told of the pictures changed as they were added (#2861), all in one notice;
+ * nothing when none were.
+ */
+export function changedMessage(changed: readonly ChangedImage[] = []): string | undefined {
+  const [first] = changed;
+  if (first === undefined) return undefined;
+  if (changed.length === 1) {
+    const { fileName: name, type, size } = first;
+    if (type !== undefined) {
+      return t(size === undefined ? "site.media.changed.type" : "site.media.changed.typeAndSize", {
+        name,
+        type: TYPE_NAMES[type],
+      });
+    }
+    return t(size === "tall" ? "site.media.changed.tall" : "site.media.changed.large", { name });
+  }
+  const smaller = changed.filter(({ size }) => size !== undefined);
+  const converted = changed.filter(({ type }) => type !== undefined);
+  return [
+    plural("site.media.changed.several", changed.length),
+    ...(smaller.length === 0 ? [] : [t("site.media.changed.smaller", { names: namesOf(smaller) })]),
+    ...(converted.length === 0
+      ? []
+      : [t("site.media.changed.converted", { names: namesOf(converted) })]),
+    ...(changed.some(({ size }) => size === "tall") ? [t("site.media.changed.crop")] : []),
+  ].join(" ");
+}
+
+/** How long each notice of an import stays: they name files, and say what to do. */
+const IMPORT_NOTICE_MS = 10_000;
+
+/** Shows the person a message; `toast`, or a stand-in for it in a test. */
+export type Notify = (message: string, options?: { readonly duration: number }) => void;
+
+/**
+ * Tells the person what an import left out, why it failed, and which pictures it changed. Notices
+ * lie on one another with the last in front, so what was left out comes last, and what was changed
+ * stays as long again once that has gone.
+ */
+export function tellImport(
+  result: DropImportResult,
+  notify: Notify,
+  kind?: MediaWanted["kind"],
+): void {
+  const leftOut = importMessages(result, kind);
+  const changed = "changed" in result ? changedMessage(result.changed) : undefined;
+  if (changed !== undefined) {
+    notify(changed, { duration: leftOut.length === 0 ? IMPORT_NOTICE_MS : 2 * IMPORT_NOTICE_MS });
+  }
+  for (const message of leftOut) notify(message, { duration: IMPORT_NOTICE_MS });
+}
+
+/** What an import brought: its items, which of them were changed, and whether it brought them all. */
+export type ImportOutcome = {
+  readonly items: readonly MediaMeta[];
+  readonly changed: readonly ChangedImage[];
+  readonly complete: boolean;
+};
+
+/** What an import that failed, or was given nothing, brought. */
+export const NOTHING_ADDED: ImportOutcome = { items: [], changed: [], complete: false };
+
+/**
+ * Runs an import (a drop, the Add dialog or Replace) and tells the user about anything left out or
+ * changed.
  * Gives back the items it brought, for the caller to add to Media or put in an item's place, and
  * whether it brought all it was asked to: a drop whose later request failed keeps what came in.
  * `kind` is as for {@link importMessages}.
  */
 export async function importOutcome(
   request: () => Promise<DropImportResult>,
-  notify: (message: string) => void,
+  notify: Notify,
   kind?: MediaWanted["kind"],
-): Promise<{ readonly items: readonly MediaMeta[]; readonly complete: boolean }> {
+): Promise<ImportOutcome> {
   let result: DropImportResult;
   try {
     result = await request();
@@ -291,8 +406,12 @@ export async function importOutcome(
     reportFailure("media.import", error);
     result = { status: "failed", reason: "unknown" };
   }
-  for (const message of importMessages(result, kind)) notify(message);
+  tellImport(result, notify, kind);
   return result.status === "imported" || result.status === "partly"
-    ? { items: result.items, complete: result.status === "imported" }
-    : { items: [], complete: false };
+    ? {
+        items: result.items,
+        changed: result.changed ?? [],
+        complete: result.status === "imported",
+      }
+    : NOTHING_ADDED;
 }

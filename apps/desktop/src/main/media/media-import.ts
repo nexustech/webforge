@@ -1,9 +1,9 @@
 import { basename } from "node:path";
 import { type MediaId, type MediaMeta, mediaNameFor, newId } from "@webforge/model";
-import { MAX_MEDIA_FILES, type RejectedFile } from "../../shared/ipc/media.js";
+import { type ChangedImage, MAX_MEDIA_FILES, type RejectedFile } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { SessionSite } from "../session-site.js";
-import type { ImportFileResult } from "../site/site-media.js";
+import type { ImportFileResult } from "../site/site-import.js";
 
 /**
  * A file to import: one the main process found (chosen in the dialog, dropped, or copied in the
@@ -19,16 +19,22 @@ type ImportFailure = Extract<ImportFileResult, { status: "failed" }>;
 /**
  * An import in progress: files are added one at a time, and the storage writer reads, checks and
  * stores each, off the main thread (R13b). Each file's original bytes are stored in the open site
- * (F-ED-5, X2: never re-encoded) and described as a Media item. Files Media doesn't take are
+ * (F-ED-5, X2), but for a picture a site can't use as it is (#2861), and described as a Media item. Files Media doesn't take are
  * listed as rejected; the rest are still imported. The items' names are unique within this
  * import; the renderer makes them unique within the site when it adds them.
  */
 function createMediaImport(
   session: Pick<SessionSite, "importFile">,
-  { createId = () => newId("media"), kind }: Pick<ImportMediaOptions, "createId" | "kind">,
+  {
+    createId = () => newId("media"),
+    kind,
+    signal,
+  }: Pick<ImportMediaOptions, "createId" | "kind" | "signal">,
 ) {
   const items: MediaMeta[] = [];
   const rejected: RejectedFile[] = [];
+  const changed: ChangedImage[] = [];
+  const options = { ...(kind && { kind }), ...(signal && { signal }) };
   return {
     /** Imports one file; gives why the import has to stop, if it does. One file at a time. */
     async add(file: ImportFile): Promise<ImportFailure | undefined> {
@@ -42,7 +48,7 @@ function createMediaImport(
         id,
         fileName,
         "path" in file ? { path: file.path } : { data: file.data ?? new Uint8Array() },
-        ...(kind === undefined ? [] : [kind]),
+        options,
       );
       switch (result.status) {
         case "failed":
@@ -54,17 +60,28 @@ function createMediaImport(
         case "rejected":
           rejected.push({ fileName, reason: result.reason });
           return undefined;
+        case "canceled":
+          return undefined;
       }
-      const { media } = result;
+      const { media, conversion } = result;
+      if (conversion !== undefined) {
+        const { type, size } = conversion.why;
+        changed.push({
+          id,
+          fileName,
+          ...(type ? { type: conversion.mimeType } : {}),
+          ...(size === undefined ? {} : { size }),
+        });
+      }
       const base = {
         id,
         hash: result.hash,
         name: mediaNameFor(
-          fileName,
+          result.fileName,
           media.kind,
           items.map((item) => item.name),
         ),
-        fileName,
+        fileName: result.fileName,
       };
       items.push(
         media.kind === "image"
@@ -79,7 +96,12 @@ function createMediaImport(
     },
     /** What was imported and what wasn't. */
     result(): MediaImportResult {
-      return { status: "imported", items: [...items], rejected: [...rejected] };
+      return {
+        status: "imported",
+        items: [...items],
+        rejected: [...rejected],
+        ...(changed.length === 0 ? {} : { changed: [...changed] }),
+      };
     },
   };
 }
@@ -95,7 +117,10 @@ export type ImportMediaOptions = {
    * out isn't counted, so the count and the end agree, as a drop's do.
    */
   readonly onProgress?: (done: number, total: number) => void;
-  /** Stops before the next file: what came in by then is still the answer, as `imported`. */
+  /**
+   * Stops a picture being converted (#2861), and before the next file: what came in by then is
+   * still the answer, as `imported`.
+   */
   readonly signal?: AbortSignal;
 };
 

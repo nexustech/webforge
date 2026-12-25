@@ -90,7 +90,7 @@ describe("createNativeDialogs", () => {
   });
 
   it("asks for the files Media wants: how many, and of which kind (#2752)", async () => {
-    const images = ["jpg", "jpeg", "png"];
+    const images = ["jpg", "jpeg", "png", "webp"];
     const documents = Object.values(DOCUMENT_EXTENSIONS);
     for (const [wanted, title, properties, extensions] of [
       [

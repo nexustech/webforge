@@ -110,13 +110,7 @@ export const aiRequestsArea: Area<WindowContext> = {
           signal.addEventListener("abort", () => answer(false), { once: true });
         }),
       // Stopped partway, what came in is still added, as in Media.
-      choose: async () =>
-        (
-          await chooseAndImport(api.media, (message) => toast(message), {
-            files: "several",
-            kind: "any",
-          })
-        ).items,
+      choose: () => chooseAndImport(api.media, toast, { files: "several", kind: "any" }),
       add: (items) => addMedia(session, items),
       busy: () => textSessionOpen(session.history) || session.held() || siteWide.busy(),
     });

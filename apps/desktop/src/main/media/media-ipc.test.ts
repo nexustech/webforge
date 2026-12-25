@@ -13,10 +13,11 @@ import {
 } from "../../shared/ipc/media.js";
 import { createWriterJobs, readAtMost } from "../../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
+import { createImports } from "../imports-under-way.js";
 import { IPC_FAILED } from "../ipc.js";
 import type { ProjectSession } from "../project-session.js";
 import { sessionForTest } from "../project-session.test-helper.js";
-import type { ImportFileResult, ImportSource } from "../site/site-media.js";
+import type { ImportFileOptions, ImportFileResult, ImportSource } from "../site/site-import.js";
 import { mediaCallsFeature } from "./media-ipc.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
@@ -56,13 +57,14 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
         _mediaId: string,
         fileName: string,
         source: ImportSource,
-        kind?: "image" | "file",
+        { kind }: ImportFileOptions = {},
       ): Promise<ImportFileResult> => {
         const prepared = await jobs.prepare(1, fileName, source, kind);
         if (prepared.status === "failed") return { status: "failed", reason: "unknown" };
+        if (prepared.status === "convert") return { status: "rejected", reason: "not-converted" };
         if (prepared.status !== "prepared") return prepared;
         const { status: _status, ...facts } = prepared;
-        return { status: "stored", ...facts };
+        return { status: "stored", fileName, ...facts };
       },
     ),
   };
@@ -76,7 +78,7 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
   mediaCallsFeature({
     session: withSession,
     dialogs: { chooseMediaFiles },
-    sendProgress,
+    imports: createImports(sendProgress),
   }).register?.(fake.ipc, trustedSender);
   return {
     invoke: fake.invoke,
@@ -91,21 +93,26 @@ describe("mediaCallsFeature", () => {
   it("imports dropped files from their bytes", async () => {
     const { invoke, session } = setUp(undefined);
 
-    const result = await invoke(mediaChannels.import, SESSION, [
+    const result = await invoke(mediaChannels.import, SESSION, OP, [
       { fileName: "prices.pdf", data: pdf },
     ]);
 
     expect(result).toMatchObject({ status: "imported", items: [{ fileName: "prices.pdf" }] });
-    expect(session.importFile).toHaveBeenCalledWith(expect.any(String), "prices.pdf", {
-      data: pdf,
-    });
+    expect(session.importFile).toHaveBeenCalledWith(
+      expect.any(String),
+      "prices.pdf",
+      { data: pdf },
+      {
+        signal: expect.any(AbortSignal),
+      },
+    );
   });
 
   it("imports nothing for a renderer loaded for a site another one has replaced (R6)", async () => {
     const { invoke, session } = setUp(undefined);
 
     await expect(
-      invoke(mediaChannels.import, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [
+      invoke(mediaChannels.import, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", OP, [
         { fileName: "prices.pdf", data: pdf },
       ]),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
@@ -116,10 +123,10 @@ describe("mediaCallsFeature", () => {
     const { invoke } = setUp(undefined);
 
     await expect(
-      invoke(mediaChannels.import, SESSION, [{ fileName: "../prices.pdf", data: pdf }]),
+      invoke(mediaChannels.import, SESSION, OP, [{ fileName: "../prices.pdf", data: pdf }]),
     ).rejects.toThrow(IPC_FAILED);
     await expect(
-      invoke(mediaChannels.import, SESSION, [
+      invoke(mediaChannels.import, SESSION, OP, [
         { fileName: "big.pdf", data: new Uint8Array(MAX_MEDIA_BYTES + 1) },
       ]),
     ).rejects.toThrow(IPC_FAILED);
@@ -130,7 +137,7 @@ describe("mediaCallsFeature", () => {
     const full = new Uint8Array(MAX_MEDIA_BYTES);
 
     await expect(
-      invoke(mediaChannels.import, SESSION, [
+      invoke(mediaChannels.import, SESSION, OP, [
         { fileName: "a.pdf", data: full },
         { fileName: "b.pdf", data: full },
         { fileName: "c.pdf", data: pdf },
@@ -226,7 +233,7 @@ describe("mediaCallsFeature", () => {
     const { invoke, session, sendProgress } = setUp(paths);
     // Cancelled as the first file is told done, as the notice's Cancel would be.
     sendProgress.mockImplementation((_id: string, progress: { done: number }) => {
-      if (progress.done === 1) void invoke(mediaChannels.cancelChoose, OP);
+      if (progress.done === 1) void invoke(mediaChannels.cancelImport, OP);
     });
 
     await expect(invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toMatchObject({
@@ -242,7 +249,7 @@ describe("mediaCallsFeature", () => {
     const { invoke, sendProgress } = setUp(paths);
     sendProgress.mockImplementation((_id: string, progress: { done: number }) => {
       if (progress.done === 1) {
-        void invoke(mediaChannels.cancelChoose, "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a");
+        void invoke(mediaChannels.cancelImport, "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a");
       }
     });
 
@@ -278,26 +285,33 @@ describe("mediaCallsFeature", () => {
     const { invoke, session } = setUp(undefined);
 
     await expect(
-      invoke(mediaInternalChannels.importPaths, SESSION, [prices]),
+      invoke(mediaInternalChannels.importPaths, SESSION, OP, [prices]),
     ).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf", kind: "file" }],
     });
-    expect(session.importFile).toHaveBeenCalledWith(expect.any(String), "Prices.pdf", {
-      path: prices,
-    });
+    expect(session.importFile).toHaveBeenCalledWith(
+      expect.any(String),
+      "Prices.pdf",
+      { path: prices },
+      {
+        signal: expect.any(AbortSignal),
+      },
+    );
     // Refused whole, and answered as a failure: nothing read.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     session.importFile.mockClear();
     await expect(
-      invoke(mediaInternalChannels.importPaths, SESSION, ["Prices.pdf"]),
+      invoke(mediaInternalChannels.importPaths, SESSION, OP, ["Prices.pdf"]),
     ).resolves.toEqual({
       status: "failed",
       reason: "unknown",
     });
     expect(session.importFile).not.toHaveBeenCalled();
     await expect(
-      invoke(mediaInternalChannels.importPaths, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", [prices]),
+      invoke(mediaInternalChannels.importPaths, "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", OP, [
+        prices,
+      ]),
     ).resolves.toEqual({ status: "failed", reason: "stale-session" });
   });
 
@@ -396,7 +410,7 @@ describe("mediaCallsFeature and a hand-off (R6)", () => {
     mediaCallsFeature({
       session: project,
       dialogs: { chooseMediaFiles },
-      sendProgress: () => undefined,
+      imports: createImports(() => undefined),
     }).register?.(fake.ipc, trustedSender);
     // Nothing reaches the file, whichever way the bytes would be stored.
     const store = vi.spyOn(ProjectStore.prototype, "putAsset");

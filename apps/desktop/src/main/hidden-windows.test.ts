@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { describe, expect, it } from "vitest";
-import { componentViewContents, editorWindows, hiddenWindows } from "./hidden-windows.js";
+import { editorWindows, hiddenWindows, sealedContents } from "./hidden-windows.js";
 
 describe("hiddenWindows (#1561, 6.23)", () => {
   it("tells a window no one sees from any other", () => {
@@ -13,7 +13,7 @@ describe("hiddenWindows (#1561, 6.23)", () => {
     expect(hiddenWindows.is(editor)).toBe(false);
     expect(hiddenWindows.is(undefined)).toBe(false);
     // Each kind of mark is its own.
-    expect(componentViewContents.is(drawing)).toBe(false);
+    expect(sealedContents.is(drawing)).toBe(false);
   });
 });
 

@@ -1,6 +1,7 @@
-import { clipboardChannels } from "../shared/ipc/clipboard.js";
+import { type ClipboardReadResult, clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { ElementClipboard } from "./clipboard.js";
+import type { ImportsUnderWay } from "./imports-under-way.js";
 import { registerDomain } from "./ipc.js";
 import { mediaImporter } from "./media/media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
@@ -12,6 +13,8 @@ export type ClipboardDeps = {
   readonly session: Pick<ProjectSession, "staleReason" | "forSession">;
   /** Puts text on the system clipboard (`clipboard.writeText`). */
   readonly writeText: (text: string) => void;
+  /** The imports under way, which Media's Cancel stops (#2861). */
+  readonly imports: ImportsUnderWay;
 };
 
 /**
@@ -21,7 +24,7 @@ export type ClipboardDeps = {
 export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
-      const { clipboard, session, writeText } = deps;
+      const { clipboard, session, writeText, imports } = deps;
       registerDomain(ipc, isTrustedSender, clipboardChannels, {
         write: withSite(
           session,
@@ -30,15 +33,22 @@ export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
         ),
         read: withSite(
           session,
-          (sessionId) => {
-            // Reading the clipboard waits: what it stores, it stores only if the site is still
-            // open.
-            const site = session.forSession(sessionId);
-            return clipboard.read(site, {
-              files: async (paths) => (await mediaImporter()).importFilesAt(site, paths),
-              image: async (file) => (await mediaImporter()).importMediaFiles(site, [file]),
-            });
-          },
+          (sessionId, operationId) =>
+            imports.run(
+              operationId,
+              (): ClipboardReadResult => ({ status: "empty" }),
+              (options) => {
+                // Reading the clipboard waits: what it stores, it stores only if the site is still
+                // open.
+                const site = session.forSession(sessionId);
+                return clipboard.read(site, {
+                  files: async (paths) =>
+                    (await mediaImporter()).importFilesAt(site, paths, options),
+                  image: async (file) =>
+                    (await mediaImporter()).importMediaFiles(site, [file], options),
+                });
+              },
+            ),
           staleFailure,
         ),
         copyText: (text) => {

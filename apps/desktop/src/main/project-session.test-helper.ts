@@ -16,6 +16,10 @@ export function sessionForTest(
   return new ProjectSession(events, {
     ...options,
     writer: options.writer ?? inlineStorageWriter(),
+    // No window to convert a picture in, unless the test gives one.
+    pictures: options.pictures ?? {
+      convert: async () => ({ status: "failed", reason: "not-converted" }),
+    },
   });
 }
 

@@ -358,7 +358,7 @@ describe("ImageField, while the images chosen are added (#2748)", () => {
         fireEvent.pointerDown(cancel);
         fireEvent.click(cancel);
       }
-      expect(chooser.media.cancelChoose).toHaveBeenCalledWith(
+      expect(chooser.media.cancelImport).toHaveBeenCalledWith(
         chooser.media.choose.mock.calls[0]?.[1],
       );
       await act(async () => chooser.finish(imported([fresh])));

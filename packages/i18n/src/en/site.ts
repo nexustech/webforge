@@ -102,18 +102,39 @@ export const site = {
     "“{name}” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
   // A document chosen where only an image can go, and an image where only a document can (#2752).
   "site.media.rejected.notImage":
-    "“{name}” isn't an image, so it wasn't added. Choose a JPEG or PNG image.",
+    "“{name}” isn't an image, so it wasn't added. Choose a JPEG, PNG or WebP image.",
   "site.media.rejected.notFile":
     "“{name}” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
   "site.media.rejected.unsupported":
-    "“{name}” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+    "“{name}” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, WebP, PDF or an Office file, then add it again.",
   // The same where only an image, or only a document, can go: it names what that place takes (#2752).
   "site.media.rejected.unsupported.image":
-    "“{name}” isn't an image Media takes, so it wasn't added. Save it as JPEG or PNG, then add it again.",
+    "“{name}” isn't an image Media takes, so it wasn't added. Save it as JPEG, PNG or WebP, then add it again.",
   "site.media.rejected.unsupported.file":
     "“{name}” isn't a file Media takes, so it wasn't added. Save it as PDF or an Office file, then add it again.",
   "site.media.rejected.tooLarge":
-    "“{name}” is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
+    "“{name}” is too large. Media takes files up to 50 MB and images up to 200 megapixels. Make it smaller or crop it, then add it again.",
+  // Pictures Media can't take or make usable (#2861).
+  "site.media.rejected.tooThin":
+    "“{name}” is too tall and narrow for a website, so it wasn't added. Crop it in another program, then add it again.",
+  "site.media.rejected.animated":
+    "“{name}” is an animated image, and Media takes still ones. Save it as a JPEG or PNG, then add it again.",
+  "site.media.rejected.unreadable":
+    "“{name}” couldn't be read, so it wasn't added. Open it in another program, save it as a JPEG or PNG, then add that.",
+  "site.media.rejected.notConverted":
+    "{appName} couldn't prepare “{name}” for your site just now, so it wasn't added. Add it again, or save a smaller JPEG or PNG of it in another program and add that.",
+  // Pictures made usable as they were added (#2861): one, then several in one notice.
+  "site.media.changed.large": "“{name}” was very large, so it was made smaller.",
+  "site.media.changed.tall":
+    "“{name}” was too tall for a website, so it was made smaller. To keep it sharper, crop it in another program, then add it again.",
+  "site.media.changed.type": "“{name}” was converted to a {type}.",
+  "site.media.changed.typeAndSize": "“{name}” was converted to a {type} and made smaller.",
+  "site.media.changed.several.one": "{count} image was changed so your site can use it.",
+  "site.media.changed.several.other": "{count} images were changed so your site can use them.",
+  "site.media.changed.smaller": "Made smaller: {names}.",
+  "site.media.changed.converted": "Converted: {names}.",
+  "site.media.changed.crop":
+    "To keep a very tall one sharper, crop it in another program, then add it again.",
   "site.media.failed.readOnly":
     "This site is read-only, so nothing can be added to it: update {appName}, then open the site again.",
   "site.media.failed.unknown":

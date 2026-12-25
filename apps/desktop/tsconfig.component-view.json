@@ -4,7 +4,12 @@
     "types": [],
     "outDir": "${configDir}/dist/types/component-view"
   },
-  "include": ["src/component-view", "src/shared/component-view-protocol.ts"],
+  "include": [
+    "src/component-view",
+    "src/picture-view",
+    "src/shared/component-view-protocol.ts",
+    "src/shared/picture-view-protocol.ts"
+  ],
   "references": [
     {
       "path": "../../packages/component"
