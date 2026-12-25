@@ -6,6 +6,7 @@ import {
   type AssistantEvent,
   type AssistantModel,
   type AssistantStatus,
+  assistantModelSchema,
   MONTHLY_LIMIT_DEFAULT_USD,
   modelPricesSchema,
 } from "../../shared/ipc/assistant.js";
@@ -30,9 +31,7 @@ import { preselected, unpriced } from "./models.js";
 
 /** The chosen model, with what Settings shows of it. */
 const modelSchema = z.strictObject({
-  id: z.string().min(1).max(200),
-  name: z.string().min(1).max(200),
-  maker: z.string().min(1).max(100).nullable(),
+  ...assistantModelSchema.pick({ id: true, name: true, maker: true }).shape,
   tested: z.boolean(),
   zdr: z.boolean(),
   perReplyUsd: z.number().nonnegative().nullable(),

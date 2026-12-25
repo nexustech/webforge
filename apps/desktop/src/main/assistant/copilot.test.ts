@@ -26,6 +26,8 @@ const MODELS = [
     billing: { multiplier: 1 },
   },
   { id: "model-b", name: "Model B", capabilities: {} },
+  { id: "model-c", name: "Model C", vendor: "", capabilities: {} },
+  { id: "model-d", name: "Model D", vendor: "D".repeat(101), capabilities: {} },
   { id: "off", name: "Off", capabilities: {}, policy: { state: "disabled" } },
   { id: "no-tools", name: "No tools", capabilities: { supports: { toolCalls: false } } },
   { name: "No id" },
@@ -48,7 +50,13 @@ describe("Copilot's models (6.37c)", () => {
     const { service, runtime } = await setUp();
     expect(await service.models()).toEqual({
       status: "ok",
-      models: [model("model-a", "Model A", "Acme"), model("model-b", "Model B", null)],
+      models: [
+        model("model-a", "Model A", "Acme"),
+        model("model-b", "Model B", null),
+        // A vendor the window's list can't hold costs neither the model nor the list.
+        model("model-c", "Model C", null),
+        model("model-d", "Model D", null),
+      ],
     });
     // The token goes as that one call's parameter, and nowhere else the program can be asked for.
     expect(runtime.asked("models.list")).toEqual([{ gitHubToken: COPILOT_TOKEN }]);
@@ -83,25 +91,35 @@ describe("Copilot's models (6.37c)", () => {
     expect(runtime.asked("models.list")).toEqual([]);
   });
 
+  /** A list being asked for, its token on its way from GitHub until `answer`. */
+  async function awaitingToken() {
+    const set = await setUp({ hoursLeft: 0 });
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    set.gitHub.once(() => promise);
+    const listing = set.service.models();
+    await vi.waitFor(() => expect(set.gitHub.asked).toEqual(["refresh"]));
+    const answer = () =>
+      resolve(
+        Response.json({
+          access_token: `${MARKER}-access-1`,
+          expires_in: 28_800,
+          refresh_token: `${MARKER}-refresh-1`,
+        }),
+      );
+    return { ...set, listing, answer };
+  }
+
+  it("start nothing once another provider is chosen, for a list asked for before it", async () => {
+    const { service, runtime, listing, answer } = await awaitingToken();
+    await service.update({ provider: { kind: "openrouter" } });
+    answer();
+    expect((await listing).status).not.toBe("ok");
+    expect(runtime.starts()).toEqual([]);
+  });
+
   it("use no token GitHub gives after a turn-off that couldn't delete the pair", async () => {
     loggedLines();
-    const { service, credentials, gitHub, runtime } = await setUp({ hoursLeft: 0 });
-    let answer: () => void = () => undefined;
-    gitHub.once(
-      () =>
-        new Promise((resolve) => {
-          answer = () =>
-            resolve(
-              Response.json({
-                access_token: `${MARKER}-access-1`,
-                expires_in: 28_800,
-                refresh_token: `${MARKER}-refresh-1`,
-              }),
-            );
-        }),
-    );
-    const listing = service.models();
-    await vi.waitFor(() => expect(gitHub.asked).toEqual(["refresh"]));
+    const { service, credentials, runtime, listing, answer } = await awaitingToken();
     vi.spyOn(credentials, "delete").mockRejectedValue(new Error("locked"));
     const turningOff = expect(service.setEnabled(false, ASSISTANT_CONSENT_VERSION)).rejects.toThrow(
       "locked",

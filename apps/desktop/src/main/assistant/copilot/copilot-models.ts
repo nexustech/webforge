@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { type AssistantModel, MODELS_MAX } from "../../../shared/ipc/assistant.js";
+import {
+  type AssistantModel,
+  assistantModelSchema,
+  MODELS_MAX,
+} from "../../../shared/ipc/assistant.js";
 import { inTime } from "../../in-time.js";
 import { log } from "../../log.js";
 import { type ModelList, unpriced } from "../models.js";
@@ -9,11 +13,15 @@ import { errorOf } from "./token-source.js";
 /** How long GitHub's list may take. */
 const LIST_MS = 30_000;
 
+/** What the window's list holds of a model's names. */
+const names = assistantModelSchema.shape;
+
 /** What's read of a model: its price and what a plan includes are left where they are. */
 const modelSchema = z.object({
-  id: z.string().min(1).max(200),
-  name: z.string().min(1).max(200),
-  vendor: z.string().min(1).max(200).optional(),
+  id: names.id,
+  name: names.name,
+  // One the window's list can't hold is left out, not the model with it.
+  vendor: names.maker.catch(null),
   policy: z.object({ state: z.string() }).optional(),
   capabilities: z.object({ supports: z.object({ toolCalls: z.boolean().optional() }).optional() }),
 });
@@ -24,7 +32,7 @@ function usable(listed: readonly unknown[]): AssistantModel[] {
     const { data } = modelSchema.safeParse(each);
     if (data === undefined || data.policy?.state === "disabled") return [];
     if (data.capabilities.supports?.toolCalls === false) return [];
-    return [unpriced({ id: data.id, name: data.name, maker: data.vendor ?? null })];
+    return [unpriced({ id: data.id, name: data.name, maker: data.vendor })];
   });
 }
 

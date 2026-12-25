@@ -131,7 +131,7 @@ async function sent(
   });
   const session = await openSession(held, change(atStandIn(options, server.baseUrl)), ask.tools);
   if (session === "not-ours") return { status: session, requests: server.requests } as const;
-  const last = await session.sendAndWait({ prompt: ask.message }, 30_000);
+  const last = await session.sendAndWait({ prompt: ask.message }, scaledTestTimeout(30_000));
   await session.disconnect();
   const requests = server.requests.map(({ headers, body }) => ({
     headers,
@@ -216,6 +216,7 @@ describe("what Copilot's runtime sends (6.37c)", () => {
       if (got.status !== "sent") throw new Error("Not sent");
       for (const { headers, body } of got.requests) {
         expect(Object.keys(body).sort()).toEqual(FIELDS);
+        expect(Object.keys(headers).filter((name) => !HEADERS.includes(name))).toEqual([]);
         // The tools and texts are ours exactly, by the first test: the rest is searched.
         const rest = theRest({ headers, body }).toLowerCase();
         for (const name of [PLANTED, userInfo().username, hostname()]) {
@@ -365,6 +366,20 @@ describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
     scaledTestTimeout(60_000),
   );
 });
+
+/** The headers a request may have, by name: not each has them all. What they hold is searched. */
+const HEADERS = [
+  "accept",
+  "accept-encoding",
+  "authorization",
+  "content-length",
+  "content-type",
+  "host",
+  "user-agent",
+  "x-client-session-id",
+  "x-initiator",
+  "x-interaction-type",
+];
 
 /** The body's fields. */
 const FIELDS = ["messages", "model", "stream", "stream_options", "tools"];

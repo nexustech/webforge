@@ -36,6 +36,8 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   let runtime: Promise<CopilotRuntime> | undefined;
   /** How many times it was stopped: a hold asked for before one gives none after it. */
   let stops = 0;
+  /** Whether another provider was chosen last. */
+  let left = false;
 
   const sweep = () => {
     swept ??= import("./copilot/run-folder.js").then(({ sweepRunFolders }) =>
@@ -49,11 +51,14 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
       import("./copilot/runtime.js"),
       import("./copilot/runtime-path.js"),
     ]);
-    return createCopilotRuntime({
+    const loaded = createCopilotRuntime({
       userData: options.userData,
       path: options.path ?? runtimePath,
       swept: sweep(),
     });
+    // It may have changed before there was a runtime to tell.
+    loaded.chosen(!left);
+    return loaded;
   };
 
   const hold: CopilotRuntime["hold"] = async () => {
@@ -72,7 +77,8 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   return {
     models: async () => {
       const { copilotModels } = await import("./copilot/copilot-models.js");
-      return copilotModels(use);
+      // Another provider chosen while its token was fetched: nobody wants the list any more.
+      return copilotModels({ ...use, hold: async () => (left ? { status: "stopped" } : hold()) });
     },
     engine: (model) => ({
       runReply: async (request) => {
@@ -85,11 +91,13 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
       },
     }),
     sweep,
-    chosen: (isChosen) =>
+    chosen: (isChosen) => {
+      left = !isChosen;
       void runtime?.then(
-        (loaded) => loaded.chosen(isChosen),
+        (loaded) => loaded.chosen(!left),
         () => undefined,
-      ),
+      );
+    },
     stop: async () => {
       stops += 1;
       await (await runtime?.catch(() => undefined))?.stop();

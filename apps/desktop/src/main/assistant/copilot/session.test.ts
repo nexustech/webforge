@@ -68,8 +68,22 @@ describe("a session with Copilot's runtime (6.37c)", () => {
     };
     const held = { client: { createSession: async () => session } } as unknown as RuntimeHold;
     const opened = openSession(held, optionsFor(), []);
-    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(35_000);
     expect(await opened).toBe("not-ours");
+    expect(session.disconnect).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("isn't waited for over half a minute, and one that opens after all is closed", async () => {
+    vi.useFakeTimers();
+    const session = { disconnect: vi.fn(async () => undefined) };
+    const { promise: opening, resolve } = Promise.withResolvers<typeof session>();
+    const held = { client: { createSession: () => opening } } as unknown as RuntimeHold;
+    const opened = expect(openSession(held, optionsFor(), [])).rejects.toThrow("Out of time");
+    await vi.advanceTimersByTimeAsync(30_000);
+    await opened;
+    resolve(session);
+    await vi.advanceTimersByTimeAsync(0);
     expect(session.disconnect).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
