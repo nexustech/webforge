@@ -370,7 +370,7 @@ export const THEME_SETTINGS: readonly ThemeSetting[] = SETTINGS.map((setting) =>
 }));
 
 /** A group of the theme's settings, and whether it starts folded in the Theme tab (TS-20). */
-export type ThemeSettingGroup = { readonly id: string; readonly folded: boolean };
+type ThemeSettingGroup = { readonly id: string; readonly folded: boolean };
 
 /**
  * The groups, in the order they show: the theme's own, then the tokens'. Colours from an image,
