@@ -125,7 +125,9 @@ async function makeThemeLook(
   const look: Readonly<Record<string, unknown>> =
     session.history.document.getState().theme.looks?.[node.type] ?? {};
   const differs = Object.keys(own).some((name) => !sameJson(look[name], own[name]));
-  if (differs && !(await setLook(session, asks, node.type, component.label, own))) return false;
+  if (differs && (await setLook(session, asks, node.type, component.label, own)) === "declined") {
+    return false;
+  }
   // Found again: the theme's change may have asked first, and the item is written as it is now.
   const now = styledItem(session);
   if (now === undefined) return true;

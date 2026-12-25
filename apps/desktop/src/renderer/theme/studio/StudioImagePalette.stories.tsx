@@ -33,7 +33,7 @@ const meta = {
   args: {
     media: { [logo.id]: logo },
     theme: DEFAULT_THEME,
-    onUse: () => Promise.resolve(false),
+    onUse: () => Promise.resolve(),
     imageUrl: () => LOGO_URL,
     read: () => Promise.resolve(LOGO_PIXELS),
   },

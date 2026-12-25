@@ -197,6 +197,46 @@ test("Theme Studio opens from the View menu, switches theme from a card, and und
   await expect.poll(async () => (await themeOf(page)).preset, UNTIL_SAVED).toBe("light");
 });
 
+test("Theme Studio's Text tab stays put as a font pairing with a longer line is chosen (#2434)", async ({
+  app,
+  page,
+}) => {
+  await openTheme(page);
+  for (const size of [
+    { width: 960, height: 600 },
+    { width: 960, height: 600, zoom: 1.25 },
+  ]) {
+    await sizeWindow(app, page, size);
+    await chooseFromMenu(app, page, "Site", "Theme Studio…");
+    const studio = page.getByRole("dialog", { name: "Theme Studio" });
+    await studio.getByRole("tab", { name: "Text", exact: true }).click();
+    const pairing = studio.getByRole("combobox", { name: "Font pairing" });
+    const tops = () =>
+      studio
+        .locator("[data-setting]")
+        .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
+    const description = () =>
+      pairing.evaluate(
+        (select) =>
+          document.getElementById(select.getAttribute("aria-describedby") ?? "")?.textContent,
+      );
+    await expect(pairing).toHaveValue("simple");
+    const before = await tops();
+    const plain = await description();
+    expect(before.length).toBeGreaterThan(3);
+
+    // Simple's line takes one line at this size, and Technical's two.
+    await pairing.selectOption("technical");
+    await expect.poll(description, UNTIL_SAVED).not.toBe(plain);
+    expect(await tops()).toEqual(before);
+    await pairing.selectOption("simple");
+    await expect.poll(description, UNTIL_SAVED).toBe(plain);
+    expect(await tops()).toEqual(before);
+    await page.keyboard.press("Escape");
+    await expect(studio).toHaveCount(0);
+  }
+});
+
 test("a photo in Media proposes brand colours, read on this computer, used as one step (PG-2)", async ({
   app,
   page,
