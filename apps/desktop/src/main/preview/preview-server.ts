@@ -7,7 +7,7 @@ import { listenOnUsablePort } from "@webforge/publish/ports";
 import { THEME_VALUES_MARKER } from "@webforge/themes";
 import { z } from "zod";
 import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
-import { LIVE_RELOAD_SCRIPT } from "./preview-live-reload.js";
+import { logFailure } from "../log.js";
 
 /** A build the preview shows: the worker's answer, the files that changed and those gone. */
 export type PreviewBuild = Extract<PreviewOutcome, { type: "previewed" }>;
@@ -385,6 +385,16 @@ export function createPreviewServer(
     response.end(head ? undefined : body);
   };
 
+  /** The live reload script, loaded once a page asks for it: main's start-up never needs it. */
+  const serveScript = async (response: ServerResponse, head: boolean) => {
+    const { LIVE_RELOAD_SCRIPT } = await import("./preview-live-reload.js");
+    response.writeHead(200, {
+      ...COMMON_HEADERS,
+      "Content-Type": "text/javascript; charset=utf-8",
+    });
+    response.end(head ? undefined : LIVE_RELOAD_SCRIPT);
+  };
+
   const openStream = (
     listener: Listener,
     request: IncomingMessage,
@@ -465,11 +475,10 @@ export function createPreviewServer(
       return;
     }
     if (path === "__webforge/live.js") {
-      response.writeHead(200, {
-        ...COMMON_HEADERS,
-        "Content-Type": "text/javascript; charset=utf-8",
+      serveScript(response, head).catch((error: unknown) => {
+        logFailure("Webforge could not serve the preview's script", error);
+        response.destroy();
       });
-      response.end(head ? undefined : LIVE_RELOAD_SCRIPT);
       return;
     }
     if (path === "__webforge/events") {
