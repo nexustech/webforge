@@ -1,4 +1,5 @@
 import {
+  chromiumSize,
   exifOrientation,
   exportedFit,
   heightAtWidth,
@@ -202,10 +203,13 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
   }
   if (webp?.animated === true) return { status: "refused", reason: "animated" };
   const size = { width: image.width, height: image.height };
-  const usable = pixels(size) > MAX_ADDED_PIXELS ? undefined : usableSize(size);
-  if (usable === undefined) return { status: "refused", reason: "too-large" };
-  const smaller = usable.width !== size.width;
+  const fits = pixels(size) > MAX_ADDED_PIXELS ? undefined : usableSize(size);
+  if (fits === undefined) return { status: "refused", reason: "too-large" };
+  const smaller = fits.width !== size.width;
   if (webp === undefined && !smaller) return { status: "as-is" };
+  // Chromium turns a JPEG or PNG as it converts it, so what's made has the shape it shows.
+  const usable = "mimeType" in image ? usableSize(chromiumSize(bytes, image)) : fits;
+  if (usable === undefined) return { status: "refused", reason: "too-large" };
   return {
     status: "convert",
     to: {

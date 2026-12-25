@@ -362,6 +362,7 @@ export async function pasteElements(
   linked = false,
   level: EditorLevel = "simple",
 ): Promise<boolean> {
+  const { pageId, nodeId } = session.ui.getState();
   let result: ClipboardReadResult;
   try {
     result = await clipboard.read();
@@ -376,7 +377,8 @@ export async function pasteElements(
     }
   }
   if (result.status === "media") {
-    return pasteMedia(session, result, notify);
+    const now = session.ui.getState();
+    return pasteMedia(session, result, notify, now.pageId === pageId && now.nodeId === nodeId);
   }
   if (result.status === "address") {
     if (!linked) return pasteVideo(session, result.address, notify);
@@ -595,11 +597,15 @@ function pasteAsImage(session: ClipboardSession, items: readonly MediaMeta[]): b
  * panel would place one and selected, in the same step; several files, or a page with nowhere for
  * an element, are added to Media ("Added image 'shop.png'"), which a message says. Files Media
  * didn't take, and pictures it changed, are named in a message, as for a drop.
+ *
+ * Making a picture usable can take seconds (#2861). Pasted `inPlace`, the page and the selection are
+ * what they were; otherwise it goes to Media only, never where the person didn't paste it.
  */
 function pasteMedia(
   session: ClipboardSession,
   pasted: Extract<ClipboardReadResult, { status: "media" }>,
   notify: Notify,
+  inPlace: boolean,
 ): boolean {
   const { items } = pasted;
   tellImport({ ...pasted, status: "imported" }, notify);
@@ -609,12 +615,12 @@ function pasteMedia(
   }
   const selected = selectedNode(session);
   const field =
-    selected === undefined || items.length > 1 || item.kind !== "image"
+    !inPlace || selected === undefined || items.length > 1 || item.kind !== "image"
       ? undefined
       : Object.entries(session.library.components[selected.node.type]?.fields ?? {}).find(
           ([, def]) => def.kind === "media",
         )?.[0];
-  if ((selected === undefined || field === undefined) && pasteAsImage(session, items)) {
+  if (inPlace && (selected === undefined || field === undefined) && pasteAsImage(session, items)) {
     return true;
   }
   if (selected === undefined || field === undefined) {

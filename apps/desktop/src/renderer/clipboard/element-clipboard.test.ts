@@ -594,6 +594,33 @@ describe("copy and paste (1.25)", () => {
       });
     });
 
+    it("adds a picture to Media only when the selection moved while it was made usable (#2861)", async () => {
+      const session = withHero();
+      session.edit("insert", "Added Hero", (draft) => {
+        draft.pages[draft.homePageId]?.doc.content.push({
+          type: "Hero",
+          props: { id: "other", title: "Cakes", image: { mediaId: "old", alt: "Our cakes" } },
+        });
+      });
+      select(session, "hero");
+      const notify = vi.fn();
+      const before = structuredClone(content(session));
+
+      const pasting = pasteElements(session, media([photo]), notify);
+      select(session, "other");
+
+      expect(await pasting).toBe(true);
+      expect(content(session)).toEqual(before);
+      expect(site(session).media[photo.id]).toMatchObject({ fileName: "shop.jpg" });
+      expect(notify).toHaveBeenCalledExactlyOnceWith("Added “shop.jpg” to Media");
+      // The same with an element that takes no image: none is added beside it.
+      select(session, "hero");
+      const again = pasteElements(session, media([{ ...photo, id: "two" as MediaId }]), vi.fn());
+      select(session, "heading-1");
+      expect(await again).toBe(true);
+      expect(content(session)).toEqual(before);
+    });
+
     it("puts one image in an Image element of its own when nothing selected takes one (2.9)", async () => {
       const session = sessionWith();
       const notify = vi.fn();

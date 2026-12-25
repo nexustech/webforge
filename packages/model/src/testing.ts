@@ -81,6 +81,20 @@ export function pngHeader(width: number, height: number, length = 33): Uint8Arra
   return bytes;
 }
 
+/** The first bytes of a JPEG of `width` × `height`: a comment segment, then its frame header. */
+export const jpegHeader = (width: number, height: number): Uint8Array => {
+  const [tall, wide] = [
+    [height >> 8, height & 0xff],
+    [width >> 8, width & 0xff],
+  ];
+  const comment = [0xff, 0xfe, 0, 4, 0x68, 0x69];
+  return new Uint8Array([
+    ...[0xff, 0xd8],
+    ...comment,
+    ...[0xff, 0xc2, 0, 0x11, 8, ...tall, ...wide, 3, 0, 0, 0, 0],
+  ]);
+};
+
 /** `bytes` with `inserted`, one after another, put in at `at`. */
 function withInserted(bytes: Uint8Array, at: number, ...inserted: readonly Uint8Array[]) {
   const parts = [bytes.subarray(0, at), ...inserted, bytes.subarray(at)];

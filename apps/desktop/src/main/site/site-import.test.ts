@@ -53,6 +53,18 @@ describe("importing a picture a site can't use (#2861)", () => {
     const hash = stored.status === "stored" ? stored.hash : "";
     expect(new Uint8Array((await site.readMedia(hash))?.data ?? [])).toEqual(pngHeader(300, 200));
 
+    // One a web page named as another type has one ending, the right one.
+    for (const [given, named] of [
+      ["Saved.jpg", "Saved.png"],
+      ["Saved.webp.PNG", "Saved.webp.PNG"],
+      [".webp", "image.png"],
+    ] as const) {
+      expect(await site.importFile(given, given, { data: new Uint8Array(logo) })).toMatchObject({
+        status: "stored",
+        fileName: named,
+      });
+    }
+
     // One of the same type keeps its name, whatever it is.
     expect(await site.importFile("page", "page.webp.png", { data: TALL })).toMatchObject({
       status: "stored",

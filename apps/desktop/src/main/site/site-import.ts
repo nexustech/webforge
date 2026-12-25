@@ -42,13 +42,20 @@ export type ImportFileOptions = {
   readonly signal?: AbortSignal;
 };
 
-/** The ending each type of picture is stored with. */
-const ENDINGS = { "image/jpeg": ".jpg", "image/png": ".png" } as const;
+/** The endings of each type of picture, and the one it's given. */
+const ENDINGS = {
+  "image/jpeg": { given: ".jpg", own: /\.jpe?g$/i },
+  "image/png": { given: ".png", own: /\.png$/i },
+} as const;
 
-/** `fileName` with the ending of what it was made into, unless it was that already. */
+/**
+ * `fileName` with the ending of what it was made into, unless it has it already: a WebP saved from
+ * a web page is often named as a JPEG.
+ */
 function nameAs(fileName: string, { mimeType, why }: ImageConversion): string {
-  if (!why.type) return fileName;
-  return `${fileName.replace(/\.webp$/i, "").slice(0, 250) || "image"}${ENDINGS[mimeType]}`;
+  const { given, own } = ENDINGS[mimeType];
+  if (!why.type || own.test(fileName)) return fileName;
+  return `${fileName.replace(/\.(webp|jpe?g|png)$/i, "").slice(0, 250) || "image"}${given}`;
 }
 
 /** An import ready to store, by the name it's stored by; see {@link ImportFileResult}. */

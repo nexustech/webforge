@@ -1,13 +1,15 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addedImage, MAX_ADDED_PIXELS, sniffWebp, usableSize } from "./added-image.js";
-import { exportedFit, heightAtWidth, MAX_IMAGE_PIXELS } from "./image-size.js";
+import { exportedFit, heightAtWidth, MAX_IMAGE_PIXELS, sniffImage } from "./image-size.js";
 import {
+  jpegHeader,
   pngHeader,
   webpChunk,
   webpExtended,
   webpOf,
   webpPicture,
+  withOrientation,
   withPngOrientation,
   withWebpOrientation,
 } from "./testing.js";
@@ -138,6 +140,21 @@ describe("addedImage (#2861)", () => {
       ...size(524, 16_375),
       why: { type: false, size: "tall" },
     });
+  });
+
+  it("gives a JPEG with a damaged orientation the shape Chromium shows, which converts it", () => {
+    const large = jpegHeader(12_000, 9000);
+    const upright = { ...size(4242, 5656) };
+    const asStored = { ...size(5656, 4242) };
+    expect(becomes(withOrientation(large, 6))).toMatchObject(upright);
+    // Its type a long, not a short: the export turns it, and Chromium doesn't.
+    const long = withOrientation(large, 6);
+    long[2 + 10 + 13] = 4;
+    expect(sniffImage(long)).toMatchObject(size(9000, 12_000));
+    expect(becomes(long)).toMatchObject(asStored);
+    // Only the first EXIF counts for Chromium, even one that gives none.
+    expect(becomes(withOrientation(withOrientation(large, 6), 0))).toMatchObject(asStored);
+    expect(becomes(withOrientation(withOrientation(large, 1), 6))).toMatchObject(upright);
   });
 
   it("makes a WebP a JPEG, or a PNG when it's transparent or saved without loss", () => {

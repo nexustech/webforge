@@ -169,8 +169,8 @@ const EXIF_SIGNATURE = [0x45, 0x78, 0x69, 0x66, 0, 0];
  *
  * Its two readers differ over a damaged entry, and each picture's size follows the one that turns
  * its pixels. `jsquash` (a JPEG's) takes the first entry with the tag, without checking its type
- * or count, though its value may be no orientation there is. `chromium` (a PNG's) takes the first
- * that is one short from 1 to 8.
+ * or count, though its value may be no orientation there is. `chromium` (a PNG's, and any picture's
+ * that Chromium converts, #2861) takes the first that is one short from 1 to 8.
  */
 export function exifOrientation(
   bytes: Uint8Array,
@@ -202,12 +202,12 @@ export function exifOrientation(
   return undefined;
 }
 
-/** The orientation in a JPEG segment's data, from `start` to `end`; `undefined` if it isn't EXIF. */
-function segmentOrientation(bytes: Uint8Array, start: number, end: number): number | undefined {
+/** Whether a JPEG segment's data, from `start`, is EXIF. */
+function isExif(bytes: Uint8Array, start: number): boolean {
   for (let index = 0; index < EXIF_SIGNATURE.length; index += 1) {
-    if (bytes[start + index] !== EXIF_SIGNATURE[index]) return undefined;
+    if (bytes[start + index] !== EXIF_SIGNATURE[index]) return false;
   }
-  return exifOrientation(bytes, start + EXIF_SIGNATURE.length, end, "jsquash");
+  return true;
 }
 
 /**
@@ -219,12 +219,14 @@ const MAX_READ_AFTER_FRAME = 64;
 /**
  * Width and height from a JPEG's first start-of-frame segment, as the photo is shown: a phone
  * stores one taken upright on its side, with an EXIF orientation that turns it (#2597), and a
- * quarter turn (5 to 8) swaps the two. The export's decoder turns the pixels the same way.
+ * quarter turn (5 to 8) swaps the two. `jsquash`, the export's decoder, turns the pixels by the first
+ * EXIF that gives an orientation; `chromium` goes by the first EXIF alone, whatever it holds.
  */
-function jpegSize(bytes: Uint8Array): Size | undefined {
+function jpegSize(bytes: Uint8Array, as: "jsquash" | "chromium"): Size | undefined {
   let at = 2;
   let stored: Size | undefined;
   let orientation: number | undefined;
+  let orientationRead = false;
   let readAfterFrame = 0;
   while (at + 9 < bytes.length && bytes[at] === 0xff) {
     if (stored !== undefined) {
@@ -244,10 +246,12 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
     }
     // Every segment carries its length (which counts itself) after the marker.
     const end = at + 2 + u16(bytes, at + 2);
-    // EXIF is in an APP1 segment, as other data can be: the first that gives an orientation
-    // counts. It comes before the frame header as a rule, but may follow it.
-    if (marker === 0xe1) {
-      orientation ??= segmentOrientation(bytes, at + 4, Math.min(end, bytes.length));
+    // EXIF is in an APP1 segment, as other data can be. It comes before the frame header as a rule,
+    // but may follow it.
+    if (marker === 0xe1 && !orientationRead && isExif(bytes, at + 4)) {
+      const tiff = at + 4 + EXIF_SIGNATURE.length;
+      orientation = exifOrientation(bytes, tiff, Math.min(end, bytes.length), as);
+      orientationRead = as === "chromium" || orientation !== undefined;
     }
     at = end;
   }
@@ -263,10 +267,18 @@ export function sniffImage(bytes: Uint8Array): SniffedImage | undefined {
   const size = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)
     ? { mimeType: "image/png" as const, size: pngSize(bytes) }
     : bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-      ? { mimeType: "image/jpeg" as const, size: jpegSize(bytes) }
+      ? { mimeType: "image/jpeg" as const, size: jpegSize(bytes, "jsquash") }
       : undefined;
   if (size?.size === undefined || size.size.width <= 0 || size.size.height <= 0) return undefined;
   return { mimeType: size.mimeType, ...size.size };
+}
+
+/**
+ * The size Chromium shows a JPEG or PNG at that {@link sniffImage} can read. The same but for a JPEG
+ * whose EXIF is damaged, which the export's decoder turns and Chromium doesn't.
+ */
+export function chromiumSize(bytes: Uint8Array, image: SniffedImage): Size {
+  return (image.mimeType === "image/jpeg" ? jpegSize(bytes, "chromium") : undefined) ?? image;
 }
 
 /**
