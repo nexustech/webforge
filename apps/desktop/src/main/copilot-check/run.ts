@@ -475,8 +475,11 @@ async function check(
   };
   // The last guard: none of these may be in what's shown or saved.
   const text = JSON.stringify(record).toLowerCase();
-  const never = [...secrets, MESSAGE, ours.system, TOOL_ANSWER, ...local.slice(0, 2), ...said];
-  const leaked = never.some((each) => each.length > 5 && text.includes(each.toLowerCase()));
+  // What the model wrote counts as a sentence only: one word of it can be a tool's name, and the
+  // person runs this once.
+  const written = [...said].filter((each) => each.length > 12 && /\s/.test(each));
+  const never = [...secrets, MESSAGE, ours.system, TOOL_ANSWER, ...local, ...written];
+  const leaked = never.some((each) => each.length > 2 && text.includes(each.toLowerCase()));
   return leaked ? { status: "unsafe-record" } : { status: "recorded", record };
 
   async function tryModel(runtime: CopilotClient, model: string) {
