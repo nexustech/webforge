@@ -89,16 +89,20 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
 
   /**
    * Keeps `key` under `name` in a turn, unless `still()` says what it was asked for has gone (the
-   * provider changed, or the assistant was turned off), and tells the window once it's kept.
+   * provider changed, or the assistant was turned off). Once it's kept, calls `kept` in the same
+   * turn, then tells the window.
    */
   const keepIf = async (
     name: string,
     key: string,
     still: () => Promise<boolean>,
+    kept?: () => void,
   ): Promise<SignInResult> => {
     const status = await turn(async () => {
       if (!(await still())) return "failed";
-      return (await keep(name, key)) ? "signed-in" : "keychain-unavailable";
+      if (!(await keep(name, key))) return "keychain-unavailable";
+      kept?.();
+      return "signed-in";
     });
     if (status === "signed-in") await options.changed();
     return { status };
@@ -159,6 +163,7 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       const errors = await runEachAsync(new Set([...PROVIDER_KEYS, ...kept]), (name) =>
         options.credentials.delete(name),
       );
+      gitHub.gitHubPairForgotten();
       errors.push(...unlisted);
       throwAfter(errors, logFailures("Webforge could not delete one of the assistant's keys"));
     },

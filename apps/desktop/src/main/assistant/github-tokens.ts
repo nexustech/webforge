@@ -26,14 +26,15 @@ const READ_ATTEMPTS = 5;
 const pairSchema: z.ZodType<GitHubPair> = z.object({
   accessToken: z.string().min(1),
   accessEnds: z.number(),
+  accessLasts: z.number(),
   refreshToken: z.string().min(1),
 });
 
 /** A pair as it's kept. */
 export const keptAs = (pair: GitHubPair): string => JSON.stringify(pair);
 
-/** The kept pair, and the entry's own text, which tells it from one kept since. */
-type Kept = { readonly entry: string; readonly pair: GitHubPair };
+/** The kept pair, with the entry's own text and the count, which tell it from one kept since. */
+type Kept = { readonly entry: string; readonly pair: GitHubPair; readonly changes: number };
 
 /** A token to use now, or why there's none. */
 type FreshToken =
@@ -50,6 +51,11 @@ export type GitHubTokensOptions = GitHubRequests & {
   readonly credentials: Pick<FileCredentialStore, "get" | "has" | "set" | "delete">;
   /** The keys' turn (#2702): a pair is kept and deleted in it, and GitHub asked outside it. */
   readonly turn: Turns;
+  /**
+   * How many times a sign-out, a turn-off or a new sign-in has changed the entry, counted in the
+   * keys' turn just after each: it tells an old pair even while the entry can't be read.
+   */
+  readonly changes: () => number;
 };
 
 /** The kept pair's keeper. Made once: its callers share a replacement under way. */
@@ -57,6 +63,8 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
   const { credentials, turn } = options;
 
   const read = async (): Promise<Kept | "not-signed-in" | "keychain-unavailable"> => {
+    // Before the entry: a change while it's read makes this pair an old one.
+    const changes = options.changes();
     const entry = await credentials.get(COPILOT_KEY);
     if (entry === null) {
       // Kept but not readable, as in a locked keychain, isn't signed out.
@@ -64,7 +72,7 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
       return kept ? "keychain-unavailable" : "not-signed-in";
     }
     const pair = pairSchema.safeParse(parsed(entry)).data;
-    return pair === undefined ? "not-signed-in" : { entry, pair };
+    return pair === undefined ? "not-signed-in" : { entry, pair, changes };
   };
 
   const tokenOf = ({ accessToken, accessEnds }: GitHubPair): FreshToken => ({
@@ -74,10 +82,12 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
   });
 
   /**
-   * Whether the entry is still `kept`'s: `gone` after a sign-out, a turn-off or a new sign-in. One
-   * that can't be read is read again: its file may be held for a moment, as by antivirus.
+   * Whether the entry is still `kept`'s, in the keys' turn: `gone` after a sign-out, a turn-off or
+   * a new sign-in. One that can't be read is read again: its file may be held for a moment, as by
+   * antivirus. Still `unreadable`, it's `kept`'s by the count.
    */
   const stateOf = async (kept: Kept): Promise<"same" | "gone" | "unreadable"> => {
+    if (options.changes() !== kept.changes) return "gone";
     for (let attempt = 1; ; attempt++) {
       const entry = await credentials.get(COPILOT_KEY);
       if (entry !== null) return entry === kept.entry ? "same" : "gone";
@@ -103,7 +113,7 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
       if (answer.status !== "refreshed") {
         const { status } = answer;
         if (status !== "refused") return { status };
-        // Not deleted unread: it may be a newer sign-in's.
+        // Left as it is: the next ask is refused too, and deletes it once it can be read.
         if (state === "unreadable") return { status: "keychain-unavailable" };
         await remove();
         return { status: "not-signed-in" };
@@ -123,10 +133,19 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
     return done === "gone" ? current() : done;
   };
 
+  /**
+   * Whether the token has enough time left. More than it lasts from new means the clock was put
+   * back since GitHub gave it, so its end can't be told.
+   */
+  const lastsEnough = ({ accessEnds, accessLasts }: GitHubPair) => {
+    const left = accessEnds - Date.now();
+    return left > LEAST_LEFT_MS && left <= accessLasts;
+  };
+
   const current = async (): Promise<FreshToken> => {
     const kept = await read();
     if (typeof kept === "string") return { status: kept };
-    return kept.pair.accessEnds - Date.now() > LEAST_LEFT_MS ? tokenOf(kept.pair) : replace(kept);
+    return lastsEnough(kept.pair) ? tokenOf(kept.pair) : replace(kept);
   };
 
   /** The reading and any replacing under way: one asked meanwhile gets the same answer. */

@@ -62,10 +62,11 @@ const LISTED = new Set([
   "expired_token",
 ]);
 
-/** The two tokens, and when the one to use ends (ms since 1970). */
+/** The two tokens, when the one to use ends (ms since 1970), and how long it lasts from new (ms). */
 export type GitHubPair = {
   readonly accessToken: string;
   readonly accessEnds: number;
+  readonly accessLasts: number;
   readonly refreshToken: string;
 };
 
@@ -147,9 +148,11 @@ function unexpected(body: unknown): { readonly status: "failed" } {
 function pairIn(body: unknown, now: number): GitHubPair | undefined {
   const { data } = pairSchema.safeParse(body);
   if (data === undefined) return undefined;
+  const accessLasts = data.expires_in * 1000;
   return {
     accessToken: data.access_token,
-    accessEnds: now + data.expires_in * 1000,
+    accessEnds: now + accessLasts,
+    accessLasts,
     refreshToken: data.refresh_token,
   };
 }

@@ -87,6 +87,15 @@ describe("the GitHub token to use (6.37b)", () => {
     expect(events).toHaveLength(told);
   });
 
+  it("is a new one once the clock is put back, when the kept one's end can't be told", async () => {
+    const { service, gitHub } = await signedIn(WHOLE);
+    expect(await service.freshGitHubToken()).toEqual(token(1, 480));
+    // A day fast as the person signed in, and right again an hour after the token ended.
+    vi.setSystemTime(Date.now() + 9 * 60 * MINUTE - 24 * 60 * MINUTE);
+    expect(await service.freshGitHubToken()).toEqual(token(2, 480));
+    expect(gitHub.asked).toEqual(["refresh"]);
+  });
+
   it("is given out only once it's kept", async () => {
     const { service, credentials } = await signedIn(MINUTE);
     const { promise: gate, resolve: release } = Promise.withResolvers<void>();
@@ -218,6 +227,45 @@ describe("a refresh under way as the pair goes (6.37b)", () => {
     expect((await kept()) === before).toBe(reply !== undefined);
   });
 
+  /** What ends the pair, or replaces it, while its refresh is under way. */
+  const ENDS = {
+    "sign-out": ({ service }) => service.gitHubSignOut(),
+    "turn-off": ({ service }) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION),
+    "new sign-in": (set) => signIn(set, set.gitHub),
+  } satisfies Record<string, (set: Awaited<ReturnType<typeof held>>) => Promise<unknown>>;
+  const ends = Object.keys(ENDS) as (keyof typeof ENDS)[];
+
+  it.each(ends)("keeps nothing over a %s while the entry can't be read", async (end) => {
+    const set = await held();
+    const { credentials, asking, release, kept } = set;
+    await ENDS[end](set);
+    const after = await kept();
+    const unread = vi.spyOn(credentials, "get").mockResolvedValue(null);
+    vi.spyOn(credentials, "has").mockRejectedValue(new Error("EBUSY"));
+    const keeping = vi.spyOn(credentials, "set");
+    release();
+    expect(await answerOf(asking)).toEqual({ status: "keychain-unavailable" });
+    expect(keeping).not.toHaveBeenCalled();
+    unread.mockRestore();
+    expect(await kept()).toBe(after);
+    expect(after === null).toBe(end !== "new sign-in");
+  });
+
+  it("leaves a new sign-in's pair when the old one's couldn't have been kept", async () => {
+    loggedLines();
+    const set = await held();
+    const { credentials, asking, release, kept } = set;
+    await signIn(set, set.gitHub);
+    const newer = await kept();
+    const unread = vi.spyOn(credentials, "get").mockResolvedValue(null);
+    vi.spyOn(credentials, "set").mockRejectedValue(new Error(MARKER));
+    release();
+    expect(await answerOf(asking)).toEqual({ status: "keychain-unavailable" });
+    unread.mockRestore();
+    expect(await kept()).toBe(newer);
+    expect(newer).not.toBeNull();
+  });
+
   it.each(["sign-out", "turn-off"])(
     "keeps nothing after a %s, which doesn't wait for it",
     async (end) => {
@@ -244,6 +292,7 @@ describe("a refresh under way as the pair goes (6.37b)", () => {
       const newer = JSON.stringify({
         accessToken: `${MARKER}-access-9`,
         accessEnds: Date.now() + WHOLE,
+        accessLasts: WHOLE,
         refreshToken: `${MARKER}-refresh-9`,
       });
       await service.gitHubSignOut();

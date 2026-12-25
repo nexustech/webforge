@@ -66,6 +66,7 @@ describe("signing in to GitHub with a code (6.37b)", () => {
     expect(JSON.parse((await credentials.get(COPILOT_KEY)) ?? "")).toEqual({
       accessToken: `${MARKER}-access-1`,
       accessEnds: started + 20_000 + 28_800_000,
+      accessLasts: 28_800_000,
       refreshToken: `${MARKER}-refresh-1`,
     });
     expect(events).toMatchObject([{ type: "status" }]);
