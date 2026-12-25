@@ -121,6 +121,8 @@ export const site = {
     "“{name}” is an animated image, and Media takes still ones. Save it as a JPEG or PNG, then add it again.",
   "site.media.rejected.unreadable":
     "“{name}” couldn't be read, so it wasn't added. Open it in another program, save it as a JPEG or PNG, then add that.",
+  "site.media.rejected.tooHeavy":
+    "“{name}” would be over 50 MB once converted for your site, so it wasn't added. Save a smaller JPEG or PNG of it in another program, then add that.",
   "site.media.rejected.notConverted":
     "{appName} couldn't prepare “{name}” for your site just now, so it wasn't added. Add it again, or save a smaller JPEG or PNG of it in another program and add that.",
   // Pictures made usable as they were added (#2861): one, then several in one notice.

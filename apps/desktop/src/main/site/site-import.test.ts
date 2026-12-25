@@ -111,11 +111,11 @@ describe("importing a picture a site can't use (#2861)", () => {
     });
     expect(converting).toHaveBeenCalledTimes(2);
 
-    // Too heavy at that size too: it says it couldn't be made, not that it was too large.
+    // Too heavy at that size too: it says so, as adding it again can't help.
     const { site: another, converting: tried } = await siteWith(async () => heavy);
     expect(await another.importFile("b", "b.webp", { data: photo })).toEqual({
       status: "rejected",
-      reason: "not-converted",
+      reason: "too-heavy",
     });
     expect(tried).toHaveBeenCalledTimes(2);
   });

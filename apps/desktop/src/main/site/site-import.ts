@@ -91,11 +91,7 @@ async function prepareFile(
   const stale = site.staleReason();
   if (stale !== undefined) return { status: "failed", reason: stale };
   if (converted.status === "canceled") return converted;
-  if (converted.status === "failed") {
-    // The picture itself was within Media's limit, so it isn't told it was too large.
-    const { reason } = converted;
-    return { status: "rejected", reason: reason === "too-heavy" ? "not-converted" : reason };
-  }
+  if (converted.status === "failed") return { status: "rejected", reason: converted.reason };
   const name = nameAs(fileName, to);
   const made = await site.writer.ask("prepare", {
     fileName: name,

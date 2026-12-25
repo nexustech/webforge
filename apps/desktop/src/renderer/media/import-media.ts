@@ -274,6 +274,7 @@ const REJECTED_MESSAGE = {
   "not-file": "site.media.rejected.notFile",
   animated: "site.media.rejected.animated",
   unreadable: "site.media.rejected.unreadable",
+  "too-heavy": "site.media.rejected.tooHeavy",
   "not-converted": "site.media.rejected.notConverted",
 } as const;
 
