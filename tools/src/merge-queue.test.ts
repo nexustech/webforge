@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { CiState } from "@webforge/tools/ci-of";
 import type { Gh } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
+import { ciJobs, needsOf } from "./lib/ci-jobs.test-helper.js";
 import {
   FAILED_CI_HOLD_MINUTES,
   type Io,
@@ -782,6 +783,7 @@ describe("the workflow that runs it", () => {
     new URL("../../.github/workflows/merge-queue.yml", import.meta.url),
     "utf8",
   );
+  const jobs = ciJobs(workflow);
 
   it("decides in this script, a dry run included", () => {
     expect(workflow).toContain("node tools/src/merge-queue.ts $DRY_RUN");
@@ -792,10 +794,8 @@ describe("the workflow that runs it", () => {
 
   it("gives the report a concurrency group of its own, so a replaced run doesn't skip its hour", () => {
     expect(workflow).not.toMatch(/^concurrency:/m);
-    expect(workflow).toMatch(/\n {2}next:\n(?:.*\n)*? {4}concurrency:\n {6}group: merge-queue\n/);
-    expect(workflow).toMatch(
-      /\n {2}report:\n(?:.*\n)*? {4}concurrency:\n {6}group: merge-queue-report\n/,
-    );
+    expect(jobs.get("next")).toContain("\n    concurrency:\n      group: merge-queue\n");
+    expect(jobs.get("report")).toContain("\n    concurrency:\n      group: merge-queue-report\n");
   });
 
   it("reads the re-arms again just before it writes the body, after the rows' calls", () => {
@@ -808,6 +808,6 @@ describe("the workflow that runs it", () => {
   });
 
   it("writes the report after the queue's move, so a re-arm's record isn't lost", () => {
-    expect(workflow).toMatch(/\n {2}report:\n(?:.*\n)*? {4}needs: next\n/);
+    expect(needsOf(jobs.get("report"))).toEqual(["next"]);
   });
 });
