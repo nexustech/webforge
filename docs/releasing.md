@@ -23,8 +23,10 @@ workflow is `.github/workflows/release.yml`; its header has the details.
    and site format.
 3. **Mark it ready, and wait for its CI.** release-please opens the pull request as a draft, and its
    updates leave it one: a draft runs no CI, so the merges between releases don't run every job for
-   it (#2860). When the release should go out, mark it ready (`gh pr ready <number>`), which starts
-   the full run, and wait for "CI passed" on its latest commit.
+   it (#2860). When the release should go out, first bring it up to date if it's behind `main`
+   (`gh pr update-branch <number>`), as step 2's pull request usually leaves it. Then mark it ready
+   (`gh pr ready <number>`), which starts the full run, and wait for "CI passed" on its latest
+   commit.
    - Hold other merges until it's in. One that adds to the CHANGELOG still updates it once it's
      ready, and its CI starts again. Any other can leave it behind `main`, which it can't merge
      from: `gh pr update-branch <number>` brings it up to date, and starts its CI again.
