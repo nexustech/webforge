@@ -137,7 +137,7 @@ export function ImageField({
   const addNew = async () => {
     const from = opening.current;
     const { pageId, nodeId } = session.ui.getState();
-    const chosen = await chooseAndImport(api, notify);
+    const chosen = await chooseAndImport(api, notify, { files: "several", kind: "image" });
     const added = chosen.items.filter(isImageMeta);
     addMedia(session, added, addedSomeNotice({ ...chosen, items: added }));
     const [first] = added;
