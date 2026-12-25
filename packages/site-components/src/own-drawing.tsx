@@ -1,3 +1,4 @@
+import { plainText } from "@webforge/model";
 import type { ReactNode } from "react";
 import { sanitizeCustomCode } from "./custom-code.js";
 
@@ -35,8 +36,7 @@ const cleaned = new WeakMap<OwnDrawing, CleanedDrawing>();
 const SHOWS_WITHOUT_TEXT = /<(?:img|svg|hr)\b|\s(?:class|style)="[^"]/i;
 
 /** Whether `html`, cleaned, would leave nothing on the page to see or click. */
-const isEmpty = (html: string): boolean =>
-  !SHOWS_WITHOUT_TEXT.test(html) && html.replace(/<[^>]*>/g, "").trim() === "";
+const isEmpty = (html: string): boolean => !SHOWS_WITHOUT_TEXT.test(html) && plainText(html) === "";
 
 function clean(drawing: OwnDrawing): CleanedDrawing {
   if ("problem" in drawing) return drawing;
