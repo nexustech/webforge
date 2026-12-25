@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   type AssistantApi,
   type AssistantErrorCode,
@@ -54,6 +55,33 @@ type ProviderKind = keyof SettingsOf;
 
 /** Where requests go, as the assistant's settings keep it. */
 export type ProviderSettings = SettingsOf[ProviderKind];
+
+/** See {@link ProviderSettings}: strict, so a damaged one isn't read as another. */
+const providerSettingsSchema: z.ZodType<ProviderSettings> = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("openrouter") }),
+  z.strictObject({
+    kind: z.enum(["ollama", "lmstudio", "server"]),
+    baseUrl: z.string().max(2000),
+  }),
+]);
+
+/**
+ * A provider only a newer version of the app knows (6.37a), as that version wrote it: kept as it
+ * is, so going back to that version finds it, until the person chooses another here.
+ */
+const newerProviderSchema = z
+  .looseObject({ kind: z.string().min(1).max(100) })
+  .refine(({ kind }) => !Object.hasOwn(KEYS, kind));
+
+/** The provider as the assistant's file keeps it: one of this version's, or a newer one's. */
+export const keptProviderSchema = z.union([providerSettingsSchema, newerProviderSchema]);
+
+/** See {@link keptProviderSchema}. */
+export type KeptProvider = z.infer<typeof keptProviderSchema>;
+
+/** Whether this version has the kept provider. */
+const isKnown = (settings: KeptProvider): settings is ProviderSettings =>
+  Object.hasOwn(KEYS, settings.kind);
 
 /** The provider Settings chooses, its address left out for a local server's default. */
 type ProviderChoice = NonNullable<Parameters<AssistantApi["update"]>[0]["provider"]>;
@@ -205,6 +233,17 @@ function server({ baseUrl }: SettingsOf["server"]): Provider {
   };
 }
 
+/** A provider only a newer version knows: nothing is asked of it, and no key goes to it. */
+const newerVersion: Provider = {
+  key: null,
+  keySafe: false,
+  listsZdr: false,
+  reach: { reach: "newer-version" },
+  status: () => ({ kind: "newer-version" }),
+  models: async () => ({ status: "consent-needed" }),
+  endpoint: async () => ({ status: "consent-needed" }),
+};
+
 /** Each kind's provider, from its settings. */
 const PROVIDERS = {
   openrouter: () => openRouter,
@@ -214,7 +253,8 @@ const PROVIDERS = {
 } satisfies { readonly [K in ProviderKind]: (settings: SettingsOf[K]) => Provider };
 
 /** The provider `settings` names. */
-export function providerOf(settings: ProviderSettings): Provider {
+export function providerOf(settings: KeptProvider): Provider {
+  if (!isKnown(settings)) return newerVersion;
   switch (settings.kind) {
     case "openrouter":
       return PROVIDERS.openrouter();

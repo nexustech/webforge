@@ -1,5 +1,5 @@
 import type { CredentialStore } from "../credential-store.js";
-import { type EndpointResult, type ProviderSettings, providerOf } from "./assistant-providers.js";
+import { type EndpointResult, type KeptProvider, providerOf } from "./assistant-providers.js";
 
 /**
  * Where the assistant's model calls go, and with what (ADR 0026 §2): one place for the address,
@@ -9,7 +9,7 @@ import { type EndpointResult, type ProviderSettings, providerOf } from "./assist
 
 /** What the endpoint depends on, from the assistant's settings: never a key. */
 export type EndpointSettings = {
-  readonly provider: ProviderSettings;
+  readonly provider: KeptProvider;
   readonly model: { readonly id: string } | null;
   readonly allowRetainingModels: boolean;
 };
