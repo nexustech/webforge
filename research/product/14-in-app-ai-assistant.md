@@ -570,10 +570,10 @@ Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and planned as PH5
 
 **Amended 2026-12-14 (PH6-17, product owner, `spec/02` §7 item 97):** AIA-18's Copilot subscription, 6.37 ([#2193](https://github.com/nexustech/webforge/issues/2193)), moves from Phase 9 to Phase 5, before v1.0, in stream A after its refactoring and #2004. Only the placing after v1.0 is reversed: the decision to build it, and the three costs accepted, stand, and it moves back to after v1.0 if the beta is ready to start first.
 
-**Amended 2026-12-24 (product owner, `spec/02` §7 item 107), before building AIA-18:**
+**Amended 2026-12-24 and 2026-12-25 (product owner, `spec/02` §7 item 107), before building AIA-18:**
 
 - **The runtime ships with the app for everyone,** rather than being fetched by those who choose Copilot.
-- **The product owner registers and owns the GitHub app** that people sign in to. Which account it belongs to is still to be decided.
+- **The GitHub app that people sign in to** is registered under the personal account `nexustech` for now, and can be transferred to an organisation later (25 Dec 2026). This replaces the decision of 24 Dec that an organisation owns it, as `nexustech` isn't one. GitHub's page on transfers doesn't say whether the Client ID stays the same, so that's to be checked before any transfer.
 - **No usage figure is shown** for a reply through Copilot, where AIA-18 had its premium requests (decided with 6.37's plan).
 - **The sizes, measured in 6.37's trial on 25 Dec 2026,** replace §11.5's: the Windows installer goes from 139 to 210 MB, the Mac's ZIP from 136 to 238 MB and its DMG from 140 to 245 MB. Installed, it adds 245 MB on Windows and 272 MB on a Mac.
 - **The check before "done"** runs with the last call of each model call that changed the site, so the model has its result before its closing message. §11.5's follow-up turn isn't needed.

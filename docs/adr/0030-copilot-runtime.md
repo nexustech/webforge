@@ -39,7 +39,7 @@ Below all four, the commands themselves still refuse what an AI may not do (S19)
 ### 4. The sign-in
 
 - GitHub's device flow, in main: the app shows a code, and the person types it on GitHub's page. There's no client secret in the app, and no scope is asked for.
-- The product owner registers and owns the GitHub app that people sign in to. Which account it belongs to is still to be decided.
+- The GitHub app that people sign in to is registered under the personal account `nexustech` for now, and can be transferred to an organisation later (the product owner, 25 Dec 2026). GitHub's page on transfers doesn't say whether the Client ID, which the app holds, stays the same: check that before any transfer.
 - The access token and the refresh token are one entry in the encrypted credential store. The access token goes to the runtime through the SDK's token call only: never in its arguments or environment, a file or a log.
 - Signing out deletes the entry. The permission itself is removed on GitHub's site, which the app links to, as doing it from the app would need a client secret.
 
