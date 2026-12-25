@@ -50,11 +50,13 @@ async function setUp({
   consent = true,
   signedIn = true,
   offered = true,
+  hoursLeft = 8,
 }: {
   plan?: RuntimePlan;
   consent?: boolean;
   signedIn?: boolean;
   offered?: boolean;
+  hoursLeft?: number;
 } = {}) {
   const root = tempDir();
   const dir = join(root, "user-data");
@@ -83,7 +85,7 @@ async function setUp({
       COPILOT_KEY,
       keptAs({
         accessToken: TOKEN,
-        accessEnds: Date.now() + lasts,
+        accessEnds: Date.now() + hoursLeft * 3_600_000,
         accessLasts: lasts,
         refreshToken: `${MARKER}-refresh-0`,
       }),
@@ -135,6 +137,36 @@ describe("Copilot's models (6.37c)", () => {
     expect(await credentials.has(COPILOT_KEY)).toBe(true);
     expect(await service.models()).toEqual({ status: "consent-needed" });
     expect(runtime.asked("models.list")).toEqual([]);
+  });
+
+  it("use no token GitHub gives after a turn-off that couldn't delete the pair", async () => {
+    loggedLines();
+    const { service, credentials, gitHub, runtime } = await setUp({ hoursLeft: 0 });
+    let answer: () => void = () => undefined;
+    gitHub.once(
+      () =>
+        new Promise((resolve) => {
+          answer = () =>
+            resolve(
+              Response.json({
+                access_token: `${MARKER}-access-1`,
+                expires_in: 28_800,
+                refresh_token: `${MARKER}-refresh-1`,
+              }),
+            );
+        }),
+    );
+    const listing = service.models();
+    await vi.waitFor(() => expect(gitHub.asked).toEqual(["refresh"]));
+    vi.spyOn(credentials, "delete").mockRejectedValue(new Error("locked"));
+    const turningOff = expect(service.setEnabled(false, ASSISTANT_CONSENT_VERSION)).rejects.toThrow(
+      "locked",
+    );
+    await vi.waitFor(async () => expect((await service.status()).enabled).toBe(false));
+    answer();
+    expect(await listing).toEqual({ status: "consent-needed" });
+    await turningOff;
+    expect(runtime.starts()).toEqual([]);
   });
 
   it("say nothing more to GitHub of a token once turned off, when the list fails after it", async () => {

@@ -54,8 +54,13 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
 
   const hold = async (): Promise<Awaited<ReturnType<CopilotRuntime["hold"]>>> => {
     const before = stops;
-    runtime ??= load();
-    const loaded = await runtime;
+    const loading = runtime ?? load();
+    runtime = loading;
+    // Code that couldn't be loaded isn't held on to: the next need tries again.
+    loading.catch(() => {
+      if (runtime === loading) runtime = undefined;
+    });
+    const loaded = await loading;
     return stops === before ? loaded.hold() : { status: "stopped" };
   };
 
@@ -65,10 +70,14 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
       return copilotModels(hold, options);
     },
     sweep,
-    chosen: (isChosen) => void runtime?.then((loaded) => loaded.chosen(isChosen)),
+    chosen: (isChosen) =>
+      void runtime?.then(
+        (loaded) => loaded.chosen(isChosen),
+        () => undefined,
+      ),
     stop: async () => {
       stops += 1;
-      await (await runtime)?.stop();
+      await (await runtime?.catch(() => undefined))?.stop();
     },
   };
 }
