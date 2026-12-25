@@ -1,9 +1,5 @@
-import {
-  isTokenSetting,
-  THEME_SETTINGS,
-  type ThemeSetting,
-  type TokenSetting,
-} from "@webforge/themes";
+import { TEXT_STYLES } from "@webforge/model";
+import { THEME_SETTINGS, type ThemeSetting, type TokenSetting } from "@webforge/themes";
 import { TOKEN_CONTROLS } from "../theme-controls.js";
 
 /**
@@ -23,8 +19,10 @@ export const STUDIO_SETTINGS: {
   readonly text: readonly ThemeSetting[];
 } = {
   styles: TOKEN_CONTROLS.filter((setting) => !ELSEWHERE.has(setting.group)),
-  text: THEME_SETTINGS.filter(
-    (setting) =>
-      setting.kind === "textStep" || (isTokenSetting(setting) && setting.group === "links"),
-  ),
+  text: [
+    ...TEXT_STYLES.flatMap((style) =>
+      THEME_SETTINGS.filter((setting) => setting.kind === "textStep" && setting.style === style),
+    ),
+    ...TOKEN_CONTROLS.filter((setting) => setting.group === "links"),
+  ],
 };

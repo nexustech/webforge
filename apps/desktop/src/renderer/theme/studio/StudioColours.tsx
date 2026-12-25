@@ -1,4 +1,4 @@
-import { useEditorLevel, WithTooltip } from "@webforge/editor-ui";
+import { WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import {
   type ColorRole,
@@ -88,7 +88,6 @@ function ColourRow({
   readonly preview?: ((palette: Palette, role: ColorRole) => ThemeColorPreview) | undefined;
 }) {
   const nameId = useId();
-  const advanced = useEditorLevel() === "advanced";
   const name = t(COLOUR_ROLE_KEYS[role]);
   const colours = { colors: theme.colors, inverse: inverseColors(theme) };
   return (
@@ -108,9 +107,8 @@ function ColourRow({
                 field={{
                   kind: "themeColor",
                   label: name,
-                  // The ratio in Advanced mode only (#1738). The field keeps its hex code in either
-                  // mode: Theme Studio is where Simple mode has them (LF-16).
-                  warnings: contrastWarnings(issues, palette, role, advanced),
+                  // With the ratio, as with the code, in either mode (TS-20).
+                  warnings: contrastWarnings(issues, palette, role, true),
                 }}
                 value={color}
                 onChange={(next) => {

@@ -1159,7 +1159,23 @@ export const CASES: readonly FitCase[] = [
     kind: "panel",
     open: ({ page }) => selectHero(page),
   },
-  ...["Site", "Theme", "Media"].map(
+  {
+    name: "the Theme panel",
+    kind: "panel",
+    open: ({ page }) => sideTab(page, "Right", "Theme"),
+    // The groups that start folded (TS-20): the longest rows, with codes and sizes.
+    changes: ["Every colour", "Size of each kind of text"].map(
+      (group): Change => ({
+        name: `${group} opened`,
+        run: async (panel) => {
+          const heading = panel.getByRole("button", { name: group, exact: true });
+          if ((await heading.getAttribute("aria-expanded")) !== "true") await heading.click();
+          await expect(heading).toHaveAttribute("aria-expanded", "true");
+        },
+      }),
+    ),
+  },
+  ...["Site", "Media"].map(
     (name): FitCase => ({
       name: `the ${name} panel`,
       kind: "panel",

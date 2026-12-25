@@ -164,11 +164,11 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     expect(theme().colors.info).toEqual(page);
   });
 
-  it("says a colour is hard to read with no ratio in Simple mode, the ratio in Advanced (#1738)", () => {
+  it("says a colour is hard to read with the ratio, in either mode (TS-20)", () => {
     const site = starterSite();
     // The text the colour of the page: hard to read, in either palette.
     site.theme.colors["base-content"] = site.theme.colors["base-100"];
-    const warnings = (level: "simple" | "advanced") => {
+    for (const level of ["simple", "advanced"] as const) {
       const studio = createStudio();
       studio.setState({ open: true, section: "colors" });
       render(
@@ -179,26 +179,13 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
           session={sessionWith(site)}
           studio={studio}
         />,
-        {
-          wrapper: atLevel(level),
-        },
+        { wrapper: atLevel(level) },
       );
-      const shown = screen.getAllByText(/ is hard to read on /);
-      const said = {
-        texts: shown.map((each) => each.textContent ?? ""),
-        codes: shown.flatMap(simpleModeCodesIn),
-      };
+      const texts = screen.getAllByText(/ is hard to read on /).map((each) => each.textContent);
+      expect(texts.length).toBeGreaterThan(0);
+      expect(texts.filter((each) => !/\d:1/.test(each ?? ""))).toEqual([]);
       cleanup();
-      return said;
-    };
-
-    const simple = warnings("simple");
-    expect(simple.texts.length).toBeGreaterThan(0);
-    // Its colours' hex codes stay, as LF-16 places them in Theme Studio: only the words are checked.
-    expect(simple.codes).toEqual([]);
-    const advanced = warnings("advanced");
-    expect(advanced.texts).toHaveLength(simple.texts.length);
-    expect(advanced.texts.every((each) => /\d:1/.test(each))).toBe(true);
+    }
   });
 
   it("sets a text style's size, weight and line height, and the links' underline", async () => {

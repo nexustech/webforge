@@ -45,7 +45,7 @@ export const HardToRead: Story = {
         "Text on Brand is hard to read on Brand: 1.4:1, needs 4.5:1",
         "Brand is hard to read on Surface: 1.6:1, needs 4.5:1",
       ],
-      suggestion: { value: hexToOklch("#5b4fd6"), label: "Use a darker shade" },
+      suggestion: () => ({ value: hexToOklch("#5b4fd6"), label: "Use a darker shade" }),
     },
   },
 };
@@ -59,7 +59,7 @@ export const Simple: Story = {
       label: "Brand",
       code: false,
       warnings: ["Text on Brand is hard to read on Brand", "Brand is hard to read on Surface"],
-      suggestion: { value: hexToOklch("#5b4fd6"), label: "Use a darker shade" },
+      suggestion: () => ({ value: hexToOklch("#5b4fd6"), label: "Use a darker shade" }),
     },
   },
 };

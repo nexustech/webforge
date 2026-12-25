@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
-import { preferencesForTest } from "../testing/fixtures.js";
-import { panelStory } from "../testing/stories.js";
+import { panelStory, scrollToTop } from "../testing/stories.js";
 import { themePanelDepsForTest } from "../testing/theme-fixtures.js";
 import { registerThemePanel } from "./register-theme-panel.js";
 
@@ -10,7 +10,7 @@ const meta = { title: "Panels/Registered/Theme" } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** As the area registers it, on a new site's starter page: Simple mode, with no codes (LF-16). */
+/** As the area registers it, on a new site's starter page: no codes as it opens (TS-20). */
 export const Theme: Story = panelStory((panels, session) =>
   registerThemePanel(panels, session, themePanelDepsForTest()),
 );
@@ -28,17 +28,20 @@ export const HardToRead: Story = panelStory(
   { site: paleBrand() },
 );
 
-/** In Advanced mode: hex codes, contrast ratios and a size for each text style. */
-export const Advanced: Story = panelStory(
-  (panels, session) =>
-    registerThemePanel(
-      panels,
-      session,
-      themePanelDepsForTest({
-        preferences: preferencesForTest({
-          preferences: { editorLevel: "advanced" },
-        }),
-      }),
-    ),
-  { site: paleBrand() },
-);
+/** The tab with the group `name`, which starts folded, open and at its top. */
+const withGroupOpen = (name: string): Story => ({
+  ...panelStory((panels, session) => registerThemePanel(panels, session, themePanelDepsForTest()), {
+    site: paleBrand(),
+  }),
+  play: async ({ canvasElement }) => {
+    const heading = await within(canvasElement).findByRole("button", { name });
+    await userEvent.click(heading);
+    await scrollToTop(heading);
+  },
+});
+
+/** Every colour, with codes and ratios, in either mode (TS-20). */
+export const EveryColour: Story = withGroupOpen("Every colour");
+
+/** A size for each kind of text, in px, in either mode (TS-20). */
+export const EachTextSize: Story = withGroupOpen("Size of each kind of text");

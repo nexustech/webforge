@@ -83,10 +83,12 @@ export type {
   FontRole,
   TextScale,
   ThemeSetting,
+  ThemeSettingGroup,
   TokenSetting,
 } from "./theme-settings.js";
 export {
   COLOUR_ROLE_KEYS,
+  EVERY_COLOUR,
   FONT_ROLES,
   isEssentialColour,
   isTokenSetting,

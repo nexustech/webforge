@@ -68,7 +68,6 @@ export const themePanelArea: Area<WindowContext> = {
       studio,
       ownThemes,
       fonts: () => api.fonts,
-      preferences,
     });
     const removeCommands = registerThemeCommands(commands, panels, studio);
     const removeStudio = registerThemeStudio(windowDialogs, session, {
