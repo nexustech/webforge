@@ -9,8 +9,14 @@ export const theme = {
   // The option groups, in the tab's order (UX-13).
   "theme.group.preset": "Theme",
   "theme.group.colors": "Colours",
+  // These and the text's two start folded (TS-20). Every colour has the five above again, with codes.
+  "theme.group.ownColours": "Your colours",
+  "theme.group.everyColour": "Every colour",
+  "theme.group.reversed": "Reversed sections",
   "theme.group.fonts": "Fonts",
   "theme.group.textSizes": "Text sizes",
+  "theme.group.textEach": "Size of each kind of text",
+  "theme.group.textWeight": "Weight and line height",
   "theme.group.headings": "Headings",
   "theme.group.buttons": "Buttons",
   "theme.group.links": "Links",
@@ -101,8 +107,8 @@ export const theme = {
   "theme.textStyle.body": "Body text",
   "theme.textStyle.small": "Small text",
   "theme.textSize.option": "{px} px",
-  // Simple mode's one text size for the whole site (LF-16): every style a step smaller or larger
-  // than the theme has them. Theme Studio, and Advanced mode, size each style.
+  // The one text size for the whole site (LF-16): every style a step smaller or larger than the
+  // theme has them. Each style's own is in a group that starts folded, and in Theme Studio.
   "theme.textScale": "Text size",
   "theme.textScale.smaller": "Smaller",
   "theme.textScale.standard": "Standard",
@@ -225,8 +231,6 @@ export const theme = {
   // colour kept for backgrounds is fine until it's text.
   "theme.studio.own.hardToRead":
     "As text, hard to read on {background}: {ratio}:1, needs {needed}:1",
-  // Simple mode's words for both, with no ratio (UI rules §8.3, #1738).
-  "theme.studio.own.hardToReadSimple": "As text, hard to read on {background}",
   // Colours outside your theme (5.32, TC-4): every one-off the site uses, and where.
   "theme.studio.oneOff.title": "Colours outside your theme",
   "theme.studio.oneOff.about":
@@ -247,8 +251,6 @@ export const theme = {
     "Use “{name}” Instead, the nearest of your colours, everywhere this colour is used",
   "theme.studio.own.hardToReadReversed":
     "As text, hard to read on {background} in reversed sections: {ratio}:1, needs {needed}:1",
-  "theme.studio.own.hardToReadReversedSimple":
-    "As text, hard to read on {background} in reversed sections",
   "theme.studio.section.text": "Text",
   "theme.studio.section.styles": "Styles",
   // The glossary's words for them, never "Components" (UR-8, #1748).

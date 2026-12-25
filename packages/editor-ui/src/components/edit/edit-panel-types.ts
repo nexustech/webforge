@@ -55,8 +55,8 @@ export type EditPanelField = FieldSpec &
      */
     readonly optionGroup?: OptionGroup;
     /**
-     * Another name the search finds it by, not translated: its CSS property, for people who know CSS
-     * ("padding" for *Space inside*, F23).
+     * Another name the search finds it by, in lower case: its CSS property, not translated, for
+     * people who know CSS ("padding" for *Space inside*, F23), or in the Theme tab its group's name.
      */
     readonly alsoCalled?: string;
   };
