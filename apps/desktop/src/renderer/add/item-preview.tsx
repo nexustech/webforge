@@ -176,14 +176,12 @@ function ItemFrame({
   // Measured again as an element's box widens or narrows: its height follows its width.
   // biome-ignore lint/correctness/useExhaustiveDependencies: measures again for a new box width only.
   useLayoutEffect(measure, [boxWidth]);
-  // As drawn: the page or the box scaled, at least the least height, the drawing in its middle.
-  const drawnWidth = own ? boxWidth : width * scale;
+  // As drawn: the page or the box scaled, at least the least height, the drawing in its middle. As
+  // wide as what's drawn, so no bare strip shows beside an element scaled down (#2837).
+  const drawnWidth = (own ? boxWidth : width) * scale;
   const drawnHeight = height * scale;
   const shownHeight = height === 0 ? undefined : Math.max(drawnHeight, OWN_BOX.minHeight);
-  const offset = {
-    x: own ? (boxWidth - boxWidth * scale) / 2 : 0,
-    y: shownHeight === undefined ? 0 : (shownHeight - drawnHeight) / 2,
-  };
+  const offsetY = shownHeight === undefined ? 0 : (shownHeight - drawnHeight) / 2;
   return (
     <div ref={place} aria-hidden className="pointer-events-none w-full">
       <div
@@ -201,7 +199,7 @@ function ItemFrame({
             width,
             height: height || ITEM_PLACEHOLDER_HEIGHT / scale,
             border: 0,
-            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+            transform: `translate(0px, ${offsetY}px) scale(${scale})`,
             transformOrigin: "top left",
           }}
         />
@@ -270,7 +268,7 @@ function ItemPreview({
   readonly fit: ItemFit;
   readonly theme?: Theme | undefined;
   readonly themePreview?: ThemePreviewStore | undefined;
-  /** What it's drawn with now: the same object until Site Settings change (#1772). */
+  /** What it's drawn with now: the same object until Site Settings or Media change. */
   readonly context: () => ItemContext;
   /** The site's components, which change with the site (#2158). */
   readonly library: () => ComponentLibrary;
@@ -360,13 +358,13 @@ function ItemPreview({
  *
  * Drawn in `context`: Theme Studio's kinds and sample page with `previewContext`'s sample details
  * (`preview-samples.ts`, #1450); the person's own item with what the canvas draws it with
- * (`ownItemContexts` there, #1772), a getter that gives a new context once Site Settings change,
+ * (`ownItemContexts` there, #1772), a getter that gives a new context once Site Settings or Media change,
  * drawing the preview shown again; or, without one, the editor's context. With `note` (unless false), a
  * preview says under it what the previews show of the samples, or why an item shows nothing
  * (#1785): the first device shown does, once for all.
  */
 export function createItemPreviews(
-  source: Omit<PreviewSource, "sharedSection">,
+  source: Omit<PreviewSource, "sharedSection" | "sharedContext">,
   context?: RenderContext | (() => ItemContext),
 ): (node: NodeDoc, device: ItemDevice, theme?: Theme, note?: boolean) => ReactNode {
   const contextNow =
