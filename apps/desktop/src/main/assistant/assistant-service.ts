@@ -15,7 +15,7 @@ import {
   createAssistantReplies,
   type Preflight,
 } from "./assistant-replies.js";
-import { covers, createAssistantSettings, monthOf } from "./assistant-settings.js";
+import { covers, createAssistantSettings, givenFor, monthOf } from "./assistant-settings.js";
 import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
@@ -131,7 +131,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     const status: AssistantStatus = {
       enabled: file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now),
       consentVersion: file.consentVersion,
-      consentReach: file.consentReach,
+      consentReach: givenFor(file.consentReach),
       provider: chosen.status(hasKey),
       reach: now.reach,
       model: file.model,

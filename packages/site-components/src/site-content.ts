@@ -21,7 +21,11 @@ import { documentsLinkedBy, mediaUsedBy } from "./render-static.js";
  */
 export type SiteContent = {
   readonly snapshot: SiteSnapshot;
-  readonly media: Pick<ImageMeta, "id" | "name" | "mimeType" | "hash" | "alt" | "focal" | "crop">[];
+  /** Each with its name in Media, to name it to the person: no build reads that. */
+  readonly media: Pick<
+    ImageMeta,
+    "id" | "name" | "fileName" | "mimeType" | "hash" | "alt" | "focal" | "crop"
+  >[];
   readonly documents: Pick<FileMeta, "id" | "name" | "mimeType" | "hash">[];
 };
 
@@ -77,6 +81,7 @@ function contentOf(site: SiteDoc, library: ComponentLibrary): SiteContent {
       .map((image) => ({
         id: image.id,
         name: image.name,
+        fileName: image.fileName,
         mimeType: image.mimeType,
         hash: image.hash,
         alt: image.alt,
@@ -98,5 +103,6 @@ function contentOf(site: SiteDoc, library: ComponentLibrary): SiteContent {
  */
 export function siteSnapshotFor(site: SiteDoc, library: ComponentLibrary): SiteSnapshot {
   const content = siteContentFor(site, library);
-  return { ...content.snapshot, media: content.media, documents: content.documents };
+  const media = content.media.map(({ fileName: _fileName, ...image }) => image);
+  return { ...content.snapshot, media, documents: content.documents };
 }

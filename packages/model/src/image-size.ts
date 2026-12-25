@@ -1,4 +1,4 @@
-import type { IMAGE_MIME_TYPES } from "./media.js";
+import type { IMAGE_MIME_TYPES, ImageCrop } from "./media.js";
 
 /**
  * The most pixels an image may have (50 megapixels, e.g. 8660 × 5774). A small file can claim a
@@ -6,6 +6,15 @@ import type { IMAGE_MIME_TYPES } from "./media.js";
  * such an image, and so does every decode of one that came in a site file (S12).
  */
 export const MAX_IMAGE_PIXELS = 50_000_000;
+
+/** The widest a site's pages show an image as a rule (X2): a wider one is made this wide. */
+export const WIDEST_IMAGE = 1920;
+
+/**
+ * The tallest an exported image can be, in pixels: the most a WebP holds (#2851). An image taller
+ * than this at the size it's exported stops the build, which names it.
+ */
+export const MAX_EXPORTED_IMAGE_HEIGHT = 16_383;
 
 /** An image's type and the size it's shown at, turned the way up it says, from its first bytes. */
 export type SniffedImage = {
@@ -20,6 +29,62 @@ const u16 = (bytes: Uint8Array, at: number) => ((bytes[at] ?? 0) << 8) | (bytes[
 const u32 = (bytes: Uint8Array, at: number) => u16(bytes, at) * 0x10000 + u16(bytes, at + 2);
 
 type Size = { readonly width: number; readonly height: number };
+
+/** The pixels of an image of `size` that `crop` keeps, at least 1 × 1: all of it without one. */
+export function croppedArea(
+  size: Size,
+  crop: ImageCrop | undefined,
+): Size & { readonly x: number; readonly y: number } {
+  if (crop === undefined) return { x: 0, y: 0, width: size.width, height: size.height };
+  const x = Math.min(Math.round(crop.x * size.width), size.width - 1);
+  const y = Math.min(Math.round(crop.y * size.height), size.height - 1);
+  return {
+    x,
+    y,
+    width: Math.max(1, Math.min(Math.round(crop.width * size.width), size.width - x)),
+    height: Math.max(1, Math.min(Math.round(crop.height * size.height), size.height - y)),
+  };
+}
+
+/** How high an image of `size` is made `width` pixels wide: at least 1, however thin a line it is. */
+export const heightAtWidth = (size: Size, width: number): number =>
+  Math.max(1, Math.round((size.height * width) / size.width));
+
+/** Whether an image of `size`, cut to `crop`, is too tall at the widest it's exported (X2). */
+function tooTall(size: Size, crop: ImageCrop | undefined): boolean {
+  const shown = croppedArea(size, crop);
+  const height = heightAtWidth(shown, Math.min(shown.width, WIDEST_IMAGE));
+  return height > MAX_EXPORTED_IMAGE_HEIGHT;
+}
+
+/** Whether an image can be exported, or how wide the whole of it must be made first. */
+type ExportedFit =
+  | { readonly tooTall: false }
+  | {
+      readonly tooTall: true;
+      /** The widest the whole image fits at; `undefined` when it's too thin to fit at any width. */
+      readonly width: number | undefined;
+    };
+
+/**
+ * Whether an image of `size`, cut to `crop`, is too tall to export (#2851), and the width that would
+ * fit if so. Told from its size alone, so nothing is decoded: the export refuses such an image by
+ * name.
+ */
+export function exportedFit(size: Size, crop?: ImageCrop): ExportedFit {
+  if (!tooTall(size, crop)) return { tooTall: false };
+  const { height } = croppedArea(size, crop);
+  // Rounding a crop's edges can leave it a pixel too tall at the first width.
+  for (
+    let width = Math.floor((size.width * MAX_EXPORTED_IMAGE_HEIGHT) / height);
+    width >= 1;
+    width -= 1
+  ) {
+    if (!tooTall({ width, height: heightAtWidth(size, width) }, crop))
+      return { tooTall: true, width };
+  }
+  return { tooTall: true, width: undefined };
+}
 
 /** `stored` as `orientation` shows it: a quarter turn (5 to 8) swaps its width and height. */
 const shownSize = (stored: Size, orientation: number | undefined): Size =>

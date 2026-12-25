@@ -14,6 +14,9 @@ import type { MessageParams, ParamsArgIn } from "./translate.js";
 /** Main's catalogue, the English messages it shows: what `pnpm main-strings` checks. */
 export { main as english } from "./en/main.js";
 
+/** `@webforge/i18n`'s `formatNumber`. */
+export { formatNumber } from "./lookup.js";
+
 /** A key of main's catalogue. */
 export type MainMessageKey = keyof typeof main;
 

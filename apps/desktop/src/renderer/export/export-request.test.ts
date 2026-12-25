@@ -78,6 +78,7 @@ describe("exportRequestFor", () => {
       {
         id: "hero",
         name: "hero",
+        fileName: "hero.jpg",
         mimeType: "image/jpeg",
         hash: "a".repeat(64),
         alt: "Our shop",

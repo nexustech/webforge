@@ -4,6 +4,8 @@
 - Date: 2026-11-13
 - Related: 6.9a–d (#870–#873), AIA-1…AIA-14 ([product/14](../../research/product/14-in-app-ai-assistant.md) §8, decided 13 Nov 2026), PH6-5, [ADR 0021](0021-mcp-transport.md) (AI apps, whose tools the assistant reuses), [ADR 0019](0019-code-trust.md) (a yes remembered per site on this computer), [ADR 0006](0006-publishing.md) (Netlify's sign-in), [spec/01 §9](../../spec/01-architecture.md#9-security--privacy), WF-2, UX-28, BS9-10, S18–S21
 
+> **Amended by [ADR 0030](0030-copilot-runtime.md) (25 Dec 2026):** a reply's rules are in one place, `reply-rules.ts`, for more than one engine, and a Copilot subscription is a provider that answers through GitHub's runtime rather than §2's client.
+
 ## Context
 
 The product owner decided the built-in assistant's design on 13 Nov 2026 (AIA-1…AIA-14), and pulled it into Phase 5 (PH6-5). Four items build it:

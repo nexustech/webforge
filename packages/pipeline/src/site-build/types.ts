@@ -15,22 +15,26 @@ import type { RunsCode } from "../site-code.js";
  * `cancelled`: the build's signal was aborted (R15).
  * `reserved-name`: a page or its folder is named after a Windows device (`con`, `aux`, `nul`…), so
  * its file can't be written there (R16).
- * `unreadable-image`: a Media image isn't decoded, being larger than 50 megapixels or not the kind
- * of image it is stored as (S12), or its original went while the build ran (#2812); `image` names it.
+ * `unreadable-image`: a Media image can't be decoded, being larger than 50 megapixels, not the kind
+ * of image it is stored as (S12) or damaged (#2851), or its original went while the build ran
+ * (#2812); `image` names it.
+ * `image-too-tall`: a Media image is over `MAX_EXPORTED_IMAGE_HEIGHT` at the size it's exported
+ * (#2851); `image` names it.
  */
 export type BuildErrorCode =
   | "invalid-site"
   | "missing-font"
   | "cancelled"
   | "reserved-name"
-  | "unreadable-image";
+  | "unreadable-image"
+  | "image-too-tall";
 
 /** A build that cannot produce a working site. */
 export class BuildError extends WebforgeError<BuildErrorCode> {
   override readonly name = "BuildError";
   /** The title of the page the build stopped at, for the message telling the person to fix it. */
   readonly page: string | undefined;
-  /** The id of the Media image the build couldn't decode (`unreadable-image`), to replace. */
+  /** The id of the Media image the build stopped at (`unreadable-image`, `image-too-tall`). */
   readonly image: string | undefined;
 
   constructor(
