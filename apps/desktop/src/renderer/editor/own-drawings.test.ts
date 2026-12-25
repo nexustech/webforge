@@ -9,10 +9,11 @@ import { testComponent } from "@webforge/model/testing";
 import type { OwnDrawing } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { canvasChannels } from "../../shared/ipc/canvas.js";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { createOwnDrawings, DRAW_AGAIN_MS } from "./own-drawings.js";
+import { CLASSES_MAX, createOwnDrawings, DRAW_AGAIN_MS } from "./own-drawings.js";
 
 const card = testComponent("pricecard0000000", {
   label: "Price card",
@@ -118,6 +119,21 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     await asks[0]?.answer(drawn('<p class="p-8 text-xl">Cakes</p>'));
     expect(shown("a")).toEqual({ html: '<p class="p-8 text-xl">Cakes</p>' });
     expect(drawings.classes.getState()).toEqual(expect.arrayContaining(["p-8", "text-xl"]));
+  });
+
+  it("leaves out classes a compile of the canvas's CSS refuses, which would cost the page all of it", async () => {
+    const { asks, drawings, session } = setUp([of(card, "a"), of(badge, "b")]);
+    const long = `bg-[${"x".repeat(250)}]`;
+    await asks[0]?.answer(drawn(`<p class="p-8 ${long}">Cakes</p>`));
+    expect(drawings.classes.getState()).toContain("p-8");
+    expect(drawings.classes.getState()).not.toContain(long);
+
+    const many = Array.from({ length: 24_000 }, (_, n) => n.toString(36)).join(" ");
+    await asks[1]?.answer(drawn(`<p class="${many} ">Badge</p>`));
+    const candidates = drawings.classes.getState();
+    expect(candidates).toHaveLength(CLASSES_MAX);
+    const { theme } = session.history.document.getState();
+    expect(canvasChannels.compileCss.request.safeParse([{ theme, candidates }]).success).toBe(true);
   });
 
   it("asks for nothing until the canvas has shown the site (S42)", () => {

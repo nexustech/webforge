@@ -10,6 +10,7 @@ import {
 } from "@webforge/model";
 import { cleanedDrawing, OWN_DRAWING_CLASSES, type OwnDrawing } from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
+import { CANDIDATE_LENGTH_MAX } from "../../shared/ipc/canvas.js";
 import type { ComponentsApi, DrawFailure, DrawResult } from "../../shared/ipc/components.js";
 import { reportFailure } from "../log.js";
 
@@ -23,8 +24,11 @@ const KEPT_MAX = 20_000_000;
 /** How long until a draw that found the compiler or the view not started is asked for once more. */
 export const DRAW_AGAIN_MS = 60_000;
 
-/** The most class names kept of drawings no longer shown. */
-const CLASSES_MAX = 5_000;
+/**
+ * The most class names the canvas's CSS is compiled for, those of drawings no longer shown among
+ * them. Well within what one compile takes with the site's own (`canvasCssRequestSchema`).
+ */
+export const CLASSES_MAX = 5_000;
 
 /** What {@link createOwnDrawings} works with. */
 type OwnDrawingsOptions = {
@@ -173,8 +177,9 @@ export function createOwnDrawings({
     if (found.length === 0) return;
     for (const name of found) have.add(name);
     // A page left keeps its classes, so it's styled when it's shown again, up to a point.
-    const next = have.size > CLASSES_MAX ? new Set([...shown].flatMap(classesOf)) : have;
-    classes.setState([...next], true);
+    // The latest drawing's come first, so a page with too many still styles what's being edited.
+    const next = have.size > CLASSES_MAX ? new Set([drawing, ...shown].flatMap(classesOf)) : have;
+    classes.setState([...next].slice(0, CLASSES_MAX), true);
   };
 
   const connect: OwnDrawings["connect"] = (engine) => {
@@ -325,10 +330,12 @@ export function createOwnDrawings({
   return { classes, connect };
 }
 
-/** The classes in `drawing` as it's shown, and none for one that isn't. */
+/** The classes in `drawing` as it's shown that a compile takes, and none for one that isn't. */
 function classesOf(drawing: OwnDrawing): string[] {
   const shown = cleanedDrawing(drawing);
-  return "html" in shown ? [...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)] : [];
+  if (!("html" in shown)) return [];
+  const found = classesOfHtml(shown.html).filter((name) => name.length <= CANDIDATE_LENGTH_MAX);
+  return [...OWN_DRAWING_CLASSES, ...found];
 }
 
 /** Whether page `pageId` shows the same of `before` and `after`, as far as drawings go. */
