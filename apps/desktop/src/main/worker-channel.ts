@@ -30,10 +30,23 @@ export type ReadMedia = (
   hash: string,
 ) => Promise<{ readonly data: Uint8Array; readonly mime: string } | undefined>;
 
+/**
+ * How long a job may go on before it fails and the worker is stopped (a stuck codec, say), as one
+ * of two limits. `idleMs` is for a job that tells its progress and may rightly take hours, as a
+ * large site's export does (#2842): only one that has stopped moving ends. Every long stage of such
+ * a job has to report, or a healthy one ends too. `timeoutMs`, over the whole job, is for the rest:
+ * short jobs that report nothing.
+ */
+type JobLimit =
+  | { readonly timeoutMs: number; readonly idleMs?: never }
+  | {
+      /** How long it may go without a message of its own: its progress, or a read it asks for. */
+      readonly idleMs: number;
+      readonly timeoutMs?: never;
+    };
+
 /** How one job runs: how long it may take, and what it may ask for. */
-type JobOptions = {
-  /** How long it may take before it fails and the worker is stopped (a stuck codec, say). */
-  readonly timeoutMs: number;
+type JobOptions = JobLimit & {
   /** Cancels it: the worker is told, and the job ends with what the worker answers. */
   readonly signal?: AbortSignal | undefined;
   /** Told how far it has come (an export, 3.1). */
@@ -41,6 +54,34 @@ type JobOptions = {
   /** Reads the bytes it asks for, one at a time (R15); none are there without it. */
   readonly readMedia?: ReadMedia | undefined;
 };
+
+/**
+ * How many steps an idle limit is counted in, each started as the last one ends. A computer that
+ * sleeps finds its timer overdue on waking, so one timer for the whole limit would end an export
+ * that was going well; a step in its place is all a sleep can use up.
+ */
+const IDLE_STEPS = 10;
+
+/** Calls `over` once `limit` is reached, unless stopped; `moved` starts an idle limit again. */
+function startLimit(limit: JobLimit, over: () => void) {
+  let timer: ReturnType<typeof setTimeout>;
+  const { idleMs } = limit;
+  if (idleMs === undefined) {
+    timer = setTimeout(over, limit.timeoutMs);
+    return { moved: () => {}, stop: () => clearTimeout(timer) };
+  }
+  const step = (left: number) => {
+    timer = setTimeout(() => (left > 1 ? step(left - 1) : over()), idleMs / IDLE_STEPS);
+  };
+  step(IDLE_STEPS);
+  return {
+    moved: () => {
+      clearTimeout(timer);
+      step(IDLE_STEPS);
+    },
+    stop: () => clearTimeout(timer),
+  };
+}
 
 /** Jobs for one long-lived utility process; see {@link createWorkerChannel}. */
 export type WorkerChannel = {
@@ -68,6 +109,8 @@ type Pending = {
   /** The job's kind, whose outcome its answer must be. */
   readonly type: WorkerJobType;
   readonly options: JobOptions;
+  /** Starts its idle limit again, if that's the limit it has: the worker has got further. */
+  moved(): void;
   finish(result: JobResult<unknown>): void;
 };
 
@@ -136,9 +179,11 @@ export function createWorkerChannel(
           job.finish({ ok: false, reason: data.detail });
           return;
         case "progress":
+          job.moved();
           job.options.onProgress?.(data.progress);
           return;
         case "read-blob": {
+          job.moved();
           // A failed read is a missing file: the build leaves it out, with a warning.
           const read = job.options.readMedia?.(data.hash) ?? Promise.resolve(undefined);
           void read
@@ -193,19 +238,19 @@ export function createWorkerChannel(
         const cancel = () => {
           send(target, { message: "cancel", id });
         };
-        const timer = setTimeout(() => {
+        const limit = startLimit(options, () => {
           finish({ ok: false, reason: "timeout" });
           discard(target, "timeout");
-        }, options.timeoutMs);
+        });
         const finish = (result: JobResult<unknown>) => {
           if (pending.get(id)?.finish !== finish) return;
           pending.delete(id);
-          clearTimeout(timer);
+          limit.stop();
           options.signal?.removeEventListener("abort", cancel);
           // Checked against `WORKER_JOBS[job.type]`'s outcome as it came (`listen`).
           resolve(result as JobResult<OutcomeOf<T>>);
         };
-        pending.set(id, { worker: target, type: job.type, options, finish });
+        pending.set(id, { worker: target, type: job.type, options, moved: limit.moved, finish });
         if (!send(target, { message: "job", id, job })) return;
         if (options.signal?.aborted === true) cancel();
         else options.signal?.addEventListener("abort", cancel, { once: true });

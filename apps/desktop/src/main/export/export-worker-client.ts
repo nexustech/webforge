@@ -9,10 +9,17 @@ import { type ExportProgress, exportProgressSchema } from "../../shared/ipc/site
 import { createWorkerChannel, type ReadMedia } from "../worker-channel.js";
 import type { WorkerProcess } from "../worker-process.js";
 
-/** How long an export may take before the worker is stopped (large sites encode many images). */
-const EXPORT_TIMEOUT_MS = 10 * 60_000;
+/**
+ * How long an export may go without progress before the worker is stopped (#2842): several times
+ * what the slowest picture takes, all its sizes made in one step, on a computer from 2018 (134 s).
+ */
+const EXPORT_IDLE_MS = 10 * 60_000;
 
-/** How long a publish may take: the build, then every file sent over a slow connection (4.5). */
+/**
+ * How long a publish may take: the build, then every file sent over a slow connection (4.5). Over
+ * the whole job on purpose, though it tells its progress: one large file is a long quiet stretch,
+ * so an idle limit needs choosing for that first (#2850).
+ */
 const PUBLISH_TIMEOUT_MS = 60 * 60_000;
 
 /** What the export worker can ask of the main process during one export, and how it's cancelled. */
@@ -55,15 +62,20 @@ export type ExportRunner = {
  * Runs exports in a utility process kept while the site is open, so the images it encoded stay
  * cached in its memory for the next export (R15), and nothing about them is kept on disk. Exports
  * run one at a time, through a {@link createWorkerChannel}. A worker that exits, answers with
- * anything unexpected or takes longer than `timeoutMs` (e.g. a codec stuck on a corrupt image)
- * fails that export and is replaced for the next, so the main process never trusts its messages
+ * anything unexpected or stops moving for `idleMs` (e.g. a codec stuck on a corrupt image) fails
+ * that export and is replaced for the next, so the main process never trusts its messages
  * blindly and an export never hangs forever.
  */
 export function createExportRunner(
   startWorker: () => WorkerProcess,
-  timeoutMs = EXPORT_TIMEOUT_MS,
-  publishTimeoutMs = PUBLISH_TIMEOUT_MS,
+  limits: {
+    /** How long an export may go without progress. */
+    readonly idleMs?: number;
+    /** How long a publish may take in all. */
+    readonly publishTimeoutMs?: number;
+  } = {},
 ): ExportRunner {
+  const { idleMs = EXPORT_IDLE_MS, publishTimeoutMs = PUBLISH_TIMEOUT_MS } = limits;
   const channel = createWorkerChannel(startWorker);
   let queue: Promise<unknown> = Promise.resolve();
   /** Exports and publishes running or waiting. */
@@ -71,7 +83,7 @@ export function createExportRunner(
 
   const runOne = async (job: ExportJob, options: ExportOptions): Promise<ExportOutcome> => {
     const result = await channel.run(job, {
-      timeoutMs,
+      idleMs,
       signal: options.signal,
       // An export's own stages: the worker sends nothing else for an export.
       onProgress: (progress) => {

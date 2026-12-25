@@ -8,7 +8,7 @@ import { siteLibrary } from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { fontFacesFor } from "@webforge/themes";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ExportJob } from "../shared/export-worker-protocol.js";
 import { type ExportChannel, runExport } from "./run-export.js";
 
@@ -27,6 +27,10 @@ async function loadResources(): Promise<PipelineResources> {
 beforeAll(async () => {
   await loadResources();
 }, scaledTestTimeout(60_000));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const tempDir = tempDirFactory("webforge-run-export-");
 
@@ -66,6 +70,8 @@ describe("runExport", () => {
     async () => {
       const destination = join(tempDir(), "site");
       const stages: string[] = [];
+      // No time passes, so the writing is told once however busy this machine is.
+      vi.spyOn(performance, "now").mockReturnValue(0);
 
       await runExport(await job(sampleSite(), destination), loadResources, {
         ...channel(),
@@ -75,6 +81,31 @@ describe("runExport", () => {
       expect(stages.slice(-3)).toEqual(["styles", "fonts", "writing"]);
       expect(stages).toContain("images");
       expect(stages).toContain("pages");
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it.each(["folder", "zip"] as const)(
+    "tells the writing of a %s again while it goes on, so it isn't taken for stuck (#2842)",
+    async (format) => {
+      const written: string[] = [];
+      let now = 0;
+      // A slow drive: two seconds go by at each look at the clock.
+      vi.spyOn(performance, "now").mockImplementation(() => (now += 2_000));
+
+      const outcome = await runExport(
+        { ...(await job(sampleSite(), join(tempDir(), "site"))), format },
+        loadResources,
+        {
+          ...channel(),
+          onProgress: ({ stage }) => {
+            if (stage === "writing") written.push(stage);
+          },
+        },
+      );
+
+      const files = outcome.type === "exported" ? outcome.files : Number.POSITIVE_INFINITY;
+      expect(written.length).toBeGreaterThan(files);
     },
     scaledTestTimeout(60_000),
   );

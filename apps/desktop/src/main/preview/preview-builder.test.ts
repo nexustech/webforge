@@ -37,7 +37,7 @@ const settle = async () => {
 const reply = (made: ReturnType<typeof fakeWorker>, outcome: Record<string, unknown>) =>
   made.answer({ id: made.jobs.at(-1)?.id, ...outcome });
 
-function builderOf(options: { timeoutMs?: number; readMedia?: () => Promise<undefined> } = {}) {
+function builderOf(options: { idleMs?: number; readMedia?: () => Promise<undefined> } = {}) {
   const workers: ReturnType<typeof fakeWorker>[] = [];
   const outcomes: PreviewOutcome[] = [];
   const builder = createPreviewBuilder(
@@ -49,7 +49,7 @@ function builderOf(options: { timeoutMs?: number; readMedia?: () => Promise<unde
     {
       readMedia: options.readMedia ?? (async () => undefined),
       onBuilt: (outcome) => outcomes.push(outcome),
-      ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+      ...(options.idleMs === undefined ? {} : { idleMs: options.idleMs }),
     },
   );
   const latest = () => workers.at(-1) ?? fakeWorker();
@@ -91,10 +91,10 @@ describe("createPreviewBuilder (3.2)", () => {
     expect(readMedia).toHaveBeenCalledWith("a".repeat(64));
   });
 
-  it("replaces a worker that answers with anything else, exits or takes too long", async () => {
+  it("replaces a worker that answers with anything else, exits or stops moving", async () => {
     vi.useFakeTimers();
     try {
-      const { builder, workers, outcomes, latest } = builderOf({ timeoutMs: 1000 });
+      const { builder, workers, outcomes, latest } = builderOf({ idleMs: 1000 });
 
       builder.request(job("one"));
       reply(latest(), { type: "previewed", full: true, changed: [{ path: "/etc/passwd" }] });
@@ -113,6 +113,27 @@ describe("createPreviewBuilder (3.2)", () => {
       await settle();
       expect(outcomes.at(-1)).toEqual({ type: "preview-failed", detail: "timeout" });
       expect(latest().worker.kill).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets a build that keeps moving finish, past ten minutes (#2842)", async () => {
+    vi.useFakeTimers();
+    try {
+      // The app's own limit: each picture takes nine of its ten minutes.
+      const { builder, outcomes, latest } = builderOf();
+      builder.request(job("one"));
+      const id = latest().jobs[0]?.id ?? -1;
+      for (let done = 0; done < 4; done++) {
+        await vi.advanceTimersByTimeAsync(9 * 60_000);
+        latest().send({ message: "progress", id, progress: { stage: "images", done, total: 4 } });
+      }
+      reply(latest(), built);
+      await settle();
+
+      expect(outcomes).toEqual([built]);
+      expect(latest().worker.kill).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

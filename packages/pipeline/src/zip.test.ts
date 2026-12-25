@@ -56,6 +56,21 @@ describe("writeSiteZip", { timeout: 20_000 }, () => {
     expect(readdirSync(parent)).toEqual(["my-site.zip"]);
   });
 
+  it("tells that it's moving after each file, and before the ZIP is moved into place (#2842)", async () => {
+    const parent = tempDir();
+    const destination = join(parent, "my-site.zip");
+    const seen: string[][] = [];
+
+    await writeSiteZip(site("v1"), destination, undefined, () => seen.push(readdirSync(parent)));
+
+    // Its three files and the marker, then the closed ZIP: each time only the hidden one is there.
+    expect(seen).toHaveLength(5);
+    for (const names of seen) {
+      expect(names).toEqual([expect.stringMatching(/^\.my-site\.zip\.webforge-new-/)]);
+    }
+    expect(readdirSync(parent)).toEqual(["my-site.zip"]);
+  });
+
   it("stops when cancelled, leaving what was there", async () => {
     const parent = tempDir();
     const destination = join(parent, "my-site.zip");
