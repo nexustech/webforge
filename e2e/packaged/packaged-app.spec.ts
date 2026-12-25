@@ -472,7 +472,8 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
   );
   // What a component can tell of its view's settings (S15): main is closed to this test.
   const probe = ownComponent(
-    "return encodeURIComponent(JSON.stringify(found));",
+    // Nothing in it that HTML escapes.
+    "return btoa(JSON.stringify(found));",
     `const own = globalThis as any;
     const found: Record<string, string> = {};
     document.addEventListener("securitypolicyviolation", ({ originalPolicy }) => {
@@ -504,8 +505,8 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
   await expect
     .poll(async () => {
       asked += 1;
-      const { html = "%7B%7D" } = await drawOwn(page, probe, { title: String(asked) });
-      found = JSON.parse(decodeURIComponent(html));
+      const { html = "" } = await drawOwn(page, probe, { title: String(asked) });
+      found = JSON.parse(Buffer.from(html, "base64").toString("utf8") || "{}");
       return Object.keys(found);
     })
     .toContain("policy");
