@@ -14,7 +14,6 @@ import {
   FONT_PAIRINGS,
   IMAGE_COLOURS,
   looksAsBuiltIn,
-  ownColorIssues,
   pairingOf,
   readableShade,
   shownColors,
@@ -250,13 +249,9 @@ function themeTabField(row: TabRow, context: FieldContext): EditPanelField {
       };
     }
     case "ownColours":
-      return {
-        kind: "block",
-        ...common,
-        // Never drawn, as the list says each colour's own: it marks the group while it's folded.
-        ...(ownColorIssues(theme).length === 0 ? {} : { warning: t("editPanel.group.warned") }),
-        value: undefined,
-      };
+      // No warning for its group's heading: the list says which are hard to read as text, which is
+      // worth knowing and not wrong, as a colour kept for backgrounds is, and Site Check has none.
+      return { kind: "block", ...common, value: undefined };
     case "pairing": {
       const pairing = pairingOf(theme.fonts);
       const about = pairing === undefined ? t("theme.fonts.ownAbout") : pairingAbout(pairing.id);

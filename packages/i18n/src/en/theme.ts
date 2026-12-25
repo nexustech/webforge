@@ -65,8 +65,8 @@ export const theme = {
   "theme.role.onWarning": "Text on Warning",
   "theme.role.error": "Error",
   "theme.role.onError": "Text on Error",
-  // A colour hard to read on another, in the words Site Check's row has too (#1174); Advanced mode
-  // and Theme Studio add the ratio. A shade that reads is offered, one click away.
+  // A colour hard to read on another, in the words Site Check's row has too (#1174); the Theme
+  // tab's folded groups and Theme Studio add the ratio. A shade that reads is offered, one click away.
   "theme.contrast.hardToRead": "{foreground} is hard to read on {background}",
   "theme.contrast.hardToReadRatio":
     "{foreground} is hard to read on {background}: {ratio}:1, needs {needed}:1",

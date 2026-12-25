@@ -361,6 +361,10 @@ describe("the Theme tab (2.3a)", () => {
     expect(screen.getByRole("heading", { name: "Colours outside your theme" })).toBeTruthy();
     expect(walked).toHaveBeenCalledTimes(1);
 
+    // The page is beside the tab, so a use is selected on it at once.
+    await userEvent.click(screen.getByRole("button", { name: /^Show Section on / }));
+    expect(session.ui.getState().nodeId).toBe("one");
+
     await userEvent.click(screen.getByRole("button", { name: "Add a Colour" }));
     await vi.waitFor(() => expect(labels(session)).toEqual(["Added colour “Colour 1”"]));
     expect(screen.getByRole("textbox", { name: "Colour 1: its name" })).toBeTruthy();

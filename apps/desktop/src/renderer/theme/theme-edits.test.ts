@@ -67,6 +67,40 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(siteWide.beforeUnaskedChange).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps both of two changes made while a version is saved, each writing only its own part", async () => {
+    const { session, theme } = setUp();
+    /** Makes `changes` in turn while the version is still being saved, then lets it finish. */
+    const whileSaving = async (
+      ...changes: ((asks: ReturnType<typeof themeAsksForTest>) => Promise<boolean>)[]
+    ) => {
+      let saved = () => {};
+      const saving = new Promise<void>((resolve) => {
+        saved = resolve;
+      });
+      const siteWide = { ...siteWideForTest(), beforeUnaskedChange: () => saving };
+      const made = changes.map((change) => change({ ...themeAsksForTest(), siteWide }));
+      saved();
+      expect(await Promise.all(made)).toEqual(changes.map(() => true));
+    };
+
+    await whileSaving(
+      (asks) => setTextStep(session, asks, "h1", { weight: 300 }),
+      (asks) => setTextStep(session, asks, "h1", { leading: "relaxed" }),
+      (asks) => setTextStep(session, asks, "h1", { size: "6xl" }),
+    );
+    expect(theme().typeScale.h1).toEqual({ size: "6xl", weight: 300, leading: "relaxed" });
+
+    const lora = { family: "Lora", fallback: "serif" } as const;
+    const pacifico = { family: "Pacifico", fallback: "sans-serif" } as const;
+    await whileSaving(
+      (asks) => setFont(session, asks, "accent", pacifico),
+      (asks) => setFont(session, asks, "body", lora),
+      // The accent, picked by now, no longer goes with the headings.
+      (asks) => setFont(session, asks, "heading", lora),
+    );
+    expect(theme().fonts).toEqual({ heading: lora, body: lora, accent: pacifico });
+  });
+
   it("sets a token as one step named for its group, and none for the value it has", async () => {
     const { session, labels, theme } = setUp();
     const notices: Announcement[] = [];

@@ -120,23 +120,45 @@ function longNamed() {
   return site;
 }
 
-/** Your colours at the column's narrowest: a long name's button wraps, and none leaves the column. */
-export const YourColoursNarrowest: Story = {
+/** `site`'s Your colours, open, at the column's narrowest. */
+const yourColoursNarrowest = (
+  site: ReturnType<typeof ownColours>,
+  play: (canvas: ReturnType<typeof within>) => Promise<void>,
+): Story => ({
   ...panelStory((panels, session) => registerThemePanel(panels, session, themePanelDepsForTest()), {
-    site: longNamed(),
+    site,
     width: SIDE_MIN_PX,
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const heading = await canvas.findByRole("button", { name: "Your colours" });
     await userEvent.click(heading);
-    const use = await canvas.findByRole("button", { name: /^Use “Cream from the menus/ });
-    await scrollToTop(canvas.getByRole("heading", { name: "Colours outside your theme" }));
-    const section = use.closest("section");
-    const edge = section?.getBoundingClientRect().right ?? 0;
-    const past = [...(section?.querySelectorAll("button") ?? [])].filter(
-      (each) => each.getBoundingClientRect().right > edge,
-    );
-    await expect(past).toEqual([]);
+    await scrollToTop(heading);
+    await play(canvas);
+    for (const section of canvasElement.querySelectorAll(
+      '[data-field^="own"], [data-field^="oneOff"]',
+    )) {
+      const edge = section.getBoundingClientRect().right;
+      const past = [...section.querySelectorAll("button, input")].filter(
+        (each) => each.getBoundingClientRect().right > edge,
+      );
+      await expect(past).toEqual([]);
+    }
   },
-};
+});
+
+/** Your colours' own list at the column's narrowest: nothing leaves the column. */
+export const YourColoursNarrowest: Story = yourColoursNarrowest(ownColours(), async (canvas) => {
+  await canvas.findByRole("textbox", { name: "Shop sign green: its name" });
+});
+
+/** One outside the theme there: a long name's button wraps, and *Add to Your Colours* is open. */
+export const OutsideYourThemeNarrowest: Story = yourColoursNarrowest(
+  longNamed(),
+  async (canvas) => {
+    await canvas.findByRole("button", { name: /^Use “Cream from the menus/ });
+    await userEvent.click(canvas.getByRole("button", { name: "Add to Your Colours…" }));
+    await canvas.findByRole("button", { name: "Add to Your Colours" });
+    await scrollToTop(canvas.getByRole("heading", { name: "Colours outside your theme" }));
+  },
+);
