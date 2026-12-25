@@ -3,6 +3,7 @@ import { mediaChannels } from "../../shared/ipc/media.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import type { ProjectSession } from "../project-session.js";
 import { mediaFeature } from "./media-feature.js";
+import { createImports } from "./media-ipc.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const OTHER_SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -31,7 +32,7 @@ function setUp() {
     dialogs: { chooseMediaFiles: async () => undefined },
     protocol: () => ({ handle: vi.fn() }),
     whenFree,
-    mainWindow: () => undefined,
+    imports: createImports(() => undefined),
   });
   feature.register?.(fake.ipc, trustedSender);
   const prepare = (sessionId: string, hashes: string[]) =>

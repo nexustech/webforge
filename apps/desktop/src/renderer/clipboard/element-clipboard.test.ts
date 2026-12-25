@@ -41,7 +41,7 @@ function fakeClipboard(held?: ClipboardReadResult) {
       return { status: "copied" } as const;
     }),
     read: vi.fn(
-      async (_session: string): Promise<ClipboardReadResult> =>
+      async (): Promise<ClipboardReadResult> =>
         held ??
         (copied === undefined
           ? { status: "empty" }
@@ -577,6 +577,23 @@ describe("copy and paste (1.25)", () => {
       expect(quiet).not.toHaveBeenCalled();
     });
 
+    it("says a pasted picture was changed as it was added, for ten seconds (#2861)", async () => {
+      const session = sessionWith();
+      const notify = vi.fn();
+      const pasted = fakeClipboard({
+        status: "media",
+        items: [photo],
+        rejected: [],
+        changed: [{ id: photo.id, fileName: "shop.webp", type: "image/jpeg" }],
+      });
+
+      expect(await pasteElements(session, pasted, notify)).toBe(true);
+
+      expect(notify).toHaveBeenCalledExactlyOnceWith("“shop.webp” was converted to a JPEG.", {
+        duration: 10_000,
+      });
+    });
+
     it("puts one image in an Image element of its own when nothing selected takes one (2.9)", async () => {
       const session = sessionWith();
       const notify = vi.fn();
@@ -629,7 +646,7 @@ describe("copy and paste (1.25)", () => {
       expect(content(session).at(-1)?.props).not.toHaveProperty("image");
       expect(site(session).media[prices.id]).toBeDefined();
       expect(notify.mock.calls.map(([message]) => message)).toEqual([
-        "“notes.txt” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+        "“notes.txt” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, WebP, PDF or an Office file, then add it again.",
         "Added “prices.pdf” to Media",
       ]);
       // Nothing Media takes: nothing pasted.

@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { type FileHandle, open, stat } from "node:fs/promises";
 import type { MessagePort } from "node:worker_threads";
 import { errorCode } from "@webforge/errors";
-import { MAX_IMAGE_PIXELS } from "@webforge/model";
+import { addedImage, MAX_IMAGE_PIXELS } from "@webforge/model";
 import {
   type BlobAsset,
   buildSiteFile,
@@ -17,6 +17,7 @@ import { sha256 } from "@webforge/storage/hash";
 import { isTextName } from "../shared/document-files.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { sniffMedia } from "../shared/media-files.js";
+import { ownBuffer } from "../shared/own-buffer.js";
 import {
   type BuildSiteOutcome,
   type CleanUpOutcome,
@@ -235,6 +236,13 @@ export function createWriterJobs(
       if (data === "too-large" || data.byteLength > MAX_MEDIA_BYTES) {
         return { status: "rejected", reason: "too-large" };
       }
+      const added = addedImage(data);
+      // One the caller can't use isn't converted first.
+      if (added !== undefined && kind === "file") {
+        return { status: "rejected", reason: "not-file" };
+      }
+      if (added?.status === "refused") return { status: "rejected", reason: added.reason };
+      if (added?.status === "convert") return { status: "convert", data, to: added.to };
       const media = sniffMedia(data, fileName);
       if (media === undefined) {
         if (!isTextName(fileName)) return { status: "rejected", reason: "unsupported" };
@@ -315,6 +323,15 @@ export function writerHandlers(jobs: WriterJobs): WriterHandlers {
   };
 }
 
+/** What of a job's outcome can move to the main process: the bytes of a picture to convert. */
+const movable = (outcome: unknown): ArrayBuffer[] =>
+  typeof outcome === "object" &&
+  outcome !== null &&
+  "data" in outcome &&
+  outcome.data instanceof Uint8Array
+    ? ownBuffer(outcome.data)
+    : [];
+
 /**
  * Answers the main process's messages on `port` with `jobs` (ADR 0013): the thread's loop, and a
  * test thread's, whose jobs stall a step on purpose (#2614).
@@ -341,7 +358,8 @@ export function serveWriter(port: MessagePort, jobs: WriterJobs): void {
     void Promise.resolve()
       .then(() => handle(request, id))
       .then(
-        (outcome) => port.postMessage({ id, outcome }),
+        // A picture to convert goes back whole (#2861): moved, not copied.
+        (outcome) => port.postMessage({ id, outcome }, movable(outcome)),
         () => port.postMessage({ id, outcome: { status: "failed" } }),
       );
   });

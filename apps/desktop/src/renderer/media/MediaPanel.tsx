@@ -28,7 +28,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { addedSomeNotice, addWithProgress, chooseAndImport } from "./choose-media.js";
 import { documentFacts, documentIcon } from "./document-types.js";
-import { importDrop, importOutcome } from "./import-media.js";
+import { importDrop, importOutcome, type Notify } from "./import-media.js";
 import {
   addMedia,
   CROP_PRESETS,
@@ -53,10 +53,10 @@ export type MediaPanelProps = {
   /** The preload API's Media calls (`ctx.api.media`), or a stand-in in tests and stories. */
   readonly media: Pick<
     MediaApi,
-    "import" | "importFiles" | "choose" | "cancelChoose" | "onChooseProgress"
+    "import" | "importFiles" | "choose" | "cancelImport" | "onImportProgress"
   >;
   /** Shows a message, e.g. why a file wasn't added; a toast by default. */
-  readonly notify?: (message: string) => void;
+  readonly notify?: Notify;
   /** Where an image shows; the `webforge-media:` scheme by default, data URLs in stories. */
   readonly imageUrl?: (item: ImageMeta, size: "thumbnail" | "original") => string;
 };
@@ -153,17 +153,25 @@ export function MediaPanel({
 
   /**
    * Imports a drop (#1745): after the editor's one delay a notice counts the files that came in,
-   * with Cancel, which stops before the next request. What came in stays, as one step, and the
+   * with Cancel, which stops a picture being converted (#2861) and the files after it. What came in stays, as one step, and the
    * notice says how many with Undo, as it does when a later request fails. Only Cancel stops it: Esc
    * and closing the notice don't, and closing the window lets main finish the request it's on, then
    * closes the site as at any other time.
    */
   const dropFiles = async (files: readonly File[]) => {
     const stop = new AbortController();
+    const operationId = crypto.randomUUID();
     const result = await addWithProgress({
-      cancel: async () => stop.abort(),
+      cancel: () => {
+        stop.abort();
+        return media.cancelImport(operationId);
+      },
       run: (onProgress) =>
-        importOutcome(() => importDrop(files, media, { onProgress, signal: stop.signal }), notify),
+        importOutcome(
+          () => importDrop(files, media, { onProgress, signal: stop.signal, operationId }),
+          notify,
+        ),
+      failed: { items: [], changed: [], complete: false },
     });
     const added = result.items;
     // The progress notice has gone. Stopped, or a later request failed, the step's Undo notice says

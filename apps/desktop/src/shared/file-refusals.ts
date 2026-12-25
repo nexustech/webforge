@@ -5,4 +5,7 @@ export const FILE_REFUSALS = [
   "not-text",
   "not-image",
   "not-file",
+  "animated",
+  "unreadable",
+  "not-converted",
 ] as const;

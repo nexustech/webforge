@@ -39,6 +39,7 @@ import {
 import { dailyVersionCheck } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
 import { log, logFailure } from "./log.js";
+import type { Pictures } from "./media/pictures.js";
 import { type NewSiteFill, newSiteStore } from "./new-site.js";
 import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
@@ -69,6 +70,8 @@ export type ProjectSessionOptions = SessionStoreOptions & {
    * in tests too, or the inline writer of `storage-writer.test-helper.ts` (`sessionForTest`).
    */
   readonly writer: StorageWriter;
+  /** Makes added pictures a site can't use as they are into ones it can (#2861). */
+  readonly pictures: Pictures;
   /**
    * How long a closing site's clean-up may run before the writer is stopped:
    * {@link CLEAN_UP_WAIT_MS}, unless a test gives it longer (#2244), so it checks the clean-up's
@@ -96,6 +99,7 @@ export class ProjectSession {
   readonly #gate: StoreGate;
   readonly #stores: SessionStores;
   readonly #writer: StorageWriter;
+  readonly #pictures: Pictures;
   readonly #cleanUpWaitMs: number;
   readonly #takeDailyVersion: ReturnType<typeof dailyVersionCheck> | undefined;
   /** The import the storage writer is writing to the open site's file now, holding the gate. */
@@ -113,6 +117,7 @@ export class ProjectSession {
     this.#gate = options.gate ?? createStoreGate();
     this.#stores = sessionStores(options);
     this.#writer = options.writer;
+    this.#pictures = options.pictures;
     this.#cleanUpWaitMs = options.cleanUpWaitMs ?? CLEAN_UP_WAIT_MS;
     this.#takeDailyVersion =
       options.dailyVersion === undefined ? undefined : dailyVersionCheck(options.dailyVersion.kept);
@@ -207,6 +212,7 @@ export class ProjectSession {
             : Promise.resolve(writerOutcome(type, undefined)),
         discard: (prepared) => writer.discard(prepared),
       },
+      pictures: this.#pictures,
       writerTurn: (work, none) =>
         this.#writerGate(
           sessionId,

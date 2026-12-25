@@ -1,5 +1,5 @@
+import { ownBuffer } from "../shared/own-buffer.js";
 import {
-  type ImportSource,
   idOf,
   type PreparedImport,
   storageWriterAnswerSchema,
@@ -64,22 +64,11 @@ export type StorageWriter = {
   stop(): Promise<void>;
 };
 
-/** Bytes that can move to the thread rather than be copied: those with a buffer of their own. */
-function transferable(source: ImportSource): ArrayBuffer[] {
-  if (!("data" in source)) return [];
-  const { data } = source;
-  return data.byteOffset === 0 &&
-    data.byteLength === data.buffer.byteLength &&
-    data.buffer instanceof ArrayBuffer
-    ? [data.buffer]
-    : [];
-}
-
 /** What each kind of job may move to the thread rather than copy: an import's own bytes. */
 const TRANSFERS: {
   readonly [T in WriterJobType]?: (request: WriterRequestOf<T>) => ArrayBuffer[];
 } = {
-  prepare: ({ source }) => transferable(source),
+  prepare: ({ source }) => ("data" in source ? ownBuffer(source.data) : []),
 };
 
 /**

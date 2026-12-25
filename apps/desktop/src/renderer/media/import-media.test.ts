@@ -1,11 +1,12 @@
 import type { MediaId, MediaMeta } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
-import { MAX_MEDIA_BYTES } from "../../shared/ipc/media.js";
+import { type ChangedImage, MAX_MEDIA_BYTES } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import { setFailureLog } from "../log.js";
 import { PRICES as prices } from "../testing/fixtures.js";
 import { chooseAndImport } from "./choose-media.js";
 import {
+  changedMessage,
   type DroppedFileLike,
   importDrop,
   importDroppedFiles,
@@ -19,11 +20,15 @@ function file(name: string, size: number): DroppedFileLike & { read: ReturnType<
   return { name, size, arrayBuffer: read, read };
 }
 
-const imported = (items: MediaMeta[] = []): MediaImportResult => ({
+const imported = (items: MediaMeta[] = [], changed?: ChangedImage[]): MediaImportResult => ({
   status: "imported",
   items,
   rejected: [],
+  ...(changed === undefined ? {} : { changed }),
 });
+
+/** Files as the drop gives them; the test only reads their names. */
+const dropped = (...names: string[]) => names.map((name) => file(name, 1) as unknown as File);
 
 describe("importDroppedFiles", () => {
   it("sends files in requests of at most 100 MB, and doesn't read one over 50 MB", async () => {
@@ -36,15 +41,16 @@ describe("importDroppedFiles", () => {
       file("d.pdf", 10),
     ];
     const media = {
-      import: vi.fn(async (_session: string, sent: readonly { fileName: string }[]) =>
-        imported(sent.map((one) => ({ ...prices, id: one.fileName as MediaId }))),
+      import: vi.fn(
+        async (_session: string, _operation: string, sent: readonly { fileName: string }[]) =>
+          imported(sent.map((one) => ({ ...prices, id: one.fileName as MediaId }))),
       ),
     };
 
     // Part of a large drop, whose requests take many files each.
     const result = await importDroppedFiles(files, media, {}, { done: 0, total: 1000 });
 
-    expect(media.import.mock.calls.map(([, sent]) => sent.map((one) => one.fileName))).toEqual([
+    expect(media.import.mock.calls.map(([, , sent]) => sent.map((one) => one.fileName))).toEqual([
       ["a.jpg", "b.jpg"],
       ["c.jpg", "d.pdf"],
     ]);
@@ -83,7 +89,7 @@ describe("importDroppedFiles, unreadable entries", () => {
       items: [prices],
       rejected: [{ fileName: "Photos", reason: "unsupported" }],
     });
-    expect(media.import).toHaveBeenCalledWith(expect.any(String), [
+    expect(media.import).toHaveBeenCalledWith(expect.any(String), expect.any(String), [
       { fileName: "prices.pdf", data: new Uint8Array([1, 2, 3]) },
     ]);
     await expect(importDroppedFiles([folder], media)).resolves.toMatchObject({ items: [] });
@@ -113,15 +119,15 @@ describe("importOutcome", () => {
     expect(added).toEqual([prices]);
     expect(notify.mock.calls).toEqual([
       [
-        "“logo.gif” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+        "“logo.gif” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, WebP, PDF or an Office file, then add it again.",
       ],
       [
-        "“poster.png” is too large. Media takes files up to 50 MB and images up to 50 megapixels. Make it smaller, then add it again.",
+        "“poster.png” is too large. Media takes files up to 50 MB and images up to 200 megapixels. Make it smaller or crop it, then add it again.",
       ],
       [
         "“notes.txt” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
       ],
-      ["“menu.pdf” isn't an image, so it wasn't added. Choose a JPEG or PNG image."],
+      ["“menu.pdf” isn't an image, so it wasn't added. Choose a JPEG, PNG or WebP image."],
       [
         "“shop.jpg” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
       ],
@@ -133,7 +139,7 @@ describe("importOutcome", () => {
 
     await expect(
       importOutcome(async () => ({ status: "failed", reason: "read-only" }), notify),
-    ).resolves.toEqual({ items: [], complete: false });
+    ).resolves.toEqual({ items: [], changed: [], complete: false });
     await importOutcome(async () => {
       throw new Error("IPC gone");
     }, notify);
@@ -193,32 +199,30 @@ describe("chooseAndImport", () => {
 });
 
 describe("importDrop (R13b)", () => {
-  /** Files as the drop gives them; the test only reads their names. */
-  const dropped = (...names: string[]) => names.map((name) => file(name, 1) as unknown as File);
-
   it("imports files with paths in the main process, and sends only the rest as bytes", async () => {
     const files = dropped("a.jpg", "from-page.png", "b.pdf");
     const media = {
       // A file from a web page has no path.
-      importFiles: vi.fn(async (_session: string, sent: readonly File[]) =>
+      importFiles: vi.fn(async (_session: string, _operation: string, sent: readonly File[]) =>
         sent[0]?.name === "from-page.png"
           ? { result: imported(), withoutPath: [0] }
           : { result: imported([{ ...prices, id: sent[0]?.name as MediaId }]), withoutPath: [] },
       ),
-      import: vi.fn(async (_session: string, _sent: readonly { fileName: string }[]) =>
-        imported([{ ...prices, id: "page" as MediaId }]),
+      import: vi.fn(
+        async (_session: string, _operation: string, _sent: readonly { fileName: string }[]) =>
+          imported([{ ...prices, id: "page" as MediaId }]),
       ),
     };
 
     const result = await importDrop(files, media);
 
     // A small drop goes a file at a time, so its count moves with each (#1745).
-    expect(media.importFiles.mock.calls.map(([, sent]) => sent)).toEqual([
+    expect(media.importFiles.mock.calls.map(([, , sent]) => sent)).toEqual([
       [files[0]],
       [files[1]],
       [files[2]],
     ]);
-    expect(media.import.mock.calls.map(([, sent]) => sent.map((one) => one.fileName))).toEqual([
+    expect(media.import.mock.calls.map(([, , sent]) => sent.map((one) => one.fileName))).toEqual([
       ["from-page.png"],
     ]);
     expect(result).toMatchObject({
@@ -247,7 +251,7 @@ describe("importDrop (R13b)", () => {
 
   it("asks about a drop in some 20 requests, at most 50 files each (#1745)", async () => {
     const media = {
-      importFiles: vi.fn(async (_session: string, _sent: readonly File[]) => ({
+      importFiles: vi.fn(async (_session: string, _operation: string, _sent: readonly File[]) => ({
         result: imported(),
         withoutPath: [] as number[],
       })),
@@ -256,7 +260,7 @@ describe("importDrop (R13b)", () => {
 
     const many = (count: number) =>
       dropped(...Array.from({ length: count }, (_, index) => `${index}.png`));
-    const sizes = () => media.importFiles.mock.calls.map(([, sent]) => sent.length);
+    const sizes = () => media.importFiles.mock.calls.map(([, , sent]) => sent.length);
 
     await importDrop(many(200), media);
     expect(sizes()).toEqual(Array.from({ length: 20 }, () => 10));
@@ -268,7 +272,7 @@ describe("importDrop (R13b)", () => {
   it("counts only the files that came in, those sent as bytes too (#1745)", async () => {
     const files = dropped("a.jpg", "from-page.png", "notes.html", "b.pdf");
     const media = {
-      importFiles: vi.fn(async (_session: string, sent: readonly File[]) => {
+      importFiles: vi.fn(async (_session: string, _operation: string, sent: readonly File[]) => {
         const name = sent[0]?.name ?? "";
         if (name === "from-page.png") return { result: imported(), withoutPath: [0] };
         if (name === "notes.html") {
@@ -304,11 +308,11 @@ describe("importDrop (R13b)", () => {
     const files = dropped("a.jpg", "b.jpg", "c.jpg");
     const media = {
       importFiles: vi
-        .fn(async (_session: string, sent: readonly File[]) => ({
+        .fn(async (_session: string, _operation: string, sent: readonly File[]) => ({
           result: imported([{ ...prices, id: sent[0]?.name as MediaId }]),
           withoutPath: [] as number[],
         }))
-        .mockImplementationOnce(async (_session, sent) => ({
+        .mockImplementationOnce(async (_session, _operation, sent) => ({
           result: imported([{ ...prices, id: sent[0]?.name as MediaId }]),
           withoutPath: [],
         }))
@@ -330,6 +334,7 @@ describe("importDrop (R13b)", () => {
     const notify = vi.fn();
     await expect(importOutcome(async () => result, notify)).resolves.toEqual({
       items: [{ ...prices, id: "a.jpg" }],
+      changed: [],
       complete: false,
     });
     expect(notify).toHaveBeenCalledWith(
@@ -341,7 +346,7 @@ describe("importDrop (R13b)", () => {
     const stop = new AbortController();
     const files = dropped("a.jpg", "b.jpg", "c.jpg");
     const media = {
-      importFiles: vi.fn(async (_session: string, sent: readonly File[]) => {
+      importFiles: vi.fn(async (_session: string, _operation: string, sent: readonly File[]) => {
         // Cancel pressed while the first is going in.
         stop.abort();
         return { result: imported([{ ...prices, id: sent[0]?.name as MediaId }]), withoutPath: [] };
@@ -361,12 +366,14 @@ describe("importDroppedFiles, stopped (#1745)", () => {
     const stop = new AbortController();
     const files = [file("a.jpg", 1), file("b.jpg", 1), file("huge.jpg", MAX_MEDIA_BYTES + 1)];
     const media = {
-      import: vi.fn(async (_session: string, sent: readonly { fileName: string }[]) => {
-        stop.abort();
-        return imported(
-          sent.map((one) => ({ ...prices, id: one.fileName as MediaId, fileName: one.fileName })),
-        );
-      }),
+      import: vi.fn(
+        async (_session: string, _operation: string, sent: readonly { fileName: string }[]) => {
+          stop.abort();
+          return imported(
+            sent.map((one) => ({ ...prices, id: one.fileName as MediaId, fileName: one.fileName })),
+          );
+        },
+      ),
     };
 
     const result = await importDroppedFiles(files, media, { signal: stop.signal });
@@ -385,12 +392,14 @@ describe("importDroppedFiles, stopped (#1745)", () => {
       file("photo.jpg", 1),
     ];
     const media = {
-      import: vi.fn(async (_session: string, sent: readonly { fileName: string }[]) => {
-        stop.abort();
-        return imported(
-          sent.map((one) => ({ ...prices, id: one.fileName as MediaId, fileName: one.fileName })),
-        );
-      }),
+      import: vi.fn(
+        async (_session: string, _operation: string, sent: readonly { fileName: string }[]) => {
+          stop.abort();
+          return imported(
+            sent.map((one) => ({ ...prices, id: one.fileName as MediaId, fileName: one.fileName })),
+          );
+        },
+      ),
     };
 
     const result = await importDroppedFiles(files, media, { signal: stop.signal });
@@ -436,5 +445,73 @@ describe("quarterly (#1745)", () => {
     expect(report.mock.calls.map(([progress]) => progress.done)).toEqual([5, 7]);
     say({ done: 20, total: 20 });
     expect(report.mock.calls.map(([progress]) => progress.done)).toEqual([5, 7, 20]);
+  });
+});
+
+describe("changedMessage (#2861)", () => {
+  const change = (fileName: string, how: Partial<ChangedImage>): ChangedImage => ({
+    id: fileName,
+    fileName,
+    ...how,
+  });
+  const type = "image/jpeg";
+
+  it("says what became of one picture, and how to do better with a tall one", () => {
+    expect(changedMessage(undefined)).toBeUndefined();
+    expect(changedMessage([])).toBeUndefined();
+    const says = (how: Partial<ChangedImage>) => changedMessage([change("shop.webp", how)]);
+    expect(says({ size: "large" })).toBe("“shop.webp” was very large, so it was made smaller.");
+    expect(says({ size: "tall" })).toBe(
+      "“shop.webp” was too tall for a website, so it was made smaller. To keep it sharper, crop it first, then add it again.",
+    );
+    expect(says({ type })).toBe("“shop.webp” was converted to a JPEG.");
+    expect(says({ type: "image/png" })).toBe("“shop.webp” was converted to a PNG.");
+    expect(says({ type, size: "large" })).toBe(
+      "“shop.webp” was converted to a JPEG and made smaller.",
+    );
+  });
+
+  it("says several in one message, naming five of each at most", () => {
+    expect(
+      changedMessage([
+        change("shop.jpg", { size: "large" }),
+        change("page.png", { size: "tall" }),
+        change("banner.webp", { type }),
+        change("logo.webp", { type }),
+      ]),
+    ).toBe(
+      "4 images were changed so your site can use them. Made smaller: “shop.jpg” and “page.png”. Converted: “banner.webp” and “logo.webp”. To keep a very tall one sharper, crop it first, then add it again.",
+    );
+    const eight = Array.from({ length: 8 }, (_, index) => change(`${index}.webp`, { type }));
+    expect(changedMessage(eight)).toBe(
+      "8 images were changed so your site can use them. Converted: “0.webp”, “1.webp”, “2.webp”, “3.webp”, “4.webp” and 3 more.",
+    );
+  });
+
+  it("is said once for a whole drop, for ten seconds, its requests one operation", async () => {
+    const operationId = "5f0c2b7a-1e3d-4c6b-9a8f-2d4e6f8a0b1c";
+    const media = {
+      importFiles: vi.fn(async (_session: string, _operation: string, sent: readonly File[]) => {
+        const name = sent[0]?.name ?? "";
+        return name === "from-page.webp"
+          ? { result: imported(), withoutPath: [0] }
+          : { result: imported([prices], [change(name, { type })]), withoutPath: [] };
+      }),
+      import: vi.fn(async () => imported([prices], [change("from-page.webp", { type })])),
+    };
+    const notify = vi.fn();
+
+    const { changed } = await importOutcome(
+      () => importDrop(dropped("a.webp", "from-page.webp", "b.webp"), media, { operationId }),
+      notify,
+    );
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      "3 images were changed so your site can use them. Converted: “a.webp”, “b.webp” and “from-page.webp”.",
+      { duration: 10_000 },
+    );
+    expect(changed).toHaveLength(3);
+    expect(media.importFiles.mock.calls.map(([, id]) => id)).toEqual(Array(3).fill(operationId));
+    expect(media.import).toHaveBeenCalledWith(expect.any(String), operationId, expect.any(Array));
   });
 });

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { testSite } from "@webforge/model/testing";
+import { pngHeader, testSite, webpExtended, webpOf, webpPicture } from "@webforge/model/testing";
 import { ProjectStore, VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
@@ -221,6 +221,41 @@ describe("createWriterJobs", () => {
         reason: "not-text",
       });
     }
+  });
+
+  it("gives a picture a site can't use back to be converted, and refuses what can't be (#2861)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
+    const prepare = (data: Uint8Array, kind?: "image" | "file") =>
+      jobs.prepare(1, "banner.webp", { data }, kind);
+    const webp = webpOf(webpPicture(800, 600));
+
+    expect(await prepare(webp)).toEqual({
+      status: "convert",
+      data: webp,
+      to: {
+        mimeType: "image/jpeg",
+        width: 800,
+        height: 600,
+        orientation: 1,
+        why: { type: true },
+      },
+    });
+    expect(await prepare(webp, "image")).toMatchObject({ status: "convert" });
+    // Where only a document will do, nothing is converted for it first.
+    expect(await prepare(webp, "file")).toEqual({ status: "rejected", reason: "not-file" });
+    expect(await prepare(pngHeader(640, 20_000))).toMatchObject({
+      status: "convert",
+      to: { mimeType: "image/png", width: 524, height: 16_375 },
+    });
+    expect(await prepare(pngHeader(20_000, 10_001))).toEqual({
+      status: "rejected",
+      reason: "too-large",
+    });
+    expect(await prepare(webpOf(webpExtended(80, 60, 0x02)))).toEqual({
+      status: "rejected",
+      reason: "animated",
+    });
+    expect(await prepare(webpOf())).toEqual({ status: "rejected", reason: "unreadable" });
   });
 
   it("skips a folder, and a file that is gone", async () => {

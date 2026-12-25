@@ -1,4 +1,10 @@
-import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, sha256HexSchema, siteDocSchema } from "@webforge/model";
+import {
+  FILE_MIME_TYPES,
+  IMAGE_MIME_TYPES,
+  type ImageConversion,
+  sha256HexSchema,
+  siteDocSchema,
+} from "@webforge/model";
 import { z } from "zod";
 import { failureCodeSchema } from "./error-details.js";
 import { FILE_REFUSALS } from "./file-refusals.js";
@@ -118,9 +124,20 @@ const cleanUpRequestSchema = z.strictObject({
   edited: z.boolean().exactOptional(),
 });
 
+/** How a picture is to be made usable (#2861). */
+const conversionSchema: z.ZodType<ImageConversion> = z.strictObject({
+  mimeType: z.enum(IMAGE_MIME_TYPES),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  orientation: z.number().int().min(1).max(8),
+  why: z.strictObject({ type: z.boolean(), size: z.enum(["large", "tall"]).exactOptional() }),
+});
+
 /**
  * What came of preparing an import:
  * - `prepared`: the thread holds its bytes, which hash to `hash`, for storing by `token`;
+ * - `convert`: a picture a site can't use as it is (#2861): its bytes, which the thread doesn't
+ *   keep, and what to make of them. What's made is prepared in its place;
  * - `rejected`: Media doesn't take it, and why;
  * - `skipped`: not a file to import, such as a folder, a pipe, or a file that is gone;
  * - `failed`: it couldn't be read.
@@ -134,6 +151,7 @@ const prepareOutcomeSchema = z.discriminatedUnion("status", [
     size: z.number().int().nonnegative(),
     media: mediaSchema,
   }),
+  z.strictObject({ status: z.literal("convert"), data: bytesSchema, to: conversionSchema }),
   z.strictObject({
     status: z.literal("rejected"),
     reason: z.enum(FILE_REFUSALS),

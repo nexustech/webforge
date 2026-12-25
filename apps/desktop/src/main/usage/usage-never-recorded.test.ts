@@ -12,7 +12,7 @@ import type { ExportRequest } from "../../shared/ipc/site.js";
 import { siteChannels } from "../../shared/ipc/site.js";
 import { exportFeature } from "../export/export-ipc.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
-import { mediaCallsFeature } from "../media/media-ipc.js";
+import { createImports, mediaCallsFeature } from "../media/media-ipc.js";
 import { projectFeature } from "../project-ipc.js";
 import type { ProjectSession } from "../project-session.js";
 import { projectDepsForTest } from "../project-session.test-helper.js";
@@ -221,9 +221,9 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
         }),
       } as never,
       dialogs: { chooseMediaFiles: async () => undefined },
-      sendProgress: () => undefined,
+      imports: createImports(() => undefined),
     }).register?.(ipc, trustedSender);
-    await invoke(mediaChannels.import, SESSION, [
+    await invoke(mediaChannels.import, SESSION, "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", [
       { fileName: `${MARKER}.png`, data: new Uint8Array([1, 2, 3, 4]) },
     ]);
 

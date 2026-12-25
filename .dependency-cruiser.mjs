@@ -80,6 +80,20 @@ export default {
       },
     },
     {
+      name: "picture-view-loads-nothing",
+      severity: "error",
+      comment:
+        "The hidden window's page that converts added pictures (#2861) decodes what someone else may have made, so it loads what it and main say to each other, and nothing else of the app's.",
+      from: { path: "^apps/desktop/src/picture-view/", pathNot: "\\.test\\.ts$" },
+      to: {
+        path: ".",
+        pathNot: [
+          "^apps/desktop/src/picture-view/",
+          "^apps/desktop/src/shared/picture-view-protocol\\.ts$",
+        ],
+      },
+    },
+    {
       name: "renderer-no-node",
       severity: "error",
       comment:

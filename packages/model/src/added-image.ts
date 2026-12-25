@@ -107,7 +107,7 @@ function losslessSize(
 }
 
 /** Whether `bytes` say they are a WebP, whatever the rest holds. */
-export const looksLikeWebp = (bytes: Uint8Array): boolean =>
+const looksLikeWebp = (bytes: Uint8Array): boolean =>
   u32(bytes, 0) === RIFF && u32(bytes, 8) === WEBP;
 
 /**
@@ -187,17 +187,19 @@ export type ImageConversion = {
 export type AddedImage =
   | { readonly status: "as-is" }
   | { readonly status: "convert"; readonly to: ImageConversion }
-  | { readonly status: "refused"; readonly reason: "too-large" | "animated" };
+  | { readonly status: "refused"; readonly reason: "too-large" | "animated" | "unreadable" };
 
 /**
  * What becomes of the picture `bytes` hold as it's added to Media: stored as it is, converted, or
- * refused. `undefined` for what isn't a JPEG, a PNG or a WebP with a size it can read. From its
+ * refused. `undefined` for what isn't a WebP, nor a JPEG or PNG with a size it can read. From its
  * header alone: nothing is decoded.
  */
 export function addedImage(bytes: Uint8Array): AddedImage | undefined {
   const webp = sniffWebp(bytes);
   const image = webp ?? sniffImage(bytes);
-  if (image === undefined) return undefined;
+  if (image === undefined) {
+    return looksLikeWebp(bytes) ? { status: "refused", reason: "unreadable" } : undefined;
+  }
   if (webp?.animated === true) return { status: "refused", reason: "animated" };
   const size = { width: image.width, height: image.height };
   const usable = pixels(size) > MAX_ADDED_PIXELS ? undefined : usableSize(size);

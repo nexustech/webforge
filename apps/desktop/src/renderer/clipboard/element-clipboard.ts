@@ -29,7 +29,6 @@ import type {
   ClipboardReadResult,
   ClipboardWriteResult,
 } from "../../shared/ipc/clipboard.js";
-import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import { type AddTarget, addTarget, footerTargetFor, insertAt } from "../add/index.js";
 import { currentPage, type EditorSession } from "../editor/editor-session.js";
 import { labelFor, quotedElementName } from "../editor/labels.js";
@@ -47,7 +46,14 @@ import {
   updateSectionField,
 } from "../editor/shared-sections.js";
 import { reportFailure } from "../log.js";
-import { addMedia, filesPlacedIn, importMessages, putInMedia } from "../media/index.js";
+import {
+  addMedia,
+  filesPlacedIn,
+  type Notify,
+  type PasteSource,
+  putInMedia,
+  tellImport,
+} from "../media/index.js";
 import { siteSession } from "../storage/index.js";
 
 /**
@@ -351,14 +357,14 @@ function withoutAdvancedOnly(
  */
 export async function pasteElements(
   session: ClipboardSession,
-  clipboard: Pick<ClipboardApi, "read">,
-  notify: (message: string) => void,
+  clipboard: PasteSource,
+  notify: Notify,
   linked = false,
   level: EditorLevel = "simple",
 ): Promise<boolean> {
   let result: ClipboardReadResult;
   try {
-    result = await clipboard.read(siteSession());
+    result = await clipboard.read();
   } catch (error) {
     reportFailure("clipboard.paste", error);
     result = { status: "failed", reason: "unknown" };
@@ -370,7 +376,7 @@ export async function pasteElements(
     }
   }
   if (result.status === "media") {
-    return pasteMedia(session, result.items, result.rejected, notify);
+    return pasteMedia(session, result, notify);
   }
   if (result.status === "address") {
     if (!linked) return pasteVideo(session, result.address, notify);
@@ -588,17 +594,15 @@ function pasteAsImage(session: ClipboardSession, items: readonly MediaMeta[]): b
  * else goes in an Image element of its own (2.9, "Pasted image 'shop.png'"), placed where the Add
  * panel would place one and selected, in the same step; several files, or a page with nowhere for
  * an element, are added to Media ("Added image 'shop.png'"), which a message says. Files Media
- * didn't take are named in a message, as for a drop.
+ * didn't take, and pictures it changed, are named in a message, as for a drop.
  */
 function pasteMedia(
   session: ClipboardSession,
-  items: readonly MediaMeta[],
-  rejected: Extract<MediaImportResult, { status: "imported" }>["rejected"],
-  notify: (message: string) => void,
+  pasted: Extract<ClipboardReadResult, { status: "media" }>,
+  notify: Notify,
 ): boolean {
-  for (const message of importMessages({ status: "imported", items: [], rejected })) {
-    notify(message);
-  }
+  const { items } = pasted;
+  tellImport({ ...pasted, status: "imported" }, notify);
   const [item] = items;
   if (item === undefined) {
     return false;

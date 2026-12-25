@@ -171,6 +171,8 @@ describe("addedImage (#2861)", () => {
     expect(becomes(pngHeader(20_000, 10_000))).not.toEqual(tooLarge);
     expect(becomes(pngHeader(20_000, 10_001))).toEqual(tooLarge);
     expect(becomes(pngHeader(1, 20_000))).toEqual(tooLarge);
+    // One it can't read is a WebP all the same.
+    expect(becomes(webpOf())).toEqual({ status: "refused", reason: "unreadable" });
     expect(becomes(webpOf(webpExtended(80, 60, 0x02)))).toEqual({
       status: "refused",
       reason: "animated",

@@ -1,0 +1,352 @@
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { ElectronApplication, Page } from "@playwright/test";
+import type { MediaId, SiteDoc } from "@webforge/model";
+import { withWebpOrientation } from "@webforge/model/testing";
+import { heroPhoto } from "@webforge/test-utils";
+import { crashReportFiles } from "../app-output.js";
+import { editor } from "./editor.js";
+import { exportFromEditor, type RendererWindow, stubFileDialogs } from "./sites.js";
+import { expect, test as fixture } from "./test.js";
+
+// Pictures a site can't use as they are (#2861): one too tall, one over 50 megapixels and a WebP
+// are made usable as they're added, in a hidden window of their own, by Chromium itself.
+
+const test = fixture.extend({
+  siteFile: {
+    name: "Bakery",
+    build: (site, store) => {
+      site.settings.general.language = "en-GB";
+      const id = "shop" as MediaId;
+      const size = { width: 1600, height: 1000 };
+      const { hash } = store.putAsset({
+        mediaId: id,
+        data: heroPhoto(),
+        mime: "image/jpeg",
+        originalName: "Shop front.jpg",
+        ...size,
+      });
+      site.media = {
+        [id]: {
+          id,
+          hash,
+          name: "shop-front",
+          fileName: "Shop front.jpg",
+          kind: "image",
+          mimeType: "image/jpeg",
+          alt: "Our shop front",
+          ...size,
+        },
+      };
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      home.doc.content = [
+        { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: id } } },
+      ];
+    },
+  },
+  launch: async ({ launch, folder }, use) => {
+    await use({ ...launch, userDataDir: join(folder, "user-data") });
+  },
+});
+
+type Drawn = {
+  readonly type: string;
+  readonly width: number;
+  readonly height: number;
+  readonly colorSpace?: "srgb" | "display-p3";
+  readonly transparent?: boolean;
+};
+
+/**
+ * A picture, made by the editor window's own Chromium: its top left quarter red, its top right
+ * green, its bottom left blue and its bottom right white, or nothing at all with `transparent`.
+ */
+async function picture(page: Page, drawn: Drawn): Promise<Uint8Array> {
+  const base64 = await page.evaluate(
+    async ({ type, width, height, colorSpace = "srgb", transparent = false }) => {
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext("2d", { colorSpace });
+      if (context === null) throw new Error("No canvas");
+      const [x, y] = [width / 2, height / 2];
+      const quarters = [
+        ["1 0 0", 0, 0],
+        ["0 0.6 0", x, 0],
+        ["0 0 1", 0, y],
+        ...(transparent ? [] : [["1 1 1", x, y] as const]),
+      ] as const;
+      for (const [color, left, top] of quarters) {
+        context.fillStyle = `color(${colorSpace} ${color})`;
+        context.fillRect(left, top, x, y);
+      }
+      const blob = await canvas.convertToBlob({ type, quality: 0.9 });
+      if (blob.type !== type) throw new Error(`Made a ${blob.type}`);
+      return new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+        reader.readAsDataURL(blob);
+      });
+    },
+    drawn,
+  );
+  return new Uint8Array(Buffer.from(base64, "base64"));
+}
+
+/** The colour in the middle of each quarter of the picture at `src`: top left and right, then below. */
+const quarters = (page: Page, src: string) =>
+  page.evaluate(async (url) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const context = new OffscreenCanvas(4, 4).getContext("2d");
+    if (context === null) throw new Error("No canvas");
+    context.drawImage(image, 0, 0, 4, 4);
+    const at = (x: number, y: number) => [...context.getImageData(x, y, 1, 1).data];
+    return [at(0, 0), at(3, 0), at(0, 3), at(3, 3)];
+  }, src);
+
+/** Which of red, green, blue, white or nothing each of `colours` is closest to. */
+const named = (colours: readonly (readonly number[])[]) =>
+  colours.map(([red = 0, green = 0, blue = 0, alpha = 0]) => {
+    if (alpha < 128) return "none";
+    if (red > 200 && green > 200 && blue > 200) return "white";
+    if (red > green && red > blue) return "red";
+    return green > blue ? "green" : "blue";
+  });
+
+/** The hidden windows pictures are converted in, as they are now. */
+const converters = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter(({ webContents }) => webContents.getURL().startsWith("webforge-picture:"))
+      .map((window) => ({ visible: window.isVisible(), focused: window.isFocused() })),
+  );
+
+const readSite = (page: Page) =>
+  page.evaluate(async () => {
+    const { project } = (window as unknown as RendererWindow).webforge;
+    return ((await project.readSite()) as { site?: SiteDoc }).site;
+  });
+
+/** Media's item with this file name, once the site has saved it. */
+async function saved(page: Page, fileName: string) {
+  const find = async () =>
+    Object.values((await readSite(page))?.media ?? {}).find((item) => item.fileName === fileName);
+  await expect.poll(async () => (await find()) !== undefined, { message: fileName }).toBe(true);
+  const item = await find();
+  if (item?.kind !== "image") throw new Error(`${fileName} is no image`);
+  return item;
+}
+
+const notice = (page: Page) => page.locator("[data-sonner-toast]");
+
+test("makes each picture a site can't use usable, says so once, and undoes them in one step", async ({
+  app,
+  page,
+  folder,
+}) => {
+  test.slow();
+  const files = {
+    "Whole page.png": await picture(page, { type: "image/png", width: 640, height: 20_000 }),
+    "Market.jpg": await picture(page, { type: "image/jpeg", width: 8700, height: 6000 }),
+    "Banner.webp": await picture(page, {
+      type: "image/webp",
+      width: 900,
+      height: 600,
+      colorSpace: "display-p3",
+    }),
+    "Logo.webp": await picture(page, {
+      type: "image/webp",
+      width: 400,
+      height: 200,
+      transparent: true,
+    }),
+  };
+  const paths = Object.entries(files).map(([name, data]) => {
+    writeFileSync(join(folder, name), data);
+    return join(folder, name);
+  });
+  await app.evaluate(({ dialog }, filePaths) => {
+    Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths }) });
+  }, paths);
+  expect(await converters(app)).toEqual([]);
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  await panel.getByRole("button", { name: "Add images or files…" }).click();
+
+  await expect(
+    notice(page).filter({
+      hasText:
+        "4 images were changed so your site can use them. Made smaller: “Whole page.png” and “Market.jpg”. Converted: “Banner.webp” and “Logo.webp”. To keep a very tall one sharper, crop it first, then add it again.",
+    }),
+  ).toBeVisible({ timeout: 60_000 });
+  // One window did them all, seen by no one.
+  expect(await converters(app)).toEqual([{ visible: false, focused: false }]);
+
+  expect(await saved(page, "Whole page.png")).toMatchObject({
+    mimeType: "image/png",
+    width: 524,
+    height: 16_375,
+  });
+  expect(await saved(page, "Market.jpg")).toMatchObject({
+    mimeType: "image/jpeg",
+    width: 5899,
+    height: 4068,
+  });
+  const banner = await saved(page, "Banner.jpg");
+  expect(banner).toMatchObject({ mimeType: "image/jpeg", width: 900, height: 600, name: "banner" });
+  const logo = await saved(page, "Logo.png");
+  expect(logo).toMatchObject({ mimeType: "image/png", width: 400, height: 200 });
+  const original = (hash: string) => `webforge-media://original/${hash}`;
+  expect(named(await quarters(page, original(logo.hash)))).toEqual([
+    "red",
+    "green",
+    "blue",
+    "none",
+  ]);
+
+  // The WebP's colours are a wide-gamut screen's: the JPEG has them as they look, not their numbers.
+  const looks = await quarters(
+    page,
+    `data:image/webp;base64,${Buffer.from(files["Banner.webp"]).toString("base64")}`,
+  );
+  const made = await quarters(page, original(banner.hash));
+  for (const [index, colour] of looks.entries()) {
+    for (const [channel, value] of colour.entries()) {
+      expect(Math.abs((made[index]?.[channel] ?? 0) - value), `${index}, ${channel}`).toBeLessThan(
+        6,
+      );
+    }
+  }
+
+  // It closes by itself, and leaves no report.
+  await expect.poll(() => converters(app), { timeout: 15_000 }).toEqual([]);
+  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(panel.getByRole("button", { name: "Banner.jpg" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Whole page.png" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Shop front.jpg" })).toBeVisible();
+});
+
+test("Replace… takes a WebP and a very tall picture, and the site exports with each", async ({
+  app,
+  page,
+  folder,
+}) => {
+  test.slow();
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  await panel.getByRole("button", { name: "Shop front.jpg" }).click();
+  const cases = [
+    {
+      file: "Banner.webp",
+      drawn: { type: "image/webp", width: 900, height: 600 },
+      says: "“Banner.webp” was converted to a JPEG.",
+      sized: "900 × 600 px",
+      exported: [
+        "shop-front-640.jpg",
+        "shop-front-640.webp",
+        "shop-front-900.jpg",
+        "shop-front-900.webp",
+      ],
+    },
+    {
+      file: "Menu.png",
+      drawn: { type: "image/png", width: 640, height: 20_000 },
+      says: "“Menu.png” was too tall for a website, so it was made smaller. To keep it sharper, crop it first, then add it again.",
+      sized: "524 × 16375 px",
+      exported: ["shop-front-524.png", "shop-front-524.webp"],
+    },
+  ];
+  for (const { file, drawn, says, sized, exported } of cases) {
+    writeFileSync(join(folder, file), await picture(page, drawn));
+    await stubFileDialogs(app, join(folder, file));
+    await panel.getByRole("button", { name: "Replace…" }).click();
+    await expect(notice(page).filter({ hasText: says })).toBeVisible({ timeout: 30_000 });
+    await expect(panel.getByText(sized)).toBeVisible();
+    // The canvas draws it, where the Hero had the photo.
+    await expect
+      .poll(async () =>
+        editor(page)
+          .canvas.locator("img")
+          .evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
+      )
+      .toBe(true);
+
+    const site = join(folder, `exported-${file}`);
+    await stubFileDialogs(app, site);
+    expect(await exportFromEditor(page, 90_000)).toContain("Saved in the folder");
+    expect(readdirSync(join(site, "assets", "img")).sort()).toEqual(exported);
+    expect(readFileSync(join(site, "index.html"), "utf8")).toContain('alt="Our shop front"');
+  }
+});
+
+test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, page, folder }) => {
+  const size = { width: 600, height: 400 };
+  // Stored on its side: shown, its left edge is its top.
+  const turned = withWebpOrientation(await picture(page, { type: "image/webp", ...size }), size, 6);
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+
+  // From a web page: with no path, so its bytes are sent.
+  await panel.evaluate(
+    (element, bytes) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(
+        new File([new Uint8Array(bytes)], "Oven.webp", { type: "image/webp" }),
+      );
+      element.dispatchEvent(
+        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
+      );
+    },
+    [...turned],
+  );
+  await expect(
+    notice(page).filter({ hasText: "“Oven.webp” was converted to a JPEG." }),
+  ).toBeVisible({ timeout: 30_000 });
+  const dropped = await saved(page, "Oven.jpg");
+  expect(dropped).toMatchObject({ width: 400, height: 600 });
+  const shown = await quarters(page, `webforge-media://original/${dropped.hash}`);
+  expect(named(shown)).toEqual(["blue", "red", "white", "green"]);
+
+  // Copied in the file manager.
+  const path = join(folder, "Counter.webp");
+  writeFileSync(path, turned);
+  await app.evaluate(async ({ clipboard, ClipboardItem }, uri) => {
+    await clipboard.write([
+      new ClipboardItem({ "text/uri-list": new Blob([uri], { type: "text/uri-list" }) }),
+    ]);
+  }, pathToFileURL(path).href);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(
+    notice(page).filter({ hasText: "“Counter.webp” was converted to a JPEG." }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(editor(page).canvas.locator(".site-image img")).toHaveCount(1);
+  expect(await saved(page, "Counter.jpg")).toMatchObject({ width: 400, height: 600 });
+});
+
+test("closes with the editor's window, though a picture's window is still there", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const path = join(folder, "Banner.webp");
+  writeFileSync(path, await picture(page, { type: "image/webp", width: 900, height: 600 }));
+  await stubFileDialogs(app, path);
+  await page.getByRole("tab", { name: "Media" }).click();
+  await page.getByRole("button", { name: "Add images or files…" }).click();
+  await expect(notice(page).filter({ hasText: "was converted to a JPEG" })).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(await converters(app)).toHaveLength(1);
+  // As a person closes it: not waited for, as the app may end before it answers.
+  void app
+    .evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find(({ webContents }) => !webContents.getURL().startsWith("webforge-picture:"))
+        ?.close();
+    })
+    .catch(() => undefined);
+  await app.saidClosed;
+});

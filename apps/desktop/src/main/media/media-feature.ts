@@ -1,12 +1,11 @@
 import type { Protocol } from "electron";
-import { MEDIA_SCHEME, mediaChannels, mediaEvents } from "../../shared/ipc/media.js";
+import { MEDIA_SCHEME, mediaChannels } from "../../shared/ipc/media.js";
 import type { AppFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
 import type { ProjectSession } from "../project-session.js";
-import { type EventWindow, sendEvent } from "../send-event.js";
 import type { WorkerProcess } from "../worker-process.js";
 import { createWorkerRequests } from "../worker-requests.js";
-import { type MediaDialogs, mediaCallsFeature } from "./media-ipc.js";
+import { type ImportsUnderWay, type MediaDialogs, mediaCallsFeature } from "./media-ipc.js";
 import { createMediaResponder } from "./media-protocol.js";
 
 /** What Media is served and imported with (1.16, #985). */
@@ -23,8 +22,8 @@ export type MediaFeatureDeps = {
    * the background wait for them (#1682).
    */
   readonly whenFree: () => Promise<void>;
-  /** The editor's window, told how far adding chosen files has come (#2748). */
-  readonly mainWindow: () => EventWindow | undefined;
+  /** The imports under way, shared with the clipboard's (#2861). */
+  readonly imports: ImportsUnderWay;
 };
 
 /**
@@ -55,8 +54,7 @@ export function mediaFeature(deps: MediaFeatureDeps): AppFeature {
       mediaCallsFeature({
         session: deps.session,
         dialogs: deps.dialogs,
-        sendProgress: (operationId, progress) =>
-          sendEvent(deps.mainWindow(), mediaEvents.chooseProgress, operationId, progress),
+        imports: deps.imports,
       }).register(ipc, isTrustedSender);
       // For the site the renderer was loaded for only (R6); a window loaded again starts again.
       registerDomain(

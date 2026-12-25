@@ -22,6 +22,7 @@ import { createHandOff, handOffWindow } from "./hand-off.js";
 import { editorWindows } from "./hidden-windows.js";
 import { logFailure } from "./log.js";
 import { createMainWindows } from "./main-window.js";
+import { createPictures } from "./media/pictures.js";
 import { createMyThemes } from "./my-themes.js";
 import { openPreferencesStore } from "./preferences.js";
 import { ProjectSession } from "./project-session.js";
@@ -96,6 +97,13 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const credentials = createKeychainCredentialStore(app.getPath("userData"), electron.safeStorage);
   // The copy kept of a site before an update changes its format, and saving it (#1525, UC-2).
   const keptCopies = createKeptCopies(backups, app.getVersion(), () => lifecycle.mainWindow());
+  // Makes added pictures a site can't use into ones it can, in a hidden window (#2861).
+  const pictures = createPictures({
+    electron,
+    pageScript: join(parts.dir, "../preload/picture-view.cjs"),
+    mayStart: () => !lifecycle.quitting && lifecycle.mainWindow() !== undefined,
+    reportCrash: (exitCode) => crashReports.reportWorkerExit("picture-view", exitCode),
+  });
   const projectSession = new ProjectSession(
     {},
     {
@@ -105,6 +113,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
         () => parts.startStorageWriter(storageWriterScript),
         (crash) => crashReports.reportThread("storage-writer", crash),
       ),
+      pictures,
       // The site as it was before each day's first change, in Version History (F-SITE-4, 4.6).
       dailyVersion: { kept: versionsKept },
       beforeFormatChange: keptCopies.beforeFormatChange,
@@ -269,6 +278,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     canvasStyles,
     componentCompiler,
     componentViewScript: join(parts.dir, "../preload/component-view.cjs"),
+    pictures: pictures.feature,
     updates,
     ai,
     dialogs,

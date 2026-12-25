@@ -1,4 +1,4 @@
-import { mediaMetaSchema, sha256HexSchema } from "@webforge/model";
+import { IMAGE_MIME_TYPES, mediaMetaSchema, sha256HexSchema } from "@webforge/model";
 import { z } from "zod";
 import { FILE_REFUSALS } from "../file-refusals.js";
 import type { DomainApi } from "../ipc-api.js";
@@ -54,10 +54,14 @@ export const rejectedFileSchema = z.strictObject({
   fileName: z.string().min(1).max(255),
   /**
    * - `unsupported`: not a file Media takes, judged by its bytes.
-   * - `too-large`: over 50 MB or 50 megapixels.
+   * - `too-large`: over 50 MB or 200 megapixels, or too thin for any size a site can use.
    * - `not-text`: named as plain text or CSV, but not text (another kind of file renamed).
    * - `not-image`, `not-file`: one Media takes, but a document where an image was wanted, or an
    *   image where a document was (#2752).
+   * - `animated`: a moving WebP (#2861).
+   * - `unreadable`: a picture that couldn't be decoded.
+   * - `not-converted`: a picture a site can't use as it is, which couldn't be made into one it can:
+   *   nothing the picture is to blame for.
    */
   reason: z.enum(FILE_REFUSALS),
 });
@@ -66,7 +70,22 @@ export const rejectedFileSchema = z.strictObject({
 export type RejectedFile = z.infer<typeof rejectedFileSchema>;
 
 /**
- * Outcome of an import. Each imported file is stored, unmodified, in the open site's file and comes
+ * A picture made into one a site can use as it was added (#2861): the Media item it became, by id,
+ * the name it was added by, the type it became if another, and why it was made smaller, if it was.
+ */
+export const changedImageSchema = z.strictObject({
+  id: z.string().min(1).max(100),
+  fileName: z.string().min(1).max(255),
+  type: z.enum(IMAGE_MIME_TYPES).exactOptional(),
+  size: z.enum(["large", "tall"]).exactOptional(),
+});
+
+/** See {@link changedImageSchema}. */
+export type ChangedImage = z.infer<typeof changedImageSchema>;
+
+/**
+ * Outcome of an import. Each imported file is stored in the open site's file, unmodified but for the
+ * pictures in `changed` (left out when there are none), and comes
  * back as a Media item for the renderer to add to the site, as one undoable step. Its `name` is
  * made from the file name; the renderer makes it unique among the site's Media.
  */
@@ -75,6 +94,7 @@ const importResultSchema = z.discriminatedUnion("status", [
     status: z.literal("imported"),
     items: z.array(mediaMetaSchema),
     rejected: z.array(rejectedFileSchema),
+    changed: z.array(changedImageSchema).exactOptional(),
   }),
   z.strictObject({ status: z.literal("canceled") }),
   // `stale-session`: another site opened since the renderer loaded (R6).
@@ -99,12 +119,13 @@ export function mediaImageUrl(item: { readonly hash: string }, size: "thumbnail"
 export const mediaChannels = {
   /**
    * Imports files dropped on Webforge (F-ED-5) into the open site's file, if it is still the
-   * opening `sessionId` names.
+   * opening `sessionId` names. As operation `operationId` (A14, #2861), which `cancelImport` stops.
    */
   import: {
     channel: "media:import",
     request: z.tuple([
       sessionIdSchema,
+      operationIdSchema,
       z
         .array(droppedFileSchema)
         .min(1)
@@ -120,7 +141,7 @@ export const mediaChannels = {
   /**
    * Asks for the files `wanted` with a native dialog, then imports them, as `import` does: only if
    * the open site is still the opening `sessionId` names. As operation `operationId` (A14, #2748): its
-   * progress (`chooseProgress`) and its cancel (`cancelChoose`) name it, and an id already under
+   * progress (`importProgress`) and its cancel (`cancelImport`) name it, and an id already under
    * way is refused (`canceled`).
    */
   choose: {
@@ -129,11 +150,12 @@ export const mediaChannels = {
     response: importResultSchema,
   },
   /**
-   * Stops adding the files of `choose` `operationId`, if it is under way: before its next file, and
-   * it answers `imported` with the files that came in before then. No other operation stops.
+   * Stops the import `operationId` (chosen, dropped or pasted files), if it is under way: at once
+   * while a picture is converted (#2861), else before its next file. It answers `imported` with the
+   * files that came in before then. No other operation stops.
    */
-  cancelChoose: {
-    channel: "media:cancel-choose",
+  cancelImport: {
+    channel: "media:cancel-import",
     request: z.tuple([operationIdSchema]),
     response: z.null(),
   },
@@ -162,27 +184,28 @@ export const mediaInternalChannels = {
     channel: "media:import-paths",
     request: z.tuple([
       sessionIdSchema,
+      operationIdSchema,
       z.array(z.string().min(1).max(4096)).min(1).max(MAX_MEDIA_FILES),
     ]),
     response: importResultSchema,
   },
 } as const;
 
-/** How far adding the chosen files has come: `done` of `total`, told from 0 once they're chosen. */
-const chooseProgressSchema = z.strictObject({
+/** How far adding files has come: `done` of `total`, told from 0 once they're known. */
+const mediaProgressSchema = z.strictObject({
   done: z.number().int().min(0).max(MAX_MEDIA_FILES),
   total: z.number().int().min(1).max(MAX_MEDIA_FILES),
 });
 
-/** How far adding the chosen files has come. */
-export type ChooseProgress = z.infer<typeof chooseProgressSchema>;
+/** How far adding chosen or pasted files has come. */
+export type MediaProgress = z.infer<typeof mediaProgressSchema>;
 
 /** Messages the main process sends to the renderer in the `media` domain. */
 export const mediaEvents = {
-  /** How far `choose` `operationId` has come, from the moment the files are chosen (#2748). */
-  chooseProgress: {
-    channel: "media:choose-progress",
-    args: z.tuple([operationIdSchema, chooseProgressSchema]),
+  /** How far a `choose` (#2748) or a paste (#2861) has come, from the moment its files are known. */
+  importProgress: {
+    channel: "media:import-progress",
+    args: z.tuple([operationIdSchema, mediaProgressSchema]),
   },
 } as const satisfies Record<string, IpcEvent>;
 
@@ -190,16 +213,17 @@ export const mediaEvents = {
 export type MediaApi = DomainApi<
   typeof mediaChannels,
   {
-    /** Calls `listener` with each `choose`'s progress, by its operation. Returns a stop function. */
-    readonly onChooseProgress: (
-      listener: (operationId: string, progress: ChooseProgress) => void,
+    /** Calls `listener` with each `choose`'s and paste's progress, by its operation. Returns a stop function. */
+    readonly onImportProgress: (
+      listener: (operationId: string, progress: MediaProgress) => void,
     ) => () => void;
     /**
      * Imports dropped `files` by their paths on this computer (R13b): the preload reads each one's
-     * path, and main reads the files. `withoutPath` lists the files that had none, by index.
+     * path, and main reads the files, as operation `operationId`. `withoutPath` lists the files that had none, by index.
      */
     readonly importFiles: (
       sessionId: string,
+      operationId: string,
       files: readonly File[],
     ) => Promise<{ readonly result: MediaImportResult; readonly withoutPath: readonly number[] }>;
   }

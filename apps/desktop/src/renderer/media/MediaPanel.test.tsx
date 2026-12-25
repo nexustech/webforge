@@ -22,7 +22,7 @@ import {
   sessionWith,
 } from "../testing/fixtures.js";
 import { spokenText } from "../testing/spoken.test-helper.js";
-import { MediaPanel } from "./MediaPanel.js";
+import { MediaPanel, type MediaPanelProps } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
 
 let container: HTMLDivElement;
@@ -52,9 +52,11 @@ async function render(
   askFirst: AskFirst = askFirstForTest(),
 ) {
   const media = {
-    import: vi.fn(api.import ?? (async () => imported([photo]))),
+    import: vi.fn<MediaPanelProps["media"]["import"]>(
+      api.import ?? (async () => imported([photo])),
+    ),
     // As for files from a web page: none has a path, so all are sent as bytes.
-    importFiles: vi.fn(async (_session: string, files: readonly File[]) => ({
+    importFiles: vi.fn(async (_session: string, _operation: string, files: readonly File[]) => ({
       result: imported([]),
       withoutPath: files.map((_, index) => index),
     })),
@@ -100,7 +102,7 @@ describe("MediaPanel", () => {
 
     expect(container.textContent).toContain("No images or files yet.");
     expect(
-      [api.import, api.importFiles, api.choose, api.cancelChoose].some(
+      [api.import, api.importFiles, api.choose, api.cancelImport].some(
         (call) => call.mock.calls.length > 0,
       ),
     ).toBe(false);
@@ -135,12 +137,12 @@ describe("MediaPanel", () => {
       container.querySelector("section")?.dispatchEvent(drop);
     });
 
-    expect(api.import).toHaveBeenCalledWith(expect.any(String), [
+    expect(api.import).toHaveBeenCalledWith(expect.any(String), expect.any(String), [
       { fileName: "prices.pdf", data: new Uint8Array([0x25]) },
     ]);
     expect(media()[prices.id]).toEqual(prices);
     expect(notify).toHaveBeenCalledWith(
-      "“logo.gif” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+      "“logo.gif” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, WebP, PDF or an Office file, then add it again.",
     );
   });
 
@@ -178,6 +180,8 @@ describe("MediaPanel", () => {
       await act(async () => second(imported([prices])));
 
       expect(api.import).toHaveBeenCalledTimes(2);
+      // Main is asked to stop the request under way too: a picture it's converting (#2861).
+      expect(api.cancelImport).toHaveBeenCalledExactlyOnceWith(api.import.mock.calls[0]?.[1]);
       expect(Object.keys(media())).toEqual([photo.id, prices.id]);
       // One step, said with Undo, as every step's Undo notice is.
       expect(announced).toEqual(["Added 2 of 3 to Media"]);
@@ -240,7 +244,7 @@ describe("MediaPanel", () => {
       expect(title).toBe("Adding to Media…");
       expect(shown).toMatchObject({ description: "1 of 3 added", action: { label: "Cancel" } });
       pressCancel(shown);
-      expect(api.cancelChoose).toHaveBeenCalledWith(api.choose.mock.calls[0]?.[1]);
+      expect(api.cancelImport).toHaveBeenCalledWith(api.choose.mock.calls[0]?.[1]);
       await act(async () => chooser.finish(imported([photo])));
 
       expect(Object.keys(media())).toEqual([photo.id]);

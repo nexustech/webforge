@@ -3,6 +3,7 @@ import type { MediaMeta } from "@webforge/model";
 import { z } from "zod";
 import { mediaStatusInput, requestMediaInput } from "../../shared/ai-tools.js";
 import { type AiRequest, type AiResponse, ANSWER_WITHIN_MS } from "../../shared/ipc/ai.js";
+import type { ChangedImage } from "../../shared/ipc/media.js";
 
 /**
  * How long a request for pictures waits for the person, then closes with nothing added. A change's
@@ -20,8 +21,14 @@ export type MediaRequestDeps = {
    * `signal` aborts when it has waited too long: the question closes, and nothing is added.
    */
   readonly ask: (asked: MediaAsk, signal: AbortSignal) => Promise<boolean>;
-  /** Webforge's own Add files dialog: what the person chose, imported; none if they cancelled. */
-  readonly choose: () => Promise<readonly MediaMeta[]>;
+  /**
+   * Webforge's own Add files dialog: what the person chose, imported, with the pictures changed as
+   * they came in (#2861); none if they cancelled.
+   */
+  readonly choose: () => Promise<{
+    readonly items: readonly MediaMeta[];
+    readonly changed: readonly ChangedImage[];
+  }>;
   /** Puts what they chose in Media, as one undo step of the person's own. */
   readonly add: (items: readonly MediaMeta[]) => void;
   /** Whether the person is busy otherwise: typing, a drag, or another question. */
@@ -69,6 +76,15 @@ const notFound = (requestId: number): AiResponse => ({
   status: "not-found",
   message: `There is no media request ${requestId} waiting: it ended when the site closed, or long ago. The media query lists what the site has.`,
 });
+
+/** What an app is told of a picture that isn't as the person's own file is (#2861). */
+const changeOf = ({ fileName, type, size }: ChangedImage): string =>
+  [
+    type === undefined ? "" : `converted from "${fileName}"`,
+    size === undefined ? "" : "made smaller",
+  ]
+    .filter((part) => part !== "")
+    .join(" and ");
 
 /** The window's answers to `requestMedia` and `mediaStatus`, and what ends them with the site. */
 type MediaRequests = {
@@ -119,13 +135,16 @@ export function createMediaRequests(deps: MediaRequestDeps): MediaRequests {
     }
     if (!chose) return { status: "declined", message: "The person didn't add files." };
     if (open?.id === id) open.step = "choosing";
-    const items = await deps.choose();
+    const { items, changed } = await deps.choose();
     if (items.length === 0) return { status: "declined", message: "The person chose no files." };
     deps.add(items);
     return {
       status: "done",
       data: {
-        added: items.map(({ id: mediaId, fileName, kind }) => ({ id: mediaId, fileName, kind })),
+        added: items.map(({ id: mediaId, fileName, kind }) => {
+          const change = changed.find((each) => each.id === mediaId);
+          return { id: mediaId, fileName, kind, ...(change && { changed: changeOf(change) }) };
+        }),
       },
     };
   };

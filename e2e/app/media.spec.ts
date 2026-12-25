@@ -33,7 +33,7 @@ type MediaWindow = {
         operationId: string,
         wanted: { files: "one" | "several"; kind: "image" | "file" | "any" },
       ): Promise<{ status: string; items?: ImportedItem[] }>;
-      onChooseProgress(
+      onImportProgress(
         listener: (operationId: string, progress: { done: number; total: number }) => void,
       ): () => void;
     };
@@ -193,7 +193,7 @@ test("imports files chosen in the dialog, telling how far they've come (#2748)",
     const { project, media } = (window as unknown as MediaWindow).webforge;
     const operationId = crypto.randomUUID();
     const told: unknown[] = [];
-    const stop = media.onChooseProgress((id, progress) => {
+    const stop = media.onImportProgress((id, progress) => {
       if (id === operationId) told.push(progress);
     });
     try {
