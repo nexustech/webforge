@@ -22,6 +22,7 @@ type MediaWindow = {
     media: {
       import(
         sessionId: string,
+        operationId: string,
         files: { fileName: string; data: Uint8Array }[],
       ): Promise<{
         status: string;
@@ -138,7 +139,7 @@ test("imports a dropped photo unmodified and shows its thumbnail and original", 
   const result = await page.evaluate(
     async (bytes) => {
       const { project, media } = (window as unknown as MediaWindow).webforge;
-      return media.import((await project.getCurrent())?.sessionId ?? "", [
+      return media.import((await project.getCurrent())?.sessionId ?? "", "adding", [
         { fileName: "Shop front.jpg", data: new Uint8Array(bytes) },
         { fileName: "notes.html", data: new TextEncoder().encode("<p>hello</p>") },
       ]);
@@ -541,7 +542,7 @@ test.describe(() => {
     await expect(panel.getByText("1600 × 1000 px")).toBeVisible();
     expect(await opened()).toEqual({
       title: "Choose a Replacement",
-      extensions: ["jpg", "jpeg", "png"],
+      extensions: ["jpg", "jpeg", "png", "webp"],
     });
 
     await answerMediaDialog(app, [sign, oven]);
@@ -584,7 +585,10 @@ test.describe(() => {
 
     await expect(page.getByText("“Prices.pdf” isn't an image, so it wasn't added.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Image Change image…" })).toBeVisible();
-    expect(await opened()).toEqual({ title: "Add Images", extensions: ["jpg", "jpeg", "png"] });
+    expect(await opened()).toEqual({
+      title: "Add Images",
+      extensions: ["jpg", "jpeg", "png", "webp"],
+    });
   });
 });
 
@@ -594,7 +598,7 @@ test("takes documents by their name and content, and rejects a renamed program (
   const result = await page.evaluate(
     async ({ docx }) => {
       const { project, media } = (window as unknown as MediaWindow).webforge;
-      return media.import((await project.getCurrent())?.sessionId ?? "", [
+      return media.import((await project.getCurrent())?.sessionId ?? "", "adding", [
         { fileName: "Price list.docx", data: new Uint8Array(docx) },
         { fileName: "Opening times.csv", data: new TextEncoder().encode("Day,Opens\nMon,9:00\n") },
         // A Windows program renamed to look like a PDF.

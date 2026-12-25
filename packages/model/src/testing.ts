@@ -225,13 +225,16 @@ export function webpPicture(
   return webpChunk("VP8 ", data);
 }
 
-/** `webp`, one picture chunk only as the simplest file is, saying it's shown at `orientation`. */
+/** `webp` saying it's shown at `orientation`: one as simple as can be, or extended already. */
 export function withWebpOrientation(
   webp: Uint8Array,
   size: { readonly width: number; readonly height: number },
   orientation: number,
 ): Uint8Array {
   const exif = webpChunk("EXIF", orientationExif(orientation));
+  const extended = webp[15] === 0x58; // "VP8X", its first chunk of 18 bytes.
+  const flags = extended ? (webp[20] ?? 0) : 0;
   // 0x08: it has EXIF.
-  return webpOf(webpExtended(size.width, size.height, 0x08), webp.subarray(12), exif);
+  const header = webpExtended(size.width, size.height, flags | 0x08);
+  return webpOf(header, webp.subarray(extended ? 30 : 12), exif);
 }

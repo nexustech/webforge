@@ -3,7 +3,7 @@ import { type MediaId, type MediaMeta, mediaNameFor, newId } from "@webforge/mod
 import { type ChangedImage, MAX_MEDIA_FILES, type RejectedFile } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { SessionSite } from "../session-site.js";
-import type { ImportFileResult } from "../site/site-media.js";
+import type { ImportFileResult } from "../site/site-import.js";
 
 /**
  * A file to import: one the main process found (chosen in the dialog, dropped, or copied in the

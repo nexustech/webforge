@@ -1,16 +1,6 @@
-import {
-  FILE_MIME_TYPES,
-  IMAGE_MIME_TYPES,
-  type ImageConversion,
-  type MediaMeta,
-} from "@webforge/model";
+import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, type MediaMeta } from "@webforge/model";
 import type { BlobAsset, NewBlob, StoredBlob } from "@webforge/storage";
 import type { StaleReason } from "../../shared/ipc/project.js";
-import type {
-  ImportSource,
-  PreparedImport,
-  PrepareOutcome,
-} from "../../shared/storage-writer-protocol.js";
 import { BUNDLE_MIME_TYPES } from "../bundle/bundle-download.js";
 import { log } from "../log.js";
 import type { SiteStore } from "./site-store.js";
@@ -28,24 +18,6 @@ export type StoreBlobsResult =
   | { readonly status: "stored"; readonly hashes: readonly string[] }
   | { readonly status: "failed"; readonly reason: StaleReason | "read-only" | "unknown" };
 
-/**
- * What came of importing a file into the open site (R13b): stored, with what the storage writer
- * learnt of it, and the name it's stored by; not a file Media takes; not a file at all; stopped;
- * or why it couldn't be stored. A picture made usable (#2861) says how, with `conversion`.
- */
-export type ImportFileResult =
-  | ({
-      readonly status: "stored";
-      readonly fileName: string;
-      readonly conversion?: ImageConversion;
-    } & Omit<PreparedImport, "status" | "token">)
-  | { readonly status: "canceled" }
-  | Extract<PrepareOutcome, { status: "rejected" | "skipped" }>
-  | Extract<StoreAssetResult, { status: "failed" }>;
-
-/** Where an imported file's bytes come from: a file the main process found, or bytes. */
-export type { ImportSource };
-
 /** The bytes of a Media file in the site, by hash: Media's files and the site code's (3.9), never a document. */
 export function readMedia(site: SiteStore, hash: string): Promise<StoredBlob | undefined> {
   return site.withStore(
@@ -59,110 +31,6 @@ export function readMedia(site: SiteStore, hash: string): Promise<StoredBlob | u
     },
     () => undefined,
   );
-}
-
-function importFailed(): Extract<StoreAssetResult, { status: "failed" }> {
-  log.error("Webforge could not store an imported file");
-  return { status: "failed", reason: "unknown" };
-}
-
-/** How a file is imported: see {@link importFile}. */
-export type ImportFileOptions = {
-  /** The only kind of file wanted (#2752). */
-  readonly kind?: MediaMeta["kind"];
-  /** Stops it while its picture is converted; past that it's stored. */
-  readonly signal?: AbortSignal;
-};
-
-/** The ending each type of picture is stored with. */
-const ENDINGS = { "image/jpeg": ".jpg", "image/png": ".png" } as const;
-
-/** `fileName` with the ending of what it was made into, unless it was that already. */
-function nameAs(fileName: string, { mimeType, why }: ImageConversion): string {
-  if (!why.type) return fileName;
-  return `${fileName.replace(/\.webp$/i, "").slice(0, 250) || "image"}${ENDINGS[mimeType]}`;
-}
-
-/** An import ready to store, by the name it's stored by; see {@link ImportFileResult}. */
-type ReadyImport = PreparedImport & {
-  readonly fileName: string;
-  readonly conversion?: ImageConversion;
-};
-
-/**
- * Reads, checks and hashes a file, outside the gate: saves go on meanwhile, however slow the file
- * is to read (a network share), and a file that never opens holds up only its import. A picture a
- * site can't use as it is (#2861) is made into one it can, and that is checked as any file is.
- */
-async function prepareFile(
-  site: SiteStore,
-  fileName: string,
-  source: ImportSource,
-  { kind, signal }: ImportFileOptions,
-): Promise<ReadyImport | Exclude<ImportFileResult, { status: "stored" }>> {
-  const prepared = await site.writer.ask("prepare", { fileName, source, kind });
-  if (prepared.status === "failed") return importFailed();
-  if (prepared.status === "prepared") return { ...prepared, fileName };
-  if (prepared.status !== "convert") return prepared;
-  const { data, to } = prepared;
-  const converted = await site.pictures.convert(data, to, signal);
-  // The site may have closed, which stops it too.
-  const stale = site.staleReason();
-  if (stale !== undefined) return { status: "failed", reason: stale };
-  if (converted.status === "canceled") return converted;
-  if (converted.status === "failed") return { status: "rejected", reason: converted.reason };
-  const name = nameAs(fileName, to);
-  const made = await site.writer.ask("prepare", {
-    fileName: name,
-    source: { data: converted.data },
-    kind: "image",
-  });
-  if (made.status === "failed") return importFailed();
-  if (made.status === "prepared") {
-    const { media } = made;
-    if (media.kind === "image" && media.mimeType === to.mimeType && media.width === to.width) {
-      return { ...made, fileName: name, conversion: to };
-    }
-    site.writer.discard(made);
-  }
-  // Not what was asked for: one is never converted twice.
-  return { status: "rejected", reason: "not-converted" };
-}
-
-/** Imports a file as Media item `mediaId`'s asset (1.16, R13b). */
-export async function importFile(
-  site: SiteStore,
-  mediaId: string,
-  fileName: string,
-  source: ImportSource,
-  options: ImportFileOptions = {},
-): Promise<ImportFileResult> {
-  // Asked per file, after the call may have waited, as well as before it (R6, R13b).
-  const stale = site.staleReason();
-  if (stale !== undefined) return { status: "failed", reason: stale };
-  const prepared = await prepareFile(site, fileName, source, options);
-  if (prepared.status !== "prepared") return prepared;
-  // Then store it alone, the bytes and the asset together: the main process's reads and saves
-  // wait at the gate, as promises, and nothing of the import is written on its thread.
-  const stored = await site.writerTurn<ImportFileResult | "stored" | "not-stored">(
-    async (sitePath, writer) => {
-      const outcome = await writer.ask("store", {
-        prepared: prepared.token,
-        sitePath,
-        mediaId,
-        originalName: prepared.fileName,
-      });
-      return outcome.status === "stored" ? "stored" : "not-stored";
-    },
-    (reason) => {
-      site.writer.discard(prepared);
-      return { status: "failed", reason };
-    },
-  );
-  if (stored === "not-stored") return importFailed();
-  if (stored !== "stored") return stored;
-  const { token: _token, status: _status, ...facts } = prepared;
-  return { status: "stored", ...facts };
 }
 
 /**

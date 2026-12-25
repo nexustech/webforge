@@ -3,7 +3,6 @@ import { PICTURE_VIEW_SCHEME } from "../../shared/picture-view-protocol.js";
 import type { AppFeature } from "../app-feature.js";
 import type { AppElectron } from "../app-parts.js";
 import { logFailure } from "../log.js";
-import { sealedWindows } from "../sealed-windows.js";
 import type { PictureConverter } from "./picture-converter.js";
 
 /** What makes added pictures usable, as a site's imports ask it (#2861). */
@@ -27,7 +26,10 @@ export type PicturesDeps = {
 export function createPictures(deps: PicturesDeps): Pictures & { readonly feature: AppFeature } {
   let converter: Promise<PictureConverter> | undefined;
   const make = async () => {
-    const { createPictureConverter } = await import("./picture-converter.js");
+    const [{ createPictureConverter }, { sealedWindows }] = await Promise.all([
+      import("./picture-converter.js"),
+      import("../sealed-windows.js"),
+    ]);
     return createPictureConverter({
       open: sealedWindows(
         deps.electron,

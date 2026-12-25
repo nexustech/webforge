@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ElectronApplication, Page } from "@playwright/test";
-import type { MediaId, SiteDoc } from "@webforge/model";
+import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
 import { withWebpOrientation } from "@webforge/model/testing";
 import { heroPhoto } from "@webforge/test-utils";
 import { crashReportFiles } from "../app-output.js";
@@ -93,7 +93,21 @@ async function picture(page: Page, drawn: Drawn): Promise<Uint8Array> {
   return new Uint8Array(Buffer.from(base64, "base64"));
 }
 
-/** The colour in the middle of each quarter of the picture at `src`: top left and right, then below. */
+/** The picture stored under `hash`, as a `data:` address, which a page may read the pixels of. */
+const stored = (app: ElectronApplication, { hash, mimeType }: ImageMeta) =>
+  app.evaluate(
+    async ({ BrowserWindow }, { url, type }) => {
+      const editorWindow = BrowserWindow.getAllWindows().find(({ webContents }) =>
+        webContents.getURL().startsWith("webforge-app:"),
+      );
+      const response = await editorWindow?.webContents.session.fetch(url);
+      if (response?.ok !== true) throw new Error("The picture isn't stored");
+      return `data:${type};base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`;
+    },
+    { url: `webforge-media://original/${hash}`, type: mimeType },
+  );
+
+/** The colour in each quarter of the picture at `src`: top left and right, then below. */
 const quarters = (page: Page, src: string) =>
   page.evaluate(async (url) => {
     const image = new Image();
@@ -198,8 +212,7 @@ test("makes each picture a site can't use usable, says so once, and undoes them 
   expect(banner).toMatchObject({ mimeType: "image/jpeg", width: 900, height: 600, name: "banner" });
   const logo = await saved(page, "Logo.png");
   expect(logo).toMatchObject({ mimeType: "image/png", width: 400, height: 200 });
-  const original = (hash: string) => `webforge-media://original/${hash}`;
-  expect(named(await quarters(page, original(logo.hash)))).toEqual([
+  expect(named(await quarters(page, await stored(app, logo)))).toEqual([
     "red",
     "green",
     "blue",
@@ -211,7 +224,7 @@ test("makes each picture a site can't use usable, says so once, and undoes them 
     page,
     `data:image/webp;base64,${Buffer.from(files["Banner.webp"]).toString("base64")}`,
   );
-  const made = await quarters(page, original(banner.hash));
+  const made = await quarters(page, await stored(app, banner));
   for (const [index, colour] of looks.entries()) {
     for (const [channel, value] of colour.entries()) {
       expect(Math.abs((made[index]?.[channel] ?? 0) - value), `${index}, ${channel}`).toBeLessThan(
@@ -256,7 +269,8 @@ test("Replace… takes a WebP and a very tall picture, and the site exports with
       drawn: { type: "image/png", width: 640, height: 20_000 },
       says: "“Menu.png” was too tall for a website, so it was made smaller. To keep it sharper, crop it first, then add it again.",
       sized: "524 × 16375 px",
-      exported: ["shop-front-524.png", "shop-front-524.webp"],
+      // Nothing in it is transparent, so its fallback is a JPEG (X2).
+      exported: ["shop-front-524.jpg", "shop-front-524.webp"],
     },
   ];
   for (const { file, drawn, says, sized, exported } of cases) {
@@ -307,7 +321,7 @@ test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, pa
   ).toBeVisible({ timeout: 30_000 });
   const dropped = await saved(page, "Oven.jpg");
   expect(dropped).toMatchObject({ width: 400, height: 600 });
-  const shown = await quarters(page, `webforge-media://original/${dropped.hash}`);
+  const shown = await quarters(page, await stored(app, dropped));
   expect(named(shown)).toEqual(["blue", "red", "white", "green"]);
 
   // Copied in the file manager.
