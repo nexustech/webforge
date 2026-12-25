@@ -15,7 +15,9 @@ import {
  * and each reply, draft and model list holds it from start to end, a question's wait included. It
  * stops five minutes after the last lets go, or at once when its sign-in goes or Webforge quits.
  *
- * The SDK puts the runtime's last output in its errors' messages: only our own codes are logged.
+ * The SDK puts the runtime's last output in its errors' messages: Webforge's log is given our own
+ * codes only. The SDK also copies each line the program writes to its error output to ours, which
+ * the log file doesn't hold, but a terminal, or a Linux session's journal, does.
  */
 
 /** How long it's kept with nothing holding it. */
@@ -75,8 +77,6 @@ type Run = {
   program?: Program;
   holds: number;
   idle?: ReturnType<typeof setTimeout>;
-  /** Stopped for good, as at a sign-out, whether or not it had started. */
-  stopped: boolean;
 };
 
 type Program = { readonly client: CopilotClient; readonly folder: RunFolder };
@@ -98,6 +98,8 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
   const startFailed = createPerMinute(1, () => performance.now());
   /** Whether another provider is chosen now. */
   let left = false;
+  /** How many times it was stopped: whoever asked for it before one is given none after it. */
+  let stops = 0;
   /** The run given out now. */
   let current: Run | undefined;
   /** The runs being ended, for a stop to wait for: one that hung is given up while it still runs. */
@@ -105,10 +107,12 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
 
   /** Starts `run`'s program: undefined if it couldn't, or was stopped first. */
   const start = async (run: Run): Promise<Program | undefined> => {
+    const before = stops;
+    let folder: RunFolder | undefined;
     try {
       await options.swept;
-      const folder = await makeRunFolder(options.userData);
-      if (run.stopped) {
+      folder = await makeRunFolder(options.userData);
+      if (stops !== before) {
         await removeRunFolder(folder.path);
         return undefined;
       }
@@ -135,17 +139,18 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
       return program;
     } catch {
       // Stopped as it started: whoever stopped it ends it.
-      if (run.stopped) return undefined;
+      if (stops !== before) return undefined;
       log.error("Webforge could not start Copilot", { code: "copilot-start" });
       startFailed.count();
       if (run.program !== undefined) await end(run.program);
+      else if (folder !== undefined) await removeRunFolder(folder.path);
       return undefined;
     }
   };
 
   const begin = (): Run => {
     const { promise: started, resolve } = Promise.withResolvers<Program | undefined>();
-    const run: Run = { started, holds: 0, stopped: false };
+    const run: Run = { started, holds: 0 };
     void start(run).then(resolve);
     return run;
   };
@@ -189,7 +194,7 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
 
   return {
     hold: async () => {
-      left = false;
+      const before = stops;
       for (;;) {
         const kept = current;
         if (kept === undefined && startFailed.full()) return { status: "start-failed" };
@@ -197,7 +202,7 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
         current = run;
         const release = holding(run);
         const program = await run.started;
-        if (run.stopped) return { status: "stopped" };
+        if (stops !== before) return { status: "stopped" };
         if (program === undefined) {
           if (current === run) current = undefined;
           return { status: "start-failed" };
@@ -208,7 +213,8 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
           () => true,
           () => false,
         );
-        if (run.stopped) return { status: "stopped" };
+        // Stopped meanwhile, this run or one that took its place: none is started after it.
+        if (stops !== before) return { status: "stopped" };
         if (answers) return held;
         // It has crashed, or hangs, and nothing said so: another takes its place.
         void letGo(run);
@@ -219,10 +225,8 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
       if (left && current?.holds === 0) void letGo(current);
     },
     stop: async () => {
-      if (current !== undefined) {
-        current.stopped = true;
-        void letGo(current);
-      }
+      stops += 1;
+      if (current !== undefined) void letGo(current);
       await Promise.all(endings);
     },
   };

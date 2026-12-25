@@ -14,7 +14,8 @@ import type { TokenSource } from "./token-source.js";
  * 1. **Asked for:** exactly our tools by name, and our system text in place of its own.
  * 2. **Refused:** a permission for anything but our tools, and our message put back as the
  *    runtime has added the date to it.
- * 3. **Checked:** its tool list, before the first message ({@link openSession}).
+ * 3. **Checked:** its tool list, before the first message ({@link openSession}). Its system text
+ *    isn't yet: 6.37c's second part checks what the runtime says it sent, with each reply.
  * 4. **Tested:** `copilot-guard.test.ts` reads the whole request the pinned runtime sends.
  */
 
@@ -38,8 +39,14 @@ export type SessionAsk = {
 export type SessionCall = { readonly id: string; readonly name: string; readonly input: unknown };
 type SessionAnswer = { readonly text: string; readonly failed: boolean };
 
-/** How long the runtime may take to say what tools it has, and to close a session. */
-const ANSWER_MS = 5_000;
+/**
+ * How long each step of opening a session may take: it asks GitHub about the token first, which may
+ * need a new one, and the program may still be loading on a slow computer.
+ */
+const OPEN_MS = 30_000;
+
+/** How long it may take to close one. */
+const CLOSE_MS = 5_000;
 
 /** The session's options: see the top of this file. */
 export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
@@ -107,8 +114,8 @@ export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
 async function offersOnly(session: CopilotSession, tools: readonly ChatTool[]): Promise<boolean> {
   try {
     // Without it, a session that hasn't had a message yet may have no list to read.
-    await inTime(ANSWER_MS, session.rpc.tools.initializeAndValidate());
-    const { tools: offered } = await inTime(ANSWER_MS, session.rpc.tools.getCurrentMetadata());
+    await inTime(OPEN_MS, session.rpc.tools.initializeAndValidate());
+    const { tools: offered } = await inTime(OPEN_MS, session.rpc.tools.getCurrentMetadata());
     const names = (offered ?? []).map(({ name }) => name).sort();
     const ours = tools.map((tool) => tool.function.name).sort();
     return offered !== null && names.join(" ") === ours.join(" ");
@@ -119,15 +126,25 @@ async function offersOnly(session: CopilotSession, tools: readonly ChatTool[]): 
 
 /**
  * Opens a session, and checks that it offers our tools alone: `not-ours`, and closed, if it
- * doesn't. Rejects if the runtime refuses it, as when it was given no token.
+ * doesn't. Rejects if the runtime refuses it, as when it was given no token, or takes too long.
  */
 export async function openSession(
   { client }: RuntimeHold,
   options: CreateSessionOptions,
   tools: readonly ChatTool[],
 ): Promise<CopilotSession | "not-ours"> {
-  const session = await client.createSession(options);
+  const opening = client.createSession(options);
+  const session = await inTime(OPEN_MS, opening).catch((error: unknown) => {
+    // One that opens after all isn't left open.
+    void opening.then(closeSession, () => undefined);
+    throw error;
+  });
   if (await offersOnly(session, tools)) return session;
-  await inTime(ANSWER_MS, session.disconnect()).catch(() => undefined);
+  await closeSession(session);
   return "not-ours";
+}
+
+/** Lets `session` go, for as long as the runtime answers. Never rejects. */
+async function closeSession(session: Pick<CopilotSession, "disconnect">): Promise<void> {
+  await inTime(CLOSE_MS, session.disconnect()).catch(() => undefined);
 }

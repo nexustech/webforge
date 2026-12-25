@@ -216,6 +216,17 @@ describe("a sign-in, before the browser opens (#2865)", () => {
     expect(signIn.start).not.toHaveBeenCalled();
   });
 
+  it("goes on when a key an earlier turn-off left is deleted meanwhile (#2755)", async () => {
+    const { keys, signIn, first, release } = await reading();
+    signIn.start.mockResolvedValue({ status: "refused" });
+    signIn.cancel.mockClear();
+    await keys.forgetLeft([OPENROUTER_KEY]);
+    expect(signIn.cancel).not.toHaveBeenCalled();
+    release();
+    expect(await first).toEqual({ status: "refused" });
+    expect(signIn.start).toHaveBeenCalledTimes(1);
+  });
+
   it("never opens one when the assistant was turned off meanwhile", async () => {
     const { keys, signIn, first, release } = await reading();
     await keys.forgetAll();

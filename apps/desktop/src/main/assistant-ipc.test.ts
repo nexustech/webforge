@@ -97,6 +97,8 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
     expect(await call(assistantChannels.status)).toEqual(ASSISTANT_OFF);
     await call(assistantChannels.setEnabled, true, ASSISTANT_CONSENT_VERSION);
     expect(service.setEnabled).toHaveBeenCalledWith(true, ASSISTANT_CONSENT_VERSION);
+    expect(await call(assistantChannels.deleteKeysLeft)).toEqual(ASSISTANT_OFF);
+    expect(service.deleteKeysLeft).toHaveBeenCalledTimes(1);
     await call(assistantChannels.update, { monthlyLimitUsd: 10 });
     expect(service.update).toHaveBeenCalledWith({ monthlyLimitUsd: 10 });
     expect(await call(assistantChannels.signIn, "browser")).toEqual({ status: "failed" });

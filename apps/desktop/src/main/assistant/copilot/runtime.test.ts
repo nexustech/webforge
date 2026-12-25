@@ -99,6 +99,28 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     await expect.poll(folders).toEqual([]);
   });
 
+  it("starts none after it's told to stop, though someone found the one before it hung", async () => {
+    const { fake, runtime } = setUp();
+    (await held(runtime)).release();
+    fake.plan({ deaf: true });
+    stopClock();
+    const first = runtime.hold();
+    await vi.advanceTimersByTimeAsync(3_000);
+    const second = runtime.hold();
+    // The first gives it up, and starts another.
+    await vi.advanceTimersByTimeAsync(2_000);
+    await held({ ...runtime, hold: () => first });
+    expect(fake.starts()).toHaveLength(2);
+    const stopped = runtime.stop();
+    await vi.advanceTimersByTimeAsync(1_500);
+    await stopped;
+    // The second gives up the one it asked, long since dropped.
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await second).toEqual({ status: "stopped" });
+    expect(fake.starts()).toHaveLength(2);
+    expect(fake.running()).toEqual([]);
+  });
+
   it("ends one that doesn't answer, after its time to stop by itself", async () => {
     const { fake, runtime, folders } = setUp();
     await held(runtime);
@@ -118,11 +140,17 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     hold.release();
     await expect.poll(fake.running).toEqual([]);
 
-    // Nothing holds it: at once.
+    // A hold isn't a choice: it stops at once after this one too.
     (await held(runtime)).release();
+    await expect.poll(fake.running).toEqual([]);
+
+    // Nothing holds it: at once.
+    runtime.chosen(true);
+    (await held(runtime)).release();
+    expect(fake.running()).toHaveLength(1);
     runtime.chosen(false);
     await expect.poll(fake.running).toEqual([]);
-    expect(fake.starts()).toHaveLength(2);
+    expect(fake.starts()).toHaveLength(3);
   });
 
   it("keeps it when Copilot is chosen again before the reply ends", async () => {
@@ -148,13 +176,34 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     await expect.poll(folders).toHaveLength(1);
   });
 
-  it.each([
-    ["isn't there", {}, true],
-    ["exits at once", { start: "exits" } as const, false],
-  ])("says so when the program %s, once a minute, by a code alone", async (_why, plan, missing) => {
+  it("starts another in place of one that hangs, five seconds after asking it", async () => {
+    const { fake, runtime } = setUp();
+    (await held(runtime)).release();
+    fake.plan({ deaf: true });
+    stopClock();
+    const asked = runtime.hold();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(fake.starts()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await asked).toMatchObject({ status: "held" });
+    expect(fake.starts()).toHaveLength(2);
+    // The hung one is ended once its time to stop by itself is over.
+    await vi.advanceTimersByTimeAsync(1_500);
+    vi.useRealTimers();
+    await expect.poll(fake.running).toHaveLength(1);
+  });
+
+  const notHere = (): string => {
+    throw new Error("nothing-here");
+  };
+  it.each<[string, RuntimePlan, ((userData: string) => string) | undefined]>([
+    ["isn't there", {}, (userData) => join(userData, "nothing-here")],
+    ["has no path", {}, notHere],
+    ["exits at once", { start: "exits" }, undefined],
+  ])("says so when the program %s, once a minute, by a code alone", async (_why, plan, where) => {
     const lines = loggedLines();
     const { fake, userData, folders } = setUp(plan);
-    const path = vi.fn(missing ? () => join(userData, "nothing-here") : fake.path);
+    const path = vi.fn(where === undefined ? fake.path : () => where(userData));
     const runtime = createCopilotRuntime({ userData, path, swept: Promise.resolve() });
     open.push(runtime);
     stopClock();
