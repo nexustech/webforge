@@ -1,7 +1,6 @@
-import { basename, isAbsolute } from "node:path";
+import { isAbsolute } from "node:path";
 import {
   type ChooseProgress,
-  MAX_MEDIA_FILES,
   type MediaWanted,
   mediaChannels,
   mediaInternalChannels,
@@ -11,10 +10,8 @@ import type { CallsFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
 import { createOperations } from "../operations.js";
 import type { ProjectSession } from "../project-session.js";
-import type { SessionSite } from "../session-site.js";
 import { recordUsage } from "../usage/usage.js";
 import { staleFailure, withSite } from "../with-site.js";
-import { type ImportMediaOptions, importMediaFiles } from "./media-import.js";
 
 /**
  * Counts in the usage summary (5.40) the files an import left out and why, or why it failed: by
@@ -31,6 +28,9 @@ async function counted(
   }
   return result;
 }
+
+/** What adds files to Media, loaded as the first are added: nothing at start-up needs it (#892). */
+const importer = () => import("./media-import.js");
 
 /** The native dialog of the Media import, injected so the handlers can be tested. */
 export type MediaDialogs = {
@@ -71,7 +71,10 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
         {
           import: withSite(
             session,
-            (sessionId, files) => counted(importMediaFiles(session.forSession(sessionId), files)),
+            async (sessionId, files) => {
+              const { importMediaFiles } = await importer();
+              return counted(importMediaFiles(session.forSession(sessionId), files));
+            },
             (reason) => counted(staleFailure(reason)),
           ),
           // No dialog without the site to import into.
@@ -87,6 +90,7 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
                   if (paths === undefined || paths.length === 0) {
                     return { status: "canceled" };
                   }
+                  const { importFilesAt } = await importer();
                   // The dialog may have stayed open while a hand-off opened another site: stored
                   // only if not (R6), as each file is stored.
                   return counted(
@@ -117,10 +121,11 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
       // Dropped files by the paths the preload found for them (R13b): read in the storage writer,
       // their bytes never cross IPC. Only absolute paths, as the operating system gives them.
       registerDomain(ipc, isTrustedSender, mediaInternalChannels, {
-        importPaths: (sessionId, paths) => {
+        importPaths: async (sessionId, paths) => {
           if (!paths.every((path) => isAbsolute(path))) {
             throw new Error("A dropped file's path must be absolute");
           }
+          const { importFilesAt } = await importer();
           const reason = session.staleReason(sessionId);
           return counted(
             reason === undefined
@@ -131,24 +136,4 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
       });
     },
   };
-}
-
-/**
- * Imports the files at `paths` (chosen in the dialog, or copied in the file manager and pasted), at
- * most {@link MAX_MEDIA_FILES}, one at a time: the storage writer reads each, so only one is ever
- * in memory, and none on the main thread (R13b). A folder or a missing file is listed as not taken;
- * the others are still imported.
- */
-export function importFilesAt(
-  session: Pick<SessionSite, "importFile">,
-  paths: readonly string[],
-  options?: Pick<ImportMediaOptions, "kind" | "onProgress" | "signal">,
-): Promise<MediaImportResult> {
-  return importMediaFiles(
-    session,
-    paths
-      .slice(0, MAX_MEDIA_FILES)
-      .map((path) => ({ fileName: basename(path).slice(0, 255) || "file", path })),
-    options,
-  );
 }

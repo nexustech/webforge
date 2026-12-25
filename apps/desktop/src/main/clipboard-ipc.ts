@@ -2,8 +2,6 @@ import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { ElementClipboard } from "./clipboard.js";
 import { registerDomain } from "./ipc.js";
-import { importMediaFiles } from "./media/media-import.js";
-import { importFilesAt } from "./media/media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { staleFailure, withSite } from "./with-site.js";
 
@@ -36,8 +34,11 @@ export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
             // open.
             const site = session.forSession(sessionId);
             return clipboard.read(site, {
-              files: (paths) => importFilesAt(site, paths),
-              image: (file) => importMediaFiles(site, [file]),
+              // Loaded as the first file is pasted, as Media's calls load it (#892).
+              files: async (paths) =>
+                (await import("./media/media-import.js")).importFilesAt(site, paths),
+              image: async (file) =>
+                (await import("./media/media-import.js")).importMediaFiles(site, [file]),
             });
           },
           staleFailure,

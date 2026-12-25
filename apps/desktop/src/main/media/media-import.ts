@@ -1,5 +1,6 @@
+import { basename } from "node:path";
 import { type MediaId, type MediaMeta, mediaNameFor, newId } from "@webforge/model";
-import type { RejectedFile } from "../../shared/ipc/media.js";
+import { MAX_MEDIA_FILES, type RejectedFile } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { SessionSite } from "../session-site.js";
 import type { ImportFileResult } from "../site/site-media.js";
@@ -115,4 +116,24 @@ export async function importMediaFiles(
     options.onProgress?.(running.imported(), files.length);
   }
   return running.result();
+}
+
+/**
+ * Imports the files at `paths` (chosen in the dialog, or copied in the file manager and pasted), at
+ * most {@link MAX_MEDIA_FILES}, one at a time: the storage writer reads each, so only one is ever
+ * in memory, and none on the main thread (R13b). A folder or a missing file is listed as not taken;
+ * the others are still imported.
+ */
+export function importFilesAt(
+  session: Pick<SessionSite, "importFile">,
+  paths: readonly string[],
+  options?: Pick<ImportMediaOptions, "kind" | "onProgress" | "signal">,
+): Promise<MediaImportResult> {
+  return importMediaFiles(
+    session,
+    paths
+      .slice(0, MAX_MEDIA_FILES)
+      .map((path) => ({ fileName: basename(path).slice(0, 255) || "file", path })),
+    options,
+  );
 }
