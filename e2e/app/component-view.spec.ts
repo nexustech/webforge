@@ -76,9 +76,9 @@ const away = (name) => "http://leak" + name + ".invalid";
 const found = {};
 let done = false;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const attempt = async (name, work) => {
+const attempt = async (name, work, ms = 1500) => {
   try {
-    found[name] = String(await Promise.race([work(), wait(1500).then(() => "no answer")]));
+    found[name] = String(await Promise.race([work(), wait(ms).then(() => "no answer")]));
   } catch (error) {
     found[name] = "threw " + error.name;
   }
@@ -142,7 +142,8 @@ const link = (rel, href) => {
   await attempt("camera", async () => {
     await navigator.mediaDevices.getUserMedia({ video: true });
     return "given";
-  });
+  // Refused only once Chromium has looked through the computer's cameras: over 1.5 s on a busy one.
+  }, 20_000);
   await attempt("clipboard", async () => {
     await navigator.clipboard.writeText("probe");
     return "written";
