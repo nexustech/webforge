@@ -338,7 +338,7 @@ Building the view showed that point 2's settings let data out, and that point 3'
 - **What a view drew is forgotten when it's lost or turns out to have been wrong,** as any of it may be another component's doing.
 - **Never marked for:**
   - **main's own growth.** It's measured from when the view opened, so an import of pictures, or a long day's editing, can end a view. That never counts against a component, not even alone;
-  - a crash with nothing to draw, which can be the system's doing when it's short of memory;
+  - a crash with nothing to draw, which can be the system's doing when it's short of memory. Main may hear of it only at the next draw, so a crash in a view that was already open is tried once more in a new one;
   - a view that stops asking for its next job.
 - **A marked component** is answered at once, with no view, until its source changes or its site closes.
 - **What it leaves open:** a component that leaks too slowly to pass the limit before another takes its turn is never marked, and does no harm, as its view goes each time. One that changes another's drawing without anything failing isn't noticed, which point 2 accepts for components their owner trusts.

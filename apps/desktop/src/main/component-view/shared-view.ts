@@ -172,7 +172,13 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
 
   /** Draws in a view that has held no other component, whose failure is then its own. */
   const drawAlone = async (draw: SharedDraw, mine: typeof run) => {
-    const tried = await drawIn(draw, ALONE_MS);
+    const wasOpen = shared !== undefined;
+    let tried = await drawIn(draw, ALONE_MS);
+    // It may have crashed at rest, by the system's doing, and main heard of it only now.
+    if (mine === run && wasOpen && tried.end === "crash") {
+      if (!deps.mayStart()) return { ...tried, answer: failed("closed") };
+      tried = await drawIn(draw, ALONE_MS);
+    }
     if (mine !== run) return { ...tried, answer: failed("closed") };
     if (tried.end === "start") startFailed.count();
     if (tried.end === undefined || !MARKED_IN_A_DRAW.has(tried.end)) return tried;
@@ -186,10 +192,11 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
     look();
     if (marks.has(draw.module)) return failed("failing");
     if (!deps.mayStart()) return failed("closed");
-    const isOther = (module: string) => module !== draw.module;
-    if (!sharing && [...(shared?.modules ?? [])].some(isOther)) endView();
+    /** Whether another component has drawn in the view there is now. */
+    const isShared = () => [...(shared?.modules ?? [])].some((module) => module !== draw.module);
+    if (!sharing && isShared()) endView();
     if (shared === undefined && startFailed.full()) return failed("start");
-    if (![...(shared?.modules ?? [])].some(isOther)) return (await drawAlone(draw, mine)).answer;
+    if (!isShared()) return (await drawAlone(draw, mine)).answer;
 
     const first = await drawIn(draw, SHARED_MS);
     if (mine !== run) return failed("closed");

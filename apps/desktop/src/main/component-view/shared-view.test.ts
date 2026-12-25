@@ -182,6 +182,22 @@ describe("createSharedView (6.23)", () => {
     expect(await said("x")).toBe("drawn");
   });
 
+  it("marks one for a crash only in a view started for the draw, as main may hear of one late", async () => {
+    const { said, draws, shared } = setUp(({ name, title }, held) => {
+      // Its view had crashed at rest, which main hears of once it's asked to draw.
+      const late = title === "late" && draws.length === 2;
+      return late || (name === "x" && held.size === 1) ? lost("crash") : drawn(name);
+    });
+    await said("y");
+    expect(await said("y", "late")).toBe("drawn");
+    expect(shared.marked("y")).toBe(false);
+    expect(draws).toEqual(["y@1 10000", "y@1 10000", "y@2 10000"]);
+    expect(await said("x")).toBe("drawn");
+    shared.stop();
+    expect(await said("x", 2)).toBe("failing");
+    expect(draws.slice(3)).toEqual(["x@2 3000", "x@3 10000"]);
+  });
+
   it("believes a component that fails alone too, and goes on sharing", async () => {
     const { said, draw, draws, shared } = setUp(({ name }) => (name === "x" ? threw : drawn(name)));
     const before = await draw("y");
