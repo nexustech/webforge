@@ -14,18 +14,27 @@ workflow is `.github/workflows/release.yml`; its header has the details.
    - Only `feat`, `fix`, `perf` and `revert` appear in the CHANGELOG.
    - To choose the version yourself (1.0, say), end a pull request's description with a
      `Release-As: 1.0.0` line: the description is its squash commit's message.
-2. **Its CI.** GitHub doesn't run CI for a pull request a workflow opened with its own token. Close
-   and reopen the release pull request to start it, unless the repository has a
-   `RELEASE_PLEASE_TOKEN` secret (below). Without that secret, the workflow's own token can open
-   the pull request only once the repository allows it: Settings › Actions › General › "Allow
-   GitHub Actions to create and approve pull requests".
-3. **Before merging it, add the release to `RELEASES`** in `apps/desktop/src/main/format-releases.ts`,
-   with the file format it writes (`FORMAT_VERSION` in `packages/storage`) and its site format
-   (`SITE_FORMAT_VERSION` in `packages/model`): a copy kept from before an update (#1525) names
-   the releases that open it from that list. A test fails while the current file format has no
-   release, so a format change can't forget it: the PR that changes the file format adds the next
-   release itself, and the release checks that entry's number and site format.
-4. **Merge it** when the release should go out. release-please tags the merge `v<version>` and
+2. **Before marking it ready, add the release to `RELEASES`** in
+   `apps/desktop/src/main/format-releases.ts`, with the file format it writes (`FORMAT_VERSION` in
+   `packages/storage`) and its site format (`SITE_FORMAT_VERSION` in `packages/model`): a copy
+   kept from before an update (#1525) names the releases that open it from that list. A test fails
+   while the current file format has no release, so a format change can't forget it: the PR that
+   changes the file format adds the next release itself, and the release checks that entry's number
+   and site format.
+3. **Mark it ready, and wait for its CI.** release-please opens the pull request as a draft, and its
+   updates leave it one: a draft runs no CI, so the merges between releases don't run every job for
+   it (#2860). When the release should go out, first bring it up to date if it's behind `main`
+   (`gh pr update-branch <number>`), as step 2's pull request usually leaves it. Then mark it ready
+   (`gh pr ready <number>`), which starts the full run, and wait for "CI passed" on its latest
+   commit.
+   - Hold other merges until it's in. One that adds to the CHANGELOG still updates it once it's
+     ready, and its CI starts again. Any other can leave it behind `main`, which it can't merge
+     from: `gh pr update-branch <number>` brings it up to date, and starts its CI again.
+   - If the release is put off, `gh pr ready <number> --undo` makes it a draft again.
+   - Without a `RELEASE_PLEASE_TOKEN` secret (below), GitHub runs no CI for release-please's update
+     of a ready pull request, as the workflow's own token pushed it: close and reopen the pull
+     request to start it.
+4. **Merge it** once its CI has passed. release-please tags the merge `v<version>` and
    makes a **draft** GitHub Release with the CHANGELOG entries.
 5. **The builds.** The same workflow run builds the Windows installer and the macOS DMG and zip
    from the tag, and uploads them to the draft, with electron-updater's feed files: Stable's
@@ -77,10 +86,12 @@ Each is optional. Without the signing secrets the installers are built unsigned,
 the run.
 
 - `RELEASE_PLEASE_TOKEN`: a fine-grained token with contents and pull-request write access to
-  this repository, so release-please can open its pull request and the pull request's CI starts by
-  itself. The Merge queue also re-arms with it a PR left CLEAN (#2132; the product owner, 7 Dec
-  2026), so that PR's merge starts `release.yml` as one armed by hand does. Keep its pull-request
-  write access: turning auto-merge off and on needs it.
+  this repository, so release-please can open its pull request, and an update to it once it's ready
+  starts its CI by itself. Without it, the workflow's own token can open the pull request only once
+  the repository allows it: Settings › Actions › General › "Allow GitHub Actions to create and
+  approve pull requests". With it, the Merge queue also re-arms a PR left CLEAN (#2132; the
+  product owner, 7 Dec 2026), so that PR's merge starts `release.yml` as one armed by hand does.
+  Keep its pull-request write access: turning auto-merge off and on needs it.
 - **macOS:**
   - `CSC_LINK` and `CSC_KEY_PASSWORD`: the Developer ID certificate (a base64 `.p12`) and its
     password;

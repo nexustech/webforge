@@ -3,6 +3,7 @@ import type { AppApi } from "./ipc/app.js";
 import type { AssistantApi } from "./ipc/assistant.js";
 import type { CanvasApi } from "./ipc/canvas.js";
 import type { ClipboardApi } from "./ipc/clipboard.js";
+import type { ComponentsApi } from "./ipc/components.js";
 import type { FontsApi } from "./ipc/fonts.js";
 import type { HelpApi } from "./ipc/help.js";
 import type { McpApi } from "./ipc/mcp.js";
@@ -47,4 +48,5 @@ export interface WebforgeApi {
   readonly updates: UpdatesApi;
   readonly posts: PostsApi;
   readonly assistant: AssistantApi;
+  readonly components: ComponentsApi;
 }

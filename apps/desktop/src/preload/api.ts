@@ -1,5 +1,6 @@
 import { canvasChannels } from "../shared/ipc/canvas.js";
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
+import { componentsChannels } from "../shared/ipc/components.js";
 import { fontsChannels } from "../shared/ipc/fonts.js";
 import { helpChannels } from "../shared/ipc/help.js";
 import { mcpChannels } from "../shared/ipc/mcp.js";
@@ -66,5 +67,6 @@ export function createWebforgeApi(
     updates: updatesApi(callEntry, listen),
     posts: callsOf(callEntry, postsChannels),
     assistant: assistantApi(callEntry, listen),
+    components: callsOf(callEntry, componentsChannels),
   };
 }

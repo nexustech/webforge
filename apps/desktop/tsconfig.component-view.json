@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.browser.json",
+  "compilerOptions": {
+    "types": [],
+    "outDir": "${configDir}/dist/types/component-view"
+  },
+  "include": ["src/component-view", "src/shared/component-view-protocol.ts"],
+  "references": [
+    {
+      "path": "../../packages/component"
+    },
+    {
+      "path": "../../packages/pipeline"
+    }
+  ]
+}
