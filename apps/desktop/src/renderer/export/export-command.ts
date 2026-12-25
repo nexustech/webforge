@@ -1,8 +1,8 @@
 import { toast } from "@webforge/editor-ui";
-import { formatFileSize, pluralRefusal, reason, t } from "@webforge/i18n";
+import { formatFileSize, formatNumber, pluralRefusal, reason, t } from "@webforge/i18n";
 import {
   DEFAULT_EXPORT_CHOICES,
-  mediaItem,
+  MAX_EXPORTED_IMAGE_HEIGHT,
   type SiteDoc,
   siteToSnapshot,
   withKeptCode,
@@ -13,6 +13,7 @@ import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
 import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
+import { imageFileName } from "../editor/image-file-name.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { ExportDialogs, ExportReport } from "./export-dialogs.js";
@@ -44,13 +45,12 @@ export function exportFailure(
       return t("export.failed.unreadableImage", {
         image: imageFileName(result.image, site),
       });
+    case "image-too-tall":
+      return t("export.failed.imageTooTall", {
+        image: imageFileName(result.image, site),
+        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
+      });
   }
-}
-
-/** The file name Media shows for image `id`, or the id itself if the image has gone. */
-function imageFileName(id: string | undefined, site: SiteDoc): string {
-  if (id === undefined) return "";
-  return mediaItem(site.media, id)?.fileName ?? id;
 }
 
 /** What an export has reached, under the toast's "Exporting…"; images and pages count from 1. */

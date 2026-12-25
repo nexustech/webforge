@@ -472,7 +472,7 @@ export function createAssistantPanel(
       if (!kept) {
         // Said where the answer was given (#2749), not only logged: it can be given again. An
         // earlier answer's failure, coming after a later answer, is that one's to say.
-        if (latest) state.setState({ siteFailed: asked });
+        if (latest) state.setState({ siteFailed: asked ?? undefined });
         return;
       }
       // An earlier answer kept after a later one failed: main has it, and the failure stays said.

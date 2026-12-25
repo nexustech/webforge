@@ -7,7 +7,7 @@ describe("a build's failure, as an export and a publish report it (#987)", () =>
     expect(buildFailureOf(new BuildError("cancelled", "Cancelled"))).toEqual({ type: "cancelled" });
   });
 
-  it("names the page whose file name is reserved, and the image it couldn't read", () => {
+  it("names the page whose file name is reserved, and the image it couldn't use", () => {
     expect(buildFailureOf(new BuildError("reserved-name", "Reserved", { page: "Assets" }))).toEqual(
       { type: "failed", code: "reserved-name", detail: "reserved-name", page: "Assets" },
     );
@@ -17,6 +17,14 @@ describe("a build's failure, as an export and a publish report it (#987)", () =>
       type: "failed",
       code: "unreadable-image",
       detail: "unreadable-image",
+      image: "media-1",
+    });
+    expect(
+      buildFailureOf(new BuildError("image-too-tall", "Too tall", { image: "media-1" })),
+    ).toEqual({
+      type: "failed",
+      code: "image-too-tall",
+      detail: "image-too-tall",
       image: "media-1",
     });
     // Without them, as the build may not know which.

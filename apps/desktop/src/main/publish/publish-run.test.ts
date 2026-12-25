@@ -375,6 +375,10 @@ describe("Publish (4.5, ADR 0018)", () => {
       { type: "failed", code: "unreadable-image", detail: "unreadable-image", image: "huge-photo" },
       { status: "failed", reason: "unreadable-image", image: "huge-photo" },
     ],
+    [
+      { type: "failed", code: "image-too-tall", detail: "image-too-tall", image: "menu" },
+      { status: "failed", reason: "image-too-tall", image: "menu" },
+    ],
   ] as const)(
     "names the page or image a failed publish needs fixed (#2632)",
     async (outcome, result) => {

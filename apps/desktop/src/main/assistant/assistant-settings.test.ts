@@ -1,11 +1,12 @@
 import * as fs from "node:fs/promises";
+import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createTurns } from "../in-turn.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { loggedLines } from "../log-capture.test-helper.js";
-import { covers, createAssistantSettings } from "./assistant-settings.js";
+import { covers, createAssistantSettings, givenFor } from "./assistant-settings.js";
 
 const tempDir = tempDirFactory("webforge-assistant-settings-");
 
@@ -13,7 +14,7 @@ const tempDir = tempDirFactory("webforge-assistant-settings-");
  * Settings in a fresh folder at `clock`'s time, with the keys' side recorded: their turn is a
  * real one, as the keys' is. `files` stands in for the disk.
  */
-function setUp(clock: { now: Date }, files?: JsonStoreFiles) {
+function setUp(clock: { now: Date }, files?: JsonStoreFiles, dir = tempDir()) {
   const keys = {
     listed: () => [],
     turn: createTurns(),
@@ -25,7 +26,7 @@ function setUp(clock: { now: Date }, files?: JsonStoreFiles) {
   // What the status is doesn't matter here: that the window was told does.
   const changed = vi.fn(async () => ({}) as AssistantStatus);
   const settings = createAssistantSettings({
-    dir: tempDir(),
+    dir,
     now: () => clock.now,
     keys,
     projectOf: () => undefined,
@@ -204,5 +205,69 @@ describe("a key the store can't delete (#2533)", () => {
     // The key has gone, so the window hears the status that stands; the provider's list stays.
     expect(changed).toHaveBeenCalledTimes(1);
     expect(keys.leaving).not.toHaveBeenCalled();
+  });
+});
+
+describe("a file a newer version wrote (6.37a)", () => {
+  const SITE = "3f1b7c9e-0000-4000-8000-000000000001";
+  /** As a version with another provider would leave it: this one knows neither it nor its reach. */
+  const NEWER = {
+    version: 1,
+    consentVersion: 1,
+    consentReach: { reach: "copilot", region: "eu" },
+    provider: { kind: "copilot", account: { plan: 1 } },
+    model: null,
+    limitUsd: 12,
+    allowRetainingModels: false,
+    reviewBeforeApplying: true,
+    month: { key: "2026-12", spentUsd: 3, warned: false },
+    sites: { [SITE]: true },
+  };
+
+  async function newer(file: object = NEWER) {
+    const dir = tempDir();
+    const path = join(dir, "assistant.json");
+    await fs.writeFile(path, JSON.stringify(file));
+    const { settings, keys } = setUp({ now: new Date(2026, 11, 15) }, undefined, dir);
+    const written = async (): Promise<unknown> => JSON.parse(await fs.readFile(path, "utf8"));
+    return { settings, keys, written };
+  }
+
+  it("keeps everything in it, written for another reason and read again", async () => {
+    const { settings, written } = await newer();
+    expect(await settings.read()).toEqual(NEWER);
+    await settings.update({ monthlyLimitUsd: 20 });
+    await settings.addCost(1);
+    const changed = { ...NEWER, limitUsd: 20, month: { ...NEWER.month, spentUsd: 4 } };
+    expect(await written()).toEqual(changed);
+    expect(await settings.read()).toEqual(changed);
+  });
+
+  it("can't be turned on until another provider is chosen, which leaves the rest", async () => {
+    const { settings, written } = await newer();
+    await settings.setEnabled(true, 1);
+    expect(await written()).toEqual(NEWER);
+
+    await settings.update({ provider: { kind: "ollama" } });
+    const chosen = { ...NEWER, provider: { kind: "ollama", baseUrl: "http://localhost:11434/v1" } };
+    expect(await written()).toEqual(chosen);
+    // What a newer version was agreed to for covers nothing here, not even this computer.
+    expect(covers((await settings.read()).consentReach, { reach: "this-computer" })).toBe(false);
+    await settings.setEnabled(true, 1);
+    expect(await written()).toEqual({ ...chosen, consentReach: { reach: "this-computer" } });
+  });
+
+  it("covers nowhere only a newer version knows, whatever was agreed to", () => {
+    expect(covers({ reach: "openrouter" }, { reach: "newer-version" })).toBe(false);
+    expect(covers({ reach: "copilot" }, { reach: "newer-version" })).toBe(false);
+    expect(givenFor({ reach: "copilot" })).toEqual({ reach: "newer-version" });
+  });
+
+  it.each([
+    ["a provider it knows, with an address it can't have", { kind: "ollama", baseUrl: 4 }],
+    ["a provider with no kind", { account: 1 }],
+  ])("still starts again from a damaged file: %s", async (_name, provider) => {
+    const { settings } = await newer({ ...NEWER, provider });
+    expect(await settings.read()).toMatchObject({ provider: { kind: "openrouter" }, limitUsd: 5 });
   });
 });

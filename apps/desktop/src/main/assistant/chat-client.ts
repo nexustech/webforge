@@ -29,7 +29,7 @@ export type ChatTool = {
 };
 
 /** A tool call the model proposed, put together from its streamed pieces. */
-type ChatToolCall = {
+export type ChatToolCall = {
   readonly id: string;
   readonly type: "function";
   readonly function: { readonly name: string; readonly arguments: string };

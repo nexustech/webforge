@@ -8,8 +8,8 @@ import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { ASSISTANT_CONSENT_VERSION, type AssistantEvent } from "../../shared/ipc/assistant.js";
 import { createAssistantMcpServer } from "../ai-apps/mcp-server.js";
 import { setLogSink } from "../log.js";
-import { REPLY_CAPS } from "./assistant-loop.js";
 import { createAssistantService } from "./assistant-service.js";
+import { REPLY_CAPS } from "./reply-rules.js";
 
 /**
  * The assistant against a model that does what injected text tells it (AIA-9, product/14 §6.4),

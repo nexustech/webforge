@@ -1,12 +1,18 @@
 import { toast } from "@webforge/editor-ui";
-import { pluralRefusal, t } from "@webforge/i18n";
-import { mediaItem, type PublishDestination, type SiteDoc, withKeptCode } from "@webforge/model";
+import { formatNumber, pluralRefusal, t } from "@webforge/i18n";
+import {
+  MAX_EXPORTED_IMAGE_HEIGHT,
+  type PublishDestination,
+  type SiteDoc,
+  withKeptCode,
+} from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
 import { callMain } from "../call-main.js";
 import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
+import { imageFileName } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
@@ -64,10 +70,12 @@ export function publishFailure(
       return t("publish.failed.reserved-name", { page: result.page ?? "" });
     case "unreadable-image":
       return t("publish.failed.unreadable-image", {
-        image:
-          result.image === undefined
-            ? ""
-            : (mediaItem(site.media, result.image)?.fileName ?? result.image),
+        image: imageFileName(result.image, site),
+      });
+    case "image-too-tall":
+      return t("publish.failed.image-too-tall", {
+        image: imageFileName(result.image, site),
+        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
       });
     default:
       return t(`publish.failed.${result.reason}`);

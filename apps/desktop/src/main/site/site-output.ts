@@ -190,5 +190,5 @@ export function picturesWith(preview: Pick<Preview, "render">, drawPage: PageCap
         (url) => drawPage(url, SITE_PICTURE.width, "thumbnail"),
         { signal, forPicture: true },
       )
-    )?.data;
+    ).drawn?.data;
 }

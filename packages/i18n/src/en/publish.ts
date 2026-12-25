@@ -315,6 +315,8 @@ export const publish = {
     "The page “{page}” can't be published: Windows keeps its name, or its folder's, for itself. Rename it in the Pages panel and publish again.",
   "publish.failed.unreadable-image":
     "The image “{image}” can't be published: it's larger than 50 megapixels, or its file is damaged. Replace it in Media and publish again.",
+  "publish.failed.image-too-tall":
+    "The image “{image}” can't be published: it's too tall. An image can be up to {max} pixels tall. Crop it in Media, or replace it with a shorter one, and publish again.",
   "publish.failed.no-site": "No site is open. Open your site, then publish again.",
   "publish.failed.stale-session":
     "Another site has opened in this window. Open this site again to publish it.",

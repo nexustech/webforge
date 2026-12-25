@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-23
+updated: 2026-12-25
 status: partial
 ---
 
@@ -24,6 +24,7 @@ Open [Settings](settings.md#assistant) and click **Assistant Settings…**, or c
   - _Ollama on this computer_ or _LM Studio on this computer_: a model running on this computer. Nothing leaves it.
   - _Another server_: a server you name that offers AI models. Enter its **Server address**, starting with `https://`, and click **Use This Server**. If it needs a key, enter it and click **Save Key**. An address starting with `http://` on another computer is unencrypted, so no key is sent to it.
   - If {appName} can't change where requests go, it says so, and they still go where they went before.
+  - If you went back to an older version of {appName} and it doesn't have the provider you chose, the assistant is off, and {appName} asks you to choose another. Your monthly limit and what you've answered for each site stay as they were.
 - **Model:** choose **The model that answers**. Each shows about what a reply costs, and the ones {appName} has tested say _tested_. A model that costs more than most asks first. If the list can't be read, such as when your server isn't answering, {appName} says why: click **Try Again** to read it again.
 - **Monthly limit:** between $1 and $1,000 ($5 at first). {appName} tells you at 80%, and the assistant stops at the limit until next month. A suggestion you cancel, or a reply you stop, still counts toward it: the provider may charge for what it wrote before you stopped it. {appName} counts that as nearly as OpenRouter lets it tell, which may be more than it cost.
 
