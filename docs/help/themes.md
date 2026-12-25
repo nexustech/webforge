@@ -41,10 +41,10 @@ Switching theme never turns animations on or off: the site keeps its **Animation
 
 ## Changing the theme
 
-The Theme tab lists the theme's settings in groups. Some start folded, so the tab stays short: click a group's name to open it, or fold it again. A group stays as you left it while your site is open. To find a setting, type its name, or its group's, in the search box at the top.
+The Theme tab lists the theme's settings in groups. Some start folded, so the tab stays short: click a group's name to open it, or fold it again. A group stays as you left it while your site is open. A warning sign beside a folded group's name means something in it is hard to read: open it to see what. To find a setting, type its name, or its group's, in the search box at the top.
 
 - **Colours:** **Brand**, **Accent**, **Second accent**, **Surface** (backgrounds) and **Text**. Click a colour's swatch to choose another in the colour picker (see [The colour picker](#the-colour-picker)).
-  - When a colour you choose would be hard to read with one it sits with, {appName} says so under it straight away, such as "Brand is hard to read on Surface". Site Check says the same.
+  - When a colour you choose would be hard to read with one it sits with, {appName} says so under it straight away, such as "Brand is hard to read on Surface". Site Check says the same; click what it says there to go to the colour.
   - **Use a darker shade** (or **Use a lighter shade**) picks the nearest shade of the same colour that reads well.
 - **Fonts:**
   - **Font pairing:** a tested pair for headings and text, with a line saying what it's like and who it suits (see [Font pairings](#font-pairings)).
@@ -71,7 +71,7 @@ Clicking a colour's swatch opens {appName}'s colour picker, the same on Windows 
 - At the top, **Before** shows the colour you started with and **Now** the one you've made. Click **Before** to go back to it; the picker stays open.
 - Drag in the large square to make the colour paler or richer (left and right) and lighter or darker (up and down). Drag the strip under it to change the colour itself.
 - Type a colour's code, such as #1a7f5a, in the box under them, and press Enter. If your brand colour has a code, this is the easiest way to use it, in Simple mode too. A code has 6 digits and letters from a to f; {appName} says so if what you typed isn't one.
-- Under the code, the picker offers up to 12 colours your site already uses that aren't in your theme, the most used first. They're in the same order as [Colours outside your theme](#colours-outside-your-theme) in Theme Studio, so in Simple mode _Other colour 1_ is the same colour in both.
+- Under the code, the picker offers up to 12 colours your site already uses that aren't in your theme, the most used first. They're in the same order as [Colours outside your theme](#colours-outside-your-theme), so in Simple mode _Other colour 1_ is the same colour in both.
 - Click the eyedropper beside the code, then click a colour on your screen, such as your logo, to take it. Press Escape to stop without taking one.
 - With the keyboard, the arrow keys move in the square and along the strip; hold Shift to move further.
 
@@ -79,12 +79,16 @@ While you drag, type or pick a theme colour, or one of [your colours](#your-colo
 
 ### Codes, sizes and more colours
 
-Two groups in the Theme tab hold more detail, in Simple and Advanced mode alike. Both start folded:
+These groups in the Theme tab hold more detail, in Simple and Advanced mode alike. All start folded:
 
+- **Colours from an image** suggests brand colours from your logo or an image in Media: choose **Colours from an Image…**, then **Use These Colours** if you like them.
+- **Your colours** has [your colours](#your-colours) and, under them, [Colours outside your theme](#colours-outside-your-theme).
 - **Every colour** has the five colours above again and all the page's others, such as the colours of messages ([what each is for](#theme-studio)). Each has its code, such as #405f39, which you can type in. When a colour is hard to read, it also says how far off it is, such as "4.19:1, needs 4.5:1".
+- **Reversed sections** has the same colours again, as sections with reversed colours show them. Changing a brand colour of the page changes it there too, at a lightness that suits them; a colour you change here changes there alone.
 - **Size of each kind of text** has a size for each: **Heading 1** (a page's main heading), **Heading 2**, **Heading 3**, **Heading 4**, **Heading 5**, **Heading 6**, **Body text** and **Small text**. Choosing a **Text size** sets them all again.
+- **Weight and line height** has how bold each kind of text is, from _Light_ to _Extra bold_, and how far apart its lines are: _Tight_, _Normal_ or _Relaxed_.
 
-When you click _Same as theme (Text size: Heading 2)_ in the Edit panel, the Theme tab opens that group for you.
+When you click _Same as theme (Text size: Heading 2)_ in the Edit panel, the Theme tab opens the group with that setting for you.
 
 ### Animations
 
@@ -125,7 +129,7 @@ In **Sections and elements**, the kind you chose is shown in the same place, and
 
 ### Your colours
 
-Besides the theme's five colours, you can keep your business's own colours in the theme, such as the green of your shop sign, each with a name. They're listed under **Your colours** at the top of Theme Studio's **Colours** tab:
+Besides the theme's five colours, you can keep your business's own colours in the theme, such as the green of your shop sign, each with a name. They're listed under **Your colours**, in the Theme tab and at the top of Theme Studio's **Colours** tab:
 
 - **Add a Colour** adds one, named "Colour 1", "Colour 2" and so on, starting as your Brand colour. Click its swatch to choose its colour in the [colour picker](#the-colour-picker).
 - Type a new name in its box and press Enter. Renaming a colour changes nothing on your pages: everything that uses it keeps using it.
@@ -133,7 +137,7 @@ Besides the theme's five colours, you can keep your business's own colours in th
 - A theme can have up to 200 of your colours.
 - A colour your site already uses that isn't in your theme can be added from the Edit panel with **Add to Your Colours…**, and everything that uses it then uses your colour ([Colours](styling.md#colours)).
 
-Your colours are in every colour picker on the Edit panel, under **Your colours**, with their shades and opacity, and either end of a gradient can be one ([Colours](styling.md#colours)). Change one in Theme Studio and everything that uses it changes too.
+Your colours are in every colour picker on the Edit panel, under **Your colours**, with their shades and opacity, and either end of a gradient can be one ([Colours](styling.md#colours)). Change one there and everything that uses it changes too.
 
 **Delete**, the bin beside a colour, removes it. If nothing uses it, it goes straight away. If something does, {appName} says how many times, and asks what to do with them, even with **Ask before changes that reach beyond this page** off:
 
@@ -146,7 +150,7 @@ Adding, renaming, changing and deleting a colour are each one step you can undo.
 
 Under your colours, **Colours outside your theme** lists every colour your site uses that isn't in your theme, such as one chosen with **Another colour…** ([Colours](styling.md#colours)), and how many times each is used. Advanced mode names each by its code, such as #405f39; Simple mode numbers them, _Other colour 1_, _Other colour 2_ and so on, as the [colour picker](#the-colour-picker) does. A setting that uses it on both Desktop and Mobile counts once. These colours stay the same when you change your theme.
 
-- Click a place under a colour, such as _Heading on “Home”_, to close Theme Studio and select that element on the page. A place marked _(not on any page)_ is in a shared section that isn't on any page yet, or in a blog design with no posts, so there's nothing to show.
+- Click a place under a colour, such as _Heading on “Home”_, to select that element on the page. Theme Studio closes to show it. A place marked _(not on any page)_ is in a shared section that isn't on any page yet, or in a blog design with no posts, so there's nothing to show.
 - **Add to Your Colours…** adds the colour to [your colours](#your-colours), named as you like, and everything that uses it uses your colour from then on, each at its own opacity.
 - **Use “‹name›” Instead** gives everything that uses it the nearest of your colours, each at its own opacity, and a message says how many pages it changed, with **Undo**. It's offered once you have colours of your own.
 

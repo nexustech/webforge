@@ -224,6 +224,42 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours from an image",
+    "group": "content",
+    "kind": "block",
+    "label": "Colours from an image",
+    "name": "imageColours",
+    "optionGroup": {
+      "id": "imageColours",
+      "label": "Colours from an image",
+    },
+    "value": undefined,
+  },
+  {
+    "alsoCalled": "your colours",
+    "group": "content",
+    "kind": "block",
+    "label": "Your colours",
+    "name": "ownColors",
+    "optionGroup": {
+      "id": "ownColours",
+      "label": "Your colours",
+    },
+    "value": undefined,
+  },
+  {
+    "alsoCalled": "your colours",
+    "group": "content",
+    "kind": "block",
+    "label": "Colours outside your theme",
+    "name": "oneOffColours",
+    "optionGroup": {
+      "id": "ownColours",
+      "label": "Your colours",
+    },
+    "value": undefined,
+  },
+  {
     "alsoCalled": "every colour",
     "code": true,
     "group": "content",
@@ -594,6 +630,396 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "optionGroup": {
       "id": "everyColour",
       "label": "Every colour",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.105,
+      "h": 12.094,
+      "l": 0.27,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "inverse.base-100",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.016,
+      "h": 252.42,
+      "l": 0.2533,
+    },
+    "warnings": [
+      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second surface",
+    "name": "inverse.base-200",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.014,
+      "h": 253.1,
+      "l": 0.2326,
+    },
+    "warnings": [
+      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Third surface",
+    "name": "inverse.base-300",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.012,
+      "h": 254.09,
+      "l": 0.2115,
+    },
+    "warnings": [
+      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "inverse.base-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.029,
+      "h": 256.847,
+      "l": 0.97807,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "inverse.primary",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.233,
+      "h": 277.117,
+      "l": 0.555,
+    },
+    "warnings": [
+      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
+      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
+      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Brand",
+    "name": "inverse.primary-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.018,
+      "h": 272.314,
+      "l": 0.96,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "inverse.secondary",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.67,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Accent",
+    "name": "inverse.secondary-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.028,
+      "h": 342.258,
+      "l": 0.25,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "inverse.accent",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.77,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Second accent",
+    "name": "inverse.accent-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.063,
+      "h": 188.416,
+      "l": 0.38,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Neutral",
+    "name": "inverse.neutral",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.005,
+      "h": 285.823,
+      "l": 0.14,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Neutral",
+    "name": "inverse.neutral-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.004,
+      "h": 286.32,
+      "l": 0.92,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Information",
+    "name": "inverse.info",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.16,
+      "h": 232.661,
+      "l": 0.74,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Information",
+    "name": "inverse.info-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.066,
+      "h": 243.157,
+      "l": 0.29,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Success",
+    "name": "inverse.success",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.177,
+      "h": 163.223,
+      "l": 0.76,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Success",
+    "name": "inverse.success-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.077,
+      "h": 168.94,
+      "l": 0.37,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Warning",
+    "name": "inverse.warning",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.189,
+      "h": 84.429,
+      "l": 0.82,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Warning",
+    "name": "inverse.warning-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.112,
+      "h": 45.904,
+      "l": 0.41,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Error",
+    "name": "inverse.error",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.194,
+      "h": 13.428,
+      "l": 0.71,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Error",
+    "name": "inverse.error-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
     },
     "suggestion": [Function],
     "value": {
@@ -1199,6 +1625,518 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       },
     ],
     "value": "sm",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1 weight",
+    "name": "typeScale.h1.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "700",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1 line height",
+    "name": "typeScale.h1.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2 weight",
+    "name": "typeScale.h2.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "700",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2 line height",
+    "name": "typeScale.h2.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3 weight",
+    "name": "typeScale.h3.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3 line height",
+    "name": "typeScale.h3.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4 weight",
+    "name": "typeScale.h4.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4 line height",
+    "name": "typeScale.h4.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5 weight",
+    "name": "typeScale.h5.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5 line height",
+    "name": "typeScale.h5.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6 weight",
+    "name": "typeScale.h6.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6 line height",
+    "name": "typeScale.h6.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Body text weight",
+    "name": "typeScale.body.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "400",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Body text line height",
+    "name": "typeScale.body.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "relaxed",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Small text weight",
+    "name": "typeScale.small.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "400",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Small text line height",
+    "name": "typeScale.small.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
   },
   {
     "alsoCalled": "animations",
@@ -1844,6 +2782,42 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours from an image",
+    "group": "content",
+    "kind": "block",
+    "label": "Colours from an image",
+    "name": "imageColours",
+    "optionGroup": {
+      "id": "imageColours",
+      "label": "Colours from an image",
+    },
+    "value": undefined,
+  },
+  {
+    "alsoCalled": "your colours",
+    "group": "content",
+    "kind": "block",
+    "label": "Your colours",
+    "name": "ownColors",
+    "optionGroup": {
+      "id": "ownColours",
+      "label": "Your colours",
+    },
+    "value": undefined,
+  },
+  {
+    "alsoCalled": "your colours",
+    "group": "content",
+    "kind": "block",
+    "label": "Colours outside your theme",
+    "name": "oneOffColours",
+    "optionGroup": {
+      "id": "ownColours",
+      "label": "Your colours",
+    },
+    "value": undefined,
+  },
+  {
     "alsoCalled": "every colour",
     "code": true,
     "group": "content",
@@ -2214,6 +3188,396 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "optionGroup": {
       "id": "everyColour",
       "label": "Every colour",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.105,
+      "h": 12.094,
+      "l": 0.27,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "inverse.base-100",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.016,
+      "h": 252.42,
+      "l": 0.2533,
+    },
+    "warnings": [
+      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second surface",
+    "name": "inverse.base-200",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.014,
+      "h": 253.1,
+      "l": 0.2326,
+    },
+    "warnings": [
+      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Third surface",
+    "name": "inverse.base-300",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.012,
+      "h": 254.09,
+      "l": 0.2115,
+    },
+    "warnings": [
+      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "inverse.base-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.029,
+      "h": 256.847,
+      "l": 0.97807,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "inverse.primary",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.233,
+      "h": 277.117,
+      "l": 0.555,
+    },
+    "warnings": [
+      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
+      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
+      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Brand",
+    "name": "inverse.primary-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.018,
+      "h": 272.314,
+      "l": 0.96,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "inverse.secondary",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.67,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Accent",
+    "name": "inverse.secondary-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.028,
+      "h": 342.258,
+      "l": 0.25,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "inverse.accent",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.77,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Second accent",
+    "name": "inverse.accent-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.063,
+      "h": 188.416,
+      "l": 0.38,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Neutral",
+    "name": "inverse.neutral",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.005,
+      "h": 285.823,
+      "l": 0.14,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Neutral",
+    "name": "inverse.neutral-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.004,
+      "h": 286.32,
+      "l": 0.92,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Information",
+    "name": "inverse.info",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.16,
+      "h": 232.661,
+      "l": 0.74,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Information",
+    "name": "inverse.info-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.066,
+      "h": 243.157,
+      "l": 0.29,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Success",
+    "name": "inverse.success",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.177,
+      "h": 163.223,
+      "l": 0.76,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Success",
+    "name": "inverse.success-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.077,
+      "h": 168.94,
+      "l": 0.37,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Warning",
+    "name": "inverse.warning",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.189,
+      "h": 84.429,
+      "l": 0.82,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Warning",
+    "name": "inverse.warning-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.112,
+      "h": 45.904,
+      "l": 0.41,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Error",
+    "name": "inverse.error",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.194,
+      "h": 13.428,
+      "l": 0.71,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Error",
+    "name": "inverse.error-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
     },
     "suggestion": [Function],
     "value": {
@@ -2827,6 +4191,518 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
       },
     ],
     "value": "sm",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1 weight",
+    "name": "typeScale.h1.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "700",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1 line height",
+    "name": "typeScale.h1.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2 weight",
+    "name": "typeScale.h2.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "700",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2 line height",
+    "name": "typeScale.h2.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3 weight",
+    "name": "typeScale.h3.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3 line height",
+    "name": "typeScale.h3.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4 weight",
+    "name": "typeScale.h4.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4 line height",
+    "name": "typeScale.h4.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5 weight",
+    "name": "typeScale.h5.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5 line height",
+    "name": "typeScale.h5.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6 weight",
+    "name": "typeScale.h6.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6 line height",
+    "name": "typeScale.h6.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Body text weight",
+    "name": "typeScale.body.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "400",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Body text line height",
+    "name": "typeScale.body.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "relaxed",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Small text weight",
+    "name": "typeScale.small.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "400",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Small text line height",
+    "name": "typeScale.small.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
   },
   {
     "alsoCalled": "animations",
@@ -3520,6 +5396,42 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "warnings": [],
   },
   {
+    "alsoCalled": "colours from an image",
+    "group": "content",
+    "kind": "block",
+    "label": "Colours from an image",
+    "name": "imageColours",
+    "optionGroup": {
+      "id": "imageColours",
+      "label": "Colours from an image",
+    },
+    "value": undefined,
+  },
+  {
+    "alsoCalled": "your colours",
+    "group": "content",
+    "kind": "block",
+    "label": "Your colours",
+    "name": "ownColors",
+    "optionGroup": {
+      "id": "ownColours",
+      "label": "Your colours",
+    },
+    "value": undefined,
+  },
+  {
+    "alsoCalled": "your colours",
+    "group": "content",
+    "kind": "block",
+    "label": "Colours outside your theme",
+    "name": "oneOffColours",
+    "optionGroup": {
+      "id": "ownColours",
+      "label": "Your colours",
+    },
+    "value": undefined,
+  },
+  {
     "alsoCalled": "every colour",
     "code": true,
     "group": "content",
@@ -3890,6 +5802,396 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "optionGroup": {
       "id": "everyColour",
       "label": "Every colour",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.105,
+      "h": 12.094,
+      "l": 0.27,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Surface",
+    "name": "inverse.base-100",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.016,
+      "h": 252.42,
+      "l": 0.2533,
+    },
+    "warnings": [
+      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second surface",
+    "name": "inverse.base-200",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.014,
+      "h": 253.1,
+      "l": 0.2326,
+    },
+    "warnings": [
+      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Third surface",
+    "name": "inverse.base-300",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.012,
+      "h": 254.09,
+      "l": 0.2115,
+    },
+    "warnings": [
+      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text",
+    "name": "inverse.base-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.029,
+      "h": 256.847,
+      "l": 0.97807,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Brand",
+    "name": "inverse.primary",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.233,
+      "h": 277.117,
+      "l": 0.555,
+    },
+    "warnings": [
+      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
+      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
+      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
+    ],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Brand",
+    "name": "inverse.primary-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.018,
+      "h": 272.314,
+      "l": 0.96,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Accent",
+    "name": "inverse.secondary",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.241,
+      "h": 354.308,
+      "l": 0.67,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Accent",
+    "name": "inverse.secondary-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.028,
+      "h": 342.258,
+      "l": 0.25,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Second accent",
+    "name": "inverse.accent",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.152,
+      "h": 181.912,
+      "l": 0.77,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Second accent",
+    "name": "inverse.accent-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.063,
+      "h": 188.416,
+      "l": 0.38,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Neutral",
+    "name": "inverse.neutral",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.005,
+      "h": 285.823,
+      "l": 0.14,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Neutral",
+    "name": "inverse.neutral-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.004,
+      "h": 286.32,
+      "l": 0.92,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Information",
+    "name": "inverse.info",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.16,
+      "h": 232.661,
+      "l": 0.74,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Information",
+    "name": "inverse.info-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.066,
+      "h": 243.157,
+      "l": 0.29,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Success",
+    "name": "inverse.success",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.177,
+      "h": 163.223,
+      "l": 0.76,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Success",
+    "name": "inverse.success-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.077,
+      "h": 168.94,
+      "l": 0.37,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Warning",
+    "name": "inverse.warning",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.189,
+      "h": 84.429,
+      "l": 0.82,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Warning",
+    "name": "inverse.warning-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.112,
+      "h": 45.904,
+      "l": 0.41,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Error",
+    "name": "inverse.error",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
+    },
+    "suggestion": [Function],
+    "value": {
+      "c": 0.194,
+      "h": 13.428,
+      "l": 0.71,
+    },
+    "warnings": [],
+  },
+  {
+    "alsoCalled": "reversed sections",
+    "code": true,
+    "group": "content",
+    "kind": "themeColor",
+    "label": "Text on Error",
+    "name": "inverse.error-content",
+    "optionGroup": {
+      "id": "reversed",
+      "label": "Reversed sections",
     },
     "suggestion": [Function],
     "value": {
@@ -4495,6 +6797,518 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       },
     ],
     "value": "sm",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1 weight",
+    "name": "typeScale.h1.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "700",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 1 line height",
+    "name": "typeScale.h1.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2 weight",
+    "name": "typeScale.h2.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "700",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 2 line height",
+    "name": "typeScale.h2.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3 weight",
+    "name": "typeScale.h3.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 3 line height",
+    "name": "typeScale.h3.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "tight",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4 weight",
+    "name": "typeScale.h4.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 4 line height",
+    "name": "typeScale.h4.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5 weight",
+    "name": "typeScale.h5.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 5 line height",
+    "name": "typeScale.h5.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6 weight",
+    "name": "typeScale.h6.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "600",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Heading 6 line height",
+    "name": "typeScale.h6.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Body text weight",
+    "name": "typeScale.body.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "400",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Body text line height",
+    "name": "typeScale.body.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "relaxed",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Small text weight",
+    "name": "typeScale.small.weight",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Light",
+        "value": "300",
+      },
+      {
+        "label": "Regular",
+        "value": "400",
+      },
+      {
+        "label": "Medium",
+        "value": "500",
+      },
+      {
+        "label": "Semibold",
+        "value": "600",
+      },
+      {
+        "label": "Bold",
+        "value": "700",
+      },
+      {
+        "label": "Extra bold",
+        "value": "800",
+      },
+    ],
+    "value": "400",
+  },
+  {
+    "alsoCalled": "weight and line height",
+    "group": "content",
+    "kind": "select",
+    "label": "Small text line height",
+    "name": "typeScale.small.leading",
+    "optionGroup": {
+      "id": "textWeight",
+      "label": "Weight and line height",
+    },
+    "options": [
+      {
+        "label": "Tight",
+        "value": "tight",
+      },
+      {
+        "label": "Normal",
+        "value": "normal",
+      },
+      {
+        "label": "Relaxed",
+        "value": "relaxed",
+      },
+    ],
+    "value": "normal",
   },
   {
     "alsoCalled": "animations",

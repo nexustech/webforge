@@ -23,6 +23,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { showElement } from "../editor/show-element.js";
+import { themeFieldOf } from "../editor/theme-field-name.js";
 import type { PageSettingsOpener } from "../editor/window-services.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -84,7 +85,7 @@ function showCode(settings: SiteCheckActions["settings"]): void {
  * Shows where `place` is (F-CHK-1, click to jump): an element selected on its page (the Header's
  * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post),
  * a page in the Pages panel,
- * Media, the Theme panel, Site Settings at the web address, Contact or Search engines, or Settings'
+ * Media, a setting in the Theme panel, Site Settings at the web address, Contact or Search engines, or Settings'
  * Custom Code. A guide opens its page in the browser.
  */
 export function jumpTo(
@@ -115,7 +116,8 @@ export function jumpTo(
       panels.show(MEDIA_PANEL_ID);
       return;
     case "theme":
-      panels.show(THEME_PANEL_ID);
+      // Its colour, with its group open: the warning is under it, with a shade that reads.
+      panels.show(THEME_PANEL_ID, themeFieldOf(place.setting));
       return;
     case "address":
       showSiteSettings(settings, "address");
