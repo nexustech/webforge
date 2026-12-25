@@ -26,7 +26,7 @@ vi.mock("./assistant/assistant-service.js", () => ({
 }));
 
 /** The label OpenRouter's sign-in was given for its key: the real one starts a server for it. */
-const signInWith = vi.hoisted(() => ({ keyLabel: () => "" }));
+const signInWith = vi.hoisted(() => ({ keyLabel: (): string => "" }));
 vi.mock("./assistant/openrouter-sign-in.js", () => ({
   createOpenRouterSignIn: ({ keyLabel }: { readonly keyLabel: () => string }) => {
     signInWith.keyLabel = keyLabel;

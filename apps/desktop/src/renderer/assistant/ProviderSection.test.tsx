@@ -298,6 +298,7 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
           <DialogTitle>Assistant</DialogTitle>
           <DialogDescription>Where its requests go.</DialogDescription>
           <ProviderSection
+            opened={OPENING}
             status={{ ...FAKE_STATUS, provider: now }}
             api={api}
             onStatus={vi.fn()}
