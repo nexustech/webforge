@@ -45,6 +45,8 @@ A trial (plan items 5.50 and 5.51) built the riskiest part on a branch that was 
   - no preload, no Node, `sandbox` and `contextIsolation`, as every window has (`hardenWebContents`: no new windows, no navigation);
   - a page policy of `default-src 'none'; script-src 'self'; connect-src 'self'; img-src data:`;
   - a request filter on its session that cancels anything not on its own origin.
+
+  (These let names be looked up and packets out: the amendment on the hidden view, 24 Dec 2026, closes both.)
 - **A hidden `BrowserWindow`, not a `WebContentsView` with no window.** A `WebContentsView` is made to be shown inside a `BaseWindow`, and one hosted in a hidden `BaseWindow` is a window all the same, with the same exclusions to make. The app already draws pages off screen in hidden `BrowserWindow`s (`page-capture.ts`, for a page's picture or PDF), with the secure preferences and a partition of their own, and main already leaves those out of its window lists; the view follows that pattern. The trial didn't try a `WebContentsView`, and nothing it found needs one.
 - **No code cache** on its scheme, as ADR 0023's amendment of 10 Nov requires of every scheme of the app's.
 - **The view is not one of the app's windows.** As a `BrowserWindow`, the trial's view was counted by single-instance, the menus, the theme and zoom, and broke dozens of unrelated tests until it was left out. Main already leaves the Help window out with `helpWindows.is`, and the capture windows with `captureWindows.is` (`app.ts`); the view joins them as a third set (the trial's check was named `isComponentView`). Anything that lists the app's windows, or counts a test's pages, leaves it out.
@@ -70,7 +72,7 @@ A trial (plan items 5.50 and 5.51) built the riskiest part on a branch that was 
   - **The limit is per view, starting at 512 MB:** between four and five times the most the trial measured (112 MB).
   - **At most two views run at once:** the trusted components' and, while an AI's unkept component is on screen, its own.
   - **The value is measured and tuned in the build** (C3, below), not fixed by this ADR.
-- **A component is marked failing only once it is shown to be the cause,** except after a second memory stop the search couldn't explain (below). In the shared view one component can break the others' draws (point 2's `fetch`), so the component whose draw failed isn't always the one at fault:
+- **(Replaced on 24 Dec 2026: see the amendment on the hidden view at the end.)** **A component is marked failing only once it is shown to be the cause,** except after a second memory stop the search couldn't explain (below). In the shared view one component can break the others' draws (point 2's `fetch`), so the component whose draw failed isn't always the one at fault:
   - **A draw in the shared view that dies or times out:** main starts a fresh view and draws that component again, alone. It is marked only if it fails again there. If it draws, it isn't marked, and the components that shared the old view are drawn again in the fresh one as they are needed, each one that then fails tried alone in turn.
   - **A view stopped for memory:** the process doesn't say whose code holds it, so main marks none straight away. It looks for the cause one component at a time, in one view that replaces the shared one, so there are still at most two views and the trusted components still have one:
     - each component that was in the stopped view is drawn there alone, in turn, and watched with the same limit for a set time, which C3 tunes with the limit; meanwhile the others keep their last drawn HTML, and their new draws wait;
@@ -302,3 +304,70 @@ Point 6 stores the version of the contract a component was written for, and this
   - every field has a default, of a kind it can hold, and a list's items each have an id of their own;
   - no field has a name a theme's look goes by, such as `hover`.
 - **A file made by hand can hold a component that fails it.** That one isn't compiled or drawn, and says why (C3). Its elements keep their values.
+
+## Amendment, 24 Dec 2026 (6.23, #2161): the hidden view as built
+
+Building the view showed that point 2's settings let data out, and that point 3's search for a component at fault could mark an innocent one. Both are replaced here. The rest of points 2, 3 and 5 stands.
+
+### What else keeps a component's code in
+
+- **WebRTC and DNS look-ups got past the page's policy and the request filter,** on all three systems: a component sent packets to a server of ours, and had names looked up, which can carry text. Now:
+  - `setWebRTCIPHandlingPolicy("disable_non_proxied_udp")` stops WebRTC's packets and its look-ups;
+  - Blink's setting `dnsPrefetchingEnabled=false`, given to this window only, stops `<link rel="dns-prefetch">`. Electron doesn't document it, so an E2E test reads Chromium's own network log on each system. If an upgrade drops it, the same switch for the whole app is the fallback;
+  - the session's proxy leads nowhere (`255.255.255.255:1`, this computer's own addresses included), for anything the filter never sees.
+- **`sandbox allow-scripts` in the page's policy** gives the page no origin. So it has no storage, and nothing a component leaves stays for the next one; it has no dialogs, downloads or pop-ups either. `worker-src 'none'` stops workers.
+- **The view refuses every navigation,** the editor's own page included. WebGL and speech are off, and the page is muted.
+- **The page takes off itself, before any component loads,** what could load main from inside the view:
+  - `fetch`, `sendBeacon` and the rest of what sends a body: Chromium hands main all of it before main can refuse it. 300 MB took main to about 1 GB;
+  - what makes blobs, which Chromium keeps in main's memory and not the view's;
+  - `navigator.gpu`.
+
+  It keeps its own copies of what it needs, so a component that replaces one breaks nothing.
+- **Main bounds the rest:** one request for a job at a time, 20 requests from one job to the next, and an end to the view if main itself grows by 512 MB while it's open.
+- **Tried with these on,** and reaching nothing: `preconnect`, `prefetch`, speculation rules, WebTransport, `location`, the clipboard, the camera, a frame, a worker, `eval`, WebGL, a download.
+
+### Which component is to blame
+
+**A component is marked failing only when it hangs, crashes or fills the memory in a view that has held no other.** Nobody innocent is marked, so point 3's search, and its fallback that marked every component in a view stopped twice, are gone.
+
+- **Only a good drawing is believed from a view that has held another component.** Anything else (a lost view, an error, something that isn't a component, an answer too large, another descriptor) is tried again alone, in a new view that takes the shared one's place. That answer is the one that counts.
+  - It fails alone too: it's marked if it hung, crashed or filled the memory. Any other failure is kept as the answer for those values.
+  - It draws alone: something else broke the view, nobody is marked, and **components stop sharing.** Each change of component then starts a view, so the one at fault is caught alone in ordinary use, and no draw waits for a search.
+- **A view that fills its memory with nothing to draw** (a timer) marks its component if it has held only one. Otherwise nobody is marked and components stop sharing.
+- **They share again** once one is marked, after two minutes without a draw, or as the site closes.
+- **What a view drew is forgotten when it's lost or turns out to have been wrong,** as any of it may be another component's doing.
+- **Never marked for:**
+  - **main's own growth.** It's measured from when the view opened, so an import of pictures, or a long day's editing, can end a view. That never counts against a component, not even alone;
+  - a crash with nothing to draw, which can be the system's doing when it's short of memory;
+  - a view that stops asking for its next job.
+- **A marked component** is answered at once, with no view, until its source changes or its site closes.
+- **What it leaves open:** a component that leaks too slowly to pass the limit before another takes its turn is never marked, and does no harm, as its view goes each time. One that changes another's drawing without anything failing isn't noticed, which point 2 accepts for components their owner trusts.
+
+### Its limits and its life
+
+|                      | Limit                                                          | Then                                                                              |
+| -------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Starting             | 15 s                                                           | Nobody's fault; not tried again for a minute                                      |
+| A draw beside others | 3 s                                                            | Tried again alone                                                                 |
+| A draw alone         | 10 s                                                           | Marked. A real component drew in 25 ms at most in CI, so a slow computer has room |
+| A view's memory      | 512 MB, read every 250 ms in a draw and every second otherwise | As above                                                                          |
+| No draw              | 2 minutes                                                      | The view ends, as the compiler does. Point 2 kept it alive                        |
+
+- **Time is counted in main's own ticks,** so a computer that slept, or a busy main, uses up none of a component's time.
+- **Components take turns,** and each one's own draws keep their order. While they don't share, one draws up to ten in a row, as each change starts a view.
+- **There are never more than two views:** the shared one, or the one that took its place, and C12's for an AI's unkept component.
+
+Measured in CI, on unpackaged Electron (24 Dec 2026):
+
+|                                        |      Linux |    Windows |      macOS |
+| -------------------------------------- | ---------: | ---------: | ---------: |
+| Start                                  |   46–62 ms |   70–85 ms | 136–281 ms |
+| A draw of 300 elements, there and back |   10–12 ms |   10–25 ms |   10–25 ms |
+| Memory at rest                         |     104 MB |      92 MB |      92 MB |
+| Memory when stopped at the limit       | 558–875 MB | 662–903 MB | 585–672 MB |
+| A destroyed view's process gone after  |   11–41 ms |   13–41 ms |   20–59 ms |
+
+- **A destroyed view's process always ends by itself,** a hung one on Linux too, so nothing kills it (S41). A test checks it on each system.
+- **A view's end is no crash of Webforge's,** so no crash report is written, unless the view died before any component's code ran in it.
+- **Native crash dumps are the exception.** A view that crashes leaves one, and on Linux one that main ends can too. It may hold the values being drawn. It stays on this computer, as the editor's own does, and nothing clears that folder.
+- **In code,** main's lists of windows all come from `editorWindows()`, which leaves out Help's window and every one of `hiddenWindows`, where `captureWindows` went.
