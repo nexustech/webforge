@@ -22,7 +22,7 @@ import type { EditorSession } from "./editor-session.js";
 import { canvasLayout } from "./shared-layout.js";
 import { classesOfHtml } from "./site-css.js";
 
-/** The most kept of what was drawn, in characters of HTML, for a page shown again. */
+/** The most kept of what was drawn, in characters with the values it's kept by, for a page shown again. */
 const KEPT_MAX = 20_000_000;
 
 /** How long until a draw that found the compiler or the view not started is asked for once more. */
@@ -96,9 +96,6 @@ function drawingOf(result: DrawResult): OwnDrawing | undefined {
   return problem === undefined ? undefined : { problem };
 }
 
-/** The size of `drawing`, in characters. */
-const sizeOf = (drawing: OwnDrawing): number => ("html" in drawing ? drawing.html.length : 1);
-
 /**
  * The elements on page `pageId` that the site's own components draw, as the canvas shows it: the
  * Header, the page with its copies of shared sections, a post's design and the Footer.
@@ -164,16 +161,23 @@ export function createOwnDrawings({
   };
 
   /** What was drawn, or can't be with these values, by {@link Wanted.key}. */
-  const byValues = createRecentlyUsed<OwnDrawing>(KEPT_MAX, sizeOf);
+  const byValues = createRecentlyUsed<{ readonly drawing: OwnDrawing; readonly size: number }>(
+    KEPT_MAX,
+    ({ size }) => size,
+  );
   /** The versions of components that can't be drawn whatever their values, and why. */
   const byComponent = new WeakMap<StoredComponent, OwnDrawing>();
   let untrusted = new WeakSet<StoredComponent>();
   const known = ({ component, key }: Wanted): OwnDrawing | undefined =>
-    untrusted.has(component) ? UNTRUSTED : (byComponent.get(component) ?? byValues.get(key));
+    untrusted.has(component)
+      ? UNTRUSTED
+      : (byComponent.get(component) ?? byValues.get(key)?.drawing);
 
   const keep = ({ component, key }: Wanted, drawing: OwnDrawing) => {
-    if (!("problem" in drawing) || drawing.problem === "values") byValues.set(key, drawing);
-    else if (drawing.problem === "untrusted") untrusted.add(component);
+    if (!("problem" in drawing) || drawing.problem === "values") {
+      const size = key.length + ("html" in drawing ? drawing.html.length : 0);
+      byValues.set(key, { drawing, size });
+    } else if (drawing.problem === "untrusted") untrusted.add(component);
     else byComponent.set(component, drawing);
   };
 

@@ -70,7 +70,7 @@ test.describe("A section made for the site, its code not confirmed", () => {
     );
     const home = readFileSync(join(exported, "index.html"), "utf8");
     expect(home).not.toContain("Cakes from");
-    expect(home).not.toContain("confirmed");
+    expect(home).not.toContain("keep the code");
   });
 
   test("takes an edit of its fields back with Undo, and goes with a version saved before it", async ({

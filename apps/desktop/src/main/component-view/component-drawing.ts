@@ -93,7 +93,9 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
     // The compiler stops with the site, whatever it says of a source it had then.
     if (asker !== site) return failed("closed");
     if (compiled.type === "component-refused") return failed("compile");
-    if (compiled.type === "component-failed") return failed(COMPILE_FAILURES[compiled.reason]);
+    if (compiled.type === "component-failed") {
+      return failed(compiled.again ? "stopped" : COMPILE_FAILURES[compiled.reason]);
+    }
     const answer = await asker.view.draw({ module, code: compiled.code, values, descriptor });
     asker.kept.set(key, answer);
     return resultOf(answer);

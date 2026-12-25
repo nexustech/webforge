@@ -4,6 +4,7 @@ import {
   anchorsIn,
   collectionOf,
   cssVariablesUsed,
+  eachNode,
   expandSharedCopies,
   isSharedCopy,
   type NodeDoc,
@@ -192,6 +193,17 @@ function keptCollect(
   return kept !== undefined && kept.library === library && kept.looks === looks ? kept : undefined;
 }
 
+/**
+ * The Advanced classes typed for the site's own components in `nodes`, which render nothing here:
+ * the canvas puts them on what each drew, whose own classes come with the drawing (C4).
+ */
+function typedForOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): string[] {
+  return [...eachNode(nodes)]
+    .filter(({ node }) => library.components[node.type]?.stored !== undefined)
+    .flatMap(({ node }) => node.props.advanced?.className?.split(/\s+/) ?? [])
+    .filter((name) => name !== "");
+}
+
 /** The classes and ids of `nodes` as they render, collected once for each list (see above). */
 function listCollect(
   nodes: readonly NodeDoc[],
@@ -212,7 +224,7 @@ function listCollect(
   const collected = {
     library,
     looks,
-    classes: html.flatMap(classesOfHtml),
+    classes: [...html.flatMap(classesOfHtml), ...typedForOwn(nodes, library)],
     ids: html.flatMap(idsOfHtml),
   };
   classesOfList.set(nodes, collected);

@@ -1,5 +1,6 @@
 import type { NodeDoc, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import { DEFAULT_THEME } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import {
   type ComponentLibrary,
   renderNodesToHtml as renderNodesToHtmlMock,
@@ -144,6 +145,24 @@ describe("siteClasses", () => {
     expect(classes).toContain("site-heading");
     expect(classes).toContain("navbar");
     expect(classes).toEqual([...new Set(classes)].sort());
+  });
+
+  it("collects the classes typed for one of the site's own components, as they change (C4)", () => {
+    const card = testComponent("pricecard0000000", { place: "section" });
+    const site = structuredClone(starterSite());
+    site.components[card.id] = card;
+    const typed = testNode(card.type, "card", { advanced: { className: "bg-amber-200" } });
+    site.pages[site.homePageId]?.doc.content.push(typed);
+    const session = sessionWith(site);
+    expect(siteClasses(session.history.document.getState(), session)).toContain("bg-amber-200");
+
+    session.history.run("Changed its classes", (draft) => {
+      const node = draft.pages[draft.homePageId]?.doc.content.at(-1);
+      if (node !== undefined) node.props.advanced = { className: "lg:hidden" };
+    });
+    const classes = siteClasses(session.history.document.getState(), session);
+    expect(classes).toContain("lg:hidden");
+    expect(classes).not.toContain("bg-amber-200");
   });
 
   it("collects an Image's classes as the canvas shows it, with or without its picture (#371)", () => {
