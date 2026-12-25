@@ -335,6 +335,10 @@ describe("registerPreviewCommands (3.2)", () => {
         "The page can't be saved: the image “An image” is too tall. An image can be up to 16,383 pixels tall. Crop it in Media, or replace it with a shorter one, and save the page again.",
       ],
       [
+        { reason: "print-colours", image: "menu" },
+        "The page can't be saved: the image “An image” is in print colours (CMYK). Replace it in Media with the same file, which Webforge will convert, then save the page again.",
+      ],
+      [
         { reason: "unreadable-image", image: "menu" },
         "The page can't be saved: the image “An image” is larger than 50 megapixels, or its file is damaged. Replace it in Media and save the page again.",
       ],

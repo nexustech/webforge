@@ -428,6 +428,11 @@ describe("publishFailure", () => {
     ).toBe(
       "The image “Shop front.png” can't be published: it's too tall. An image can be up to 16,383 pixels tall. Crop it in Media, or replace it with a shorter one, and publish again.",
     );
+    expect(
+      publishFailure({ status: "failed", reason: "print-colours", image: "photo" }, site),
+    ).toBe(
+      "The image “Shop front.png” can't be published: it's in print colours (CMYK). Replace it in Media with the same file, which Webforge will convert, then publish again.",
+    );
   });
 });
 

@@ -333,17 +333,27 @@ export function changedMessage(changed: readonly ChangedImage[] = []): string | 
   const [first] = changed;
   if (first === undefined) return undefined;
   if (changed.length === 1) {
-    const { fileName: name, type, size } = first;
+    const { fileName: name, type, printColours, size } = first;
     if (type !== undefined) {
       return t(size === undefined ? "site.media.changed.type" : "site.media.changed.typeAndSize", {
         name,
         type: TYPE_NAMES[type],
       });
     }
+    if (printColours !== undefined) {
+      return t(
+        size === undefined
+          ? "site.media.changed.printColours"
+          : "site.media.changed.printColoursAndSize",
+        { name },
+      );
+    }
     return t(size === "tall" ? "site.media.changed.tall" : "site.media.changed.large", { name });
   }
   const smaller = changed.filter(({ size }) => size !== undefined);
-  const converted = changed.filter(({ type }) => type !== undefined);
+  const converted = changed.filter(
+    ({ type, printColours }) => type !== undefined || printColours !== undefined,
+  );
   return [
     plural("site.media.changed.several", changed.length),
     ...(smaller.length === 0 ? [] : [t("site.media.changed.smaller", { names: namesOf(smaller) })]),

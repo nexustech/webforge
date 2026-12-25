@@ -475,6 +475,12 @@ describe("changedMessage (#2861)", () => {
     );
     expect(says({ type })).toBe("“shop.webp” was converted to a JPEG.");
     expect(says({ type: "image/png" })).toBe("“shop.webp” was converted to a PNG.");
+    expect(says({ printColours: true })).toBe(
+      "“shop.webp” was in print colours (CMYK), so it was converted to screen colours.",
+    );
+    expect(says({ printColours: true, size: "large" })).toBe(
+      "“shop.webp” was in print colours (CMYK), so it was converted to screen colours. It was made smaller too.",
+    );
     expect(says({ type, size: "large" })).toBe(
       "“shop.webp” was converted to a JPEG and made smaller.",
     );
@@ -486,10 +492,10 @@ describe("changedMessage (#2861)", () => {
         change("shop.jpg", { size: "large" }),
         change("page.png", { size: "tall" }),
         change("banner.webp", { type }),
-        change("logo.webp", { type }),
+        change("logo.jpg", { printColours: true }),
       ]),
     ).toBe(
-      "4 images were changed so your site can use them. Made smaller: “shop.jpg” and “page.png”. Converted: “banner.webp” and “logo.webp”. To keep a very tall one sharper, crop it in another program, then add it again.",
+      "4 images were changed so your site can use them. Made smaller: “shop.jpg” and “page.png”. Converted: “banner.webp” and “logo.jpg”. To keep a very tall one sharper, crop it in another program, then add it again.",
     );
     const eight = Array.from({ length: 8 }, (_, index) => change(`${index}.webp`, { type }));
     expect(changedMessage(eight)).toBe(

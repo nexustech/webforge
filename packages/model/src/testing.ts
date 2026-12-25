@@ -26,6 +26,55 @@ export function testSite(home: readonly NodeDoc[] = [], changes: Partial<SiteDoc
   return { ...site, ...changes };
 }
 
+/**
+ * A flat JPEG in print colours (CMYK, #2880), `width` by `height` blocks of 8 pixels, `ink` being
+ * its cyan, magenta, yellow and black from 0 to 255: inverted, with Adobe's marker, as its programs
+ * write one. Each block is the same, so only the first says anything.
+ */
+export function cmykJpeg(
+  width: number,
+  height: number,
+  ink: readonly [number, number, number, number],
+): Uint8Array {
+  const segment = (marker: number, data: readonly number[]) => [
+    0xff,
+    marker,
+    (data.length + 2) >> 8,
+    (data.length + 2) & 0xff,
+    ...data,
+  ];
+  // Each colour's first block differs from nothing by its value; every other from the last by none.
+  const first = ink
+    .map((value) => {
+      const difference = (255 - value - 128) * 8;
+      if (difference === 0) return "00000";
+      const length = Math.floor(Math.log2(Math.abs(difference))) + 1;
+      const coded = difference > 0 ? difference : difference + 2 ** length - 1;
+      return `${length.toString(2).padStart(4, "0")}${coded.toString(2).padStart(length, "0")}0`;
+    })
+    .join("");
+  const bits = first + "00000".repeat(4 * (width * height - 1));
+  const scan = (bits.padEnd(Math.ceil(bits.length / 8) * 8, "1").match(/.{8}/g) ?? [])
+    .map((byte) => Number.parseInt(byte, 2))
+    .flatMap((byte) => (byte === 0xff ? [byte, 0] : [byte]));
+  const [tall, wide] = [height * 8, width * 8];
+  return new Uint8Array([
+    ...[0xff, 0xd8],
+    ...segment(0xee, [0x41, 0x64, 0x6f, 0x62, 0x65, 0, 100, 0, 0, 0, 0, 0]),
+    ...segment(0xdb, [0, ...Array<number>(64).fill(1)]),
+    ...segment(0xc0, [
+      ...[8, tall >> 8, tall & 0xff, wide >> 8, wide & 0xff, 4],
+      ...[1, 2, 3, 4].flatMap((id) => [id, 0x11, 0]),
+    ]),
+    // Its Huffman tables: a length of 0 to 11 in four bits, and "no more in this block" in one.
+    ...segment(0xc4, [0, 0, 0, 0, 12, ...Array<number>(12).fill(0), ...Array(12).keys()]),
+    ...segment(0xc4, [0x10, 1, ...Array<number>(15).fill(0), 0]),
+    ...segment(0xda, [4, ...[1, 2, 3, 4].flatMap((id) => [id, 0]), 0, 63, 0]),
+    ...scan,
+    ...[0xff, 0xd9],
+  ]);
+}
+
 /** An element of `type` with the id `id` and `props`. */
 export const testNode = (
   type: string,

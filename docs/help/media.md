@@ -27,6 +27,7 @@ Each file can be up to 50 MB, and each image up to 200 megapixels. {appName} cou
 {appName} keeps your images exactly as you add them, except those a website can't use as they are. It changes these as it adds them, and a message says which:
 
 - **A WebP** is converted to a JPEG, or to a PNG if it's transparent or was saved without losing detail. If its file would then be over 50 MB, it's made smaller too, and left out if it's still over 50 MB.
+- **A JPEG in print colours** (CMYK), as a print shop or a designer may send, is converted to the colours screens use. They can look a little different from the printed ones.
 - **A very large image,** over 50 megapixels, is made smaller: 24 megapixels at most, still far more than a page shows.
 - **A very tall image,** over 16,383 pixels, such as a screenshot of a whole web page, is made smaller until it fits. Its writing may then be hard to read: to keep it sharper, crop it in another program first, or add it in parts.
 
@@ -58,6 +59,6 @@ When you export, {appName} makes each image in modern sizes for phones, tablets 
 
 An image shown across the whole page, such as a section's background or a Hero's _Image behind the text_, looks best when its file is at least 2560 pixels wide: it then stays sharp on a large screen. {appName} never enlarges an image, so a smaller one looks a little soft there.
 
-An image can be up to 16,383 pixels tall on your website. {appName} makes a taller one fit as you add it, but a site made in an earlier version may still have one. If a page uses it, {appName} doesn't export or publish your site, or show its preview, and says which image it is. **Crop** it in Media, or replace it with a shorter one. {appName} also stops, and names the image, if its file is damaged: **Replace…** it.
+An image can be up to 16,383 pixels tall on your website. {appName} makes a taller one fit as you add it, but a site made in an earlier version may still have one. If a page uses it, {appName} doesn't export or publish your site, or show its preview, and says which image it is. **Crop** it in Media, or replace it with a shorter one. {appName} also stops, and names the image, if its file is damaged: **Replace…** it. It does the same for a JPEG in print colours added in an earlier version: **Replace…** it with the same file, and it's converted this time.
 
 An image taken with a phone is shown the way up it was taken, in {appName} and on your website.

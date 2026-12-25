@@ -337,6 +337,11 @@ describe("createPreview (3.2)", () => {
     });
     finish({
       type: "preview-failed",
+      detail: "print-colours",
+      problem: { code: "print-colours", image: "menu" },
+    });
+    finish({
+      type: "preview-failed",
       detail: "reserved-name",
       problem: { code: "reserved-name", page: "Contact us" },
     });
@@ -347,6 +352,9 @@ describe("createPreview (3.2)", () => {
       ],
       [
         "The preview can't be shown: the image “An image” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
+      ],
+      [
+        "The preview can't be shown: the image “Menu 2026.png” is in print colours (CMYK). In Webforge, replace it in Media with the same file, which will be converted, then reload this page.",
       ],
       [
         "The preview can't be shown: Windows keeps the name of the page “Contact us”, or its folder's, for itself. In Webforge, rename it in the Pages panel, then reload this page.",

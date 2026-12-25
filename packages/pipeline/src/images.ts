@@ -11,6 +11,7 @@ import {
   decodableImage,
   exportedFit,
   heightAtWidth,
+  inPrintColours,
   isRecord,
   MAX_EXPORTED_IMAGE_HEIGHT,
   type MediaItem,
@@ -122,6 +123,11 @@ export class UndecodableImageError extends Error {
   override readonly name = "UndecodableImageError";
 }
 
+/** A JPEG in print colours (CMYK), which the decoder can't read though nothing's wrong with it (#2880). */
+export class PrintColoursError extends Error {
+  override readonly name = "PrintColoursError";
+}
+
 /** An image taller than a WebP can be, at the size it's exported (#2851, `exportedFit`). */
 export class ImageTooTallError extends Error {
   override readonly name = "ImageTooTallError";
@@ -140,12 +146,16 @@ function isDamage(error: unknown): boolean {
   return error instanceof Error && error.message.includes("unwrap_throw");
 }
 
-/** An original's size from its header, if it may be decoded; else {@link UndecodableImageError}. */
+/**
+ * An original's size from its header, if it can be decoded; else {@link UndecodableImageError}, or
+ * {@link PrintColoursError} for one in print colours.
+ */
 function decodableSize(data: Uint8Array, mimeType: MediaItem["mimeType"]) {
   const size = decodableImage(data, mimeType);
   if (size === undefined) {
     throw new UndecodableImageError("The image is too large to decode, or not what it says it is");
   }
+  if (inPrintColours(data)) throw new PrintColoursError("The image is in print colours (CMYK)");
   return size;
 }
 

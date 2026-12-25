@@ -18,6 +18,7 @@ import {
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
 import {
+  cmykJpeg,
   pngHeader,
   testComponent,
   withOrientation,
@@ -1095,6 +1096,28 @@ describe("buildSite: checks (X5)", () => {
       name: "BuildError",
       code: "unreadable-image",
       image: "huge",
+    });
+  });
+
+  it("fails, naming it, for a JPEG in print colours that Media took before it converted them (#2880)", async () => {
+    const site = siteWith(
+      [{ type: "Hero", props: { id: "h", title: "Logo", image: { mediaId: "logo" } } }],
+      {
+        media: [
+          {
+            id: "logo",
+            name: "logo",
+            mimeType: "image/jpeg",
+            data: cmykJpeg(4, 2, [255, 0, 0, 0]),
+          },
+        ],
+      },
+    );
+
+    await expect(buildSite(site, siteLibrary, resources)).rejects.toMatchObject({
+      name: "BuildError",
+      code: "print-colours",
+      image: "logo",
     });
   });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addedImage, lighterSize, MAX_ADDED_PIXELS, sniffWebp, usableSize } from "./added-image.js";
 import { exportedFit, heightAtWidth, MAX_IMAGE_PIXELS, sniffImage } from "./image-size.js";
 import {
+  cmykJpeg,
   jpegHeader,
   pngHeader,
   webpChunk,
@@ -214,5 +215,30 @@ describe("lighterSize (#2861)", () => {
     expect(lighterSize(size(6000, 4000))).toEqual(size(4242, 2828));
     expect(lighterSize(size(9000, 5000))).toEqual(size(6363, 3535));
     expect(lighterSize(size(8000, 6250))).toEqual(size(5542, 4330));
+  });
+});
+
+describe("addedImage, in print colours (#2880)", () => {
+  it("makes a CMYK JPEG an ordinary one, its size kept unless that has to change too", () => {
+    expect(addedImage(cmykJpeg(4, 2, [0, 0, 0, 0]))).toEqual({
+      status: "convert",
+      to: {
+        mimeType: "image/jpeg",
+        width: 32,
+        height: 16,
+        orientation: 1,
+        why: { type: false, printColours: true },
+      },
+    });
+    const claimed = (width: number, height: number) => {
+      const jpeg = new Uint8Array(cmykJpeg(1, 1, [0, 0, 0, 0]));
+      const frame = jpeg.findIndex((byte, at) => byte === 0xff && jpeg[at + 1] === 0xc0);
+      jpeg.set([height >> 8, height & 0xff, width >> 8, width & 0xff], frame + 5);
+      return jpeg;
+    };
+    expect(addedImage(claimed(12_000, 9000))).toMatchObject({
+      to: { width: 5656, height: 4242, why: { printColours: true, size: "large" } },
+    });
+    expect(addedImage(claimed(20_000, 20_000))).toEqual({ status: "refused", reason: "too-large" });
   });
 });

@@ -131,6 +131,10 @@ export const site = {
     "“{name}” was too tall for a website, so it was made smaller. To keep it sharper, crop it in another program, then add it again.",
   "site.media.changed.type": "“{name}” was converted to a {type}.",
   "site.media.changed.typeAndSize": "“{name}” was converted to a {type} and made smaller.",
+  "site.media.changed.printColours":
+    "“{name}” was in print colours (CMYK), so it was converted to screen colours.",
+  "site.media.changed.printColoursAndSize":
+    "“{name}” was in print colours (CMYK), so it was converted to screen colours. It was made smaller too.",
   "site.media.changed.several.one": "{count} image was changed so your site can use it.",
   "site.media.changed.several.other": "{count} images were changed so your site can use them.",
   "site.media.changed.smaller": "Made smaller: {names}.",

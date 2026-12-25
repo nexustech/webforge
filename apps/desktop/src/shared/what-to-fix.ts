@@ -11,6 +11,8 @@ export const NAMED_BUILD_FAILURES = [
   "unreadable-image",
   // A Media image too tall to export (#2851): `image` says which, to crop or replace.
   "image-too-tall",
+  // A Media image in print colours (#2880): `image` says which, to replace with the same file.
+  "print-colours",
 ] as const;
 
 /**
@@ -22,7 +24,7 @@ export const NAMED_BUILD_FAILURES = [
 export const whatToFixSchema = z.object({
   /** The title of the page to fix, for `reserved-name`: shown to the person, never logged. */
   page: z.string().max(500).optional(),
-  /** The id of the Media image to fix, for `unreadable-image` (S12) and `image-too-tall` (#2851). */
+  /** The id of the Media image to fix, for each of the reasons but `reserved-name`. */
   image: z.string().max(500).optional(),
 });
 

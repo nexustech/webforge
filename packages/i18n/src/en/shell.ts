@@ -171,6 +171,8 @@ export const shell = {
   // The server's answer when a page or an image stops the site being built (#2859).
   "preview.stopped.imageTooTall":
     "The preview can't be shown: the image “{image}” is too tall. An image can be up to {max} pixels tall. In {appName}, crop it in Media, or replace it with a shorter one, then reload this page.",
+  "preview.stopped.printColours":
+    "The preview can't be shown: the image “{image}” is in print colours (CMYK). In {appName}, replace it in Media with the same file, which will be converted, then reload this page.",
   "preview.stopped.unreadableImage":
     "The preview can't be shown: the image “{image}” is larger than 50 megapixels, or its file is damaged. In {appName}, replace it in Media, then reload this page.",
   "preview.stopped.reservedName":
@@ -196,6 +198,8 @@ export const shell = {
   // The same, for a page being saved as an image or a PDF (#2859).
   "preview.save.imageTooTall":
     "The page can't be saved: the image “{image}” is too tall. An image can be up to {max} pixels tall. Crop it in Media, or replace it with a shorter one, and save the page again.",
+  "preview.save.printColours":
+    "The page can't be saved: the image “{image}” is in print colours (CMYK). Replace it in Media with the same file, which {appName} will convert, then save the page again.",
   "preview.save.unreadableImage":
     "The page can't be saved: the image “{image}” is larger than 50 megapixels, or its file is damaged. Replace it in Media and save the page again.",
   "preview.save.reservedName":

@@ -187,6 +187,7 @@ export {
   decodableImage,
   exportedFit,
   heightAtWidth,
+  inPrintColours,
   MAX_EXPORTED_IMAGE_HEIGHT,
   pngOrientation,
   sniffImage,

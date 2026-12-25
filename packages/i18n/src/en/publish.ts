@@ -317,6 +317,8 @@ export const publish = {
     "The image “{image}” can't be published: it's larger than 50 megapixels, or its file is damaged. Replace it in Media and publish again.",
   "publish.failed.image-too-tall":
     "The image “{image}” can't be published: it's too tall. An image can be up to {max} pixels tall. Crop it in Media, or replace it with a shorter one, and publish again.",
+  "publish.failed.print-colours":
+    "The image “{image}” can't be published: it's in print colours (CMYK). Replace it in Media with the same file, which {appName} will convert, then publish again.",
   "publish.failed.no-site": "No site is open. Open your site, then publish again.",
   "publish.failed.stale-session":
     "Another site has opened in this window. Open this site again to publish it.",

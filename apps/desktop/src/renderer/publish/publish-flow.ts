@@ -77,6 +77,8 @@ export function publishFailure(
         image: imageFileName(result.image, site),
         max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
       });
+    case "print-colours":
+      return t("publish.failed.print-colours", { image: imageFileName(result.image, site) });
     default:
       return t(`publish.failed.${result.reason}`);
   }
