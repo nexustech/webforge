@@ -342,13 +342,14 @@ test("closes with its window, with one component hanging in the view and others 
   app,
   page,
 }) => {
-  const hangs = ownComponent("for (;;) {}");
-  await trustSources(page, [CARD, hangs]);
-  // Each hangs for 3 s in a view of its own, one after another, and the card waits behind them.
-  for (const title of ["1", "2", "3", "4"]) {
-    void drawOwn(page, hangs, { title }).catch(() => undefined);
+  // One source, compiled once, so its draws take their turns in the order they're asked for.
+  const source = ownComponent('if (title.startsWith("Hang")) for (;;) {} return title;');
+  await trustSources(page, [source]);
+  // Each "Hang" takes a view of its own for 3 s, then main ends it. From the second one on, a card
+  // comes next, whichever of them the window closes in: a view it started would stay.
+  for (const title of ["Hang 1", "Hang 2", "Card 2", "Hang 3", "Card 3", "Hang 4", "Card 4"]) {
+    void drawOwn(page, source, { title }).catch(() => undefined);
   }
-  void drawOwn(page, CARD).catch(() => undefined);
   await expect.poll(async () => (await views(app)).length).toBe(1);
   const [first] = await views(app);
   // The second one's view: every draw has long been asked for by then.
@@ -373,7 +374,7 @@ test("closes with its window, with one component hanging in the view and others 
     })
     .catch(() => undefined);
   await app.saidClosed;
-  // Not the two minutes the card's view would keep it open for.
+  // Not the two minutes that a view of the next card's would be kept, and Webforge with it.
   expect(performance.now() - began).toBeLessThan(20_000);
   await expect.poll(() => isRunning(view?.pid)).toBe(false);
 });
