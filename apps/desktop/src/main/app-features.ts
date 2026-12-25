@@ -1,3 +1,4 @@
+import { mediaEvents } from "../shared/ipc/media.js";
 import { updateChannelFor } from "../shared/update-channel.js";
 import type { aiFeatures } from "./ai-features.js";
 import { appCallsFeature } from "./app-calls.js";
@@ -14,12 +15,14 @@ import { type ComponentCompiler, componentCompilerFeature } from "./component-co
 import { componentViewFeature } from "./component-view/component-view-feature.js";
 import type { createNativeDialogs } from "./dialogs.js";
 import type { createFlushOnClose } from "./flush-on-close.js";
+import { createImports } from "./imports-under-way.js";
 import type { createMainWindows } from "./main-window.js";
 import { mediaFeature } from "./media/media-feature.js";
 import type { createMyThemes } from "./my-themes.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
+import { sendEvent } from "./send-event.js";
 import { siteCallsFeature } from "./site/site-calls.js";
 import type { siteFontsOf } from "./site/site-fonts.js";
 import type { siteOutput } from "./site/site-output.js";
@@ -59,6 +62,8 @@ export type AppFeatureParts = {
   readonly componentCompiler: ComponentCompiler;
   /** The page script of the view that draws the site's own components (6.23), as it's built. */
   readonly componentViewScript: string;
+  /** What makes added pictures usable, in a hidden window (#2861). */
+  readonly pictures: AppFeature;
   readonly updates: ReturnType<typeof createUpdates>;
   readonly ai: ReturnType<typeof aiFeatures>;
   readonly dialogs: ReturnType<typeof createNativeDialogs>;
@@ -110,6 +115,7 @@ export const APP_FEATURE_ORDER = [
   "usage",
   "componentCompiler",
   "componentView",
+  "pictures",
 ] as const;
 
 /** One of the app's features, by its place in {@link APP_FEATURE_ORDER}. */
@@ -143,6 +149,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     canvasStyles,
     componentCompiler,
     componentViewScript,
+    pictures,
     updates,
     ai,
     dialogs,
@@ -154,6 +161,10 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     requestFlush,
   } = featureParts;
   const { app, BrowserWindow, Menu, session } = electron;
+  // Files being added to Media, chosen, dropped or pasted: its Cancel stops any (#2861).
+  const imports = createImports((operationId, progress) =>
+    sendEvent(lifecycle.mainWindow(), mediaEvents.importProgress, operationId, progress),
+  );
   const byName: { readonly [Name in AppFeatureName]: AppFeature } = {
     // The person's preferences: read before the window opens, and the windows follow them.
     preferences: preferencesFeature({
@@ -186,7 +197,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       dialogs: dialogs.media,
       protocol: () => session.defaultSession.protocol,
       whenFree: () => output.export.runner.whenIdle(),
-      mainWindow: () => lifecycle.mainWindow(),
+      imports,
     }),
     canvasStyles: canvasStylesFeature({
       styles: canvasStyles,
@@ -226,6 +237,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       net: electron.net,
       packaged: app.isPackaged,
       clipboard: elementClipboard,
+      imports,
       writeText: (text) => electron.clipboard.writeText(text),
       choosePostFiles: dialogs.posts.choosePostFiles,
     }),
@@ -245,6 +257,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       pageScript: componentViewScript,
       reportCrash: (exitCode) => crashReports.reportWorkerExit("component-view", exitCode),
     }),
+    pictures,
   };
   return APP_FEATURE_ORDER.map((name) => ({ name, feature: byName[name] }));
 }

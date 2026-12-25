@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { crashReportFiles } from "../app-output.js";
+import { closeEditorWindow, hiddenWindows } from "./hidden-windows.js";
 import { isRunning, type WebforgeApp } from "./launch.js";
 import { drawOwn, ownComponent, trustSources } from "./own-components.js";
 import { expect, test as fixture } from "./test.js";
@@ -19,18 +20,8 @@ const test = fixture.extend({
 
 const CARD = ownComponent("return <h2 id={useId()}>{title}<RichText value={blurb} /></h2>;");
 
-/** The hidden views there are now: each one's address, process and window. */
-const views = (app: WebforgeApp) =>
-  app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .filter(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
-      .map((window) => ({
-        url: window.webContents.getURL(),
-        pid: window.webContents.getOSProcessId(),
-        visible: window.isVisible(),
-        focused: window.isFocused(),
-      })),
-  );
+/** The hidden views there are now. */
+const views = (app: WebforgeApp) => hiddenWindows(app, "webforge-component:");
 
 test("draws a component with an element's values, in a hidden window of its own", async ({
   app,
@@ -538,15 +529,7 @@ test("closes with its window, with one component hanging in the view and another
     )
     .toBe(true);
   const began = performance.now();
-  // As a person closes it: not `app.quit()`, which stops any view from starting. Not waited for,
-  // as the app may end before it answers.
-  void app
-    .evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()
-        .find(({ webContents }) => !webContents.getURL().startsWith("webforge-component:"))
-        ?.close();
-    })
-    .catch(() => undefined);
+  closeEditorWindow(app, "webforge-component:");
   await app.saidClosed;
   // Not the two minutes that a view of the card's would be kept, and Webforge with it.
   expect(performance.now() - began).toBeLessThan(20_000);

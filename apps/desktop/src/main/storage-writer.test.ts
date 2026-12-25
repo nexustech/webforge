@@ -13,8 +13,8 @@ import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
 import { log } from "./log.js";
 import { makeNewSite, shippedTemplateReader } from "./new-site.js";
-import { ProjectSession } from "./project-session.js";
-import { scoped } from "./project-session.test-helper.js";
+import type { ProjectSession } from "./project-session.js";
+import { scoped, sessionForTest } from "./project-session.test-helper.js";
 import type { SiteStore } from "./site/site-store.js";
 import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
@@ -417,10 +417,7 @@ describe("the storage writer thread (R13b)", () => {
       const png = bigPng();
       writeFileSync(photo, png);
       const posted: unknown[] = [];
-      const session = new ProjectSession(
-        {},
-        { writer: createStorageWriter(recordedThread(posted)) },
-      );
+      const session = sessionForTest({}, { writer: createStorageWriter(recordedThread(posted)) });
       // Opening the site starts the writer thread, before the import.
       await session.open(sitePath);
       try {
@@ -460,7 +457,7 @@ describe("the storage writer thread (R13b)", () => {
    * timeout.
    */
   const threadSession = (cleanUpWaitMs = scaledTestTimeout(60_000)) =>
-    new ProjectSession({}, { writer: createStorageWriter(startThread), cleanUpWaitMs });
+    sessionForTest({}, { writer: createStorageWriter(startThread), cleanUpWaitMs });
 
   /** The stall the slowed writer holds its build's flush for, as a disk stalled on writes would. */
   const STALL_MS = 5_000;
@@ -477,7 +474,7 @@ describe("the storage writer thread (R13b)", () => {
           step: "flush the new file",
           ms: STALL_MS,
         });
-      const session = new ProjectSession({}, { writer: createStorageWriter(stalledThread) });
+      const session = sessionForTest({}, { writer: createStorageWriter(stalledThread) });
       const sitePath = join(tempDir(), "Rosa's Bakery.wforge");
       // Nothing that writes the site's file runs on this thread.
       const writes = [

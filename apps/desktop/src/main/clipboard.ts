@@ -227,7 +227,8 @@ export function createElementClipboard(system: SystemClipboard, dir: string) {
           });
     if (result.status === "failed") return result;
     if (result.status === "canceled") return { status: "empty" };
-    return { status: "media", items: result.items, rejected: result.rejected };
+    const { items, rejected, changed } = result;
+    return { status: "media", items, rejected, ...(changed === undefined ? {} : { changed }) };
   };
 
   return {

@@ -2,7 +2,8 @@ import type { StaleReason } from "../shared/ipc/project.js";
 import type { ListVersionsResult, ReadVersionSiteResult } from "../shared/ipc/versions.js";
 import type { ProjectSummary } from "../shared/ipc-contract.js";
 import { exportChoices, setExportChoices } from "./export/export-choices.js";
-import { importFile, readMedia, storeBlobs, storeCopiedMedia } from "./site/site-media.js";
+import type { importFile } from "./site/site-import.js";
+import { readMedia, storeBlobs, storeCopiedMedia } from "./site/site-media.js";
 import type { SiteStore } from "./site/site-store.js";
 import {
   addVersionPicture,
@@ -27,8 +28,9 @@ export type SiteOperations = Readonly<
 export const SITE_OPERATIONS = {
   /** The bytes of a Media file in the site, by hash; never a site document. */
   readMedia,
-  /** Imports a file as Media item `mediaId`'s asset (1.16, R13b). */
-  importFile,
+  /** Imports a file as Media item `mediaId`'s asset (1.16, R13b); loaded with the first (#892). */
+  importFile: async (...args: Parameters<typeof importFile>) =>
+    (await import("./site/site-import.js")).importFile(...args),
   /** Stores a pasted Media item's bytes, unless the site has them (1.25). */
   storeCopiedMedia,
   /** Stores files' bytes for the site's code, all or none (Download and bundle, 3.9). */

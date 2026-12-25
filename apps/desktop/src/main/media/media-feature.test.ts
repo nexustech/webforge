@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { mediaChannels } from "../../shared/ipc/media.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
+import { createImports } from "../imports-under-way.js";
 import type { ProjectSession } from "../project-session.js";
 import { mediaFeature } from "./media-feature.js";
 
@@ -31,7 +32,7 @@ function setUp() {
     dialogs: { chooseMediaFiles: async () => undefined },
     protocol: () => ({ handle: vi.fn() }),
     whenFree,
-    mainWindow: () => undefined,
+    imports: createImports(() => undefined),
   });
   feature.register?.(fake.ipc, trustedSender);
   const prepare = (sessionId: string, hashes: string[]) =>

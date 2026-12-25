@@ -4,6 +4,7 @@ import { COMPONENT_VIEW_SCHEME } from "../shared/component-view-protocol.js";
 import { shownTheme } from "../shared/editor-theme.js";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
+import { PICTURE_VIEW_SCHEME } from "../shared/picture-view-protocol.js";
 import { applicationMenu } from "./app-menu.js";
 import { APP_SCHEME, APP_SCHEME_PRIVILEGES, appPageUrl, createAppResponder } from "./app-scheme.js";
 import { FONT_SCHEME } from "./fonts.js";
@@ -88,11 +89,12 @@ export function prepareRenderers(
     APP_SCHEME_PRIVILEGES,
     { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, corsEnabled: true } },
     { scheme: FONT_SCHEME, privileges: { standard: true, secure: true, corsEnabled: true } },
-    // The hidden view's (6.23), served in its own sessions only. Never `codeCache`, as the app's.
-    {
-      scheme: COMPONENT_VIEW_SCHEME,
+    // The sealed windows' (6.23, #2861), each served in its own sessions only. Never `codeCache`,
+    // as the app's.
+    ...[COMPONENT_VIEW_SCHEME, PICTURE_VIEW_SCHEME].map((scheme) => ({
+      scheme,
       privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
-    },
+    })),
   ]);
   app.on("web-contents-created", (_event, contents) => {
     hardenWebContents(contents, appUrl);

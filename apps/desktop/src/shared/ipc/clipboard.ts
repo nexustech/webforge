@@ -1,8 +1,9 @@
 import { copiedElementsSchema, mediaMetaSchema, webUrlSchema } from "@webforge/model";
 import { z } from "zod";
 import type { ApiOf } from "../ipc-api.js";
-import { rejectedFileSchema } from "./media.js";
+import { changedImageSchema, rejectedFileSchema } from "./media.js";
 import { sessionIdSchema, siteFailure } from "./project.js";
+import { operationIdSchema } from "./site.js";
 
 /**
  * The most bytes of copied text read as a web address (F-ED-16): far more than a video's address,
@@ -35,12 +36,14 @@ const readResultSchema = z.discriminatedUnion("status", [
   /**
    * Image files copied in the file manager, or a copied image (a screenshot), imported into the
    * open site's file as for a drop: the renderer adds the items to Media and places them, as one
-   * step. Files Media doesn't take are listed in `rejected`.
+   * step. Files Media doesn't take are listed in `rejected`, and pictures made
+   * usable in `changed` (#2861).
    */
   z.strictObject({
     status: z.literal("media"),
     items: z.array(mediaMetaSchema),
     rejected: z.array(rejectedFileSchema),
+    changed: z.array(changedImageSchema).exactOptional(),
   }),
   /**
    * Copied text that is one web address (F-ED-16): the renderer places an Embed video if it is a
@@ -68,11 +71,13 @@ export const clipboardChannels = {
   /**
    * What the system clipboard holds for a paste: Webforge's elements, their images stored in the
    * open site; else image files or an image, imported into it; else a copied web address. Images
-   * go into the open site only if it is still the opening `sessionId` names.
+   * go into the open site only if it is still the opening `sessionId` names. As operation
+   * `operationId` (A14, #2861): files or an image being imported tell their progress and stop as
+   * Media's own do (`mediaEvents.importProgress`, `media:cancel-import`).
    */
   read: {
     channel: "clipboard:read",
-    request: z.tuple([sessionIdSchema]),
+    request: z.tuple([sessionIdSchema, operationIdSchema]),
     response: readResultSchema,
   },
   /**

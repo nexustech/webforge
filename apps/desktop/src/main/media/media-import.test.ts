@@ -1,12 +1,13 @@
 import { join } from "node:path";
 import type { MediaId } from "@webforge/model";
-import { pngHeader } from "@webforge/model/testing";
+import { pngHeader, webpOf, webpPicture } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectSession } from "../project-session.js";
 import { scoped, sessionForTest } from "../project-session.test-helper.js";
+import type { Pictures } from "../site/pictures.js";
 import { importMediaFiles } from "./media-import.js";
 
 const tempDir = tempDirFactory("webforge-media-import-");
@@ -187,6 +188,47 @@ describe("importMediaFiles", () => {
       status: "imported",
       items: [{ fileName: "one.jpg" }, { fileName: "two.pdf" }],
       rejected: [{ fileName: "big.pdf", reason: "too-large" }],
+    });
+  });
+
+  it("says which pictures were made usable, and stops at a cancel while one is (#2861)", async () => {
+    const stop = new AbortController();
+    const webp = () => webpOf(webpPicture(800, 600));
+    const session = sessionForTest(
+      {},
+      {
+        pictures: {
+          // The third is stopped, as Cancel closes the window.
+          convert: vi
+            .fn<Pictures["convert"]>()
+            .mockResolvedValueOnce({ status: "failed", reason: "not-converted" })
+            .mockResolvedValueOnce({ status: "made", data: new Uint8Array(pngHeader(524, 16_375)) })
+            .mockImplementationOnce(async () => {
+              stop.abort();
+              return { status: "canceled" };
+            }),
+        },
+      },
+    );
+    await session.create(join(tempDir(), "Bakery.wforge"));
+    sessions.push(session);
+
+    const result = await importMediaFiles(
+      scoped(session),
+      [
+        { fileName: "banner.webp", data: webp() },
+        { fileName: "page.png", data: pngHeader(640, 20_000) },
+        { fileName: "stopped.webp", data: webp() },
+        { fileName: "never.pdf", data: pdf },
+      ],
+      { createId: ids("banner", "page"), signal: stop.signal },
+    );
+
+    expect(result).toEqual({
+      status: "imported",
+      items: [expect.objectContaining({ id: "page", fileName: "page.png", width: 524 })],
+      rejected: [{ fileName: "banner.webp", reason: "not-converted" }],
+      changed: [{ id: "page", fileName: "page.png", size: "tall" }],
     });
   });
 
