@@ -55,6 +55,8 @@ export type FakeAssistantOptions = {
   readonly siteConsent?: { readonly asked: boolean; readonly allowed: boolean };
   /** A site's answer can't be kept, as when main can't write it (#2749): each one throws. */
   readonly siteConsentFails?: true;
+  /** The settings can't be written, as when the disk is full (#2754): each change throws, after a moment. */
+  readonly settingsFail?: true;
   /** What each draft is answered with (#873); by default, a text for each one asked. */
   readonly draft?: DraftResult | ((request: DraftRequest) => DraftResult);
   /**
@@ -96,6 +98,7 @@ export const FAKE_STATUS: AssistantStatus = {
   month: { spentUsd: 0, limitUsd: MONTHLY_LIMIT_DEFAULT_USD, warned: false, reached: false },
   reviewBeforeApplying: false,
   allowRetainingModels: false,
+  keyNotDeleted: false,
 };
 
 /** A provider chosen in a newer version, which this one doesn't know (6.37a): off. */
@@ -106,6 +109,23 @@ export const NEWER_VERSION_STATUS: AssistantStatus = {
   provider: { kind: "newer-version" },
   reach: "newer-version",
 };
+
+/** Off, and asking again for the server at `host` (6.9c), with `more`. */
+export const serverStatus = (
+  host: string,
+  more: Partial<AssistantStatus> = {},
+): AssistantStatus => ({
+  ...FAKE_STATUS,
+  enabled: false,
+  provider: {
+    kind: "server",
+    baseUrl: `https://${host}/v1`,
+    hasKey: true,
+    onLocalNetwork: false,
+  },
+  reach: "server",
+  ...more,
+});
 
 const DEFAULT_REPLY: FakeReply = {
   text: "I've rewritten the Hero's heading to say you open on Saturdays.",
@@ -177,6 +197,11 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     return status;
   };
   const pause = () => new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+  const written = async () => {
+    if (!options.settingsFail) return;
+    await pause();
+    throw new Error("The settings couldn't be written.");
+  };
   const replyTo = (message: string): FakeReply => {
     const reply = options.reply ?? DEFAULT_REPLY;
     return typeof reply === "function" ? reply(message) : reply;
@@ -269,13 +294,21 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
   const api: AssistantApi = {
     status: async () => status,
     setEnabled: async (enabled, version) => {
+      await written();
+      // On or off, no key is left that it couldn't delete.
+      const next = { ...status, enabled, keyNotDeleted: false };
       return setStatus(
         enabled
-          ? { ...status, enabled, consentVersion: version, consentReach: { reach: status.reach } }
-          : { ...status, enabled, provider: { kind: "openrouter", signedIn: false } },
+          ? { ...next, consentVersion: version, consentReach: { reach: status.reach } }
+          : { ...next, provider: { kind: "openrouter", signedIn: false } },
       );
     },
+    deleteKeysLeft: async () => {
+      await written();
+      return setStatus({ ...status, keyNotDeleted: false });
+    },
     update: async (settings) => {
+      await written();
       const limitUsd = settings.monthlyLimitUsd ?? status.month.limitUsd;
       return setStatus({
         ...status,

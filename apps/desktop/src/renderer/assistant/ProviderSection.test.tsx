@@ -30,8 +30,11 @@ const LM_STUDIO = {
 /** The section, keeping the status main answers, as Assistant settings does. */
 function Kept({ status, api }: { readonly status: AssistantStatus; readonly api: SectionApi }) {
   const [now, setNow] = useState(status);
-  return <ProviderSection status={now} api={api} onStatus={setNow} />;
+  return <ProviderSection opened={OPENING} status={now} api={api} onStatus={setNow} />;
 }
+
+/** Assistant settings' opening, the same for each draw. */
+const OPENING = {};
 
 type SectionApi = Parameters<typeof ProviderSection>[0]["api"];
 
@@ -295,6 +298,7 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
           <DialogTitle>Assistant</DialogTitle>
           <DialogDescription>Where its requests go.</DialogDescription>
           <ProviderSection
+            opened={OPENING}
             status={{ ...FAKE_STATUS, provider: now }}
             api={api}
             onStatus={vi.fn()}

@@ -390,6 +390,12 @@ for (const build of BUILDS) {
     for (const { theme, device } of drawsOf(build, story)) {
       const shown = device === undefined ? theme : `${theme}, ${device.name}`;
       test(`${story.title} › ${story.name} (${shown})`, async ({ page }) => {
+        // Quarantined (#2897): once, on Linux's runner, its play never finished, so a skipped
+        // screenshot alone wouldn't do. The dark one still runs.
+        test.fixme(
+          story.id === "panels-registered-theme--outside-your-theme-narrowest" && theme === "light",
+          "Its play sometimes never finishes (#2897)",
+        );
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
 

@@ -5,7 +5,7 @@ import { sameJson } from "@webforge/model";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import type { ReplyStep } from "../../shared/ipc/assistant.js";
+import type { AssistantStatus, ReplyStep } from "../../shared/ipc/assistant.js";
 import { AssistantError } from "./AssistantError.js";
 import { type AssistantPanelModel, questionWaiting, type Selected } from "./assistant-state.js";
 import { AppConsentDialog, reachOf, SiteConsent } from "./Consent.js";
@@ -19,6 +19,7 @@ import { QuestionCard, withNote } from "./QuestionCard.js";
 import { ReviewCard } from "./ReviewCard.js";
 import { replyUndo } from "./reply-undo.js";
 import { SuggestedNext } from "./SuggestedNext.js";
+import { useStatusCall } from "./use-status-call.js";
 
 /** Undo History as the review card reads it, and how it undoes a reply's steps. */
 type PanelHistory = {
@@ -37,8 +38,11 @@ export type AssistantPanelProps = {
   readonly siteName: string;
   /** What's selected, sent with a message (ADR 0026 §6). */
   readonly context: () => Selected;
-  /** Turns the assistant on at the consent's wording shown (ADR 0026 §4). */
-  readonly onAgree: () => void;
+  /**
+   * Turns the assistant on at the consent's wording shown (ADR 0026 §4): rejects when main
+   * couldn't, which the panel says (#2754).
+   */
+  readonly onAgree: () => Promise<AssistantStatus>;
   readonly onOpenSettings: () => void;
   /** Opens OpenRouter's page for adding credit (5.20), for its *out of credit*. */
   readonly onOpenCredits: () => void;
@@ -51,6 +55,9 @@ export type AssistantPanelProps = {
   /** Opens *Things You Can Ask* (5.21, OL-8): example requests to try. */
   readonly onOpenExamples: () => void;
 };
+
+/** The panel isn't opened and closed as a dialog is: what it says is kept while it's drawn. */
+const PANEL = {};
 
 /**
  * The assistant's panel (6.9c, UX-28): the month's spend; the conversation on this site, each reply
@@ -80,6 +87,14 @@ export function AssistantPanel(props: AssistantPanelProps) {
   // chosen there or typed in the box.
   const [note, setNote] = useState({ callId: "", text: "" });
   const [asking, setAsking] = useState(true);
+  // Said while the assistant is still off and requests go where they went as it was asked.
+  const turnOn = useStatusCall({
+    opened: PANEL,
+    about: status === undefined ? null : { enabled: status.enabled, reach: reachOf(status) },
+    // The panel's model follows main's `status` events.
+    onStatus: () => undefined,
+    context: "assistant.enable",
+  });
   // A suggestion tapped (5.17), on its way to main.
   const [suggesting, setSuggesting] = useState(false);
   // A held message given back, unsent (5.19): put in the box, before what's typed there now.
@@ -122,6 +137,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
     return (
       <div className="flex flex-col gap-2 p-3 text-sm">
         <p className="m-0">{t(again ? "assistant.reconsent" : off)}</p>
+        {again && turnOn.failed ? (
+          <ErrorText role="alert" message={t("assistant.settings.turnOn.failed")} />
+        ) : null}
         <Button
           size="sm"
           className="self-start"
@@ -133,7 +151,12 @@ export function AssistantPanel(props: AssistantPanelProps) {
           <AppConsentDialog
             open={asking}
             reach={reach}
-            onAgree={props.onAgree}
+            onAgree={() =>
+              void turnOn.ask(props.onAgree).then(({ failed }) => {
+                // The question gives way to what went wrong; Turn On asks it again.
+                if (failed) setAsking(false);
+              })
+            }
             onCancel={() => setAsking(false)}
           />
         ) : null}

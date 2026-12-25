@@ -19,7 +19,13 @@ import {
   createAssistantReplies,
   type Preflight,
 } from "./assistant-replies.js";
-import { covers, createAssistantSettings, givenFor, monthOf } from "./assistant-settings.js";
+import {
+  covers,
+  createAssistantSettings,
+  givenFor,
+  keysLeftOf,
+  monthOf,
+} from "./assistant-settings.js";
 import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
@@ -90,6 +96,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       forgetKeysOf: (from, to) => keys.forgetKeysOf(from, to),
       leaving: () => keys.leaving(),
       forgetAll: () => keys.forgetAll(),
+      forgetLeft: (names) => keys.forgetLeft(names),
+      undeleted: () => keys.undeleted(),
     },
     projectOf: options.projectOf,
     emit: options.emit,
@@ -136,8 +144,10 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     const chosen = providerOf(file.provider);
     const hasKey = chosen.key !== null && (await options.credentials.get(chosen.key.name)) !== null;
     const now = chosen.reach;
+    const enabled =
+      file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now);
     const status: AssistantStatus = {
-      enabled: file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now),
+      enabled,
       consentVersion: file.consentVersion,
       consentReach: givenFor(file.consentReach),
       provider: chosen.status(hasKey),
@@ -146,6 +156,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       month: monthOf(file),
       reviewBeforeApplying: file.reviewBeforeApplying,
       allowRetainingModels: file.allowRetainingModels,
+      keyNotDeleted: await keys.anyKept(keysLeftOf(file), chosen.key?.name),
     };
     return { status, chosen, hasKey };
   };
@@ -190,6 +201,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     conversations: replies.conversations,
     status,
     setEnabled: settings.setEnabled,
+    deleteKeysLeft: settings.deleteKeysLeft,
     update: settings.update,
     signIn: keys.signIn,
     finishSignIn: keys.finishSignIn,

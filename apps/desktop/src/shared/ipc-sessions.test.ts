@@ -112,6 +112,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "help:open-external": "a page on the web a help page links to",
   "mcp:status": "AI apps, which are the app's, whichever site is open",
   "assistant:status": "the assistant's settings and sign-in, the app's, whichever site is open",
+  "assistant:delete-keys-left": "the assistant's keys on this computer, whichever site is open",
   "assistant:set-enabled": "the assistant's consent for the app, whichever site is open",
   "assistant:update": "the assistant's settings, the app's, whichever site is open",
   "assistant:sign-in": "the assistant's OpenRouter sign-in, the app's, whichever site is open",
