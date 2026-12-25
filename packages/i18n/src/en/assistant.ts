@@ -252,6 +252,7 @@ export const assistant = {
   "assistant.settings.offHint":
     "Turning it on shows what it sends, and to whom, before anything is sent.",
   "assistant.settings.turnOn": "Turn On…",
+  "assistant.settings.turnOn.noProvider": "No provider to use yet: choose where requests go first.",
   "assistant.settings.turnOff": "Turn Off",
   // Turn Off came back failed with the assistant still on (#2696).
   "assistant.settings.turnOff.failed": "{appName} couldn't turn the assistant off. Try again.",
@@ -283,6 +284,9 @@ export const assistant = {
   "assistant.provider.server.hint": "A server you name that offers AI models.",
   // A change of provider main couldn't make (#2696): requests still go where they went.
   "assistant.provider.failed": "{appName} couldn't change where requests go. Try again.",
+  // Chosen in a newer version, and unknown to this one: off until another is chosen (6.37a).
+  "assistant.provider.newerVersion":
+    "The provider chosen before needs a newer version of {appName}. Choose another to use the assistant here.",
   "assistant.provider.address": "Server address",
   "assistant.provider.addressPlaceholder": "https://",
   "assistant.provider.addressHint": "Enter the server's web address, starting with https://.",

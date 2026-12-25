@@ -113,6 +113,18 @@ export function AssistantPanel(props: AssistantPanelProps) {
   if (status === undefined || site === undefined) {
     return <Loading className="items-start p-3">{t("assistant.loading")}</Loading>;
   }
+  const reach = reachOf(status);
+  if (reach === null) {
+    // Chosen in a newer version (6.37a): another is chosen in its settings.
+    return (
+      <div className="flex flex-col gap-2 p-3 text-sm">
+        <p className="m-0">{t("assistant.provider.newerVersion")}</p>
+        <Button size="sm" className="self-start" onClick={props.onOpenSettings}>
+          {t("assistant.setUp")}
+        </Button>
+      </div>
+    );
+  }
   if (!status.enabled) {
     // Agreed once, for a provider that has since changed: asked again for this one.
     const again = status.consentVersion !== null;
@@ -129,7 +141,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         {again ? (
           <AppConsentDialog
             open={asking}
-            reach={reachOf(status)}
+            reach={reach}
             onAgree={props.onAgree}
             onCancel={() => setAsking(false)}
           />
@@ -137,7 +149,6 @@ export function AssistantPanel(props: AssistantPanelProps) {
       </div>
     );
   }
-  const reach = reachOf(status);
   // Said only while the question is the one that was answered (#2749).
   const answerFailed = siteFailed !== undefined && sameJson(siteFailed, reach);
   if (reach.kind !== "this-computer" && !site.allowed) {

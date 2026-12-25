@@ -5,9 +5,10 @@ import { z } from "zod";
 import { assistantChannels } from "../../shared/ipc/assistant.js";
 import type { ToolClient, ToolEvent } from "./assistant-calls.js";
 import { applyHeld } from "./assistant-held-apply.js";
-import { REPLY_CAPS, type ReplyOptions, runReply } from "./assistant-loop.js";
+import { type ReplyOptions, runReply } from "./assistant-loop.js";
 import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { cuttingServer } from "./cut-call.test-helper.js";
+import { REPLY_CAPS } from "./reply-rules.js";
 import { labelledSiteText } from "./site-text.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */

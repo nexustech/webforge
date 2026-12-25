@@ -73,6 +73,7 @@ export const DISABLED_REASON_KEYS = [
   "aiApps.add.off",
   "assistant.newConversation.empty",
   "assistant.settings.setLimit.invalid",
+  "assistant.settings.turnOn.noProvider",
   "assistant.rewrite.use.empty",
   "assistant.provider.saveKey.empty",
   "assistant.provider.save.noAddress",

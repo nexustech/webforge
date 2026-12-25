@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { takingClicks } from "@webforge/editor-ui/stories";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
-import { createFakeAssistant, FAKE_MODEL, FAKE_STATUS } from "../testing/fake-assistant.js";
+import {
+  createFakeAssistant,
+  FAKE_MODEL,
+  FAKE_STATUS,
+  NEWER_VERSION_STATUS,
+} from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
 // The assistant's settings (6.9c, AIA-6, AIA-8), opened from Settings › Assistant, on 6.9a's
@@ -98,6 +103,18 @@ export const ProviderNotChanged: Story = {
     // The line comes in below: the dialog's top edge stays where it was (UI rules §1).
     expect(dialog.getBoundingClientRect().top).toBe(top);
   },
+};
+
+/** A provider only a newer version knows was chosen (6.37a): off until another is. */
+export const NewerVersionProvider: Story = {
+  tags: ["short-window"],
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant({ status: NEWER_VERSION_STATUS })}
+    />
+  ),
 };
 
 /** On, past 80% of this month's limit. */

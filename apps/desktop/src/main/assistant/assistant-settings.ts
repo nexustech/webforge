@@ -13,7 +13,7 @@ import { localDay } from "../../shared/local-day.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailures } from "../log.js";
-import { providerOf, settingsOf } from "./assistant-providers.js";
+import { keptProviderSchema, providerOf, settingsOf } from "./assistant-providers.js";
 import { preselected } from "./models.js";
 
 /**
@@ -36,24 +36,29 @@ const modelSchema = z.strictObject({
   pricesUsd: modelPricesSchema.exactOptional(),
 });
 
+/** The reaches a consent can be given for in this version (§4). */
+const REACHES = ["this-computer", "openrouter", "server"] as const;
+
+/** Whether `reach` is one this version knows. */
+const isReach = (reach: string) => REACHES.some((each) => each === reach);
+
+/**
+ * A provider or a consent's reach that only a newer version knows (6.37a) is kept as that version
+ * wrote it, whatever else is written, so the file isn't reset for it: the limit, the month's spend
+ * and the sites' answers stay. The assistant is off meanwhile ({@link covers}).
+ */
 const fileSchema = z.strictObject({
   version: z.literal(1),
   /** The app consent's wording the person agreed to; null before, or after *Turn off*. */
   consentVersion: z.int().positive().nullable(),
   /** Where it was given for: the wording names who receives what (§4). */
   consentReach: z
-    .strictObject({
-      reach: z.enum(["this-computer", "openrouter", "server"]),
-      host: z.string().min(1).max(300).optional(),
-    })
+    .union([
+      z.strictObject({ reach: z.enum(REACHES), host: z.string().min(1).max(300).optional() }),
+      z.looseObject({ reach: z.string().min(1).max(100) }).refine(({ reach }) => !isReach(reach)),
+    ])
     .nullable(),
-  provider: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("openrouter") }),
-    z.strictObject({
-      kind: z.enum(["ollama", "lmstudio", "server"]),
-      baseUrl: z.string().max(2000),
-    }),
-  ]),
+  provider: keptProviderSchema,
   model: modelSchema.nullable(),
   limitUsd: z.number().min(1).max(1000),
   allowRetainingModels: z.boolean(),
@@ -71,18 +76,30 @@ const fileSchema = z.strictObject({
 
 export type AssistantFile = z.infer<typeof fileSchema>;
 
-type ConsentReach = NonNullable<AssistantFile["consentReach"]>;
+type KeptReach = AssistantFile["consentReach"];
+type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
 
 /** Where requests go now: this computer, OpenRouter, or a named server by its host. */
 const reachOf = (file: AssistantFile): ConsentReach => providerOf(file.provider).reach;
 
+/** Where the consent was given for, as the status gives it: a newer version's only as that. */
+export const givenFor = (kept: KeptReach): AssistantStatus["consentReach"] => {
+  if (kept === null) return null;
+  const known = REACHES.find((each) => each === kept.reach);
+  if (known === undefined) return { reach: "newer-version" };
+  return { reach: known, ...(typeof kept.host === "string" ? { host: kept.host } : {}) };
+};
+
 /**
  * Whether consent given for `given` covers requests going to `now` (§4): the same reach, and for
  * a named server the same host. Nothing leaves this computer for a local model, so any consent
- * covers that; a consent for a local model covers nothing that leaves it.
+ * covers that; a consent for a local model covers nothing that leaves it. One given in a newer
+ * version for somewhere this one doesn't know covers nothing, and nothing covers such a place.
  */
-export const covers = (given: ConsentReach | null, now: ConsentReach) =>
+export const covers = (given: KeptReach, now: ConsentReach) =>
   given !== null &&
+  isReach(given.reach) &&
+  isReach(now.reach) &&
   (now.reach === "this-computer" ||
     (given.reach === now.reach && (now.reach !== "server" || given.host === now.host)));
 
@@ -239,7 +256,13 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         // The consent covers where requests go now: the wording the person saw named it. Written in
         // the keys' turn, so a turn-off asked just before can't clear it after (#2702).
         await options.keys.turn(() =>
-          write((file) => ({ ...file, consentVersion: version, consentReach: reachOf(file) })),
+          write((file) => {
+            const now = reachOf(file);
+            // No wording names somewhere only a newer version knows: it stays off.
+            return now.reach === "newer-version"
+              ? file
+              : { ...file, consentVersion: version, consentReach: now };
+          }),
         );
       } else {
         // Turn off: the keys go from this computer; the sites' answers name no secret, and stay. A

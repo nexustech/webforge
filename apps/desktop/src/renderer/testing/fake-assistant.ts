@@ -98,6 +98,15 @@ export const FAKE_STATUS: AssistantStatus = {
   allowRetainingModels: false,
 };
 
+/** A provider chosen in a newer version, which this one doesn't know (6.37a): off. */
+export const NEWER_VERSION_STATUS: AssistantStatus = {
+  ...FAKE_STATUS,
+  enabled: false,
+  consentReach: { reach: "newer-version" },
+  provider: { kind: "newer-version" },
+  reach: "newer-version",
+};
+
 const DEFAULT_REPLY: FakeReply = {
   text: "I've rewritten the Hero's heading to say you open on Saturdays.",
   steps: [

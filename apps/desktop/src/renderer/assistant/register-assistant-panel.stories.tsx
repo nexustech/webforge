@@ -6,6 +6,7 @@ import {
   FAKE_STATUS,
   type FakeAssistantOptions,
   type FakeReply,
+  NEWER_VERSION_STATUS,
 } from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { panelStory } from "../testing/stories.js";
@@ -62,6 +63,9 @@ const story = (
 export const Off: Story = story({
   status: { ...FAKE_STATUS, enabled: false, consentVersion: null },
 });
+
+/** A provider only a newer version knows was chosen (6.37a): Settings chooses another. */
+export const NewerVersionProvider: Story = story({ status: NEWER_VERSION_STATUS });
 
 /** The first time on a site: its own yes first. */
 export const SiteNotAsked: Story = story({ siteConsent: { asked: false, allowed: false } });

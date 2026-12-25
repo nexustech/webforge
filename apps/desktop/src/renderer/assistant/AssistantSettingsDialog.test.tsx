@@ -5,7 +5,11 @@ import { describedText } from "@webforge/test-utils";
 import { type ComponentType, StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
-import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
+import {
+  createFakeAssistant,
+  FAKE_STATUS,
+  NEWER_VERSION_STATUS,
+} from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 import { registerAssistantSettings } from "./register-assistant-settings.js";
 
@@ -39,6 +43,25 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     await user.click(consent.getByRole("button", { name: "Turn On" }));
     expect(enable).toHaveBeenCalledWith(true, ASSISTANT_CONSENT_VERSION);
     expect(await dialog.findByText("The assistant is on")).toBeDefined();
+  });
+
+  it("asks for another provider where a newer version's was chosen, and can't be turned on (6.37a)", async () => {
+    const { dialog, enable, user } = shown(NEWER_VERSION_STATUS);
+    expect(
+      await dialog.findByText(
+        "The provider chosen before needs a newer version of Webforge. Choose another to use the assistant here.",
+      ),
+    ).toBeDefined();
+    for (const radio of dialog.getAllByRole<HTMLInputElement>("radio")) {
+      expect(radio.checked).toBe(false);
+    }
+    // No model list to read, and nothing to agree to.
+    expect(dialog.queryByRole("heading", { name: "Model" })).toBeNull();
+    const turnOn = dialog.getByRole("button", { name: "Turn On…" });
+    expect(describedText(turnOn)).toBe("No provider to use yet: choose where requests go first.");
+    await user.click(turnOn);
+    expect(screen.queryByRole("dialog", { name: "Turn On the Assistant?" })).toBeNull();
+    expect(enable).not.toHaveBeenCalled();
   });
 
   it("turns it off at once", async () => {
