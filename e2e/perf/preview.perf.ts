@@ -84,7 +84,7 @@ const brand = () =>
  * `starting` runs just before Enter. Its hex code is in *Every colour*, opened before (TS-20).
  */
 async function brandColour(hex: string, starting: () => void = () => undefined) {
-  const field = page.getByRole("textbox", { name: "Brand hex code" });
+  const field = page.getByRole("textbox", { name: "Brand hex code", exact: true });
   await field.selectText();
   await page.keyboard.type(hex);
   starting();
