@@ -567,9 +567,9 @@ jobs:
   e2e-linux:
     # The app's E2E tests on Linux. Its `export` part is `e2e-linux-export`, below. The environment
     # and steps are shared with that job and `e2e` through the `e2e-env` and `e2e-steps` anchors.
-    # Parts (#1286): `app-1`, `app-2`… are the app's specs in `app-groups` groups, and `export` the
-    # export setup and the exported-site tests. The groups are balanced by each spec's time on the
-    # system (`tools/src/e2e-groups.ts`, from `e2e/app-durations.json`; #2133): Playwright's
+    # Parts (#1286): `app-1`, `app-2`… are the app's specs in `app-groups` groups. The groups
+    # are balanced by each spec's time on the system (`tools/src/e2e-groups.ts`, from
+    # `e2e/app-durations.json`; #2133): Playwright's
     # `--shard` splits by test count, and the app's specs differ a lot (a drag spec runs for
     # minutes, a menu spec for seconds), so its shards ran 8 to 26 minutes apart.
     # The name uses the matrix, so GitHub doesn't add the matrix values to it.
@@ -892,9 +892,10 @@ jobs:
           retention-days: 7
 
   e2e-linux-export:
-    # Linux's `export` part, in a job of its own so `export-browsers`, which opens the site it
-    # exports, waits for it alone: a job waits for every leg of the one it needs, and the app parts
-    # take about 14 minutes longer (#2860). The shared steps read the matrix, so it has one.
+    # Linux's `export` part, the export setup and the exported-site tests (#1286), in a
+    # job of its own so `export-browsers`, which opens the site it exports, waits for it alone: a
+    # job waits for every leg of the one it needs, and the app parts take about 14 minutes longer
+    # (#2860). The shared steps read the matrix, so it has one.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
@@ -918,8 +919,8 @@ jobs:
     # macOS's groups take about 13 minutes, against a 30-minute limit there (playwright.config.ts)
     # and a 40-minute job. Windows' three groups had grown to about 18 minutes at the median, their
     # slowest runs to 79% of the limit, so it runs four of about 13 (#2724, 22 Dec 2026); `pnpm e2e-durations` says how close each part comes to it. The legs come
-    # from the `changes` job's `legs`, each with its OS's `app-groups`, which the steps (shared
-    # with `e2e-linux` and `e2e-linux-export`) read; Linux has its own. On a pull request macOS runs only where a change can behave differently there
+    # from the `changes` job's `legs`, each with its OS's `app-groups`, which the shared steps
+    # read; Linux has its own. On a pull request macOS runs only where a change can behave differently there
     # (#2215): its app parts when `macos` is true, and its export part then or when the exported
     # site can change. Nightly and "Run workflow" runs have every leg.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
@@ -937,8 +938,8 @@ jobs:
 
   export-browsers:
     # Firefox and WebKit open the site `e2e-linux-export` exported, from disk with the network
-    # blocked (X1, C8). This runs in Playwright's container, which has their system packages, so nothing
-    # comes from the runners' Ubuntu mirror. Only when the exported site can have changed.
+    # blocked (X1, C8). This runs in Playwright's container, which has their system packages, so
+    # nothing comes from the runners' Ubuntu mirror. Only when the exported site can have changed.
     name: Exported site (Firefox, WebKit)
     needs: [changes, e2e-linux-export]
     if: needs.changes.outputs.all-browsers == 'true'

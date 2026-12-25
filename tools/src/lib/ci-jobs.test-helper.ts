@@ -8,9 +8,6 @@ export function ciJobs(workflow: string): ReadonlyMap<string, string> {
 
 /** The jobs a job's text says it needs: `needs: a`, `needs: [a, b]`, or that list over lines. */
 export function needsOf(job: string | undefined): string[] {
-  const found = /\n {4}needs:\s*(?:\[([^\]]*)\]|([\w-]+))/.exec(job ?? "");
-  return (found?.[1] ?? found?.[2] ?? "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter((name) => name !== "");
+  const found = /\n {4}needs:\s*(\[[^\]]*\]|[\w-]+)/.exec(job ?? "");
+  return found?.[1]?.match(/[\w-]+/g) ?? [];
 }

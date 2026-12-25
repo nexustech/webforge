@@ -18,11 +18,9 @@ name: Release
 #   such a dry run, the build is unsigned, with a warning. This guards against signing a branch by
 #   mistake, not against someone who can push: a branch can change this file too. Keeping the
 #   signing secrets in a protected environment is 0.5b's (docs/releasing.md).
-# - The release pull request: GitHub runs no workflows for pull requests opened with the workflow's
-#   own token, or updated with it. Someone marking it ready starts its CI all the same. An update
-#   after that starts it again only with a `RELEASE_PLEASE_TOKEN` secret (a fine-grained token with
-#   contents and pull-request write access to this repository); without one, close and reopen the
-#   release pull request to start it.
+# - The release pull request: GitHub runs no workflows for what the workflow's own token pushes, so
+#   an update to a ready one starts its CI only with a `RELEASE_PLEASE_TOKEN` secret
+#   (docs/releasing.md).
 on:
   push:
     branches: [main]
