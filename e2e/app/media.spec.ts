@@ -139,7 +139,7 @@ test("imports a dropped photo unmodified and shows its thumbnail and original", 
   const result = await page.evaluate(
     async (bytes) => {
       const { project, media } = (window as unknown as MediaWindow).webforge;
-      return media.import((await project.getCurrent())?.sessionId ?? "", "adding", [
+      return media.import((await project.getCurrent())?.sessionId ?? "", crypto.randomUUID(), [
         { fileName: "Shop front.jpg", data: new Uint8Array(bytes) },
         { fileName: "notes.html", data: new TextEncoder().encode("<p>hello</p>") },
       ]);
@@ -598,7 +598,7 @@ test("takes documents by their name and content, and rejects a renamed program (
   const result = await page.evaluate(
     async ({ docx }) => {
       const { project, media } = (window as unknown as MediaWindow).webforge;
-      return media.import((await project.getCurrent())?.sessionId ?? "", "adding", [
+      return media.import((await project.getCurrent())?.sessionId ?? "", crypto.randomUUID(), [
         { fileName: "Price list.docx", data: new Uint8Array(docx) },
         { fileName: "Opening times.csv", data: new TextEncoder().encode("Day,Opens\nMon,9:00\n") },
         // A Windows program renamed to look like a PDF.

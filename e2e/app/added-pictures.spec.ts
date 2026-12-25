@@ -324,7 +324,8 @@ test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, pa
   const shown = await quarters(page, await stored(app, dropped));
   expect(named(shown)).toEqual(["blue", "red", "white", "green"]);
 
-  // Copied in the file manager.
+  // Copied in the file manager, and pasted into the Hero.
+  await editor(page).canvas.locator("img").click();
   const path = join(folder, "Counter.webp");
   writeFileSync(path, turned);
   await app.evaluate(async ({ clipboard, ClipboardItem }, uri) => {
@@ -336,8 +337,12 @@ test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, pa
   await expect(
     notice(page).filter({ hasText: "“Counter.webp” was converted to a JPEG." }),
   ).toBeVisible({ timeout: 30_000 });
-  await expect(editor(page).canvas.locator(".site-image img")).toHaveCount(1);
-  expect(await saved(page, "Counter.jpg")).toMatchObject({ width: 400, height: 600 });
+  const pasted = await saved(page, "Counter.jpg");
+  expect(pasted).toMatchObject({ width: 400, height: 600 });
+  const site = await readSite(page);
+  expect(site?.pages[site.homePageId]?.doc.content[0]?.props).toMatchObject({
+    image: { mediaId: pasted.id },
+  });
 });
 
 test("closes with the editor's window, though a picture's window is still there", async ({
