@@ -137,6 +137,7 @@ test("says why a canvas control is off, under its name (#2801)", async () => {
   await expect(frameTip()).toHaveText("Link…No text selected: select some words first.");
   await selectText(text);
   await expect(link).toBeEnabled();
-  await hoverUntilShown(link, frameTip(), text);
+  // Off it onto the right panels: the quick-action bar covers the text.
+  await hoverUntilShown(link, frameTip(), editor(page).right);
   await expect(frameTip()).toHaveText("Link…");
 });
