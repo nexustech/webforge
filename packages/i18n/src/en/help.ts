@@ -118,7 +118,7 @@ export const help = {
   "diagnostics.name.failure.unsupported": "A kind of file it doesn't take",
   "diagnostics.name.failure.not-text": "Not a text file",
   "diagnostics.name.failure.not-image": "Not an image, where one was needed",
-  "diagnostics.name.failure.not-file": "An image, where a document was needed",
+  "diagnostics.name.failure.not-file": "An image, where a file was needed",
   "diagnostics.name.tool.outline": "Looking at the site",
   "diagnostics.name.tool.pageTree": "Looking at a page",
   "diagnostics.name.tool.fields": "Reading an element's options",
