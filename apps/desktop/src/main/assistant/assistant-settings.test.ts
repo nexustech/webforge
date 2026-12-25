@@ -6,6 +6,7 @@ import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createTurns } from "../in-turn.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { loggedLines } from "../log-capture.test-helper.js";
+import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { covers, createAssistantSettings, givenFor, keysLeftOf } from "./assistant-settings.js";
 
 const tempDir = tempDirFactory("webforge-assistant-settings-");
@@ -210,8 +211,8 @@ describe("a key the store can't delete (#2533)", () => {
 });
 
 describe("the keys Turn off couldn't delete (#2755)", () => {
-  const OPENROUTER = "assistant/openrouter";
-  const SERVER = "assistant/server";
+  const OPENROUTER = OPENROUTER_KEY;
+  const SERVER = SERVER_KEY;
   /** One only a newer version knows. */
   const NEWER = "assistant/of-a-newer-version";
 
@@ -287,6 +288,8 @@ describe("the keys Turn off couldn't delete (#2755)", () => {
       "Webforge could not forget that a key of the assistant's was left (code=Error ENOSPC)",
     ]);
     expect(await written()).toMatchObject({ keysLeft: [OPENROUTER] });
+    // Not said meanwhile: the key there now is the new one.
+    expect(keysLeftOf(await settings.read())).toEqual([]);
 
     disk.failing = false;
     await settings.update({ monthlyLimitUsd: 9 });

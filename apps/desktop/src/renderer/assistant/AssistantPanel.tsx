@@ -152,9 +152,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
             open={asking}
             reach={reach}
             onAgree={() =>
-              void turnOn.ask(props.onAgree).then(({ changed, latest }) => {
+              void turnOn.ask(props.onAgree).then(({ failed }) => {
                 // The question gives way to what went wrong; Turn On asks it again.
-                if (latest && !changed) setAsking(false);
+                if (failed) setAsking(false);
               })
             }
             onCancel={() => setAsking(false)}

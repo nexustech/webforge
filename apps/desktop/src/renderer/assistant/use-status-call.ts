@@ -20,8 +20,8 @@ export type StatusCallOptions = {
   readonly context: string;
 };
 
-/** The control's last ask, in this opening. */
-type Asked = { readonly state: "asking" | "done" } | { readonly state: "failed"; about: unknown };
+/** The control's last ask, in this opening, while there's something to say of it. */
+type Asked = { readonly state: "asking" } | { readonly state: "failed"; readonly about: unknown };
 
 /**
  * One control of the assistant's that asks main for a change main answers with its status (#2754):
@@ -31,28 +31,29 @@ type Asked = { readonly state: "asking" | "done" } | { readonly state: "failed";
  * (#2528), and only the latest ask's answer counts.
  */
 export function useStatusCall({ opened, about = null, onStatus, context }: StatusCallOptions) {
-  const [asked, setAsked] = useOpeningState<Asked>(opened);
+  const [asked, setAsked] = useOpeningState<Asked | undefined>(opened);
   /** Counts the asks, so only the latest one's answer is said. */
   const asks = useRef(0);
   const passed = asked?.state === "failed" && !sameJson(asked.about, about);
   // Let go as it's drawn, not only hidden: what it was about may come back.
-  if (passed && opened !== null) setAsked({ state: "done" });
+  if (passed && opened !== null) setAsked(undefined);
 
-  /** Runs `call`: whether main made the change, and whether nothing was asked since. */
+  /** Runs `call`: whether main made the change, and whether this is the failure to say. */
   const ask = async (call: () => Promise<AssistantStatus>) => {
     const mine = ++asks.current;
     // Cleared as it's asked again, so a second failure is said, and read out, again.
     setAsked({ state: "asking" });
     const answered = await callMain(call, { context });
     if (answered !== undefined) onStatus(answered);
+    const changed = answered !== undefined;
     const latest = mine === asks.current;
-    if (latest) setAsked(answered === undefined ? { state: "failed", about } : { state: "done" });
-    return { changed: answered !== undefined, latest };
+    if (latest) setAsked(changed ? undefined : { state: "failed", about });
+    return { changed, failed: latest && !changed };
   };
   /** Says nothing more of what was asked, its answer still to come included. */
   const forget = () => {
     asks.current++;
-    setAsked({ state: "done" });
+    setAsked(undefined);
   };
   return {
     ask,

@@ -7,6 +7,7 @@ import {
   FAKE_STATUS,
   NEWER_VERSION_STATUS,
 } from "../testing/fake-assistant.js";
+import { scrollToTop } from "../testing/stories.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
 // The assistant's settings (6.9c, AIA-6, AIA-8), opened from Settings › Assistant, on 6.9a's
@@ -38,12 +39,6 @@ async function openedDialog() {
   return { dialog, top: dialog.getBoundingClientRect().top };
 }
 
-/** A call to main that fails, as when its disk is full, after a moment, as main's do. */
-const failing = async () => {
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  throw new Error("Main couldn't do it.");
-};
-
 /**
  * Turned off before, but a key couldn't be deleted (#2696): said each time Settings opens until
  * it's gone (#2755), with Delete Key to try again, in the app's smallest window. Tried here, and
@@ -55,13 +50,11 @@ export const KeyNotDeleted: Story = {
     <AssistantSettingsDialog
       opened={OPENING}
       onOpenChange={() => undefined}
-      api={{
-        ...createFakeAssistant({
-          // Still signed in, as the key is still here.
-          status: { ...FAKE_STATUS, enabled: false, consentVersion: null, keyNotDeleted: true },
-        }),
-        setEnabled: failing,
-      }}
+      api={createFakeAssistant({
+        // Still signed in, as the key is still here.
+        status: { ...FAKE_STATUS, enabled: false, consentVersion: null, keyNotDeleted: true },
+        settingsFail: true,
+      })}
     />
   ),
   play: async () => {
@@ -84,12 +77,10 @@ export const TurnOnFailed: Story = {
     <AssistantSettingsDialog
       opened={OPENING}
       onOpenChange={() => undefined}
-      api={{
-        ...createFakeAssistant({
-          status: { ...FAKE_STATUS, enabled: false, consentVersion: null },
-        }),
-        setEnabled: failing,
-      }}
+      api={createFakeAssistant({
+        status: { ...FAKE_STATUS, enabled: false, consentVersion: null },
+        settingsFail: true,
+      })}
     />
   ),
   play: async () => {
@@ -110,7 +101,7 @@ export const LimitNotSet: Story = {
     <AssistantSettingsDialog
       opened={OPENING}
       onOpenChange={() => undefined}
-      api={{ ...createFakeAssistant(), update: failing }}
+      api={createFakeAssistant({ settingsFail: true })}
     />
   ),
   play: async () => {
@@ -124,7 +115,7 @@ export const LimitNotSet: Story = {
     expect(said.textContent).toMatch(/couldn't set the limit/);
     expect(field).toHaveValue(12);
     expect(dialog.getBoundingClientRect().top).toBe(top);
-    said.scrollIntoView({ block: "center" });
+    await scrollToTop(field);
   },
 };
 
@@ -135,12 +126,10 @@ export const ModelNotChanged: Story = {
     <AssistantSettingsDialog
       opened={OPENING}
       onOpenChange={() => undefined}
-      api={{
-        ...createFakeAssistant({
-          models: [FAKE_MODEL, { ...FAKE_MODEL, id: "example/model-small", name: "Example Small" }],
-        }),
-        update: failing,
-      }}
+      api={createFakeAssistant({
+        models: [FAKE_MODEL, { ...FAKE_MODEL, id: "example/model-small", name: "Example Small" }],
+        settingsFail: true,
+      })}
     />
   ),
   play: async () => {
@@ -153,7 +142,30 @@ export const ModelNotChanged: Story = {
     expect(said.textContent).toMatch(/couldn't change the model/);
     expect(list).toHaveValue(FAKE_MODEL.id);
     expect(dialog.getBoundingClientRect().top).toBe(top);
-    said.scrollIntoView({ block: "center" });
+    await scrollToTop(list);
+  },
+};
+
+/** A setting under Advanced couldn't be changed (#2754): said under it, and it stays as it was. */
+export const SettingNotChanged: Story = {
+  tags: ["short-window"],
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant({ settingsFail: true })}
+    />
+  ),
+  play: async () => {
+    const { dialog, top } = await openedDialog();
+    await userEvent.click(await takingClicks(screen.findByText("Advanced")));
+    const review = await screen.findByRole("checkbox", { name: /Review changes/ });
+    await userEvent.click(review);
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toMatch(/couldn't change this setting/);
+    expect(review).not.toBeChecked();
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+    await scrollToTop(review);
   },
 };
 
@@ -163,26 +175,15 @@ export const ModelNotChanged: Story = {
  */
 export const ProviderNotChanged: Story = {
   tags: ["short-window"],
-  render: () => {
-    const fake = createFakeAssistant();
-    return (
-      <AssistantSettingsDialog
-        opened={OPENING}
-        onOpenChange={() => undefined}
-        api={{
-          ...fake,
-          update: async () => {
-            throw new Error("The old key couldn't be deleted.");
-          },
-        }}
-      />
-    );
-  },
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant({ settingsFail: true })}
+    />
+  ),
   play: async () => {
-    const dialog = await screen.findByRole("dialog", { name: "Assistant" });
-    // Measured once it has finished opening, as it zooms in.
-    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0));
-    const top = dialog.getBoundingClientRect().top;
+    const { dialog, top } = await openedDialog();
     await userEvent.click(
       await takingClicks(screen.findByRole("radio", { name: /Ollama on this computer/ })),
     );

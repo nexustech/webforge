@@ -10,6 +10,7 @@ import {
   FAKE_STATUS,
   type FakeAssistantOptions,
   NEWER_VERSION_STATUS,
+  serverStatus,
 } from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { measuredScrollers } from "../testing/scroller.test-helper.js";
@@ -95,16 +96,7 @@ describe("the assistant's panel (6.9c)", () => {
     expect(screen.getByRole("alert")).toBeDefined();
 
     // Another server: the question names it, asked afresh.
-    const server = {
-      ...FAKE_STATUS,
-      provider: {
-        kind: "server" as const,
-        baseUrl: "https://ai.example.org/v1",
-        hasKey: false,
-        onLocalNetwork: false,
-      },
-      reach: "server" as const,
-    };
+    const server = serverStatus("ai.example.org", { enabled: true });
     act(() => api.emit({ type: "status", status: server }));
     expect(await screen.findByText(/sent to ai\.example\.org/)).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -165,17 +157,7 @@ describe("the assistant's panel (6.9c)", () => {
     cleanup();
 
     const moved = shown({
-      status: {
-        ...FAKE_STATUS,
-        enabled: false,
-        provider: {
-          kind: "server",
-          baseUrl: "https://ai.example.org/v1",
-          hasKey: true,
-          onLocalNetwork: false,
-        },
-        reach: "server",
-      },
+      status: serverStatus("ai.example.org"),
     });
     const enable = vi.spyOn(moved.api, "setEnabled");
     const consent = within(await screen.findByRole("dialog", { name: "Turn On the Assistant?" }));
@@ -186,20 +168,9 @@ describe("the assistant's panel (6.9c)", () => {
 
   describe("a Turn On main couldn't do (#2754)", () => {
     const NOT_ON = "Webforge couldn't turn the assistant on. Try again.";
-    const server = (host: string) => ({
-      ...FAKE_STATUS,
-      enabled: false,
-      provider: {
-        kind: "server" as const,
-        baseUrl: `https://${host}/v1`,
-        hasKey: true,
-        onLocalNetwork: false,
-      },
-      reach: "server" as const,
-    });
     /** The panel asking again for a server, with Turn On pressed and failed. */
     async function failed() {
-      const { api, user } = shown({ status: server("ai.example.org") });
+      const { api, user } = shown({ status: serverStatus("ai.example.org") });
       const enable = vi.spyOn(api, "setEnabled").mockRejectedValueOnce(new Error("disk"));
       await user.click(
         within(await screen.findByRole("dialog", { name: "Turn On the Assistant?" })).getByRole(
@@ -227,7 +198,7 @@ describe("the assistant's panel (6.9c)", () => {
 
     it("says no more of it once the assistant has been on", async () => {
       const { api } = await failed();
-      const status = server("ai.example.org");
+      const status = serverStatus("ai.example.org");
       act(() => api.emit({ type: "status", status: { ...status, enabled: true } }));
       act(() => api.emit({ type: "status", status }));
       expect(screen.getByRole("button", { name: "Turn On" })).toBeDefined();
@@ -236,9 +207,9 @@ describe("the assistant's panel (6.9c)", () => {
 
     it("says no more of it once requests would go somewhere else", async () => {
       const { api } = await failed();
-      act(() => api.emit({ type: "status", status: server("other.example.org") }));
+      act(() => api.emit({ type: "status", status: serverStatus("other.example.org") }));
       expect(screen.queryByRole("alert")).toBeNull();
-      act(() => api.emit({ type: "status", status: server("ai.example.org") }));
+      act(() => api.emit({ type: "status", status: serverStatus("ai.example.org") }));
       expect(screen.queryByRole("alert")).toBeNull();
     });
   });

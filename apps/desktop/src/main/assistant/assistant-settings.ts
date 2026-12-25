@@ -249,36 +249,19 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
     onDamaged: "reset",
     ...(options.files === undefined ? {} : { files: options.files }),
   });
-  /** `file`, with last month's spend let go. */
+  /** Keys kept anew since the last turning off: no longer left ({@link AssistantSettings.keyKept}). */
+  const keptAnew = new Set<string>();
+  /** `file`, with last month's spend and the names of keys kept anew let go. */
   const current = (file: AssistantFile): AssistantFile => {
     const key = monthKey(now());
-    return file.month.key === key ? file : { ...file, month: { key, spentUsd: 0, warned: false } };
+    const month = file.month.key === key ? file.month : { key, spentUsd: 0, warned: false };
+    const left = file.keysLeft?.filter((name) => !keptAnew.has(name)) ?? [];
+    return { ...withKeysLeft(file, left), month };
   };
   /** The file, as this month sees it. */
   const read = async (): Promise<AssistantFile> => current(await store.read());
-  /** Keys kept anew whose names are still to go from `keysLeft` ({@link AssistantSettings.keyKept}). */
-  const keptAnew = new Set<string>();
-  const write = async (change: (file: AssistantFile) => AssistantFile) => {
-    let gone: readonly string[] = [];
-    try {
-      await store.update((stored) => {
-        const file = current(stored);
-        gone = [...keptAnew];
-        keptAnew.clear();
-        return change(
-          gone.length === 0
-            ? file
-            : withKeysLeft(
-                file,
-                (file.keysLeft ?? []).filter((name) => !gone.includes(name)),
-              ),
-        );
-      });
-    } catch (error) {
-      for (const name of gone) keptAnew.add(name);
-      throw error;
-    }
-  };
+  const write = (change: (file: AssistantFile) => AssistantFile) =>
+    store.update((file) => change(current(file)));
   /**
    * Tells the window the status that stands, and gives it; with `failed`, throws the first after
    * telling (#2533), the rest, and a telling that fails after them, logged under `event`.
@@ -336,13 +319,16 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
           runEachAsync(
             [
               () => options.keys.forgetAll(),
-              () =>
-                write((file) =>
+              () => {
+                // What's kept anew is counted from here: one left now is left again.
+                keptAnew.clear();
+                return write((file) =>
                   leaving(
                     { ...file, consentVersion: null, consentReach: null },
                     options.keys.undeleted(),
                   ),
-                ),
+                );
+              },
             ],
             (step) => step(),
           ),
@@ -354,8 +340,8 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
     keyKept: async (name) => {
       keptAnew.add(name);
       try {
-        if ((await read()).keysLeft?.includes(name) === true) await write((file) => file);
-        else keptAnew.delete(name);
+        // The file itself: `read` already leaves the name out.
+        if ((await store.read()).keysLeft?.includes(name) === true) await write((file) => file);
       } catch (error) {
         logFailure("Webforge could not forget that a key of the assistant's was left", error);
       }

@@ -8,6 +8,7 @@ import {
   type FakeAssistantOptions,
   type FakeReply,
   NEWER_VERSION_STATUS,
+  serverStatus,
 } from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { panelStory } from "../testing/stories.js";
@@ -26,8 +27,6 @@ const story = (
   message?: string,
   more: Partial<FakeReply> = {},
   height?: number,
-  /** Whether main can't turn the assistant on (#2754). */
-  turnOnFails = false,
 ): Story =>
   panelStory(
     (panels, session) => {
@@ -48,11 +47,6 @@ const story = (
         },
         ...options,
       });
-      if (turnOnFails) {
-        api.setEnabled = async () => {
-          throw new Error("The settings couldn't be written.");
-        };
-      }
       if (message !== undefined) void api.send("story", message, {});
       return registerAssistantPanel({
         panels,
@@ -80,25 +74,7 @@ export const NewerVersionProvider: Story = story({ status: NEWER_VERSION_STATUS 
  * the line above the panel's button, which asks it again, in the app's smallest window.
  */
 export const TurnOnFailed: Story = {
-  ...story(
-    {
-      status: {
-        ...FAKE_STATUS,
-        enabled: false,
-        provider: {
-          kind: "server",
-          baseUrl: "https://ai.example.org/v1",
-          hasKey: true,
-          onLocalNetwork: false,
-        },
-        reach: "server",
-      },
-    },
-    undefined,
-    {},
-    undefined,
-    true,
-  ),
+  ...story({ status: serverStatus("ai.example.org"), settingsFail: true }),
   tags: ["short-window"],
   play: async ({ canvas, userEvent }) => {
     // The consent's own button: the panel's is behind it.

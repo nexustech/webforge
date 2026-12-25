@@ -11,6 +11,7 @@ import {
 } from "../../shared/ipc/assistant.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import type { ToolClient } from "./assistant-calls.js";
+import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { createAssistantService } from "./assistant-service.js";
 
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
@@ -333,8 +334,8 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
   });
 
   describe("a key turning off couldn't delete (#2755)", () => {
-    const OPENROUTER = "assistant/openrouter";
-    const SERVER = "assistant/server";
+    const OPENROUTER = OPENROUTER_KEY;
+    const SERVER = SERVER_KEY;
     const OLLAMA = { kind: "ollama" } as const;
     const OPEN_ROUTER = { kind: "openrouter" } as const;
     type Service = ReturnType<typeof setUp>["service"];

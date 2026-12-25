@@ -65,9 +65,9 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
   const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) =>
     void change
       .ask(() => api.update({ provider }))
-      .then(({ changed, latest }) => {
+      .then(({ failed }) => {
         // Every change main made is kept; only the last one asked for moves the choice.
-        if (latest && !changed) setPicked(undefined);
+        if (failed) setPicked(undefined);
       });
   /** Says how a sign-in step came out; one that fails in IPC is *failed*, logged without content. */
   const outcome = (step: Promise<{ status: SignInStatus }>) =>
