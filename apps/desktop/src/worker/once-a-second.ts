@@ -10,10 +10,10 @@ const APART_MS = 1_000;
 export function atMostOnceASecond<T extends readonly unknown[]>(
   tell: (...given: T) => void,
 ): (...given: T) => void {
-  let told: number | undefined;
+  let told = Number.NEGATIVE_INFINITY;
   return (...given) => {
     const now = performance.now();
-    if (told !== undefined && now - told < APART_MS) return;
+    if (now - told < APART_MS) return;
     told = now;
     tell(...given);
   };

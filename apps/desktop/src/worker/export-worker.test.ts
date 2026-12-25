@@ -33,7 +33,9 @@ it(
     });
     await import("./export-worker.js");
 
-    const job = { type: "preview", snapshot: sampleSite(), fonts: [], families: [] };
+    // Without its photo, which the site still names: nothing to encode.
+    const snapshot = { ...sampleSite(), media: [] };
+    const job = { type: "preview", snapshot, fonts: [], families: [] };
     receive?.({ data: { message: "job", id: 7, job } });
 
     // The first event, before the build ends for want of the site's fonts.

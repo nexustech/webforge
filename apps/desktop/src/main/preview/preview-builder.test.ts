@@ -1,5 +1,5 @@
 import { DEFAULT_THEME } from "@webforge/model";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import { fakeWorker } from "../fake-worker.test-helper.js";
 import { createPreviewBuilder } from "./preview-builder.js";
@@ -60,6 +60,10 @@ function builderOf(options: { idleMs?: number; readMedia?: () => Promise<undefin
   return { builder, workers, outcomes, latest, names };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("createPreviewBuilder (3.2)", () => {
   it("builds the latest site waiting, once the one under way is done, never each in between", async () => {
     const { builder, outcomes, latest, names } = builderOf();
@@ -93,50 +97,42 @@ describe("createPreviewBuilder (3.2)", () => {
 
   it("replaces a worker that answers with anything else, exits or stops moving", async () => {
     vi.useFakeTimers();
-    try {
-      const { builder, workers, outcomes, latest } = builderOf({ idleMs: 1000 });
+    const { builder, workers, outcomes, latest } = builderOf({ idleMs: 1000 });
 
-      builder.request(job("one"));
-      reply(latest(), { type: "previewed", full: true, changed: [{ path: "/etc/passwd" }] });
-      await settle();
-      expect(outcomes.at(-1)).toEqual({ type: "preview-failed", detail: "invalid-worker-message" });
-      expect(workers[0]?.worker.kill).toHaveBeenCalled();
+    builder.request(job("one"));
+    reply(latest(), { type: "previewed", full: true, changed: [{ path: "/etc/passwd" }] });
+    await settle();
+    expect(outcomes.at(-1)).toEqual({ type: "preview-failed", detail: "invalid-worker-message" });
+    expect(workers[0]?.worker.kill).toHaveBeenCalled();
 
-      builder.request(job("two"));
-      expect(workers).toHaveLength(2);
-      latest().exit(1);
-      await settle();
-      expect(outcomes.at(-1)).toEqual({ type: "preview-failed", detail: "worker-exit-1" });
+    builder.request(job("two"));
+    expect(workers).toHaveLength(2);
+    latest().exit(1);
+    await settle();
+    expect(outcomes.at(-1)).toEqual({ type: "preview-failed", detail: "worker-exit-1" });
 
-      builder.request(job("three"));
-      vi.advanceTimersByTime(1000);
-      await settle();
-      expect(outcomes.at(-1)).toEqual({ type: "preview-failed", detail: "timeout" });
-      expect(latest().worker.kill).toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    builder.request(job("three"));
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect(outcomes.at(-1)).toEqual({ type: "preview-failed", detail: "timeout" });
+    expect(latest().worker.kill).toHaveBeenCalled();
   });
 
   it("lets a build that keeps moving finish, past ten minutes (#2842)", async () => {
     vi.useFakeTimers();
-    try {
-      // The app's own limit: each picture takes nine of its ten minutes.
-      const { builder, outcomes, latest } = builderOf();
-      builder.request(job("one"));
-      const id = latest().jobs[0]?.id ?? -1;
-      for (let done = 0; done < 4; done++) {
-        await vi.advanceTimersByTimeAsync(9 * 60_000);
-        latest().send({ message: "progress", id, progress: { stage: "images", done, total: 4 } });
-      }
-      reply(latest(), built);
-      await settle();
-
-      expect(outcomes).toEqual([built]);
-      expect(latest().worker.kill).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
+    // The app's own limit: each picture takes nine of its ten minutes.
+    const { builder, outcomes, latest } = builderOf();
+    builder.request(job("one"));
+    const id = latest().jobs[0]?.id ?? -1;
+    for (let done = 0; done < 4; done++) {
+      await vi.advanceTimersByTimeAsync(9 * 60_000);
+      latest().send({ message: "progress", id, progress: { stage: "images", done, total: 4 } });
     }
+    reply(latest(), built);
+    await settle();
+
+    expect(outcomes).toEqual([built]);
+    expect(latest().worker.kill).not.toHaveBeenCalled();
   });
 
   it("refuses a built file outside the preview's own paths", async () => {

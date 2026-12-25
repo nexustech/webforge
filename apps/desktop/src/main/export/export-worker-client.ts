@@ -6,14 +6,8 @@ import type {
 } from "../../shared/export-worker-protocol.js";
 import { type PublishProgress, publishProgressSchema } from "../../shared/ipc/publish.js";
 import { type ExportProgress, exportProgressSchema } from "../../shared/ipc/site.js";
-import { createWorkerChannel, type ReadMedia } from "../worker-channel.js";
+import { BUILD_IDLE_MS, createWorkerChannel, type ReadMedia } from "../worker-channel.js";
 import type { WorkerProcess } from "../worker-process.js";
-
-/**
- * How long an export may go without progress before the worker is stopped (#2842): several times
- * what the slowest picture takes, all its sizes made in one step, on a computer from 2018 (134 s).
- */
-const EXPORT_IDLE_MS = 10 * 60_000;
 
 /**
  * How long a publish may take: the build, then every file sent over a slow connection (4.5). Over
@@ -75,7 +69,7 @@ export function createExportRunner(
     readonly publishTimeoutMs?: number;
   } = {},
 ): ExportRunner {
-  const { idleMs = EXPORT_IDLE_MS, publishTimeoutMs = PUBLISH_TIMEOUT_MS } = limits;
+  const { idleMs = BUILD_IDLE_MS, publishTimeoutMs = PUBLISH_TIMEOUT_MS } = limits;
   const channel = createWorkerChannel(startWorker);
   let queue: Promise<unknown> = Promise.resolve();
   /** Exports and publishes running or waiting. */

@@ -119,11 +119,13 @@ describe("createPreviewBuilds (3.2)", () => {
   it(
     "tells that the build is moving, at most once a second (#2842)",
     async () => {
-      const each = await job(sampleSite());
+      // Without its photo and by one pipeline: a stage tells of itself whatever it has to do.
+      const each = await job({ ...sampleSite(), media: [] });
+      const pipeline = createPipeline();
       const stagesOf = async (now: () => number) => {
         vi.spyOn(performance, "now").mockImplementation(now);
         const stages: string[] = [];
-        await createPreviewBuilds(loadResources, { pipeline: createPipeline() })(each, {
+        await createPreviewBuilds(loadResources, { pipeline })(each, {
           ...reads,
           onProgress: ({ stage }) => stages.push(stage),
         });

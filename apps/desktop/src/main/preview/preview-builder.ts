@@ -1,12 +1,6 @@
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
-import { createWorkerChannel, type ReadMedia } from "../worker-channel.js";
+import { BUILD_IDLE_MS, createWorkerChannel, type ReadMedia } from "../worker-channel.js";
 import type { WorkerProcess } from "../worker-process.js";
-
-/**
- * How long a preview build may go without progress before the worker is stopped, as an export may
- * (#2842): its first encodes every image.
- */
-const PREVIEW_IDLE_MS = 10 * 60_000;
 
 /** What the preview builder reads and tells; see {@link createPreviewBuilder}. */
 export type PreviewBuilderOptions = {
@@ -41,7 +35,7 @@ export function createPreviewBuilder(
   startWorker: () => WorkerProcess,
   options: PreviewBuilderOptions,
 ): PreviewBuilder {
-  const idleMs = options.idleMs ?? PREVIEW_IDLE_MS;
+  const idleMs = options.idleMs ?? BUILD_IDLE_MS;
   const channel = createWorkerChannel(startWorker);
   let building = false;
   let waiting: PreviewJob | undefined;

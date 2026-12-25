@@ -85,6 +85,8 @@ describe("runExport", () => {
     scaledTestTimeout(60_000),
   );
 
+  // Both without its photo and by one pipeline: only the writing matters here.
+  const pipeline = createPipeline();
   it.each(["folder", "zip"] as const)(
     "tells the writing of a %s again while it goes on, so it isn't taken for stuck (#2842)",
     async (format) => {
@@ -94,10 +96,11 @@ describe("runExport", () => {
       vi.spyOn(performance, "now").mockImplementation(() => (now += 2_000));
 
       const outcome = await runExport(
-        { ...(await job(sampleSite(), join(tempDir(), "site"))), format },
+        { ...(await job({ ...sampleSite(), media: [] }, join(tempDir(), "site"))), format },
         loadResources,
         {
           ...channel(),
+          pipeline,
           onProgress: ({ stage }) => {
             if (stage === "writing") written.push(stage);
           },

@@ -45,6 +45,12 @@ type JobLimit =
       readonly timeoutMs?: never;
     };
 
+/**
+ * How long an export or a preview's build may go without progress (#2842): several times what the
+ * slowest picture takes, all its sizes made in one step, on a computer from 2018 (134 s).
+ */
+export const BUILD_IDLE_MS = 10 * 60_000;
+
 /** How one job runs: how long it may take, and what it may ask for. */
 type JobOptions = JobLimit & {
   /** Cancels it: the worker is told, and the job ends with what the worker answers. */
