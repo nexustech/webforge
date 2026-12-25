@@ -3,7 +3,8 @@
 import { Puck, useGetPuck } from "@puckeditor/core";
 import puckCss from "@puckeditor/core/puck.css?raw";
 import { DEFAULT_THEME, type PageDoc } from "@webforge/model";
-import { type ComponentLibrary, textValue } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import { type ComponentLibrary, textValue, withStoredComponents } from "@webforge/site-components";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -284,7 +285,7 @@ describe("what Puck marks only while a drag goes on (A20)", () => {
 });
 
 describe("the canvas's every second section (2.13d, A19)", () => {
-  it("is every second section a visitor sees, in Puck's wrappers, the hidden ones left out", async () => {
+  it("is every second section a visitor sees, in Puck's wrappers, the hidden ones and the site's own components left out", async () => {
     const bands: ComponentLibrary = {
       components: {
         Band: {
@@ -300,27 +301,40 @@ describe("the canvas's every second section (2.13d, A19)", () => {
       type: "Band",
       props: { id, text: id, ...(hidden ? { hidden: true } : {}) },
     });
+    // One of the site's own components: a notice at first, then a section too.
+    const own = testComponent("pricecard0000000", { place: "section" });
+    const library = withStoredComponents(bands, [own]);
     const element = document.createElement("div");
     document.body.append(element);
     const engine = createPuckEngine({ iframe: false });
     await act(async () => {
-      engine.mount(element, { library: bands, theme: { ...DEFAULT_THEME, preset: "test" } });
+      engine.mount(element, { library, theme: { ...DEFAULT_THEME, preset: "test" } });
       engine.loadPage(
         {
           root: { props: {} },
-          content: [band("a"), band("b", true), band("c"), band("d"), band("e")],
+          content: [
+            band("a"),
+            band("b", true),
+            { type: own.type, props: { id: "own" } },
+            band("c"),
+            band("d"),
+            band("e"),
+          ],
         },
         { header: [], footer: [] },
       );
     });
     await settle(50);
 
-    const striped = [...element.querySelectorAll(CANVAS_EVEN_SECTIONS)].map(
-      (section) => section.textContent,
-    );
+    const striped = () =>
+      [...element.querySelectorAll(CANVAS_EVEN_SECTIONS)].map((section) => section.textContent);
 
     // The second and fourth shown, c and e: b is hidden in Layers, which the export leaves out.
-    expect(striped).toEqual(["c", "e"]);
+    expect(striped()).toEqual(["c", "e"]);
+    const drawing = { html: "<p>Drawn</p>" };
+    await act(async () => engine.setDrawings(() => drawing));
+    expect(element.querySelector("section.wf-own")?.textContent).toBe("Drawn");
+    expect(striped()).toEqual(["c", "e"]);
     engine.destroy();
     await settle();
     element.remove();

@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
+import type { StoredComponent } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 
-// A site's own components drawn as the editor will draw them (6.23, C3 of ADR 0028), over the
-// app's own calls: nothing in the editor draws one until C4 (#2162).
+// A site's own components (ADR 0028) for a spec: kept in its site's file, which the canvas then
+// draws (C4, #2162), or drawn over the app's own calls (C3).
 
 /** What `components.draw` answers. */
 type Drawn = { readonly status: string; readonly reason?: string; readonly html?: string };
@@ -30,17 +32,26 @@ const DESCRIPTOR = {
 
 /**
  * A component's source, with {@link DESCRIPTOR}: `render` is what it draws, given `title` and
- * `blurb`, and `before` runs as its code loads.
+ * `blurb`, and `before` runs as its code loads. Named `label`.
  */
-export const ownComponent = (render: string, before = ""): string => `
+export const ownComponent = (render: string, before = "", label: string = DESCRIPTOR.label) => `
 import { useId } from "react";
 import { defineCustomComponent, RichText } from "@webforge/component";
 ${before}
 export default defineCustomComponent({
-  ...${JSON.stringify(DESCRIPTOR)},
+  ...${JSON.stringify({ ...DESCRIPTOR, label })},
   render: ({ title, blurb }) => { ${render} },
 });
 `;
+
+/**
+ * The component `label`, which `render` draws (see {@link ownComponent}), as a site's file keeps it
+ * under `id`: its source says of itself what the site keeps of it, or main doesn't draw it.
+ */
+export const storedOwn = (id: string, label: string, render: string): StoredComponent => ({
+  ...testComponent(id, { ...DESCRIPTOR, label }),
+  source: ownComponent(render, "", label),
+});
 
 /** Trusts `sources` for the open site, as its owner does when they keep a component (C8). */
 export function trustSources(page: Page, sources: readonly string[]): Promise<unknown> {

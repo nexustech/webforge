@@ -8,11 +8,14 @@ import {
 } from "../export-worker-protocol.js";
 import type { ApiOf } from "../ipc-api.js";
 
+/** The longest class name a compile of the canvas styles takes: it refuses every one with a longer. */
+export const CANDIDATE_LENGTH_MAX = 200;
+
 /** The classes the site uses and its theme: what the canvas styles are compiled from. */
 const canvasCssRequestSchema = z.strictObject({
   theme: themeSchema,
   /** Class names found in the site's rendered pages, Header and Footer. */
-  candidates: z.array(z.string().min(1).max(200)).max(20_000),
+  candidates: z.array(z.string().min(1).max(CANDIDATE_LENGTH_MAX)).max(20_000),
   /** The custom properties the site's own custom.css reads, which the build keeps (6.8). */
   variables: cssVariableNamesSchema.optional(),
 });

@@ -87,7 +87,7 @@ export const pageCommandsArea: Area<WindowContext> = {
   - Code trust provides `TrustedCode` (#649: asks before the site's code runs);
   - Site provides `PageSettings`; Version History provides `VersionHistory`;
   - Site Check provides `SiteCheckIgnored` and `SiteCheckToFix`; onboarding provides `TipPlaces` and `TourShowing`;
-  - the shell provides `SiteWide` (D7), `AskingFirst` (the person's _Ask before changes…_: whether a covered control asks, the question's _Don't ask me again_, and `skip(reach)` for a panel's own question it skips, #2543) and `CanvasView` (the canvas toolbar's readout); Theme provides `OwnThemes` (My themes, 2.23); the editor's canvas areas provide `CanvasPointer` (what a panel points at on the canvas, which Layers uses) and keep `CanvasView` in step with each engine; Add provides `SectionPreviews` (UX-10); shared sections provide `SharedSectionNamingRequest`; the element menu provides `LayerRenaming`.
+  - the shell provides `SiteWide` (D7), `AskingFirst` (the person's _Ask before changes…_: whether a covered control asks, the question's _Don't ask me again_, and `skip(reach)` for a panel's own question it skips, #2543) and `CanvasView` (the canvas toolbar's readout); Theme provides `OwnThemes` (My themes, 2.23); the editor's canvas areas provide `CanvasPointer` (what a panel points at on the canvas, which Layers uses) and `OwnDrawings` (what the site's own components drew, whose classes the canvas's CSS needs), and keep `CanvasView` in step with each engine; Add provides `SectionPreviews` (UX-10); shared sections provide `SharedSectionNamingRequest`; the element menu provides `LayerRenaming`.
 - **`TipPlaces`,** the first-time tips (OB-4): `use(TipPlaces).reached("export")` says the person has reached a tip's place, and the onboarding area shows it if it's the first time. A tip that follows a dialog is reached once the dialog has closed (`whenClosed` in `editor/first-tips.ts`); a new tip adds its id to `TipId`, its strings and, if it points at something, an anchor in `onboarding/tips.ts`.
 - **In a test** that registers one area alone, give its services with `servicesForTest([PublishedYear, store], …)` (`testing/services.ts`). A test that draws `Editor` without the window takes `windowServicesForTest({ api, session, commands, panels })` (`testing/window-services.ts`): the real lists' services, as `App` makes them.
 
@@ -366,7 +366,7 @@ No UI text is hard-coded (`pnpm ui-strings` checks): every string goes through `
 - **Each area's strings** are in one file under `packages/i18n/src/en/`, listed in `en.ts`; a test fails on a key in two files. A new area gets its own (`<area>.ts`). The areas from before then share files, which `pnpm scaffold` knows (`STRINGS_FILES` in `tools/src/scaffold/plan.ts`):
   - `panels.ts`: add, element-menu, layers, links, menu, site;
   - `site.ts`: clipboard, code-trust, media, site-settings, start;
-  - `canvas.ts`: edit-panel, shared-sections;
+  - `canvas.ts`: edit-panel, own-drawings, shared-sections;
   - `shell.ts`: preview, settings, toolbars, undo-history (whose panel title, from before it was an area, is in `panels.ts`);
   - their own: export (`export.ts`), storage (`storage.ts`);
   - none of their own: fields (the colour field's are in `components/shared.ts`), perf.

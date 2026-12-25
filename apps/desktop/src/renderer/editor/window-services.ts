@@ -11,6 +11,7 @@ import type { CanvasPointerHost } from "./canvas-pointer.js";
 import type { CodeTrust } from "./code-trust.js";
 import type { FirstTips } from "./first-tips.js";
 import type { Layer } from "./layers.js";
+import type { OwnDrawings as OwnDrawingsForCanvas } from "./own-drawings.js";
 import type { OwnThemes as OwnThemeList } from "./own-themes.js";
 import type { PublishRequests } from "./publish-requests.js";
 import { defineService, type ServiceNeeds } from "./services.js";
@@ -129,6 +130,12 @@ export const OwnThemes = defineService<OwnThemeList>("ownThemes");
  * the canvas. The site CSS area provides it.
  */
 export const CanvasStylesStatus = defineService<SiteCssStatus>("canvasStylesStatus");
+
+/**
+ * What the site's own components drew for the canvas (C4), whose classes the canvas's CSS is
+ * compiled with. The own drawings area provides it.
+ */
+export const OwnDrawings = defineService<OwnDrawingsForCanvas>("ownDrawings");
 
 /** The canvas toolbar's zoom and size readout (1.15). The shell's view commands provide it. */
 export const CanvasView = defineService<CanvasViewStore>("canvasView");

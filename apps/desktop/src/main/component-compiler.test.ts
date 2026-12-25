@@ -89,12 +89,12 @@ describe("createComponentCompiler (6.22)", () => {
   it("stops a hung compile after 5 s, tries it once more when asked, then remembers it", async () => {
     const { compiler, workers, sent, onCrash } = setUp((source) => source.startsWith("hung"));
 
-    for (const _ of [1, 2]) {
+    for (const first of [true, false]) {
       const asked = compiler.compile("hung");
       await vi.advanceTimersByTimeAsync(4_999);
       expect(workers.at(-1)?.worker.kill).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
-      expect(await asked).toEqual(failed("timeout"));
+      expect(await asked).toEqual({ ...failed("timeout"), ...(first ? { again: true } : {}) });
       expect(workers.at(-1)?.worker.kill).toHaveBeenCalledOnce();
       // The process goes a little later: Webforge stopped it, so it's no crash.
       workers.at(-1)?.exit(0);
@@ -105,7 +105,7 @@ describe("createComponentCompiler (6.22)", () => {
     // One character changed is another source.
     const changed = compiler.compile("hung!");
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(await changed).toEqual(failed("timeout"));
+    expect(await changed).toEqual({ ...failed("timeout"), again: true });
     expect(sent).toHaveLength(3);
     expect(onCrash).not.toHaveBeenCalled();
   });
@@ -119,7 +119,7 @@ describe("createComponentCompiler (6.22)", () => {
 
     const answers = await Promise.all(["huge", "b", "c"].map((each) => compiler.compile(each)));
 
-    expect(answers).toEqual([failed("memory"), compiled("b"), compiled("c")]);
+    expect(answers).toEqual([{ ...failed("memory"), again: true }, compiled("b"), compiled("c")]);
     expect(sent).toEqual(["huge", "b", "c"]);
     expect(workers).toHaveLength(2);
     expect(onCrash).not.toHaveBeenCalled();
@@ -235,7 +235,7 @@ describe("createComponentCompiler (6.22)", () => {
 
     expect(workers[0]?.worker.kill).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(await asked).toEqual(failed("timeout"));
+    expect(await asked).toMatchObject(failed("timeout"));
   });
 
   it("forgets everything as the site closes, and ends what was under way or waiting", async () => {
