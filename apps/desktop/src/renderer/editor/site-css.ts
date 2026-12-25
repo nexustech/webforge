@@ -20,6 +20,7 @@ import {
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
+  SPARE_HEIGHT_CLASSES,
   underHeaderPxClasses,
   walkNodes,
 } from "@webforge/site-components";
@@ -312,7 +313,7 @@ export function siteSelectors(
   site: SiteDoc,
   session: Pick<EditorSession, "library">,
 ): UsedSelectors {
-  const classes = new Set<string>(PAGE_SHELL.classes);
+  const classes = new Set<string>([...PAGE_SHELL.classes, ...SPARE_HEIGHT_CLASSES]);
   const ids = new Set<string>(PAGE_SHELL.ids);
   for (const nodes of siteLists(site)) {
     const collected = listCollect(nodes, session, site.theme.looks);

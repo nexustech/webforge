@@ -8,6 +8,8 @@ type Source =
   | "setPreviews"
   | "setLooks"
   | "setDarkGrounds"
+  | "setStriped"
+  | "setOwnMargins"
   | "setSettings"
   | "setItem"
   | "setPosts"
@@ -40,6 +42,10 @@ export const RENDER_CONTEXT_SOURCES = {
   // The theme's dark colours, where the Header shows the logo for dark backgrounds (HH-2): the
   // editor sets them again when the theme changes.
   darkGrounds: "setDarkGrounds",
+  // Whether the theme stripes the page (2.13d): the editor sets it again when the theme changes.
+  striped: "setStriped",
+  // Whether the site's own code sets margins (#2809): the editor sets it again as the code changes.
+  ownMargins: "setOwnMargins",
   // Never on the canvas, which always shows Custom Code sanitised.
   rawCustomCode: "export",
   // The Footer's Cookie settings: only an exported site has a consent banner to reopen.
@@ -58,6 +64,8 @@ export const RENDER_CONTEXT_SOURCES = {
   joinedHeader: "page",
   // The first section filling the window under the Header's own band (HH-4): found with it.
   belowHeader: "page",
+  // The section that takes a short page's spare height (#2809): the canvas's own CSS moves it.
+  spareHeight: "export",
   // The post shown, on a Blog's post (6.10a): set again when the page shown or its fields change.
   item: "setItem",
   emptyItem: "setItem",

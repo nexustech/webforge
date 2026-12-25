@@ -474,7 +474,7 @@ function staggerRules(): string[] {
  *   of its own (a tinted Hero, a dark band); flat cards go on the page's surface there.
  */
 function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): string[] {
-  const { headings, cards, images, sections } = tokens;
+  const { headings, cards, images } = tokens;
   const caps = headings.case !== "normal";
   const tracking = HEADING_TRACKING[headings.tracking] + (caps ? CAPS_TRACKING : 0);
   const heading = [
@@ -489,7 +489,7 @@ function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): strin
         ? [`    box-shadow: ${RAISED_SHADOW[tokens.shadow]};`]
         : [];
   const imageRadius = IMAGE_RADIUS[images.corners];
-  const alternating = sections.rhythm === "alternating";
+  const alternating = isStriped(tokens);
   const utilities = [
     // Titles, never a pull quote or a price in the heading font.
     ...(heading.length === 0 ? [] : [`  ${TITLES} {`, ...heading, "  }"]),
@@ -522,6 +522,10 @@ function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): strin
     ...(utilities.length === 0 ? [] : ["@layer utilities {", ...utilities, "}"]),
   ];
 }
+
+/** Whether the theme stripes the page: every second section on another colour (2.13d). */
+export const isStriped = (tokens: Pick<ThemeTokens, "sections">): boolean =>
+  tokens.sections.rhythm === "alternating";
 
 /** What {@link themeCss} writes besides the theme. */
 export type ThemeCssOptions = {

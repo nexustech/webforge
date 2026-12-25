@@ -143,12 +143,13 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
 
   /**
    * Takes over `routed`, where an edit goes (see `routeEdit`): the docs with it, the edit reported to
-   * the app, and Puck's view put back in step from `shown`.
+   * the app, and Puck's view put back in step from `shown`. Returns what the edit selects.
    */
-  const follow = (routed: RoutedEdit, shown: PageDoc) => {
+  const follow = (routed: RoutedEdit, shown: PageDoc): string | null => {
     setDocs(routed.next);
     if (routed.emit !== undefined) emitEdit(routed.emit);
     putBack(shown, routed.putBack === "whenOutOfOrder");
+    return routed.emit?.selection ?? null;
   };
 
   /**
@@ -167,9 +168,22 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
     follow(routeLinkedCopy(copy, drop, docs), shown);
 
   /**
+   * Selects `id`, the copy a drop just made, once Puck's view is put back in step. Puck selects
+   * the place of what it moved, which is again the element above the copy where it went down past
+   * its neighbours (#2809).
+   */
+  const selectCopy = (id: string | null) => {
+    if (id === null) return;
+    queueMicrotask(() => {
+      selection.report(id);
+      selection.show();
+    });
+  };
+
+  /**
    * Carries out a drop with Ctrl or Cmd held (see `planCopyDrop`), once Puck has moved what was
-   * dragged (`next`): its view put right, the original back and the copy shown, and the copy
-   * reported as one step.
+   * dragged (`next`): its view put right, the original back and the copy shown and selected, and
+   * the copy reported as one step.
    */
   const copyOnDrop = (
     action: PuckAction,
@@ -192,7 +206,7 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
       return;
     }
     if (plan.kind === "linked") {
-      placeLinkedCopy(plan.copy, drop, shown);
+      selectCopy(placeLinkedCopy(plan.copy, drop, shown));
     } else {
       const actions = pageActions(shown, plan.after, slotsOf);
       if (actions === null) {
@@ -200,7 +214,7 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
       } else {
         dispatchAll(actions);
       }
-      reportEdit(plan.edit, action, prev);
+      selectCopy(reportEdit(plan.edit, action, prev));
     }
     commands.edited();
   };

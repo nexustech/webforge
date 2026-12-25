@@ -9,6 +9,7 @@ import {
   type Theme,
 } from "@webforge/model";
 import {
+  codeSetsMargins,
   type DarkGrounds,
   hrefFor,
   listPathOf,
@@ -17,7 +18,7 @@ import {
   type RenderContext,
   type ResolvedImage,
 } from "@webforge/site-components";
-import { darkGroundsOf } from "@webforge/themes";
+import { darkGroundsOf, isStriped } from "@webforge/themes";
 import { imageAt } from "./images.js";
 import { toBundled, withCustomCode } from "./site-code.js";
 import { NOT_FOUND_PATH, siteAddress } from "./site-files.js";
@@ -137,6 +138,10 @@ export type RenderSite = {
   /** Of the theme, each kind's look (3.12) and its Animations (5.44): never its colours or sizes. */
   readonly looks: Theme["looks"];
   readonly animations: Theme["animations"];
+  /** Whether the theme stripes the page's sections (2.13d), which a short page's end reads (#2809). */
+  readonly striped: boolean;
+  /** Whether the site's own code sets margins, which a short page's end reads too (#2809). */
+  readonly ownMargins: boolean;
 };
 
 /** What `pageRender` reads of `site` (#1996). */
@@ -158,6 +163,8 @@ export function renderSiteOf(site: SiteSnapshot): RenderSite {
     darkGrounds: darkGroundsFor(theme),
     looks: theme.looks,
     animations: theme.animations,
+    striped: isStriped(theme),
+    ownMargins: codeSetsMargins(site.code),
   };
 }
 
@@ -294,6 +301,8 @@ export function pageRender(
     ...(site.looks === undefined ? {} : { looks: site.looks }),
     // The theme's Animations (5.44, MO-1), which a section without an entrance of its own follows.
     ...(site.animations === undefined ? {} : { animations: site.animations }),
+    striped: site.striped,
+    ownMargins: site.ownMargins,
     // A form with nowhere to send draws without an action (2.8), and the report says so (3.7).
     formHint: (reason) => {
       warnings.push({ code: "form-unset", page: page.path, detail: reason });

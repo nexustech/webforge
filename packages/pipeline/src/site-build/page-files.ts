@@ -55,6 +55,7 @@ export async function pageFiles(
           }),
       header: entry.header,
       main: entry.main,
+      mainColumn: entry.mainColumn,
       footer: entry.footer,
       ...(enlarges(entry) ? { lightbox } : {}),
       ...(showsBackToTop(site, entry.page) ? { backToTop } : {}),

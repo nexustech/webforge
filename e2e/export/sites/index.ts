@@ -10,6 +10,7 @@ import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
 import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
 import { NO_BANNER_SITE } from "./no-banner.js";
+import { PAGE_FOOT_SITE } from "./page-foot.js";
 import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
 import type { FixtureSite } from "./site.js";
 import { TEMPLATES_SITE } from "./templates.js";
@@ -26,6 +27,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   LOGO_ON_DARK_SITE,
   HERO_OVERLAY_SITE,
   HERO_HEIGHT_SITE,
+  PAGE_FOOT_SITE,
   CARD_ROWS_SITE,
   PICTURE_WIDTHS_SITE,
   HIDING_HEADER_SITE,

@@ -1,4 +1,5 @@
 import { toast } from "@webforge/editor-ui";
+import { codeSetsMargins } from "@webforge/site-components";
 import { connectCanvasView } from "../shell/canvas-view.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import type { Area, EditorContext } from "./areas.js";
@@ -26,19 +27,25 @@ export const siteCssArea: Area<EditorContext> = {
     ),
 };
 
-/** The site's own `custom.css` in the canvas, after its CSS, as it changes (F-ED-15, 6.8). */
+/**
+ * The site's own `custom.css` in the canvas, after its CSS, as it changes (F-ED-15, 6.8), and
+ * whether any of its code sets margins (#2809).
+ */
 export const customCssArea: Area<EditorContext> = {
   id: "customCss",
   register: ({ engine, session }) =>
     engine.whileMounted(({ engine: canvas }) => {
-      const cssOf = () => session.history.document.getState().code.css;
-      let shown = cssOf();
-      canvas.setCustomCss(shown);
+      const codeOf = () => session.history.document.getState().code;
+      let shown = codeOf();
+      canvas.setCustomCss(shown.css);
+      canvas.setOwnMargins(codeSetsMargins(shown));
       return session.history.document.subscribe(() => {
-        const css = cssOf();
-        if (css === shown) return;
-        shown = css;
-        canvas.setCustomCss(css);
+        const code = codeOf();
+        if (code === shown) return;
+        const { css } = shown;
+        shown = code;
+        if (code.css !== css) canvas.setCustomCss(code.css);
+        canvas.setOwnMargins(codeSetsMargins(code));
       });
     }),
 };

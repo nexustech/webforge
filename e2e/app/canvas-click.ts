@@ -78,6 +78,16 @@ export async function chooseZoom(page: Page, scale: "fit" | `${number}%`): Promi
   else await expect.poll(() => sizeReadout(page)).toMatch(new RegExp(`@ ${scale}$`));
 }
 
+/** Shows the canvas at `device`'s view. */
+export async function showDevice(
+  page: Page,
+  device: "Desktop" | "Tablet" | "Mobile",
+): Promise<void> {
+  const choice = page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name: device });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-checked", "true");
+}
+
 /**
  * Clicks `target` with force, and fails if the press landed anywhere but on it, saying where
  * ({@link watchPress}, #2263).
