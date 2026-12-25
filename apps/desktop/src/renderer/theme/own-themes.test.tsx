@@ -165,7 +165,7 @@ describe("My themes (2.23)", () => {
         c: 0.2,
         h: 30,
       }),
-    ).toBe(true);
+    ).toBe("changed");
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));

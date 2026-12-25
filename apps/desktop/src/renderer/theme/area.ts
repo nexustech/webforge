@@ -80,6 +80,7 @@ export const themePanelArea: Area<WindowContext> = {
       siteWide,
       ownThemes,
       itemPreviews: studioPreviews,
+      fonts: () => api.fonts,
     });
     const removeOwn = registerOwnThemes(windowDialogs, session, { ownThemes, unload: window });
     const removeStyle = registerStyleDialog(windowDialogs, session, {

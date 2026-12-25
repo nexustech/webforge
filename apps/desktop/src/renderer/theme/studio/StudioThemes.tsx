@@ -150,7 +150,7 @@ export function StudioThemes({
   const mineId = useId();
   const builtInId = useId();
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-setting="preset">
       <section aria-labelledby={mineId} className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <GroupHeading id={mineId}>{t("theme.own.mine")}</GroupHeading>

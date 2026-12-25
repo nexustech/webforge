@@ -93,6 +93,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
 
   return (
     <section
+      data-setting="ownColors"
       aria-label={t("theme.studio.own.title")}
       className={cn("flex flex-col gap-2", !inTab && "mb-4")}
     >

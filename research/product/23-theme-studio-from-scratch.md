@@ -146,7 +146,7 @@ Read from the help pages ([Themes](../../docs/help/themes.md), [Styling](../../d
 | Colours from an image                                   | Theme Studio › Colours                             |                                                                                                     |
 | A size for each heading level, body text and small text | Theme Studio › Text; the panel in Advanced mode    | From a list of sizes; Simple mode's panel has _Smaller_, _Standard_ and _Larger_                    |
 | Weight and line spacing for each kind of text           | Theme Studio only                                  |                                                                                                     |
-| Any font for Headings, Body text and Accent             | Both                                               | Only the fonts Webforge offers: "You can't add font files of your own yet"                          |
+| Any font for Headings, Body text and Accent             | The Theme tab only, until 5.60                     | Only the fonts Webforge offers: "You can't add font files of your own yet"                          |
 | The look of every item of a kind, with gradients        | Theme Studio › Components                          | Applied at once, each change one undo step (PR 1522)                                                |
 | Your own named themes                                   | Saved on the first change; managed in Theme Studio | Kept on this computer                                                                               |
 | A Custom colour on one item                             | The Style tab's colour fields                      | Advanced mode only, until 5.29                                                                      |
@@ -199,12 +199,12 @@ The product owner: "We need to ensure we have feature parity with what is offere
 
 - **Themes:** **New Theme…** from any theme; renaming and deleting your own; "your own version" saved on the first change.
 - **Colours:** **Colours from an Image…**; **Use a darker shade**; the message that says how many pages changed, with **Undo**.
-- **How far off a colour is,** such as "4.19:1, needs 4.5:1", which only Advanced mode's panel shows today: for everyone, in the warning's detail (TS-20).
+- **How far off a colour is,** such as "4.19:1, needs 4.5:1", which only Advanced mode shows today, in the panel and in Theme Studio: for everyone, in the warning's detail (TS-20).
 - **Where a look applies:** the four reaches (this one, every one on this page, every one on the site, the theme's look for the kind), each with its count. TS-11's **Make Every Button Like This** offers all four.
 - **Different on each device,** and **Copy Style** and **Paste Style**, as the Style tab has them.
 - **The preview's size** can be dragged, or changed with the arrow keys.
 - **The side columns can be made wider or narrower, and collapsed,** as [The editor](../../docs/help/the-editor.md) has them today: drag the edge between columns, and a width you've chosen stays; a column's button in the title bar collapses it to a strip of panel icons; in a small window the two take turns. The product owner, asked whether this was noted: the right and left panels "should be resizeable and collapsible". Theme panel v2 keeps all of it. In Theme Studio v2 the panel beside the preview does the same, and collapsing it gives the preview the whole window.
-- **The ways in:** **Site › Theme…**, **Site › Theme Studio…** and **Open Theme Studio**.
+- **The ways in:** **Site › Show Theme Tab** (_Theme…_ when this was written), **Site › Theme Studio…** and **Open Theme Studio**.
 
 **What v2 drops, and the reason:**
 
@@ -338,7 +338,7 @@ Product owner, 2026-12-07, asked in three rounds after a demo in which Theme Stu
 - **TS-20:** codes and sizes sit in groups that start folded, in both modes, and UI rule §8.3 ("no codes or units in Simple mode") is amended to match.
 - **TS-23, before the view exists,** means the Theme tab and Theme Studio offer the same settings, in both directions. If the beta is ready to start before the foundation is done, it moves to after v1.0.
 - **After v1.0, one issue for each group,** in Phase 8, split when it is planned: the view [#2116](https://github.com/nexustech/webforge/issues/2116), one Design panel [#2117](https://github.com/nexustech/webforge/issues/2117), the lock and code tools [#2118](https://github.com/nexustech/webforge/issues/2118), the view's extras [#2119](https://github.com/nexustech/webforge/issues/2119), TS-28 [#2120](https://github.com/nexustech/webforge/issues/2120), the feel, contrast as a limit and a text scale [#2122](https://github.com/nexustech/webforge/issues/2122), and a theme file, a value of your own, CSS with code tools and fonts of your own [#2123](https://github.com/nexustech/webforge/issues/2123). Read against the code they come to about 60 to 67 days, where this note's rough days came to about 46: TS-16 touches about 45 files, and TS-7, TS-19 and TS-22 each change what is stored.
-- **Three statements above that the code contradicts:** fonts are in the Theme tab only, not in both ([§6.2](#62-what-v1-offers-beyond-its-presets)); Theme Studio shows how far off a colour is in Advanced mode too ([§6.4](#64-parity-with-v1)); and _Site › Theme…_ is now _Site › Show Theme Tab_.
+- **Three statements above that the code contradicted,** corrected with 5.60: fonts are in the Theme tab only, not in both ([§6.2](#62-what-v1-offers-beyond-its-presets)); Theme Studio shows how far off a colour is in Advanced mode too ([§6.4](#64-parity-with-v1)); and _Site › Theme…_ is now _Site › Show Theme Tab_.
 
 "After v1.0" is a placing, not an order: the note's own order stands (the view after the foundation, its extras after the view), and each is placed when that phase is planned.
 

@@ -159,6 +159,28 @@ describe("Style this ‹kind›…: where its changes apply (3.13a)", () => {
     expect(props(home, "styled")?.lookShadow).toBe(undefined);
   });
 
+  it("has the item follow a look that became its own while the question was open", async () => {
+    const { session, home, props, style } = setUp();
+    const since = openStyle(session);
+    style("lookShadow", "large");
+    const asks = themeAsksForTest();
+    const siteWide = {
+      ...asks.siteWide,
+      confirmSiteWide: () => {
+        session.edit("props", "Changed the look", (draft) => {
+          draft.theme.looks = { Button: { lookShadow: "large" } };
+        });
+        return Promise.resolve(true);
+      },
+    };
+
+    expect(await applyStyle(session, since, "theme", { ...asks, siteWide })).toBe(true);
+    expect(session.history.document.getState().theme.looks?.Button).toEqual({
+      lookShadow: "large",
+    });
+    expect(props(home, "styled")?.lookShadow).toBeUndefined();
+  });
+
   it("leaves a colour off the theme on the item, which a look can't hold (ADR 0009, TC-2)", async () => {
     const { session, home, props, style } = setUp();
     const since = openStyle(session);
