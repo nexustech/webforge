@@ -156,7 +156,6 @@ function fakeElectron(options: { primary?: boolean } = {}) {
       protocol: { handle: vi.fn() },
       availableSpellCheckerLanguages: ["en-GB"],
       setSpellCheckerLanguages: vi.fn(),
-      setSpellCheckerDictionaryDownloadURL: vi.fn(),
     },
   };
   const dialog = {
@@ -255,6 +254,19 @@ function keepCopiedImage(userData: string): string {
 }
 
 describe("startApp", () => {
+  it("stops a session's dictionary downloads before it's ready, as the session is made (#2888)", async () => {
+    // The download starts within milliseconds of the session, so this order is all that stops it.
+    const { app, appEvents, start } = fakeElectron();
+    const started = start();
+    const setSpellCheckerDictionaryDownloadURL = vi.fn();
+    const session = { setSpellCheckerDictionaryDownloadURL, setSpellCheckerLanguages: vi.fn() };
+    appEvents.emit("session-created", session);
+
+    expect(app.isReady()).toBe(false);
+    expect(setSpellCheckerDictionaryDownloadURL).toHaveBeenCalledWith("http://127.0.0.1:9/");
+    await started;
+  });
+
   it("stays under 400 lines: what it wires lives in modules of its own (#985)", () => {
     const source = readFileSync(new URL("./app.ts", import.meta.url), "utf8");
 

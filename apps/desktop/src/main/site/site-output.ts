@@ -10,6 +10,7 @@ import { type CodeTrust, withTrustedCode } from "../code-trust.js";
 import type { NativeDialogs } from "../dialogs.js";
 import { netlifyApiFor } from "../e2e-netlify.js";
 import { createExportFeature } from "../export/export-feature.js";
+import { firstUse } from "../first-use.js";
 import { hasAddress, phoneAddressFor } from "../network-address.js";
 import type { PageCapture } from "../preview/page-capture.js";
 import { createPreviewBuilder } from "../preview/preview-builder.js";
@@ -21,7 +22,6 @@ import {
 } from "../preview/preview-ipc.js";
 import { createPreviewServer } from "../preview/preview-server.js";
 import type { ProjectSession } from "../project-session.js";
-import { createNetlifySignIns } from "../publish/netlify-auth.js";
 import { netlifyFeature } from "../publish/netlify-ipc.js";
 import { publishDestinationsFeature } from "../publish/publish-destinations-ipc.js";
 import { createKeyFiles, publishCallsFeature, testSignIn } from "../publish/publish-ipc.js";
@@ -105,14 +105,15 @@ export function siteOutput(deps: SiteOutputDeps) {
   // The key files the person chose (4.3), by handle: Test connection and saving read them.
   const keys = createKeyFiles();
   // Pages drawn as pictures or PDFs (5.22), and versions' pictures (#1561), once the first is.
-  let capture: Promise<PageCapture> | undefined;
   // Loaded when first used: main never needs it to start (#892).
-  const drawPage: PageCapture = async (url, width, kind) => {
-    capture ??= import("../preview/page-capture.js").then((loaded) =>
-      loaded.createPageCapture(loaded.electronCaptureWindows(deps.electron)),
+  const capture = firstUse(async () => {
+    const { createPageCapture, electronCaptureWindows } = await import(
+      "../preview/page-capture.js"
     );
-    return (await capture)(url, width, kind);
-  };
+    return createPageCapture(electronCaptureWindows(deps.electron));
+  });
+  const drawPage: PageCapture = async (url, width, kind) => (await capture.get())(url, width, kind);
+  const clientId = import.meta.env.MAIN_VITE_NETLIFY_CLIENT_ID;
   return {
     export: exported,
     // A page saved as a picture or a PDF (5.22), drawn from a build of its own.
@@ -158,14 +159,23 @@ export function siteOutput(deps: SiteOutputDeps) {
     // Netlify sign-in for publish destinations (4.2): the OAuth client ID is a build setting,
     // empty until Webforge's Netlify app is registered, when only a pasted token works.
     netlify: netlifyFeature({
-      signIns: createNetlifySignIns({
-        clientId: import.meta.env.MAIN_VITE_NETLIFY_CLIENT_ID,
-        // The E2E tests' stand-in for Netlify, in an app run from its build folder only.
-        apiBase: netlifyApiFor(deps.packaged),
-        openExternal: (url) => deps.electron.shell.openExternal(url),
-      }),
-      site: (sessionId) => session.site(sessionId),
-      secrets,
+      clientId,
+      calls: firstUse(async () => {
+        const [{ createNetlifySignIns }, { netlifyCalls }] = await Promise.all([
+          import("../publish/netlify-auth.js"),
+          import("../publish/netlify-calls.js"),
+        ]);
+        return netlifyCalls({
+          signIns: createNetlifySignIns({
+            clientId,
+            // The E2E tests' stand-in for Netlify, in an app run from its build folder only.
+            apiBase: netlifyApiFor(deps.packaged),
+            openExternal: (url) => deps.electron.shell.openExternal(url),
+          }),
+          site: (sessionId) => session.site(sessionId),
+          secrets,
+        });
+      }).get,
     }),
   };
 }

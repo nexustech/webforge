@@ -1,6 +1,6 @@
 import { appChannels } from "../../shared/ipc/app.js";
 import type { CallsFeature } from "../app-feature.js";
-import { registerDomain } from "../ipc.js";
+import { registerDomainAtFirstUse } from "../ipc.js";
 import type { ReportCalls } from "./report-problem.js";
 
 /** What Report a Problem's calls work with (#2003). */
@@ -16,8 +16,7 @@ export type ReportDeps = {
 export function reportFeature(deps: ReportDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
-      const { calls } = deps;
-      registerDomain(
+      registerDomainAtFirstUse(
         ipc,
         isTrustedSender,
         {
@@ -27,13 +26,7 @@ export function reportFeature(deps: ReportDeps): CallsFeature {
           saveWindowCapture: appChannels.saveWindowCapture,
           discardWindowCapture: appChannels.discardWindowCapture,
         },
-        {
-          getReportInfo: async () => (await calls()).getReportInfo(),
-          openReport: async (route, text) => (await calls()).openReport(route, text),
-          captureWindow: async () => (await calls()).captureWindow(),
-          saveWindowCapture: async () => (await calls()).saveWindowCapture(),
-          discardWindowCapture: async () => (await calls()).discardWindowCapture(),
-        },
+        deps.calls,
       );
     },
   };

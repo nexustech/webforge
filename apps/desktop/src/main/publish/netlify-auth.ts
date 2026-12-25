@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { netlifyClient, PublishError, signInToNetlify } from "@webforge/publish/light";
+import { canSignInWith } from "./netlify-ipc.js";
 
 // Netlify sign-in for publish destinations (ADR 0006 decision 4, 4.2): Netlify's OAuth ticket
 // flow in the person's own browser, or a pasted personal access token as the fallback. The token
 // stays in the main process, held here under a random handle while the person chooses or creates
 // the Netlify site, then saved through `PublishSecrets` for that site (S2, S32, S38) by
-// `netlify-ipc.ts`. It never reaches the renderer or the `.wforge` file, and is never logged.
+// `netlify-calls.ts`. It never reaches the renderer or the `.wforge` file, and is never logged.
 
 /** How long a sign-in waits for its site to be chosen before it's dropped. */
 const KEEP_MS = 30 * 60_000;
@@ -67,10 +68,10 @@ export function createNetlifySignIns(options: NetlifySignInsOptions): NetlifySig
   };
 
   return {
-    canSignIn: () => clientId !== undefined && clientId !== "",
+    canSignIn: () => canSignInWith(clientId),
 
     async signIn(signal) {
-      if (clientId === undefined || clientId === "") {
+      if (!canSignInWith(clientId)) {
         throw new PublishError("failed", "Netlify sign-in is not set up in this build");
       }
       const token = await signInToNetlify({

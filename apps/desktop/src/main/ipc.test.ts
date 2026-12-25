@@ -4,9 +4,9 @@ import { z } from "zod";
 import { appChannels } from "../shared/ipc/app.js";
 import { canvasChannels } from "../shared/ipc/canvas.js";
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
-import type { IpcChannels } from "../shared/ipc-api.js";
+import type { ImplOf, IpcChannels } from "../shared/ipc-api.js";
 import { fakeIpc, TEST_APP_URL } from "./fake-ipc.test-helper.js";
-import { IPC_FAILED, registerDomain } from "./ipc.js";
+import { IPC_FAILED, registerDomain, registerDomainAtFirstUse } from "./ipc.js";
 
 /**
  * These tests are of the registration itself, so each passes it a sender check of its own: the
@@ -225,5 +225,65 @@ describe("registerDomain (#1987)", () => {
       },
     } as const satisfies IpcChannels;
     registerDomain(fakeIpc().ipc, isTrusted, answered, { answer: () => ({ status: "failed" }) });
+  });
+});
+
+describe("registerDomainAtFirstUse (#2884)", () => {
+  /** The test domain with a `load` the test settles, and the calls its handlers ran, in order. */
+  function setUp() {
+    const loads: PromiseWithResolvers<ImplOf<typeof testChannels>>[] = [];
+    const ran: string[] = [];
+    const fake = fakeIpc();
+    registerDomainAtFirstUse(fake.ipc, isTrusted, testChannels, () => {
+      const next = Promise.withResolvers<ImplOf<typeof testChannels>>();
+      loads.push(next);
+      return next.promise;
+    });
+    const impl = {
+      echo: (text: string) => {
+        ran.push(text);
+        return `${text}!`;
+      },
+      forget: () => {
+        ran.push("forget");
+      },
+    };
+    return { ...fake, loads, ran, impl };
+  }
+
+  it("loads nothing as it registers, nor for a refused call", async () => {
+    const { channels, invokeFrom, invokeRaw, loads } = setUp();
+    expect(channels()).toEqual(["test:echo", "test:forget"]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(invokeFrom("https://example.com/", testChannels.echo, "hi")).rejects.toThrow(
+      IPC_FAILED,
+    );
+    await expect(invokeRaw(testChannels.echo, "far too long a text")).rejects.toThrow(IPC_FAILED);
+    log.mockRestore();
+    expect(loads).toHaveLength(0);
+  });
+
+  it("runs the calls that waited in the order they came", async () => {
+    const { invoke, loads, ran, impl } = setUp();
+    const both = Promise.all([invoke(testChannels.echo, "hi"), invoke(testChannels.forget)]);
+    for (const load of loads) load.resolve(impl);
+    expect(await both).toEqual(["hi!", null]);
+    expect(ran).toEqual(["hi", "forget"]);
+  });
+
+  it("logs a load that failed by its call, and answers as a failed handler", async () => {
+    const { invoke, loads, impl } = setUp();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failing = invoke(testChannels.echo, "hi");
+    loads[0]?.reject(new Error("No file at /home/rosa"));
+    await expect(failing).rejects.toThrow(IPC_FAILED);
+    expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0])).toContain("channel=test:echo");
+    expect(String(log.mock.calls[0])).not.toContain("rosa");
+    log.mockRestore();
+
+    const next = invoke(testChannels.echo, "again");
+    loads[1]?.resolve(impl);
+    await expect(next).resolves.toBe("again!");
   });
 });

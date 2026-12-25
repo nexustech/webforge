@@ -13,7 +13,6 @@ function setUp(platform: NodeJS.Platform) {
   const spellCheck = {
     availableSpellCheckerLanguages: [],
     setSpellCheckerLanguages: vi.fn(),
-    setSpellCheckerDictionaryDownloadURL: vi.fn(),
   };
   const session = vi.fn(() => spellCheck as unknown as Session);
   const deps: AppCallsDeps = {
@@ -35,17 +34,17 @@ function setUp(platform: NodeJS.Platform) {
     reportDialogs: { chooseScreenshotToSave: async () => undefined },
   };
   const feature = appCallsFeature(deps);
-  return { feature, fake, menu, spellCheck, session, deps };
+  return { feature, fake, menu, session, deps };
 }
 
 describe("appCallsFeature (#985)", () => {
-  it("looks the default session up only once Electron is ready, without dictionary downloads", () => {
-    const { feature, fake, session, spellCheck, deps } = setUp("win32");
+  it("looks the default session up only once Electron is ready, as it registers its calls", () => {
+    const { feature, fake, session, deps } = setUp("win32");
     expect(session).not.toHaveBeenCalled();
 
     feature.register?.(fake.ipc, trustedSender);
 
-    expect(spellCheck.setSpellCheckerDictionaryDownloadURL).toHaveBeenCalledOnce();
+    expect(session).toHaveBeenCalled();
     expect(deps.crashReports.registerHandlers).toHaveBeenCalledOnce();
   });
 

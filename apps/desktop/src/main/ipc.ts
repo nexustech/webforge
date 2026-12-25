@@ -1,7 +1,7 @@
 import { keysOf } from "@webforge/model";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import type { z } from "zod";
-import type { HandlerOf, ImplOf, IpcChannels, IpcEntry } from "../shared/ipc-api.js";
+import type { ImplOf, IpcChannels, IpcEntry } from "../shared/ipc-api.js";
 import { log, logFailure } from "./log.js";
 
 /**
@@ -30,13 +30,13 @@ function registerEntry<E extends IpcEntry>(
   ipc: Pick<IpcMain, "handle">,
   entry: E,
   isTrustedSender: (senderUrl: string) => boolean,
-  impl: HandlerOf<E>,
+  call: (request: z.output<E["request"]>) => unknown,
 ): void {
   handleEntry(ipc, entry, isTrustedSender, (rawArgs) => {
     // The schema is named as the type argument: inferred from `entry.request`, it would widen to
     // the entry's constraint, and the arguments to `unknown[]`.
     const request = parsedRequest<E["request"]>(entry.request, rawArgs);
-    return request.success ? () => impl(...request.data) : undefined;
+    return request.success ? () => call(request.data) : undefined;
   });
 }
 
@@ -103,6 +103,25 @@ export function registerDomain<C extends IpcChannels>(
   impl: NoInfer<ImplOf<C>>,
 ): void {
   for (const method of keysOf<keyof C & string>(channels)) {
-    registerEntry(ipc, channels[method], isTrustedSender, impl[method]);
+    registerEntry(ipc, channels[method], isTrustedSender, (request) => impl[method](...request));
+  }
+}
+
+/**
+ * {@link registerDomain}, for handlers main loads at their first call (#2884): `load` gives them,
+ * once they're loaded (`firstUse(…).get`). A refused call loads nothing. Calls waiting for one load
+ * run in the order they came, so a cancel never overtakes what it cancels. A load that fails is
+ * logged and answered as a handler that throws is.
+ */
+export function registerDomainAtFirstUse<C extends IpcChannels>(
+  ipc: Pick<IpcMain, "handle">,
+  isTrustedSender: (senderUrl: string) => boolean,
+  channels: C,
+  load: () => Promise<NoInfer<ImplOf<C>>>,
+): void {
+  for (const method of keysOf<keyof C & string>(channels)) {
+    registerEntry(ipc, channels[method], isTrustedSender, async (request) =>
+      (await load())[method](...request),
+    );
   }
 }
