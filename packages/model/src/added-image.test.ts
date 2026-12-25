@@ -25,6 +25,8 @@ describe("usableSize (#2861)", () => {
     ["a panorama wider than a canvas", size(60_000, 1000), size(16_383, 273)],
     // Under 50 megapixels first, and still too tall: both limits, in turn.
     ["one both too large and too tall", size(2000, 40_000), size(819, 16_380)],
+    // Exported whole it's 1,920 wide and fits; cropped narrower than that, it wouldn't.
+    ["a wide screenshot of a long page", size(2880, 17_000), size(2775, 16_380)],
     ["a line too thin for any width", size(1, 20_000), undefined],
   ])("gives %s the size it's used at", (_name, given, used) => {
     expect(usableSize(given)).toEqual(used);
@@ -41,7 +43,10 @@ describe("usableSize (#2861)", () => {
           return;
         }
         expect(used.width * used.height).toBeLessThanOrEqual(MAX_IMAGE_PIXELS);
-        expect(exportedFit(used)).toEqual({ tooTall: false });
+        for (const cropped of [1, 0.5, 0.1, 0]) {
+          const crop = { x: 0, y: 0, width: cropped, height: 1 };
+          expect(exportedFit(used, crop), `${cropped} of its width`).toEqual({ tooTall: false });
+        }
         expect(used.width).toBeLessThanOrEqual(width);
         if (width * height > MAX_IMAGE_PIXELS) {
           expect(used.width * used.height).toBeLessThanOrEqual(24_000_000);

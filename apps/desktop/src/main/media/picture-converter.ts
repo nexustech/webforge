@@ -21,7 +21,7 @@ export type PictureConverter = Pictures & {
 /**
  * Makes pictures usable as they're added to Media (#2861), one at a time, in a hidden window opened
  * for the first and closed once there have been none for {@link IDLE_MS}, which gives its memory
- * back (up to 1.3 GB for a 200-megapixel photo). A window that goes, or can't open, is tried once
+ * back (up to 2 GB for a 200-megapixel photo). A window that goes, or can't open, is tried once
  * more afresh; a picture that takes too long isn't. Stopping one closes the window, so it stops at
  * once whatever Chromium is doing.
  */

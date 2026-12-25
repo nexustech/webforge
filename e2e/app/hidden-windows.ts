@@ -19,6 +19,36 @@ export const hiddenWindows = (app: ElectronApplication, scheme: string) =>
   );
 
 /**
+ * Watches for hidden windows of `scheme` from now on, so what they were is known once they've
+ * closed too. The function it gives answers each one opened since, and whether it was ever shown or
+ * focused.
+ */
+export async function watchHiddenWindows(app: ElectronApplication, scheme: string) {
+  const watched = await app.evaluateHandle(({ app: main }) => {
+    const windows: { url: string; shown: boolean; focused: boolean }[] = [];
+    main.on("browser-window-created", (_event, window) => {
+      const opened = { url: "", shown: window.isVisible(), focused: false };
+      windows.push(opened);
+      window.webContents.on("did-start-navigation", ({ url }) => {
+        opened.url = url;
+      });
+      window.on("show", () => {
+        opened.shown = true;
+      });
+      window.on("focus", () => {
+        opened.focused = true;
+      });
+    });
+    return windows;
+  });
+  return () =>
+    watched.evaluate(
+      (windows, start) => windows.filter(({ url }) => url.startsWith(start)),
+      scheme,
+    );
+}
+
+/**
  * Closes the editor's window as a person does, though one of `scheme` is there: not `app.quit()`,
  * which stops any hidden one from starting. Not waited for, as the app may end before it answers.
  */

@@ -377,6 +377,20 @@ describe("importDroppedFiles, stopped (#1745)", () => {
     expect(result).toMatchObject({ status: "imported", items: [{ id: "a.jpg" }], rejected: [] });
   });
 
+  it("sends nothing once stopped while a file was being read (#2861)", async () => {
+    const stop = new AbortController();
+    const read = Promise.withResolvers<ArrayBuffer>();
+    const slow = { name: "a.webp", size: 1, arrayBuffer: () => read.promise };
+    const media = { import: vi.fn(async () => imported()) };
+
+    const importing = importDroppedFiles([slow], media, { signal: stop.signal });
+    stop.abort();
+    read.resolve(new ArrayBuffer(1));
+
+    expect(await importing).toEqual({ status: "imported", items: [], rejected: [] });
+    expect(media.import).not.toHaveBeenCalled();
+  });
+
   it("knows where it stopped by each file's place, not its name, when two share one (#1788)", async () => {
     const stop = new AbortController();
     // The first photo.jpg goes, then it stops: the large file after it was never reached, even

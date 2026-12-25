@@ -152,6 +152,7 @@ export async function importDroppedFiles(
   { onProgress, signal, operationId = crypto.randomUUID() }: ImportOptions = {},
   count: ImportProgress = { done: 0, total: files.length },
 ): Promise<DropImportResult> {
+  const stopped = () => signal?.aborted === true;
   const sum = nothingYet();
   const { rejected } = sum;
   // Each file by its place in the drop, never its name: two of the same name are two files, and
@@ -176,7 +177,7 @@ export async function importDroppedFiles(
     placed.filter(({ file }) => !tooLarge(file)),
     most,
   )) {
-    if (signal?.aborted === true) break;
+    if (stopped()) break;
     reached(group[0]?.index ?? 0);
     sentUpTo = (group.at(-1)?.index ?? 0) + 1;
     const read = await Promise.all(
@@ -190,6 +191,8 @@ export async function importDroppedFiles(
         }
       }),
     );
+    // Cancel pressed while they were read: main has nothing under way to stop.
+    if (stopped()) break;
     const payload = read.filter((file) => file !== undefined);
     if (payload.length > 0) {
       const result = await media.import(siteSession(), operationId, payload);
@@ -203,7 +206,7 @@ export async function importDroppedFiles(
     }
   }
   // Stopped, those it never reached aren't said; otherwise every one is.
-  reached(signal?.aborted === true ? sentUpTo : files.length);
+  reached(stopped() ? sentUpTo : files.length);
   return { status: "imported", ...brought(sum) };
 }
 

@@ -342,6 +342,37 @@ function withoutAdvancedOnly(
   return { nodes: keep(nodes), left };
 }
 
+/** Where the person is: the page, what's selected, and the last step of the history. */
+const placeOf = (session: ClipboardSession) => {
+  const { pageId, nodeId } = session.ui.getState();
+  const { entries, cursor } = session.history.state.getState();
+  return { pageId, nodeId, step: entries[cursor - 1] };
+};
+
+type Place = ReturnType<typeof placeOf>;
+
+/** Where a paste still being read was begun, and whether the person has gone elsewhere since. */
+type Begun = { at: Place; moved: boolean };
+
+/** The pastes being read, by session. */
+const readings = new WeakMap<ClipboardSession, Set<Begun>>();
+
+function pastesBeingRead(session: ClipboardSession): Set<Begun> {
+  const known = readings.get(session) ?? new Set();
+  readings.set(session, known);
+  return known;
+}
+
+/**
+ * Whether the person is still where they began a paste: on the same page and element, and not
+ * typing there since (a step that goes on taking what's typed or dragged has a key).
+ */
+const stillThere = ({ at, moved }: Begun, now: Place): boolean =>
+  !moved &&
+  now.pageId === at.pageId &&
+  now.nodeId === at.nodeId &&
+  (now.step === at.step || (now.step?.coalesceKey ?? null) === null);
+
 /**
  * Pastes what the clipboard holds. Elements go into the shown page, where {@link pasteTarget} puts
  * them, as one step ("Pasted Heading") that selects the first; their images join the site's Media in
@@ -360,7 +391,9 @@ export async function pasteElements(
   linked = false,
   level: EditorLevel = "simple",
 ): Promise<boolean> {
-  const { pageId, nodeId } = session.ui.getState();
+  const begun: Begun = { at: placeOf(session), moved: false };
+  const reading = pastesBeingRead(session);
+  reading.add(begun);
   let result: PasteRead;
   try {
     result = await clipboard.read();
@@ -368,6 +401,27 @@ export async function pasteElements(
     reportFailure("clipboard.paste", error);
     result = { status: "failed", reason: "unknown" };
   }
+  reading.delete(begun);
+  const now = placeOf(session);
+  const pasted = placeRead(session, result, notify, linked, level, stillThere(begun, now));
+  // What this one selected is no move of the person's, for a paste begun meanwhile.
+  const after = placeOf(session);
+  for (const other of reading) {
+    if (stillThere(other, now)) other.at = after;
+    else other.moved = true;
+  }
+  return pasted;
+}
+
+/** Places what a paste read, as {@link pasteElements} says; `inPlace` is {@link stillThere}'s. */
+function placeRead(
+  session: ClipboardSession,
+  result: PasteRead,
+  notify: Notify,
+  linked: boolean,
+  level: EditorLevel,
+  inPlace: boolean,
+): boolean {
   if (result.status === "elements" || result.status === "media") {
     if (linked && (result.status === "media" || result.elements.sharedSectionId === undefined)) {
       notify(refusal("site.clipboard.onlySharedLinked"));
@@ -375,8 +429,7 @@ export async function pasteElements(
     }
   }
   if (result.status === "media") {
-    const now = session.ui.getState();
-    return pasteMedia(session, result, notify, now.pageId === pageId && now.nodeId === nodeId);
+    return pasteMedia(session, result, notify, inPlace);
   }
   if (result.status === "address") {
     if (!linked) return pasteVideo(session, result.address, notify);
@@ -611,20 +664,23 @@ function pasteMedia(
   if (item === undefined) {
     return false;
   }
-  if (stoppedOf !== undefined) {
-    // Stopped partway, nothing is placed: what came in stays in Media, and it says how many, with
-    // Undo, as a drop does.
-    addMedia(session, items, addedSomeNotice({ items, stopped: true, total: stoppedOf }));
+  const stopped = stoppedOf !== undefined;
+  // Stopped partway, nothing is placed: what came in stays in Media, and it says how many, with
+  // Undo, as a drop does. Stopped too late to leave anything out, it says so as usual.
+  const some = stopped ? addedSomeNotice({ items, stopped, total: stoppedOf }) : undefined;
+  if (some !== undefined) {
+    addMedia(session, items, some);
     return true;
   }
-  const selected = inPlace ? selectedNode(session) : undefined;
+  const mayPlace = inPlace && !stopped;
+  const selected = mayPlace ? selectedNode(session) : undefined;
   const field =
     selected === undefined || items.length > 1 || item.kind !== "image"
       ? undefined
       : Object.entries(session.library.components[selected.node.type]?.fields ?? {}).find(
           ([, def]) => def.kind === "media",
         )?.[0];
-  if (inPlace && (selected === undefined || field === undefined) && pasteAsImage(session, items)) {
+  if (mayPlace && (selected === undefined || field === undefined) && pasteAsImage(session, items)) {
     return true;
   }
   if (selected === undefined || field === undefined) {

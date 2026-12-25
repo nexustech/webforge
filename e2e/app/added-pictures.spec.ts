@@ -2,12 +2,12 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import type { ImageMeta, SiteDoc } from "@webforge/model";
-import { withWebpOrientation } from "@webforge/model/testing";
+import { withOrientation, withPngOrientation, withWebpOrientation } from "@webforge/model/testing";
 import { crashReportFiles } from "../app-output.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
-import { closeEditorWindow, hiddenWindows } from "./hidden-windows.js";
+import { closeEditorWindow, hiddenWindows, watchHiddenWindows } from "./hidden-windows.js";
 import { shopFront } from "./shop-front.js";
 import { exportFromEditor, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -150,7 +150,7 @@ test("makes each picture a site can't use usable, says so once, and undoes them 
   await app.evaluate(({ dialog }, filePaths) => {
     Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths }) });
   }, paths);
-  expect(await converters(app)).toEqual([]);
+  const converted = await watchHiddenWindows(app, "webforge-picture:");
   await page.getByRole("tab", { name: "Media" }).click();
   const panel = page.getByRole("region", { name: "Media" });
   await panel.getByRole("button", { name: "Add images or files…" }).click();
@@ -162,7 +162,7 @@ test("makes each picture a site can't use usable, says so once, and undoes them 
     }),
   ).toBeVisible({ timeout: 60_000 });
   // One window did them all, seen by no one.
-  expect(await converters(app)).toMatchObject([{ visible: false, focused: false }]);
+  expect(await converted()).toMatchObject([{ shown: false, focused: false }]);
 
   expect(await saved(page, "Whole page.png")).toMatchObject({
     mimeType: "image/png",
@@ -307,20 +307,57 @@ test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, pa
   });
 });
 
-test("closes with the editor's window, though a picture's window is still there", async ({
+test("keeps a turned photo and a turned screenshot the way up, made smaller", async ({
   app,
   page,
   folder,
 }) => {
-  const path = join(folder, "Banner.webp");
-  writeFileSync(path, await picture(page, { type: "image/webp", width: 900, height: 600 }));
+  test.slow();
+  // As a phone stores a photo of over 50 megapixels taken upright: on its side, saying so.
+  const photo = await picture(page, { type: "image/jpeg", width: 8700, height: 6000 });
+  const screenshot = await picture(page, { type: "image/png", width: 20_000, height: 640 });
+  const files = {
+    "Upright.jpg": withOrientation(photo, 6),
+    "Turned page.png": withPngOrientation(screenshot, 6),
+  };
+  const paths = Object.entries(files).map(([name, data]) => {
+    writeFileSync(join(folder, name), data);
+    return join(folder, name);
+  });
+  await app.evaluate(({ dialog }, filePaths) => {
+    Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths }) });
+  }, paths);
+  await page.getByRole("tab", { name: "Media" }).click();
+  await page.getByRole("button", { name: "Add Images or Files…" }).click();
+  await expect(notice(page).filter({ hasText: "2 images were changed" })).toBeVisible({
+    timeout: 60_000,
+  });
+
+  for (const [name, size] of [
+    ["Upright.jpg", { width: 4068, height: 5899 }],
+    ["Turned page.png", { width: 524, height: 16_375 }],
+  ] as const) {
+    const made = await saved(page, name);
+    expect(made, name).toMatchObject(size);
+    // What was stored at the left is shown at the top.
+    const shown = await quarters(page, await stored(app, made));
+    expect(named(shown), name).toEqual(["blue", "red", "white", "green"]);
+  }
+});
+
+test("closes with the editor's window while a picture is being converted", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const path = join(folder, "Market.jpg");
+  writeFileSync(path, await picture(page, { type: "image/jpeg", width: 8700, height: 6000 }));
   await stubFileDialogs(app, path);
   await page.getByRole("tab", { name: "Media" }).click();
   await page.getByRole("button", { name: "Add images or files…" }).click();
-  await expect(notice(page).filter({ hasText: "was converted to a JPEG" })).toBeVisible({
-    timeout: 30_000,
-  });
-  expect(await converters(app)).toHaveLength(1);
+  // Its window is there from the picture's start until some seconds after its end.
+  await expect.poll(() => converters(app), { timeout: 30_000 }).toHaveLength(1);
   closeEditorWindow(app, "webforge-picture:");
   await app.saidClosed;
+  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
 });

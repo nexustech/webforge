@@ -2,8 +2,9 @@ import type { IMAGE_MIME_TYPES, ImageCrop } from "./media.js";
 
 /**
  * The most pixels an image may have (50 megapixels, e.g. 8660 × 5774). A small file can claim a
- * huge size, and decoding it for thumbnails and the export would exhaust memory: import refuses
- * such an image, and so does every decode of one that came in a site file (S12).
+ * huge size, and decoding it for thumbnails and the export would exhaust memory: one with more is
+ * made smaller as it's added (`addedImage`, #2861), and every decode refuses one that came in a site
+ * file (S12).
  */
 export const MAX_IMAGE_PIXELS = 50_000_000;
 

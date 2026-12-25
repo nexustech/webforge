@@ -39,6 +39,12 @@ const pixels = ({ width, height }: Size) => width * height;
 const atWidth = (size: Size, width: number): Size =>
   width === size.width ? size : { width, height: heightAtWidth(size, width) };
 
+/**
+ * One pixel's width of a picture, at its full height. The export makes a wide picture smaller, so it
+ * can fit whole and yet be too tall once it's cropped: one whose narrowest crop fits always does.
+ */
+const NARROWEST_CROP = { x: 0, y: 0, width: 0, height: 1 };
+
 /** `size`, or with {@link REDUCED_PIXELS} at most if it has more than a site can use. */
 function withFewerPixels(size: Size): Size {
   if (pixels(size) <= MAX_IMAGE_PIXELS) return size;
@@ -51,12 +57,12 @@ function withFewerPixels(size: Size): Size {
 
 /**
  * The size a picture of `size` is used at: its own when a site can use it as it is; otherwise the
- * largest of its shape that the export takes ({@link exportedFit}), with at most
- * {@link REDUCED_PIXELS} if it had too many. `undefined` for one too thin to fit at any.
+ * largest of its shape that the export takes ({@link exportedFit}) however it's cropped, with at
+ * most {@link REDUCED_PIXELS} if it had too many. `undefined` for one too thin to fit at any.
  */
 export function usableSize(size: Size): Size | undefined {
   const smaller = withFewerPixels(size);
-  const fit = exportedFit(smaller);
+  const fit = exportedFit(smaller, NARROWEST_CROP);
   if (!fit.tooTall) return smaller;
   return fit.width === undefined ? undefined : atWidth(size, fit.width);
 }
@@ -230,7 +236,9 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
       orientation: webp?.orientation ?? 1,
       why: {
         type: webp !== undefined,
-        ...(smaller ? { size: exportedFit(withFewerPixels(size)).tooTall ? "tall" : "large" } : {}),
+        ...(smaller
+          ? { size: exportedFit(withFewerPixels(size), NARROWEST_CROP).tooTall ? "tall" : "large" }
+          : {}),
       },
     },
   };

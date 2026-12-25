@@ -537,6 +537,25 @@ describe("copy and paste (1.25)", () => {
       });
       return session;
     };
+    /** What each Image among `nodes` shows, inside a Section too. */
+    const imagesIn = (nodes: readonly NodeDoc[]): unknown[] =>
+      nodes.flatMap(({ type, props }) => [
+        ...(type === "Image" ? [props.image] : []),
+        ...Object.values(props).flatMap((value) =>
+          Array.isArray(value) ? imagesIn(value.filter((item) => item?.props !== undefined)) : [],
+        ),
+      ]);
+    /** A site with a Heading, which has no picture of its own, on the page itself. */
+    const withHeading = () => {
+      const session = sessionWith();
+      session.edit("insert", "Added Heading", (draft) => {
+        draft.pages[draft.homePageId]?.doc.content.push({
+          type: "Heading",
+          props: { id: "daily", text: "Daily bread" },
+        });
+      });
+      return session;
+    };
     const site = (session: EditorSession) => session.history.document.getState();
 
     it("puts one image in the selected element's image field, joining Media in the same step", async () => {
@@ -617,6 +636,88 @@ describe("copy and paste (1.25)", () => {
       // Said by the step's own Undo notice, as a stopped drop's is.
       expect(announced).toEqual(["Added 1 of 5 to Media"]);
       expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("says where a picture went that came in as its paste was stopped", async () => {
+      const session = withHero();
+      select(session, "hero");
+      const notify = vi.fn();
+      const before = structuredClone(content(session));
+      const pasted = {
+        read: async () => ({
+          status: "media" as const,
+          items: [photo],
+          rejected: [],
+          stoppedOf: 1,
+        }),
+      };
+
+      expect(await pasteElements(session, pasted, notify)).toBe(true);
+
+      expect(content(session)).toEqual(before);
+      expect(notify).toHaveBeenCalledExactlyOnceWith("Added “shop.jpg” to Media");
+    });
+
+    it("places two pastes begun together as it does one after the other", async () => {
+      const second = { ...photo, id: "two" as MediaId, fileName: "two.jpg" };
+      const pasteBoth = async (together: boolean) => {
+        const session = withHeading();
+        select(session, "daily");
+        const notify = vi.fn();
+        const first = pasteElements(session, media([photo]), notify);
+        if (!together) await first;
+        await Promise.all([first, pasteElements(session, media([second]), notify)]);
+        return { placed: imagesIn(content(session)), said: notify.mock.calls };
+      };
+
+      const together = await pasteBoth(true);
+
+      expect(together).toEqual(await pasteBoth(false));
+      expect(together.placed).toEqual([{ mediaId: "two" }]);
+      expect(together.said).toEqual([]);
+    });
+
+    it("leaves someone typing in the element they pasted into where they are", async () => {
+      const session = withHeading();
+      const type = (text: string) =>
+        session.edit(
+          "text",
+          "Edited Heading text",
+          (draft) => {
+            const heading = draft.pages[draft.homePageId]?.doc.content.find(
+              ({ props }) => props.id === "daily",
+            );
+            if (heading !== undefined) heading.props.text = text;
+          },
+          { coalesceKey: "text:home:daily:text" },
+        );
+      select(session, "daily");
+      // Typed and left before the paste: that's no reason not to place it.
+      type("Our bread");
+      const notify = vi.fn();
+
+      const pasting = pasteElements(session, media([photo]), notify);
+      type("Our bread and cakes");
+      const alsoPasting = pasteElements(
+        session,
+        media([{ ...photo, id: "two" as MediaId, fileName: "two.jpg" }]),
+        notify,
+      );
+      type("Our bread and cakes, daily");
+
+      expect(await pasting).toBe(true);
+      expect(await alsoPasting).toBe(true);
+      expect(session.ui.getState().nodeId).toBe("daily");
+      expect(imagesIn(content(session))).toEqual([]);
+      expect(notify.mock.calls).toEqual([
+        ["Added “shop.jpg” to Media"],
+        ["Added “two.jpg” to Media"],
+      ]);
+      // Nothing typed since: it's placed.
+      expect(
+        await pasteElements(session, media([{ ...photo, id: "three" as MediaId }]), notify),
+      ).toBe(true);
+      expect(imagesIn(content(session))).toEqual([{ mediaId: "three" }]);
     });
 
     it("adds a picture to Media only when the selection moved while it was made usable (#2861)", async () => {

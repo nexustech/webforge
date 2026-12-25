@@ -55,6 +55,24 @@ describe("registerClipboardCommands", () => {
     );
   });
 
+  it("records what was typed while a paste was read before it places anything (#2861)", async () => {
+    const order: string[] = [];
+    const registry = createCommandRegistry();
+    const read = async () => {
+      order.push("read");
+      return { status: "empty" } as const;
+    };
+    registerClipboardCommands(registry, sessionWith(), {
+      ...depsWith({ ...fakeClipboard(), read }),
+      beforeAction: () => order.push("recorded"),
+      notify: () => order.push("said"),
+    });
+
+    await registry.get(COMMAND_IDS.paste)?.run();
+
+    expect(order).toEqual(["recorded", "read", "recorded", "said"]);
+  });
+
   it("starts from the selection as it is, several included (#2251)", () => {
     const registry = createCommandRegistry();
     const session = sessionWith();

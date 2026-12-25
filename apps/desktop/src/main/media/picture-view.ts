@@ -17,7 +17,7 @@ const TICK_MS = 500;
 /** How long the window may take to start and ask for its first picture, on a slow computer. */
 const START_MS = 15_000;
 
-/** How long a picture may take, from when the page is given it (12.6 s at most, as measured). */
+/** How long a picture may take, from when the page is given it (16 s at most, as measured). */
 const PICTURE_MS = 60_000;
 
 /** The most the page may ask main for from one picture to the next: it asks for four things. */
@@ -62,7 +62,7 @@ let views = 0;
  * The hidden window added pictures are made usable in (#2861), and main's hold on it. Its page asks
  * for each picture and posts what it made; every request comes here, and none is believed: only the
  * picture under way counts, once, and what comes back is checked as any file is
- * (`site-media.ts`). A picture that hangs or crashes the page loses the window, and nothing else.
+ * (`site-import.ts`). A picture that hangs or crashes the page loses the window, and nothing else.
  */
 export function createPictureView(deps: PictureViewDeps): PictureView {
   views += 1;

@@ -137,7 +137,8 @@ type FileWriter = Pick<SiteFileWriter, "putAll" | "putBlobs" | "cleanUp" | "clos
  * The storage writer's work (R13b, ADR 0013), in its thread or, for tests, on the calling one. An
  * import takes two steps:
  * - `prepare` reads the file (or takes the bytes), checks it is one Media takes (F-ED-5: a JPEG
- *   or PNG of at most 50 megapixels, or a document) and hashes it. The site's file isn't touched,
+ *   or PNG a site can use as it is, or a document) and hashes it, or says how a picture is to be
+ *   converted first (#2861). The site's file isn't touched,
  *   so the main process goes on saving meanwhile, however slow the file is to read.
  * - `store` writes the prepared bytes, unmodified (X2), as a Media item's asset, in the site's
  *   file through a connection of its own, while the main process waits at the store gate.
