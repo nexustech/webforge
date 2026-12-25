@@ -146,9 +146,12 @@ test("keeps what it draws inside its place on the page", async ({ page, relaunch
   // Opened again, its code is trusted from the start.
   const { page: again } = await relaunch();
   const { canvas } = editor(again);
+  // In the drawing alone: the selected element's name is on its toolbar, on the canvas too.
   const inOwn = (text: string) => {
-    const part = canvas.getByText(text, { exact: true });
-    return { part, place: canvas.locator(".wf-own").filter({ has: part }) };
+    const place = canvas
+      .locator(".wf-own")
+      .filter({ has: canvas.getByText(text, { exact: true }) });
+    return { part: place.getByText(text, { exact: true }), place };
   };
   for (const { part, place } of [inOwn("Placed"), inOwn("Fixed")]) {
     await expect(part).toBeVisible();
