@@ -433,11 +433,13 @@ export default {
       comment:
         "test-utils holds fixtures and helpers for tests only. A package's Vitest files " +
         "(vitest.<name>.ts: its vitest.config.ts and the setup files beside it) run only in its " +
-        "test runs, so they may use it too. Stories may take only its DOM-only helpers " +
+        "test runs, so they may use it too, as may a test's own helpers, which nothing shipped imports " +
+        "(test-helpers-only-in-tests). Stories may take only its DOM-only helpers " +
         "(test-utils-in-stories-dom-only).",
       from: {
         pathNot: [
           "\\.test\\.tsx?$",
+          "\\.test-helper\\.tsx?$",
           "\\.stories\\.tsx$",
           "^packages/test-utils/",
           "^e2e/",

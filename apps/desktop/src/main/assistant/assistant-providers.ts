@@ -115,7 +115,7 @@ type CallSettings = {
 };
 
 /** A provider with its settings: what the assistant asks of it. */
-export type Provider = {
+type Provider = {
   /**
    * The key Settings takes for it: where it's kept, the address that checks it (null for one that
    * isn't typed: Copilot's sign-in), whether it was given for that address alone, so it's forgotten when the provider changes, and whether
