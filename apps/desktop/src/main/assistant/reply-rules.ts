@@ -210,7 +210,7 @@ function withAnswers(turn: ConversationTurn): string {
 type Ended = { readonly status: "ended"; readonly outcome: ReplyOutcome };
 
 /** A tool call's answer: the model's result, or the reply's end. */
-export type CallAnswer =
+type CallAnswer =
   | {
       readonly status: "answered";
       readonly text: string;
