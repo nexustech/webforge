@@ -6,8 +6,8 @@ import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createTurns } from "../in-turn.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { loggedLines } from "../log-capture.test-helper.js";
-import { providersWith } from "./assistant-providers.js";
-import { covers, createAssistantSettings, givenFor } from "./assistant-settings.js";
+import { OPENROUTER_KEY, providersWith, SERVER_KEY } from "./assistant-providers.js";
+import { covers, createAssistantSettings, givenFor, keysLeftOf } from "./assistant-settings.js";
 
 /** The providers as they are while Copilot isn't offered. */
 const providerOf = providersWith(undefined);
@@ -25,6 +25,8 @@ function setUp(clock: { now: Date }, files?: JsonStoreFiles, dir = tempDir()) {
     forgetKeysOf: vi.fn(async (_from: unknown, _to: unknown) => undefined),
     leaving: vi.fn(),
     forgetAll: vi.fn(async () => undefined),
+    forgetLeft: vi.fn(async (_names: readonly string[]) => undefined),
+    undeleted: vi.fn((): readonly string[] => []),
   };
   const emit = vi.fn();
   // What the status is doesn't matter here: that the window was told does.
@@ -213,6 +215,150 @@ describe("a key the store can't delete (#2533)", () => {
   });
 });
 
+describe("the keys Turn off couldn't delete (#2755)", () => {
+  const OPENROUTER = OPENROUTER_KEY;
+  const SERVER = SERVER_KEY;
+  /** One only a newer version knows. */
+  const NEWER = "assistant/of-a-newer-version";
+
+  /** Settings on `dir`'s file, which `failing` keeps from being written, with what's in it. */
+  function onDisk() {
+    const dir = tempDir();
+    const disk = { failing: false };
+    const files: JsonStoreFiles = {
+      ...fs,
+      rename: async (from, to) => {
+        if (disk.failing) throw Object.assign(new Error("no"), { code: "ENOSPC" });
+        await fs.rename(from, to);
+      },
+    };
+    const path = join(dir, "assistant.json");
+    const written = async (): Promise<Record<string, unknown>> =>
+      JSON.parse(await fs.readFile(path, "utf8"));
+    const made = setUp({ now: new Date(2026, 11, 15) }, files, dir);
+    /** Turns off, `names` not deleted. */
+    const turnOffLeaving = async (...names: string[]) => {
+      made.keys.undeleted.mockReturnValue(names);
+      made.keys.forgetAll.mockRejectedValueOnce(new Error("locked"));
+      await expect(made.settings.setEnabled(false, 1)).rejects.toThrow("locked");
+    };
+    return { ...made, disk, path, written, turnOffLeaving };
+  }
+
+  it("keeps their names with the consent cleared, and lets them go once all are deleted", async () => {
+    const { settings, keys, written, turnOffLeaving } = onDisk();
+    await settings.setEnabled(true, 1);
+    await turnOffLeaving(OPENROUTER, SERVER);
+    expect(await written()).toMatchObject({
+      consentVersion: null,
+      keysLeft: [OPENROUTER, SERVER],
+    });
+    await turnOffLeaving(SERVER);
+    expect(await written()).toMatchObject({ keysLeft: [SERVER] });
+
+    keys.undeleted.mockReturnValue([]);
+    await settings.setEnabled(false, 1);
+    // Left out, not empty: a version from before it would read the file as damaged.
+    expect(await written()).not.toHaveProperty("keysLeft");
+  });
+
+  it("adds nothing to the file when every key is deleted", async () => {
+    const { settings, written } = onDisk();
+    await settings.setEnabled(true, 1);
+    await settings.setEnabled(false, 1);
+    expect(await written()).not.toHaveProperty("keysLeft");
+  });
+
+  it("lets them go when the assistant is turned on: they're wanted again", async () => {
+    const { settings, written, turnOffLeaving } = onDisk();
+    await turnOffLeaving(OPENROUTER);
+    await settings.setEnabled(true, 1);
+    expect(await written()).not.toHaveProperty("keysLeft");
+  });
+
+  it("lets go only the name a new key is kept under", async () => {
+    const { settings, written, turnOffLeaving } = onDisk();
+    await turnOffLeaving(OPENROUTER, SERVER);
+    await settings.keyKept(SERVER);
+    expect(await written()).toMatchObject({ keysLeft: [OPENROUTER] });
+  });
+
+  it("lets it go with the next change that's written, when its own write fails", async () => {
+    const lines = loggedLines();
+    const { settings, disk, written, turnOffLeaving } = onDisk();
+    await turnOffLeaving(OPENROUTER);
+    disk.failing = true;
+    await settings.keyKept(OPENROUTER);
+    expect(lines).toEqual([
+      "Webforge could not forget that a key of the assistant's was left (code=Error ENOSPC)",
+    ]);
+    expect(await written()).toMatchObject({ keysLeft: [OPENROUTER] });
+    // Not said meanwhile: the key there now is the new one.
+    expect(keysLeftOf(await settings.read())).toEqual([]);
+
+    disk.failing = false;
+    await settings.update({ monthlyLimitUsd: 9 });
+    expect(await written()).toMatchObject({ limitUsd: 9 });
+    expect(await written()).not.toHaveProperty("keysLeft");
+    // Said again if it's left again: what was still to go doesn't take it away.
+    await turnOffLeaving(OPENROUTER);
+    await settings.update({ monthlyLimitUsd: 10 });
+    expect(await written()).toMatchObject({ keysLeft: [OPENROUTER] });
+  });
+
+  it("treats a name only a newer version knows as the others (§11, #2865)", async () => {
+    const { settings, keys, path, written, turnOffLeaving } = onDisk();
+    await settings.update({ monthlyLimitUsd: 12 });
+    await fs.writeFile(path, JSON.stringify({ ...(await written()), keysLeft: [NEWER] }));
+
+    const file = await settings.read();
+    expect(file.limitUsd).toBe(12);
+    expect(keysLeftOf(file)).toEqual([NEWER]);
+    await turnOffLeaving(OPENROUTER, NEWER);
+    expect(keysLeftOf(await settings.read())).toEqual([OPENROUTER, NEWER]);
+    keys.undeleted.mockReturnValue([]);
+    await settings.setEnabled(false, 1);
+    expect(await written()).not.toHaveProperty("keysLeft");
+  });
+
+  it("lets only the chosen provider's name go as it's turned on", async () => {
+    const { settings, turnOffLeaving } = onDisk();
+    await turnOffLeaving(OPENROUTER, SERVER);
+    await settings.setEnabled(true, 1);
+    expect(keysLeftOf(await settings.read())).toEqual([SERVER]);
+  });
+
+  it("tries only the names left on Delete Key, keeping those that stay, and turns nothing off", async () => {
+    const { settings, keys, changed, turnOffLeaving } = onDisk();
+    await turnOffLeaving(OPENROUTER, SERVER);
+    await settings.setEnabled(true, 1);
+    keys.forgetAll.mockClear();
+    changed.mockClear();
+    keys.forgetLeft.mockRejectedValueOnce(new Error("busy"));
+    keys.undeleted.mockReturnValue([SERVER]);
+    await expect(settings.deleteKeysLeft()).rejects.toThrow("busy");
+    expect(changed).toHaveBeenCalledOnce();
+    expect(keysLeftOf(await settings.read())).toEqual([SERVER]);
+
+    keys.undeleted.mockReturnValue([]);
+    await settings.deleteKeysLeft();
+    expect(keys.forgetLeft.mock.calls).toEqual([[[SERVER]], [[SERVER]]]);
+    expect(keys.forgetAll).not.toHaveBeenCalled();
+    const file = await settings.read();
+    expect(keysLeftOf(file)).toEqual([]);
+    expect(file.consentVersion).toBe(1);
+  });
+
+  it("leaves out a name its file couldn't be read with, and keeps the rest", async () => {
+    const { settings, turnOffLeaving } = onDisk();
+    await settings.update({ monthlyLimitUsd: 12 });
+    await turnOffLeaving(OPENROUTER, `assistant/${"x".repeat(100)}`);
+    const file = await settings.read();
+    expect(file.limitUsd).toBe(12);
+    expect(keysLeftOf(file)).toEqual([OPENROUTER]);
+  });
+});
+
 describe("a file a newer version wrote (6.37a)", () => {
   const SITE = "3f1b7c9e-0000-4000-8000-000000000001";
   /** As a version with another provider would leave it: this one knows neither it nor its reach. */
@@ -246,6 +392,13 @@ describe("a file a newer version wrote (6.37a)", () => {
     const changed = { ...NEWER, limitUsd: 20, month: { ...NEWER.month, spentUsd: 4 } };
     expect(await written()).toEqual(changed);
     expect(await settings.read()).toEqual(changed);
+  });
+
+  it("keeps the names of the keys left in it too (#2755)", async () => {
+    const { settings, written } = await newer({ ...NEWER, keysLeft: ["assistant/copilot"] });
+    await settings.setEnabled(true, 1);
+    await settings.update({ monthlyLimitUsd: 20 });
+    expect(await written()).toEqual({ ...NEWER, limitUsd: 20, keysLeft: ["assistant/copilot"] });
   });
 
   it("can't be turned on until another provider is chosen, which leaves the rest", async () => {

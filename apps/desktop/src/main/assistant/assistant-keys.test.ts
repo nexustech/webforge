@@ -41,6 +41,7 @@ async function setUp(
   await credentials.set(OPENROUTER_KEY, "sk-or");
   const set = vi.spyOn(credentials, "set");
   const remove = vi.spyOn(credentials, "delete");
+  const keyKept = vi.fn(async (_name: string) => undefined);
   const signIn = { start: vi.fn(), finishWithCode: vi.fn(), cancel: vi.fn() };
   const fetchFn = vi.fn<typeof fetch>(async () => new Response("{}"));
   const keys = createAssistantKeys({
@@ -52,10 +53,11 @@ async function setUp(
     settings: {
       read: options.read ?? (async () => file.current),
       preselect,
+      keyKept,
     },
     changed: vi.fn<() => Promise<AssistantStatus>>(),
   });
-  return { keys, credentials, set, remove, signIn, fetchFn, file, preselect };
+  return { keys, credentials, set, remove, signIn, fetchFn, file, preselect, keyKept };
 }
 
 describe("the assistant's keys (#2004)", () => {
@@ -70,11 +72,13 @@ describe("the assistant's keys (#2004)", () => {
   });
 
   it("checks a server's key with one request, then keeps it", async () => {
-    const { keys, credentials, fetchFn } = await setUp({
+    const { keys, credentials, fetchFn, keyKept } = await setUp({
       kind: "server",
       baseUrl: "https://models.example/v1",
     });
     expect(await keys.setKey("sk-secret")).toEqual({ status: "signed-in" });
+    // No longer one Turn off left, if it was (#2755).
+    expect(keyKept.mock.calls).toEqual([[SERVER_KEY]]);
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(fetchFn.mock.calls[0]?.[0]).toBe("https://models.example/v1/models");
     expect(await credentials.get(SERVER_KEY)).toBe("sk-secret");
@@ -270,6 +274,7 @@ describe("a key the store can't delete (#2533)", () => {
     remove.mockRejectedValueOnce(failure);
 
     await expect(keys.forgetAll()).rejects.toBe(failure);
+    expect(keys.undeleted()).toEqual([OPENROUTER_KEY]);
     expect(signIn.cancel).toHaveBeenCalledTimes(1);
     expect(remove.mock.calls.map(([name]) => name)).toEqual([
       OPENROUTER_KEY,
@@ -290,6 +295,26 @@ describe("a key the store can't delete (#2533)", () => {
     await expect(keys.forgetAll()).rejects.toBe(first);
     const other = "Webforge could not delete one of the assistant's keys (code=Error EACCES)";
     expect(lines).toEqual([other, other]);
+  });
+});
+
+describe("whether a key Turn off left is still kept (#2755)", () => {
+  const LEFT = [OPENROUTER_KEY, SERVER_KEY];
+
+  it("goes by what's in the store, whatever provider is chosen", async () => {
+    const { keys, credentials } = await setUp({ kind: "openrouter" });
+    expect(await keys.anyKept(LEFT, undefined)).toBe(true);
+    expect(await keys.anyKept([SERVER_KEY], OPENROUTER_KEY)).toBe(false);
+    await credentials.delete(OPENROUTER_KEY);
+    expect(await keys.anyKept(LEFT, OPENROUTER_KEY)).toBe(false);
+  });
+
+  it("counts only the chosen provider's own key while the store can't be read", async () => {
+    const { keys, credentials } = await setUp({ kind: "openrouter" });
+    vi.spyOn(credentials, "has").mockRejectedValue(new Error("busy"));
+    expect(await keys.anyKept(LEFT, OPENROUTER_KEY)).toBe(true);
+    expect(await keys.anyKept([OPENROUTER_KEY], SERVER_KEY)).toBe(false);
+    expect(await keys.anyKept(LEFT, undefined)).toBe(false);
   });
 });
 

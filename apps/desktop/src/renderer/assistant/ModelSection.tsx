@@ -2,6 +2,7 @@ import {
   Button,
   Check,
   ConfirmDialog,
+  ErrorText,
   Loading,
   PasswordInput,
   Select,
@@ -18,9 +19,12 @@ import { ErrorActions } from "./ErrorActions.js";
 import { errorActions } from "./error-actions.js";
 import { money } from "./money.js";
 import { type SignInStatus, signInKey } from "./sign-in-words.js";
+import { useStatusCall } from "./use-status-call.js";
 
 /** Props of {@link ModelSection}. */
 export type ModelSectionProps = {
+  /** The opening of Assistant settings it's in, `null` while that's closed. */
+  readonly opened: object | null;
   readonly status: AssistantStatus;
   readonly api: Pick<AssistantApi, "models" | "update" | "setKey">;
   readonly onStatus: (status: AssistantStatus) => void;
@@ -42,7 +46,7 @@ function labelOf(model: AssistantModel): string {
  * asks once before it's chosen. *Advanced* allows models that may keep requests, after a warning
  * (AIA-7), and takes an OpenRouter key pasted instead of signing in (AIA-1).
  */
-export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
+export function ModelSection({ opened, status, api, onStatus }: ModelSectionProps) {
   const id = useId();
   const [pricey, setPricey] = useState<AssistantModel | undefined>(undefined);
   const [warning, setWarning] = useState(false);
@@ -86,15 +90,18 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
     refocus.current = undefined;
     focusIfFallen(list.current, "select, button");
   }, [models, tries]);
-  /** Changes a setting in main, keeping the status it answers. */
-  const change = (settings: Parameters<AssistantApi["update"]>[0]) =>
-    void api
-      .update(settings)
-      .then(onStatus)
-      .catch((error: unknown) => reportFailure("assistant.model", error));
-  const choose = (model: AssistantModel) => {
-    if (model.pricey) setPricey(model);
-    else change({ modelId: model.id });
+  // Each control says beside itself when main couldn't make its change (#2754). The model's is
+  // about one of this provider's: with another's list, it goes.
+  const call = { opened, onStatus, context: "assistant.model" };
+  const choosing = useStatusCall({ ...call, about: status.provider });
+  const reviewing = useStatusCall(call);
+  const retaining = useStatusCall(call);
+  const use = ({ id: modelId }: AssistantModel) => void choosing.ask(() => api.update({ modelId }));
+  const allowRetaining = (allowRetainingModels: boolean) =>
+    void retaining.ask(() => api.update({ allowRetainingModels }));
+  const choose = (picked: AssistantModel) => {
+    if (picked.pricey) setPricey(picked);
+    else use(picked);
   };
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
@@ -134,13 +141,14 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
               ]}
               value={status.model?.id ?? ""}
               onChange={(event) => {
-                const model = models.find((each) => each.id === event.currentTarget.value);
-                if (model !== undefined) choose(model);
+                const picked = models.find((each) => each.id === event.currentTarget.value);
+                if (picked !== undefined) choose(picked);
               }}
             />
           </label>
         )}
       </div>
+      {choosing.failed ? <ErrorText role="alert" message={t("assistant.model.failed")} /> : null}
       <details className="text-xs">
         <summary className="cursor-pointer">{t("assistant.model.advanced")}</summary>
         <div className="mt-2 flex flex-col gap-2">
@@ -149,17 +157,25 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
             label={t("assistant.model.reviewBeforeApplying")}
             hint={t("assistant.model.reviewBeforeApplyingHint")}
             checked={status.reviewBeforeApplying}
-            onChange={(checked) => change({ reviewBeforeApplying: checked })}
+            onChange={(checked) =>
+              void reviewing.ask(() => api.update({ reviewBeforeApplying: checked }))
+            }
           />
+          {reviewing.failed ? (
+            <ErrorText role="alert" message={t("assistant.model.settingFailed")} />
+          ) : null}
           <Check
             label={t("assistant.model.allowRetaining")}
             hint={t("assistant.model.allowRetainingHint")}
             checked={status.allowRetainingModels}
             onChange={(checked) => {
               if (checked) setWarning(true);
-              else change({ allowRetainingModels: false });
+              else allowRetaining(false);
             }}
           />
+          {retaining.failed ? (
+            <ErrorText role="alert" message={t("assistant.model.settingFailed")} />
+          ) : null}
           {status.provider.kind === "openrouter" ? (
             <form
               className="flex items-end gap-2"
@@ -214,7 +230,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
         confirm={t("assistant.model.usePricey")}
         cancel={t("assistant.model.cancel")}
         onConfirm={() => {
-          if (pricey !== undefined) change({ modelId: pricey.id });
+          if (pricey !== undefined) use(pricey);
           setPricey(undefined);
         }}
         onCancel={() => setPricey(undefined)}
@@ -226,7 +242,7 @@ export function ModelSection({ status, api, onStatus }: ModelSectionProps) {
         confirm={t("assistant.model.allowRetainingConfirm")}
         cancel={t("assistant.model.cancel")}
         onConfirm={() => {
-          change({ allowRetainingModels: true });
+          allowRetaining(true);
           setWarning(false);
         }}
         onCancel={() => setWarning(false)}

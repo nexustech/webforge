@@ -6,7 +6,6 @@ import { ASSISTANT_CONSENT_VERSION, type AssistantApi } from "../../shared/ipc/a
 import type { EditorSession } from "../editor/editor-session.js";
 import { showElement } from "../editor/show-element.js";
 import { useDocument } from "../editor/use-document.js";
-import { reportFailure } from "../log.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import { AssistantPanel } from "./AssistantPanel.js";
 import { createAssistantPanel } from "./assistant-state.js";
@@ -62,11 +61,7 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
           const { pageId, nodeId } = session.ui.getState();
           return { pageId, ...(nodeId === null ? {} : { nodeId }) };
         }}
-        onAgree={() =>
-          void api
-            .setEnabled(true, ASSISTANT_CONSENT_VERSION)
-            .catch((error: unknown) => reportFailure("assistant.enable", error))
-        }
+        onAgree={() => api.setEnabled(true, ASSISTANT_CONSENT_VERSION)}
         onOpenSettings={options.openSettings}
         onOpenCredits={options.openCredits}
         onOpenExamples={options.openExamples}

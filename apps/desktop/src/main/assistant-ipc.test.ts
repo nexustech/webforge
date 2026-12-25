@@ -26,12 +26,14 @@ const ASSISTANT_OFF: AssistantStatus = {
   },
   reviewBeforeApplying: false,
   allowRetainingModels: false,
+  keyNotDeleted: false,
 };
 
 /** A service that stays off, and refuses to turn on or send: each call answered as a default. */
 const unbuiltAssistant: AssistantService = {
   status: async () => ASSISTANT_OFF,
   setEnabled: async () => ASSISTANT_OFF,
+  deleteKeysLeft: async () => ASSISTANT_OFF,
   update: async () => ASSISTANT_OFF,
   signIn: async () => ({ status: "failed" }),
   finishSignIn: async () => ({ status: "failed" }),

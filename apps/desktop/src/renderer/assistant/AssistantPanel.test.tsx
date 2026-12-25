@@ -10,6 +10,7 @@ import {
   FAKE_STATUS,
   type FakeAssistantOptions,
   NEWER_VERSION_STATUS,
+  serverStatus,
 } from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { measuredScrollers } from "../testing/scroller.test-helper.js";
@@ -95,16 +96,7 @@ describe("the assistant's panel (6.9c)", () => {
     expect(screen.getByRole("alert")).toBeDefined();
 
     // Another server: the question names it, asked afresh.
-    const server = {
-      ...FAKE_STATUS,
-      provider: {
-        kind: "server" as const,
-        baseUrl: "https://ai.example.org/v1",
-        hasKey: false,
-        onLocalNetwork: false,
-      },
-      reach: "server" as const,
-    };
+    const server = serverStatus("ai.example.org", { enabled: true });
     act(() => api.emit({ type: "status", status: server }));
     expect(await screen.findByText(/sent to ai\.example\.org/)).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -165,23 +157,61 @@ describe("the assistant's panel (6.9c)", () => {
     cleanup();
 
     const moved = shown({
-      status: {
-        ...FAKE_STATUS,
-        enabled: false,
-        provider: {
-          kind: "server",
-          baseUrl: "https://ai.example.org/v1",
-          hasKey: true,
-          onLocalNetwork: false,
-        },
-        reach: "server",
-      },
+      status: serverStatus("ai.example.org"),
     });
     const enable = vi.spyOn(moved.api, "setEnabled");
     const consent = within(await screen.findByRole("dialog", { name: "Turn On the Assistant?" }));
     expect(consent.getByText(/server at ai.example.org/)).toBeDefined();
     await moved.user.click(consent.getByRole("button", { name: "Turn On" }));
     expect(enable).toHaveBeenCalledWith(true, FAKE_STATUS.consentVersion);
+  });
+
+  describe("a Turn On main couldn't do (#2754)", () => {
+    const NOT_ON = "Webforge couldn't turn the assistant on. Try again.";
+    /** The panel asking again for a server, with Turn On pressed and failed. */
+    async function failed() {
+      const { api, user } = shown({ status: serverStatus("ai.example.org") });
+      const enable = vi.spyOn(api, "setEnabled").mockRejectedValueOnce(new Error("disk"));
+      await user.click(
+        within(await screen.findByRole("dialog", { name: "Turn On the Assistant?" })).getByRole(
+          "button",
+          { name: "Turn On" },
+        ),
+      );
+      expect((await screen.findByRole("alert")).textContent).toBe(NOT_ON);
+      // The question gave way to it, so the panel can be read and used.
+      expect(screen.queryByRole("dialog")).toBeNull();
+      return { api, user, enable };
+    }
+
+    it("says so, and Turn On asks and tries again, taking it away", async () => {
+      const { user, enable } = await failed();
+      const again = Promise.withResolvers<typeof FAKE_STATUS>();
+      enable.mockReturnValueOnce(again.promise);
+      await user.click(screen.getByRole("button", { name: "Turn On" }));
+      const consent = within(screen.getByRole("dialog", { name: "Turn On the Assistant?" }));
+      await user.click(consent.getByRole("button", { name: "Turn On" }));
+      expect(screen.queryByText(NOT_ON)).toBeNull();
+      await act(async () => again.reject(new Error("disk")));
+      expect(screen.getByRole("alert").textContent).toBe(NOT_ON);
+    });
+
+    it("says no more of it once the assistant has been on", async () => {
+      const { api } = await failed();
+      const status = serverStatus("ai.example.org");
+      act(() => api.emit({ type: "status", status: { ...status, enabled: true } }));
+      act(() => api.emit({ type: "status", status }));
+      expect(screen.getByRole("button", { name: "Turn On" })).toBeDefined();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("says no more of it once requests would go somewhere else", async () => {
+      const { api } = await failed();
+      act(() => api.emit({ type: "status", status: serverStatus("other.example.org") }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      act(() => api.emit({ type: "status", status: serverStatus("ai.example.org") }));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 
   it("leads to Settings where a newer version's provider was chosen, asking no consent (6.37a)", async () => {
