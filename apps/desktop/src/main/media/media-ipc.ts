@@ -30,7 +30,7 @@ async function counted(
 }
 
 /** What adds files to Media, loaded as the first are added: nothing at start-up needs it (#892). */
-const importer = () => import("./media-import.js");
+export const mediaImporter = () => import("./media-import.js");
 
 /** The native dialog of the Media import, injected so the handlers can be tested. */
 export type MediaDialogs = {
@@ -72,7 +72,7 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
           import: withSite(
             session,
             async (sessionId, files) => {
-              const { importMediaFiles } = await importer();
+              const { importMediaFiles } = await mediaImporter();
               return counted(importMediaFiles(session.forSession(sessionId), files));
             },
             (reason) => counted(staleFailure(reason)),
@@ -90,7 +90,7 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
                   if (paths === undefined || paths.length === 0) {
                     return { status: "canceled" };
                   }
-                  const { importFilesAt } = await importer();
+                  const { importFilesAt } = await mediaImporter();
                   // The dialog may have stayed open while a hand-off opened another site: stored
                   // only if not (R6), as each file is stored.
                   return counted(
@@ -125,7 +125,7 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
           if (!paths.every((path) => isAbsolute(path))) {
             throw new Error("A dropped file's path must be absolute");
           }
-          const { importFilesAt } = await importer();
+          const { importFilesAt } = await mediaImporter();
           const reason = session.staleReason(sessionId);
           return counted(
             reason === undefined

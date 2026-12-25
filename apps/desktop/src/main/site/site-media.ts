@@ -61,18 +61,14 @@ export async function importFile(
   mediaId: string,
   fileName: string,
   source: ImportSource,
-  kind?: "image" | "file",
+  kind?: MediaMeta["kind"],
 ): Promise<ImportFileResult> {
   // Asked per file, after the call may have waited, as well as before it (R6, R13b).
   const stale = site.staleReason();
   if (stale !== undefined) return { status: "failed", reason: stale };
   // First read, check and hash it, outside the gate: saves go on meanwhile, however slow the
   // file is to read (a network share), and a file that never opens holds up only its import.
-  const prepared = await site.writer.ask("prepare", {
-    fileName,
-    source,
-    ...(kind === undefined ? {} : { kind }),
-  });
+  const prepared = await site.writer.ask("prepare", { fileName, source, kind });
   if (prepared.status === "failed") return importFailed();
   if (prepared.status !== "prepared") return prepared;
   // Then store it alone, the bytes and the asset together: the main process's reads and saves

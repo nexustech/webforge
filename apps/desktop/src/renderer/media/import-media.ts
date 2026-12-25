@@ -5,6 +5,7 @@ import {
   MAX_MEDIA_BYTES,
   MAX_MEDIA_FILES,
   type MediaApi,
+  type RejectedFile,
 } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import { reportFailure } from "../log.js";
@@ -12,8 +13,6 @@ import { siteSession } from "../storage/index.js";
 
 /** The parts of a dropped `File` the import reads. */
 export type DroppedFileLike = Pick<File, "name" | "size" | "arrayBuffer">;
-
-type Rejected = Extract<MediaImportResult, { status: "imported" }>["rejected"][number];
 
 /** How far an import has got: files that came into Media, of all those dropped. */
 export type ImportProgress = { readonly done: number; readonly total: number };
@@ -29,14 +28,14 @@ export type DropImportResult =
   | {
       readonly status: "partly";
       readonly items: readonly MediaMeta[];
-      readonly rejected: readonly Rejected[];
+      readonly rejected: readonly RejectedFile[];
       readonly reason: Failure;
     };
 
 /** The result of a drop's import with `items` and `rejected` so far, given the latest request's. */
 const soFar = (
   items: readonly MediaMeta[],
-  rejected: readonly Rejected[],
+  rejected: readonly RejectedFile[],
   latest: Extract<MediaImportResult, { status: "failed" | "canceled" }>,
 ): DropImportResult =>
   items.length === 0 || latest.status === "canceled"
@@ -124,7 +123,7 @@ export async function importDroppedFiles(
   count: ImportProgress = { done: 0, total: files.length },
 ): Promise<DropImportResult> {
   const items: MediaMeta[] = [];
-  const rejected: Rejected[] = [];
+  const rejected: RejectedFile[] = [];
   // Each file by its place in the drop, never its name: two of the same name are two files, and
   // main may name one it adds differently (#1788).
   const placed = files.map((file, index) => ({ file, index, size: file.size }));
@@ -191,7 +190,7 @@ export async function importDrop(
 ): Promise<DropImportResult> {
   const { onProgress, signal } = options;
   const items: MediaMeta[] = [];
-  const rejected: Rejected[] = [];
+  const rejected: RejectedFile[] = [];
   const withoutPath: File[] = [];
   const total = files.length;
   // A few files a request, so the count moves as they go in (#1745).

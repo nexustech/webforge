@@ -52,7 +52,7 @@ const prepareRequestSchema = z.strictObject({
   fileName: z.string().min(1).max(255),
   source: importSourceSchema,
   /** The only kind of file wanted (#2752): one of another kind is refused. */
-  kind: z.enum(["image", "file"]).exactOptional(),
+  kind: z.enum(["image", "file"]).optional(),
 });
 
 /** Store the bytes prepared under `prepared` as Media item `mediaId`'s asset in `sitePath`. */
