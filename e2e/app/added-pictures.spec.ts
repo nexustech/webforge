@@ -1,19 +1,25 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
-import type { ImageMeta, SiteDoc } from "@webforge/model";
-import { withOrientation, withPngOrientation, withWebpOrientation } from "@webforge/model/testing";
+import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
+import {
+  cmykJpeg,
+  withOrientation,
+  withPngOrientation,
+  withWebpOrientation,
+} from "@webforge/model/testing";
 import { crashReportFiles } from "../app-output.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
 import { closeEditorWindow, hiddenWindows, watchHiddenWindows } from "./hidden-windows.js";
 import { shopFront } from "./shop-front.js";
-import { exportFromEditor, type RendererWindow, stubFileDialogs } from "./sites.js";
+import { beginExport, exportFromEditor, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
 // Pictures a site can't use as they are (#2861): one too tall, one over 50 megapixels and a WebP
-// are made usable as they're added, in a hidden window of their own, by Chromium itself.
+// are made usable as they're added, in a hidden window of their own, by Chromium itself. So is a
+// JPEG in print colours (CMYK, #2880).
 
 const test = fixture.extend({
   siteFile: { name: "Bakery", ...shopFront({ placed: true }) },
@@ -360,4 +366,78 @@ test("closes with the editor's window while a picture is being converted", async
   closeEditorWindow(app, "webforge-picture:");
   await app.saidClosed;
   expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+});
+
+test.describe(() => {
+  // Cyan and yellow in full, which print makes a green of.
+  const logo = cmykJpeg(80, 50, [255, 0, 255, 0]);
+  const size = { width: 640, height: 400 };
+  test.use({
+    siteFile: {
+      name: "Bakery",
+      build: (site, store) => {
+        const id = "logo" as MediaId;
+        const { hash } = store.putAsset({
+          mediaId: id,
+          data: logo,
+          mime: "image/jpeg",
+          originalName: "Logo.jpg",
+          ...size,
+        });
+        site.media = {
+          [id]: {
+            id,
+            hash,
+            name: "logo",
+            fileName: "Logo.jpg",
+            kind: "image",
+            mimeType: "image/jpeg",
+            alt: "Our logo",
+            ...size,
+          },
+        };
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content = [
+          { type: "Hero", props: { id: "hero", title: "Fresh bread", image: { mediaId: id } } },
+        ];
+      },
+    },
+  });
+
+  test("a JPEG in print colours stops the export by name, until Replace… converts the same file", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    test.slow();
+    const exported = join(folder, "exported");
+    await stubFileDialogs(app, exported);
+    await beginExport(page);
+    await expect(
+      page.getByText("The image “Logo.jpg” can't be exported: it's in print colours (CMYK)."),
+    ).toBeVisible({ timeout: 60_000 });
+
+    const file = join(folder, "Logo.jpg");
+    writeFileSync(file, logo);
+    await stubFileDialogs(app, file);
+    await page.getByRole("tab", { name: "Media" }).click();
+    const panel = page.getByRole("region", { name: "Media" });
+    await panel.getByRole("button", { name: "Logo.jpg" }).click();
+    await panel.getByRole("button", { name: "Replace…" }).click();
+    await expect(
+      notice(page).filter({
+        hasText: "“Logo.jpg” was in print colours (CMYK), so it was converted to screen colours.",
+      }),
+    ).toBeVisible({ timeout: 30_000 });
+    // The same name and size, in the colour it has on a screen.
+    const now = await saved(page, "Logo.jpg");
+    expect(now).toMatchObject({ mimeType: "image/jpeg", ...size });
+    const shown = await quarters(page, await stored(app, now));
+    expect(named(shown)).toEqual(["green", "green", "green", "green"]);
+
+    await stubFileDialogs(app, exported);
+    expect(await exportFromEditor(page, 90_000)).toContain("Saved in the folder");
+    expect(readdirSync(join(exported, "assets", "img"))).toContain("logo-640.webp");
+  });
 });
