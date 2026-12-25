@@ -37,8 +37,8 @@ export type SessionAsk = {
 export type SessionCall = { readonly id: string; readonly name: string; readonly input: unknown };
 type SessionAnswer = { readonly text: string; readonly failed: boolean };
 
-/** How long the runtime may take to say what tools it has. */
-const LIST_MS = 5_000;
+/** How long the runtime may take to say what tools it has, and to close a session. */
+const ANSWER_MS = 5_000;
 
 /** The session's options: see the top of this file. */
 export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
@@ -106,8 +106,8 @@ export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
 async function offersOnly(session: CopilotSession, tools: readonly ChatTool[]): Promise<boolean> {
   try {
     // Without it, a session that hasn't had a message yet may have no list to read.
-    await within(LIST_MS, session.rpc.tools.initializeAndValidate());
-    const { tools: offered } = await within(LIST_MS, session.rpc.tools.getCurrentMetadata());
+    await within(ANSWER_MS, session.rpc.tools.initializeAndValidate());
+    const { tools: offered } = await within(ANSWER_MS, session.rpc.tools.getCurrentMetadata());
     const names = (offered ?? []).map(({ name }) => name).sort();
     const ours = tools.map((tool) => tool.function.name).sort();
     return offered !== null && names.join(" ") === ours.join(" ");
@@ -127,6 +127,6 @@ export async function openSession(
 ): Promise<CopilotSession | "not-ours"> {
   const session = await client.createSession(options);
   if (await offersOnly(session, tools)) return session;
-  await session.disconnect().catch(() => undefined);
+  await within(ANSWER_MS, session.disconnect()).catch(() => undefined);
   return "not-ours";
 }

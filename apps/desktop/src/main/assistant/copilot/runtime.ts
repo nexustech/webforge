@@ -26,8 +26,11 @@ const START_MS = 30_000;
 /** How long one kept running has to say it still does. */
 const ANSWER_MS = 5_000;
 
-/** How long it has to stop by itself before it's ended. */
-const STOP_MS = 2_000;
+/**
+ * How long it has to stop by itself before it's ended: less than quitting waits for a feature
+ * (`app-lifecycle.ts`), so one that hangs is ended before Webforge is gone.
+ */
+const STOP_MS = 1_500;
 
 /** What a holder has of the runtime, until it lets go. */
 export type RuntimeHold = {

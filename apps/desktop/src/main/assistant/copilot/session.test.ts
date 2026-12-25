@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RunFolder } from "./run-folder.js";
-import { type SessionAsk, sessionOptions } from "./session.js";
+import type { RuntimeHold } from "./runtime.js";
+import { openSession, type SessionAsk, sessionOptions } from "./session.js";
 
 // The options' own decisions; what the runtime makes of them is `copilot-guard.test.ts`'s.
 
@@ -63,6 +64,21 @@ describe("a session with Copilot's runtime (6.37c)", () => {
     expect(await suggest?.handler({}, { toolCallId: "2" })).toMatchObject({
       resultType: "failure",
     });
+  });
+
+  it("is given up when the runtime says nothing, even to its closing", async () => {
+    vi.useFakeTimers();
+    const never = () => new Promise<never>(() => undefined);
+    const session = {
+      rpc: { tools: { initializeAndValidate: never, getCurrentMetadata: never } },
+      disconnect: vi.fn(never),
+    };
+    const held = { client: { createSession: async () => session } } as unknown as RuntimeHold;
+    const opened = openSession(held, optionsFor(), []);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await opened).toBe("not-ours");
+    expect(session.disconnect).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it("gives a token as it's asked for one, and none where there's none", async () => {

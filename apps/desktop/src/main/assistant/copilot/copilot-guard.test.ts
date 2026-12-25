@@ -181,10 +181,11 @@ describe("what Copilot's runtime sends (6.37c)", () => {
         expect(offered.map(({ name, description }) => ({ name, description }))).toEqual(
           named(reply.tools),
         );
-        // It rewrites some of our schemas: what it makes of them is read again as it changes.
+        // It rewrites some of our schemas: what it makes of them is read again as it changes. Kept
+        // as `.txt`, as Biome would lay a `.json` file out its own way.
         const schemas = Object.fromEntries(offered.map((tool) => [tool.name, tool.parameters]));
         await expect(`${JSON.stringify(schemas, null, 2)}\n`).toMatchFileSnapshot(
-          "copilot-guard.schemas.json",
+          "copilot-guard.schemas.txt",
         );
       }
     },

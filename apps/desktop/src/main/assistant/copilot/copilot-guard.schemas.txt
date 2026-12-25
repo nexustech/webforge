@@ -21,7 +21,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "pageId"],
+            "required": [
+              "kind",
+              "pageId"
+            ],
             "additionalProperties": false
           },
           {
@@ -33,10 +36,16 @@
               },
               "part": {
                 "type": "string",
-                "enum": ["header", "footer"]
+                "enum": [
+                  "header",
+                  "footer"
+                ]
               }
             },
-            "required": ["kind", "part"],
+            "required": [
+              "kind",
+              "part"
+            ],
             "additionalProperties": false
           },
           {
@@ -51,13 +60,18 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "sharedSectionId"],
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
             "additionalProperties": false
           }
         ]
       }
     },
-    "required": ["location"],
+    "required": [
+      "location"
+    ],
     "additionalProperties": false
   },
   "fields": {
@@ -77,7 +91,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "pageId"],
+            "required": [
+              "kind",
+              "pageId"
+            ],
             "additionalProperties": false
           },
           {
@@ -89,10 +106,16 @@
               },
               "part": {
                 "type": "string",
-                "enum": ["header", "footer"]
+                "enum": [
+                  "header",
+                  "footer"
+                ]
               }
             },
-            "required": ["kind", "part"],
+            "required": [
+              "kind",
+              "part"
+            ],
             "additionalProperties": false
           },
           {
@@ -107,7 +130,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "sharedSectionId"],
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
             "additionalProperties": false
           }
         ]
@@ -120,7 +146,10 @@
         "type": "boolean"
       }
     },
-    "required": ["location", "nodeId"],
+    "required": [
+      "location",
+      "nodeId"
+    ],
     "additionalProperties": false
   },
   "icons": {
@@ -157,7 +186,11 @@
       },
       "place": {
         "type": "string",
-        "enum": ["section", "element", "child"]
+        "enum": [
+          "section",
+          "element",
+          "child"
+        ]
       },
       "styles": {
         "type": "boolean"
@@ -194,7 +227,9 @@
         "description": "The tokens to change. Groups (fonts, radius, typeScale and each text style in it, looks…) are merged at every depth: what a group leaves out stays as it is.\n\n{propertyNames: {\"type\":\"string\"}}"
       }
     },
-    "required": ["tokens"],
+    "required": [
+      "tokens"
+    ],
     "additionalProperties": false
   },
   "addNode": {
@@ -214,7 +249,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "pageId"],
+            "required": [
+              "kind",
+              "pageId"
+            ],
             "additionalProperties": false
           },
           {
@@ -226,10 +264,16 @@
               },
               "part": {
                 "type": "string",
-                "enum": ["header", "footer"]
+                "enum": [
+                  "header",
+                  "footer"
+                ]
               }
             },
-            "required": ["kind", "part"],
+            "required": [
+              "kind",
+              "part"
+            ],
             "additionalProperties": false
           },
           {
@@ -244,7 +288,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "sharedSectionId"],
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
             "additionalProperties": false
           }
         ]
@@ -296,7 +343,10 @@
         "description": "{minimum: 0, maximum: 9007199254740991}"
       }
     },
-    "required": ["location", "type"],
+    "required": [
+      "location",
+      "type"
+    ],
     "additionalProperties": false
   },
   "updateFields": {
@@ -316,7 +366,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "pageId"],
+            "required": [
+              "kind",
+              "pageId"
+            ],
             "additionalProperties": false
           },
           {
@@ -328,10 +381,16 @@
               },
               "part": {
                 "type": "string",
-                "enum": ["header", "footer"]
+                "enum": [
+                  "header",
+                  "footer"
+                ]
               }
             },
-            "required": ["kind", "part"],
+            "required": [
+              "kind",
+              "part"
+            ],
             "additionalProperties": false
           },
           {
@@ -346,7 +405,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "sharedSectionId"],
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
             "additionalProperties": false
           }
         ]
@@ -369,7 +431,11 @@
         "description": "{maxItems: 50}"
       }
     },
-    "required": ["location", "nodeId", "values"],
+    "required": [
+      "location",
+      "nodeId",
+      "values"
+    ],
     "additionalProperties": false
   },
   "editText": {
@@ -389,7 +455,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "pageId"],
+            "required": [
+              "kind",
+              "pageId"
+            ],
             "additionalProperties": false
           },
           {
@@ -401,10 +470,16 @@
               },
               "part": {
                 "type": "string",
-                "enum": ["header", "footer"]
+                "enum": [
+                  "header",
+                  "footer"
+                ]
               }
             },
-            "required": ["kind", "part"],
+            "required": [
+              "kind",
+              "part"
+            ],
             "additionalProperties": false
           },
           {
@@ -419,7 +494,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "sharedSectionId"],
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
             "additionalProperties": false
           }
         ]
@@ -440,7 +518,12 @@
         "type": "boolean"
       }
     },
-    "required": ["location", "nodeId", "field", "text"],
+    "required": [
+      "location",
+      "nodeId",
+      "field",
+      "text"
+    ],
     "additionalProperties": false
   },
   "moveNode": {
@@ -460,7 +543,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "pageId"],
+            "required": [
+              "kind",
+              "pageId"
+            ],
             "additionalProperties": false
           },
           {
@@ -472,10 +558,16 @@
               },
               "part": {
                 "type": "string",
-                "enum": ["header", "footer"]
+                "enum": [
+                  "header",
+                  "footer"
+                ]
               }
             },
-            "required": ["kind", "part"],
+            "required": [
+              "kind",
+              "part"
+            ],
             "additionalProperties": false
           },
           {
@@ -490,7 +582,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "sharedSectionId"],
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
             "additionalProperties": false
           }
         ]
@@ -528,7 +623,11 @@
         "description": "{minimum: 0, maximum: 9007199254740991}"
       }
     },
-    "required": ["location", "nodeId", "index"],
+    "required": [
+      "location",
+      "nodeId",
+      "index"
+    ],
     "additionalProperties": false
   },
   "removeNode": {
@@ -548,7 +647,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "pageId"],
+            "required": [
+              "kind",
+              "pageId"
+            ],
             "additionalProperties": false
           },
           {
@@ -560,10 +662,16 @@
               },
               "part": {
                 "type": "string",
-                "enum": ["header", "footer"]
+                "enum": [
+                  "header",
+                  "footer"
+                ]
               }
             },
-            "required": ["kind", "part"],
+            "required": [
+              "kind",
+              "part"
+            ],
             "additionalProperties": false
           },
           {
@@ -578,7 +686,10 @@
                 "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
               }
             },
-            "required": ["kind", "sharedSectionId"],
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
             "additionalProperties": false
           }
         ]
@@ -588,7 +699,10 @@
         "description": "{minLength: 1, maxLength: 200}"
       }
     },
-    "required": ["location", "nodeId"],
+    "required": [
+      "location",
+      "nodeId"
+    ],
     "additionalProperties": false
   },
   "addPage": {
@@ -599,7 +713,9 @@
         "description": "{minLength: 1, maxLength: 200}"
       }
     },
-    "required": ["title"],
+    "required": [
+      "title"
+    ],
     "additionalProperties": false
   },
   "removePage": {
@@ -610,7 +726,9 @@
         "description": "A page's id, as the outline gives it.\n\n{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
       }
     },
-    "required": ["pageId"],
+    "required": [
+      "pageId"
+    ],
     "additionalProperties": false
   },
   "renamePage": {
@@ -628,7 +746,10 @@
         "type": "boolean"
       }
     },
-    "required": ["pageId", "title"],
+    "required": [
+      "pageId",
+      "title"
+    ],
     "additionalProperties": false
   },
   "movePage": {
@@ -640,7 +761,10 @@
       },
       "direction": {
         "type": "string",
-        "enum": ["up", "down"]
+        "enum": [
+          "up",
+          "down"
+        ]
       },
       "steps": {
         "default": 1,
@@ -648,7 +772,10 @@
         "description": "{minimum: 1, maximum: 200}"
       }
     },
-    "required": ["pageId", "direction"],
+    "required": [
+      "pageId",
+      "direction"
+    ],
     "additionalProperties": false
   },
   "updatePageSettings": {
@@ -673,7 +800,9 @@
         "type": "boolean"
       }
     },
-    "required": ["pageId"],
+    "required": [
+      "pageId"
+    ],
     "additionalProperties": false
   },
   "updateSettings": {
@@ -705,7 +834,15 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["food", "beauty", "trades", "services", "creative", "shop", "personal"]
+                "enum": [
+                  "food",
+                  "beauty",
+                  "trades",
+                  "services",
+                  "creative",
+                  "shop",
+                  "personal"
+                ]
               },
               {
                 "type": "null"
@@ -873,7 +1010,15 @@
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
                   },
                   "description": "{minItems: 1}"
                 },
@@ -886,7 +1031,11 @@
                   "description": "{pattern: \"^(?:[01]\\\\d|2[0-3]):[0-5]\\\\d$\"}"
                 }
               },
-              "required": ["days", "opens", "closes"],
+              "required": [
+                "days",
+                "opens",
+                "closes"
+              ],
               "additionalProperties": false
             }
           },
@@ -926,7 +1075,10 @@
                     "description": "{minimum: -180, maximum: 180}"
                   }
                 },
-                "required": ["latitude", "longitude"],
+                "required": [
+                  "latitude",
+                  "longitude"
+                ],
                 "additionalProperties": false
               },
               {
@@ -963,7 +1115,10 @@
                   "description": "{format: \"uri\"}"
                 }
               },
-              "required": ["network", "url"],
+              "required": [
+                "network",
+                "url"
+              ],
               "additionalProperties": false
             }
           },
@@ -991,7 +1146,10 @@
             "type": "boolean"
           },
           "readableByAi": {
-            "type": ["boolean", "null"]
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "additionalProperties": false
@@ -1008,7 +1166,9 @@
         "description": "The tokens to change. Groups (fonts, radius, typeScale and each text style in it, looks…) are merged at every depth: what a group leaves out stays as it is.\n\n{propertyNames: {\"type\":\"string\"}}"
       }
     },
-    "required": ["tokens"],
+    "required": [
+      "tokens"
+    ],
     "additionalProperties": false
   },
   "switchTheme": {
@@ -1055,7 +1215,9 @@
         ]
       }
     },
-    "required": ["theme"],
+    "required": [
+      "theme"
+    ],
     "additionalProperties": false
   },
   "plan": {
@@ -1090,13 +1252,19 @@
             },
             "input": {}
           },
-          "required": ["name", "input"],
+          "required": [
+            "name",
+            "input"
+          ],
           "additionalProperties": false
         },
         "description": "{minItems: 1, maxItems: 200}"
       }
     },
-    "required": ["title", "commands"],
+    "required": [
+      "title",
+      "commands"
+    ],
     "additionalProperties": false
   },
   "runSiteCheck": {
@@ -1124,7 +1292,11 @@
         "description": "Up to four answers to choose from, the one you recommend first.\n\n{minItems: 1, maxItems: 4}"
       }
     },
-    "required": ["topic", "question", "answers"],
+    "required": [
+      "topic",
+      "question",
+      "answers"
+    ],
     "additionalProperties": false
   },
   "suggestNext": {
@@ -1139,7 +1311,9 @@
         "description": "Two or three requests of up to 80 characters each.\n\n{minItems: 2, maxItems: 3}"
       }
     },
-    "required": ["suggestions"],
+    "required": [
+      "suggestions"
+    ],
     "additionalProperties": false
   }
 }

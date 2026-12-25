@@ -99,13 +99,13 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     await expect.poll(folders).toEqual([]);
   });
 
-  it("ends one that doesn't answer, after two seconds", async () => {
+  it("ends one that doesn't answer, after its time to stop by itself", async () => {
     const { fake, runtime, folders } = setUp();
     await held(runtime);
     fake.plan({ deaf: true });
     const from = performance.now();
     await runtime.stop();
-    expect(performance.now() - from).toBeGreaterThan(1_900);
+    expect(performance.now() - from).toBeGreaterThan(1_400);
     expect(fake.running()).toEqual([]);
     expect(folders()).toEqual([]);
   });
@@ -177,8 +177,8 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     // Real time for the program to start, then the wait's.
     await vi.waitUntil(() => fake.asked("connect").length === 1, { timeout: 10_000 });
     await vi.advanceTimersByTimeAsync(30_000);
-    // And its two seconds to stop.
-    await vi.advanceTimersByTimeAsync(2_000);
+    // And its time to stop.
+    await vi.advanceTimersByTimeAsync(1_500);
     expect(await asked).toEqual({ status: "start-failed" });
     expect(fake.running()).toEqual([]);
   });
