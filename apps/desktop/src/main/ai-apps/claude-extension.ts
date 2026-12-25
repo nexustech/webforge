@@ -131,7 +131,7 @@ export function createClaudeExtensions(options: ClaudeExtensionsOptions) {
     async install(
       pairing: ExtensionPairing,
     ): Promise<{ readonly file: string; readonly outcome: InstallOutcome }> {
-      // Loaded only here: main needs it for nothing else (#2884).
+      // Loaded at its first use: only this uses this build of it (#2884).
       const { strToU8, zipSync } = await import("fflate");
       const manifest = extensionManifest(pairing, options.version);
       const archive = zipSync({

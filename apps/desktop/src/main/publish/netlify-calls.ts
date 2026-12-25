@@ -54,7 +54,8 @@ const gone = (reason: StaleReason) => ({ status: "failed", reason }) as const;
  * Netlify's sign-in for publish destinations (4.2, ADR 0006 decision 4), loaded at the first call
  * that needs it (`netlifyFeature`, #2884): signing in, through Netlify's OAuth ticket flow in the
  * browser or a pasted token, then listing or creating the site to publish to, and saving the
- * destination with its sign-in for that site (S2, S32). The token never leaves the main process: the renderer has a sign-in's handle only.
+ * destination with its sign-in for that site (S2, S32). The token never leaves the main process:
+ * the renderer has a sign-in's handle only.
  */
 export function netlifyCalls(deps: NetlifyCallsDeps): NetlifyCalls {
   const { signIns } = deps;
