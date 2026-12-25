@@ -1,9 +1,6 @@
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
-import { createWorkerChannel, type ReadMedia } from "../worker-channel.js";
+import { BUILD_IDLE_MS, createWorkerChannel, type ReadMedia } from "../worker-channel.js";
 import type { WorkerProcess } from "../worker-process.js";
-
-/** How long a preview build may take before the worker is stopped: its first encodes every image. */
-const PREVIEW_TIMEOUT_MS = 10 * 60_000;
 
 /** What the preview builder reads and tells; see {@link createPreviewBuilder}. */
 export type PreviewBuilderOptions = {
@@ -11,7 +8,8 @@ export type PreviewBuilderOptions = {
   readonly readMedia: ReadMedia;
   /** Told each build's validated outcome, in the order they finish. */
   readonly onBuilt: (outcome: PreviewOutcome) => void;
-  readonly timeoutMs?: number;
+  /** How long a build may go without progress. */
+  readonly idleMs?: number;
 };
 
 /** Builds the open site for the preview server in a worker of its own (3.2). */
@@ -30,14 +28,14 @@ export type PreviewBuilder = {
  * pages it rendered, the images it encoded and its stylesheet for the next build (3.1), and its
  * last build's files, to answer with only what changed. One build at a time, through a
  * {@link createWorkerChannel}, the latest waiting job next. A worker that exits, answers with
- * anything unexpected or takes too long fails that build and is replaced for the next, which then
+ * anything unexpected or stops moving fails that build and is replaced for the next, which then
  * answers with every file (`full`).
  */
 export function createPreviewBuilder(
   startWorker: () => WorkerProcess,
   options: PreviewBuilderOptions,
 ): PreviewBuilder {
-  const timeoutMs = options.timeoutMs ?? PREVIEW_TIMEOUT_MS;
+  const idleMs = options.idleMs ?? BUILD_IDLE_MS;
   const channel = createWorkerChannel(startWorker);
   let building = false;
   let waiting: PreviewJob | undefined;
@@ -48,7 +46,7 @@ export function createPreviewBuilder(
     const job = waiting;
     waiting = undefined;
     building = true;
-    void channel.run(job, { timeoutMs, readMedia: options.readMedia }).then((result) => {
+    void channel.run(job, { idleMs, readMedia: options.readMedia }).then((result) => {
       building = false;
       if (closed) return;
       options.onBuilt(
