@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import { cleanedDrawing, type OwnDrawing } from "@webforge/site-components";
+import { type ComponentDef, cleanedDrawing, type OwnDrawing } from "@webforge/site-components";
 import type { ReactNode } from "react";
 import { NOT_READY_CLASS } from "./puck-dom.js";
 
@@ -14,14 +14,25 @@ const WORDS = {
   empty: "canvas.own.empty",
 } as const satisfies Record<Problem, string>;
 
+/** What it says instead for one with no fields: nothing in the Edit panel can change what it shows. */
+const WORDS_WITHOUT_FIELDS = {
+  ...WORDS,
+  values: "canvas.own.code",
+  empty: "canvas.own.emptyFixed",
+} as const satisfies Record<Problem, string>;
+
 /**
- * What the canvas shows in the place of an element of the site's own component `name` with
- * nothing to show (C1, C4): why, in a box to select it, move it or delete it by. Undefined for one
+ * What the canvas shows in the place of an element of the site's own component `def`
+ * with nothing to show (C1, C4): why, in a box to select it, move it or delete it by. Undefined for one
  * whose `drawing` shows. Canvas only: a build never draws it.
  */
-export function ownNotice(name: string, drawing: OwnDrawing | undefined): ReactNode | undefined {
+export function ownNotice(
+  def: ComponentDef,
+  drawing: OwnDrawing | undefined,
+): ReactNode | undefined {
   const shown = drawing === undefined ? undefined : cleanedDrawing(drawing);
   if (shown !== undefined && !("problem" in shown)) return undefined;
-  const words = shown === undefined ? "canvas.notReady" : WORDS[shown.problem];
-  return <div className={NOT_READY_CLASS}>{t(words, { name })}</div>;
+  const reasons = Object.keys(def.fields).length > 0 ? WORDS : WORDS_WITHOUT_FIELDS;
+  const words = shown === undefined ? "canvas.notReady" : reasons[shown.problem];
+  return <div className={NOT_READY_CLASS}>{t(words, { name: def.label })}</div>;
 }

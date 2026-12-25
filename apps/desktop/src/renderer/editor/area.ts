@@ -10,7 +10,13 @@ import { registerElementCommands } from "./element-commands.js";
 import { connectFieldDrags } from "./field-drag.js";
 import { provide } from "./services.js";
 import { connectSiteCss, createSiteCssStatus } from "./site-css.js";
-import { CanvasPointer, CanvasStylesStatus, CanvasView, LayerRenaming } from "./window-services.js";
+import {
+  CanvasPointer,
+  CanvasStylesStatus,
+  CanvasView,
+  LayerRenaming,
+  OwnDrawings,
+} from "./window-services.js";
 
 // The editor's own areas (2.20, B1): what it registers around the canvas besides the other areas'.
 
@@ -21,9 +27,16 @@ import { CanvasPointer, CanvasStylesStatus, CanvasView, LayerRenaming } from "./
 export const siteCssArea: Area<EditorContext> = {
   id: "siteCss",
   provides: [provide(CanvasStylesStatus, () => createSiteCssStatus())],
+  uses: [OwnDrawings],
   register: ({ engine, session, compileCss, use }) =>
     engine.whileMounted(({ engine: canvas }) =>
-      connectSiteCss(canvas, session, compileCss, use(CanvasStylesStatus)),
+      connectSiteCss(
+        canvas,
+        session,
+        compileCss,
+        use(CanvasStylesStatus),
+        use(OwnDrawings).classes,
+      ),
     ),
 };
 
