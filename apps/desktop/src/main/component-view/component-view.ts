@@ -233,11 +233,15 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
     return undefined;
   };
 
+  /** Ticks since the memory was last read: not `ticks`, which each draw starts again. */
+  let unread = 0;
   const watch = setInterval(() => {
     ticks += 1;
+    unread += 1;
     const spent = ticks * TICK_MS;
     // No component's code has run in it before its first job.
-    if (doing !== "starting" && (doing === "drawing" || spent % REST_READING_MS === 0)) {
+    if (doing !== "starting" && (doing === "drawing" || unread * TICK_MS >= REST_READING_MS)) {
+      unread = 0;
       readMemory();
     }
     const [ms, why] = limit() ?? [];

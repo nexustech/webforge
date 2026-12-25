@@ -1,81 +1,72 @@
-import { readFile } from "node:fs/promises";
-import { componentsChannels } from "../../shared/ipc/components.js";
+import { componentsChannels, type DrawResult } from "../../shared/ipc/components.js";
 import type { AppFeature } from "../app-feature.js";
-import type { AppElectron } from "../app-parts.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
 import { type OpenProject, withProject } from "../with-site.js";
-import { type ComponentDrawingDeps, createComponentDrawing } from "./component-drawing.js";
-import { createComponentView, type MemoryReading } from "./component-view.js";
-import { electronViews } from "./view-window.js";
+import type { ComponentDrawing } from "./component-drawing.js";
+import type { DrawingInViewsDeps } from "./drawing-in-views.js";
 
 /** What {@link componentViewFeature} is made with. */
-export type ComponentViewFeatureDeps = Pick<
-  ComponentDrawingDeps,
-  "trust" | "compiler" | "mayStart"
-> & {
-  readonly electron: Pick<AppElectron, "app" | "BrowserWindow" | "session">;
-  readonly session: OpenProject;
-  /** The view's page script, as it's built. */
-  readonly pageScript: string;
-  /** Writes a crash report: a view's process went before any component's code ran in it. */
-  readonly reportCrash: (exitCode: number) => void;
-};
-
-/**
- * The memory of the process `processId` and of main, now. On Windows it's what a process has for
- * itself when that is more: a busy computer takes back part of what it has in use.
- */
-function readMemory(
-  app: Pick<AppElectron["app"], "getAppMetrics">,
-  processId: number | undefined,
-): MemoryReading {
-  const metrics = app.getAppMetrics();
-  const bytes = (metric: (typeof metrics)[number] | undefined) =>
-    metric === undefined
-      ? undefined
-      : Math.max(metric.memory.workingSetSize, metric.memory.privateBytes ?? 0) * 1024;
-  return {
-    view: processId === undefined ? undefined : bytes(metrics.find((m) => m.pid === processId)),
-    main: bytes(metrics.find((m) => m.type === "Browser")),
-  };
-}
+export type ComponentViewFeatureDeps = DrawingInViewsDeps & { readonly session: OpenProject };
 
 /**
  * The drawing of a site's own components as a feature (6.23, ADR 0028): its call, for the site open
  * now (R6), and the view's end with the site and with the editor's window, so a view never keeps
- * Webforge open. Nothing starts until the first draw.
+ * Webforge open. Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
  */
-export function componentViewFeature(deps: ComponentViewFeatureDeps): AppFeature {
-  const { electron, session, reportCrash, pageScript, ...checks } = deps;
-  const open = electronViews(electron, (error) =>
-    logFailure("Webforge could not load the view that draws a site's own components", error),
-  );
-  let script: Promise<string> | undefined;
-  const drawing = createComponentDrawing({
-    ...checks,
-    makeView: () =>
-      createComponentView({
-        open,
-        script: () => {
-          // One that can't be read now may be for the next view.
-          script ??= readFile(pageScript, "utf8").catch((error: unknown) => {
-            script = undefined;
-            throw error;
-          });
-          return script;
-        },
-        memory: (processId) => readMemory(electron.app, processId),
-        onStartCrash: reportCrash,
-      }),
-  });
+export function componentViewFeature(
+  { session, ...deps }: ComponentViewFeatureDeps,
+  load = () => import("./drawing-in-views.js"),
+): AppFeature {
+  let drawing: ComponentDrawing | undefined;
+  let loading: Promise<ComponentDrawing> | undefined;
+  /** A new one as the site or the window goes: a draw that was still loading is no longer wanted. */
+  let run = {};
+
+  /** The drawing, loaded once, however many wait for it; one that can't be may be at the next draw. */
+  const loaded = (): Promise<ComponentDrawing> => {
+    loading ??= load().then(
+      ({ drawingInViews }) => {
+        drawing = drawingInViews(deps);
+        return drawing;
+      },
+      (error: unknown) => {
+        loading = undefined;
+        throw error;
+      },
+    );
+    return loading;
+  };
+
+  const draw = async (...asked: Parameters<ComponentDrawing["draw"]>): Promise<DrawResult> => {
+    const mine = run;
+    try {
+      const { draw: drawNow } = drawing ?? (await loaded());
+      if (mine !== run || !deps.mayStart()) return { status: "failed", reason: "closed" };
+      return drawNow(...asked);
+    } catch (error) {
+      logFailure("Webforge could not load what draws a site's own components", error);
+      return { status: "failed", reason: "unknown" };
+    }
+  };
+
   return {
     register(ipc, isTrustedSender) {
       registerDomain(ipc, isTrustedSender, componentsChannels, {
-        draw: withProject(session, drawing.draw),
+        draw: withProject(session, draw),
       });
     },
-    site: { closed: drawing.forget },
-    page: { gone: drawing.stop },
+    site: {
+      closed: () => {
+        run = {};
+        drawing?.forget();
+      },
+    },
+    page: {
+      gone: () => {
+        run = {};
+        drawing?.stop();
+      },
+    },
   };
 }

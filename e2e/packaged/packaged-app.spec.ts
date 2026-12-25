@@ -470,7 +470,27 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
     render,
     `for (let line = 0; line < 2_000; line += 1) console.log("${marker}", line);`,
   );
-  await trustSources(page, [card, loud]);
+  // What a component can tell of its view's settings (S15): main is closed to this test.
+  const probe = ownComponent(
+    // Nothing in it that HTML escapes.
+    "return btoa(JSON.stringify(found));",
+    `const own = globalThis as any;
+    const found: Record<string, string> = {};
+    document.addEventListener("securitypolicyviolation", ({ originalPolicy }) => {
+      found.policy = originalPolicy;
+    });
+    const attempt = (name: string, work: () => unknown) => {
+      try {
+        found[name] = String(work());
+      } catch (error) {
+        found[name] = "threw " + (error as Error).name;
+      }
+    };
+    for (const name of ["webforge", "req" + "uire", "process"]) attempt(name, () => typeof own[name]);
+    attempt("storage", () => own.localStorage);
+    attempt("eval", () => own["ev" + "al"]("1"));`,
+  );
+  await trustSources(page, [card, loud, probe]);
   // Compiled in its process and drawn in its view, each as it's packaged.
   expect(await drawOwn(page, card, { title: "Rye" })).toEqual({
     status: "drawn",
@@ -479,6 +499,36 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
     ),
   });
   expect(await drawOwn(page, loud)).toMatchObject({ status: "drawn" });
+  // The page hears of its policy a moment after it refused something.
+  let found: Record<string, string> = {};
+  let asked = 0;
+  await expect
+    .poll(async () => {
+      asked += 1;
+      const { html = "" } = await drawOwn(page, probe, { title: String(asked) });
+      found = JSON.parse(Buffer.from(html, "base64").toString("utf8") || "{}");
+      return Object.keys(found);
+    })
+    .toContain("policy");
+  const { policy = "", ...reached } = found;
+  expect(reached).toEqual({
+    webforge: "undefined",
+    require: "undefined",
+    process: "undefined",
+    storage: "threw SecurityError",
+    eval: "threw EvalError",
+  });
+  for (const rule of [
+    "default-src 'none'",
+    "script-src 'self'",
+    "connect-src 'self'",
+    "img-src data:",
+    "worker-src 'none'",
+    "frame-src 'none'",
+    "sandbox allow-scripts",
+  ]) {
+    expect(policy.split("; ")).toContain(rule);
+  }
   const log = mainLogPath(userData);
   // Main may have had nothing to log at all: then there's no file.
   if (log !== undefined && existsSync(log)) {
