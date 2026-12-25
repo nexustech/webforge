@@ -1,7 +1,7 @@
 // THE CHECK (#2865): never merges. The packaged program, rehearsed with a made-up GitHub: its real
 // window, buttons and record. `WEBFORGE_CHECK_CERTS` names a folder with a made-up `key.pem` and
 // `cert.pem`, and `WEBFORGE_CHECK_PROGRAM` the program's folder when it isn't the one just built.
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,12 +30,19 @@ const runtimes = () =>
     { encoding: "utf8" },
   ).stdout.trim();
 
+let started: ChildProcess | undefined;
+
+/** The buttons are links the program cancels, so a click has no navigation to wait for. */
+const press = (page: Page, name: string) =>
+  page.getByText(name, { exact: true }).click({ noWaitAfter: true, timeout: 30_000 });
+
 async function open(env: Record<string, string>) {
   const port = 41_000 + Math.floor(Math.random() * 20_000);
   const child = spawn(executable, [`--remote-debugging-port=${port}`], {
     stdio: "ignore",
     env: { ...process.env, ...env },
   });
+  started = child;
   const exited = once(child, "exit");
   let page: Page | undefined;
   await expect(async () => {
@@ -51,6 +58,15 @@ const rehearsal = { WEBFORGE_CHECK_REHEARSAL: certificates };
 test.beforeEach(() => {
   rmSync(record, { force: true });
   rmSync(data, { recursive: true, force: true, maxRetries: 10 });
+});
+// A test that failed leaves its program open, which would hold the next one's files.
+test.afterEach(async () => {
+  if (started !== undefined && started.exitCode === null) {
+    const ended = once(started, "exit");
+    started.kill();
+    await ended;
+  }
+  started = undefined;
 });
 test.setTimeout(150_000);
 
@@ -72,12 +88,12 @@ test("signs in, checks, shows the record and saves it", async () => {
   const { page, exited } = await open(rehearsal);
   await expect(page.locator("#title")).toHaveText("Type this code at GitHub", { timeout: 30_000 });
   await expect(page.locator("#code")).toHaveText("MADE-UPCD");
-  await page.getByText("Open GitHub", { exact: true }).click();
+  await press(page, "Open GitHub");
   await expect(page.locator("#title")).toHaveText("This is everything it recorded", {
     timeout: 100_000,
   });
   expect(existsSync(record)).toBe(false);
-  await page.getByText("Save", { exact: true }).click();
+  await press(page, "Save");
   await expect(page.locator("#title")).toHaveText("Saved");
   const text = readFileSync(record, "utf8");
   const saved = JSON.parse(text);
@@ -98,7 +114,7 @@ test("signs in, checks, shows the record and saves it", async () => {
 
 test("closing the window part-way ends everything and saves nothing", async () => {
   const { page, exited } = await open(rehearsal);
-  await page.getByText("Open GitHub", { exact: true }).click({ timeout: 30_000 });
+  await press(page, "Open GitHub");
   await expect(page.locator("#text")).toContainText("Sending a made-up message", {
     timeout: 60_000,
   });
