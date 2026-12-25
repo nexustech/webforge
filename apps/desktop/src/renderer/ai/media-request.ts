@@ -79,6 +79,7 @@ const notFound = (requestId: number): AiResponse => ({
 
 /** What an app is told of a picture that isn't as the person's own file is (#2861). */
 const changeOf = ({ fileName, type, size }: ChangedImage): string =>
+  // pieces: words for an AI app, in English like the rest of its answer
   [
     type === undefined ? "" : `converted from "${fileName}"`,
     size === undefined ? "" : "made smaller",

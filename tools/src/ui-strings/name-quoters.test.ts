@@ -65,10 +65,11 @@ describe("names quoted before t() (#1941)", () => {
     expect(isNameQuotingChecked("packages/editor-ui/src/Row.tsx")).toBe(true);
   });
 
-  it("lists the four files the app has, each with its reason", () => {
+  it("lists the files the app has, each with its reason", () => {
     expect(Object.keys(NAME_QUOTERS).toSorted()).toEqual([
       "apps/desktop/src/renderer/clipboard/element-clipboard.ts",
       "apps/desktop/src/renderer/media/MediaPanel.tsx",
+      "apps/desktop/src/renderer/media/import-media.ts",
       "packages/commands/src/plan-command.ts",
       "packages/site-components/src/component-label.ts",
     ]);
