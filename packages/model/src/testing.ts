@@ -174,3 +174,64 @@ export const withPngChunks = (png: Uint8Array, ...chunks: readonly Uint8Array[])
 /** `png` saying it's shown at `orientation` (EXIF's 1 to 8); its pixels stay as they are (#2792). */
 export const withPngOrientation = (png: Uint8Array, orientation: number, littleEndian = false) =>
   withPngChunks(png, pngChunk("eXIf", orientationExif(orientation, littleEndian)));
+
+/** A WebP chunk of `type` (four letters) holding `data`, with the byte that evens it out. */
+export function webpChunk(type: string, data: Uint8Array): Uint8Array {
+  const chunk = new Uint8Array(8 + data.length + (data.length % 2));
+  for (let index = 0; index < 4; index += 1) chunk[index] = type.charCodeAt(index);
+  new DataView(chunk.buffer).setUint32(4, data.length, true);
+  chunk.set(data, 8);
+  return chunk;
+}
+
+/** A WebP file of `chunks`: its RIFF header, then each. */
+export function webpOf(...chunks: readonly Uint8Array[]): Uint8Array {
+  const data = withInserted(new Uint8Array([0x57, 0x45, 0x42, 0x50]), 4, ...chunks);
+  return webpChunk("RIFF", data);
+}
+
+/** The VP8X chunk of a WebP of `width` × `height`, with its `flags`: 0x02 says it's animated. */
+export function webpExtended(width: number, height: number, flags = 0): Uint8Array {
+  const data = new Uint8Array(10);
+  const view = new DataView(data.buffer);
+  data[0] = flags;
+  // Three bytes each, low first.
+  view.setUint32(4, width - 1, true);
+  view.setUint16(7, (height - 1) & 0xffff, true);
+  view.setUint8(9, (height - 1) >> 16);
+  return webpChunk("VP8X", data);
+}
+
+/**
+ * The start of a WebP's picture, claiming `width` × `height`: enough for its size to be read, not
+ * to be decoded. `lossless` as a logo is saved, and then `transparent` in the same chunk.
+ */
+export function webpPicture(
+  width: number,
+  height: number,
+  { lossless = false, transparent = false } = {},
+): Uint8Array {
+  const data = new Uint8Array(10);
+  const view = new DataView(data.buffer);
+  if (lossless) {
+    data[0] = 0x2f;
+    const bits = (width - 1) | ((height - 1) << 14) | (transparent ? 1 << 28 : 0);
+    view.setUint32(1, bits >>> 0, true);
+    return webpChunk("VP8L", data);
+  }
+  data.set([0, 0, 0, 0x9d, 0x01, 0x2a]);
+  view.setUint16(6, width, true);
+  view.setUint16(8, height, true);
+  return webpChunk("VP8 ", data);
+}
+
+/** `webp`, one picture chunk only as the simplest file is, saying it's shown at `orientation`. */
+export function withWebpOrientation(
+  webp: Uint8Array,
+  size: { readonly width: number; readonly height: number },
+  orientation: number,
+): Uint8Array {
+  const exif = webpChunk("EXIF", orientationExif(orientation));
+  // 0x08: it has EXIF.
+  return webpOf(webpExtended(size.width, size.height, 0x08), webp.subarray(12), exif);
+}

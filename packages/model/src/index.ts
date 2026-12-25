@@ -1,3 +1,5 @@
+export type { AddedImage, ImageConversion } from "./added-image.js";
+export { addedImage, MAX_ADDED_PIXELS, usableSize } from "./added-image.js";
 export type { BindableSetting, Bindings } from "./bindings.js";
 export {
   bindableSettingSchema,

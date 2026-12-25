@@ -25,10 +25,12 @@ export type SniffedImage = {
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-const u16 = (bytes: Uint8Array, at: number) => ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
-const u32 = (bytes: Uint8Array, at: number) => u16(bytes, at) * 0x10000 + u16(bytes, at + 2);
+export const u16 = (bytes: Uint8Array, at: number) =>
+  ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
+export const u32 = (bytes: Uint8Array, at: number) => u16(bytes, at) * 0x10000 + u16(bytes, at + 2);
 
-type Size = { readonly width: number; readonly height: number };
+/** A width and a height, in pixels. */
+export type Size = { readonly width: number; readonly height: number };
 
 /** The pixels of an image of `size` that `crop` keeps, at least 1 × 1: all of it without one. */
 export function croppedArea(
@@ -87,7 +89,7 @@ export function exportedFit(size: Size, crop?: ImageCrop): ExportedFit {
 }
 
 /** `stored` as `orientation` shows it: a quarter turn (5 to 8) swaps its width and height. */
-const shownSize = (stored: Size, orientation: number | undefined): Size =>
+export const shownSize = (stored: Size, orientation: number | undefined): Size =>
   orientation !== undefined && orientation >= 5 && orientation <= 8
     ? { width: stored.height, height: stored.width }
     : stored;
@@ -170,7 +172,7 @@ const EXIF_SIGNATURE = [0x45, 0x78, 0x69, 0x66, 0, 0];
  * or count, though its value may be no orientation there is. `chromium` (a PNG's) takes the first
  * that is one short from 1 to 8.
  */
-function exifOrientation(
+export function exifOrientation(
   bytes: Uint8Array,
   tiff: number,
   end: number,
