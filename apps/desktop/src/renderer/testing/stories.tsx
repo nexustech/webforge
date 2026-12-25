@@ -27,9 +27,13 @@ export type StoryFixture = { readonly site?: SiteDoc };
 
 /**
  * A panel story's options: its site, and the height of the box the panels sit in, in CSS pixels,
- * for a panel shown at a slot's real height (640 when left out).
+ * for a panel shown at a slot's real height (640 when left out), and each panel's width, for one
+ * shown in a narrow column (320 when left out).
  */
-export type PanelStoryFixture = StoryFixture & { readonly height?: number };
+export type PanelStoryFixture = StoryFixture & {
+  readonly height?: number;
+  readonly width?: number;
+};
 
 /** A story that draws itself, for a story file's `render`. */
 export type DrawnStory = { readonly render: () => ReactElement };
@@ -67,11 +71,8 @@ function PanelHost({
   register,
   site,
   height,
-}: {
-  readonly register: RegisterPanel;
-  readonly site?: SiteDoc;
-  readonly height?: number;
-}) {
+  width,
+}: PanelStoryFixture & { readonly register: RegisterPanel }) {
   const [registries] = useState(registriesForTest);
   const [session] = useState(() => sessionWith(site));
   useEffect(() => {
@@ -97,6 +98,7 @@ function PanelHost({
             key={id}
             aria-label={title}
             className="flex w-80 flex-col overflow-hidden rounded-md border border-border"
+            style={width === undefined ? undefined : { width }}
           >
             <h2 className="border-b border-border px-3 py-1.5 text-xs font-medium">{title}</h2>
             <div className="min-h-0 flex-1 overflow-auto">

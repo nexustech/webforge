@@ -6,14 +6,14 @@ import { shownRatio } from "../fields/index.js";
 
 /**
  * What `role`'s contrast lacks in `palette`'s colours (below WCAG AA), from the theme's `issues`, as
- * its field says it on the Theme tab and in Theme Studio: in Site Check's words (#1174), with the
- * ratio in Advanced mode only (UI rules §8.3, #1738).
+ * its field says it on the Theme tab and in Theme Studio: in Site Check's words (#1174), `withRatio`
+ * where the colour's code shows too, in either mode (TS-20, UI rules §8.3).
  */
 export function contrastWarnings(
   issues: readonly ContrastIssue[],
   palette: ContrastIssue["palette"],
   role: ColorRole,
-  advanced: boolean,
+  withRatio: boolean,
 ): string[] {
   return issues.flatMap((issue) => {
     if (issue.palette !== palette) return [];
@@ -23,7 +23,7 @@ export function contrastWarnings(
       background: t(COLOUR_ROLE_KEYS[issue.background]),
     };
     return [
-      advanced
+      withRatio
         ? t("theme.contrast.hardToReadRatio", {
             ...pair,
             ratio: shownRatio(issue.ratio),

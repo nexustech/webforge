@@ -54,22 +54,27 @@ async function expectTabPastPreview(
 }
 
 /**
- * At a person's pace, Tab from the Appearance group's Copy button, its tooltip open, goes on to the
- * group's next control, not back to `dialog` itself: the tooltip's description, removed as it
+ * At a person's pace, Tab from the Appearance group's first button, `named` (Copy, or Reset where
+ * nothing can be pasted), its tooltip open, goes on to the group's next control, not back to `dialog` itself: the tooltip's description, removed as it
  * closed mid-Tab, once threw the focus to the dialog, and Tab then went round its top for good
  * (#1672).
  */
-async function expectTabPastTooltip(page: Page, dialog: Locator, where: string): Promise<void> {
+async function expectTabPastTooltip(
+  page: Page,
+  dialog: Locator,
+  named: string,
+  where: string,
+): Promise<void> {
   await test.step(`${where}: Tab past a tooltip`, async () => {
-    const copy = dialog.getByRole("button", { name: "Copy Appearance" });
+    const first = dialog.getByRole("button", { name: named });
     await dialog.getByRole("button", { name: "Appearance", exact: true }).focus();
     await page.keyboard.press("Tab");
-    await expect(copy).toBeFocused();
+    await expect(first).toBeFocused();
     await expect(page.getByRole("tooltip")).toBeVisible();
     await page.keyboard.press("Tab");
     const at = await page.evaluate(() => document.activeElement?.getAttribute("role") ?? null);
-    expect(at, "Tab from Copy Appearance went to the dialog itself").not.toBe("dialog");
-    await expect(copy).not.toBeFocused();
+    expect(at, `Tab from ${named} went to the dialog itself`).not.toBe("dialog");
+    await expect(first).not.toBeFocused();
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   });
 }
@@ -84,7 +89,7 @@ test("Style This… and Theme Studio's previews are passed by the keyboard (#150
   await right.getByRole("tab", { name: "Style" }).click();
   await right.getByRole("button", { name: "Style This Hero…" }).click();
   const style = page.getByRole("dialog", { name: "Style this Hero" });
-  await expectTabPastTooltip(page, style, "Style this Hero");
+  await expectTabPastTooltip(page, style, "Copy Appearance", "Style this Hero");
   // Past the preview's resize handle and its scroll area to the bar at the bottom, and back.
   await expectTabPastPreview(page, style, style.getByRole("tabpanel").first(), "Style this Hero");
   await expectNothingFocusableHidden(page, "Style this Hero");
@@ -94,7 +99,19 @@ test("Style This… and Theme Studio's previews are passed by the keyboard (#150
   await chooseFromMenu(app, page, "Site", "Theme Studio…");
   const studio = page.getByRole("dialog", { name: "Theme Studio" });
   await studio.getByRole("tab", { name: "Sections and elements" }).click();
-  await expectTabPastTooltip(page, studio, "Theme Studio, Sections and elements");
+  // Its Reset is on once something in the group has changed.
+  await studio
+    .locator("[data-field-group]")
+    .filter({ has: page.getByRole("button", { name: "Appearance", exact: true }) })
+    .getByRole("combobox")
+    .first()
+    .selectOption({ index: 1 });
+  await expectTabPastTooltip(
+    page,
+    studio,
+    "Reset Appearance",
+    "Theme Studio, Sections and elements",
+  );
   await expectTabPastPreview(
     page,
     studio,

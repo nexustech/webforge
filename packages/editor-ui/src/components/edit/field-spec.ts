@@ -128,13 +128,16 @@ type FieldSpecs = {
    */
   readonly themeColor: {
     readonly warnings: readonly string[];
-    /** Its hex code beside the picker; not in Simple mode's Theme tab (LF-16). Shown unless false. */
+    /** Its hex code beside the picker; not in the Theme tab's open rows (TS-20). Shown unless false. */
     readonly code?: boolean | undefined;
     /**
      * A shade of it that reads with every colour it's used with, offered under the warnings
-     * (#1174): its value, and a button's words for choosing it, already translated.
+     * (#1174): its value, and a button's words for choosing it, already translated; none when it
+     * reads. Asked for when the row is drawn, so nothing is worked out for a folded group's.
      */
-    readonly suggestion?: { readonly value: unknown; readonly label: string } | undefined;
+    readonly suggestion?:
+      | (() => { readonly value: unknown; readonly label: string } | undefined)
+      | undefined;
   };
   /** Drawn by the app: one of the fonts the app has, chosen in the font picker (2.3a, UX-15). */
   readonly font: Nothing;

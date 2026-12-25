@@ -28,7 +28,7 @@ describe("the words of the theme's settings (2.3a, 5.57)", () => {
   it("names every setting and group in words, never by its id", () => {
     const unnamed = THEME_SETTINGS.filter((setting) => settingLabel(setting) === setting.id);
     expect(unnamed).toEqual([]);
-    expect(THEME_SETTING_GROUPS.filter((group) => groupLabel(group) === group)).toEqual([]);
+    expect(THEME_SETTING_GROUPS.filter(({ id }) => groupLabel(id) === id)).toEqual([]);
     expect(groupLabel("a-group-to-come")).toBe("a-group-to-come");
   });
 

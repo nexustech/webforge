@@ -3,6 +3,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import {
   type ColorRole,
   fontRefSchema,
+  type Oklch,
   oklchSchema,
   TEXT_SIZES,
   type ThemeTokens,
@@ -10,6 +11,7 @@ import {
 import {
   type ContrastIssue,
   contrastIssues,
+  EVERY_COLOUR,
   FONT_PAIRINGS,
   isEssentialColour,
   looksAsBuiltIn,
@@ -18,6 +20,7 @@ import {
   TEXT_PX,
   TEXT_SCALES,
   THEME_PRESETS,
+  THEME_SETTING_GROUPS,
   THEME_SETTINGS,
   type ThemeSetting,
   textScaleOf,
@@ -35,6 +38,7 @@ import {
   setColor,
   setFont,
   setPairing,
+  setPaletteColor,
   setTextScale,
   setTextSize,
   setToken,
@@ -51,58 +55,95 @@ import {
 /** The pairing value of fonts that are no pairing: the person's own choice. */
 const OWN_PAIRING = "own";
 
-/** Simple mode's text size value of sizes set one by one, in Theme Studio or Advanced mode. */
+/** The Text size value of sizes set one by one. */
 const OWN_SCALE = "own";
 
-/** A text style's size: what Advanced mode's tab shows of the type scale. */
-const isSize = (setting: ThemeSetting) => setting.kind === "textStep" && setting.part === "size";
+/** Whether the tab draws `setting`. */
+const isDrawn = (setting: ThemeSetting): boolean => {
+  switch (setting.kind) {
+    // Reversed sections' colours and the person's own are Theme Studio's.
+    case "colour":
+      return setting.palette === "colors";
+    case "ownColours":
+      return false;
+    // A size for each kind of text; its weight and line height are Theme Studio's.
+    case "textStep":
+      return setting.part === "size";
+    default:
+      return true;
+  }
+};
 
-/** Every setting either mode's tab shows: what a change can come back for. */
-const SHOWN: readonly ThemeSetting[] = THEME_SETTINGS.filter(
-  (setting) => setting.essential || isSize(setting),
+/** One row of the Theme tab: the setting it's for, its field's name and the group it's in. */
+type TabRow = { readonly setting: ThemeSetting; readonly name: string; readonly group: string };
+
+/** Each drawn setting's own row. */
+const OWN_ROWS: readonly TabRow[] = THEME_SETTINGS.filter(isDrawn).map((setting) => ({
+  setting,
+  name: themeFieldName(setting),
+  group: setting.group,
+}));
+
+/**
+ * The open colours' second rows, in *Every colour* with the rest, where they show their codes
+ * (TS-20): another row of the same setting, under a name of its own.
+ */
+const SECOND_ROWS: readonly TabRow[] = OWN_ROWS.flatMap(({ setting }) =>
+  setting.kind === "colour" && setting.essential
+    ? [{ setting, name: `${EVERY_COLOUR}.${setting.role}`, group: EVERY_COLOUR }]
+    : [],
 );
 
-/**
- * The settings the Theme tab shows, in its order: the one place Simple and Advanced mode differ.
- * Simple mode shows the essentials, with one Text size for the site (LF-16); Advanced mode a size
- * for each text style in its place.
- */
-export const themeTabSettings = (advanced: boolean): readonly ThemeSetting[] =>
-  SHOWN.filter((setting) => (advanced ? setting.kind !== "textScale" : setting.essential));
+/** The tab's rows by group, in the order they show: the same in Simple and Advanced mode. */
+export const THEME_TAB_ROWS: readonly TabRow[] = THEME_SETTING_GROUPS.flatMap(({ id }) => [
+  ...SECOND_ROWS.filter(({ group }) => group === id),
+  ...OWN_ROWS.filter(({ group }) => group === id),
+]);
 
-/** The setting the Theme tab's field `name` is for, in either mode. */
-export const themeTabSettingOf = (name: string): ThemeSetting | undefined =>
-  SHOWN.find((setting) => themeFieldName(setting) === name);
+const rowOf = (name: string) => THEME_TAB_ROWS.find((row) => row.name === name);
 
-/**
- * The field that shows field `name` in the tab in its mode: its own, or the field of the setting
- * that covers it there. Simple mode's one Text size is what a style's size lands on (LF-16), so the
- * Edit panel's "Theme's: Heading 2" still reaches what sets it.
- */
-export function shownField(name: string, advanced: boolean): string {
-  const shown = themeTabSettings(advanced);
-  const setting = themeTabSettingOf(name);
-  if (setting === undefined || shown.includes(setting)) return name;
-  const cover = shown.find((each) => setting.covers.every((path) => each.covers.includes(path)));
-  return cover === undefined ? name : themeFieldName(cover);
-}
+/** The setting the Theme tab's field `name` is for. */
+export const themeTabSettingOf = (name: string): ThemeSetting | undefined => rowOf(name)?.setting;
+
+/** The group the Theme tab's field `name` is in. */
+export const themeTabGroupOf = (name: string): string | undefined => rowOf(name)?.group;
+
+/** The groups that start folded. */
+export const FOLDED: ReadonlySet<string> = new Set(
+  THEME_SETTING_GROUPS.filter((group) => group.folded).map(({ id }) => id),
+);
 
 /** The theme list's value of one of the person's own themes (2.23): `own:<id>`. */
 const ownValue = (theme: Pick<OwnTheme, "own">) => `own:${theme.own.id}`;
 
-/** A shade of `role` that reads with every colour it's used with, where it doesn't (#1174). */
-function suggestedShade(theme: ThemeTokens, role: ColorRole) {
+/** A shade that reads, and its button's words. */
+type SuggestedShade = { readonly value: Oklch; readonly label: string };
+
+/** Each theme's suggested shades, by role: kept while the theme is, as finding one tries many. */
+const shades = new WeakMap<ThemeTokens, Map<ColorRole, SuggestedShade | undefined>>();
+
+/**
+ * A shade of `role` that reads with every colour it's used with, where it doesn't (#1174). Worked
+ * out once for a theme, which is never changed in place: the fields are made anew at each draw.
+ */
+export function suggestedShade(theme: ThemeTokens, role: ColorRole): SuggestedShade | undefined {
+  const known = shades.get(theme) ?? new Map<ColorRole, SuggestedShade | undefined>();
+  shades.set(theme, known);
+  if (known.has(role)) return known.get(role);
   const shade = readableShade(theme, role);
-  if (shade === undefined) return undefined;
-  const darker = shade.l < theme.colors[role].l;
-  return { value: shade, label: t(darker ? "theme.contrast.darker" : "theme.contrast.lighter") };
+  const darker = shade !== undefined && shade.l < theme.colors[role].l;
+  const suggested =
+    shade === undefined
+      ? undefined
+      : { value: shade, label: t(darker ? "theme.contrast.darker" : "theme.contrast.lighter") };
+  known.set(role, suggested);
+  return suggested;
 }
 
-/** What a field is drawn from: the theme, the person's own themes, the mode, its contrast. */
+/** What a field is drawn from: the theme, the person's own themes and the theme's contrast. */
 type FieldContext = {
   readonly theme: ThemeTokens;
   readonly own: readonly OwnTheme[];
-  readonly advanced: boolean;
   readonly issues: readonly ContrastIssue[];
 };
 
@@ -148,14 +189,20 @@ const pairingLines = () => [
   t("theme.fonts.ownAbout"),
 ];
 
-/** `setting`'s field in the Theme tab, or none for a setting the tab doesn't draw. */
-function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelField | undefined {
-  const { theme, advanced } = context;
+/** A row's field in the Theme tab, or none for a kind the tab doesn't draw. */
+function themeTabField(
+  { setting, name, group }: TabRow,
+  context: FieldContext,
+): EditPanelField | undefined {
+  const { theme } = context;
+  const folded = FOLDED.has(group);
   const common = {
-    name: themeFieldName(setting),
+    name,
     group: "content" as const,
-    optionGroup: { id: setting.group, label: groupLabel(setting.group) },
+    optionGroup: { id: group, label: groupLabel(group) },
     label: settingLabel(setting),
+    // The search finds a group's rows by its name too: "every colour".
+    alsoCalled: groupLabel(group).toLocaleLowerCase(),
   };
   switch (setting.kind) {
     case "theme": {
@@ -170,16 +217,16 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
     }
     case "colour": {
       const { role } = setting;
-      if (setting.palette !== "colors" || !isEssentialColour(role)) return undefined;
       return {
         kind: "themeColor",
         ...common,
         // The page colours only. Reversed sections' colours are Theme Studio's to check and change
         // (2.3b): the tab changes only their brand colours' hue (#200), and many presets have a
         // pair there below AA already (#312).
-        warnings: contrastWarnings(context.issues, "colors", role, advanced),
-        code: advanced,
-        suggestion: suggestedShade(theme, role),
+        // Codes and ratios a step away, in a folded group; words alone in the open rows (TS-20).
+        warnings: contrastWarnings(context.issues, setting.palette, role, folded),
+        code: folded,
+        suggestion: () => suggestedShade(theme, role),
         value: theme.colors[role],
       };
     }
@@ -219,7 +266,6 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
       };
     }
     case "textStep":
-      if (setting.part !== "size") return undefined;
       return {
         kind: "select",
         ...common,
@@ -249,17 +295,13 @@ function themeTabField(setting: ThemeSetting, context: FieldContext): EditPanelF
 }
 
 /**
- * The Theme tab's fields for `theme`, in its groups. Its theme list has the person's own themes
- * first (`own`, 2.23), then the built-in ones. Simple mode shows no codes (LF-16): each colour
- * without its hex code, and one text size for the site, not a size for each style.
+ * The Theme tab's fields for `theme`, in its groups: the same in Simple and Advanced mode, codes and
+ * sizes in groups that start folded (TS-20). Its theme list has the person's own themes first
+ * (`own`, 2.23), then the built-in ones.
  */
-export function themeTabFields(
-  theme: ThemeTokens,
-  own: readonly OwnTheme[],
-  advanced: boolean,
-): EditPanelField[] {
-  const context = { theme, own, advanced, issues: contrastIssues(theme) };
-  return themeTabSettings(advanced).flatMap((setting) => themeTabField(setting, context) ?? []);
+export function themeTabFields(theme: ThemeTokens, own: readonly OwnTheme[]): EditPanelField[] {
+  const context = { theme, own, issues: contrastIssues(theme) };
+  return THEME_TAB_ROWS.flatMap((row) => themeTabField(row, context) ?? []);
 }
 
 /** What a change in the Theme tab is made through. */
@@ -289,9 +331,13 @@ export function applyThemeTabChange(
     case "colour": {
       const { role } = setting;
       const color = oklchSchema.safeParse(value);
-      if (isEssentialColour(role) && color.success) {
-        void followThemeChange(session, setColor(session, asks, role, color.data));
-      }
+      if (!color.success) return;
+      void followThemeChange(
+        session,
+        isEssentialColour(role)
+          ? setColor(session, asks, role, color.data)
+          : setPaletteColor(session, asks, setting.palette, role, color.data),
+      );
       return;
     }
     case "pairing": {

@@ -59,6 +59,12 @@ function optionGroupOf(field: EditPanelField): OptionGroup {
 }
 
 /**
+ * What the option group `id` on `tab` is known by among the closed ones (`closedGroups`): `tab:id`,
+ * for an app that starts one closed.
+ */
+export const optionGroupKey = (tab: FieldGroup, id: string): string => `${tab}:${id}`;
+
+/**
  * `fields` by option group, in the order each group's first field comes. A group is known as
  * `tab:id`: each tab's groups are its own, so closing Style's Text leaves Content's open.
  */
@@ -66,7 +72,7 @@ function optionGroupsOf(tab: FieldGroup, fields: readonly EditPanelField[]) {
   const groups = new Map<string, { id: string; label: string; fields: EditPanelField[] }>();
   for (const field of fields) {
     const { id, label } = optionGroupOf(field);
-    const key = `${tab}:${id}`;
+    const key = optionGroupKey(tab, id);
     const group = groups.get(key) ?? { id, label, fields: [] };
     group.fields.push(field);
     groups.set(key, group);
@@ -266,7 +272,8 @@ export function FieldList({
                 aria-expanded={open}
                 aria-controls={open ? bodyId : undefined}
                 className={cn(
-                  "flex h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
+                  // At least 28 px: a long name takes a second line in a narrow column.
+                  "flex min-h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
                   "focus-visible:focus-ring-inset",
                   changed.length > 0 ? "text-ring" : "text-foreground",
                 )}
@@ -342,17 +349,20 @@ export function FieldList({
                   </>
                 )}
               />
-              <GroupButton label={t("editPanel.group.copy", { group: name })} onClick={copy}>
-                <CopyIcon />
-              </GroupButton>
+              {/* Both or neither: a copy with nowhere to paste it does nothing. */}
               {onPaste === undefined ? null : (
-                <GroupButton
-                  label={t("editPanel.group.paste", { group: name })}
-                  onClick={paste}
-                  why={reason(pasteWhy)}
-                >
-                  <ClipboardPasteIcon />
-                </GroupButton>
+                <>
+                  <GroupButton label={t("editPanel.group.copy", { group: name })} onClick={copy}>
+                    <CopyIcon />
+                  </GroupButton>
+                  <GroupButton
+                    label={t("editPanel.group.paste", { group: name })}
+                    onClick={paste}
+                    why={reason(pasteWhy)}
+                  >
+                    <ClipboardPasteIcon />
+                  </GroupButton>
+                </>
               )}
               {onResetToDefault === undefined ? null : (
                 <GroupButton
