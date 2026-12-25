@@ -73,6 +73,8 @@ const SITE_CHANNELS = [
   "netlify:create-site",
   "netlify:test-saved",
   "netlify:check-access",
+  // One of its own components (6.23), trusted for this opening's site.
+  "components:draw",
 ] as const;
 
 /** The others, and why none of them needs the opening. */

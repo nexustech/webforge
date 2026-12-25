@@ -5,8 +5,8 @@ import type { WebforgeApp } from "./launch.js";
 import { expect, test as fixture } from "./test.js";
 
 // The component compiler (6.22, ADR 0028 point 1), as it's built: a utility process that only
-// compiles a site's own components. Nothing in the app asks for a compile until C3 (#2161), so the
-// test starts the built process itself, under its own name, as main does (component-compiler.ts).
+// compiles a site's own components. The test starts the built process itself, under its own name, as
+// main does (component-compiler.ts), to see how each goes; component-view.spec.ts draws through it.
 // A hostile source takes that process alone: the canvas's styles carry on, and no crash is written.
 
 const CARD = `import { useId } from "react";
