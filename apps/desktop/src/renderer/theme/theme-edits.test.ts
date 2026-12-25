@@ -10,7 +10,14 @@ import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { Announcement } from "../editor/editor-session.js";
 import { siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
-import { answering, BRAND, RED, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
+import {
+  answering,
+  BRAND,
+  RED,
+  setUp,
+  toastsOf,
+  whileSaving,
+} from "../testing/theme-edits.test-helper.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { TOKEN_CONTROLS } from "./theme-controls.js";
 import {
@@ -69,19 +76,6 @@ describe("the Theme tab's edits (2.3a)", () => {
 
   it("keeps both of two changes made while a version is saved, each writing only its own part", async () => {
     const { session, theme } = setUp();
-    /** Makes `changes` in turn while the version is still being saved, then lets it finish. */
-    const whileSaving = async (
-      ...changes: ((asks: ReturnType<typeof themeAsksForTest>) => Promise<boolean>)[]
-    ) => {
-      let saved = () => {};
-      const saving = new Promise<void>((resolve) => {
-        saved = resolve;
-      });
-      const siteWide = { ...siteWideForTest(), beforeUnaskedChange: () => saving };
-      const made = changes.map((change) => change({ ...themeAsksForTest(), siteWide }));
-      saved();
-      expect(await Promise.all(made)).toEqual(changes.map(() => true));
-    };
 
     await whileSaving(
       (asks) => setTextStep(session, asks, "h1", { weight: 300 }),

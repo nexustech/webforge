@@ -112,7 +112,9 @@ export type OwnColorUses =
 
 /**
  * Deletes colour `id` (TC-1b): one step, with its uses as `uses` says, so none is left referring
- * to a colour the theme no longer has. `isColorField` tells which fields hold colours.
+ * to a colour the theme no longer has. `isColorField` tells which fields hold colours. Both colours
+ * are looked up as the change is made, as another may have changed or deleted them while it waited
+ * ({@link changeTheme}): uses whose new colour is gone by then are kept as one-offs instead.
  */
 export function deleteOwnColor(
   session: ThemeSession,
@@ -126,28 +128,28 @@ export function deleteOwnColor(
   if (uses.kind === "replace" && !theme(session).ownColors?.some((each) => each.id === uses.to)) {
     return Promise.resolve(false);
   }
-  const rewrite =
-    uses.kind === "replace"
-      ? toOwnColor(uses.to)
-      : (ref: ColorRef) =>
-          formatColorRef({
-            // As it looks now on the page: its shade worked out, the same everywhere from now on.
-            base: {
-              hex: hexOf(ref.shade === undefined ? was.color : shadeOf(was.color, ref.shade)),
-            },
-            ...(ref.opacity === undefined ? {} : { opacity: ref.opacity }),
-          });
+  let color = was.color;
+  const asOneOff = (ref: ColorRef) =>
+    formatColorRef({
+      // As it looks on the page: its shade worked out, the same everywhere from now on.
+      base: { hex: hexOf(ref.shade === undefined ? color : shadeOf(color, ref.shade)) },
+      ...(ref.opacity === undefined ? {} : { opacity: ref.opacity }),
+    });
   return changeTheme(
     session,
     asks,
     t("theme.history.ownDeleted", { name: was.name }),
     undefined,
     (tokens) => {
-      tokens.ownColors = (tokens.ownColors ?? []).filter((each) => each.id !== id);
+      const colors = tokens.ownColors ?? [];
+      color = { ...(colors.find((each) => each.id === id)?.color ?? color) };
+      tokens.ownColors = colors.filter((each) => each.id !== id);
     },
     {
       site: (draft) => {
-        rewriteOwnColorUses(draft, id, isColorField, rewrite);
+        const replaced =
+          uses.kind === "replace" && draft.theme.ownColors?.some((each) => each.id === uses.to);
+        rewriteOwnColorUses(draft, id, isColorField, replaced ? toOwnColor(uses.to) : asOneOff);
       },
     },
   );
@@ -190,7 +192,8 @@ export async function addOneOffToOwnColors(
 /**
  * Gives every use of one-off colour `hex` the nearest of the person's colours (TC-4, #1222), each
  * keeping its opacity: one step, named for both, its toast saying how far it reached, with Undo
- * (LF-15). The colour's name, or undefined while they have none. Nothing in the theme changes, so
+ * (LF-15). The colour's name, or undefined while they have none, or if it's deleted while the
+ * change waits for a version to be saved: then nothing changes. Nothing in the theme changes, so
  * a built-in theme stays as it is. The step's label names no hex, as it's kept and shown in either
  * mode; the toast names it in Advanced mode only (UI rules §8.3, #1738).
  */
@@ -203,29 +206,32 @@ export async function applyNearestOwnColor(
 ): Promise<string | undefined> {
   const nearest = nearestColour(hexToOklch(hex), theme(session).ownColors ?? []);
   if (nearest === undefined) return undefined;
-  const label = t("theme.history.oneOffToNearest", { name: nearest.name });
+  const labelOf = (name: string) => t("theme.history.oneOffToNearest", { name });
   const site = session.history.document.getState();
   const uses = oneOffUsesIn(site, isColorField).find((each) => each.hex === hex.toLowerCase());
   const pages = pagesShowing(site, uses?.uses ?? []);
   await asks.siteWide.beforeUnaskedChange({
-    action: label,
-    confirm: label,
+    action: labelOf(nearest.name),
+    confirm: labelOf(nearest.name),
     destructive: false,
     affectedPages: pages,
   });
+  // Looked up again after the wait: it may have been deleted or renamed meanwhile.
+  const now = theme(session).ownColors?.find((each) => each.id === nearest.id);
+  if (now === undefined) return undefined;
   session.edit(
     "props",
-    label,
+    labelOf(now.name),
     (draft) => {
       rewriteOneOffUses(draft, hex, isColorField, toOwnColor(nearest.id));
     },
     {
       announce: advanced
-        ? plural("theme.changed.oneOffToNearest", pages, { name: nearest.name, hex })
-        : plural("theme.changed.oneOffToNearestSimple", pages, { name: nearest.name }),
+        ? plural("theme.changed.oneOffToNearest", pages, { name: now.name, hex })
+        : plural("theme.changed.oneOffToNearestSimple", pages, { name: now.name }),
     },
   );
-  return nearest.name;
+  return now.name;
 }
 
 /**
