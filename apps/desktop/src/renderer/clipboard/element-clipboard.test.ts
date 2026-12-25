@@ -537,6 +537,19 @@ describe("copy and paste (1.25)", () => {
       });
       return session;
     };
+    /** Types `text` in {@link withHeading}'s Heading, on the canvas. */
+    const type = (session: EditorSession, text: string) =>
+      session.edit(
+        "text",
+        "Edited Heading text",
+        (draft) => {
+          const heading = draft.pages[draft.homePageId]?.doc.content.find(
+            ({ props }) => props.id === "daily",
+          );
+          if (heading !== undefined) heading.props.text = text;
+        },
+        { coalesceKey: "text:home:daily:text" },
+      );
     /** What each Image among `nodes` shows, inside a Section too. */
     const imagesIn = (nodes: readonly NodeDoc[]): unknown[] =>
       nodes.flatMap(({ type, props }) => [
@@ -677,33 +690,58 @@ describe("copy and paste (1.25)", () => {
       expect(together.said).toEqual([]);
     });
 
+    it.each([
+      ["a Heading", "daily"],
+      ["a Hero", "hero"],
+    ])("keeps a slow paste from replacing the one begun after it, into %s", async (_name, id) => {
+      const session = id === "hero" ? withHero() : withHeading();
+      select(session, id);
+      const quick = { ...photo, id: "quick" as MediaId, fileName: "quick.png" };
+      const answer = Promise.withResolvers<ClipboardReadResult>();
+      const notify = vi.fn();
+
+      const slow = pasteElements(session, { read: () => answer.promise }, notify);
+      expect(await pasteElements(session, media([quick]), notify)).toBe(true);
+      const before = structuredClone(content(session));
+      answer.resolve({ status: "media", items: [photo], rejected: [] });
+
+      expect(await slow).toBe(true);
+      expect(JSON.stringify(before)).toContain('"mediaId":"quick"');
+      expect(content(session)).toEqual(before);
+      expect(site(session).media[photo.id]).toMatchObject({ fileName: "shop.jpg" });
+      expect(notify).toHaveBeenCalledExactlyOnceWith("Added “shop.jpg” to Media");
+    });
+
+    it("knows of text the canvas still held back as a paste answered", async () => {
+      const session = withHeading();
+      select(session, "daily");
+      session.onSendHeldText(async () => {
+        type(session, "Our bread");
+      });
+      const notify = vi.fn();
+
+      expect(await pasteElements(session, media([photo]), notify)).toBe(true);
+
+      expect(session.ui.getState().nodeId).toBe("daily");
+      expect(imagesIn(content(session))).toEqual([]);
+      expect(notify).toHaveBeenCalledExactlyOnceWith("Added “shop.jpg” to Media");
+    });
+
     it("leaves someone typing in the element they pasted into where they are", async () => {
       const session = withHeading();
-      const type = (text: string) =>
-        session.edit(
-          "text",
-          "Edited Heading text",
-          (draft) => {
-            const heading = draft.pages[draft.homePageId]?.doc.content.find(
-              ({ props }) => props.id === "daily",
-            );
-            if (heading !== undefined) heading.props.text = text;
-          },
-          { coalesceKey: "text:home:daily:text" },
-        );
       select(session, "daily");
       // Typed and left before the paste: that's no reason not to place it.
-      type("Our bread");
+      type(session, "Our bread");
       const notify = vi.fn();
 
       const pasting = pasteElements(session, media([photo]), notify);
-      type("Our bread and cakes");
+      type(session, "Our bread and cakes");
       const alsoPasting = pasteElements(
         session,
         media([{ ...photo, id: "two" as MediaId, fileName: "two.jpg" }]),
         notify,
       );
-      type("Our bread and cakes, daily");
+      type(session, "Our bread and cakes, daily");
 
       expect(await pasting).toBe(true);
       expect(await alsoPasting).toBe(true);

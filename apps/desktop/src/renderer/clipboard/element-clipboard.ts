@@ -63,7 +63,7 @@ import { siteSession } from "../storage/index.js";
 /** The parts of an editor session copying and pasting use. */
 export type ClipboardSession = Pick<
   EditorSession,
-  "history" | "ui" | "edit" | "library" | "select"
+  "history" | "ui" | "edit" | "library" | "select" | "sendHeldText"
 >;
 
 /** How undo labels and messages name an element: its Layers name, else its component's name. */
@@ -354,7 +354,7 @@ type Place = ReturnType<typeof placeOf>;
 /** Where a paste still being read was begun, and whether the person has gone elsewhere since. */
 type Begun = { at: Place; moved: boolean };
 
-/** The pastes being read, by session. */
+/** The pastes being read, by session, in the order they were begun. */
 const readings = new WeakMap<ClipboardSession, Set<Begun>>();
 
 function pastesBeingRead(session: ClipboardSession): Set<Begun> {
@@ -401,15 +401,24 @@ export async function pasteElements(
     reportFailure("clipboard.paste", error);
     result = { status: "failed", reason: "unknown" };
   }
-  reading.delete(begun);
+  // Text typed meanwhile that the canvas holds back is recorded first, so it's known of.
+  await session.sendHeldText();
   const now = placeOf(session);
+  const { pages, layout, sharedSections } = session.history.document.getState();
   const pasted = placeRead(session, result, notify, linked, level, stillThere(begun, now));
-  // What this one selected is no move of the person's, for a paste begun meanwhile.
   const after = placeOf(session);
+  const site = session.history.document.getState();
+  const placed =
+    site.pages !== pages || site.layout !== layout || site.sharedSections !== sharedSections;
+  // One begun after this goes on from what this one selected, which is no move of the person's. One
+  // begun before it, and slower, would replace what this one placed: it goes to Media only.
+  let earlier = true;
   for (const other of reading) {
-    if (stillThere(other, now)) other.at = after;
-    else other.moved = true;
+    if (other === begun) earlier = false;
+    else if ((earlier && placed) || !stillThere(other, now)) other.moved = true;
+    else other.at = after;
   }
+  reading.delete(begun);
   return pasted;
 }
 

@@ -43,14 +43,6 @@ export function registerClipboardCommands(
   // From the selection as it is now, several included (#2251), as `area.ts` sends it on.
   let selected = selectionCount(session.ui.getState());
   let locked = false;
-  // Text typed while a slow paste is read is recorded before it's placed, so it's known of.
-  const source: PasteSource = {
-    read: async () => {
-      const read = await clipboard.read();
-      beforeAction();
-      return read;
-    },
-  };
   // Why each is off, if it is: nothing to copy, more than one, or Content mode's lock (M3) on a
   // change.
   const noSelection = () => countRefusal(selected);
@@ -82,7 +74,7 @@ export function registerClipboardCommands(
       menu: "edit",
       run: async () => {
         beforeAction();
-        await pasteElements(session, source, notify, false, level());
+        await pasteElements(session, clipboard, notify, false, level());
       },
     }),
     registry.register({
@@ -91,7 +83,7 @@ export function registerClipboardCommands(
       menu: "edit",
       run: async () => {
         beforeAction();
-        await pasteElements(session, source, notify, true, level());
+        await pasteElements(session, clipboard, notify, true, level());
       },
     }),
   );
