@@ -129,8 +129,8 @@ const BRAND_COLORS: readonly ColorRole[] = ["primary", "secondary", "accent"];
  * wherever they change (the Theme tab, Theme Studio's Page column, colours from an image; #200,
  * #457 review). A brand colour carries its hue and chroma into reversed sections, at the lightness
  * they have it, when the theme has reversed colours of its own; a theme without them shows its page
- * colours there, so they follow as they are. Only a reversed colour's own row, in the Theme tab or Theme
- * Studio, changes reversed sections' colours on their own.
+ * colours there, so they follow as they are. Only a reversed colour's own row, in the Theme tab or
+ * Theme Studio, changes reversed sections' colours on their own.
  */
 function setPageColor(tokens: ThemeTokens, role: ColorRole, color: Oklch): void {
   tokens.colors[role] = { ...color };
@@ -216,7 +216,8 @@ function unaskedCopy(
  *
  * It waits first, for a question or while Version History saves a version, and another change can be
  * made meanwhile. So `recipe` works from the tokens it's given and writes only what it changes:
- * a value read from the theme before the call would put back what the other change replaced.
+ * a value read from the theme before the call would put back what the other change replaced. And a
+ * change the theme already has by then, as when the same font is chosen twice, makes no step.
  */
 export async function changeTheme(
   session: ThemeSession,
@@ -248,6 +249,10 @@ export async function changeTheme(
   }
   // Read after any wait: the theme as it is when the change is made.
   const now = theme(session);
+  // What else a step changes in the site goes with its theme's change, so none is needed either.
+  const next = structuredClone(now);
+  recipe(next);
+  if (sameJson(next, now)) return false;
   const own =
     !keepBuiltIn && now.own === undefined
       ? unaskedCopy(session, now.preset, asks.names)

@@ -95,6 +95,29 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(theme().fonts).toEqual({ heading: lora, body: lora, accent: pacifico });
   });
 
+  it("makes one step of the same choice made twice while a version is saved, and says it once", async () => {
+    const { session, labels, theme } = setUp();
+    const said = toastsOf(session);
+    const lora = { family: "Lora", fallback: "serif" } as const;
+    const twice = async (change: (asks: ReturnType<typeof themeAsksForTest>) => Promise<boolean>) =>
+      expect(await whileSaving(change, change)).toEqual([true, false]);
+
+    await twice((asks) => setFont(session, asks, "heading", lora));
+    await twice((asks) => setPaletteColor(session, asks, "colors", "primary", RED));
+    await twice((asks) => setPaletteColor(session, asks, "inverse", "neutral", BRAND));
+    await twice((asks) => setTextStep(session, asks, "h1", { weight: 300 }));
+    expect(labels()).toEqual([
+      "Changed fonts",
+      "Changed brand colour",
+      "Changed Neutral colour in reversed sections",
+      "Changed text style for Heading 1",
+    ]);
+    expect(said).toHaveLength(3);
+    // Each step undoes something.
+    session.history.undo();
+    expect(theme().typeScale.h1.weight).toBe(700);
+  });
+
   it("sets a token as one step named for its group, and none for the value it has", async () => {
     const { session, labels, theme } = setUp();
     const notices: Announcement[] = [];
