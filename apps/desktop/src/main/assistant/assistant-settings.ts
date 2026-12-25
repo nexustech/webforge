@@ -13,12 +13,7 @@ import { localDay } from "../../shared/local-day.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailure, logFailures } from "../log.js";
-import {
-  keptProviderSchema,
-  PROVIDER_KEYS,
-  providerOf,
-  settingsOf,
-} from "./assistant-providers.js";
+import { keptProviderSchema, providerOf, settingsOf } from "./assistant-providers.js";
 import { preselected } from "./models.js";
 
 /**
@@ -49,6 +44,7 @@ const knownReach = (reach: string) => REACHES.find((each) => each === reach);
 
 /** How many names `keysLeft` holds at most: far more than there are keys. */
 const MAX_KEYS_LEFT = 20;
+const keyLeftSchema = z.string().min(1).max(100);
 
 /**
  * A provider or a consent's reach that only a newer version knows (6.37a) is kept as that version
@@ -87,7 +83,7 @@ const fileSchema = z.strictObject({
    * they're gone. Any name, as a newer version may leave one this one doesn't know. Left out when
    * there are none: a version from before it reads the file as damaged.
    */
-  keysLeft: z.array(z.string().min(1).max(100)).max(MAX_KEYS_LEFT).exactOptional(),
+  keysLeft: z.array(keyLeftSchema).max(MAX_KEYS_LEFT).exactOptional(),
 });
 
 export type AssistantFile = z.infer<typeof fileSchema>;
@@ -119,22 +115,21 @@ export const covers = (given: KeptReach, now: ConsentReach) =>
   (now.reach === "this-computer" ||
     (given.reach === now.reach && (now.reach !== "server" || given.host === now.host)));
 
-/** Whether `name` is a key this version knows, and so deletes on *Turn off* and speaks of. */
-const isKnownKey = (name: string) => PROVIDER_KEYS.some((known) => known === name);
+/** The keys *Turn off* couldn't delete, one only a newer version knows among them (#2865). */
+export const keysLeftOf = (file: AssistantFile): readonly string[] => file.keysLeft ?? [];
 
-/** The keys left by *Turn off* that this version can speak of: a newer version's aren't said. */
-export const keysLeftOf = (file: AssistantFile): readonly string[] =>
-  (file.keysLeft ?? []).filter(isKnownKey);
-
-/** `file` with `names` as the keys left, the field left out when there are none. */
+/**
+ * `file` with `names` as the keys left, the field left out when there are none. The credential
+ * store may hold any name: one the schema wouldn't read back is left out, as it would have the
+ * whole file taken for damaged.
+ */
 const withKeysLeft = (file: AssistantFile, names: readonly string[]): AssistantFile => {
   const { keysLeft: _before, ...rest } = file;
-  return names.length === 0 ? rest : { ...rest, keysLeft: names.slice(0, MAX_KEYS_LEFT) };
+  const keysLeft = names
+    .filter((name) => keyLeftSchema.safeParse(name).success)
+    .slice(0, MAX_KEYS_LEFT);
+  return keysLeft.length === 0 ? rest : { ...rest, keysLeft };
 };
-
-/** `file` with `left` as the keys this version left, a newer version's names kept beside them. */
-const leaving = (file: AssistantFile, left: readonly string[]) =>
-  withKeysLeft(file, [...left, ...(file.keysLeft ?? []).filter((name) => !isKnownKey(name))]);
 
 /** A calendar month's key in this computer's time zone: `2026-11`. */
 const monthKey = (date: Date) => localDay(date).slice(0, 7);
@@ -306,7 +301,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
             return now.reach === "newer-version"
               ? file
               : // The keys left are wanted again (#2755).
-                leaving({ ...file, consentVersion: version, consentReach: now }, []);
+                withKeysLeft({ ...file, consentVersion: version, consentReach: now }, []);
           }),
         );
       } else {
@@ -323,7 +318,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
                 // What's kept anew is counted from here: one left now is left again.
                 keptAnew.clear();
                 return write((file) =>
-                  leaving(
+                  withKeysLeft(
                     { ...file, consentVersion: null, consentReach: null },
                     options.keys.undeleted(),
                   ),

@@ -13,6 +13,7 @@ type Source =
   | "setSettings"
   | "setItem"
   | "setPosts"
+  | "setDrawings"
   | "page"
   | "export";
 
@@ -73,6 +74,8 @@ export const RENDER_CONTEXT_SOURCES = {
   pageAddress: "setItem",
   // The site's posts, for Latest posts (6.10b): set again when they change.
   posts: "setPosts",
+  // What the site's own components drew (C4): set again as each drawing arrives.
+  drawing: "setDrawings",
   setting: "setSettings",
   emptySetting: "setSettings",
   openingHours: "setSettings",

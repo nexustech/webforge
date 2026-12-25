@@ -189,7 +189,8 @@ export type ComponentDef = {
   /**
    * One of the site's own components (C1, ADR 0028), not Webforge's: its id in the site's
    * `components` part and the contract it was written for. Its fields and defaults are its
-   * descriptor's; nothing draws it until C4 (`drawableIn`).
+   * descriptor's; the canvas draws it (`RenderContext.drawing`), and no build does until C5
+   * (`drawableIn`).
    */
   readonly stored?: { readonly id: string; readonly contract: number };
 };

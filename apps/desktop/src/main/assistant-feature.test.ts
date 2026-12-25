@@ -9,14 +9,16 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 
 const given = vi.hoisted(() => ({
   options: undefined as AssistantServiceOptions | undefined,
-  /** The service the feature made last: its `endAll`. */
-  service: undefined as { readonly endAll: () => void } | undefined,
+  /** The service the feature made last: what ends what's under way. */
+  service: undefined as
+    | { readonly endAll: () => void; readonly endGitHubSignIn: () => void }
+    | undefined,
 }));
 vi.mock("./assistant/assistant-service.js", () => ({
   createAssistantService: (options: AssistantServiceOptions) => {
     given.options = options;
     // A site that's no longer open: each call answers at once.
-    given.service = { endAll: vi.fn() };
+    given.service = { endAll: vi.fn(), endGitHubSignIn: vi.fn() };
     return {
       ...given.service,
       send: vi.fn(async () => ({ status: "no-site" })),
@@ -61,6 +63,7 @@ function registered(saved: SaveVersionResult) {
     tools,
     feature,
     endAll: vi.mocked(given.service.endAll),
+    endGitHubSignIn: vi.mocked(given.service.endGitHubSignIn),
     fake,
   };
 }
@@ -88,6 +91,21 @@ describe("assistantFeature (6.9a, #985)", () => {
     const { options, tools } = registered({ status: "skipped" });
     options.cancelQuestions();
     expect(tools.cancel).toHaveBeenCalledWith("assistant");
+  });
+});
+
+describe("a sign-in to GitHub (6.37b)", () => {
+  it("isn't offered yet", () => {
+    expect(registered({ status: "skipped" }).options.gitHub.offered).toBe(false);
+  });
+
+  it("ends with the window's page, which shows its code, and not with a site", () => {
+    const { feature, endGitHubSignIn } = registered({ status: "skipped" });
+    feature.site?.closed?.();
+    expect(endGitHubSignIn).not.toHaveBeenCalled();
+    feature.page?.loading?.();
+    feature.page?.gone?.();
+    expect(endGitHubSignIn).toHaveBeenCalledTimes(2);
   });
 });
 

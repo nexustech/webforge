@@ -141,6 +141,10 @@ function setUp(
         openStore();
         return keys.has(key);
       },
+      names: async (prefix) => {
+        openStore();
+        return [...keys.keys()].filter((key) => key.startsWith(prefix));
+      },
       set: async (key, secret) => {
         await options.keeping?.();
         keys.set(key, secret);
@@ -151,6 +155,7 @@ function setUp(
         keys.delete(key);
       },
     },
+    gitHub: { offered: false, clientId: undefined },
     signIn: {
       start: async () =>
         options.signIn === "cancelled"
@@ -360,6 +365,33 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       const deleted = await restarted.setEnabled(false, ASSISTANT_CONSENT_VERSION);
       expect(deleted.keyNotDeleted).toBe(false);
       expect(keys.size).toBe(0);
+    });
+
+    it("is said of one only a newer version knows too, until it's deleted (#2865)", async () => {
+      const NEWER = "assistant/of-a-newer-version";
+      const undeletable = new Set([NEWER]);
+      const { service, keys, dir } = setUp({ undeletable });
+      keys.set(NEWER, "a-newer-key");
+      await off(service);
+      const restarted = setUp({ undeletable, keys, dir }).service;
+      expect(await said(restarted)).toBe(true);
+      undeletable.clear();
+      const deleted = await restarted.setEnabled(false, ASSISTANT_CONSENT_VERSION);
+      expect(deleted.keyNotDeleted).toBe(false);
+      expect(keys.size).toBe(0);
+    });
+
+    it("keeps saying so of one it couldn't list as it was tried again (#2865)", async () => {
+      const NEWER = "assistant/of-a-newer-version";
+      const undeletable = new Set([NEWER]);
+      const unreadable = { now: false };
+      const { service, keys } = setUp({ undeletable, unreadable });
+      keys.set(NEWER, "a-newer-key");
+      await off(service);
+      unreadable.now = true;
+      await off(service);
+      unreadable.now = false;
+      expect(await said(service)).toBe(true);
     });
 
     it("isn't said once the assistant is on again, nor after it's turned off as it should", async () => {

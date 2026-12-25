@@ -56,7 +56,7 @@ import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
 /**
- * The assistant's limits (`REPLY_CAPS`, assistant-loop.ts); the higher output cap the trial also
+ * The assistant's limits (`REPLY_CAPS`, reply-rules.ts); the higher output cap the trial also
  * measures.
  */
 const ASSISTANT_CAPS = { toolCalls: 25, modelCalls: 12, maxTokens: 4096 } as const;

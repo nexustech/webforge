@@ -116,7 +116,10 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "assistant:update": "the assistant's settings, the app's, whichever site is open",
   "assistant:sign-in": "the assistant's OpenRouter sign-in, the app's, whichever site is open",
   "assistant:finish-sign-in": "the assistant's OpenRouter sign-in, the app's",
-  "assistant:cancel-sign-in": "the assistant's OpenRouter sign-in, the app's",
+  "assistant:cancel-sign-in": "the assistant's sign-in, OpenRouter's or GitHub's, the app's",
+  "assistant:github-code": "the assistant's GitHub sign-in, the app's, whichever site is open",
+  "assistant:github-signed-in": "the assistant's GitHub sign-in, the app's",
+  "assistant:github-sign-out": "the assistant's GitHub sign-in, the app's",
   "assistant:set-key": "the assistant's provider key, the app's, whichever site is open",
   "assistant:models": "the assistant's provider's models, the app's, whichever site is open",
   "assistant:stop":

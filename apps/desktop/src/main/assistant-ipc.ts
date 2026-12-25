@@ -29,6 +29,9 @@ export function assistantCallsFeature(deps: AssistantCallsDeps): CallsFeature {
         cancelSignIn: async () => {
           await service.cancelSignIn();
         },
+        gitHubCode: () => service.gitHubCode(),
+        gitHubSignedIn: () => service.gitHubSignedIn(),
+        gitHubSignOut: () => service.gitHubSignOut(),
         setKey: (key) => service.setKey(key),
         models: () => service.models(),
         siteConsent: (session) => service.siteConsent(session),

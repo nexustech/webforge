@@ -4,6 +4,7 @@ import { MAX_MEDIA_BYTES } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import { setFailureLog } from "../log.js";
 import { PRICES as prices } from "../testing/fixtures.js";
+import { chooseAndImport } from "./choose-media.js";
 import {
   type DroppedFileLike,
   importDrop,
@@ -102,6 +103,8 @@ describe("importOutcome", () => {
           { fileName: "logo.gif", reason: "unsupported" },
           { fileName: "poster.png", reason: "too-large" },
           { fileName: "notes.txt", reason: "not-text" },
+          { fileName: "menu.pdf", reason: "not-image" },
+          { fileName: "shop.jpg", reason: "not-file" },
         ],
       }),
       notify,
@@ -117,6 +120,10 @@ describe("importOutcome", () => {
       ],
       [
         "“notes.txt” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
+      ],
+      ["“menu.pdf” isn't an image, so it wasn't added. Choose a JPEG or PNG image."],
+      [
+        "“shop.jpg” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
       ],
     ]);
   });
@@ -150,6 +157,38 @@ describe("importOutcome", () => {
 
     expect(failures).toHaveBeenCalledExactlyOnceWith("media.import", "TypeError");
     setFailureLog(undefined);
+  });
+});
+
+describe("chooseAndImport", () => {
+  it.each([
+    [
+      "any",
+      "“photo.jpg” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
+    ],
+    [
+      "image",
+      "“photo.jpg” isn't an image Media takes, so it wasn't added. Save it as JPEG or PNG, then add it again.",
+    ],
+    [
+      "file",
+      "“photo.jpg” isn't a file Media takes, so it wasn't added. Save it as PDF or an Office file, then add it again.",
+    ],
+  ] as const)("names only what the dialog for %s takes (#2752)", async (kind, message) => {
+    const notify = vi.fn();
+    const media = {
+      choose: async (): Promise<MediaImportResult> => ({
+        status: "imported",
+        items: [],
+        rejected: [{ fileName: "photo.jpg", reason: "unsupported" }],
+      }),
+      cancelChoose: async () => null,
+      onChooseProgress: () => () => undefined,
+    };
+
+    await chooseAndImport(media, notify, { files: "one", kind });
+
+    expect(notify.mock.calls).toEqual([[message]]);
   });
 });
 

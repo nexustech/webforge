@@ -206,6 +206,23 @@ describe("createWriterJobs", () => {
     expect(unopenable.putBlobs("site.wforge", blobs)).toEqual({ status: "failed" });
   });
 
+  it("refuses what isn't text for being no image, where only an image will do (#2752)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
+    const data = new Uint8Array([0x4d, 0x5a, 0, 1, 2, 3]);
+
+    expect(await jobs.prepare(1, "notes.txt", { data }, "image")).toEqual({
+      status: "rejected",
+      reason: "not-image",
+    });
+    // Saving it as plain text helps where a file is wanted, or either.
+    for (const kind of ["file", undefined] as const) {
+      expect(await jobs.prepare(2, "notes.txt", { data }, kind)).toEqual({
+        status: "rejected",
+        reason: "not-text",
+      });
+    }
+  });
+
   it("skips a folder, and a file that is gone", async () => {
     const jobs = createWriterJobs(recordingWriter().open);
     const folder = join(tempDir(), "Photos");

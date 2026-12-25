@@ -301,21 +301,28 @@ describe("the keys Turn off couldn't delete (#2755)", () => {
     expect(await written()).toMatchObject({ keysLeft: [OPENROUTER] });
   });
 
-  it("keeps a name only a newer version knows, unsaid, whatever is changed (§11)", async () => {
+  it("treats a name only a newer version knows as the others (§11, #2865)", async () => {
     const { settings, keys, path, written, turnOffLeaving } = onDisk();
     await settings.update({ monthlyLimitUsd: 12 });
     await fs.writeFile(path, JSON.stringify({ ...(await written()), keysLeft: [NEWER] }));
 
     const file = await settings.read();
     expect(file.limitUsd).toBe(12);
-    expect(keysLeftOf(file)).toEqual([]);
-    await turnOffLeaving(OPENROUTER);
-    expect(keysLeftOf(await settings.read())).toEqual([OPENROUTER]);
+    expect(keysLeftOf(file)).toEqual([NEWER]);
+    await turnOffLeaving(OPENROUTER, NEWER);
+    expect(keysLeftOf(await settings.read())).toEqual([OPENROUTER, NEWER]);
     keys.undeleted.mockReturnValue([]);
     await settings.setEnabled(false, 1);
-    await settings.setEnabled(true, 1);
-    await settings.update({ monthlyLimitUsd: 20 });
-    expect(await written()).toMatchObject({ limitUsd: 20, keysLeft: [NEWER] });
+    expect(await written()).not.toHaveProperty("keysLeft");
+  });
+
+  it("leaves out a name its file couldn't be read with, and keeps the rest", async () => {
+    const { settings, turnOffLeaving } = onDisk();
+    await settings.update({ monthlyLimitUsd: 12 });
+    await turnOffLeaving(OPENROUTER, `assistant/${"x".repeat(100)}`);
+    const file = await settings.read();
+    expect(file.limitUsd).toBe(12);
+    expect(keysLeftOf(file)).toEqual([OPENROUTER]);
   });
 });
 
