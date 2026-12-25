@@ -78,6 +78,7 @@ export async function copilotReply(
     };
   };
 
+  /** The latest model call's turn: the queue has done those before it by its end. */
   let answering = Promise.resolve();
   const onEvent = (event: SessionEvent, ours: () => Promise<boolean>) => {
     watch.heard(event);
@@ -86,15 +87,12 @@ export async function copilotReply(
         begun += 1;
         goesOnTo(begun);
         return;
-      case "assistant.message_delta":
-        request.onText(event.data.deltaContent);
-        return;
       case "assistant.message": {
         const { content, toolRequests: calls = [] } = event.data;
         if (calls.length === 0) return;
         const nth = begun;
-        answering = answering
-          .then(() => queue.take(calls, ours, (taken) => turnOf(nth, content, taken)))
+        answering = queue
+          .take(calls, ours, (taken) => turnOf(nth, content, taken))
           .catch(() => end(() => run.failed("failed")));
         return;
       }
@@ -112,6 +110,7 @@ export async function copilotReply(
     tools: run.tools,
     call: queue.call,
     signal,
+    onText: request.onText,
     onEvent,
   });
   // The runtime answers a made-up name itself, so it may be done before the rules have had it.

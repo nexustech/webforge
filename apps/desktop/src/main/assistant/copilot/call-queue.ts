@@ -35,17 +35,17 @@ type Slot = {
   readonly answered: PromiseWithResolvers<string>;
 };
 
+const newSlot = (): Slot => ({
+  reached: Promise.withResolvers(),
+  answered: Promise.withResolvers(),
+});
+
 /** The queue of a reply whose own tools are `names`. It takes no more once `signal` aborts. */
 export function createCallQueue(names: ReadonlySet<string>, signal: AbortSignal) {
+  /** The latest call of ours with each id: a model may number each model call's from the start. */
   const slots = new Map<string, Slot>();
-  const slot = (id: string): Slot => {
-    const kept = slots.get(id) ?? {
-      reached: Promise.withResolvers(),
-      answered: Promise.withResolvers(),
-    };
-    slots.set(id, kept);
-    return kept;
-  };
+  /** The last model call's turn, for the next one's to follow. */
+  let before = Promise.resolve();
   const stopped = new Promise<null>((stop) => {
     signal.addEventListener("abort", () => stop(null), { once: true });
   });
@@ -53,45 +53,62 @@ export function createCallQueue(names: ReadonlySet<string>, signal: AbortSignal)
   return {
     /** The runtime calls one of ours: its answer, once its turn has come. */
     call: ({ id, input }: SessionCall): Promise<string> => {
-      const { reached, answered } = slot(id);
-      reached.resolve({ input });
-      return answered.promise;
+      const asked = slots.get(id);
+      asked?.reached.resolve({ input });
+      return (
+        asked?.answered.promise ?? Promise.reject(new Error("The model asked for no such call"))
+      );
     },
     /** The runtime has `id`'s answer: its own, if the call never reached us. */
-    finished: (id: string): void => slot(id).reached.resolve(null),
+    finished: (id: string): void => slots.get(id)?.reached.resolve(null),
     /**
-     * Takes `calls` in turn, as `begin` says for them. `ours` is asked before each: whether the
-     * runtime still offers our tools alone.
+     * Takes the calls of one model call, once those of the last are done, as `begin` says for them.
+     * `ours` is asked before each: whether the runtime still offers our tools alone. Told as the
+     * model asks, before the runtime starts any.
      */
-    take: async (
+    take: (
       calls: readonly AskedCall[],
       ours: () => Promise<boolean>,
       begin: (calls: readonly ChatToolCall[]) => Turn,
     ): Promise<void> => {
-      const taken = calls.map(({ toolCallId: id, name, arguments: input = {} }) => ({
-        id,
-        type: "function" as const,
-        function: { name, arguments: JSON.stringify(input) },
-      }));
-      const turn = begin(taken);
-      let last: { readonly slot: Slot; readonly text: string } | undefined;
-      for (const call of taken) {
-        const mine = names.has(call.function.name) ? slot(call.id) : undefined;
-        const reached = mine && (await Promise.race([mine.reached.promise, stopped]));
-        if (!(await ours()) || signal.aborted) return;
-        // The runtime shows arguments that aren't JSON as an empty input, which may be a good one.
-        if (reached === null) call.function.arguments = UNREADABLE;
-        const text = await turn.answer(call);
-        if (text === undefined) return;
-        if (mine === undefined || reached === null) continue;
-        last?.slot.answered.resolve(last.text);
-        last = { slot: mine, text };
-      }
-      const more = await turn.after();
-      if (more === undefined || last === undefined) return;
-      last.slot.answered.resolve(
-        more.text === undefined ? last.text : `${last.text}\n\n${more.text}`,
-      );
+      for (const { toolCallId, name } of calls)
+        if (names.has(name)) slots.set(toolCallId, newSlot());
+      const mine = new Map(slots);
+      const done = before.then(() => answerAll(calls, mine, ours, begin));
+      before = done.catch(() => undefined);
+      return done;
     },
   };
+
+  async function answerAll(
+    calls: readonly AskedCall[],
+    slotsOf: ReadonlyMap<string, Slot>,
+    ours: () => Promise<boolean>,
+    begin: (calls: readonly ChatToolCall[]) => Turn,
+  ): Promise<void> {
+    const taken = calls.map(({ toolCallId: id, name, arguments: input = {} }) => ({
+      id,
+      type: "function" as const,
+      function: { name, arguments: JSON.stringify(input) },
+    }));
+    const turn = begin(taken);
+    let last: { readonly slot: Slot; readonly text: string } | undefined;
+    for (const call of taken) {
+      const mine = names.has(call.function.name) ? slotsOf.get(call.id) : undefined;
+      const reached = mine && (await Promise.race([mine.reached.promise, stopped]));
+      if (!(await ours()) || signal.aborted) return;
+      // The runtime shows arguments that aren't JSON as an empty input, which may be a good one.
+      if (reached === null) call.function.arguments = UNREADABLE;
+      const text = await turn.answer(call);
+      if (text === undefined) return;
+      if (mine === undefined || reached === null) continue;
+      last?.slot.answered.resolve(last.text);
+      last = { slot: mine, text };
+    }
+    const more = await turn.after();
+    if (more === undefined || last === undefined) return;
+    last.slot.answered.resolve(
+      more.text === undefined ? last.text : `${last.text}\n\n${more.text}`,
+    );
+  }
 }

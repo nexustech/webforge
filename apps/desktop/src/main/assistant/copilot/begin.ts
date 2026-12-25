@@ -25,7 +25,10 @@ export async function begin({
   if (held.status === "stopped") return { status: "not-signed-in" };
   if (held.status !== "held") return { status: "failed" };
   // And again: a sign-out or a turn-off may have come as it started.
-  const now = await tokens.token();
+  const now = await tokens.token().catch((error: unknown) => {
+    held.release();
+    throw error;
+  });
   if (now.status === "ok") return { status: "held", held, token: now.token };
   held.release();
   return { status: errorOf(now.status) };

@@ -33,6 +33,8 @@ export type ExchangeEnd =
 
 export type ExchangeAsk = Pick<SessionAsk, "model" | "system" | "message" | "tools" | "call"> & {
   readonly signal: AbortSignal;
+  /** The model's words as they come: whole, for a message that didn't come in pieces. */
+  readonly onText: (text: string) => void;
   /**
    * Hears each event. `ours` gives whether all it was offered is still ours: before any call of the
    * model's is answered, as a name that isn't ours has the list read again.
@@ -91,7 +93,7 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
 
   /** A call to `name`: one we didn't offer is a name the model made up, or a tool that isn't ours. */
   const look = (id: string, name: string) => {
-    if (called.has(id)) return;
+    if (called.get(id) === name) return;
     called.set(id, name);
     if (names.has(name)) return;
     ours = ours.then(
@@ -101,6 +103,9 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
       if (!still && !isOver()) fail(notOurs("list"));
     });
   };
+
+  /** How much of its message under way the model has written. */
+  let written = 0;
 
   /** What `event` says of the exchange itself. */
   const heed = (event: SessionEvent) => {
@@ -120,10 +125,14 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
         if (event.data.success && !names.has(called.get(event.data.toolCallId) ?? "")) {
           fail(notOurs("call"));
         }
+        // A model may give the id to another call later.
+        called.delete(event.data.toolCallId);
         return;
       case "model.call_failure":
         // The runtime would wait and try again, several times over.
         if (event.data.statusCode === 429) fail("rate-limited");
+        // Cut part way through its words, which the runtime would ask for again from the first.
+        else if (written > 0) fail("offline");
         return;
       case "session.error": {
         const failure = failureOf(event.data);
@@ -134,11 +143,27 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
     }
   };
 
-  /** How much of its message under way the model has written. */
-  let written = 0;
-  const measure = (event: SessionEvent) => {
+  /** The last message to come in pieces. */
+  let inPieces = "";
+  const say = (text: string) => {
+    if (text === "") return;
+    written += text.length;
+    ask.onText(text);
+  };
+  /** Passes on what `event` holds of the model's words. */
+  const read = (event: SessionEvent) => {
     if (event.type === "assistant.turn_start") written = 0;
-    if (event.type === "assistant.message_delta") written += event.data.deltaContent.length;
+    if (event.type === "assistant.message_delta") {
+      inPieces = event.data.messageId;
+      say(event.data.deltaContent);
+    }
+    // An answer that wasn't streamed comes whole.
+    if (event.type === "assistant.message" && event.data.messageId !== inPieces) {
+      say(event.data.content);
+    }
+  };
+  /** Ends a message that's longer than it may be. */
+  const measure = (event: SessionEvent) => {
     // The model's own limit: the runtime would ask it to go on.
     const cut = event.type === "assistant.usage" && event.data.finishReason === "length";
     if (cut || written > MESSAGE_MAX) end({ status: "too-long" });
@@ -148,6 +173,7 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
     if (isOver()) return;
     heed(event);
     if (isOver()) return;
+    read(event);
     ask.onEvent(event, () => ours);
     measure(event);
   };

@@ -29,9 +29,11 @@ export async function copilotDraft(
       tools: [],
       call: async () => "",
       signal,
-      onEvent: (event) => {
-        if (event.type === "assistant.turn_start") text = "";
-        if (event.type === "assistant.message_delta") text += event.data.deltaContent;
+      onText: (piece) => {
+        text += piece;
+      },
+      onEvent: ({ type }) => {
+        if (type === "assistant.turn_start") text = "";
       },
     });
     switch (ended.status) {

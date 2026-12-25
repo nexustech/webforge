@@ -76,7 +76,10 @@ function stubSession({ opens = true, closes = true } = {}) {
 /** A reply under way, and whether it has ended. */
 async function replying(stub: ReturnType<typeof stubSession>, more: Partial<ReplyRequest> = {}) {
   const ended = vi.fn();
-  const { client } = toolLayer({ outline: () => ({ status: "done", data: {} }) });
+  const { client } = toolLayer({
+    outline: () => ({ status: "done", data: "the outline" }),
+    pageTree: () => ({ status: "done", data: "the tree" }),
+  });
   void copilotReply(stub.copilot, "model-a", {
     ...{ tools: client, earlier: [], message: "Hello", selection: {} },
     signal: new AbortController().signal,
@@ -91,7 +94,7 @@ async function replying(stub: ReturnType<typeof stubSession>, more: Partial<Repl
   return ended;
 }
 
-/** The model asks for one call to `name`. */
+/** The model asks for one call to `name`, numbered as every first call is. */
 const asks = async (stub: ReturnType<typeof stubSession>, name: string, input: object = {}) => {
   await stub.say("assistant.turn_start");
   await stub.say("assistant.streaming_delta");
@@ -191,6 +194,77 @@ describe("how long a reply through Copilot waits (6.37c)", () => {
   });
 });
 
+describe("what a reply through Copilot makes of its events (6.37c)", () => {
+  const completes = (stub: ReturnType<typeof stubSession>, success = true) =>
+    stub.say("tool.execution_complete", { toolCallId: "call-1", success });
+
+  it("answers each call with its own answer, when the model numbers them afresh", async () => {
+    const stub = stubSession();
+    await replying(stub);
+    const first = await asks(stub, "outline");
+    expect(await first.answered).toMatchObject({
+      textResultForLlm: expect.stringContaining("the outline"),
+    });
+    await completes(stub);
+    const second = await asks(stub, "pageTree");
+    expect(await second.answered).toMatchObject({
+      textResultForLlm: expect.stringContaining("the tree"),
+    });
+  });
+
+  it("notices a tool that isn't ours under the number of one that was", async () => {
+    const lines = loggedLines();
+    const stub = stubSession();
+    const ended = await replying(stub);
+    await (await asks(stub, "outline")).answered;
+    await completes(stub);
+    await stub.say("assistant.turn_start");
+    await stub.say("tool.execution_start", { toolCallId: "call-1", toolName: "shell" });
+    await completes(stub);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "provider-error" }));
+    expect(lines.join("")).toContain("copilot-not-ours");
+  });
+
+  it("ends when the connection breaks part way through the words, and says none twice", async () => {
+    const stub = stubSession();
+    const onText = vi.fn();
+    const ended = await replying(stub, { onText });
+    await stub.say("assistant.turn_start");
+    // Before any word, the runtime asks again and nobody need know.
+    await stub.say("model.call_failure", { transportErrorKind: "connection_reset" });
+    expect(ended).not.toHaveBeenCalled();
+    await stub.say("assistant.message_delta", { messageId: "a", deltaContent: "The first half" });
+    await stub.say("model.call_failure", { transportErrorKind: "connection_reset" });
+    await stub.say("assistant.message_delta", { messageId: "b", deltaContent: "The whole of it" });
+    expect(ended).toHaveBeenCalledWith(OFFLINE);
+    expect(onText.mock.calls).toEqual([["The first half"]]);
+  });
+
+  it("gives the words of an answer that comes whole, once", async () => {
+    const stub = stubSession();
+    const onText = vi.fn();
+    await replying(stub, { onText });
+    await stub.say("assistant.turn_start");
+    await stub.say("assistant.message_delta", { messageId: "a", deltaContent: "In pieces. " });
+    await stub.say("assistant.message", { messageId: "a", content: "In pieces. " });
+    await stub.say("assistant.turn_start");
+    await stub.say("assistant.message", { messageId: "b", content: "Whole." });
+    expect(onText.mock.calls).toEqual([["In pieces. "], ["Whole."]]);
+  });
+
+  it("lets the runtime go when the consent can't be read as it starts", async () => {
+    const stub = stubSession();
+    const token = vi
+      .fn(stub.copilot.tokens.token)
+      .mockResolvedValueOnce({ status: "ok", token: "made-up-token", secondsLeft: 7_200 })
+      .mockRejectedValueOnce(new Error("Locked"));
+    const copilot = { ...stub.copilot, tokens: { ...stub.copilot.tokens, token } };
+    const ended = await replying({ ...stub, copilot });
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "failed" }));
+    expect(stub.release).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a draft through Copilot (6.37c)", () => {
   const drafting = async (stub: ReturnType<typeof stubSession>) => {
     const ended = vi.fn();
@@ -212,6 +286,16 @@ describe("a draft through Copilot (6.37c)", () => {
     expect(ended).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(ended).toHaveBeenCalledWith({ status: "offline" });
+  });
+
+  it("is an answer that comes whole", async () => {
+    const stub = stubSession();
+    const ended = await drafting(stub);
+    await stub.say("assistant.turn_start");
+    await stub.say("assistant.message", { messageId: "a", content: "We bake daily." });
+    stub.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledWith({ status: "ok", text: "We bake daily.", costUsd: null });
   });
 
   it("is what there is of one that ran on", async () => {
