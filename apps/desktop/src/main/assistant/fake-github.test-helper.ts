@@ -18,7 +18,7 @@ import {
  */
 
 /** The Client ID the fake knows. */
-export const CLIENT_ID = "made-up-client-id";
+const CLIENT_ID = "made-up-client-id";
 /** The code the person types. */
 export const USER_CODE = "WXYZ-1234";
 

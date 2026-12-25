@@ -32,7 +32,7 @@ export const keptAs = (pair: GitHubPair): string => JSON.stringify(pair);
 type Kept = { readonly entry: string; readonly pair: GitHubPair };
 
 /** A token to use now, or why there's none. */
-export type FreshToken =
+type FreshToken =
   | { readonly status: "ok"; readonly token: string; readonly secondsLeft: number }
   | { readonly status: "not-signed-in" | "offline" | "keychain-unavailable" | "failed" };
 
