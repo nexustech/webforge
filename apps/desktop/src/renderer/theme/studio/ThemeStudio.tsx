@@ -13,12 +13,13 @@ import type { ComponentLibrary } from "@webforge/site-components";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import type { FontsApi } from "../../../shared/ipc/fonts.js";
 import type { ItemPreviews } from "../../editor/areas.js";
 import type { EditorSession } from "../../editor/editor-session.js";
 import type { OwnThemes } from "../../editor/own-themes.js";
 import { followThemeChange } from "../../editor/theme-preview.js";
 import { useComponents, useDocument } from "../../editor/use-document.js";
-import { addFontPreviews, ColourField } from "../../fields/index.js";
+import { addFontPreviews, ColourField, fontField } from "../../fields/index.js";
 import { SavingFirstNote, SavingFirstShownAbove } from "../../shell/SavingFirstNote.js";
 import { createOwnTheme, renameOwnTheme } from "../own-themes-edits.js";
 import { useOwnThemeList } from "../own-themes-list.js";
@@ -34,6 +35,7 @@ import {
   type ThemeSiteWide,
   withPaletteColor,
 } from "../theme-edits.js";
+import { applySettingChange } from "../theme-tab-fields.js";
 import { changeDraft, draftChange, draftChanges, themeWithDraft } from "./look-draft.js";
 import { StudioColours } from "./StudioColours.js";
 import {
@@ -47,6 +49,7 @@ import {
   StudioComponents,
   shownKind,
 } from "./StudioComponents.js";
+import { StudioFonts } from "./StudioFonts.js";
 import { StudioStyles } from "./StudioStyles.js";
 import { StudioText } from "./StudioText.js";
 import { StudioThemes } from "./StudioThemes.js";
@@ -81,6 +84,8 @@ export type ThemeStudioProps = {
    * the preview strip's, by the canvas's CSS compiler.
    */
   readonly itemPreviews: ItemPreviews;
+  /** The computer's fonts for the font picker: the preload API's (#668). */
+  readonly fonts: () => FontsApi;
 };
 
 /**
@@ -88,7 +93,7 @@ export type ThemeStudioProps = {
  * window of its own, decided 2026-10-23), in *Style this ‹kind›…*'s frame (CT-11). Its sections are
  * tabs in the bar at the top: the themes as cards, live in their own colours, fonts and corners;
  * every colour, the page's and reversed sections' side by side, with shades and what their contrast
- * lacks, and brand colours proposed from an image (PG-2); the text styles and links; and the other
+ * lacks, and brand colours proposed from an image (PG-2); the fonts, the text styles and links; and the other
  * styles, the corner and shadow scales drawn as samples. Under the bar, all but Themes keep a preview
  * in view while their controls scroll: Colours, Text and Styles a sample page in the theme, and
  * Components the kind chosen beside the tabs. A theme is asked about first (D7), a colour applies
@@ -107,6 +112,7 @@ export function ThemeStudio({
   siteWide,
   ownThemes,
   itemPreviews,
+  fonts,
 }: ThemeStudioProps) {
   const { open, section, kind, draft: kept } = useStore(studio);
   // A look's colours are the theme's (ADR 0009): the colour field without another colour.
@@ -115,6 +121,7 @@ export function ThemeStudio({
       <ColourField {...props} session={session} themeOnly />
     ),
   }));
+  const [FontField] = useState(() => fontField(fonts));
   const theme = useDocument(session, (site) => site.theme);
   const own = useOwnThemeList(ownThemes, theme);
   // Drawn again when the site's list of components is another (#2158).
@@ -132,7 +139,8 @@ export function ThemeStudio({
   );
   /**
    * Writes the run of changes in the field in use as one step, at once, saying so after with Undo
-   * (M1); whether it's in the theme now. Nothing to write is done.
+   * (M1); whether it's in the theme now, by this or by an earlier write of it. Nothing to write is
+   * done.
    */
   const apply = async (): Promise<boolean> => {
     // Read now, not as drawn: a choice changes the run and leaves its field in the same moment.
@@ -148,7 +156,7 @@ export function ThemeStudio({
       notice: true,
     });
     if (studio.getState().draft === run) studio.setState({ draft: undefined });
-    return applied;
+    return applied !== "declined";
   };
   /** Closes, writing a run still open first, then does `then`: goes to a colour's use (TC-4). */
   const closeThen = (then?: () => void) => {
@@ -334,6 +342,13 @@ export function ThemeStudio({
               />
             </TabsContent>
             <TabsContent value="text" className="min-h-0 overflow-auto pr-1">
+              <StudioFonts
+                theme={theme}
+                FontField={FontField}
+                onChange={(setting, value) =>
+                  applySettingChange(setting, value, { session, asks, own })
+                }
+              />
               <StudioText
                 theme={theme}
                 onStep={(style, change) => void setTextStep(session, asks, style, change)}

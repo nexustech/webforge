@@ -112,7 +112,7 @@ describe("MediaPanel", () => {
 
     await act(async () => button("Add Images or Files")?.click());
 
-    expect(api.choose).toHaveBeenCalled();
+    expect(api.choose.mock.lastCall?.[2]).toEqual({ files: "several", kind: "any" });
     expect(lastLabel()).toBe("Added image “shop.jpg”");
     // The new image is chosen at once, with its details.
     expect(container.querySelector('[aria-label="“shop.jpg” details"]')).not.toBeNull();
@@ -381,6 +381,8 @@ describe("MediaPanel", () => {
     await act(async () => button("shop.jpg")?.click());
 
     await act(async () => button("Replace")?.click());
+    // One file, of the item's own kind (#2752).
+    expect(api.choose.mock.lastCall?.[2]).toEqual({ files: "one", kind: "image" });
     expect(lastLabel()).toBe("Replaced image “shop.jpg”");
     expect(Object.keys(media())).toEqual(["photo"]);
     expect(media()[photo.id]).toMatchObject({ hash: "c".repeat(64), fileName: "new.jpg" });
@@ -619,12 +621,15 @@ describe("MediaPanel", () => {
 
   it("shows a file without an image, with Replace and Delete only", async () => {
     addMedia(session, [prices]);
-    await render();
+    const { media: api } = await render();
     await act(async () => button("prices.pdf")?.click());
 
     expect(container.querySelector('[aria-label="“prices.pdf” details"]')).not.toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(button("Square")).toBeUndefined();
-    expect(button("Replace")).toBeDefined();
+    api.choose.mockResolvedValueOnce({ status: "canceled" });
+    await act(async () => button("Replace")?.click());
+    // Links lead to it, so an image can't take its place (#2752).
+    expect(api.choose.mock.lastCall?.[2]).toEqual({ files: "one", kind: "file" });
   });
 });

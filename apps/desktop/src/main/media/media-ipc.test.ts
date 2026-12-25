@@ -2,9 +2,15 @@ import { mkdirSync, truncateSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
+import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
-import { MAX_MEDIA_BYTES, mediaChannels, mediaInternalChannels } from "../../shared/ipc/media.js";
+import {
+  MAX_MEDIA_BYTES,
+  type MediaWanted,
+  mediaChannels,
+  mediaInternalChannels,
+} from "../../shared/ipc/media.js";
 import { createWriterJobs, readAtMost } from "../../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
@@ -16,6 +22,8 @@ import { mediaCallsFeature } from "./media-ipc.js";
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 /** The operation each `choose` here runs as (A14). */
 const OP = "5f0c2b7a-1e3d-4c6b-9a8f-2d4e6f8a0b1c";
+/** Files of both kinds, as many as the person chooses: *Add Images or Files…*. */
+const ANY: MediaWanted = { files: "several", kind: "any" };
 const tempDir = tempDirFactory("webforge-media-ipc-");
 const pdf = new TextEncoder().encode("%PDF-1.7\nprice list");
 
@@ -48,8 +56,9 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
         _mediaId: string,
         fileName: string,
         source: ImportSource,
+        kind?: "image" | "file",
       ): Promise<ImportFileResult> => {
-        const prepared = await jobs.prepare(1, fileName, source);
+        const prepared = await jobs.prepare(1, fileName, source, kind);
         if (prepared.status === "failed") return { status: "failed", reason: "unknown" };
         if (prepared.status !== "prepared") return prepared;
         const { status: _status, ...facts } = prepared;
@@ -62,7 +71,7 @@ function setUp(chosen: readonly string[] | undefined, open = true) {
     ...session,
     forSession: vi.fn(() => session),
   } as unknown as Pick<ProjectSession, "staleReason" | "forSession">;
-  const chooseMediaFiles = vi.fn(async () => chosen);
+  const chooseMediaFiles = vi.fn(async (_wanted: MediaWanted) => chosen);
   const sendProgress = vi.fn();
   mediaCallsFeature({
     session: withSession,
@@ -135,7 +144,7 @@ describe("mediaCallsFeature", () => {
     const { invoke, session } = setUp(paths);
     vi.mocked(session.importFile).mockResolvedValueOnce({ status: "failed", reason: "read-only" });
 
-    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
+    await expect(invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toEqual({
       status: "failed",
       reason: "read-only",
     });
@@ -151,10 +160,49 @@ describe("mediaCallsFeature", () => {
     truncateSync(big, MAX_MEDIA_BYTES + 1);
     const { invoke } = setUp([prices, big]);
 
-    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+    await expect(invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "Prices.pdf", kind: "file" }],
       rejected: [{ fileName: "Big.pdf", reason: "too-large" }],
+    });
+  });
+
+  it("imports one file only where one is wanted, whatever the dialog gives (#2752)", async () => {
+    const paths = pdfsNamed("One.pdf", "Two.pdf", "Three.pdf");
+    const { invoke, session, chooseMediaFiles, sendProgress } = setUp(paths);
+
+    await expect(
+      invoke(mediaChannels.choose, SESSION, OP, { files: "one", kind: "file" }),
+    ).resolves.toMatchObject({
+      status: "imported",
+      items: [{ fileName: "One.pdf" }],
+      rejected: [],
+    });
+    expect(chooseMediaFiles).toHaveBeenCalledWith({ files: "one", kind: "file" });
+    // The others are never read, so never stored.
+    expect(session.importFile).toHaveBeenCalledTimes(1);
+    expect(sendProgress).toHaveBeenLastCalledWith(OP, { done: 1, total: 1 });
+  });
+
+  it("refuses by name a file of the kind that isn't wanted, importing the rest (#2752)", async () => {
+    const [prices = ""] = pdfsNamed("Prices.pdf");
+    const photo = join(tempDir(), "Shop.jpg");
+    writeFileSync(photo, heroPhoto());
+    const { invoke } = setUp([prices, photo]);
+
+    await expect(
+      invoke(mediaChannels.choose, SESSION, OP, { files: "several", kind: "image" }),
+    ).resolves.toMatchObject({
+      status: "imported",
+      items: [{ fileName: "Shop.jpg", kind: "image" }],
+      rejected: [{ fileName: "Prices.pdf", reason: "not-image" }],
+    });
+    await expect(
+      invoke(mediaChannels.choose, SESSION, OP, { files: "several", kind: "file" }),
+    ).resolves.toMatchObject({
+      status: "imported",
+      items: [{ fileName: "Prices.pdf", kind: "file" }],
+      rejected: [{ fileName: "Shop.jpg", reason: "not-file" }],
     });
   });
 
@@ -162,7 +210,7 @@ describe("mediaCallsFeature", () => {
     const paths = pdfsNamed("One.pdf", "Two.pdf");
     const { invoke, sendProgress } = setUp(paths);
 
-    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+    await expect(invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "One.pdf" }, { fileName: "Two.pdf" }],
     });
@@ -181,7 +229,7 @@ describe("mediaCallsFeature", () => {
       if (progress.done === 1) void invoke(mediaChannels.cancelChoose, OP);
     });
 
-    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+    await expect(invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "One.pdf" }],
       rejected: [],
@@ -198,7 +246,7 @@ describe("mediaCallsFeature", () => {
       }
     });
 
-    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toMatchObject({
+    await expect(invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toMatchObject({
       status: "imported",
       items: [{ fileName: "One.pdf" }, { fileName: "Two.pdf" }],
     });
@@ -214,8 +262,8 @@ describe("mediaCallsFeature", () => {
         }),
     );
 
-    const first = invoke(mediaChannels.choose, SESSION, OP);
-    await expect(invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
+    const first = invoke(mediaChannels.choose, SESSION, OP, ANY);
+    await expect(invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toEqual({
       status: "canceled",
     });
     expect(chooseMediaFiles).toHaveBeenCalledTimes(1);
@@ -255,17 +303,17 @@ describe("mediaCallsFeature", () => {
 
   it("does nothing when the user cancels, or without a site", async () => {
     const canceled = setUp(undefined);
-    await expect(canceled.invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
+    await expect(canceled.invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toEqual({
       status: "canceled",
     });
     // Nothing was chosen: the window is told nothing, so shows nothing (#2748).
     expect(canceled.sendProgress).not.toHaveBeenCalled();
-    await expect(setUp([]).invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
+    await expect(setUp([]).invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toEqual({
       status: "canceled",
     });
 
     const closed = setUp(["/nowhere.pdf"], false);
-    await expect(closed.invoke(mediaChannels.choose, SESSION, OP)).resolves.toEqual({
+    await expect(closed.invoke(mediaChannels.choose, SESSION, OP, ANY)).resolves.toEqual({
       status: "failed",
       reason: "no-site",
     });
@@ -285,6 +333,7 @@ describe("mediaCallsFeature", () => {
         mediaChannels.choose,
         SESSION,
         OP,
+        ANY,
       ),
     ).resolves.toMatchObject({
       status: "imported",
@@ -354,7 +403,7 @@ describe("mediaCallsFeature and a hand-off (R6)", () => {
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
     const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
-    const chosen = fake.invoke(mediaChannels.choose, opened.project.sessionId, OP);
+    const chosen = fake.invoke(mediaChannels.choose, opened.project.sessionId, OP, ANY);
     await project.create(join(dir, "Florist.wforge"));
     choose([prices]);
 

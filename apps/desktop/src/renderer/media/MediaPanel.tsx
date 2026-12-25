@@ -145,7 +145,7 @@ export function MediaPanel({
 
   /** Adds the files chosen in Media's dialog, choosing the first: stopped, what came in stays. */
   const addChosen = async () => {
-    const chosen = await chooseAndImport(media, notify);
+    const chosen = await chooseAndImport(media, notify, { files: "several", kind: "any" });
     addMedia(session, chosen.items, addedSomeNotice(chosen));
     const [first] = chosen.items;
     if (first !== undefined) setSelectedId(first.id);
@@ -266,9 +266,13 @@ export function MediaPanel({
             replacing={busy}
             onReplace={() =>
               whileAdding(async () => {
-                // The first chosen file takes the item's place; it isn't added as an item of its
-                // own. Stopped, nothing takes it.
-                const chosen = await chooseAndImport(media, notify);
+                // The chosen file takes the item's place; it isn't added as an item of its own.
+                // Stopped, nothing takes it. Of the item's own kind (#2752): the pages show an
+                // image, or link to a document.
+                const chosen = await chooseAndImport(media, notify, {
+                  files: "one",
+                  kind: selected.kind,
+                });
                 const [replacement] = chosen.items;
                 if (replacement !== undefined && !chosen.stopped) {
                   replaceMedia(session, selected.id, replacement);

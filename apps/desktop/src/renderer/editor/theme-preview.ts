@@ -9,6 +9,13 @@ import { createStore, type StoreApi } from "zustand/vanilla";
  */
 export type ThemePreview = { readonly theme: ThemeTokens; readonly chosen: boolean } | undefined;
 
+/**
+ * What came of a change to the theme: made, as one step; not needed, as the theme is `already` as it
+ * would leave it (another may have made it while this one waited); or `declined`, at a question or
+ * as what it changes isn't in the theme.
+ */
+export type ThemeChange = "changed" | "already" | "declined";
+
 /** The preview's store: one per session, shared by what chooses colours and what shows them. */
 export type ThemePreviewStore = StoreApi<{ readonly preview: ThemePreview }>;
 
@@ -93,21 +100,22 @@ export function endThemePreview(session: { readonly history: object }, chosen: b
 /**
  * Ends a chosen colour's preview as soon as its `change` turns out not to happen (#1316): declined
  * at a question, or failed. The page shows its own colour again at once rather than the dragged one
- * for {@link CHOSEN_PREVIEW_MS}. A preview still being dragged is left alone. Gives `change`'s
- * outcome, and its failure still fails.
+ * for {@link CHOSEN_PREVIEW_MS}. A theme that has the colour already keeps it, as the change that
+ * gave it may still be on its way to the page's CSS. A preview still being dragged is left alone.
+ * Gives `change`'s outcome, and its failure still fails.
  */
 export function followThemeChange(
   session: { readonly history: object },
-  change: Promise<boolean>,
-): Promise<boolean> {
+  change: Promise<ThemeChange>,
+): Promise<ThemeChange> {
   const unchosen = () => {
     const store = themePreviewOf(session);
     if (store.getState().preview?.chosen === true) store.setState({ preview: undefined });
   };
   return change.then(
-    (changed) => {
-      if (!changed) unchosen();
-      return changed;
+    (outcome) => {
+      if (outcome === "declined") unchosen();
+      return outcome;
     },
     (error: unknown) => {
       unchosen();

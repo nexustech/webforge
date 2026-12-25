@@ -12,6 +12,7 @@ import { themePreviewOf } from "../editor/theme-preview.js";
 import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import {
   ownThemesForTest,
+  paleBrand,
   themePanelDepsForTest,
   themePanelPropsForTest,
 } from "../testing/theme-fixtures.js";
@@ -131,10 +132,8 @@ describe("the Theme tab (2.3a)", () => {
   });
 
   it("says when a colour is hard to read with those it's used with, in words, with the ratio beside its code (WCAG AA, #1174)", async () => {
-    const site = starterSite();
     // A pale brand colour: its own text, and the brand as text on the page, both fail.
-    site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
-    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />);
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(paleBrand())} />);
 
     const row = (field: string) => {
       const found = document.querySelector<HTMLElement>(`[data-field="${field}"]`);
@@ -157,9 +156,7 @@ describe("the Theme tab (2.3a)", () => {
   });
 
   it("offers a shade that reads beside a colour that doesn't, which takes the warnings away in one step (#1174)", async () => {
-    const site = starterSite();
-    site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
-    const session = sessionWith(site);
+    const session = sessionWith(paleBrand());
     render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Use a darker shade Brand" }));
@@ -177,9 +174,8 @@ describe("the Theme tab (2.3a)", () => {
   it.each(["simple", "advanced"] as const)(
     "shows no codes as it opens in %s mode, and codes once a group with them is opened (TS-20)",
     async (level) => {
-      const site = starterSite();
       // Hard to read, so its row has a warning.
-      site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
+      const site = paleBrand();
       const { container } = render(
         <ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />,
         { wrapper: atLevel(level) },

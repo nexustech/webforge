@@ -324,6 +324,8 @@ describe("ImageField, while the images chosen are added (#2748)", () => {
     expect(addNew()?.getAttribute("aria-disabled")).toBe("true");
     await act(async () => addNew()?.click());
     expect(choose).toHaveBeenCalledTimes(1);
+    // Images only: a document chosen with one is refused by name, not dropped (#2752).
+    expect(choose.mock.lastCall?.[2]).toEqual({ files: "several", kind: "image" });
 
     await act(async () => chooser.finish(imported([fresh])));
     expect(onChange).toHaveBeenCalledWith({ mediaId: "c3" });

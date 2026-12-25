@@ -222,7 +222,12 @@ export function createWriterJobs(
     return { status: "built", steps };
   };
   return {
-    async prepare(id: number, fileName: string, source: ImportSource): Promise<PrepareOutcome> {
+    async prepare(
+      id: number,
+      fileName: string,
+      source: ImportSource,
+      kind?: Prepared["media"]["kind"],
+    ): Promise<PrepareOutcome> {
       const data = "path" in source ? await readFile(source.path) : source.data;
       if (data === undefined) {
         return { status: "skipped" };
@@ -232,7 +237,12 @@ export function createWriterJobs(
       }
       const media = sniffMedia(data, fileName);
       if (media === undefined) {
-        return { status: "rejected", reason: isTextName(fileName) ? "not-text" : "unsupported" };
+        if (!isTextName(fileName)) return { status: "rejected", reason: "unsupported" };
+        // Saved as plain text, it still couldn't go where an image is wanted.
+        return { status: "rejected", reason: kind === "image" ? "not-image" : "not-text" };
+      }
+      if (kind !== undefined && media.kind !== kind) {
+        return { status: "rejected", reason: kind === "image" ? "not-image" : "not-file" };
       }
       if (media.kind === "image" && media.width * media.height > MAX_IMAGE_PIXELS) {
         return { status: "rejected", reason: "too-large" };
@@ -297,7 +307,7 @@ export type WriterHandlers = {
  */
 export function writerHandlers(jobs: WriterJobs): WriterHandlers {
   return {
-    prepare: ({ fileName, source }, id) => jobs.prepare(id, fileName, source),
+    prepare: ({ fileName, source, kind }, id) => jobs.prepare(id, fileName, source, kind),
     store: ({ prepared, ...target }) => jobs.store(prepared, target),
     "put-blobs": ({ sitePath, blobs, asset }) => jobs.putBlobs(sitePath, blobs, asset),
     "clean-up": ({ sitePath, ...options }) => jobs.cleanUp(sitePath, options),
