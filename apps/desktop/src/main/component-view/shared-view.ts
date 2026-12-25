@@ -18,10 +18,18 @@ const IN_A_ROW_MAX = 10;
 
 /**
  * What a component is marked for, when its view goes in a draw. Not `main-memory`: main's own work
- * grows it too, a long import of pictures or a day's editing. Not `broken` either, as a page that
- * stops asking has given its answer already.
+ * grows it too, a long import of pictures or a day's editing.
  */
-const MARKED_IN_A_DRAW: ReadonlySet<ViewEnd> = new Set(["timeout", "crash", "memory"]);
+const MARKED_IN_A_DRAW: ReadonlySet<ViewEnd> = new Set(["timeout", "crash", "memory", "broken"]);
+
+/**
+ * What may have come before the draw, in a view that was already open, and be heard of only now: a
+ * crash by the system's doing, or a page that stopped asking after its last answer.
+ */
+const HEARD_LATE: ReadonlySet<ViewEnd> = new Set(["crash", "broken"]);
+
+/** The time a component is marked at for {@link HEARD_LATE}: main hears of most before a draw. */
+const LATE_MAX = 3;
 
 /** With nothing to draw, a crash may be the system's doing, such as one short of memory. */
 const MARKED_AT_REST: ReadonlySet<ViewEnd> = new Set(["memory"]);
@@ -93,8 +101,9 @@ function faultOf(outcome: DrawOutcome, descriptor: Descriptor): DrawFailure | un
  * - **Only a good drawing is believed from a view that others have drawn in.** Anything else is
  *   tried again, alone, in a new view that takes its place, and that answer counts.
  * - **A component is marked only for what it did alone:** hung, crashed or filled the memory in a
- *   view that has held no other. A marked one isn't drawn again until its source changes, which is
- *   another module, or its site closes. Main's own growth marks nobody.
+ *   view that has held no other, or broke how its page and main talk. A marked one isn't drawn
+ *   again until its source changes, which is another module, or its site closes. Main's own growth
+ *   marks nobody.
  * - **When something else broke the view, components stop sharing:** each change of component
  *   starts a view, so the one at fault is caught alone in ordinary use, and nothing waits for a
  *   search. They share again once one is marked, or after a while without a draw.
@@ -106,6 +115,8 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
   // A view that couldn't start: each ask is answered `start` for a minute, without another try.
   const startFailed = createPerMinute(1, () => performance.now());
   const marks = new Set<string>();
+  /** How often each component's view was {@link HEARD_LATE}. */
+  const late = new Map<string, number>();
   /** The draws that wait, by component, the one asked for longest ago first. */
   const waiting = new Map<string, Waiting[]>();
   let shared: Shared | undefined;
@@ -134,7 +145,7 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
     const [only, ...others] = shared.modules;
     shared = undefined;
     log.warn("The view that draws a site's own components was ended at rest", { reason: end });
-    if (others.length > 0) sharing = false;
+    if (others.length > 0) sharing &&= end === "main-memory";
     else if (only !== undefined && MARKED_AT_REST.has(end)) mark(only);
   };
 
@@ -172,17 +183,20 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
 
   /** Draws in a view that has held no other component, whose failure is then its own. */
   const drawAlone = async (draw: SharedDraw, mine: typeof run) => {
+    const { module } = draw;
     const wasOpen = shared !== undefined;
     let tried = await drawIn(draw, ALONE_MS);
-    // It may have crashed at rest, by the system's doing, and main heard of it only now.
-    if (mine === run && wasOpen && tried.end === "crash") {
-      if (!deps.mayStart()) return { ...tried, answer: failed("closed") };
-      tried = await drawIn(draw, ALONE_MS);
+    // Webforge quitting closes a view too, which is nobody's doing.
+    const isClosing = () => mine !== run || (tried.end !== undefined && !deps.mayStart());
+    if (wasOpen && tried.end !== undefined && HEARD_LATE.has(tried.end) && !isClosing()) {
+      const times = (late.get(module) ?? 0) + 1;
+      late.set(module, times);
+      if (times < LATE_MAX) tried = await drawIn(draw, ALONE_MS);
     }
-    if (mine !== run) return { ...tried, answer: failed("closed") };
+    if (isClosing()) return { ...tried, answer: failed("closed") };
     if (tried.end === "start") startFailed.count();
     if (tried.end === undefined || !MARKED_IN_A_DRAW.has(tried.end)) return tried;
-    mark(draw.module);
+    mark(module);
     return { ...tried, answer: failed("failing") };
   };
 
@@ -207,7 +221,8 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
     if (mine !== run) return second.answer;
     // Another answer alone: something else in the first view had broken it.
     first.used.doubted = second.fault !== first.fault;
-    sharing = second.fault !== undefined;
+    // Not for main's own growth, which no component is known to have a part in.
+    sharing = second.fault !== undefined || first.end === "main-memory";
     return second.answer;
   };
 

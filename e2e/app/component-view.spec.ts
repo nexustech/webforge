@@ -396,6 +396,37 @@ test("neither one that breaks the page nor the one it breaks is failing, and bot
   await expect.poll(() => isRunning(shared?.pid)).toBe(false);
 });
 
+test("one that breaks how its page and main talk is failing, and one full of pictures isn't", async ({
+  app,
+  page,
+}) => {
+  // Each asks main for something, and is given no time to answer before main has counted them.
+  const asks = ownComponent(`
+    for (let count = 0; count < 30; count += 1) {
+      const script = document.createElement("script");
+      script.src = "/" + count + ".js";
+      document.head.append(script);
+    }
+    for (const until = performance.now() + 2_000; performance.now() < until; ) {}
+    return title;`);
+  // Drawn as text, and none of the page's own pictures gets past its policy to main.
+  const pictures = ownComponent(
+    'return <>{names.map((name) => <img key={name} src={name} alt="" />)}</>;',
+    `const names = Array.from({ length: 100 }, (_, count) => "/" + count + ".webp");
+    for (const name of names) new Image().src = name;`,
+  );
+  await trustSources(page, [CARD, asks, pictures]);
+  expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
+  const [shared] = await views(app);
+  expect(await drawOwn(page, pictures)).toMatchObject({ status: "drawn" });
+  expect(await drawOwn(page, pictures, { title: "Again" })).toMatchObject({ status: "drawn" });
+  expect(await views(app)).toMatchObject([{ pid: shared?.pid }]);
+
+  expect(await drawOwn(page, asks)).toEqual({ status: "failed", reason: "failing" });
+  expect(await views(app)).toEqual([]);
+  expect(await drawOwn(page, CARD, { title: "After" })).toMatchObject({ status: "drawn" });
+});
+
 test("a fault of its own values, or a view that crashed, costs only the draw it was", async ({
   app,
   page,
@@ -464,7 +495,8 @@ test("closes with its window, with one component hanging in the view and another
     .poll(
       async () => {
         [view] = await views(app);
-        return view !== undefined && view.pid !== shared?.pid;
+        // A view that is still opening has no process yet, which Electron numbers 0.
+        return view !== undefined && view.pid > 0 && view.pid !== shared?.pid;
       },
       { timeout: 30_000 },
     )

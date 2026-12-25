@@ -328,18 +328,20 @@ Building the view showed that point 2's settings let data out, and that point 3'
 
 ### Which component is to blame
 
-**A component is marked failing only when it hangs, crashes or fills the memory in a view that has held no other.** Nobody innocent is marked, so point 3's search, and its fallback that marked every component in a view stopped twice, are gone.
+**A component is marked failing only when it hangs, crashes, fills the memory or breaks the view in a view that has held no other.** It breaks the view when the page closes, asks main for too much or out of turn, or answers as it never does. Nobody innocent is marked, so point 3's search, and its fallback that marked every component in a view stopped twice, are gone.
 
 - **Only a good drawing is believed from a view that has held another component.** Anything else (a lost view, an error, something that isn't a component, an answer too large, another descriptor) is tried again alone, in a new view that takes the shared one's place. That answer is the one that counts.
-  - It fails alone too: it's marked if it hung, crashed or filled the memory. Any other failure is kept as the answer for those values.
+  - It fails alone too: it's marked if it hung, crashed, filled the memory or broke the view. Any other failure is kept as the answer for those values.
   - It draws alone: something else broke the view, nobody is marked, and **components stop sharing.** Each change of component then starts a view, so the one at fault is caught alone in ordinary use, and no draw waits for a search.
 - **A view that fills its memory with nothing to draw** (a timer) marks its component if it has held only one. Otherwise nobody is marked and components stop sharing.
+- **A crash or a broken view may be heard of late:** it came with nothing to draw, and main learns of it only once it asks for the next draw. So in a view that was already open, that draw is tried once more in a new one, and what happens there counts. **At the third time for the same component it's marked,** while its site is open: main hears of most before a draw, so three aren't the system's doing. Otherwise one that crashes at each second draw would start a view, and could leave a crash dump, every time.
 - **They share again** once one is marked, after two minutes without a draw, or as the site closes.
 - **What a view drew is forgotten when it's lost or turns out to have been wrong,** as any of it may be another component's doing.
 - **Never marked for:**
-  - **main's own growth.** It's measured from when the view opened, so an import of pictures, or a long day's editing, can end a view. That never counts against a component, not even alone;
-  - a crash with nothing to draw, which can be the system's doing when it's short of memory. Main may hear of it only at the next draw, so a crash in a view that was already open is tried once more in a new one;
-  - a view that stops asking for its next job.
+  - **main's own growth.** It's measured from when the view opened, so an import of pictures, or a long day's editing, can end a view. That never counts against a component, not even alone, and components go on sharing;
+  - a crash with nothing to draw, which can be the system's doing when it's short of memory;
+  - a view that closes, or stops asking for its next job, with nothing to draw;
+  - a view that ends as Webforge quits or its site closes.
 - **A marked component** is answered at once, with no view, until its source changes or its site closes.
 - **What it leaves open:** a component that leaks too slowly to pass the limit before another takes its turn is never marked, and does no harm, as its view goes each time. One that changes another's drawing without anything failing isn't noticed, which point 2 accepts for components their owner trusts.
 

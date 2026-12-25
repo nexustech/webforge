@@ -193,8 +193,8 @@ describe("createComponentDrawing (6.23)", () => {
     ["timeout", "failing", 1],
     ["crash", "failing", 1],
     ["memory", "failing", 1],
-    // Neither is known to be its doing.
-    ["broken", "stopped", 2],
+    ["broken", "failing", 1],
+    // Not known to be its doing.
     ["main-memory", "stopped", 2],
   ])(
     "answers a view lost to %s with %s, and draws the next in another",

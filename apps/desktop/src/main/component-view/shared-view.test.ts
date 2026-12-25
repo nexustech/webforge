@@ -85,7 +85,7 @@ describe("createSharedView (6.23)", () => {
     expect(draws).toEqual(["x@1 10000", "x@1 10000", "y@1 3000", "x@1 3000"]);
   });
 
-  it.each<ViewEnd>(["timeout", "crash", "memory"])(
+  it.each<ViewEnd>(["timeout", "crash", "memory", "broken"])(
     "marks a component only once it's lost a view of its own to %s, and the rest share again",
     async (end) => {
       const { said, draws, shared, most } = setUp(({ name }) =>
@@ -103,19 +103,81 @@ describe("createSharedView (6.23)", () => {
   );
 
   // Main's own work grows it too: an import of pictures, or a day's editing beside a long-lived view.
-  it.each<ViewEnd>(["main-memory", "broken"])(
-    "marks nobody for a view lost to %s, not even in a view of its own",
+  it("marks nobody as main grows, not even in a view of its own, and goes on sharing", async () => {
+    const { said, draws, views, shared } = setUp(({ name, title }, held) =>
+      name === "x" && (title !== "once" || held.size > 1) ? lost("main-memory") : drawn(name),
+    );
+    await said("y");
+    expect(await said("x")).toBe("stopped");
+    expect(await said("x")).toBe("stopped");
+    await said("y");
+    await said("z");
+    views.at(-1)?.lose("main-memory");
+    expect(["x", "y", "z"].map(shared.marked)).toEqual([false, false, false]);
+    draws.length = 0;
+    await said("y");
+    await said("z");
+    // In a draw too, that main had room for in the next view.
+    expect(await said("x", "once")).toBe("drawn");
+    await said("y");
+    expect(draws).toEqual(["y@5 10000", "z@5 3000", "x@5 3000", "x@6 10000", "y@6 3000"]);
+  });
+
+  it.each<ViewEnd>(["crash", "broken"])(
+    "marks one lost to %s soon after its draws at the third time main hears of it late",
     async (end) => {
-      const { said, views, shared } = setUp(({ name }) => (name === "x" ? lost(end) : drawn(name)));
-      await said("y");
-      expect(await said("x")).toBe("stopped");
-      expect(await said("x")).toBe("stopped");
-      await said("z");
-      views.at(-1)?.lose(end);
-      expect(["x", "y", "z"].map(shared.marked)).toEqual([false, false, false]);
-      expect(await said("z")).toBe("drawn");
+      // It draws once in each view, whose next draw finds the view gone.
+      const drew = new Set<unknown>();
+      const { said, shared, views } = setUp(({ name }, held) => {
+        if (drew.has(held)) return lost(end);
+        drew.add(held);
+        return drawn(name);
+      });
+      for (const title of [1, 2, 3]) expect(await said("x", title)).toBe("drawn");
+      expect(views).toHaveLength(3);
+      expect(shared.marked("x")).toBe(false);
+      // The window closing forgets neither the marks nor this.
+      shared.stop();
+      expect(await said("x", 4)).toBe("drawn");
+      expect(await said("x", 5)).toBe("failing");
+      expect(shared.marked("x")).toBe(true);
+      expect(views).toHaveLength(4);
     },
   );
+
+  it("marks nobody for a view that closes with nothing to draw, or as Webforge quits", async () => {
+    let quitting = false;
+    const { said, shared, views } = setUp(
+      ({ name }) => {
+        if (name !== "x") return drawn(name);
+        quitting = true;
+        return lost("broken");
+      },
+      () => !quitting,
+    );
+    await said("y");
+    views[0]?.lose("broken");
+    expect(shared.marked("y")).toBe(false);
+    expect(await said("y")).toBe("drawn");
+    shared.stop();
+    expect(await said("x")).toBe("closed");
+    expect(shared.marked("x")).toBe(false);
+  });
+
+  it("starts no more views for one that breaks its view in every draw, and keeps the others'", async () => {
+    const { said, draw, views } = setUp(({ name }) =>
+      name === "x" ? lost("broken") : drawn(name),
+    );
+    await said("y");
+    expect(await said("x")).toBe("failing");
+    const kept = await draw("y");
+    for (let round = 0; round < 5; round += 1) {
+      expect(await said("x", round)).toBe("failing");
+      expect(await said("y", round)).toBe("drawn");
+    }
+    expect(kept.holds()).toBe(true);
+    expect(views).toHaveLength(3);
+  });
 
   const wrong: DrawOutcome = {
     status: "drawn",
