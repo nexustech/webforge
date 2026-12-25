@@ -237,7 +237,9 @@ export function createWriterJobs(
       }
       const media = sniffMedia(data, fileName);
       if (media === undefined) {
-        return { status: "rejected", reason: isTextName(fileName) ? "not-text" : "unsupported" };
+        if (!isTextName(fileName)) return { status: "rejected", reason: "unsupported" };
+        // Saved as plain text, it still couldn't go where an image is wanted.
+        return { status: "rejected", reason: kind === "image" ? "not-image" : "not-text" };
       }
       if (kind !== undefined && media.kind !== kind) {
         return { status: "rejected", reason: kind === "image" ? "not-image" : "not-file" };
