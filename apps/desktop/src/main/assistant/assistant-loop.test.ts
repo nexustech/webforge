@@ -3,12 +3,14 @@ import type { SharedSectionId } from "@webforge/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { assistantChannels } from "../../shared/ipc/assistant.js";
-import type { ToolClient, ToolEvent } from "./assistant-calls.js";
+import type { ToolEvent } from "./assistant-calls.js";
 import { applyHeld } from "./assistant-held-apply.js";
-import { REPLY_CAPS, type ReplyOptions, runReply } from "./assistant-loop.js";
+import { type ReplyOptions, runReply } from "./assistant-loop.js";
 import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { cuttingServer } from "./cut-call.test-helper.js";
+import { REPLY_CAPS } from "./reply-rules.js";
 import { labelledSiteText } from "./site-text.js";
+import { toolLayer } from "./tool-layer.test-helper.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */
 type Call = {
@@ -82,28 +84,6 @@ function model(calls: readonly Call[]) {
     return stream(call, n, init?.signal ?? undefined);
   }) as unknown as typeof fetch;
   return { fetchFn, bodies, calls: () => n };
-}
-
-/** The tool layer: its answers by tool name, each a function of the arguments. */
-function toolLayer(answers: Record<string, (args: Record<string, unknown>) => unknown>) {
-  const called: { name: string; args: unknown }[] = [];
-  const client: ToolClient = {
-    listTools: vi.fn(async () => ({
-      tools: Object.keys(answers).map((name) => ({
-        name,
-        description: `${name}'s description`,
-        inputSchema: { type: "object" as const },
-      })),
-    })),
-    callTool: vi.fn(async ({ name, arguments: args }, _schema, requestOptions) => {
-      called.push({ name, args });
-      const answer = answers[name]?.(args ?? {}) ?? { status: "invalid", message: "No tool" };
-      // As the SDK's client does: its caller giving up rejects the call, whatever the server did.
-      if (requestOptions?.signal?.aborted === true) throw new Error("Request aborted");
-      return { content: [{ type: "text", text: JSON.stringify(answer) }] };
-    }) as unknown as ToolClient["callTool"],
-  };
-  return { client, called };
 }
 
 let entry = 0;

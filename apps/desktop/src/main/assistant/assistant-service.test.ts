@@ -778,6 +778,44 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     expect((await service.status()).enabled).toBe(false);
   });
 
+  it("is off, asks nothing and sends nothing with a provider only a newer version knows (6.37a)", async () => {
+    // Turned on and allowed on the site, then another provider chosen in a newer version.
+    const before = setUp({ project: PROJECT });
+    await before.service.signIn("browser");
+    await before.service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+    await before.service.setSiteConsent(SESSION, true);
+    const path = join(before.dir, "assistant.json");
+    const file = {
+      ...JSON.parse(await fs.readFile(path, "utf8")),
+      provider: { kind: "copilot" },
+      consentReach: { reach: "copilot" },
+    };
+    await fs.writeFile(path, JSON.stringify(file));
+
+    const { service, fetchFn } = setUp({ project: PROJECT, dir: before.dir });
+    const newer = {
+      enabled: false,
+      provider: { kind: "newer-version" },
+      reach: "newer-version",
+      consentReach: { reach: "newer-version" },
+    };
+    expect(await service.status()).toMatchObject(newer);
+    // Main never takes the window's word that it may be turned on.
+    expect(await service.setEnabled(true, ASSISTANT_CONSENT_VERSION)).toMatchObject(newer);
+    expect(await service.send(SESSION, "Hello", {})).toEqual({ status: "consent-needed" });
+    expect(await service.models()).toEqual({ status: "consent-needed" });
+    expect(await service.setKey("a-key")).toEqual({ status: "failed" });
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    // Another chosen here: asked for its consent, with the site's answer still kept.
+    expect(await service.update({ provider: { kind: "openrouter" } })).toMatchObject({
+      enabled: false,
+      provider: { kind: "openrouter" },
+    });
+    await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+    expect(await service.siteConsent(SESSION)).toEqual({ asked: true, allowed: true });
+  });
+
   it("opens only a web address the reply holds, from main's own conversation", async () => {
     const { service, opened } = setUp({ project: PROJECT });
     const REPLY = "2d3e4f5a-6b7c-4d8e-9fa0-b1c2d3e4f5a6";

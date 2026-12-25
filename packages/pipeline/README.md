@@ -20,7 +20,7 @@ Builds a self-contained static site from a `SiteSnapshot` and writes it to a fol
     - readable CSS compiled with Tailwind v4 and daisyUI from the classes the pages use (X4);
     - `assets/js/webforge.<hash>.js`, only when a component needs it;
     - the fonts the theme uses, and only those (2.2);
-    - WebP images with a JPEG/PNG fallback at 640/1280/1920 px, never upscaled (X2);
+    - WebP images with a JPEG/PNG fallback at 640/1280/1920 px, never upscaled (X2). One over 16,383 px tall, the most a WebP holds, at the widest of these it has, once cropped, stops the build as `image-too-tall`, naming it (#2851, `exportedFit` in `@webforge/model`);
     - for a picture some page shows as wide as the window, that picture at 2560 px too, or as wide as its original (#2812). A component says so with `Picture`'s `spansWindow`: a section's background, a Hero's picture behind its text or centred at Full, an Image or a Carousel's Images at Full, the first of a Gallery's _First image large_, two across at Full. The pages' HTML names the file, so it's made after they're drawn (`windowWideStage`). An export and a publish have it, a preview doesn't (`buildEvents` says so, in one place): each takes 3 to 4 seconds to make from a large photo. A visitor loads it on any screen with clearly more than 1920 pixels across: a monitor wider than that, a laptop or tablet with a sharp screen, many phones held sideways. A phone held upright doesn't.
 
     Throws `BuildError` (`invalid-site`, `missing-font`). Broken page links, and an element of a component the list lacks (left out), are reported as warnings.

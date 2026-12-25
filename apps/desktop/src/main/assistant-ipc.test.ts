@@ -166,6 +166,13 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
         provider: { kind: "server", baseUrl: "file:///etc/passwd" },
       }),
     ).rejects.toThrow(IPC_FAILED);
+    // A provider this version doesn't offer (6.37a): refused, and its status still read.
+    await expect(raw(assistantChannels.update, { provider: { kind: "copilot" } })).rejects.toThrow(
+      IPC_FAILED,
+    );
+    await expect(
+      raw(assistantChannels.update, { provider: { kind: "newer-version" } }),
+    ).rejects.toThrow(IPC_FAILED);
     await expect(raw(assistantChannels.stop, "not a reply")).rejects.toThrow(IPC_FAILED);
     await expect(raw(assistantChannels.cancelDraft, SESSION, "not a draft")).rejects.toThrow(
       IPC_FAILED,

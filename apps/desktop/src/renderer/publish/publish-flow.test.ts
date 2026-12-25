@@ -423,6 +423,11 @@ describe("publishFailure", () => {
     expect(
       publishFailure({ status: "failed", reason: "unreadable-image", image: "photo" }, site),
     ).toContain("The image “Shop front.png” can't be published");
+    expect(
+      publishFailure({ status: "failed", reason: "image-too-tall", image: "photo" }, site),
+    ).toBe(
+      "The image “Shop front.png” can't be published: it's too tall. An image can be up to 16,383 pixels tall. Crop it in Media, or replace it with a shorter one, and publish again.",
+    );
   });
 });
 

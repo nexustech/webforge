@@ -9,18 +9,17 @@ import type {
 import type { AssistantService } from "../assistant-ipc.js";
 import { logFailure } from "../log.js";
 import { recordUsage } from "../usage/usage.js";
+import { engineOf, type ReplyTarget } from "./assistant-engine.js";
 import type {
   AssistantHeld,
   AssistantHeldOptions,
   RepliesForHeld,
   ToolConnection,
 } from "./assistant-held.js";
-import type { ReplyOutcome, Selection } from "./assistant-loop.js";
 import type { EndpointResult } from "./assistant-providers.js";
 import { createSafetyVersions, type SafetyOptions } from "./assistant-safety.js";
 import { type AssistantSettings, monthOf } from "./assistant-settings.js";
-import { IDLE_MS, streamChatWithin } from "./chat-client.js";
-import { countCut } from "./cut-cost.js";
+import type { ReplyOutcome, Selection } from "./reply-rules.js";
 
 /**
  * The assistant's replies (6.9b, #2004): each site's conversation, kept in memory only, the reply
@@ -28,13 +27,6 @@ import { countCut } from "./cut-cost.js";
  * the safety version before a conversation's first change (S20), which `assistant-safety.ts` saves.
  * The held changes are `assistant-held.ts`'s.
  */
-
-/**
- * How long a draft from a server on the internet may take in all. One on this computer or the local
- * network has no such limit (#2660): it has its endpoint's `firstChunkMs` to start, then the stall
- * rule, as a reply has; a long draft from a slow model can take many minutes, and Cancel ends it.
- */
-const DRAFT_TIMEOUT_MS = 120_000;
 
 /** A draft under way (#2660): the opening that asked, its Cancel, and its site once checked. */
 type Drafting = { readonly session: string; readonly stop: AbortController; project?: string };
@@ -156,7 +148,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
     readonly turn: ConversationTurn;
     readonly earlier: readonly ConversationTurn[];
     readonly selection: Selection;
-    readonly target: Extract<EndpointResult, { status: "ok" }>;
+    readonly target: ReplyTarget;
     readonly signal: AbortSignal;
     /** _Review before applying_ (6.9e): the reply's changes go to a draft, held. */
     readonly staged: boolean;
@@ -169,9 +161,6 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
     options.held.replace(project);
     let outcome: ReplyOutcome;
     try {
-      // Loaded with the first reply, never at start-up (#892): the loop brings the commands
-      // package, and the MCP service the SDK.
-      const { runReply } = await import("./assistant-loop.js");
       const tools = await options.connectTools(
         async () => {
           // The window acts on whichever site it has open: not this reply's, no change is asked.
@@ -182,10 +171,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
         run.staged ? replyId : undefined,
       );
       try {
-        outcome = await runReply({
-          fetchFn: options.fetchFn,
-          endpoint: run.target.endpoint,
-          model: run.target.model,
+        outcome = await engineOf(run.target, options.fetchFn).runReply({
           tools: tools.client,
           earlier: run.earlier,
           message: turn.message,
@@ -348,31 +334,16 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
         if (target.status !== "ok") return { status: target.status };
         // Loaded when first used, never at start-up (#892): the site text's rule comes from the
         // commands package, which brings the site components with it.
-        const { draftChat, readDraft } = await import("./drafts.js");
-        const { endpoint } = target;
-        const chat = draftChat(request, target.model, mine.stop.signal);
-        const result = await streamChatWithin(
-          options.fetchFn,
-          endpoint,
-          chat,
-          () => undefined,
-          endpoint.firstChunkMs === undefined ? { totalMs: DRAFT_TIMEOUT_MS } : { idleMs: IDLE_MS },
-        );
-        if (result.status !== "done") {
-          // Cut part-way, it may be billed all the same: counted in the background (#2670).
-          void countCut(result, {
-            fetchFn: options.fetchFn,
-            endpoint,
-            addCost: async (usd) => {
-              await settings.addCost(usd);
-              await options.changed();
-            },
-          });
-          // A limit, or Cancel, whose draft the renderer has already let go: as a server that
-          // didn't answer.
-          return { status: result.status === "aborted" ? "offline" : result.error };
-        }
-        const { costUsd } = result.usage;
+        const { readDraft } = await import("./drafts.js");
+        const result = await engineOf(target, options.fetchFn).runDraft(request, {
+          signal: mine.stop.signal,
+          countCutCost: async (usd) => {
+            await settings.addCost(usd);
+            await options.changed();
+          },
+        });
+        if (result.status !== "ok") return { status: result.status };
+        const { costUsd } = result;
         // Counted even when the answer can't be used: the provider has billed it.
         if (costUsd !== null && costUsd > 0) await settings.addCost(costUsd);
         const draft = readDraft(request, result.text);

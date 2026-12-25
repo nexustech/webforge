@@ -138,6 +138,9 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
           </label>
         ))}
       </fieldset>
+      {chosen === "newer-version" ? (
+        <p className="m-0 text-xs">{t("assistant.provider.newerVersion")}</p>
+      ) : null}
       {failed ? <ErrorText role="alert" message={t("assistant.provider.failed")} /> : null}
       {chosen === "server" ? (
         <form

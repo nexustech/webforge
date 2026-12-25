@@ -5,7 +5,7 @@ import { newId, type PageId, type SiteDoc } from "@webforge/model";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { answerQuestion, questionReady } from "./questions.js";
-import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { beginExport, exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Export from the editor (3.3): the web address prompt, the export dialog, the site built in the
@@ -105,11 +105,7 @@ test.describe("Export site", () => {
     writeFileSync(join(documents, "notes.txt"), "mine");
     await stubFileDialogs(app, documents);
 
-    await startExport(page, "skip");
-    await page
-      .getByRole("dialog", { name: "Export Site" })
-      .getByRole("button", { name: "Export…" })
-      .click();
+    await beginExport(page);
 
     await expect(
       page.getByText("That folder already contains other files. Choose an empty folder"),

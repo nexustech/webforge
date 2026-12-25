@@ -14,6 +14,7 @@ describe("the publish codes shared/ derives (#988)", () => {
       "build-failed",
       "reserved-name",
       "unreadable-image",
+      "image-too-tall",
     ]);
     expect(PUBLISH_FAILURES).not.toContain("cancelled");
   });

@@ -44,12 +44,15 @@ describe("siteContentFor (ADR 0018 §3)", () => {
       {
         id: "logo",
         name: "logo",
+        fileName: "logo.png",
         mimeType: "image/png",
         hash: "a".repeat(64),
         alt: "Rosa's Bakery",
       },
     ]);
     expect(content.documents).toEqual([]);
+    // A build's snapshot has no names from Media.
+    expect(siteSnapshotFor(site(), siteLibrary).media[0]).not.toHaveProperty("fileName");
   });
 });
 
@@ -107,7 +110,7 @@ describe("siteSnapshotFor", () => {
 
     expect(siteSnapshotFor(doc, siteLibrary)).toEqual({
       ...siteToSnapshot(doc, new Map()),
-      media,
+      media: media.map(({ fileName: _fileName, ...image }) => image),
       documents,
     });
   });
