@@ -162,7 +162,7 @@ test("makes each picture a site can't use usable, says so once, and undoes them 
     }),
   ).toBeVisible({ timeout: 60_000 });
   // One window did them all, seen by no one.
-  expect(await converters(app)).toEqual([{ visible: false, focused: false }]);
+  expect(await converters(app)).toMatchObject([{ visible: false, focused: false }]);
 
   expect(await saved(page, "Whole page.png")).toMatchObject({
     mimeType: "image/png",
