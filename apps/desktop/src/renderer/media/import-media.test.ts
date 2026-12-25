@@ -117,21 +117,17 @@ describe("importOutcome", () => {
     );
 
     expect(added).toEqual([prices]);
-    expect(notify.mock.calls).toEqual([
-      [
-        "“logo.gif” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, WebP, PDF or an Office file, then add it again.",
-      ],
-      [
-        "“poster.png” is too large. Media takes files up to 50 MB and images up to 200 megapixels. Make it smaller or crop it, then add it again.",
-      ],
-      [
-        "“notes.txt” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
-      ],
-      ["“menu.pdf” isn't an image, so it wasn't added. Choose a JPEG, PNG or WebP image."],
-      [
-        "“shop.jpg” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
-      ],
+    expect(notify.mock.calls.map(([message]) => message)).toEqual([
+      "“logo.gif” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, WebP, PDF or an Office file, then add it again.",
+      "“poster.png” is too large. Media takes files up to 50 MB and images up to 200 megapixels. Make it smaller or crop it, then add it again.",
+      "“notes.txt” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
+      "“menu.pdf” isn't an image, so it wasn't added. Choose a JPEG, PNG or WebP image.",
+      "“shop.jpg” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
     ]);
+    // Long enough to read what to do about each.
+    expect(new Set(notify.mock.calls.map(([, options]) => options?.duration))).toEqual(
+      new Set([10_000]),
+    );
   });
 
   it("says why nothing was imported, and stays quiet when the user cancels", async () => {
@@ -145,11 +141,9 @@ describe("importOutcome", () => {
     }, notify);
     await importOutcome(async () => ({ status: "canceled" }), notify);
 
-    expect(notify.mock.calls).toEqual([
-      [
-        "This site is read-only, so nothing can be added to it: update Webforge, then open the site again.",
-      ],
-      ["Webforge couldn't add the files. Try again, or add them one at a time."],
+    expect(notify.mock.calls.map(([message]) => message)).toEqual([
+      "This site is read-only, so nothing can be added to it: update Webforge, then open the site again.",
+      "Webforge couldn't add the files. Try again, or add them one at a time.",
     ]);
   });
 
@@ -194,7 +188,7 @@ describe("chooseAndImport", () => {
 
     await chooseAndImport(media, notify, { files: "one", kind });
 
-    expect(notify.mock.calls).toEqual([[message]]);
+    expect(notify.mock.calls).toEqual([[message, { duration: 10_000 }]]);
   });
 });
 
@@ -339,6 +333,7 @@ describe("importDrop (R13b)", () => {
     });
     expect(notify).toHaveBeenCalledWith(
       "Webforge couldn't add the files. Try again, or add them one at a time.",
+      { duration: 10_000 },
     );
   });
 
@@ -462,7 +457,7 @@ describe("changedMessage (#2861)", () => {
     const says = (how: Partial<ChangedImage>) => changedMessage([change("shop.webp", how)]);
     expect(says({ size: "large" })).toBe("“shop.webp” was very large, so it was made smaller.");
     expect(says({ size: "tall" })).toBe(
-      "“shop.webp” was too tall for a website, so it was made smaller. To keep it sharper, crop it first, then add it again.",
+      "“shop.webp” was too tall for a website, so it was made smaller. To keep it sharper, crop it in another program, then add it again.",
     );
     expect(says({ type })).toBe("“shop.webp” was converted to a JPEG.");
     expect(says({ type: "image/png" })).toBe("“shop.webp” was converted to a PNG.");
@@ -480,7 +475,7 @@ describe("changedMessage (#2861)", () => {
         change("logo.webp", { type }),
       ]),
     ).toBe(
-      "4 images were changed so your site can use them. Made smaller: “shop.jpg” and “page.png”. Converted: “banner.webp” and “logo.webp”. To keep a very tall one sharper, crop it first, then add it again.",
+      "4 images were changed so your site can use them. Made smaller: “shop.jpg” and “page.png”. Converted: “banner.webp” and “logo.webp”. To keep a very tall one sharper, crop it in another program, then add it again.",
     );
     const eight = Array.from({ length: 8 }, (_, index) => change(`${index}.webp`, { type }));
     expect(changedMessage(eight)).toBe(
@@ -513,5 +508,24 @@ describe("changedMessage (#2861)", () => {
     expect(changed).toHaveLength(3);
     expect(media.importFiles.mock.calls.map(([, id]) => id)).toEqual(Array(3).fill(operationId));
     expect(media.import).toHaveBeenCalledWith(expect.any(String), operationId, expect.any(Array));
+  });
+
+  it("lies behind what the same import left out, and stays once that has gone", async () => {
+    const notify = vi.fn();
+    const mixed = {
+      ...imported([prices], [change("banner.webp", { type })]),
+      rejected: [{ fileName: "party.webp", reason: "animated" as const }],
+    };
+
+    await importOutcome(async () => mixed, notify);
+
+    // The last shown is in front.
+    expect(notify.mock.calls).toEqual([
+      ["“banner.webp” was converted to a JPEG.", { duration: 20_000 }],
+      [
+        "“party.webp” is an animated image, and Media takes still ones. Save it as a JPEG or PNG, then add it again.",
+        { duration: 10_000 },
+      ],
+    ]);
   });
 });

@@ -158,7 +158,7 @@ test("makes each picture a site can't use usable, says so once, and undoes them 
   await expect(
     notice(page).filter({
       hasText:
-        "4 images were changed so your site can use them. Made smaller: “Whole page.png” and “Market.jpg”. Converted: “Banner.webp” and “Logo.webp”. To keep a very tall one sharper, crop it first, then add it again.",
+        "4 images were changed so your site can use them. Made smaller: “Whole page.png” and “Market.jpg”. Converted: “Banner.webp” and “Logo.webp”. To keep a very tall one sharper, crop it in another program, then add it again.",
     }),
   ).toBeVisible({ timeout: 60_000 });
   // One window did them all, seen by no one.
@@ -233,7 +233,7 @@ test("Replace… takes a WebP and a very tall picture, and the site exports with
     {
       file: "Menu.png",
       drawn: { type: "image/png", width: 640, height: 20_000 },
-      says: "“Menu.png” was too tall for a website, so it was made smaller. To keep it sharper, crop it first, then add it again.",
+      says: "“Menu.png” was too tall for a website, so it was made smaller. To keep it sharper, crop it in another program, then add it again.",
       sized: "524 × 16375 px",
       // Nothing in it is transparent, so its fallback is a JPEG (X2).
       exported: ["shop-front-524.jpg", "shop-front-524.webp"],

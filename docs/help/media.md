@@ -13,8 +13,8 @@ updated: 2026-12-25
 
 ## Adding files
 
-- Click **Add Images or Files…**, or drag files from your computer onto the Media panel. If adding them takes more than a second, a notice counts them in, such as _3 of 20 added_, and **Add Images or Files…** waits until they're in. **Cancel** stops it before the next one: those already in stay, and the notice says _Added 3 of 20 to Media_, with **Undo**. If something goes wrong partway, those already in stay too, and {appName} says why the rest didn't come in.
-- Paste an image onto the page and it's added to Media.
+- Click **Add Images or Files…**, or drag files from your computer onto the Media panel. If adding them takes more than a second, a notice counts them in, such as _3 of 20 added_, and **Add Images or Files…** waits until they're in. **Cancel** stops it: those already in stay, and the notice says _Added 3 of 20 to Media_, with **Undo**. If something goes wrong partway, those already in stay too, and {appName} says why the rest didn't come in.
+- Paste an image onto the page and it's added to Media too. If you select something else before it's in, or press **Cancel** partway, what came in is in Media but not placed.
 - In an image option, **Add a New Image…** adds one and places it straight away. It takes images only. If you close the picker or select another element before it's in, it's added to Media but not placed, and **Cancel** on its notice places nothing either.
 
 {appName} takes:
@@ -27,7 +27,7 @@ Each file can be up to 50 MB, and each image up to 200 megapixels. {appName} cou
 {appName} keeps your images exactly as you add them, except those a website can't use as they are. It changes these as it adds them, and a message says which:
 
 - **A WebP** is converted to a JPEG, or to a PNG if it's transparent or was saved without losing detail.
-- **A very large image,** over 50 megapixels, is made smaller: 24 megapixels, still far more than a page shows.
+- **A very large image,** over 50 megapixels, is made smaller: 24 megapixels at most, still far more than a page shows.
 - **A very tall image,** over 16,383 pixels, such as a screenshot of a whole web page, is made smaller until it fits. Its writing may then be hard to read: to keep it sharper, crop it in another program first, or add it in parts.
 
 The file on your computer stays as it was. This can take a few seconds for a large image; **Cancel** stops it. If {appName} can't convert an image, it says so and adds the rest.

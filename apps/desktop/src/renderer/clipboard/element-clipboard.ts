@@ -24,11 +24,7 @@ import {
   withCleanRichText,
 } from "@webforge/site-components";
 import { kindIn } from "@webforge/site-components/catalogue-data";
-import type {
-  ClipboardApi,
-  ClipboardReadResult,
-  ClipboardWriteResult,
-} from "../../shared/ipc/clipboard.js";
+import type { ClipboardApi, ClipboardWriteResult } from "../../shared/ipc/clipboard.js";
 import { type AddTarget, addTarget, footerTargetFor, insertAt } from "../add/index.js";
 import { currentPage, type EditorSession } from "../editor/editor-session.js";
 import { labelFor, quotedElementName } from "../editor/labels.js";
@@ -47,9 +43,11 @@ import {
 } from "../editor/shared-sections.js";
 import { reportFailure } from "../log.js";
 import {
+  addedSomeNotice,
   addMedia,
   filesPlacedIn,
   type Notify,
+  type PasteRead,
   type PasteSource,
   putInMedia,
   tellImport,
@@ -305,7 +303,7 @@ function pasteSelection(session: ClipboardSession): string | null {
 }
 
 /** What the user is told when the clipboard has nothing to paste or couldn't be read. */
-function readMessage(result: Extract<ClipboardReadResult, { status: "empty" | "failed" }>): string {
+function readMessage(result: Extract<PasteRead, { status: "empty" | "failed" }>): string {
   if (result.status === "empty") return refusal("site.clipboard.nothing");
   if (result.reason === "read-only") return refusal("site.clipboard.readOnly");
   if (result.reason === "newer-format") return t("site.clipboard.newerFormat");
@@ -363,7 +361,7 @@ export async function pasteElements(
   level: EditorLevel = "simple",
 ): Promise<boolean> {
   const { pageId, nodeId } = session.ui.getState();
-  let result: ClipboardReadResult;
+  let result: PasteRead;
   try {
     result = await clipboard.read();
   } catch (error) {
@@ -603,15 +601,21 @@ function pasteAsImage(session: ClipboardSession, items: readonly MediaMeta[]): b
  */
 function pasteMedia(
   session: ClipboardSession,
-  pasted: Extract<ClipboardReadResult, { status: "media" }>,
+  pasted: Extract<PasteRead, { status: "media" }>,
   notify: Notify,
   inPlace: boolean,
 ): boolean {
-  const { items } = pasted;
-  tellImport({ ...pasted, status: "imported" }, notify);
+  const { items, stoppedOf, rejected, changed = [] } = pasted;
+  tellImport({ status: "imported", items, rejected, changed }, notify);
   const [item] = items;
   if (item === undefined) {
     return false;
+  }
+  if (stoppedOf !== undefined) {
+    // Stopped partway, nothing is placed: what came in stays in Media, and it says how many, with
+    // Undo, as a drop does.
+    addMedia(session, items, addedSomeNotice({ items, stopped: true, total: stoppedOf }));
+    return true;
   }
   const selected = inPlace ? selectedNode(session) : undefined;
   const field =

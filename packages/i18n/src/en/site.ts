@@ -115,8 +115,10 @@ export const site = {
   "site.media.rejected.tooLarge":
     "“{name}” is too large. Media takes files up to 50 MB and images up to 200 megapixels. Make it smaller or crop it, then add it again.",
   // Pictures Media can't take or make usable (#2861).
+  "site.media.rejected.tooThin":
+    "“{name}” is too tall and narrow for a website, so it wasn't added. Crop it in another program, then add it again.",
   "site.media.rejected.animated":
-    "“{name}” is a moving image, and Media takes still ones. Save it as a JPEG or PNG, then add it again.",
+    "“{name}” is an animated image, and Media takes still ones. Save it as a JPEG or PNG, then add it again.",
   "site.media.rejected.unreadable":
     "“{name}” couldn't be read, so it wasn't added. Open it in another program, save it as a JPEG or PNG, then add that.",
   "site.media.rejected.notConverted":
@@ -124,14 +126,15 @@ export const site = {
   // Pictures made usable as they were added (#2861): one, then several in one notice.
   "site.media.changed.large": "“{name}” was very large, so it was made smaller.",
   "site.media.changed.tall":
-    "“{name}” was too tall for a website, so it was made smaller. To keep it sharper, crop it first, then add it again.",
+    "“{name}” was too tall for a website, so it was made smaller. To keep it sharper, crop it in another program, then add it again.",
   "site.media.changed.type": "“{name}” was converted to a {type}.",
   "site.media.changed.typeAndSize": "“{name}” was converted to a {type} and made smaller.",
   "site.media.changed.several.one": "{count} image was changed so your site can use it.",
   "site.media.changed.several.other": "{count} images were changed so your site can use them.",
   "site.media.changed.smaller": "Made smaller: {names}.",
   "site.media.changed.converted": "Converted: {names}.",
-  "site.media.changed.crop": "To keep a very tall one sharper, crop it first, then add it again.",
+  "site.media.changed.crop":
+    "To keep a very tall one sharper, crop it in another program, then add it again.",
   "site.media.failed.readOnly":
     "This site is read-only, so nothing can be added to it: update {appName}, then open the site again.",
   "site.media.failed.unknown":

@@ -106,11 +106,11 @@ describe("madeFrom (#2861)", () => {
     ]);
   });
 
-  it("says why there's nothing: unreadable, too large, or not drawn or saved", async () => {
+  it("says why there's nothing: unreadable, or not drawn, saved or small enough", async () => {
     browser().decode.mockRejectedValue(new Error("no"));
     expect(await madeFrom(new Blob(), JOB)).toBe("unreadable");
     browser({ size: 101 });
-    expect(await madeFrom(new Blob(), JOB)).toBe("too-large");
+    expect(await madeFrom(new Blob(), JOB)).toBe("not-converted");
     browser().getContext.mockReturnValue(null);
     expect(await madeFrom(new Blob(), JOB)).toBe("not-converted");
     browser().convertToBlob.mockRejectedValue(new Error("no memory"));
@@ -143,6 +143,6 @@ describe("startPictures (#2861)", () => {
       "/next",
     ]);
     expect(ask.mock.calls[2]?.[1]).toMatchObject({ method: "POST" });
-    expect(ask.mock.calls[5]?.[1]).toEqual({ method: "POST", body: "too-large" });
+    expect(ask.mock.calls[5]?.[1]).toEqual({ method: "POST", body: "not-converted" });
   });
 });

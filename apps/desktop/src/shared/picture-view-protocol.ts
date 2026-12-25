@@ -37,7 +37,7 @@ export type PictureJob = {
  * Why the page made nothing: the picture can't be decoded, what it made is over
  * {@link PictureJob.maxBytes}, or it couldn't draw or save it.
  */
-export const PICTURE_FAILURES = ["unreadable", "too-large", "not-converted"] as const;
+export const PICTURE_FAILURES = ["unreadable", "not-converted"] as const;
 
 /** One of {@link PICTURE_FAILURES}. */
 export type PictureFailure = (typeof PICTURE_FAILURES)[number];

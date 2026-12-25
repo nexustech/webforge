@@ -2,6 +2,7 @@
 export const FILE_REFUSALS = [
   "unsupported",
   "too-large",
+  "too-thin",
   "not-text",
   "not-image",
   "not-file",

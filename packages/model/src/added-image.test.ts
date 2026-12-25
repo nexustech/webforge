@@ -134,6 +134,13 @@ describe("addedImage (#2861)", () => {
       ...size(524, 16_375),
       why: { type: false, size: "tall" },
     });
+    // Over both limits, its height is what decided: a page 40,000 pixels tall loses its writing.
+    expect(becomes(pngHeader(1440, 40_000))).toMatchObject({
+      height: expect.toSatisfy((height: number) => height > 16_000 && height <= 16_383),
+      why: { type: false, size: "tall" },
+    });
+    // Tall too, but fewer pixels alone made it fit.
+    expect(becomes(pngHeader(5000, 20_000))).toMatchObject({ why: { type: false, size: "large" } });
     // The size it's shown at counts: Chromium turns it as it's decoded.
     expect(becomes(withPngOrientation(pngHeader(20_000, 640), 6))).toEqual({
       ...png,
@@ -187,7 +194,7 @@ describe("addedImage (#2861)", () => {
     expect(MAX_ADDED_PIXELS).toBe(200_000_000);
     expect(becomes(pngHeader(20_000, 10_000))).not.toEqual(tooLarge);
     expect(becomes(pngHeader(20_000, 10_001))).toEqual(tooLarge);
-    expect(becomes(pngHeader(1, 20_000))).toEqual(tooLarge);
+    expect(becomes(pngHeader(1, 20_000))).toEqual({ status: "refused", reason: "too-thin" });
     // One it can't read is a WebP all the same.
     expect(becomes(webpOf())).toEqual({ status: "refused", reason: "unreadable" });
     expect(becomes(webpOf(webpExtended(80, 60, 0x02)))).toEqual({

@@ -59,7 +59,8 @@ export async function madeFrom(
     bitmap.close();
     const made = await canvas.convertToBlob({ type: mimeType, quality: JPEG_QUALITY });
     if (made.type !== mimeType) return "not-converted";
-    return made.size > maxBytes ? "too-large" : await made.arrayBuffer();
+    // The picture itself was within the limit, so it isn't told it was too large.
+    return made.size > maxBytes ? "not-converted" : await made.arrayBuffer();
   } catch {
     return "not-converted";
   }

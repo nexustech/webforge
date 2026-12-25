@@ -87,7 +87,7 @@ describe("importing a picture a site can't use (#2861)", () => {
   });
 
   it("says why nothing was made of it, and stores nothing", async () => {
-    for (const reason of ["unreadable", "too-large", "not-converted"] as const) {
+    for (const reason of ["unreadable", "not-converted"] as const) {
       const { site } = await siteWith(async () => ({ status: "failed", reason }));
       expect(await site.importFile("a", "a.webp", { data: new Uint8Array(WEBP) })).toEqual({
         status: "rejected",

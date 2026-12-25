@@ -60,22 +60,24 @@ function sessionWithMedia(items: readonly MediaMeta[]) {
 
 const noImport = async () => ({ status: "canceled" }) as const;
 
-/** The longest notice of pictures made usable (#2861): five made smaller, five converted. */
-const changedTen: ChangedImage[] = [
-  "Whole price list.png",
-  "Market square at dawn.jpg",
-  "Bakery front, wide.jpg",
-  "Our summer menu.png",
-  "Harvest festival.jpg",
-  "Banner.webp",
-  "Rye loaf close up.webp",
-  "Logo with leaves.webp",
-  "Team photo.webp",
-  "Opening day.webp",
+/** The longest notice of pictures made usable (#2861): long names, and more than each list names. */
+const changedTwelve: ChangedImage[] = [
+  "Whole price list for the market stall, spring and summer.png",
+  "Christmas order form with every cake and its price in it.png",
+  "Bakery front from across the square, early on a Saturday.png",
+  "Our summer menu as it looks on the board above the till.png",
+  "Harvest festival notice for the window, with the new times.png",
+  "Winter opening hours, the bank holidays and the two markets.png",
+  "Banner for the top of the home page, wide, with the oven.webp",
+  "Rye loaf close up on the wooden board, cut in half, warm.webp",
+  "Logo with leaves for the shop sign, the bags and the van.webp",
+  "The whole team outside the shop on the day it opened again.webp",
+  "Opening day queue round the corner, taken from upstairs.webp",
+  "Hot cross buns on the cooling rack before the glaze is on.webp",
 ].map((fileName, index) => ({
   id: `changed-${index}`,
   fileName,
-  ...(index < 5 ? { size: "tall" } : { type: "image/jpeg" }),
+  ...(index < 6 ? { size: "tall" } : { type: "image/jpeg" }),
 }));
 
 /** Nothing imported: a drop finds no files, and Media's dialog has nothing chosen. */
@@ -258,7 +260,7 @@ export const PicturesChanged: Story = {
           status: "imported",
           items: [image("changed", "Whole price list.png", 524, 16_375)],
           rejected: [],
-          changed: changedTen,
+          changed: changedTwelve,
         }),
       },
     }).media,
@@ -269,6 +271,6 @@ export const PicturesChanged: Story = {
     await userEvent.click(
       await within(canvasElement).findByRole("button", { name: "Add Images or Files…" }),
     );
-    await screen.findByText(/^10 images were changed/);
+    await screen.findByText(/^12 images were changed/);
   },
 };

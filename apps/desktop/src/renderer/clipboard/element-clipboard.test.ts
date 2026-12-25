@@ -594,6 +594,31 @@ describe("copy and paste (1.25)", () => {
       });
     });
 
+    it("keeps what a stopped paste brought in Media, placing nothing, and says how many", async () => {
+      const session = withHero();
+      select(session, "hero");
+      const notify = vi.fn();
+      const before = structuredClone(content(session));
+      const announced: unknown[] = [];
+      session.onEntryAdded((_entry, _kind, announcement) => announced.push(announcement));
+      const pasted = {
+        read: async () => ({
+          status: "media" as const,
+          items: [photo],
+          rejected: [],
+          stoppedOf: 5,
+        }),
+      };
+
+      expect(await pasteElements(session, pasted, notify)).toBe(true);
+
+      expect(content(session)).toEqual(before);
+      expect(site(session).media[photo.id]).toMatchObject({ fileName: "shop.jpg" });
+      // Said by the step's own Undo notice, as a stopped drop's is.
+      expect(announced).toEqual(["Added 1 of 5 to Media"]);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
     it("adds a picture to Media only when the selection moved while it was made usable (#2861)", async () => {
       const session = withHero();
       session.edit("insert", "Added Hero", (draft) => {

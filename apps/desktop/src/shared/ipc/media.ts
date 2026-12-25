@@ -54,7 +54,8 @@ export const rejectedFileSchema = z.strictObject({
   fileName: z.string().min(1).max(255),
   /**
    * - `unsupported`: not a file Media takes, judged by its bytes.
-   * - `too-large`: over 50 MB or 200 megapixels, or too thin for any size a site can use.
+   * - `too-large`: over 50 MB or 200 megapixels.
+   * - `too-thin`: a picture too tall and narrow to fit at any size a site can use (#2861).
    * - `not-text`: named as plain text or CSV, but not text (another kind of file renamed).
    * - `not-image`, `not-file`: one Media takes, but a document where an image was wanted, or an
    *   image where a document was (#2752).

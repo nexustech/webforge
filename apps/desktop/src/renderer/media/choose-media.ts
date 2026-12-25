@@ -121,21 +121,31 @@ export async function chooseAndImport(
 
 /**
  * `clipboard` as a paste reads it (#2861): image files, or a large image, being added show the
- * notice and Cancel of {@link followImport}. Stopped, a paste brings nothing.
+ * notice and Cancel of {@link followImport}. Stopped, what came in by then stays, as a drop's does.
  */
 export const readWithNotice =
   (clipboard: Pick<ClipboardApi, "read">, media: ImportCalls): PasteSource["read"] =>
   async () => {
-    const { result, stopped } = await followImport<ClipboardReadResult>(
+    const { result, stopped, total } = await followImport<ClipboardReadResult>(
       media,
       (operationId) => clipboard.read(siteSession(), operationId),
       { status: "failed", reason: "unknown" },
     );
-    return stopped && result.status === "media" ? { ...result, items: [], changed: [] } : result;
+    return stopped && total !== undefined && result.status === "media"
+      ? { ...result, stoppedOf: total }
+      : result;
   };
 
+/**
+ * What a paste reads: as main answers, with how many files or images there were (`stoppedOf`) when
+ * Cancel stopped it partway.
+ */
+export type PasteRead =
+  | Exclude<ClipboardReadResult, { status: "media" }>
+  | (Extract<ClipboardReadResult, { status: "media" }> & { readonly stoppedOf?: number });
+
 /** Where a paste comes from: what the clipboard holds, its images stored in the open site. */
-export type PasteSource = { read(): Promise<ClipboardReadResult> };
+export type PasteSource = { read(): Promise<PasteRead> };
 
 /**
  * The Undo notice of files chosen, or dropped, that stopped partway: "Added 2 of 5 to Media", or

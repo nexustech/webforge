@@ -58,7 +58,7 @@ describe("readWithNotice (#2861)", () => {
     expect(paste.stopListening).toHaveBeenCalledOnce();
   });
 
-  it("says it's adding to Media after a second, and its Cancel brings nothing", async () => {
+  it("says it's adding to Media after a second, and its Cancel keeps what came in", async () => {
     const loading = vi.spyOn(toast, "loading");
     const paste = pasting();
     paste.tell({ done: 0, total: 2 });
@@ -74,9 +74,14 @@ describe("readWithNotice (#2861)", () => {
     action.onClick({ preventDefault: () => undefined });
     expect(paste.media.cancelImport).toHaveBeenCalledExactlyOnceWith(paste.operationId);
 
-    // One came in before it stopped: a paste is all or nothing.
+    // One of the two came in before it stopped.
     paste.finish({ status: "media", items: [PHOTO], rejected: [] });
-    expect(await paste.read).toMatchObject({ status: "media", items: [] });
+    expect(await paste.read).toEqual({
+      status: "media",
+      items: [PHOTO],
+      rejected: [],
+      stoppedOf: 2,
+    });
   });
 
   it("gives what came in when it isn't stopped", async () => {

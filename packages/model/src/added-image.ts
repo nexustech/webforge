@@ -39,20 +39,23 @@ const pixels = ({ width, height }: Size) => width * height;
 const atWidth = (size: Size, width: number): Size =>
   width === size.width ? size : { width, height: heightAtWidth(size, width) };
 
+/** `size`, or with {@link REDUCED_PIXELS} at most if it has more than a site can use. */
+function withFewerPixels(size: Size): Size {
+  if (pixels(size) <= MAX_IMAGE_PIXELS) return size;
+  const shrink = Math.sqrt(REDUCED_PIXELS / pixels(size));
+  let width = Math.max(1, Math.min(Math.floor(size.width * shrink), MAX_MADE_WIDTH));
+  // Its height is rounded, which can leave it a line over.
+  while (width > 1 && pixels(atWidth(size, width)) > REDUCED_PIXELS) width -= 1;
+  return atWidth(size, width);
+}
+
 /**
  * The size a picture of `size` is used at: its own when a site can use it as it is; otherwise the
  * largest of its shape that the export takes ({@link exportedFit}), with at most
  * {@link REDUCED_PIXELS} if it had too many. `undefined` for one too thin to fit at any.
  */
 export function usableSize(size: Size): Size | undefined {
-  let { width } = size;
-  if (pixels(size) > MAX_IMAGE_PIXELS) {
-    const shrink = Math.sqrt(REDUCED_PIXELS / pixels(size));
-    width = Math.max(1, Math.min(Math.floor(size.width * shrink), MAX_MADE_WIDTH));
-    // Its height is rounded, which can leave it a line over.
-    while (width > 1 && pixels(atWidth(size, width)) > REDUCED_PIXELS) width -= 1;
-  }
-  const smaller = atWidth(size, width);
+  const smaller = withFewerPixels(size);
   const fit = exportedFit(smaller);
   if (!fit.tooTall) return smaller;
   return fit.width === undefined ? undefined : atWidth(size, fit.width);
@@ -177,7 +180,7 @@ export type ImageConversion = {
   readonly height: number;
   /** The turn the window makes itself, as no browser does (a WebP's): 1 when there's none. */
   readonly orientation: number;
-  /** Why, for the person: another type, fewer pixels, or less height. */
+  /** Why, for the person: another type, fewer pixels, or less height, whichever decided its size. */
   readonly why: {
     readonly type: boolean;
     readonly size?: "large" | "tall";
@@ -188,7 +191,10 @@ export type ImageConversion = {
 export type AddedImage =
   | { readonly status: "as-is" }
   | { readonly status: "convert"; readonly to: ImageConversion }
-  | { readonly status: "refused"; readonly reason: "too-large" | "animated" | "unreadable" };
+  | {
+      readonly status: "refused";
+      readonly reason: "too-large" | "too-thin" | "animated" | "unreadable";
+    };
 
 /**
  * What becomes of the picture `bytes` hold as it's added to Media: stored as it is, converted, or
@@ -203,13 +209,14 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
   }
   if (webp?.animated === true) return { status: "refused", reason: "animated" };
   const size = { width: image.width, height: image.height };
-  const fits = pixels(size) > MAX_ADDED_PIXELS ? undefined : usableSize(size);
-  if (fits === undefined) return { status: "refused", reason: "too-large" };
+  if (pixels(size) > MAX_ADDED_PIXELS) return { status: "refused", reason: "too-large" };
+  const fits = usableSize(size);
+  if (fits === undefined) return { status: "refused", reason: "too-thin" };
   const smaller = fits.width !== size.width;
   if (webp === undefined && !smaller) return { status: "as-is" };
   // Chromium turns a JPEG or PNG as it converts it, so what's made has the shape it shows.
   const usable = "mimeType" in image ? usableSize(chromiumSize(bytes, image)) : fits;
-  if (usable === undefined) return { status: "refused", reason: "too-large" };
+  if (usable === undefined) return { status: "refused", reason: "too-thin" };
   return {
     status: "convert",
     to: {
@@ -223,7 +230,7 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
       orientation: webp?.orientation ?? 1,
       why: {
         type: webp !== undefined,
-        ...(smaller ? { size: pixels(size) > MAX_IMAGE_PIXELS ? "large" : "tall" } : {}),
+        ...(smaller ? { size: exportedFit(withFewerPixels(size)).tooTall ? "tall" : "large" } : {}),
       },
     },
   };

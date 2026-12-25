@@ -265,6 +265,7 @@ export async function importDrop(
 /** What a file that wasn't added says, by why. */
 const REJECTED_MESSAGE = {
   "too-large": "site.media.rejected.tooLarge",
+  "too-thin": "site.media.rejected.tooThin",
   "not-text": "site.media.rejected.notText",
   "not-image": "site.media.rejected.notImage",
   "not-file": "site.media.rejected.notFile",
@@ -349,21 +350,28 @@ export function changedMessage(changed: readonly ChangedImage[] = []): string | 
   ].join(" ");
 }
 
-/** How long the notice of changed pictures stays: it can name several files. */
-const CHANGED_NOTICE_MS = 10_000;
+/** How long each notice of an import stays: they name files, and say what to do. */
+const IMPORT_NOTICE_MS = 10_000;
 
 /** Shows the person a message; `toast`, or a stand-in for it in a test. */
 export type Notify = (message: string, options?: { readonly duration: number }) => void;
 
-/** Tells the person what an import left out, why it failed, and which pictures it changed. */
+/**
+ * Tells the person what an import left out, why it failed, and which pictures it changed. Notices
+ * lie on one another with the last in front, so what was left out comes last, and what was changed
+ * stays as long again once that has gone.
+ */
 export function tellImport(
   result: DropImportResult,
   notify: Notify,
   kind?: MediaWanted["kind"],
 ): void {
-  for (const message of importMessages(result, kind)) notify(message);
+  const leftOut = importMessages(result, kind);
   const changed = "changed" in result ? changedMessage(result.changed) : undefined;
-  if (changed !== undefined) notify(changed, { duration: CHANGED_NOTICE_MS });
+  if (changed !== undefined) {
+    notify(changed, { duration: leftOut.length === 0 ? IMPORT_NOTICE_MS : 2 * IMPORT_NOTICE_MS });
+  }
+  for (const message of leftOut) notify(message, { duration: IMPORT_NOTICE_MS });
 }
 
 /** What an import brought: its items, which of them were changed, and whether it brought them all. */
