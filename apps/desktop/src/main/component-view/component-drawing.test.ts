@@ -176,29 +176,59 @@ describe("createComponentDrawing (6.23)", () => {
       draw: () => ({ status: "drawn", html: "x", descriptor: says }),
     });
     expect(await drawing.draw(SITE, card, {})).toEqual(failed("definition"));
-    // And it isn't kept.
-    await drawing.draw(SITE, card, {});
-    expect(jobs).toHaveLength(2);
+    // Asked again, it's known: the component said so in a view of its own.
+    expect(await drawing.draw(SITE, card, {})).toEqual(failed("definition"));
+    expect(jobs).toHaveLength(1);
   });
 
   it("says why a component wasn't drawn, and logs that alone", async () => {
     const { drawing } = setUp({ draw: () => ({ status: "failed", reason: "threw" }) });
     expect(await drawing.draw(SITE, component(MARKER), { title: MARKER })).toEqual(failed("threw"));
-    expect(logged).toEqual(["Webforge could not draw a site's own component (reason=threw)"]);
+    expect(logged).toEqual([
+      "Webforge could not draw a site's own component (reason=threw, alone=true)",
+    ]);
   });
 
-  it.each<ViewEnd>(["timeout", "crash", "memory", "broken", "main-memory"])(
-    "starts another view after one lost to %s",
-    async (end) => {
-      const { drawing, views } = setUp({
+  it.each<[ViewEnd, string, number]>([
+    ["timeout", "failing", 1],
+    ["crash", "failing", 1],
+    ["memory", "failing", 1],
+    // Neither is known to be its doing.
+    ["broken", "stopped", 2],
+    ["main-memory", "stopped", 2],
+  ])(
+    "answers a view lost to %s with %s, and draws the next in another",
+    async (end, reason, tries) => {
+      const { drawing, jobs } = setUp({
         draw: ({ code }) =>
           code === "bad" ? { status: "lost", end } : { status: "drawn", html: "ok", descriptor },
       });
-      expect(await drawing.draw(SITE, component("bad"), {})).toEqual(failed("stopped"));
+      const bad = component("bad");
+      expect(await drawing.draw(SITE, bad, {})).toEqual(failed(reason));
       expect(await drawing.draw(SITE, card, {})).toEqual(html("ok"));
-      expect(views).toHaveLength(2);
+      // A failing one is answered at once, whatever its values, and one that was stopped tried again.
+      expect(await drawing.draw(SITE, bad, {})).toEqual(failed(reason));
+      expect(jobs.filter(({ code }) => code === "bad").length > 1).toBe(tries > 1);
     },
   );
+
+  it("draws a failing component again once its source changes, or its site closes", async () => {
+    let broken = true;
+    const { drawing } = setUp({
+      draw: ({ code }) =>
+        broken && code === "bad"
+          ? { status: "lost", end: "crash" }
+          : { status: "drawn", html: code, descriptor },
+    });
+    expect(await drawing.draw(SITE, component("bad"), {})).toEqual(failed("failing"));
+    expect(await drawing.draw(SITE, component("mended"), {})).toEqual(html("mended"));
+    broken = false;
+    // Not as the window closes: the site is still open.
+    drawing.stop();
+    expect(await drawing.draw(SITE, component("bad"), {})).toEqual(failed("failing"));
+    drawing.forget();
+    expect(await drawing.draw(SITE, component("bad"), {})).toEqual(html("bad"));
+  });
 
   it("doesn't try to start a view again for a minute after one couldn't", async () => {
     const { drawing, views } = setUp({ draw: () => ({ status: "lost", end: "start" }) });

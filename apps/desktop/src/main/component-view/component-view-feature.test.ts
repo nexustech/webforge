@@ -54,8 +54,8 @@ describe("componentViewFeature (6.23)", () => {
     });
     const ipc = fakeIpc(APP_URL);
     feature.register?.(ipc.ipc, (url) => url === APP_URL);
-    const draw = (title: string, session = SESSION) =>
-      ipc.invoke(componentsChannels.draw, session, card, { title });
+    const draw = (title: string, session = SESSION, component = card) =>
+      ipc.invoke(componentsChannels.draw, session, component, { title });
 
     expect(await draw("x", "33333333-3333-4333-8333-333333333333")).toEqual({
       status: "failed",
@@ -72,19 +72,22 @@ describe("componentViewFeature (6.23)", () => {
     expect(await drawing).toEqual({ status: "drawn", html: "<p>One</p>" });
 
     // Its process has more for itself than the limit, though less of it in use.
-    const second = draw("Two");
+    const second = draw("Two", SESSION, { ...card, source: "another" });
     await view.next();
-    expect(await second).toEqual({ status: "failed", reason: "stopped" });
+    // Then in a view of its own, where it's known to be the one that did it.
+    await expect.poll(() => opened.length).toBe(2);
+    await opened[1]?.next();
+    expect(await second).toEqual({ status: "failed", reason: "failing" });
     expect(getAppMetrics).toHaveBeenCalled();
 
     const third = draw("Three");
-    await expect.poll(() => opened.length).toBe(2);
+    await expect.poll(() => opened.length).toBe(3);
     feature.page?.gone?.();
     expect(await third).toEqual({ status: "failed", reason: "closed" });
-    expect(opened[1]?.window.destroyed).toBe(true);
+    expect(opened[2]?.window.destroyed).toBe(true);
 
     const fourth = draw("Four");
-    await expect.poll(() => opened.length).toBe(3);
+    await expect.poll(() => opened.length).toBe(4);
     feature.site?.closed?.();
     expect(await fourth).toEqual({ status: "failed", reason: "closed" });
   });

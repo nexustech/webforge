@@ -1,0 +1,271 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loggedLines } from "../log-capture.test-helper.js";
+import type { ComponentView, DrawJob, DrawOutcome, ViewEnd } from "./component-view.js";
+import { createSharedView, type SharedDraw } from "./shared-view.js";
+
+const descriptor: SharedDraw["descriptor"] = {
+  label: "Card",
+  place: "section",
+  fields: {},
+  defaults: {},
+};
+
+const lost = (end: ViewEnd): DrawOutcome => ({ status: "lost", end });
+const threw: DrawOutcome = { status: "failed", reason: "threw" };
+const drawn = (html: string): DrawOutcome => ({ status: "drawn", html, descriptor });
+
+/** What a draw comes to in a view that has held `held`, its own component included. */
+type Page = (
+  job: { readonly name: string; readonly title: unknown },
+  held: ReadonlySet<string>,
+) => DrawOutcome | Promise<DrawOutcome>;
+
+/** Views whose page does as `page` says; every component draws its name and title otherwise. */
+function setUp(page?: Page, mayStart: () => boolean = () => true) {
+  const views: { readonly held: Set<string>; readonly lose: (end: ViewEnd) => void }[] = [];
+  /** Each draw: the component, the number of its view, and the time it was given. */
+  const draws: string[] = [];
+  let open = 0;
+  let most = 0;
+  const shared = createSharedView({
+    mayStart,
+    makeView: () => {
+      const held = new Set<string>();
+      const number = views.length + 1;
+      let ended: ViewEnd | undefined;
+      let settle: (outcome: DrawOutcome) => void = () => undefined;
+      open += 1;
+      most = Math.max(most, open);
+      const lose = (end: ViewEnd) => {
+        if (ended !== undefined) return;
+        ended = end;
+        open -= 1;
+        settle(lost(end));
+      };
+      views.push({ held, lose });
+      return {
+        draw: ({ module: name, values }: DrawJob, withinMs) =>
+          new Promise((resolve) => {
+            settle = resolve;
+            held.add(name);
+            draws.push(`${name}@${number} ${withinMs}`);
+            const outcome = page?.({ name, title: values.title }, held);
+            void Promise.resolve(outcome ?? drawn(`${name}: ${values.title}`)).then((given) => {
+              if (given.status === "lost") lose(given.end);
+              else resolve(given);
+            });
+          }),
+        end: () => lose("ended"),
+        ended: () => ended,
+      } satisfies ComponentView;
+    },
+  });
+  const draw = (name: string, title: unknown = "") =>
+    shared.draw({ module: name, code: name, values: { title }, descriptor });
+  /** What each draw came to: its HTML, or why there's none. */
+  const said = async (name: string, title?: unknown) => {
+    const answer = await draw(name, title);
+    return answer.status === "drawn" ? "drawn" : answer.reason;
+  };
+  return { shared, views, draws, draw, said, most: () => most };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  loggedLines();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("createSharedView (6.23)", () => {
+  it("draws every component in one view, with longer for one alone in it", async () => {
+    const { said, draws } = setUp();
+    for (const name of ["x", "x", "y", "x"]) expect(await said(name)).toBe("drawn");
+    expect(draws).toEqual(["x@1 10000", "x@1 10000", "y@1 3000", "x@1 3000"]);
+  });
+
+  it.each<ViewEnd>(["timeout", "crash", "memory"])(
+    "marks a component only once it's lost a view of its own to %s, and the rest share again",
+    async (end) => {
+      const { said, draws, shared, most } = setUp(({ name }) =>
+        name === "x" ? lost(end) : drawn(name),
+      );
+      await said("y");
+      expect(await said("x")).toBe("failing");
+      expect(shared.marked("x")).toBe(true);
+      expect(await said("y", 2)).toBe("drawn");
+      expect(await said("z")).toBe("drawn");
+      expect(await said("x", 2)).toBe("failing");
+      expect(draws).toEqual(["y@1 10000", "x@1 3000", "x@2 10000", "y@3 10000", "z@3 3000"]);
+      expect(most()).toBe(1);
+    },
+  );
+
+  // Main's own work grows it too: an import of pictures, or a day's editing beside a long-lived view.
+  it.each<ViewEnd>(["main-memory", "broken"])(
+    "marks nobody for a view lost to %s, not even in a view of its own",
+    async (end) => {
+      const { said, views, shared } = setUp(({ name }) => (name === "x" ? lost(end) : drawn(name)));
+      await said("y");
+      expect(await said("x")).toBe("stopped");
+      expect(await said("x")).toBe("stopped");
+      await said("z");
+      views.at(-1)?.lose(end);
+      expect(["x", "y", "z"].map(shared.marked)).toEqual([false, false, false]);
+      expect(await said("z")).toBe("drawn");
+    },
+  );
+
+  const wrong: DrawOutcome = {
+    status: "drawn",
+    html: "x",
+    descriptor: { ...descriptor, label: "Another" },
+  };
+  it.each<[string, DrawOutcome]>([
+    ["hung", lost("timeout")],
+    ["stopped asking", lost("broken")],
+    ["threw", threw],
+    ["load", { status: "failed", reason: "load" }],
+    ["isn't a component", { status: "failed", reason: "not-a-component" }],
+    ["is too large", { status: "failed", reason: "too-large" }],
+    ["says another thing of itself", wrong],
+  ])("marks neither when x breaks the page they share and y %s", async (_, outcome) => {
+    const { said, draw, draws, shared } = setUp(({ name }, held) =>
+      name === "y" && held.has("x") ? outcome : drawn(name),
+    );
+    const before = await draw("x");
+    expect(before.holds()).toBe(true);
+    // y's own answer alone is the one that counts, and x's drawing beside it no longer does.
+    expect(await said("y")).toBe("drawn");
+    expect(before.holds()).toBe(false);
+    expect(["x", "y"].map(shared.marked)).toEqual([false, false]);
+    // They no longer share, so y isn't broken again.
+    expect([await said("x"), await said("y"), await said("y")]).toEqual([
+      "drawn",
+      "drawn",
+      "drawn",
+    ]);
+    expect(draws).toEqual([
+      "x@1 10000",
+      "y@1 3000",
+      "y@2 10000",
+      "x@3 10000",
+      "y@4 10000",
+      "y@4 10000",
+    ]);
+  });
+
+  it("finds one that fills the memory after its draw, in ordinary use", async () => {
+    const { said, draw, views, shared } = setUp();
+    const kept = [await draw("x"), await draw("y"), await draw("z")];
+    views[0]?.lose("memory");
+    expect(["x", "y", "z"].map(shared.marked)).toEqual([false, false, false]);
+    expect(kept.map(({ holds }) => holds())).toEqual([false, false, false]);
+
+    await said("z", 2);
+    await said("y", 2);
+    await said("x", 2);
+    expect(views).toHaveLength(4);
+    views[3]?.lose("memory");
+    expect(["x", "y", "z"].map(shared.marked)).toEqual([true, false, false]);
+    await said("y", 3);
+    await said("z", 3);
+    expect(views.at(-1)?.held).toEqual(new Set(["y", "z"]));
+  });
+
+  it("marks nobody for a crash with nothing to draw, which the system may have caused", async () => {
+    const { said, views, shared } = setUp();
+    await said("x");
+    views[0]?.lose("crash");
+    expect(shared.marked("x")).toBe(false);
+    expect(await said("x")).toBe("drawn");
+  });
+
+  it("believes a component that fails alone too, and goes on sharing", async () => {
+    const { said, draw, draws, shared } = setUp(({ name }) => (name === "x" ? threw : drawn(name)));
+    const before = await draw("y");
+    expect(await said("x", "a")).toBe("threw");
+    // The first view was right about x, so what it drew still holds.
+    expect(before.holds()).toBe(true);
+    // Typing: its answers are now its own, until another component is drawn.
+    await said("x", "ab");
+    await said("y", 2);
+    expect(shared.marked("x")).toBe(false);
+    expect(draws).toEqual(["y@1 10000", "x@1 3000", "x@2 10000", "x@2 10000", "y@2 3000"]);
+  });
+
+  it("shares again after two minutes without a draw", async () => {
+    let slow = true;
+    const { said, draws } = setUp(({ name }, held) =>
+      slow && name === "y" && held.size > 1 ? lost("timeout") : drawn(name),
+    );
+    await said("x");
+    await said("y");
+    slow = false;
+    await vi.advanceTimersByTimeAsync(119_999);
+    await said("x", 2);
+    expect(draws.at(-1)).toBe("x@3 10000");
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(vi.getTimerCount()).toBe(0);
+    await said("x", 3);
+    await said("y", 3);
+    expect(draws.slice(-2)).toEqual(["x@4 10000", "y@4 3000"]);
+  });
+
+  it("gives components turns, each one's draws in order", async () => {
+    const { draw, draws } = setUp();
+    await Promise.all(["x", "x", "x", "y", "z", "y"].map((name) => draw(name)));
+    expect(draws.map((each) => each[0]).join("")).toBe("xyxzyx");
+  });
+
+  it("draws a few of one component's in a row while a change of component starts a view", async () => {
+    const { said, draw, draws, views } = setUp(({ name }, held) =>
+      name === "y" && held.has("x") ? lost("timeout") : drawn(name),
+    );
+    await said("x");
+    await said("y");
+    draws.length = 0;
+    const many = Array.from({ length: 12 }, () => "x");
+    await Promise.all([...many, "y", "y"].map((name) => draw(name)));
+    expect(draws.map((each) => each[0]).join("")).toBe(`${"x".repeat(10)}yyxx`);
+    expect(views).toHaveLength(5);
+  });
+
+  it("answers all it was asked for as it stops, the second try too, and starts no view", async () => {
+    let alone = 0;
+    const { shared, said, draws, views } = setUp(({ name }, held) => {
+      if (name !== "x") return drawn(name);
+      if (held.size > 1) return lost("timeout");
+      alone += 1;
+      return new Promise<never>(() => undefined);
+    });
+    await said("y");
+    const asked = [said("x"), said("x", 2), said("y", 2)];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(alone).toBe(1);
+    shared.stop();
+    expect(await Promise.all(asked)).toEqual(["closed", "closed", "closed"]);
+    expect(shared.marked("x")).toBe(false);
+    expect(views).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(await said("y", 3)).toBe("drawn");
+    expect(draws.at(-1)).toBe("y@3 10000");
+  });
+
+  it("starts no second view once Webforge is quitting", async () => {
+    let quitting = false;
+    const { said, views, shared } = setUp(
+      ({ name }) => {
+        if (name === "y") return drawn(name);
+        quitting = true;
+        return lost("timeout");
+      },
+      () => !quitting,
+    );
+    await said("y");
+    expect(await said("x")).toBe("closed");
+    expect(views).toHaveLength(1);
+    expect(shared.marked("x")).toBe(false);
+  });
+});

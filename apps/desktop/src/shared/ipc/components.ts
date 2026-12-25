@@ -27,8 +27,11 @@ const drawResultSchema = z.discriminatedUnion("status", [
     // Its source was refused, or couldn't be compiled.
     "compile",
     ...VIEW_FAILURES,
-    // It, or one drawn beside it, hung or crashed the view, or filled its memory.
+    // Its view was ended for something that isn't known to be its doing: worth asking again.
     "stopped",
+    // It hung or crashed a view that has held no other, or filled its memory: it isn't drawn again
+    // until its source changes or its site closes.
+    "failing",
     // The compiler or the view couldn't start: worth asking again a minute later.
     "start",
     // The site or the window closed first.
@@ -39,6 +42,9 @@ const drawResultSchema = z.discriminatedUnion("status", [
 
 /** See {@link drawResultSchema}. */
 export type DrawResult = z.infer<typeof drawResultSchema>;
+
+/** Why a component has no drawing. */
+export type DrawFailure = Extract<DrawResult, { status: "failed" }>["reason"];
 
 /** IPC channels of the `components` domain (`components:*`, 6.23). Each one's arguments are checked. */
 export const componentsChannels = {

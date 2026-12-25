@@ -1,5 +1,5 @@
 import { createSocket } from "node:dgram";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { crashReportFiles } from "../app-output.js";
@@ -282,92 +282,174 @@ function networkUse(log: string): string[] {
   });
 }
 
-test("one that hangs, crashes or fills the memory costs its own drawing: its process ends, and the next is drawn", async ({
+/** Every view's process while `work` is under way, and what it came to. */
+async function viewsDuring<R>(app: WebforgeApp, work: Promise<R>): Promise<[R, Set<number>]> {
+  const seen = new Set<number>();
+  let done = false;
+  const finished = work.finally(() => {
+    done = true;
+  });
+  while (!done) for (const { pid } of await views(app)) seen.add(pid);
+  return [await finished, seen];
+}
+
+/** The system's own crash dumps this app has written, on this computer only. */
+async function crashDumps(app: WebforgeApp): Promise<number> {
+  const folder = await app.evaluate(({ app: own }) => own.getPath("crashDumps"));
+  if (!existsSync(folder)) return 0;
+  const files = readdirSync(folder, { recursive: true, encoding: "utf8" });
+  return files.filter((name) => name.endsWith(".dmp")).length;
+}
+
+test("one that hangs or fills the memory is failing once it did so alone: its process ends, and another beside it is always drawn", async ({
   app,
   page,
   folder,
 }, info) => {
+  // Two of them take 13 s each: 3 s beside another, then 10 s alone.
+  test.slow();
   const hangs = ownComponent("for (;;) {}");
   const loads = ownComponent("return null;", "for (;;) {}");
   const fills = ownComponent(
     "const kept = []; for (;;) kept.push(new Uint8Array(1e6).fill(1)); return null;",
   );
-  const throws = ownComponent("throw new Error(title);");
-  const other = ownComponent("return null;", `arguments[2]("node:fs");`);
-  await trustSources(page, [CARD, hangs, loads, fills, throws, other]);
+  await trustSources(page, [CARD, hangs, loads, fills]);
 
-  // Its own fault alone, which the view outlives.
-  expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
-  const [first] = await views(app);
-  expect(await drawOwn(page, throws)).toEqual({ status: "failed", reason: "threw" });
-  expect(await drawOwn(page, other)).toEqual({ status: "failed", reason: "load" });
-  expect(await views(app)).toMatchObject([{ pid: first?.pid }]);
-
-  let title = 0;
   for (const [name, source] of Object.entries({ hangs, loads, fills })) {
-    const [before] = await views(app);
+    expect(await drawOwn(page, CARD, { title: name }), name).toMatchObject({ status: "drawn" });
     const began = performance.now();
-    expect(await drawOwn(page, source), name).toEqual({ status: "failed", reason: "stopped" });
+    const [answer, seen] = await viewsDuring(app, drawOwn(page, source));
+    expect(answer, name).toEqual({ status: "failed", reason: "failing" });
     info.annotations.push({
-      type: `Stopped: ${name}`,
-      description: `${Math.round(performance.now() - began)} ms`,
+      type: `Failing: ${name}`,
+      description: `${Math.round(performance.now() - began)} ms, ${seen.size} views`,
     });
-    // Its process has gone, not only its window (S41).
-    await expect.poll(() => isRunning(before?.pid), { message: name }).toBe(false);
-    title += 1;
-    expect(await drawOwn(page, CARD, { title: String(title) }), name).toMatchObject({
-      status: "drawn",
+    // The processes have gone, not only the windows (S41).
+    expect(seen.size).toBeGreaterThan(0);
+    for (const pid of seen) await expect.poll(() => isRunning(pid), { message: name }).toBe(false);
+    // Asked again, it has no view.
+    expect(await drawOwn(page, source, { title: "Again" }), name).toMatchObject({
+      reason: "failing",
     });
+    expect(await views(app), name).toEqual([]);
   }
+  expect(await drawOwn(page, CARD, { title: "After" })).toMatchObject({ status: "drawn" });
 
-  // One that crashes between two draws, which a system may tell main of late: the next says so.
-  const [crashed] = await views(app);
-  if (crashed === undefined) throw new Error("There is no view to crash");
-  if (process.platform === "linux") {
-    // A forced crash hangs there (`crash-reports.spec.ts`), and outlives the app: the worker then
-    // waits for it for good. Webforge ships for Windows and macOS.
-    process.kill(crashed.pid, "SIGKILL");
-  } else {
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()
-        .find(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
-        ?.webContents.forcefullyCrashRenderer();
-    });
-  }
-  await expect
-    .poll(async () => {
-      title += 1;
-      return (await drawOwn(page, CARD, { title: String(title) })).status;
-    })
-    .toBe("drawn");
-  await expect.poll(() => isRunning(crashed.pid)).toBe(false);
-
-  // The editor's own page never noticed, and no report is written of a component's fault.
+  // The editor's own page never noticed, and no report is written of a component's fault. Linux
+  // may write a dump of a view that main ends (#2161).
   await expect(page.getByRole("banner")).toBeVisible();
   expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  const dumps = await crashDumps(app);
+  info.annotations.push({ type: "Crash dumps of views main ended", description: `${dumps}` });
+  if (process.platform !== "linux") expect(dumps).toBe(0);
 });
 
-test("closes with its window, with one component hanging in the view and others waiting", async ({
+test("one that fills the memory after its draw is found in ordinary use, and marks no other", async ({
   app,
   page,
 }) => {
-  // One source, compiled once, so its draws take their turns in the order they're asked for.
-  const source = ownComponent('if (title.startsWith("Hang")) for (;;) {} return title;');
-  await trustSources(page, [source]);
-  // Each "Hang" takes a view of its own for 3 s, then main ends it. From the second one on, a card
-  // comes next, whichever of them the window closes in: a view it started would stay.
-  for (const title of ["Hang 1", "Hang 2", "Card 2", "Hang 3", "Card 3", "Hang 4", "Card 4"]) {
+  // A page nobody sees has its timers slowed to one a second.
+  const leaks = ownComponent(
+    "return title;",
+    "const kept = []; setInterval(() => kept.push(new Uint8Array(2e8).fill(1)), 100);",
+  );
+  await trustSources(page, [CARD, leaks]);
+  expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
+  expect(await drawOwn(page, leaks)).toMatchObject({ status: "drawn" });
+  await expect.poll(() => views(app), { timeout: 30_000 }).toEqual([]);
+
+  // Nobody knows yet which did it, so neither is failing, and each now has a view of its own.
+  let asked = 0;
+  const drawBoth = async () => {
+    asked += 1;
+    const title = String(asked);
+    expect(await drawOwn(page, CARD, { title })).toMatchObject({ status: "drawn" });
+    return (await drawOwn(page, leaks, { title })).status;
+  };
+  expect(await drawBoth()).toBe("drawn");
+  await expect
+    .poll(async () => (await drawOwn(page, leaks, { title: `${++asked}` })).reason, {
+      timeout: 30_000,
+      intervals: [500],
+    })
+    .toBe("failing");
+  expect(await drawBoth()).toBe("failed");
+});
+
+test("neither one that breaks the page nor the one it breaks is failing, and both are drawn (S44)", async ({
+  app,
+  page,
+}) => {
+  // The page loads each component's code with these.
+  const breaks = ownComponent(
+    "return title;",
+    "Document.prototype.createElement = Element.prototype.append = () => { throw new Error(); };",
+  );
+  await trustSources(page, [CARD, breaks]);
+  expect(await drawOwn(page, breaks)).toMatchObject({ status: "drawn" });
+  const [shared] = await views(app);
+  for (const title of ["1", "2"]) {
+    expect(await drawOwn(page, CARD, { title })).toMatchObject({ status: "drawn" });
+    expect(await drawOwn(page, breaks, { title })).toMatchObject({ status: "drawn" });
+  }
+  await expect.poll(() => isRunning(shared?.pid)).toBe(false);
+});
+
+test("a fault of its own values, or a view that crashed, costs only the draw it was", async ({
+  app,
+  page,
+  folder,
+}, info) => {
+  const throws = ownComponent("if (title === 'Bad') throw new Error(title); return title;");
+  const other = ownComponent("return null;", `arguments[2]("node:fs");`);
+  await trustSources(page, [CARD, throws, other]);
+  expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
+  const bad = { status: "failed", reason: "threw" };
+  expect(await drawOwn(page, throws, { title: "Bad" })).toEqual(bad);
+  const [alone] = await views(app);
+  // It's in a view of its own now, so what it says next needs no other.
+  expect(await drawOwn(page, throws, { title: "Good" })).toMatchObject({ status: "drawn" });
+  expect(await drawOwn(page, throws, { title: "Bad" })).toEqual(bad);
+  expect(await drawOwn(page, CARD, { title: "2" })).toMatchObject({ status: "drawn" });
+  expect(await views(app)).toMatchObject([{ pid: alone?.pid }]);
+  expect(await drawOwn(page, other)).toEqual({ status: "failed", reason: "load" });
+  expect(await drawOwn(page, CARD, { title: "3" })).toMatchObject({ status: "drawn" });
+
+  // Between two draws, which a system may tell main of late: the next is drawn all the same.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
+      ?.webContents.forcefullyCrashRenderer();
+  });
+  expect(await drawOwn(page, CARD, { title: "4" })).toMatchObject({ status: "drawn" });
+  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  // It may hold what was being drawn, and stays here, as any crash's does (ADR 0028).
+  info.annotations.push({ type: "Crash dumps", description: `${await crashDumps(app)}` });
+});
+
+test("closes with its window, with one component hanging in the view and another waiting", async ({
+  app,
+  page,
+}) => {
+  const hangs = ownComponent('if (title === "Hang") for (;;) {} return title;');
+  await trustSources(page, [CARD, hangs]);
+  // Both compiled now, so the next two take their turns in the order they're asked for.
+  expect(await drawOwn(page, hangs)).toMatchObject({ status: "drawn" });
+  expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
+  const [shared] = await views(app);
+  for (const [source, title] of [
+    [hangs, "Hang"],
+    [CARD, "Waiting"],
+  ] as const) {
     void drawOwn(page, source, { title }).catch(() => undefined);
   }
-  await expect.poll(async () => (await views(app)).length).toBe(1);
-  const [first] = await views(app);
-  // The second one's view: every draw has long been asked for by then.
-  let view = first;
+  // Its second try, alone, has 10 s, and the card waits for all of them.
+  let view = shared;
   await expect
     .poll(
       async () => {
         [view] = await views(app);
-        return view !== undefined && view.pid !== first?.pid;
+        return view !== undefined && view.pid !== shared?.pid;
       },
       { timeout: 30_000 },
     )
@@ -383,7 +465,7 @@ test("closes with its window, with one component hanging in the view and others 
     })
     .catch(() => undefined);
   await app.saidClosed;
-  // Not the two minutes that a view of the next card's would be kept, and Webforge with it.
+  // Not the two minutes that a view of the card's would be kept, and Webforge with it.
   expect(performance.now() - began).toBeLessThan(20_000);
   await expect.poll(() => isRunning(view?.pid)).toBe(false);
 });
