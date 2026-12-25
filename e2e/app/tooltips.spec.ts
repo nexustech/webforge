@@ -1,7 +1,13 @@
 import type { Page } from "@playwright/test";
-import { ACTION_BAR_ACTION, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
+import {
+  ACTION_BAR_ACTION,
+  RICH_TEXT,
+  RICH_TEXT_MENU,
+  SELECTED_OUTLINE,
+} from "@webforge/engine/puck-dom";
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
+import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { hoverUntilShown } from "./hover.js";
 import { waitForCanvas } from "./launch.js";
@@ -103,4 +109,34 @@ test("shows the canvas's own controls' tooltips, and Puck's, in place of the bro
   // The browser's own tooltip is gone; the button keeps its name.
   await expect(remove).not.toHaveAttribute("title");
   await expect(remove).toHaveAttribute("aria-label", "Delete");
+});
+
+test("says why a canvas control is off, under its name (#2801)", async () => {
+  await waitForCanvas(page);
+  // The starter page's first element of its Section: it can move down, not up.
+  await editor(page).selectHeading();
+  const moveUp = canvas()
+    .locator(ACTION_BAR_ACTION)
+    .and(canvas().getByRole("button", { name: "Move up", exact: true }));
+  await settled(moveUp, "Move up");
+  // Natively disabled, it still gets the pointer: only a real browser shows that.
+  await expect(moveUp).toBeDisabled();
+  await moveUp.hover();
+  await expect(frameTip()).toHaveText("Move upAlready first.");
+  await expect(moveUp).toHaveAccessibleName("Move up");
+
+  // Text with only the caret in it: nothing for Link… to work on, until some is selected.
+  await canvas().getByText("Tell visitors what you do and why they will love it.").click();
+  const text = canvas().locator(`.site-text ${RICH_TEXT}`);
+  await text.click();
+  await placeCaret(text, "end");
+  const link = canvas().locator(RICH_TEXT_MENU).getByRole("button", { name: "Link…" });
+  await settled(link, "Link…");
+  await expect(link).toBeDisabled();
+  await link.hover();
+  await expect(frameTip()).toHaveText("Link…No text selected: select some words first.");
+  await selectText(text);
+  await expect(link).toBeEnabled();
+  await hoverUntilShown(link, frameTip(), text);
+  await expect(frameTip()).toHaveText("Link…");
 });

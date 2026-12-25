@@ -1,3 +1,4 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import { ACTION_BAR, ACTIONS, RICH_TEXT_MENU } from "./puck-dom.js";
 
 /**
@@ -5,6 +6,23 @@ import { ACTION_BAR, ACTIONS, RICH_TEXT_MENU } from "./puck-dom.js";
  * browser's `title`, which is slow, unstyled and never shown on focus.
  */
 export const TIP_ATTRIBUTE = "data-wf-tip";
+
+/**
+ * Why a canvas control is off (UR-11, #2801), shown under its name in its tooltip. On the control,
+ * or on an element round one that passes no attributes on (Puck's rich-text controls).
+ */
+export const WHY_ATTRIBUTE = "data-wf-why";
+
+/**
+ * A canvas control's props while it's off, with why, or none while it's on (`undefined`). Natively
+ * `disabled`: Chromium sends such a control the pointer, so its tooltip opens.
+ */
+export function canvasOff(why: DisabledReasonText | undefined): {
+  readonly disabled?: true;
+  readonly [WHY_ATTRIBUTE]?: DisabledReasonText;
+} {
+  return why === undefined ? {} : { disabled: true, [WHY_ATTRIBUTE]: why };
+}
 
 /** Puck's controls that carry a `title` of their own: the element's bar and the text toolbar. */
 const PUCK_TITLED = `${ACTIONS} [title], ${ACTION_BAR} [title], ${RICH_TEXT_MENU} [title]`;
@@ -41,7 +59,53 @@ export const FRAME_TOOLTIP_CSS = `
   white-space: normal;
   pointer-events: none;
 }
+/* Why it's off, under its name, as the editor's \`DisabledReason\` looks: a mark, then muted text. */
+.wf-tip-why {
+  all: initial;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(4px / var(--wf-zoom, 1));
+  margin-top: calc(2px / var(--wf-zoom, 1));
+  color: var(--wf-tip-muted);
+  font: 400 calc(12px / var(--wf-zoom, 1)) / 1.4 system-ui, sans-serif;
+}
+.wf-tip-mark {
+  all: initial;
+  display: block;
+  flex: none;
+  width: calc(12px / var(--wf-zoom, 1));
+  height: calc(12px / var(--wf-zoom, 1));
+  margin-top: calc(2px / var(--wf-zoom, 1));
+  fill: none;
+  stroke: var(--wf-tip-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 `;
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The line saying why a control is off: the ⓘ mark, then `why`. Its mark is Lucide's `Info`. */
+function whyLine(document: Document, why: string): HTMLElement {
+  const line = Object.assign(document.createElement("div"), { className: "wf-tip-why" });
+  const mark = document.createElementNS(SVG, "svg");
+  mark.setAttribute("class", "wf-tip-mark");
+  mark.setAttribute("viewBox", "0 0 24 24");
+  const ring = document.createElementNS(SVG, "circle");
+  for (const [name, value] of [
+    ["cx", "12"],
+    ["cy", "12"],
+    ["r", "10"],
+  ] as const) {
+    ring.setAttribute(name, value);
+  }
+  const letter = document.createElementNS(SVG, "path");
+  letter.setAttribute("d", "M12 16v-4M12 8h.01");
+  mark.append(ring, letter);
+  line.append(mark, why);
+  return line;
+}
 
 /**
  * Puck's `title` on `element`, if it's one of Puck's controls, as a tooltip: moved to
@@ -113,7 +177,8 @@ export function showFrameTooltips(document: Document): () => void {
     tip ??= Object.assign(document.createElement("div"), { className: "wf-tip" });
     // The control's own name says the same: not read twice.
     tip.setAttribute("aria-hidden", "true");
-    tip.textContent = text;
+    const why = target.closest(`[${WHY_ATTRIBUTE}]`)?.getAttribute(WHY_ATTRIBUTE) ?? "";
+    tip.replaceChildren(text, ...(why === "" ? [] : [whyLine(document, why)]));
     document.body.append(tip);
     place(target, tip);
   };

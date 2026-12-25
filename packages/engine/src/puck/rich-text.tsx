@@ -1,6 +1,6 @@
 import { type Field, RichTextMenu } from "@puckeditor/core";
 import { Extension, type Extensions } from "@tiptap/core";
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   RICH_TEXT_FILE_LINK,
   RICH_TEXT_LIST_LINK,
@@ -57,23 +57,34 @@ export const RICH_TEXT_OPTIONS: NonNullable<RichtextField["options"]> = {
   },
 };
 
+/** Why a control that works on the selected text is off, while nothing is selected (#2801). */
+function noTextSelected(editor: ToolbarProps["editor"]): DisabledReasonText | undefined {
+  return editor?.state.selection.empty === true ? reason("canvas.richText.noText") : undefined;
+}
+
 /**
  * The link button: asks the app for a link (through `pick`) and sets it on the selected text, or
- * changes the link at the caret. Without text selected or a link to change, there's nothing to link.
+ * changes the link at the caret. Without text selected or a link to change, there's nothing to link,
+ * and its tooltip says so: from an element round it, as Puck's control passes no attributes on. It's
+ * there whether the button is off or not (coming and going would remount it), and draws no box.
  */
 function LinkControl({ editor, pick }: { editor: ToolbarProps["editor"]; pick: PickLink }) {
   const isLink = editor?.isActive("link") === true;
+  const why = isLink ? undefined : noTextSelected(editor);
   return (
-    <RichTextMenu.Control
-      icon={<LinkIcon size={16} />}
-      title={t("canvas.richText.link")}
-      active={isLink}
-      disabled={editor === null || (editor.state.selection.empty && !isLink)}
-      onClick={async (event) => {
-        event.stopPropagation();
-        if (editor !== null) await pickLinkInto(editor, pick);
-      }}
-    />
+    <span data-wf-why={why} style={{ display: "contents" }}>
+      <RichTextMenu.Control
+        icon={<LinkIcon size={16} />}
+        title={t("canvas.richText.link")}
+        active={isLink}
+        // biome-ignore lint/plugin/no-bare-disabled: its reason is on the span; none for the moment before the editor is ready.
+        disabled={editor === null || why !== undefined}
+        onClick={async (event) => {
+          event.stopPropagation();
+          if (editor !== null) await pickLinkInto(editor, pick);
+        }}
+      />
+    </span>
   );
 }
 
@@ -91,6 +102,7 @@ function RoleSelect({ editor, name }: { editor: ToolbarProps["editor"]; name: Te
       aria-label={label}
       data-wf-tip={label}
       value={role}
+      // biome-ignore lint/plugin/no-bare-disabled: off only for the moment before the editor is ready.
       disabled={editor === null}
       onMouseDown={(event) => event.stopPropagation()}
       onChange={(event) => {
@@ -118,15 +130,20 @@ const REWRITE_HOWS: readonly RewriteHow[] = ["friendlier", "shorter", "grammar"]
 /**
  * The Rewrite menu (G25a, #873): the assistant rewrites the selected text as chosen, and the app
  * shows the result for review before it replaces the selection. A native select, like the colours,
- * that goes back to its label once chosen. Without text selected there's nothing to rewrite.
+ * that goes back to its label once chosen. Without text selected there's nothing to rewrite, as its
+ * tooltip says.
  */
 function RewriteSelect({ editor, rewrite }: { editor: ToolbarProps["editor"]; rewrite: Rewrite }) {
   const label = t("canvas.richText.rewrite");
+  const why = noTextSelected(editor);
   return (
     <select
       aria-label={label}
+      data-wf-tip={label}
+      data-wf-why={why}
       value=""
-      disabled={editor === null || editor.state.selection.empty}
+      // biome-ignore lint/plugin/no-bare-disabled: its reason is beside it; none for the moment before the editor is ready.
+      disabled={editor === null || why !== undefined}
       onMouseDown={(event) => event.stopPropagation()}
       onChange={(event) => {
         const how = REWRITE_HOWS.find((each) => each === event.currentTarget.value);
