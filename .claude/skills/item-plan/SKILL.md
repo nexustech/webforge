@@ -21,6 +21,7 @@ Every item gets a plan, and the plan gets a critique, before code (`CLAUDE.md`, 
 - Search for the helper, hook, schema or component first: `docs/extending.md`, then the code.
 - Read `docs/anti-patterns.md`, and `docs/ui-rules.md` when the item changes a dialog, panel, menu, toolbar, title bar control or anything people read.
 - Search the milestone's open issues for one that touches the same files or needs the same new piece. **Two issues that need the same new piece get a small foundation issue first**, its days taken out of theirs. Never "whichever lands first builds it".
+- **Look for issues to batch** (`CLAUDE.md`, _Working the plan_): open issues in any stream that change the same files or have the same cause, small enough to share one PR. Name each, with why, when you ask for the critique, or say you found none. The product owner decides each batch, so plan yours to stand alone until then.
 
 ## 3. Post the plan
 
@@ -46,7 +47,7 @@ Each of these got past an approval and was caught at the merge review:
 ## 5. Ask for the critique, and record the answer
 
 - Ask the coordinating session to critique the plan. Without one, ask a reviewer that hasn't seen your reasoning (a fresh subagent given the issue and the plan only).
-- Start once its points are answered. A session planning ahead (`CLAUDE.md`, _Working the plan_) writes no code yet: it waits until the coordinating session says the current item's finishing PR and this item's dependencies have merged, then reads its plan again against what merged (`CLAUDE.md`, _Read an older plan again_) and starts.
+- Start once its points are answered. A session planning ahead (`CLAUDE.md`, _Working the plan_) writes no code yet: it waits until the coordinating session says the finishing PR of the item before it in the stream, and this item's dependencies, have merged, then reads its plan again against what merged (`CLAUDE.md`, _Read an older plan again_) and starts.
 - **Post each approval or correction on the issue**, quoted: `**Plan approved** (the coordinating session, <date>): > …`. A message alone isn't somewhere a reviewer can find it (PR 2253).
 
 ## 6. When the plan changes the item

@@ -12,7 +12,6 @@ import { claimInstance, helpWindowsFor, prepareRenderers, prepareSession } from 
 import { createBackupSchedule } from "./backup-schedule.js";
 import { createBackups, createKeptCopies } from "./backups.js";
 import { createCanvasStyles } from "./canvas-css.js";
-import { captureWindows } from "./capture-windows.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
 import { COMPONENT_COMPILER, createComponentCompiler } from "./component-compiler.js";
@@ -20,6 +19,7 @@ import { createKeychainCredentialStore } from "./credential-store.js";
 import { createNativeDialogs } from "./dialogs.js";
 import { createFlushOnClose } from "./flush-on-close.js";
 import { createHandOff, handOffWindow } from "./hand-off.js";
+import { editorWindows } from "./hidden-windows.js";
 import { logFailure } from "./log.js";
 import { createMainWindows } from "./main-window.js";
 import { createMyThemes } from "./my-themes.js";
@@ -76,10 +76,8 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const crashReports = parts.startCrashReports(primaryInstance);
   prepareRenderers(app, protocol, appUrl);
 
-  // The editor's window: never the Help window, nor one a page is drawn in off screen (#1561).
-  const lifecycle = new AppLifecycle(() =>
-    BrowserWindow.getAllWindows().filter((w) => !helpWindows.is(w) && !captureWindows.is(w)),
-  );
+  // The editor's window: never the Help window, nor one no one sees (#1561).
+  const lifecycle = new AppLifecycle(() => editorWindows(BrowserWindow, helpWindows));
 
   // Rolling backups of the open site (F-SITE-6), the way back from a damaged file (1.7).
   const backups = createBackups({ root: join(app.getPath("userData"), "backups") });
@@ -270,6 +268,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     output,
     canvasStyles,
     componentCompiler,
+    componentViewScript: join(parts.dir, "../preload/component-view.cjs"),
     updates,
     ai,
     dialogs,

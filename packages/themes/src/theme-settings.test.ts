@@ -21,7 +21,6 @@ import {
   LEFT_OUT,
   setTokenValue,
   settingLabelKey,
-  TEXT_PARTS,
   THEME_SETTING_GROUPS,
   THEME_SETTINGS,
   type ThemeSetting,
@@ -97,21 +96,25 @@ function gaps(settings: readonly ThemeSetting[], leftOut: Readonly<Record<string
 
 describe("the theme's settings, described once (5.57, TS-17)", () => {
   it("lists every setting in the order the Theme tab shows them", () => {
-    const pageColours = [
-      ...ESSENTIAL_COLOURS,
-      ...COLOR_ROLES.filter((role) => !(ESSENTIAL_COLOURS as readonly string[]).includes(role)),
-    ];
+    const otherColours = COLOR_ROLES.filter(
+      (role) => !(ESSENTIAL_COLOURS as readonly string[]).includes(role),
+    );
     expect(THEME_SETTINGS.map((setting) => setting.id)).toEqual([
       "preset",
-      ...pageColours.map((role) => `colors.${role}`),
-      ...COLOR_ROLES.map((role) => `inverse.${role}`),
+      ...ESSENTIAL_COLOURS.map((role) => `colors.${role}`),
       "ownColors",
+      ...otherColours.map((role) => `colors.${role}`),
+      ...COLOR_ROLES.map((role) => `inverse.${role}`),
       "fonts.pairing",
       "fonts.heading",
       "fonts.body",
       "fonts.accent",
       "textScale",
-      ...TEXT_STYLES.flatMap((style) => TEXT_PARTS.map((part) => `typeScale.${style}.${part}`)),
+      ...TEXT_STYLES.map((style) => `typeScale.${style}.size`),
+      ...TEXT_STYLES.flatMap((style) => [
+        `typeScale.${style}.weight`,
+        `typeScale.${style}.leading`,
+      ]),
       ...TOKEN_IDS,
     ]);
     expect(new Set(THEME_SETTINGS.map((setting) => setting.id)).size).toBe(THEME_SETTINGS.length);
@@ -126,11 +129,17 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
   });
 
   it("puts each setting in one of the groups, which follow the Theme tab's order", () => {
-    expect(THEME_SETTING_GROUPS).toEqual([
+    const ids = THEME_SETTING_GROUPS.map((group) => group.id);
+    expect(ids).toEqual([
       "preset",
       "colors",
+      "ownColours",
+      "everyColour",
+      "reversed",
       "fonts",
       "textSizes",
+      "textEach",
+      "textWeight",
       "animations",
       "headings",
       "buttons",
@@ -144,7 +153,7 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
       "border",
       "effects",
     ]);
-    const groups = THEME_SETTINGS.map((setting) => THEME_SETTING_GROUPS.indexOf(setting.group));
+    const groups = THEME_SETTINGS.map((setting) => ids.indexOf(setting.group));
     expect(groups).not.toContain(-1);
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
   });
@@ -200,7 +209,20 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
     }
   });
 
-  it("marks the essentials: what Simple mode's Theme tab shows today (5.57)", () => {
+  it("starts the groups with codes, sizes in px and what few change folded (TS-20)", () => {
+    expect(THEME_SETTING_GROUPS.filter((group) => group.folded).map((group) => group.id)).toEqual([
+      "ownColours",
+      "everyColour",
+      "reversed",
+      "textEach",
+      "textWeight",
+      "links",
+      "border",
+      "effects",
+    ]);
+  });
+
+  it("marks the essentials: what's in a group that starts open (5.57, TS-20)", () => {
     expect(
       THEME_SETTINGS.filter((setting) => setting.essential).map((setting) => setting.id),
     ).toEqual([
@@ -211,7 +233,7 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
       "fonts.body",
       "fonts.accent",
       "textScale",
-      ...TOKEN_IDS,
+      ...TOKEN_IDS.filter((id) => !/^(links|border|effects)\b/.test(id)),
     ]);
   });
 
@@ -222,8 +244,10 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
     expect(unnamed.map((setting) => setting.id)).toEqual([]);
     expect(settingLabelKey(token("buttons.style"))).toBe("theme.token.buttons.style");
     expect(
-      THEME_SETTINGS.filter((setting) => setting.kind === "textStep").map(settingLabelKey),
-    ).toEqual(TEXT_STYLES.flatMap((style) => TEXT_PARTS.map(() => `theme.textStyle.${style}`)));
+      THEME_SETTINGS.filter((setting) => setting.kind === "textStep").every(
+        (setting) => settingLabelKey(setting) === `theme.textStyle.${setting.style}`,
+      ),
+    ).toBe(true);
     // A reversed colour is named as its page colour is, under Theme Studio's Reversed heading.
     const reversed = THEME_SETTINGS.find((setting) => setting.id === "inverse.primary");
     if (reversed === undefined) throw new Error("no inverse.primary");

@@ -1,27 +1,34 @@
 import {
+  COLOR_ROLES,
   copyTheme,
   DEFAULT_THEME,
   TEXT_STYLES,
   type ThemeTokens,
   themeIdSchema,
 } from "@webforge/model";
-import { brandedTheme, brandFromImage, hexToOklch, THEME_SETTINGS } from "@webforge/themes";
+import {
+  brandedTheme,
+  brandFromImage,
+  hexToOklch,
+  readableShade,
+  THEME_SETTING_GROUPS,
+  THEME_SETTINGS,
+} from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import { type ProvenanceInput, provenanceOf } from "../editor/provenance.js";
-import { themeFieldName } from "../editor/theme-field-name.js";
 import {
-  shownField,
+  suggestedShade,
+  THEME_TAB_ROWS,
   themeTabFields,
+  themeTabGroupOf,
   themeTabSettingOf,
-  themeTabSettings,
 } from "./theme-tab-fields.js";
 
 /**
- * The Theme tab's fields, pinned as they were before the theme's settings were described once
- * (5.57, TS-17): every field's name, label, option group, options and value, in Simple and
- * Advanced mode. The description changes nothing people see, so this snapshot never changes with
- * it.
+ * The Theme tab's fields, pinned: every field's name, label, option group, options and value, the
+ * same in Simple and Advanced mode (TS-20). A change to how the settings are described (5.57, TS-17)
+ * that isn't meant to be seen leaves this snapshot as it is.
  */
 
 /** A theme of the person's own, listed first. */
@@ -44,28 +51,22 @@ function ownWay(): ThemeTokens {
   return theme;
 }
 
-describe("the Theme tab's fields (5.57: pinned before the description)", () => {
-  it.each([
-    ["Simple", false],
-    ["Advanced", true],
-  ] as const)("draws a built-in theme in %s mode", (_mode, advanced) => {
-    expect(themeTabFields(DEFAULT_THEME, [ownTheme], advanced)).toMatchSnapshot();
+describe("the Theme tab's fields (5.57)", () => {
+  it("draws a built-in theme", () => {
+    expect(themeTabFields(DEFAULT_THEME, [ownTheme])).toMatchSnapshot();
   });
 
-  it.each([
-    ["Simple", false],
-    ["Advanced", true],
-  ] as const)("draws a theme made its own way in %s mode", (_mode, advanced) => {
-    expect(themeTabFields(ownWay(), [], advanced)).toMatchSnapshot();
+  it("draws a theme made its own way", () => {
+    expect(themeTabFields(ownWay(), [])).toMatchSnapshot();
   });
 
   it("draws one of the person's own themes as theirs", () => {
-    expect(themeTabFields(ownTheme, [ownTheme], false)).toMatchSnapshot();
+    expect(themeTabFields(ownTheme, [ownTheme])).toMatchSnapshot();
   });
 
   it("describes a built-in theme only while the site looks as it does (#2109)", () => {
     const said = (theme: ThemeTokens) =>
-      themeTabFields(theme, [], false).find(({ name }) => name === "preset")?.help;
+      themeTabFields(theme, []).find(({ name }) => name === "preset")?.help;
     const words = "Plain and bright, a neutral start for any business";
     const began = "Began as “Light”, with changes since";
     expect(said(DEFAULT_THEME)).toBe(words);
@@ -93,35 +94,42 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
 
   it("says nothing of a theme begun from one this app doesn't list, the person's own too (#2109)", () => {
     for (const theme of [ownWay(), { ...ownWay(), own: ownTheme.own }]) {
-      const field = themeTabFields(theme, [], false).find(({ name }) => name === "preset");
+      const field = themeTabFields(theme, []).find(({ name }) => name === "preset");
       expect(field).toBeDefined();
       expect(field?.help).toBeUndefined();
     }
   });
 
-  it("shows no codes and one Text size in Simple mode (LF-16)", () => {
-    const simple = themeTabFields(DEFAULT_THEME, [], false);
-    expect(simple.filter((field) => "code" in field && field.code === true)).toEqual([]);
-    expect(simple.filter((field) => field.name.startsWith("textSize."))).toEqual([]);
-    expect(simple.filter((field) => field.name === "textScale")).toHaveLength(1);
+  it("shows codes, ratios and sizes in px in groups that start folded only (TS-20)", () => {
+    const theme = copyTheme(DEFAULT_THEME);
+    // Too pale to read, so its rows warn.
+    theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
+    const folded = new Set(THEME_SETTING_GROUPS.filter((each) => each.folded).map(({ id }) => id));
+    const coded = themeTabFields(theme, []).filter(
+      (field) =>
+        (field.kind === "themeColor" &&
+          (field.code !== false || field.warnings.some((each) => /\d:1/.test(each)))) ||
+        (field.kind === "select" && field.options.some(({ label }) => /\bpx\b/.test(label))),
+    );
+    // Every colour of the page and each kind of text, so it looks at something.
+    expect(coded).toHaveLength(COLOR_ROLES.length + TEXT_STYLES.length);
+    expect(coded.filter((field) => !folded.has(field.optionGroup?.id ?? ""))).toEqual([]);
   });
 
-  it("names every field in one order, Simple mode's and Advanced mode's", () => {
-    const names = (advanced: boolean) =>
-      themeTabFields(DEFAULT_THEME, [], advanced).map((f) => f.name);
-    const common = [
+  it("names every field in one order, the open colours again in Every colour", () => {
+    const names = themeTabFields(DEFAULT_THEME, []).map((field) => field.name);
+    const open = ["primary", "secondary", "accent", "base-100", "base-content"];
+    expect(names).toEqual([
       "preset",
-      "color.primary",
-      "color.secondary",
-      "color.accent",
-      "color.base-100",
-      "color.base-content",
+      ...open.map((role) => `color.${role}`),
+      ...open.map((role) => `everyColour.${role}`),
+      ...COLOR_ROLES.filter((role) => !open.includes(role)).map((role) => `color.${role}`),
       "fonts.pairing",
       "fonts.heading",
       "fonts.body",
       "fonts.accent",
-    ];
-    const tokens = [
+      "textScale",
+      ...["h1", "h2", "h3", "h4", "h5", "h6", "body", "small"].map((style) => `textSize.${style}`),
       "token.animations",
       "token.headings.case",
       "token.headings.tracking",
@@ -140,27 +148,51 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
       "token.border",
       "token.effects.depth",
       "token.effects.noise",
-    ];
-    expect(names(false)).toEqual([...common, "textScale", ...tokens]);
-    expect(names(true)).toEqual([
-      ...common,
-      ...["h1", "h2", "h3", "h4", "h5", "h6", "body", "small"].map((style) => `textSize.${style}`),
-      ...tokens,
     ]);
+    // Each name once: a row's id and what its change comes back as.
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual(THEME_TAB_ROWS.map((row) => row.name));
   });
 
-  it("shows the essentials in Simple mode, and a size for each style in Advanced mode", () => {
-    const ids = (advanced: boolean) => themeTabSettings(advanced).map((setting) => setting.id);
-    const essentials = THEME_SETTINGS.filter((setting) => setting.essential).map((each) => each.id);
-    expect(ids(false)).toEqual(essentials);
-    expect(ids(true)).toEqual(
-      essentials.flatMap((id) =>
-        id === "textScale" ? TEXT_STYLES.map((style) => `typeScale.${style}.size`) : [id],
-      ),
-    );
-    const names = (advanced: boolean) =>
-      themeTabFields(DEFAULT_THEME, [], advanced).map((f) => f.name);
-    expect(names(true)).toEqual(themeTabSettings(true).map(themeFieldName));
+  it("shows every essential setting", () => {
+    const shown = new Set(THEME_TAB_ROWS.map(({ setting }) => setting.id));
+    const essentials = THEME_SETTINGS.filter((setting) => setting.essential);
+    expect(essentials.filter(({ id }) => !shown.has(id))).toEqual([]);
+  });
+
+  it("finds a group's rows by the group's name, folded or open", () => {
+    const field = (name: string) =>
+      themeTabFields(DEFAULT_THEME, []).find((each) => each.name === name);
+    expect(field("color.neutral")?.alsoCalled).toBe("every colour");
+    expect(field("color.primary")?.alsoCalled).toBe("colours");
+  });
+
+  it("suggests the nearest shade that reads, darker or lighter, worked out once for a theme (#1174)", () => {
+    const theme = copyTheme(DEFAULT_THEME);
+    // On this light theme, a pale colour reads once darker, and pale words on it once darker too.
+    theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
+    const darker = suggestedShade(theme, "primary");
+    expect(darker?.label).toBe("Use a darker shade");
+    expect(darker?.value).toEqual(readableShade(theme, "primary"));
+    expect(darker?.value.l).toBeLessThan(0.85);
+
+    // Light words on a dark colour, not light enough.
+    const dark = copyTheme(DEFAULT_THEME);
+    dark.colors.neutral = { l: 0.25, c: 0.02, h: 260 };
+    dark.colors["neutral-content"] = { l: 0.5, c: 0.02, h: 260 };
+    const lighter = suggestedShade(dark, "neutral-content");
+    expect(lighter?.label).toBe("Use a lighter shade");
+    expect(lighter?.value.l).toBeGreaterThan(0.5);
+
+    // A field asks this theme's again at each draw, from new functions: the same answer, not a search.
+    const asked = () => {
+      const field = themeTabFields(theme, []).find(({ name }) => name === "everyColour.primary");
+      return field?.kind === "themeColor" ? field.suggestion?.() : undefined;
+    };
+    expect(asked()).toBe(darker);
+    expect(asked()).toBe(darker);
+    // None for a colour that reads, and another theme has its own.
+    expect(suggestedShade(DEFAULT_THEME, "primary")).toBeUndefined();
   });
 
   it("reveals what the Edit panel's Theme's: … names as a field the tab draws (CT-3)", () => {
@@ -184,22 +216,18 @@ describe("the Theme tab's fields (5.57: pinned before the description)", () => {
       { name: "lookBorder" },
       ...TEXT_STYLES.map((textStyle) => ({ name: "lookSize", textStyle })),
     ].map((change) => provenanceOf({ ...input, ...change })?.reveal);
-    const drawn = new Set(themeTabFields(DEFAULT_THEME, [], true).map((field) => field.name));
+    const drawn = new Set(themeTabFields(DEFAULT_THEME, []).map((field) => field.name));
     expect(reveals.filter((name) => name === undefined || !drawn.has(name))).toEqual([]);
-    // Simple mode's one Text size is what a style's size lands on there (ThemePanel's reveal).
-    const simple = new Set(themeTabFields(DEFAULT_THEME, [], false).map((field) => field.name));
-    expect(
-      reveals.map((name) => shownField(name ?? "", false)).filter((n) => !simple.has(n)),
-    ).toEqual([]);
-    expect(shownField("textSize.h2", false)).toBe("textScale");
-    expect(shownField("textSize.h2", true)).toBe("textSize.h2");
-    expect(shownField("token.spacing", false)).toBe("token.spacing");
-    // A field the tab doesn't draw is left as it is.
-    expect(shownField("inverse.primary", false)).toBe("inverse.primary");
+    // Each with its group, which the reveal opens first.
+    expect(reveals.filter((name) => themeTabGroupOf(name ?? "") === undefined)).toEqual([]);
+    expect(themeTabGroupOf("textSize.h2")).toBe("textEach");
+    expect(themeTabGroupOf("color.primary")).toBe("colors");
   });
 
   it("finds the setting each field is for, and none for a field the tab doesn't draw", () => {
     expect(themeTabSettingOf("color.primary")).toMatchObject({ kind: "colour", role: "primary" });
+    // A colour's second row is the same setting.
+    expect(themeTabSettingOf("everyColour.primary")).toBe(themeTabSettingOf("color.primary"));
     expect(themeTabSettingOf("textSize.h2")?.id).toBe("typeScale.h2.size");
     expect(themeTabSettingOf("inverse.primary")).toBeUndefined();
   });

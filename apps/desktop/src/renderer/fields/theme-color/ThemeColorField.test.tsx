@@ -129,7 +129,7 @@ describe("a theme colour's field (2.3a)", () => {
     expect(described()).toEqual(["#1f6feb", warning]);
   });
 
-  it("leaves its hex code out where it is asked to: Simple mode's Theme tab (LF-16)", async () => {
+  it("leaves its hex code out where it is asked to: the Theme tab's open rows (TS-20)", async () => {
     const { user } = setUp(BLUE, [], { code: false });
 
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -141,7 +141,7 @@ describe("a theme colour's field (2.3a)", () => {
   it("offers a shade that reads, and chooses it in one click as it is (#1174)", async () => {
     const darker = { l: 0.42, c: 0.19, h: 259 };
     const { onChange, onCommit, user } = setUp(BLUE, ["Brand is hard to read on Surface"], {
-      suggestion: { value: darker, label: "Use a darker shade" },
+      suggestion: () => ({ value: darker, label: "Use a darker shade" }),
     });
 
     // Named for its colour too, as several colours offer one in the same words (UI rules §8.3).
@@ -158,7 +158,7 @@ describe("a theme colour's field (2.3a)", () => {
     setUp(
       BLUE,
       ["Brand is hard to read on Surface"],
-      { suggestion: { value: darker, label: "Use a darker shade" } },
+      { suggestion: () => ({ value: darker, label: "Use a darker shade" }) },
       "simple",
       true,
     );

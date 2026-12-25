@@ -16,6 +16,7 @@ export {
   useEditorLevel,
 } from "./components/edit/editor-level.js";
 export { FieldRenderersProvider } from "./components/edit/field-context.js";
+export { optionGroupKey } from "./components/edit/field-list.js";
 export type {
   /** @public: docs/ui-rules.md, "Every control can be found, reached and understood" */
   FieldAvailability,

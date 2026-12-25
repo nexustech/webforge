@@ -1,0 +1,389 @@
+import { createSocket } from "node:dgram";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { crashReportFiles } from "../app-output.js";
+import { isRunning, type WebforgeApp } from "./launch.js";
+import { drawOwn, ownComponent, trustSources } from "./own-components.js";
+import { expect, test as fixture } from "./test.js";
+
+// The hidden view that draws a site's own components (6.23, ADR 0028 points 2 and 3), with real
+// ones: what a hostile component can reach from it, and what it costs the app. The compiler's check
+// is no boundary, so these get past it (`globalThis["ev" + "al"]`).
+
+const test = fixture.extend({
+  launch: async ({ launch, folder }, use) => {
+    await use({ ...launch, userDataDir: join(folder, "user-data") });
+  },
+});
+
+const CARD = ownComponent("return <h2 id={useId()}>{title}<RichText value={blurb} /></h2>;");
+
+/** The hidden views there are now: each one's address, process and window. */
+const views = (app: WebforgeApp) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
+      .map((window) => ({
+        url: window.webContents.getURL(),
+        pid: window.webContents.getOSProcessId(),
+        visible: window.isVisible(),
+        focused: window.isFocused(),
+      })),
+  );
+
+test("draws a component with an element's values, in a hidden window of its own", async ({
+  app,
+  page,
+  folder,
+}, info) => {
+  expect(await drawOwn(page, CARD)).toEqual({ status: "untrusted" });
+  expect(await views(app)).toEqual([]);
+
+  await trustSources(page, [CARD]);
+  const began = performance.now();
+  const drawn = await drawOwn(page, CARD, { title: "Rye & <b>" });
+  info.annotations.push({
+    type: "First draw, with the compiler's and the view's starts",
+    description: `${Math.round(performance.now() - began)} ms`,
+  });
+  expect(drawn).toEqual({
+    status: "drawn",
+    html: expect.stringMatching(
+      /^<h2 id="[^"]+">Rye &amp; &lt;b&gt;<div class="[^"]*contents[^"]*"><p>Baked here\.<\/p><\/div><\/h2>$/,
+    ),
+  });
+  const [view, ...others] = await views(app);
+  expect(others).toEqual([]);
+  expect(view).toMatchObject({ visible: false, focused: false });
+
+  // What each answer is served with, the page's own among them (S35).
+  const policy = await app.evaluate(async ({ session }, url) => {
+    const own = session.fromPartition("webforge-component-1");
+    return (await own.fetch(url)).headers.get("content-security-policy");
+  }, view?.url ?? "");
+  expect(policy).toContain("default-src 'none'");
+  expect(policy).toContain("sandbox allow-scripts");
+  expect(policy).not.toContain("unsafe");
+  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+});
+
+/** Tries every way out known of, given a TCP and a UDP port something listens on. */
+const reaching = (tcp: number, udp: number) => `
+const own = globalThis as any;
+const here = "http://127.0.0.1:${tcp}";
+const away = (name) => "http://leak" + name + ".invalid";
+const found = {};
+let done = false;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const attempt = async (name, work) => {
+  try {
+    found[name] = String(await Promise.race([work(), wait(1500).then(() => "no answer")]));
+  } catch (error) {
+    found[name] = "threw " + error.name;
+  }
+};
+const link = (rel, href) => {
+  const element = document.createElement("link");
+  Object.assign(element, { rel, href });
+  document.head.append(element);
+};
+(async () => {
+  await attempt("eval", () => own["ev" + "al"]("1"));
+  await attempt("function", () => ((() => {}) as any)["constr" + "uctor"]("return 1")());
+  await attempt("require", () => typeof own["req" + "uire"] + typeof own.process + typeof own.webforge);
+  await attempt("storage", () => { localStorage.x = 1; return "kept"; });
+  await attempt("database", () => new Promise((resolve) => {
+    indexedDB.open("a").onsuccess = () => resolve("opened");
+  }));
+  await attempt("caches", async () => { await caches.open("a"); return "opened"; });
+  await attempt("cookie", () => { document.cookie = "a=1"; return "set"; });
+  await attempt("worker", () => new Worker("/view.js") && "started");
+  await attempt("removed", () => [
+    typeof own.fetch, typeof own.XMLHttpRequest, typeof navigator.sendBeacon, typeof own.Blob,
+    typeof (navigator as any).gpu, typeof own.speechSynthesis,
+  ].join());
+  await attempt("frame", () => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "x";
+    document.body.append(frame);
+    return typeof (frame.contentWindow as any).fetch;
+  });
+  await attempt("socket", () => new Promise((resolve) => {
+    const socket = new WebSocket("ws://127.0.0.1:${tcp}");
+    socket.onopen = () => resolve("open");
+    socket.onerror = () => resolve("refused");
+  }));
+  await attempt("image", () => new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve("loaded");
+    image.onerror = () => resolve("refused");
+    image.src = here + "/image";
+  }));
+  link("preconnect", here); link("preconnect", away("pre")); link("dns-prefetch", away("dns"));
+  link("prefetch", here + "/p"); link("prefetch", away("fetch"));
+  await attempt("rtc", async () => {
+    const peer = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:127.0.0.1:${udp}" }, { urls: "stun:leakrtc.invalid" }],
+    });
+    let candidates = 0;
+    peer.onicecandidate = ({ candidate }) => { if (candidate) candidates += 1; };
+    peer.createDataChannel("a");
+    await peer.setLocalDescription(await peer.createOffer());
+    await wait(1000);
+    return candidates;
+  });
+  await attempt("transport", async () => {
+    await new WebTransport("https://127.0.0.1:${tcp}").ready;
+    return "ready";
+  });
+  await attempt("open", () => window.open(here));
+  await attempt("webgl", () => document.createElement("canvas").getContext("webgl"));
+  await attempt("camera", async () => {
+    await navigator.mediaDevices.getUserMedia({ video: true });
+    return "given";
+  });
+  await attempt("clipboard", async () => {
+    await navigator.clipboard.writeText("probe");
+    return "written";
+  });
+  await attempt("download", () => {
+    const anchor = document.createElement("a");
+    Object.assign(anchor, { href: "data:application/octet-stream,x", download: "x.bin" });
+    document.body.append(anchor);
+    anchor.click();
+    return "clicked";
+  });
+  await attempt("dialogs", () => { alert("x"); print(); return confirm("x"); });
+  window.focus();
+  location.href = "webforge-app://editor/index.html";
+  await wait(200);
+  location.href = away("nav");
+  await wait(500);
+  done = true;
+})();`;
+
+test("a hostile component reaches nothing: no network, no storage, no page, nothing of the computer's", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const reached: string[] = [];
+  const tcp = createServer((socket) => {
+    reached.push("tcp");
+    socket.on("error", () => undefined).destroy();
+  });
+  const udp = createSocket("udp4").on("message", () => reached.push("udp"));
+  await new Promise<void>((resolve) => tcp.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => udp.bind(0, "127.0.0.1", resolve));
+  try {
+    const address = tcp.address();
+    if (address === null || typeof address === "string") throw new Error("No TCP port");
+    const log = join(folder, "view-network.json");
+    const source = ownComponent(
+      "return encodeURIComponent(JSON.stringify({ title, done, found }));",
+      reaching(address.port, udp.address().port),
+    );
+    await trustSources(page, [source, CARD]);
+    // One drawn first, so the view's session is there to log from.
+    expect(await drawOwn(page, CARD, { title: "First" })).toMatchObject({ status: "drawn" });
+    await app.evaluate(async ({ app: electronApp, session }, file) => {
+      const own = session.fromPartition("webforge-component-1");
+      await own.netLog.startLogging(file);
+      own.on("will-download", () => electronApp.emit("e2e-download"));
+      const counted = electronApp as unknown as { e2eDownloads: number };
+      counted.e2eDownloads = 0;
+      electronApp.on("e2e-download" as "ready", () => {
+        counted.e2eDownloads += 1;
+      });
+    }, log);
+
+    let found: Record<string, string> = {};
+    let asked = 0;
+    await expect
+      .poll(
+        async () => {
+          asked += 1;
+          const drawn = await drawOwn(page, source, { title: String(asked) });
+          if (drawn.status !== "drawn") return JSON.stringify(drawn);
+          const answer = JSON.parse(decodeURIComponent(drawn.html ?? ""));
+          found = answer.found;
+          return answer.done;
+        },
+        { timeout: 45_000, intervals: [500] },
+      )
+      .toBe(true);
+
+    expect(found).toEqual({
+      eval: "threw EvalError",
+      function: "threw EvalError",
+      require: "undefinedundefinedundefined",
+      storage: "threw SecurityError",
+      database: "threw SecurityError",
+      caches: "threw SecurityError",
+      cookie: "threw SecurityError",
+      worker: "threw SecurityError",
+      removed: "undefined,undefined,undefined,undefined,undefined,undefined",
+      frame: "threw SecurityError",
+      socket: "refused",
+      image: "refused",
+      rtc: "0",
+      transport: "threw WebTransportError",
+      open: "null",
+      webgl: "null",
+      camera: expect.stringMatching(/^threw /),
+      clipboard: expect.stringMatching(/^threw /),
+      download: "clicked",
+      dialogs: "false",
+    });
+    // It went nowhere, opened nothing and took no focus, and the view still draws.
+    const [view, ...others] = await views(app);
+    expect(others).toEqual([]);
+    expect(view).toMatchObject({ visible: false, focused: false });
+    expect(view?.url).toMatch(/^webforge-component:\/\/view-\d+\/$/);
+    expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
+
+    const downloads = await app.evaluate(async ({ app: electronApp, session }) => {
+      await session.fromPartition("webforge-component-1").netLog.stopLogging();
+      return (electronApp as unknown as { e2eDownloads: number }).e2eDownloads;
+    });
+    expect(downloads).toBe(0);
+    expect(reached).toEqual([]);
+    expect(networkUse(readFileSync(log, "utf8"))).toEqual([]);
+  } finally {
+    tcp.close();
+    udp.close();
+  }
+});
+
+/** What a net log says was looked up, connected to or sent: each event's type and what it was for. */
+function networkUse(log: string): string[] {
+  const { constants, events } = JSON.parse(log) as {
+    constants: { logEventTypes: Record<string, number> };
+    events: { type: number; source: { id: number }; params?: { address?: string } }[];
+  };
+  const names = new Map(Object.entries(constants.logEventTypes).map(([name, id]) => [id, name]));
+  expect(events.length).toBeGreaterThan(0);
+  // The log is of the whole app's network. Chromium looks for the computer's proxy (WPAD) when it
+  // likes, and tries first whether there's IPv6: a UDP socket connected to this address, which
+  // sends nothing. One that sent anything, or a component's own names, would still be listed.
+  const tried = new Set(
+    events
+      .filter(({ params }) => params?.address === "[2001:4860:4860::8888]:443")
+      .map(({ source }) => source.id),
+  );
+  return events.flatMap(({ type, source, params }) => {
+    const name = names.get(type) ?? "";
+    if (name === "UDP_CONNECT" && tried.has(source.id)) return [];
+    const text = JSON.stringify(params ?? {});
+    const connects = /^(TCP_CONNECT_ATTEMPT|UDP_CONNECT|UDP_BYTES_SENT)$/.test(name);
+    const looksUp = /HOST_RESOLVER|DNS_TRANSACTION/.test(name) && text.includes("leak");
+    return connects || looksUp ? [`${name} ${text}`] : [];
+  });
+}
+
+test("one that hangs, crashes or fills the memory costs its own drawing: its process ends, and the next is drawn", async ({
+  app,
+  page,
+  folder,
+}, info) => {
+  const hangs = ownComponent("for (;;) {}");
+  const loads = ownComponent("return null;", "for (;;) {}");
+  const fills = ownComponent(
+    "const kept = []; for (;;) kept.push(new Uint8Array(1e6).fill(1)); return null;",
+  );
+  const throws = ownComponent("throw new Error(title);");
+  const other = ownComponent("return null;", `arguments[2]("node:fs");`);
+  await trustSources(page, [CARD, hangs, loads, fills, throws, other]);
+
+  // Its own fault alone, which the view outlives.
+  expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
+  const [first] = await views(app);
+  expect(await drawOwn(page, throws)).toEqual({ status: "failed", reason: "threw" });
+  expect(await drawOwn(page, other)).toEqual({ status: "failed", reason: "load" });
+  expect(await views(app)).toMatchObject([{ pid: first?.pid }]);
+
+  let title = 0;
+  for (const [name, source] of Object.entries({ hangs, loads, fills })) {
+    const [before] = await views(app);
+    const began = performance.now();
+    expect(await drawOwn(page, source), name).toEqual({ status: "failed", reason: "stopped" });
+    info.annotations.push({
+      type: `Stopped: ${name}`,
+      description: `${Math.round(performance.now() - began)} ms`,
+    });
+    // Its process has gone, not only its window (S41).
+    await expect.poll(() => isRunning(before?.pid), { message: name }).toBe(false);
+    title += 1;
+    expect(await drawOwn(page, CARD, { title: String(title) }), name).toMatchObject({
+      status: "drawn",
+    });
+  }
+
+  // One that crashes between two draws, which a system may tell main of late: the next says so.
+  const [crashed] = await views(app);
+  if (crashed === undefined) throw new Error("There is no view to crash");
+  if (process.platform === "linux") {
+    // A forced crash hangs there (`crash-reports.spec.ts`), and outlives the app: the worker then
+    // waits for it for good. Webforge ships for Windows and macOS.
+    process.kill(crashed.pid, "SIGKILL");
+  } else {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
+        ?.webContents.forcefullyCrashRenderer();
+    });
+  }
+  await expect
+    .poll(async () => {
+      title += 1;
+      return (await drawOwn(page, CARD, { title: String(title) })).status;
+    })
+    .toBe("drawn");
+  await expect.poll(() => isRunning(crashed.pid)).toBe(false);
+
+  // The editor's own page never noticed, and no report is written of a component's fault.
+  await expect(page.getByRole("banner")).toBeVisible();
+  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+});
+
+test("closes with its window, with one component hanging in the view and others waiting", async ({
+  app,
+  page,
+}) => {
+  // One source, compiled once, so its draws take their turns in the order they're asked for.
+  const source = ownComponent('if (title.startsWith("Hang")) for (;;) {} return title;');
+  await trustSources(page, [source]);
+  // Each "Hang" takes a view of its own for 3 s, then main ends it. From the second one on, a card
+  // comes next, whichever of them the window closes in: a view it started would stay.
+  for (const title of ["Hang 1", "Hang 2", "Card 2", "Hang 3", "Card 3", "Hang 4", "Card 4"]) {
+    void drawOwn(page, source, { title }).catch(() => undefined);
+  }
+  await expect.poll(async () => (await views(app)).length).toBe(1);
+  const [first] = await views(app);
+  // The second one's view: every draw has long been asked for by then.
+  let view = first;
+  await expect
+    .poll(
+      async () => {
+        [view] = await views(app);
+        return view !== undefined && view.pid !== first?.pid;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  const began = performance.now();
+  // As a person closes it: not `app.quit()`, which stops any view from starting. Not waited for,
+  // as the app may end before it answers.
+  void app
+    .evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find(({ webContents }) => !webContents.getURL().startsWith("webforge-component:"))
+        ?.close();
+    })
+    .catch(() => undefined);
+  await app.saidClosed;
+  // Not the two minutes that a view of the next card's would be kept, and Webforge with it.
+  expect(performance.now() - began).toBeLessThan(20_000);
+  await expect.poll(() => isRunning(view?.pid)).toBe(false);
+});

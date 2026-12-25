@@ -23,6 +23,12 @@ const TAKEN_ICONS: ReadonlySet<string> = new Set(ICON_NAMES_TAKEN);
 /** The longest text a text, rich text or icon field takes: the Edit panel's input stops there too. */
 export const MAX_TEXT_LENGTH = 20_000;
 
+/** The most items a list field holds. */
+export const LIST_ITEMS_MAX = 100;
+
+/** The longest id a list's item has. */
+export const ITEM_ID_MAX = 64;
+
 /** The most pages a pages field names (HF-8): far more than a site has. */
 const MAX_PAGE_IDS = 1000;
 
@@ -146,7 +152,7 @@ export function fieldValueSchema(field: FieldValueShape): z.ZodType {
         return z.never();
       case "list": {
         const item = z.strictObject({
-          id: z.string().min(1).max(64),
+          id: z.string().min(1).max(ITEM_ID_MAX),
           ...Object.fromEntries(
             Object.entries(field.fields).map(([name, itemField]) => [
               name,
@@ -154,7 +160,7 @@ export function fieldValueSchema(field: FieldValueShape): z.ZodType {
             ]),
           ),
         });
-        return z.array(item).max(100);
+        return z.array(item).max(LIST_ITEMS_MAX);
       }
     }
   })();

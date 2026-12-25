@@ -19,7 +19,7 @@ export type HelpBrowserWindow = Pick<
 > & {
   readonly webContents: Pick<
     BrowserWindow["webContents"],
-    "send" | "setWindowOpenHandler" | "on" | "isLoading"
+    "send" | "setWindowOpenHandler" | "on" | "isLoading" | "setZoomFactor"
   >;
 };
 
@@ -55,6 +55,8 @@ export type HelpWindows = {
   open(target: HelpTarget): void;
   /** Follows the editor's look. */
   setTheme(theme: Theme): void;
+  /** Follows the interface zoom (View › Zoom In Interface). */
+  setZoom(zoom: number): void;
   /** Closes it, if it's open: as the editor's window closes. */
   close(): void;
   /** Whether `window` is the Help window, which isn't the editor's. */
@@ -155,6 +157,9 @@ export function createHelpWindows(options: HelpWindowOptions): HelpWindows {
       if (open === undefined) return;
       open.setBackgroundColor(options.background(theme));
       sendEvent(open, helpEvents.theme, theme);
+    },
+    setZoom(zoom) {
+      isOpen()?.webContents.setZoomFactor(zoom);
     },
     close() {
       isOpen()?.close();

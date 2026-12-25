@@ -84,7 +84,7 @@ test("a colour hard to read says so under it at once, in words, with a shade tha
   await openTheme(page);
   const brand = page.locator('[data-field="color.primary"]');
   await expect(brand.getByRole("listitem")).toHaveCount(0);
-  // Simple mode shows no codes (LF-16): no hex code, and one text size for the site.
+  // No codes as the tab opens (TS-20): no hex code, and one text size for the site.
   const theme = editor(page).right;
   await expect(theme.getByRole("textbox", { name: /hex code/ })).toHaveCount(0);
   await expect(theme.getByRole("combobox", { name: "Text size" })).toHaveValue("standard");
@@ -108,6 +108,39 @@ test("a colour hard to read says so under it at once, in words, with a shade tha
   await expect(brand.getByRole("listitem")).toHaveCount(0);
   await page.getByRole("tab", { name: "Undo History" }).click();
   await expect(editor(page).undoSteps.first()).toHaveText("Changed brand colour");
+});
+
+test("a folded group opens, changes the theme a step at a time, and stays as it was left (TS-20)", async ({
+  page,
+}) => {
+  await openTheme(page);
+  const theme = editor(page).right;
+  const heading = (name: string) => theme.getByRole("button", { name, exact: true });
+  await expect(heading("Every colour")).toHaveAttribute("aria-expanded", "false");
+
+  await heading("Every colour").click();
+  const neutral = theme.getByRole("textbox", { name: "Neutral hex code", exact: true });
+  await neutral.fill("#223344");
+  await neutral.press("Enter");
+  await expect(page.getByText(/^Neutral colour changed on \d+ pages?$/)).toBeVisible(UNTIL_SAVED);
+
+  await heading("Size of each kind of text").click();
+  await theme.getByRole("combobox", { name: "Heading 1", exact: true }).selectOption("sm");
+  await expect(editor(page).canvas.locator("h1").first()).toHaveCSS("font-size", "14px");
+  // One of them sized on its own, so the one Text size says so.
+  await expect(theme.getByRole("combobox", { name: "Text size" })).toHaveValue("own");
+
+  // Another tab shown, then this one again.
+  await page.getByRole("tab", { name: "Undo History" }).click();
+  await expect(editor(page).undoSteps).toHaveText([
+    "Changed text size for Heading 1",
+    "Changed Neutral colour",
+    "Opened page",
+  ]);
+  await theme.getByRole("tab", { name: "Site", exact: true }).click();
+  await theme.getByRole("tab", { name: "Theme", exact: true }).click();
+  await expect(heading("Every colour")).toHaveAttribute("aria-expanded", "true");
+  await expect(heading("Borders")).toHaveAttribute("aria-expanded", "false");
 });
 
 test("Theme Studio opens from the View menu, switches theme from a card, and undoes it there", async ({

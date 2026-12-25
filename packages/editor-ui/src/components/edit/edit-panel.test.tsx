@@ -124,6 +124,7 @@ describe("EditPanel", () => {
         ]}
         onChange={vi.fn()}
         onCommit={vi.fn()}
+        onPaste={vi.fn()}
       />,
     );
     const heading = document.querySelector<HTMLElement>("[data-field-group-heading]");
@@ -1054,6 +1055,14 @@ describe("style field renderers (1.14 part 2)", () => {
 
     expect(onPaste).toHaveBeenCalledExactlyOnceWith({ padding: "medium" }, "Spacing");
     expect(onResetToDefault).toHaveBeenCalledExactlyOnceWith(["padding"], "Spacing");
+  });
+
+  it("has no Copy on a group where the panel can't paste", () => {
+    const props = { heading: "Hero", kind: "Hero", onChange: vi.fn(), onCommit: vi.fn() };
+    render(<EditPanel {...props} fields={styleFields} itemKey="a" />);
+    // The group is there, with neither: a copy with nowhere to go does nothing.
+    expect(screen.getByRole("button", { name: "Spacing" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Copy|Paste) / })).toBeNull();
   });
 
   it("draws a line that leads elsewhere, and leaves it out of its group's copy (HH-1)", async () => {

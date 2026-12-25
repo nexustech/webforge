@@ -3,7 +3,8 @@ name: Release
 # Releases (5.2, spec/03 §10; how to make one: docs/releasing.md).
 # - release-please (Apache-2.0) keeps a release pull request open on `main` with the next version
 #   and its CHANGELOG, worked out from the Conventional Commits merged since the last release
-#   (release-please-config.json). Merging that pull request makes the release: a tag `vX.Y.Z` and a
+#   (release-please-config.json). It's a draft until someone marks it ready for a release, so its
+#   updates run no CI (#2860). Merging that pull request makes the release: a tag `vX.Y.Z` and a
 #   draft GitHub Release with the changelog.
 # - The same run then builds the installers from the tag on Windows (NSIS) and macOS (DMG and zip),
 #   and uploads them to the draft with electron-updater's feed files (`latest.yml`,
@@ -17,10 +18,9 @@ name: Release
 #   such a dry run, the build is unsigned, with a warning. This guards against signing a branch by
 #   mistake, not against someone who can push: a branch can change this file too. Keeping the
 #   signing secrets in a protected environment is 0.5b's (docs/releasing.md).
-# - The release pull request: GitHub runs no workflows for pull requests opened with the workflow's
-#   own token, so its CI doesn't start by itself. With a `RELEASE_PLEASE_TOKEN` secret (a
-#   fine-grained token with contents and pull-request write access to this repository) it does;
-#   without one, close and reopen the release pull request to start its CI.
+# - The release pull request: GitHub runs no workflows for what the workflow's own token pushes, so
+#   an update to a ready one starts its CI only with a `RELEASE_PLEASE_TOKEN` secret
+#   (docs/releasing.md).
 on:
   push:
     branches: [main]

@@ -87,6 +87,7 @@ export type {
 } from "./theme-settings.js";
 export {
   COLOUR_ROLE_KEYS,
+  EVERY_COLOUR,
   FONT_ROLES,
   isEssentialColour,
   isTokenSetting,

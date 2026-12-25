@@ -73,8 +73,8 @@ export type CrashReporting = {
     crash: { readonly error: unknown } | { readonly exitCode: number },
   ) => void;
   /**
-   * Writes a report when `worker`, a utility process whose exits its own client judges
-   * (`reportedByClient`), exited when it shouldn't have. Webforge itself goes on.
+   * Writes a report when `worker`, a process whose exits its own client judges
+   * (`reportedByClient`, `viewReportedByClient`), exited when it shouldn't have. Webforge itself goes on.
    */
   readonly reportWorkerExit: (worker: string, exitCode: number) => void;
 };
@@ -98,6 +98,8 @@ function processOf(type: string | undefined): CrashProcess {
  * leaves it in an unknown state, `onFatal` ends the app. `reportedByClient` names the utility
  * processes whose exits aren't always a crash of Webforge's, which only their client can tell (a
  * hostile component ends the component compiler, 6.22): it reports them, by `reportWorkerExit`.
+ * `viewReportedByClient` tells a window's web contents left to its client the same way: the hidden
+ * view those components are drawn in (6.23).
  */
 export function installCrashHandlers(
   sources: CrashSources,
@@ -105,6 +107,7 @@ export function installCrashHandlers(
   context: CrashContext,
   onFatal: () => void,
   reportedByClient: readonly string[] = [],
+  viewReportedByClient: (contents: unknown) => boolean = () => false,
 ): CrashReporting {
   sources.crashReporter.start({ uploadToServer: false, compress: true });
 
@@ -125,7 +128,8 @@ export function installCrashHandlers(
   sources.process.on("unhandledRejection", (error) => {
     write({ process: "main", kind: "unhandled-rejection", error });
   });
-  sources.app.on("render-process-gone", (_event, _contents, details) => {
+  sources.app.on("render-process-gone", (_event, contents, details) => {
+    if (viewReportedByClient(contents)) return;
     // Any reason but a clean exit is a crash of the editor's window, "killed" too: macOS reports a
     // crashed renderer that way where Windows says "crashed" (#287).
     if (details.reason !== "clean-exit") {

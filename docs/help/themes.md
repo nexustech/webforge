@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # Themes, colours and fonts
@@ -41,7 +41,7 @@ Switching theme never turns animations on or off: the site keeps its **Animation
 
 ## Changing the theme
 
-The Theme tab lists the theme's settings:
+The Theme tab lists the theme's settings in groups. Some start folded, so the tab stays short: click a group's name to open it, or fold it again. A group stays as you left it while your site is open. To find a setting, type its name, or its group's, in the search box at the top.
 
 - **Colours:** **Brand**, **Accent**, **Second accent**, **Surface** (backgrounds) and **Text**. Click a colour's swatch to choose another in the colour picker (see [The colour picker](#the-colour-picker)).
   - When a colour you choose would be hard to read with one it sits with, {appName} says so under it straight away, such as "Brand is hard to read on Surface". Site Check says the same.
@@ -50,19 +50,19 @@ The Theme tab lists the theme's settings:
   - **Font pairing:** a tested pair for headings and text, with a line saying what it's like and who it suits (see [Font pairings](#font-pairings)).
   - Or choose **Headings**, **Body text** and **Accent** fonts yourself. The Accent font is for text whose Font is set to _Accent_.
   - Until you choose an Accent font of its own, it's the same as your Headings font and changes with it, and with a font pairing. Once you've chosen one, it stays.
-- **Text size:** **Smaller**, **Standard** or **Larger**, for all the text on your site at once. **Standard** is the size your theme comes with. It says **Your own** when you've sized kinds of text one by one.
+- **Text size:** **Smaller**, **Standard** or **Larger**, for all the text on your site at once. **Standard** is the size your theme comes with. It says **Your own** when you've sized kinds of text one by one (see [Codes, sizes and more colours](#codes-sizes-and-more-colours)).
 - **Animations:** how your sections move in as visitors scroll to them (see [Animations](#animations)).
 - **Heading letters:** as you wrote them, in capitals or in small capitals. **Heading letter spacing** sets them closer together or further apart.
 - **Button shape** (_Square_, _Rounded_ or _Pill_), **Button size** and **Button style** (_Filled_, _Outline_ or _Text only_).
-- **Underline links:** always, or only when pointed at.
+- **Underline links:** always, or only when pointed at. It's in **Links**, which starts folded.
 - **Corners of boxes and cards**, **Corners of buttons and fields** and **Corners of checkboxes and badges**, each from _Square_ to _Round_.
 - **Image corners:** _Square_, _Rounded_ or _Soft_.
 - **Card style:** _Flat_, _Outlined_ or _Raised_.
 - **Section backgrounds:** all the same, or alternating down the page.
 - **Room around things:** how much space there is around and between things.
 - **Shadows:** how strong they are, or none.
-- **Border width:** _Thin_ or _Thick_.
-- **Depth on buttons and fields**, a slight raised look, and **Grain on surfaces**, a fine texture like paper.
+- **Border width:** _Thin_ or _Thick_, in **Borders**, which starts folded.
+- **Depth on buttons and fields**, a slight raised look, and **Grain on surfaces**, a fine texture like paper. They're in **Effects**, which starts folded.
 
 ### The colour picker
 
@@ -77,15 +77,14 @@ Clicking a colour's swatch opens {appName}'s colour picker, the same on Windows 
 
 While you drag, type or pick a theme colour, or one of [your colours](#your-colours), your pages show it straight away, on the canvas and in Theme Studio's sample page, so you can see it on your own site before you settle on it. Click **Done** to choose the colour, or **Cancel** to keep the colour you had: your pages show it again. Clicking the swatch again, or anywhere outside the picker, chooses the colour as **Done** does, and Escape keeps the one you had as **Cancel** does. In Theme Studio and in [**Style This…**](styling.md#style-this), **Done** and **Cancel** close only the picker. Each colour you choose is one step you can undo, however long you dragged.
 
-### In Advanced mode
+### Codes, sizes and more colours
 
-In Advanced mode (**View › Use Advanced Mode**), the Theme tab also shows:
+Two groups in the Theme tab hold more detail, in Simple and Advanced mode alike. Both start folded:
 
-- each colour's code, such as #405f39, which you can type in;
-- how far off a colour that's hard to read is, such as "4.19:1, needs 4.5:1";
-- a size for each kind of text: **Heading 1** (a page's main heading), **Heading 2**, **Heading 3**, **Heading 4**, **Heading 5**, **Heading 6**, **Body text** and **Small text**, in place of **Text size**.
+- **Every colour** has the five colours above again and all the page's others, such as the colours of messages ([what each is for](#theme-studio)). Each has its code, such as #405f39, which you can type in. When a colour is hard to read, it also says how far off it is, such as "4.19:1, needs 4.5:1".
+- **Size of each kind of text** has a size for each: **Heading 1** (a page's main heading), **Heading 2**, **Heading 3**, **Heading 4**, **Heading 5**, **Heading 6**, **Body text** and **Small text**. Choosing a **Text size** sets them all again.
 
-Theme Studio always shows the codes and the size for each heading level; how far off a colour is, it shows in Advanced mode, as the Theme tab does.
+When you click _Same as theme (Text size: Heading 2)_ in the Edit panel, the Theme tab opens that group for you.
 
 ### Animations
 
@@ -113,7 +112,7 @@ Built-in themes never change. The first time you change one, {appName} saves **y
 - **Styles:** corners, shadows and the other settings, drawn as examples.
 - **Sections and elements:** the look of every kind of section and element across the site, such as every Button or every card. Choose which kind from the list beside the tabs; a kind whose look you've changed says **(changed)** there. Beside the list, **Reset Button to Default** (named for the kind you chose) takes every Button back to the theme's colours, text and styles. It leaves the button settings above the look as they are, and an element you styled with **Style This…** keeps its style. While nothing is changed it's greyed out; point at it, or move to it with Tab, to see why. In the settings, a dot beside a setting's name, and beside its group's name, shows what you've changed. A gradient is added as in **Style This…**: choose its direction, and it starts as Brand to Accent ([Gradients](styling.md#gradients)).
 
-Theme Studio's **Colours** has more than the five the Theme tab shows, each for the page and again for reversed sections:
+Theme Studio's **Colours** has every colour, with its code, for the page and again for reversed sections. Besides the five in the Theme tab's **Colours**, they are:
 
 - **Second surface** and **Third surface:** the backgrounds that set some sections, cards and boxes apart from the page.
 - **Text on Brand**, **Text on Accent** and **Text on Second accent:** the words on top of those colours, such as a button's.

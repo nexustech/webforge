@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { app, crashReporter, type IpcMain, shell } from "electron";
 import { appChannels } from "../../shared/ipc/app.js";
 import { COMPONENT_COMPILER } from "../component-compiler.js";
+import { componentViewContents } from "../hidden-windows.js";
 import { registerDomain } from "../ipc.js";
 import { installCrashHandlers } from "./crash-handlers.js";
 import { createCrashReports } from "./crash-reports.js";
@@ -39,6 +40,7 @@ export function startCrashReports(primary: boolean) {
     // An uncaught exception leaves the main process in an unknown state; the report is written.
     () => app.exit(1),
     [COMPONENT_COMPILER],
+    componentViewContents.is,
   );
 
   const openFolder = async () => {
