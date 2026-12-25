@@ -79,13 +79,23 @@ async function prepareFile(
   if (prepared.status === "failed") return importFailed();
   if (prepared.status === "prepared") return { ...prepared, fileName };
   if (prepared.status !== "convert") return prepared;
-  const { data, to } = prepared;
-  const converted = await site.pictures.convert(data, to, signal);
+  const { data } = prepared;
+  let { to } = prepared;
+  let converted = await site.pictures.convert(data, to, signal);
+  if (converted.status === "failed" && converted.reason === "too-heavy" && to.lighter) {
+    const { lighter, ...first } = to;
+    to = { ...first, ...lighter, why: { ...first.why, size: "large" } };
+    converted = await site.pictures.convert(data, to, signal);
+  }
   // The site may have closed, which stops it too.
   const stale = site.staleReason();
   if (stale !== undefined) return { status: "failed", reason: stale };
   if (converted.status === "canceled") return converted;
-  if (converted.status === "failed") return { status: "rejected", reason: converted.reason };
+  if (converted.status === "failed") {
+    // The picture itself was within Media's limit, so it isn't told it was too large.
+    const { reason } = converted;
+    return { status: "rejected", reason: reason === "too-heavy" ? "not-converted" : reason };
+  }
   const name = nameAs(fileName, to);
   const made = await site.writer.ask("prepare", {
     fileName: name,

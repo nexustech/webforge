@@ -129,6 +129,9 @@ const conversionSchema: z.ZodType<ImageConversion> = z.strictObject({
   mimeType: z.enum(IMAGE_MIME_TYPES),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
+  lighter: z
+    .strictObject({ width: z.number().int().positive(), height: z.number().int().positive() })
+    .exactOptional(),
   orientation: z.number().int().min(1).max(8),
   why: z.strictObject({ type: z.boolean(), size: z.enum(["large", "tall"]).exactOptional() }),
 });

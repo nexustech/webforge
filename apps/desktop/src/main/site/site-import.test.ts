@@ -96,6 +96,30 @@ describe("importing a picture a site can't use (#2861)", () => {
     }
   });
 
+  it("makes one whose file comes out over 50 MB smaller, once", async () => {
+    // A lossless photo of 48 megapixels: a PNG of one can pass 50 MB.
+    const photo = webpOf(webpPicture(8000, 6000, { lossless: true }));
+    const heavy = { status: "failed", reason: "too-heavy" } as const;
+    const { site, converting } = await siteWith(async (_picture, { width, height }) =>
+      width === 8000 ? heavy : { status: "made", data: new Uint8Array(pngHeader(width, height)) },
+    );
+
+    expect(await site.importFile("a", "a.webp", { data: photo })).toMatchObject({
+      status: "stored",
+      media: { width: 5656, height: 4242 },
+      conversion: { why: { type: true, size: "large" } },
+    });
+    expect(converting).toHaveBeenCalledTimes(2);
+
+    // Too heavy at that size too: it says it couldn't be made, not that it was too large.
+    const { site: another, converting: tried } = await siteWith(async () => heavy);
+    expect(await another.importFile("b", "b.webp", { data: photo })).toEqual({
+      status: "rejected",
+      reason: "not-converted",
+    });
+    expect(tried).toHaveBeenCalledTimes(2);
+  });
+
   it("takes nothing but what it asked for: never a second conversion, nor another size", async () => {
     for (const data of [TALL, pngHeader(10, 10), new Uint8Array([1, 2, 3])]) {
       const { site, converting } = await siteWith(async () => ({
