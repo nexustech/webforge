@@ -39,6 +39,11 @@ export type ZipWriteOptions = {
   readonly stored: (path: string) => boolean;
   /** Stops the write before the next entry, throwing its reason: what was there stays. */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * Called after each entry, so before the ZIP is closed, and before it's moved into place, each of
+   * which can be long on a network drive: the write hasn't stopped (#2842).
+   */
+  readonly movedOn?: (() => void) | undefined;
   /** Moves the written ZIP into place: `rename`, or one that retries a file another holds. */
   readonly rename?: ((from: string, to: string) => Promise<void>) | undefined;
 };
@@ -78,6 +83,7 @@ export async function writeZipAtomically(
         entry.push(data, true);
         await written;
         if (failed !== null) throw failed;
+        options.movedOn?.();
       }
       zip.end();
       await written;
@@ -85,6 +91,7 @@ export async function writeZipAtomically(
     } finally {
       await handle.close();
     }
+    options.movedOn?.();
     await (options.rename ?? rename)(staging, destination);
   } catch (error) {
     await rm(staging, { force: true });

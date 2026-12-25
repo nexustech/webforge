@@ -132,6 +132,28 @@ describe("writeSiteFolder", { timeout: 15_000 }, () => {
     expect(readdirSync(parent)).toEqual(["my-site"]);
   });
 
+  it("tells that it's moving after each file, before the swap and before the old export goes (#2842)", async () => {
+    const parent = tempDir();
+    const destination = join(parent, "my-site");
+    /** What is on disk at each call: the site in place, and how many folders beside it. */
+    const seen: string[] = [];
+    const movedOn = () => {
+      const index = join(destination, "index.html");
+      const shown = existsSync(index) ? readFileSync(index, "utf8") : "none";
+      seen.push(`${shown} ${readdirSync(parent).filter((name) => name !== "my-site").length}`);
+    };
+
+    await writeSiteFolder(site("v1"), destination, undefined, movedOn);
+    // Its two files, the swap, then nothing to delete.
+    expect(seen).toEqual(["none 1", "none 1", "none 1", "<p>v1</p> 0"]);
+
+    seen.length = 0;
+    await writeSiteFolder(site("v2"), destination, undefined, movedOn);
+    // The last: the new site in place, the previous export still beside it.
+    expect(seen).toEqual(["<p>v1</p> 1", "<p>v1</p> 1", "<p>v1</p> 1", "<p>v2</p> 1"]);
+    expect(readdirSync(parent)).toEqual(["my-site"]);
+  });
+
   it("refuses a file whose path leads outside the folder, writing nothing (R16)", async () => {
     const parent = tempDir();
     const destination = join(parent, "my-site");
