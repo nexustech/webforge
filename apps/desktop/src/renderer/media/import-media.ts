@@ -1,4 +1,4 @@
-import { formatList, refusal, t } from "@webforge/i18n";
+import { formatList, plural, refusal, t } from "@webforge/i18n";
 import type { MediaMeta } from "@webforge/model";
 import {
   type ChangedImage,
@@ -340,7 +340,7 @@ export function changedMessage(changed: readonly ChangedImage[] = []): string | 
   const smaller = changed.filter(({ size }) => size !== undefined);
   const converted = changed.filter(({ type }) => type !== undefined);
   return [
-    t("site.media.changed.several", { count: changed.length }),
+    plural("site.media.changed.several", changed.length),
     ...(smaller.length === 0 ? [] : [t("site.media.changed.smaller", { names: namesOf(smaller) })]),
     ...(converted.length === 0
       ? []
