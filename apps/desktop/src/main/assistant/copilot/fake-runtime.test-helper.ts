@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRunning } from "@webforge/test-utils";
 import { expect } from "vitest";
 import {
   NOTES_FILE,
@@ -49,13 +50,4 @@ export function fakeRuntime(dir: string, plan: RuntimePlan = {}) {
       await expect.poll(running).toEqual([]);
     },
   };
-}
-
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }

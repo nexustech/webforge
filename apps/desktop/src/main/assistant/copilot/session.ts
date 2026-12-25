@@ -1,8 +1,9 @@
 import type { CopilotSession, CreateSessionOptions, SessionEvent } from "@microsoft/copilot-sdk";
+import { inTime } from "../../in-time.js";
 import type { ChatTool } from "../chat-client.js";
 import { REPLY_CAPS } from "../reply-rules.js";
 import { memoryFiles } from "./memory-files.js";
-import { type RuntimeHold, within } from "./runtime.js";
+import type { RuntimeHold } from "./runtime.js";
 import type { TokenSource } from "./token-source.js";
 
 /**
@@ -106,8 +107,8 @@ export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
 async function offersOnly(session: CopilotSession, tools: readonly ChatTool[]): Promise<boolean> {
   try {
     // Without it, a session that hasn't had a message yet may have no list to read.
-    await within(ANSWER_MS, session.rpc.tools.initializeAndValidate());
-    const { tools: offered } = await within(ANSWER_MS, session.rpc.tools.getCurrentMetadata());
+    await inTime(ANSWER_MS, session.rpc.tools.initializeAndValidate());
+    const { tools: offered } = await inTime(ANSWER_MS, session.rpc.tools.getCurrentMetadata());
     const names = (offered ?? []).map(({ name }) => name).sort();
     const ours = tools.map((tool) => tool.function.name).sort();
     return offered !== null && names.join(" ") === ours.join(" ");
@@ -127,6 +128,6 @@ export async function openSession(
 ): Promise<CopilotSession | "not-ours"> {
   const session = await client.createSession(options);
   if (await offersOnly(session, tools)) return session;
-  await within(ANSWER_MS, session.disconnect()).catch(() => undefined);
+  await inTime(ANSWER_MS, session.disconnect()).catch(() => undefined);
   return "not-ours";
 }

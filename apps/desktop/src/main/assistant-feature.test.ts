@@ -115,8 +115,12 @@ describe("Copilot's runtime (6.37c)", () => {
     expect(copilot.sweep).not.toHaveBeenCalled();
     feature.started?.();
     expect(copilot.sweep).toHaveBeenCalledTimes(1);
+    // Never waited for before the site closes: only once it has.
+    vi.mocked(copilot.stop).mockReturnValueOnce(new Promise(() => undefined));
     await feature.closing?.();
     expect(copilot.stop).toHaveBeenCalledTimes(1);
+    await feature.quit?.();
+    expect(copilot.stop).toHaveBeenCalledTimes(2);
   });
 });
 

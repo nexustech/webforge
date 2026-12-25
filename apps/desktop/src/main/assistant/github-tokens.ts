@@ -78,6 +78,8 @@ export type GitHubTokensOptions = GitHubRequests & {
    * keys' turn just after each: it tells an old pair even while the entry can't be read.
    */
   readonly changes: () => number;
+  /** The pair has been deleted here, as no use now. */
+  readonly removed: () => void;
 };
 
 /** The kept pair's keeper. Made once: its callers share a replacement under way. */
@@ -124,7 +126,8 @@ export function createGitHubTokens(options: GitHubTokensOptions): GitHubTokens {
       .delete(COPILOT_KEY)
       .catch((error: unknown) =>
         logFailure("Webforge could not delete an ended GitHub sign-in", error),
-      );
+      )
+      .finally(options.removed);
 
   /** The token of a pair asked for because the one before it was refused. */
   let fromRefusal: string | undefined;

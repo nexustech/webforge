@@ -3,10 +3,13 @@ import {
   LOCAL_FIRST_MS,
   OPENROUTER_BASE_URL,
   OPENROUTER_KEY,
-  providerOf,
+  providersWith,
   SERVER_KEY,
 } from "./assistant-providers.js";
 import { type EndpointSettings, endpointFor } from "./endpoint.js";
+
+/** The providers as they are while Copilot isn't offered. */
+const providerOf = providersWith(undefined);
 
 const MODEL = { id: "anthropic/claude-model" };
 

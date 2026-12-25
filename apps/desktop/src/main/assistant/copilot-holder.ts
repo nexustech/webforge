@@ -52,15 +52,14 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
     });
   };
 
-  const hold = async (): Promise<Awaited<ReturnType<CopilotRuntime["hold"]>>> => {
+  const hold: CopilotRuntime["hold"] = async () => {
     const before = stops;
-    const loading = runtime ?? load();
-    runtime = loading;
-    // Code that couldn't be loaded isn't held on to: the next need tries again.
-    loading.catch(() => {
-      if (runtime === loading) runtime = undefined;
+    runtime ??= load().catch((error: unknown) => {
+      // Code that couldn't be loaded isn't held on to: the next need tries again.
+      runtime = undefined;
+      throw error;
     });
-    const loaded = await loading;
+    const loaded = await runtime;
     return stops === before ? loaded.hold() : { status: "stopped" };
   };
 

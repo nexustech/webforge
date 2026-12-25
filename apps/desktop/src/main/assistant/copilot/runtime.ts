@@ -1,5 +1,6 @@
 import { CopilotClient, RuntimeConnection } from "@microsoft/copilot-sdk";
 import { createPerMinute } from "../../../shared/per-minute.js";
+import { inTime } from "../../in-time.js";
 import { log } from "../../log.js";
 import {
   makeRunFolder,
@@ -27,7 +28,7 @@ const START_MS = 30_000;
 const ANSWER_MS = 5_000;
 
 /**
- * How long it has to stop by itself before it's ended: less than quitting waits for a feature
+ * How long it has to stop by itself before it's ended: well within what quitting waits
  * (`app-lifecycle.ts`), so one that hangs is ended before Webforge is gone.
  */
 const STOP_MS = 1_500;
@@ -68,9 +69,9 @@ export type CopilotRuntimeOptions = {
 
 /** One run of the program, from the moment it's asked for. */
 type Run = {
-  /** Whether it started. */
-  readonly started: Promise<boolean>;
-  /** Its program and folder, once made. */
+  /** Its program once it has started: undefined if it didn't. */
+  readonly started: Promise<Program | undefined>;
+  /** Its program from before it's started, for a stop to end. */
   program?: Program;
   holds: number;
   idle?: ReturnType<typeof setTimeout>;
@@ -80,21 +81,10 @@ type Run = {
 
 type Program = { readonly client: CopilotClient; readonly folder: RunFolder };
 
-/** `work`, or a rejection once `ms` have passed. */
-export async function within<T>(ms: number, work: Promise<T>): Promise<T> {
-  const { promise: late, reject } = Promise.withResolvers<never>();
-  const timer = setTimeout(() => reject(new Error("Out of time")), ms);
-  try {
-    return await Promise.race([work, late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Ends a program, asked first, then forced, and removes its folder. Never rejects. */
 async function end({ client, folder }: Program): Promise<void> {
   try {
-    await within(STOP_MS, client.stop());
+    await inTime(STOP_MS, client.stop());
   } catch {
     await client
       .forceStop()
@@ -113,14 +103,14 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
   /** The runs being ended, for a stop to wait for: one that hung is given up while it still runs. */
   const endings = new Set<Promise<void>>();
 
-  /** Starts `run`'s program: whether it did. */
-  const start = async (run: Run): Promise<boolean> => {
+  /** Starts `run`'s program: undefined if it couldn't, or was stopped first. */
+  const start = async (run: Run): Promise<Program | undefined> => {
     try {
       await options.swept;
       const folder = await makeRunFolder(options.userData);
       if (run.stopped) {
         await removeRunFolder(folder.path);
-        return false;
+        return undefined;
       }
       const client = new CopilotClient({
         mode: "empty",
@@ -139,21 +129,22 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
           conventions: process.platform === "win32" ? "windows" : "posix",
         },
       });
-      run.program = { client, folder };
-      await within(START_MS, client.start());
-      return !run.stopped;
+      const program = { client, folder };
+      run.program = program;
+      await inTime(START_MS, client.start());
+      return program;
     } catch {
       // Stopped as it started: whoever stopped it ends it.
-      if (run.stopped) return false;
+      if (run.stopped) return undefined;
       log.error("Webforge could not start Copilot", { code: "copilot-start" });
       startFailed.count();
       if (run.program !== undefined) await end(run.program);
-      return false;
+      return undefined;
     }
   };
 
   const begin = (): Run => {
-    const { promise: started, resolve } = Promise.withResolvers<boolean>();
+    const { promise: started, resolve } = Promise.withResolvers<Program | undefined>();
     const run: Run = { started, holds: 0, stopped: false };
     void start(run).then(resolve);
     return run;
@@ -205,15 +196,15 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
         const run = kept ?? begin();
         current = run;
         const release = holding(run);
-        const started = await run.started;
+        const program = await run.started;
         if (run.stopped) return { status: "stopped" };
-        if (!started || run.program === undefined) {
+        if (program === undefined) {
           if (current === run) current = undefined;
           return { status: "start-failed" };
         }
-        const held = heldRun(run, run.program, release);
+        const held = heldRun(run, program, release);
         if (kept === undefined) return held;
-        const answers = await within(ANSWER_MS, run.program.client.ping()).then(
+        const answers = await inTime(ANSWER_MS, program.client.ping()).then(
           () => true,
           () => false,
         );

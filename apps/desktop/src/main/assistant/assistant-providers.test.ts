@@ -4,11 +4,13 @@ import {
   COPILOT_KEY,
   OPENROUTER_BASE_URL,
   OPENROUTER_KEY,
-  providerOf,
   providersWith,
   SERVER_KEY,
   settingsOf,
 } from "./assistant-providers.js";
+
+/** The providers as they are while Copilot isn't offered. */
+const providerOf = providersWith(undefined);
 
 /** A credential store holding `keys`. */
 const store = (keys: Record<string, string> = {}) => ({
@@ -161,13 +163,14 @@ describe("the assistant's providers, by kind (#2004, ADR 0026 §2)", () => {
 
 describe("Copilot among the providers (6.37c)", () => {
   it("is there where it's offered, needing GitHub's sign-in and a yes to GitHub", async () => {
-    const models = async () => ({ status: "offline" }) as const;
-    const copilot = providersWith(models)({ kind: "copilot" });
+    const use = { models: async () => ({ status: "offline" }) as const, chosen: vi.fn() };
+    const copilot = providersWith(use)({ kind: "copilot" });
     // Checked by the runtime's own list, never by an address with the key.
     expect(copilot.key).toMatchObject({ name: COPILOT_KEY, checkUrl: null, required: true });
     expect(copilot.reach).toEqual({ reach: "server", host: "github.com" });
-    expect(copilot.models).toBe(models);
-    expect(providersWith(models)({ kind: "openrouter" })).toBe(providerOf({ kind: "openrouter" }));
+    expect(copilot.models).toBe(use.models);
+    expect(copilot.chosen).toBe(use.chosen);
+    expect(providersWith(use)({ kind: "openrouter" })).toBe(providerOf({ kind: "openrouter" }));
   });
 
   it("is a provider only a newer version knows, where it isn't", () => {

@@ -1,12 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { ASSISTANT_CONSENT_VERSION, type AssistantEvent } from "../../shared/ipc/assistant.js";
-import { createAssistantMcpServer } from "../ai-apps/mcp-server.js";
+import { assistantClient } from "../ai-apps/assistant-client.test-helper.js";
 import { setLogSink } from "../log.js";
 import { createAssistantService } from "./assistant-service.js";
 import { REPLY_CAPS } from "./reply-rules.js";
@@ -103,27 +101,12 @@ async function assistant(
     projectOf: (session) => (session === SESSION ? PROJECT : undefined),
     emit: (event) => events.push(event),
     openExternal: async () => undefined,
-    connectTools: async (beforeCommand) => {
-      const server = createAssistantMcpServer(
-        { name: "Webforge", version: "1" },
-        async (request) => {
-          if (request.kind === "command") await beforeCommand();
-          asked.push(request);
-          return window(request);
-        },
-      );
-      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-      await server.connect(serverSide);
-      const client = new Client({ name: "Webforge", version: "1" });
-      await client.connect(clientSide);
-      return {
-        client,
-        close: async () => {
-          await client.close();
-          await server.close();
-        },
-      };
-    },
+    connectTools: (beforeCommand) =>
+      assistantClient(async (request) => {
+        if (request.kind === "command") await beforeCommand();
+        asked.push(request);
+        return window(request);
+      }),
     saveVersionBefore: async () => ({ status: "saved", versionId: "version-1" }),
     cancelQuestions: () => undefined,
   });

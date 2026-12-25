@@ -200,11 +200,13 @@ describe("Copilot's models (6.37c)", () => {
 
   it("offer to sign in again once GitHub refuses the token and its refresh", async () => {
     loggedLines();
-    const { service, gitHub, credentials } = await setUp({ plan: { models: "refused" } });
+    const { service, gitHub, credentials, runtime } = await setUp({ plan: { models: "refused" } });
     // Nothing this GitHub knows: as after the permission was removed there.
     expect(await service.models()).toEqual({ status: "not-signed-in" });
     expect(gitHub.asked).toEqual(["limits", "refresh"]);
     expect(await credentials.has(COPILOT_KEY)).toBe(false);
+    // Its sign-in gone, the runtime goes too.
+    await expect.poll(runtime.running).toEqual([]);
   });
 
   it("say there's no network", async () => {

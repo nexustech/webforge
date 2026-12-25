@@ -61,11 +61,10 @@ export function memoryFiles(): SessionFsProvider {
     rm: async (path, _recursive, force) => {
       const gone = plain(path);
       if (!force && !files.has(gone) && !isFolder(gone)) throw missing();
-      for (const each of [...files.keys()]) {
-        if (each === gone || inside(each, gone)) files.delete(each);
-      }
-      for (const each of [...folders]) {
-        if (each === gone || inside(each, gone)) folders.delete(each);
+      for (const kept of [files, folders]) {
+        for (const each of [...kept.keys()]) {
+          if (each === gone || inside(each, gone)) kept.delete(each);
+        }
       }
     },
     rename: async (from, to) => {

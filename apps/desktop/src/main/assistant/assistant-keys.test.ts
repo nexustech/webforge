@@ -10,8 +10,11 @@ import {
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
-import { COPILOT_KEY, OPENROUTER_KEY, providerOf, SERVER_KEY } from "./assistant-providers.js";
+import { COPILOT_KEY, OPENROUTER_KEY, providersWith, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
+
+/** The providers as they are while Copilot isn't offered. */
+const providerOf = providersWith(undefined);
 
 // No model is marked tested until 6.9b's trials, so nothing would be preselected: here the first
 // listed is, so that a preselection from a late list would show.
@@ -43,7 +46,7 @@ async function setUp(
   const keys = createAssistantKeys({
     credentials,
     signIn,
-    gitHub: { offered: false, clientId: undefined },
+    gitHub: { offered: false, clientId: undefined, signedOut: () => undefined },
     fetchFn,
     providerOf,
     settings: {
@@ -345,7 +348,7 @@ describe("a model list that comes late (#2532)", () => {
     const { keys, answer, release } = await held();
     release();
     await answer;
-    keys.leaving({ kind: "openrouter" });
+    keys.leaving();
     expect(keys.listed()).toEqual([]);
   });
 });

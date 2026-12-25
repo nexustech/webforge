@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { isRunning, launchDesktopApp, REMOVE_POLL_MS, userDataOf } from "./launch.js";
+import { isRunning } from "@webforge/test-utils";
+import { launchDesktopApp, REMOVE_POLL_MS, userDataOf } from "./launch.js";
 import { expect, test } from "./test.js";
 
 // A launch that fails part way leaves nothing behind (#2292), driven through launch() itself with

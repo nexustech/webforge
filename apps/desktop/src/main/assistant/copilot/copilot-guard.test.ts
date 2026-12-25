@@ -1,8 +1,6 @@
 import { hostname, userInfo } from "node:os";
 import { join } from "node:path";
 import type { CreateSessionOptions, SessionEvent } from "@microsoft/copilot-sdk";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import {
   MODEL_REPLY,
@@ -14,7 +12,7 @@ import {
 import { scaledTestTimeout, tempDirForFile } from "@webforge/test-utils/vitest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createAssistantMcpServer } from "../../ai-apps/mcp-server.js";
+import { assistantClient } from "../../ai-apps/assistant-client.test-helper.js";
 import type { ChatTool } from "../chat-client.js";
 import { draftChat } from "../drafts.js";
 import { openingOf, startReply } from "../reply-rules.js";
@@ -46,13 +44,7 @@ beforeAll(async () => {
   if (hold.status !== "held") throw new Error("The runtime didn't start");
   held = hold;
 
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const info = { name: "Webforge", version: "1.0.0" };
-  await createAssistantMcpServer(info, async () => ({ status: "done", data: {} })).connect(
-    serverSide,
-  );
-  const client = new Client({ name: "test", version: "1" });
-  await client.connect(clientSide);
+  const { client } = await assistantClient(async () => ({ status: "done", data: {} }));
   const request = {
     tools: client,
     earlier: [],

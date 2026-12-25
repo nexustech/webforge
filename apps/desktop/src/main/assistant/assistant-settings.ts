@@ -13,7 +13,12 @@ import { localDay } from "../../shared/local-day.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailures } from "../log.js";
-import { keptProviderSchema, type ProviderOf, settingsOf } from "./assistant-providers.js";
+import {
+  type ConsentReach,
+  keptProviderSchema,
+  type ProviderOf,
+  settingsOf,
+} from "./assistant-providers.js";
 import { preselected, unpriced } from "./models.js";
 
 /**
@@ -79,7 +84,6 @@ const fileSchema = z.strictObject({
 export type AssistantFile = z.infer<typeof fileSchema>;
 
 type KeptReach = AssistantFile["consentReach"];
-type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
 
 /** Where the consent was given for, as the status gives it: a newer version's only as that. */
 export const givenFor = (kept: KeptReach): AssistantStatus["consentReach"] => {
@@ -162,8 +166,8 @@ export type KeysForSettings = {
    * when the store can't delete it.
    */
   forgetKeysOf(from: AssistantFile["provider"], to: AssistantFile["provider"]): Promise<void>;
-  /** The provider has just changed to `to`: the old one's list goes, at once (#2532). */
-  leaving(to: AssistantFile["provider"]): void;
+  /** The provider has just changed: the old one's list goes, at once (#2532). */
+  leaving(): void;
   /**
    * *Turn off*, in the turn: ends any sign-in, then tries every kind's key and rejects with the
    * first failure. A key asked for before it is never kept after it (#2702).
@@ -333,7 +337,11 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
           });
           // The old provider's list goes straight after the write, with nothing awaited between
           // (#2532).
-          if (moving !== undefined) options.keys.leaving(moving);
+          if (moving !== undefined) options.keys.leaving();
+          if (from !== undefined && moving !== undefined) {
+            providerOf(from).chosen?.(false);
+            providerOf(moving).chosen?.(true);
+          }
         });
       } catch (error) {
         // A key the store can't delete leaves everything as it was, and the call fails: the window

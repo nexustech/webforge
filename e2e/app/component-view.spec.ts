@@ -2,8 +2,9 @@ import { createSocket } from "node:dgram";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { isRunning } from "@webforge/test-utils";
 import { crashReportFiles } from "../app-output.js";
-import { isRunning, type WebforgeApp } from "./launch.js";
+import type { WebforgeApp } from "./launch.js";
 import { drawOwn, ownComponent, trustSources } from "./own-components.js";
 import { expect, test as fixture } from "./test.js";
 

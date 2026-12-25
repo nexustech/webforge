@@ -244,8 +244,11 @@ const sendResultSchema = z.union([
   z.strictObject({ status: errorSchema }),
 ]);
 
+/** The most models a list has. */
+export const MODELS_MAX = 1000;
+
 const modelsResultSchema = z.union([
-  z.strictObject({ status: z.literal("ok"), models: z.array(modelSchema).max(1000) }),
+  z.strictObject({ status: z.literal("ok"), models: z.array(modelSchema).max(MODELS_MAX) }),
   z.strictObject({ status: errorSchema }),
 ]);
 

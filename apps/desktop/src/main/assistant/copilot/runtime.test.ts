@@ -157,6 +157,7 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     const path = vi.fn(missing ? () => join(userData, "nothing-here") : fake.path);
     const runtime = createCopilotRuntime({ userData, path, swept: Promise.resolve() });
     open.push(runtime);
+    stopClock();
     expect(await runtime.hold()).toEqual({ status: "start-failed" });
     expect(await runtime.hold()).toEqual({ status: "start-failed" });
     expect(path).toHaveBeenCalledTimes(1);
@@ -165,8 +166,9 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     expect(lines[0]).toContain("copilot-start");
     expect(lines.join("\n")).not.toMatch(/LAST-WORDS|nothing-here/);
 
-    stopClock();
     await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(await runtime.hold()).toEqual({ status: "start-failed" });
+    expect(path).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
   });
 

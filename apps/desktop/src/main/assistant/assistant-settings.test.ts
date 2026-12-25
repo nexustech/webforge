@@ -6,8 +6,11 @@ import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createTurns } from "../in-turn.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { loggedLines } from "../log-capture.test-helper.js";
-import { providerOf } from "./assistant-providers.js";
+import { providersWith } from "./assistant-providers.js";
 import { covers, createAssistantSettings, givenFor } from "./assistant-settings.js";
+
+/** The providers as they are while Copilot isn't offered. */
+const providerOf = providersWith(undefined);
 
 const tempDir = tempDirFactory("webforge-assistant-settings-");
 

@@ -29,8 +29,11 @@ export type AssistantKeysOptions = {
   /** Its `has` tells a key that's kept but can't be read, as in a locked keychain, from none. */
   readonly credentials: FileCredentialStore;
   readonly signIn: OpenRouterSignIn;
-  /** GitHub's sign-in (6.37b): whether Copilot is offered, and the app's Client ID. */
-  readonly gitHub: Pick<GitHubAccountOptions, "offered" | "clientId">;
+  /**
+   * GitHub's sign-in (6.37b): whether Copilot is offered, the app's Client ID, and what hears that
+   * the sign-in has gone.
+   */
+  readonly gitHub: Pick<GitHubAccountOptions, "offered" | "clientId" | "signedOut">;
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
   readonly settings: Pick<AssistantSettings, "read" | "preselect">;
@@ -214,11 +217,10 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       }));
       const provider = providerOf(asked.provider);
       // A local server takes no key, and no one types Copilot's sign-in.
-      const checkUrl = provider.key?.checkUrl ?? null;
-      if (provider.key === null || checkUrl === null) return { status: "failed" };
+      if (!provider.key?.checkUrl) return { status: "failed" };
       // A key for a server over plain http that isn't on this computer is never kept (#976).
       if (!provider.keySafe) return { status: "insecure-server" };
-      const checked = await checkKey(checkUrl, key);
+      const checked = await checkKey(provider.key.checkUrl, key);
       if (checked !== "ok") return { status: checked };
       // Checked over the network outside the turn, kept in it: only for the provider it was
       // checked with, read again through the settings' own store, so a key typed for one address

@@ -41,8 +41,7 @@ export async function makeRunFolder(userData: string): Promise<RunFolder> {
     temp: join(path, "temp"),
     work: join(path, "work"),
   };
-  const { path: _whole, ...inside } = folder;
-  for (const each of Object.values(inside)) await mkdir(each, { recursive: true });
+  await Promise.all(Object.values(folder).map((each) => mkdir(each, { recursive: true })));
   return folder;
 }
 

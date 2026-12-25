@@ -1,15 +1,13 @@
 import { z } from "zod";
-import type { AssistantModel } from "../../../shared/ipc/assistant.js";
+import { type AssistantModel, MODELS_MAX } from "../../../shared/ipc/assistant.js";
+import { inTime } from "../../in-time.js";
 import { log } from "../../log.js";
 import { type ModelList, unpriced } from "../models.js";
-import { type CopilotRuntime, within } from "./runtime.js";
+import type { CopilotRuntime } from "./runtime.js";
 import { errorOf, type TokenSource } from "./token-source.js";
 
 /** How long GitHub's list may take. */
 const LIST_MS = 30_000;
-
-/** The most models the panel takes. */
-const MODELS_MAX = 1000;
 
 /** What's read of a model: its price and what a plan includes are left where they are. */
 const modelSchema = z.object({
@@ -50,7 +48,7 @@ export async function copilotModels(
     const now = await tokens.token();
     if (now.status !== "ok") return { status: errorOf(now.status) };
     try {
-      const { models } = await within(
+      const { models } = await inTime(
         LIST_MS,
         held.client.rpc.models.list({ gitHubToken: now.token }),
       );

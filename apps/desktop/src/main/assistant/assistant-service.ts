@@ -12,12 +12,7 @@ import {
   type AssistantKeysOptions,
   createAssistantKeys,
 } from "./assistant-keys.js";
-import {
-  type ConsentReach,
-  type EndpointResult,
-  isCopilot,
-  providersWith,
-} from "./assistant-providers.js";
+import { type ConsentReach, type EndpointResult, providersWith } from "./assistant-providers.js";
 import {
   type AssistantReplies,
   type AssistantRepliesOptions,
@@ -31,9 +26,9 @@ import {
   givenFor,
   monthOf,
 } from "./assistant-settings.js";
+import { consentedTokens } from "./copilot/token-source.js";
 import { type CopilotHolder, createCopilotHolder } from "./copilot-holder.js";
 import { endpointFor } from "./endpoint.js";
-import type { FreshToken } from "./github-tokens.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**
@@ -62,7 +57,7 @@ export type AssistantServiceOptions = Pick<
   readonly credentials: FileCredentialStore;
   readonly signIn: OpenRouterSignIn;
   /** GitHub's sign-in (6.37b), documented on `AssistantKeysOptions`. */
-  readonly gitHub: AssistantKeysOptions["gitHub"];
+  readonly gitHub: Omit<AssistantKeysOptions["gitHub"], "signedOut">;
   /** Where Copilot's runtime is, for a test's stand-in: its own place, without one. */
   readonly copilotPath?: () => string;
   /** The app's name, for OpenRouter's title header: it carries no content. */
@@ -103,11 +98,12 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   const copilot = createCopilotHolder({
     userData: options.dir,
     ...(options.copilotPath === undefined ? {} : { path: options.copilotPath }),
-    token: copilotToken,
-    refused: async (token, failure) =>
-      (await gitHubConsented()) ? keys.gitHubTokenRefused(token, failure) : "consent-needed",
+    ...consentedTokens(gitHubConsented, {
+      fresh: () => keys.freshGitHubToken(),
+      refused: (token, failure) => keys.gitHubTokenRefused(token, failure),
+    }),
   });
-  const providerOf = providersWith(options.gitHub.offered ? copilot.models : undefined);
+  const providerOf = providersWith(options.gitHub.offered ? copilot : undefined);
   const settings = createAssistantSettings({
     dir: options.dir,
     now: options.now ?? (() => new Date()),
@@ -117,12 +113,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       listed: () => keys.listed(),
       turn: (work) => keys.turn(work),
       forgetKeysOf: (from, to) => keys.forgetKeysOf(from, to),
-      leaving: (to) => {
-        keys.leaving(to);
-        copilot.chosen(isCopilot(to));
-      },
-      // Its sign-in goes, so the runtime stops at once: not waited for, as this has the keys' turn.
-      forgetAll: () => keys.forgetAll().finally(() => void copilot.stop()),
+      leaving: () => keys.leaving(),
+      forgetAll: () => keys.forgetAll(),
     },
     providerOf,
     projectOf: options.projectOf,
@@ -132,7 +124,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   const keys = createAssistantKeys({
     credentials: options.credentials,
     signIn: options.signIn,
-    gitHub: options.gitHub,
+    // Its sign-in gone, Copilot's runtime stops at once.
+    gitHub: { ...options.gitHub, signedOut: () => void copilot.stop() },
     fetchFn: options.fetchFn,
     settings,
     providerOf,
@@ -191,17 +184,6 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     return consentedTo(await read(), providerOf({ kind: "copilot" }).reach);
   }
 
-  /**
-   * The token Copilot's code uses, for a model list, a reply, a draft and the runtime's own ask
-   * part way through: only while the consent covers GitHub, read before it's asked for and again
-   * after, as a turn-off may have come while GitHub answered and the store not let the pair go.
-   */
-  async function copilotToken(): Promise<FreshToken | { readonly status: "consent-needed" }> {
-    if (!(await gitHubConsented())) return { status: "consent-needed" };
-    const fresh = await keys.freshGitHubToken();
-    return (await gitHubConsented()) ? fresh : { status: "consent-needed" };
-  }
-
   /** The status, told to the window too: Settings and the panel follow it. */
   async function changed(): Promise<AssistantStatus> {
     const next = await status();
@@ -247,11 +229,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     cancelSignIn: keys.cancelSignIn,
     gitHubCode: keys.gitHubCode,
     gitHubSignedIn: keys.gitHubSignedIn,
-    gitHubSignOut: async () => {
-      const ended = await keys.gitHubSignOut();
-      if (ended.status !== "not-offered") void copilot.stop();
-      return ended;
-    },
+    gitHubSignOut: keys.gitHubSignOut,
     endGitHubSignIn: keys.endGitHubSignIn,
     freshGitHubToken: keys.freshGitHubToken,
     gitHubTokenRefused: keys.gitHubTokenRefused,
