@@ -135,6 +135,19 @@ describe("createComponentView (6.23)", () => {
     expect(await result).toEqual(lost("memory"));
   });
 
+  it("reads the memory of a view that draws all the time, however short each draw", async () => {
+    let used = 90 * MB;
+    const { view, page } = setUp(() => ({ view: used, main: 200 * MB }));
+    used = 513 * MB;
+    for (let draws = 0; draws < 10 && view.ended() === undefined; draws += 1) {
+      const next = page.next();
+      void view.draw(job, 3_000);
+      await page.answer(await next, drawn);
+      await vi.advanceTimersByTimeAsync(400);
+    }
+    expect(view.ended()).toBe("memory");
+  });
+
   it("ends a view while main has grown by over 512 MB since it opened, saying it was main", async () => {
     let main = 200 * MB;
     const parts = setUp(() => ({ view: 90 * MB, main }));
