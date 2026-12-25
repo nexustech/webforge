@@ -1,5 +1,5 @@
-import type { NodeDoc, SharedSectionId } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import type { ImageMeta, MediaId, NodeDoc, SharedSectionId, SiteDoc } from "@webforge/model";
+import { EDITOR_RENDER_CONTEXT, siteLibrary } from "@webforge/site-components";
 import { vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createSectionPreviews } from "./section-preview.js";
@@ -26,7 +26,27 @@ export function setUp(status: "compiled" | "failed" = "compiled") {
     library: () => siteLibrary,
     theme: () => theme,
     sharedSection: (id) => (id === HOURS ? HOURS_SECTION : undefined),
+    sharedContext: () => EDITOR_RENDER_CONTEXT,
     compileCss,
   });
   return { previews, compileCss };
+}
+
+/** The hash of {@link shopPhoto}, which its address has. */
+export const SHOP_HASH = "a".repeat(64);
+const SHOP = "shop" as MediaId;
+/** Media holding one picture, `shop`, with `alt` as its alt text. */
+export function shopPhoto(alt = "Our shop front"): SiteDoc["media"] {
+  const shop: ImageMeta = {
+    id: SHOP,
+    hash: SHOP_HASH,
+    name: "shop-front",
+    fileName: "Shop front.jpg",
+    kind: "image",
+    mimeType: "image/jpeg",
+    width: 1600,
+    height: 1000,
+    alt,
+  };
+  return { [SHOP]: shop };
 }

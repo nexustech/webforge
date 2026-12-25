@@ -6,11 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
 import { previewTheme, themePreviewOf } from "../editor/theme-preview.js";
+import { canvasImageResolver } from "../media/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
 import { createItemPreviews, smallestText } from "./item-preview.js";
 import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
-import { setUp, theme } from "./section-preview.test-helper.js";
+import { SHOP_HASH, setUp, shopPhoto, theme } from "./section-preview.test-helper.js";
 
 afterEach(() => {
   cleanup();
@@ -248,6 +249,27 @@ describe("createItemPreviews (3.13a)", () => {
     width.mockRestore();
   });
 
+  it("fits its outline to an element scaled down, with no bare strip beside it (#2837)", async () => {
+    const { compileCss } = setUp();
+    const previews = createItemPreviews(
+      { library: () => siteLibrary, theme: () => theme, compileCss },
+      { ...previewContext(), image: canvasImageResolver(shopPhoto()) },
+    );
+    const image: NodeDoc = { type: "Image", props: { id: "i", image: { mediaId: "shop" } } };
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
+    // Four times as tall as an element is drawn.
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
+
+    const { container } = render(previews(image, "desktop"));
+    await wait(20);
+    const frame = container.querySelector("iframe");
+    expect(frame?.style.transform).toBe("translate(0px, 0px) scale(0.25)");
+    expect(frame?.parentElement?.style.width).toBe("160px");
+    expect(frame?.parentElement?.style.height).toBe("200px");
+    width.mockRestore();
+    height.mockRestore();
+  });
+
   it("shows the last drawing as it was fitted until the next kind is drawn (#1712)", async () => {
     const { compileCss } = setUp();
     const previews = createItemPreviews({
@@ -293,7 +315,7 @@ describe("createItemPreviews (3.13a)", () => {
   });
 });
 
-describe("Style This… with the site's contact details (#1772, #1785)", () => {
+describe("Style This… with the site's contact details and pictures (#1772, #1785, #2837)", () => {
   const { settings } = starterSite();
   /** Site Settings with `phone` and `email` as the site's contact details. */
   const withContact = (phone: string, email: string) => ({
@@ -311,11 +333,16 @@ describe("Style This… with the site's contact details (#1772, #1785)", () => {
     `Sample ${details}: add yours in Site Settings › Contact & hours`;
 
   /** Style This's previews, drawn from `current()`'s settings, with a way to say they changed. */
-  function styleThis(current: () => ReturnType<typeof withContact>) {
+  function styleThis(current: () => ReturnType<typeof withContact>, media = shopPhoto) {
     const { compileCss } = setUp();
     const listeners = new Set<() => void>();
     // As the theme area gives it.
-    const context = ownItemContexts(current, canvasSettingsContext);
+    let pictures = media();
+    const context = ownItemContexts(
+      () => ({ settings: current(), media: pictures }),
+      canvasSettingsContext,
+      canvasImageResolver,
+    );
     const previews = createItemPreviews(
       {
         library: () => siteLibrary,
@@ -332,7 +359,11 @@ describe("Style This… with the site's contact details (#1772, #1785)", () => {
       act(() => {
         for (const listener of listeners) listener();
       });
-    return { previews, compileCss, changed };
+    const setMedia = (next: typeof pictures) => {
+      pictures = next;
+      changed();
+    };
+    return { previews, compileCss, changed, setMedia };
   }
 
   /** What the preview of `node` shows: its page, and the words under it. */
@@ -402,6 +433,47 @@ describe("Style This… with the site's contact details (#1772, #1785)", () => {
     await wait(SITE_CSS_DEBOUNCE_MS + 20);
     expect(page()).toContain("mailto:rosa@bakery.test");
     expect(words()).toBe("");
+    expect(compileCss).toHaveBeenCalledTimes(2);
+  });
+
+  /** What `node`'s preview draws, as a document to look in. */
+  async function drawnPage(node: NodeDoc, media?: typeof shopPhoto) {
+    const { previews } = styleThis(fixed(withContact("", "")), media);
+    const { page } = await shownPreview(previews, node);
+    return new DOMParser().parseFromString(page(), "text/html");
+  }
+  const ORIGINAL = `webforge-media://original/${SHOP_HASH}`;
+  const image: NodeDoc = { type: "Image", props: { id: "i", image: { mediaId: "shop" } } };
+
+  it("draws a section's background image, with its overlay over it (#2837)", async () => {
+    const page = await drawnPage({
+      type: "Faq",
+      props: {
+        id: "f",
+        backgroundImage: { mediaId: "shop" },
+        overlay: "60",
+        overlayColor: "neutral",
+      },
+    });
+    const picture = page.querySelector("picture");
+    expect(picture?.querySelector("img")?.getAttribute("src")).toBe(ORIGINAL);
+    expect(picture?.nextElementSibling?.className).toContain("bg-neutral");
+  });
+
+  it("draws an Image's picture, and the canvas's placeholder once it has gone from Media (#2837)", async () => {
+    const src = (page: Document) => page.querySelector("img")?.getAttribute("src");
+    expect(src(await drawnPage(image))).toBe(ORIGINAL);
+    cleanup();
+    expect(src(await drawnPage(image, () => ({})))).toMatch(/^data:image\/svg\+xml/);
+  });
+
+  it("draws the preview shown again once Media changes (#2837)", async () => {
+    const { previews, compileCss, setMedia } = styleThis(fixed(withContact("", "")));
+    const { page } = await shownPreview(previews, image);
+    expect(page()).toContain("Our shop front");
+    setMedia(shopPhoto("Our door"));
+    await wait(SITE_CSS_DEBOUNCE_MS + 20);
+    expect(page()).toContain("Our door");
     expect(compileCss).toHaveBeenCalledTimes(2);
   });
 

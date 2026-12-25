@@ -1,12 +1,17 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hasBuiltInRenderer } from "@webforge/editor-ui";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
+import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
+import { lookFieldsOf } from "../../clipboard/index.js";
 import { EditPanelHost } from "../../editor/editing/EditPanelHost.js";
+import { FIELD_KINDS } from "../../fields/index.js";
 import { sessionWith } from "../../testing/fixtures.js";
-import { StyleGroups } from "./StyleGroups.js";
+import { dialogRenderers, StyleGroups } from "./StyleGroups.js";
+import { STYLE_DIALOG_GROUPS } from "./style-groups.js";
 
 afterEach(cleanup);
 
@@ -115,13 +120,54 @@ describe("StyleGroups (3.13b, CT-2)", () => {
     expect(document.querySelector('[data-field="lookHoverColor"]')).not.toBeNull();
   });
 
-  it("gives a titled section its Title group, and its background image and spacing their groups", () => {
+  it("gives a titled section its Title group, and its spacing its group", () => {
     const { session } = setUp("hero");
     render(<StyleGroups session={session} />);
 
     expect(groups()).toContain("Title");
     expect(screen.getByLabelText("Subtitle size")).toBeTruthy();
     expect(document.querySelector('[data-field="padding"]')).not.toBeNull();
+  });
+
+  it("lists no field it can't draw, for any component with a look (#2747)", () => {
+    const own = dialogRenderers(sessionWith());
+    const seen = new Set<string>();
+    const undrawn = Object.entries(siteLibrary.components)
+      .filter(([, component]) => lookFieldsOf(component).length > 0)
+      .flatMap(([type, component]) =>
+        Object.entries(component.fields).flatMap(([name, field]) => {
+          if (STYLE_DIALOG_GROUPS.of(name, field) === undefined) return [];
+          seen.add(field.kind);
+          const editing = FIELD_KINDS[field.kind];
+          const drawn =
+            "editPanel" in editing &&
+            (hasBuiltInRenderer(editing.editPanel) || own[editing.editPanel] !== undefined);
+          return drawn ? [] : [`${type}: ${name} (${field.kind})`];
+        }),
+      );
+
+    expect(undrawn).toEqual([]);
+    expect([...seen]).toEqual(expect.arrayContaining(["box", "color"]));
+  });
+
+  it("puts a background image's overlay in Background, and leaves the image to the Content tab (#2747)", () => {
+    const site = starterSite();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content = [
+      { type: "Faq", props: { id: "faq", backgroundImage: { mediaId: "shop" }, overlay: "50" } },
+    ];
+    const session = sessionWith(site);
+    session.select("faq");
+    render(<StyleGroups session={session} />);
+
+    const background = screen
+      .getByRole("button", { name: "Background" })
+      .closest("[data-field-group]");
+    for (const name of ["overlay", "overlayColor"]) {
+      expect(background?.querySelector(`[data-field="${name}"]`), name).toBeInstanceOf(Element);
+    }
+    expect(document.querySelector('[data-field="backgroundImage"]')).toBeNull();
   });
 
   it("sets a deeper value as one labelled step, which the item draws", async () => {

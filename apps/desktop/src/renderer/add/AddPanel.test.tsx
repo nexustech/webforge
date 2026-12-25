@@ -277,6 +277,33 @@ describe("registerAddPanel", () => {
     expect(items()).toBe(4);
   });
 
+  it("asks for a shared section's preview again once Site Settings change, and not for a page's edit (#2837)", () => {
+    const site = starterSite();
+    const id = "shared-links" as SharedSectionId;
+    const section: NodeDoc = { type: "Section", props: { id: "s", content: [] } };
+    site.sharedSections = { [id]: { id, name: "Our links", section } };
+    const session = sessionWith(site);
+    const panels = createPanelRegistry();
+    const preview = vi.fn(() => null);
+    registerAddPanel(panels, session, addPanelOptionsForTest({ preview }));
+    render(<Host panels={panels} />);
+    preview.mockClear();
+
+    act(() => {
+      session.edit("props", "Renamed", (draft) => {
+        const page = draft.pages[draft.homePageId];
+        if (page !== undefined) page.title = "Welcome";
+      });
+    });
+    expect(preview).not.toHaveBeenCalled();
+    act(() => {
+      session.edit("props", "Changed the phone", (draft) => {
+        draft.settings.contact.phone = "+44 20 7946 0000";
+      });
+    });
+    expect(preview).toHaveBeenCalledWith(expect.objectContaining({ sharedSectionId: id }));
+  });
+
   it("offers no Favourites on a suggested item, which is listed only there (SP-12)", async () => {
     const session = sessionWith();
     const panels = createPanelRegistry();

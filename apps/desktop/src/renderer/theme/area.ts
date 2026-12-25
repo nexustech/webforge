@@ -8,6 +8,7 @@ import { createOwnThemes } from "../editor/own-themes.js";
 import { provide } from "../editor/services.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
 import { OwnThemes, SiteWide, TipPlaces } from "../editor/window-services.js";
+import { canvasImageResolver } from "../media/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
 import { registerOwnThemes } from "./register-own-themes.js";
 import { registerThemePanel } from "./register-theme-panel.js";
@@ -47,11 +48,15 @@ export const themePanelArea: Area<WindowContext> = {
       // A colour being dragged shows on the sample page at once (5.30).
       themePreview: themePreviewOf(session),
     };
-    // Style This draws the person's own item with the canvas's Site Settings (#1772): a new context
-    // once they change, which draws the preview shown again.
+    // Style This draws the person's own item with the canvas's Site Settings (#1772) and pictures
+    // (#2837): a new context once either changes, which draws the preview shown again.
     const itemPreviews = createItemPreviews(
       previewSource,
-      ownItemContexts(() => session.history.document.getState().settings, canvasSettingsContext),
+      ownItemContexts(
+        () => session.history.document.getState(),
+        canvasSettingsContext,
+        canvasImageResolver,
+      ),
     );
     // Theme Studio draws each kind and its sample page with sample details (#1450): a Social links'
     // profiles, a post's tags. The site's own were never drawn there.

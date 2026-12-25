@@ -78,8 +78,11 @@ function removedImage(): ResolvedImage {
 /** What an Image element without its image shows on the canvas (2.9): where to choose one. */
 const emptyImageHint = () => t("site.media.emptyImage");
 
-/** The canvas's image resolver for `media`. */
-function resolverFor(media: SiteDoc["media"]) {
+/**
+ * The canvas's image resolver for `media`: each picture's original, and the placeholder of one that
+ * has gone. The previews of the site's own items draw with it too (#2837).
+ */
+export function canvasImageResolver(media: SiteDoc["media"]) {
   return (mediaId: string) => {
     const item = mediaItem(media, mediaId);
     if (item === undefined) return removedImage();
@@ -110,14 +113,14 @@ export function connectCanvasImages(
 ): Unsubscribe {
   let shown = session.history.document.getState().media;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  engine.setImages(resolverFor(shown), emptyImageHint);
+  engine.setImages(canvasImageResolver(shown), emptyImageHint);
   const unsubscribe = session.history.document.subscribe(() => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const media = session.history.document.getState().media;
       if (media !== shown) {
         shown = media;
-        engine.setImages(resolverFor(shown), emptyImageHint);
+        engine.setImages(canvasImageResolver(shown), emptyImageHint);
       }
     }, delayMs);
   });
