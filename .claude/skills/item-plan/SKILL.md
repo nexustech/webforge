@@ -21,6 +21,7 @@ Every item gets a plan, and the plan gets a critique, before code (`CLAUDE.md`, 
 - Search for the helper, hook, schema or component first: `docs/extending.md`, then the code.
 - Read `docs/anti-patterns.md`, and `docs/ui-rules.md` when the item changes a dialog, panel, menu, toolbar, title bar control or anything people read.
 - Search the milestone's open issues for one that touches the same files or needs the same new piece. **Two issues that need the same new piece get a small foundation issue first**, its days taken out of theirs. Never "whichever lands first builds it".
+- **Look for issues to batch** (`CLAUDE.md`, _Working the plan_): open issues in any stream that change the same files or have the same cause, small enough to share one PR. Name each, with why, when you ask for the critique, or say you found none. The product owner decides each batch, so plan yours to stand alone until then.
 
 ## 3. Post the plan
 
