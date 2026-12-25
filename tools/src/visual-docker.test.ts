@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ciJobs } from "./lib/ci-jobs.test-helper.js";
 import {
   CACHE_VOLUME,
   containerScript,
@@ -43,8 +44,7 @@ describe("playwrightImage", () => {
   // Local screenshots only match CI's when both use the same container.
   it("matches the container of CI's Storybook job", () => {
     const image = playwrightImage(read("e2e/package.json"));
-    const ci = read(".github/workflows/ci.yml");
-    const visualJob = ci.slice(ci.indexOf("\n  visual:"), ci.indexOf("\n  package:"));
+    const visualJob = ciJobs(read(".github/workflows/ci.yml")).get("visual");
     expect(visualJob).toContain(`container: ${image}`);
   });
 });

@@ -13,10 +13,11 @@ import {
   EVERY_COLOUR,
   FONT_PAIRINGS,
   IMAGE_COLOURS,
-  inverseColors,
   looksAsBuiltIn,
+  ownColorIssues,
   pairingOf,
   readableShade,
+  shownColors,
   TEXT_SCALES,
   THEME_PRESETS,
   THEME_SETTING_GROUPS,
@@ -72,23 +73,19 @@ type SettingRow = { readonly setting: ThemeSetting; readonly name: string; reado
  */
 type TabRow =
   | SettingRow
-  | { readonly tool: ThemeTool; readonly name: string; readonly group: string };
+  | { readonly tool: ComponentMessageKey; readonly name: string; readonly group: string };
 
-/** The tools, by the names of their rows: colours from an image, and those outside the theme. */
-export const THEME_TOOLS = ["imageColours", "oneOffColours"] as const;
-type ThemeTool = (typeof THEME_TOOLS)[number];
+/**
+ * The tools' rows, each with its name in words, which the search finds it by: colours from an image,
+ * in a group of its own, and those outside the theme, under the person's own.
+ */
+const TOOL_ROWS = [
+  { tool: "theme.image.title", name: "imageColours", group: IMAGE_COLOURS },
+  { tool: "theme.studio.oneOff.title", name: "oneOffColours", group: "ownColours" },
+] as const satisfies readonly TabRow[];
 
-/** Each tool's name, which the search finds it by. */
-const TOOL_LABELS: Readonly<Record<ThemeTool, ComponentMessageKey>> = {
-  imageColours: "theme.image.title",
-  oneOffColours: "theme.studio.oneOff.title",
-};
-
-/** Each tool's row: the image's in a group of its own, the others under the person's colours. */
-const TOOL_ROWS: readonly TabRow[] = [
-  { tool: "imageColours", name: "imageColours", group: IMAGE_COLOURS },
-  { tool: "oneOffColours", name: "oneOffColours", group: "ownColours" },
-];
+/** A tool's field. */
+export type ThemeTool = (typeof TOOL_ROWS)[number]["name"];
 
 /** The field of the person's own colours, drawn as a tool is (`ThemeColourTools.tsx`). */
 export const OWN_COLOURS_FIELD = "ownColors";
@@ -136,10 +133,6 @@ export const FOLDED: ReadonlySet<string> = new Set(
 /** The theme list's value of one of the person's own themes (2.23): `own:<id>`. */
 const ownValue = (theme: Pick<OwnTheme, "own">) => `own:${theme.own.id}`;
 
-/** `palette`'s colours as the theme shows them: reversed sections' are its own, or those it makes. */
-const shownColours = (theme: ThemeTokens, palette: "colors" | "inverse") =>
-  palette === "inverse" ? inverseColors(theme) : theme.colors;
-
 /** A shade that reads, and its button's words. */
 type SuggestedShade = { readonly value: Oklch; readonly label: string };
 
@@ -160,7 +153,7 @@ export function suggestedShade(
   const key = `${palette}.${role}`;
   if (known.has(key)) return known.get(key);
   const shade = readableShade(theme, role, palette);
-  const darker = shade !== undefined && shade.l < shownColours(theme, palette)[role].l;
+  const darker = shade !== undefined && shade.l < shownColors(theme, palette)[role].l;
   const suggested =
     shade === undefined
       ? undefined
@@ -230,8 +223,7 @@ function themeTabField(row: TabRow, context: FieldContext): EditPanelField {
     // The search finds a group's rows by its name too: "every colour".
     alsoCalled: groupLabel(group).toLocaleLowerCase(),
   };
-  if ("tool" in row)
-    return { kind: "block", ...base, label: t(TOOL_LABELS[row.tool]), value: undefined };
+  if ("tool" in row) return { kind: "block", ...base, label: t(row.tool), value: undefined };
   const { setting } = row;
   const common = { ...base, label: settingLabel(setting) };
   switch (setting.kind) {
@@ -254,11 +246,17 @@ function themeTabField(row: TabRow, context: FieldContext): EditPanelField {
         warnings: contrastWarnings(context.issues, setting.palette, role, folded),
         code: folded,
         suggestion: () => suggestedShade(theme, setting.palette, role),
-        value: shownColours(theme, setting.palette)[role],
+        value: shownColors(theme, setting.palette)[role],
       };
     }
     case "ownColours":
-      return { kind: "block", ...common, value: undefined };
+      return {
+        kind: "block",
+        ...common,
+        // Never drawn, as the list says each colour's own: it marks the group while it's folded.
+        ...(ownColorIssues(theme).length === 0 ? {} : { warning: t("editPanel.group.warned") }),
+        value: undefined,
+      };
     case "pairing": {
       const pairing = pairingOf(theme.fonts);
       const about = pairing === undefined ? t("theme.fonts.ownAbout") : pairingAbout(pairing.id);

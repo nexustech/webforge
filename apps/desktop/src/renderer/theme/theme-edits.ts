@@ -29,6 +29,7 @@ import {
   isEssentialColour,
   pairedFonts,
   setTokenValue,
+  shownColors,
   switchedTheme,
   textScaleOf,
   textScaleSizes,
@@ -440,7 +441,7 @@ export async function setPaletteColor(
   color: Oklch,
 ): Promise<boolean> {
   const tokens = theme(session);
-  const now = (palette === "colors" ? tokens.colors : inverseColors(tokens))[role];
+  const now = shownColors(tokens, palette)[role];
   if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
   const name = t(COLOUR_ROLE_KEYS[role]);
   const reversed = palette === "inverse";

@@ -34,7 +34,7 @@ name: CI
 #   about equal time (three on Linux, four on Windows, five on macOS, whose runners vary most;
 #   #2133, #2224, #2724) and the exported-site tests in a job of their own (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
 #   their coverage merged before the thresholds are checked (#1347). `export-browsers` waits only
-#   for Linux's E2E, whose export job's site it opens; and the static checks (lint, typecheck,
+#   for Linux's export part, whose site it opens (#2860); and the static checks (lint, typecheck,
 #   boundaries, knip, UI strings, React Compiler) run on Linux only, as they read the same source
 #   on every OS.
 # - Unit tests run on Linux in every run, and on Windows and macOS only nightly and in "Run
@@ -223,7 +223,7 @@ jobs:
           # small-window.spec.ts), which measure the window's own buttons, on the left on macOS
           # (#1549, #2307). Unit tests and snapshots don't count.
           # tools/src/ci-macos-paths.test.ts checks paths against it.
-          macos_paths='^apps/desktop/(src/(main|preload|shared|worker)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|app/dialog-fit/|(app/(launch|test|fits)\.ts|app/(dialog-fit-(checks|link)|small-window)\.spec\.ts|processes\.ts|cdp-app\.ts|app-output\.ts|playwright\.packaged\.config\.ts)$)'
+          macos_paths='^apps/desktop/(src/(main|preload|shared|worker|component-view)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|app/dialog-fit/|(app/(launch|test|fits)\.ts|app/(dialog-fit-(checks|link)|small-window)\.spec\.ts|processes\.ts|cdp-app\.ts|app-output\.ts|playwright\.packaged\.config\.ts)$)'
           code=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.snap)$|/__snapshots__/' <<< "$files" || true)
           if grep -Eq "$macos_paths" <<< "$code"; then
             macos=true
@@ -565,12 +565,11 @@ jobs:
           retention-days: 7
 
   e2e-linux:
-    # Linux runs the E2E tests in a job of its own, which `export-browsers` waits for (it opens the
-    # site the `export` part exports), so it starts without waiting for Windows and macOS. The steps
-    # are shared with `e2e` through the `e2e-steps` anchor.
-    # Parts (#1286): `app-1`, `app-2`… are the app's specs in `app-groups` groups, and `export` the
-    # export setup and the exported-site tests. The groups are balanced by each spec's time on the
-    # system (`tools/src/e2e-groups.ts`, from `e2e/app-durations.json`; #2133): Playwright's
+    # The app's E2E tests on Linux. Its `export` part is `e2e-linux-export`, below. The environment
+    # and steps are shared with that job and `e2e` through the `e2e-env` and `e2e-steps` anchors.
+    # Parts (#1286): `app-1`, `app-2`… are the app's specs in `app-groups` groups. The groups
+    # are balanced by each spec's time on the system (`tools/src/e2e-groups.ts`, from
+    # `e2e/app-durations.json`; #2133): Playwright's
     # `--shard` splits by test count, and the app's specs differ a lot (a drag spec runs for
     # minutes, a menu spec for seconds), so its shards ran 8 to 26 minutes apart.
     # The name uses the matrix, so GitHub doesn't add the matrix values to it.
@@ -581,7 +580,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        part: [app-1, app-2, app-3, export]
+        part: [app-1, app-2, app-3]
         app-groups: [3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
@@ -892,6 +891,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  e2e-linux-export:
+    # Linux's `export` part, the export setup and the exported-site tests (#1286), in a
+    # job of its own so `export-browsers`, which opens the site it exports, waits for it alone: a
+    # job waits for every leg of the one it needs, and the app parts take about 14 minutes longer
+    # (#2860). The shared steps read the matrix, so it has one.
+    name: E2E (${{ matrix.os }}, ${{ matrix.part }})
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        part: [export]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env: *e2e-env
+    steps: *e2e-steps
+
   e2e:
     # Windows and macOS, while FULL_CI_ENABLED is true (see the notes above), each in parts that run
     # side by side, as Linux's: the app's specs in groups, as they take longest there, and the
@@ -902,8 +919,8 @@ jobs:
     # macOS's groups take about 13 minutes, against a 30-minute limit there (playwright.config.ts)
     # and a 40-minute job. Windows' three groups had grown to about 18 minutes at the median, their
     # slowest runs to 79% of the limit, so it runs four of about 13 (#2724, 22 Dec 2026); `pnpm e2e-durations` says how close each part comes to it. The legs come
-    # from the `changes` job's `legs`, each with its OS's `app-groups`, which the steps (shared
-    # with `e2e-linux`) read; Linux has its own. On a pull request macOS runs only where a change can behave differently there
+    # from the `changes` job's `legs`, each with its OS's `app-groups`, which the shared steps
+    # read; Linux has its own. On a pull request macOS runs only where a change can behave differently there
     # (#2215): its app parts when `macos` is true, and its export part then or when the exported
     # site can change. Nightly and "Run workflow" runs have every leg.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
@@ -920,11 +937,11 @@ jobs:
     steps: *e2e-steps
 
   export-browsers:
-    # Firefox and WebKit open the site the E2E job exported, from disk with the network blocked
-    # (X1, C8). This runs in Playwright's container, which has their system packages, so nothing
-    # comes from the runners' Ubuntu mirror. Only when the exported site can have changed.
+    # Firefox and WebKit open the site `e2e-linux-export` exported, from disk with the network
+    # blocked (X1, C8). This runs in Playwright's container, which has their system packages, so
+    # nothing comes from the runners' Ubuntu mirror. Only when the exported site can have changed.
     name: Exported site (Firefox, WebKit)
-    needs: [changes, e2e-linux]
+    needs: [changes, e2e-linux-export]
     if: needs.changes.outputs.all-browsers == 'true'
     runs-on: ubuntu-latest
     # Keep in step with @playwright/test in e2e/package.json.
@@ -1378,6 +1395,7 @@ jobs:
     # job's check never reports, so `main` requires this instead: it always runs, and fails if any
     # job failed or was cancelled. A draft PR runs nothing, so it fails here: a draft can't merge,
     # and an earlier draft run never stands in for the run that starts when it's marked ready.
+    # A job missing from `needs` could fail unseen: tools/src/ci-needs.test.ts checks it has them all.
     name: CI passed
     needs:
       [
@@ -1391,6 +1409,7 @@ jobs:
         coverage,
         bench,
         e2e-linux,
+        e2e-linux-export,
         e2e,
         export-browsers,
         visual,

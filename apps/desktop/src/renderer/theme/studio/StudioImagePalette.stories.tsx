@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, type ImageMeta, type MediaId } from "@webforge/model";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { StudioImagePalette } from "./StudioImagePalette.js";
 
 /** A logo in Media: a square of red over blue, drawn here, so the story needs no files. */
@@ -62,5 +62,23 @@ export const Proposed: Story = {
     });
     await userEvent.dblClick(within(picker).getByRole("option", { name: /Logo\.png/ }));
     await within(canvasElement).findByRole("list", { name: "Colours from “Logo.png”" });
+  },
+};
+
+/** The same in the Theme tab's column at its narrowest (TS-23): its buttons stay in the box. */
+export const ProposedNarrowest: Story = {
+  render: (args) => (
+    <div className="w-[174px] bg-panel">
+      <StudioImagePalette {...args} />
+    </div>
+  ),
+  play: async (context) => {
+    await Proposed.play?.(context);
+    const canvas = within(context.canvasElement);
+    const edge = canvas.getByRole("region").getBoundingClientRect().right;
+    const past = canvas
+      .getAllByRole("button")
+      .filter((each) => each.getBoundingClientRect().right > edge);
+    await expect(past).toEqual([]);
   },
 };

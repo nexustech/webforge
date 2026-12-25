@@ -8,6 +8,7 @@ import {
   ownColorOf,
   resolveColorRef,
   type Srgb,
+  shownColors,
   srgbContrast,
 } from "./colors.js";
 
@@ -70,7 +71,7 @@ export function readableShade(
   role: ColorRole,
   palette: ContrastIssue["palette"] = "colors",
 ): Oklch | undefined {
-  const shown = palette === "inverse" ? inverseColors(tokens) : tokens.colors;
+  const shown = shownColors(tokens, palette);
   const pairs = pairsOf(tokens).filter(([background, foreground]) =>
     [background, foreground].includes(role),
   );
@@ -168,7 +169,7 @@ const SURFACES = ["base-100", "base-200", "base-300"] as const;
  */
 export function ownColorIssues(tokens: ThemeTokens): OwnColorIssue[] {
   return (["colors", "inverse"] as const).flatMap((palette) => {
-    const colors = palette === "inverse" ? inverseColors(tokens) : tokens.colors;
+    const colors = shownColors(tokens, palette);
     return (tokens.ownColors ?? []).flatMap(({ id }) => {
       const color = ownColorOf(tokens, id, palette);
       if (color === undefined) return [];
@@ -216,7 +217,7 @@ const laidOver = (top: Srgb, opacity: number, under: Srgb): Srgb => ({
  */
 export function overlayContrast(tokens: ThemeTokens, overlay: SectionOverlay): number {
   const palette = overlay.inverse === true ? "inverse" : "colors";
-  const colors = palette === "inverse" ? inverseColors(tokens) : tokens.colors;
+  const colors = shownColors(tokens, palette);
   const [ground, own] =
     overlay.color === "base"
       ? [colors["base-100"], colors["base-content"]]

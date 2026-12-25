@@ -24,7 +24,7 @@ import { type ThemeAsks, type ThemeSiteWide, themeName, withPaletteColor } from 
 import {
   applyThemeTabChange,
   OWN_COLOURS_FIELD,
-  type THEME_TOOLS,
+  type ThemeTool,
   themeTabFields,
   themeTabSettingOf,
 } from "./theme-tab-fields.js";
@@ -43,7 +43,7 @@ const BLOCKS: Readonly<Record<string, typeof OwnColours>> = {
   [OWN_COLOURS_FIELD]: OwnColours,
   imageColours: ImageColours,
   oneOffColours: OneOffColours,
-} satisfies Readonly<Record<(typeof THEME_TOOLS)[number] | typeof OWN_COLOURS_FIELD, unknown>>;
+} satisfies Readonly<Record<ThemeTool | typeof OWN_COLOURS_FIELD, unknown>>;
 
 /** The renderer of the tab's blocks, whose changes ask through `asks`. */
 function blockField(session: EditorSession, asks: ThemeAsks) {

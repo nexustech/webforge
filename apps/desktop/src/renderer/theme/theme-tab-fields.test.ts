@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import { type ProvenanceInput, provenanceOf } from "../editor/provenance.js";
 import {
+  OWN_COLOURS_FIELD,
   suggestedShade,
   THEME_TAB_ROWS,
   themeTabFields,
@@ -197,6 +198,17 @@ describe("the Theme tab's fields (5.57)", () => {
       // The page's own reads, so it has none.
       expect(suggestedShade(tokens, "colors", "base-content")).toBeUndefined();
     }
+  });
+
+  it("has Your colours warn of a colour that's hard to read, for its folded group's sign", () => {
+    const warningWith = (l: number) => {
+      const theme = copyTheme(DEFAULT_THEME);
+      theme.ownColors = [{ id: "sign", name: "Shop sign", color: { l, c: 0.03, h: 90 } }];
+      return themeTabFields(theme, []).find(({ name }) => name === OWN_COLOURS_FIELD)?.warning;
+    };
+    // Cream on white, and a grey that reads on the page and in reversed sections.
+    expect(warningWith(0.95)).toBeDefined();
+    expect(warningWith(0.6)).toBeUndefined();
   });
 
   it("finds a group's rows by the group's name, folded or open", () => {

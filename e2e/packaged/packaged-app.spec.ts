@@ -22,9 +22,11 @@ import { startSftpServer } from "@webforge/test-utils/sftp";
 import { FONT_BUDGET_BYTES, FONT_CATALOGUE } from "@webforge/themes";
 import { placeCaret } from "../app/caret.js";
 import { desktopVersion } from "../app/launch.js";
+import { drawOwn, ownComponent, trustSources } from "../app/own-components.js";
 import { reactDevelopmentFiles } from "../app/react-build.js";
 import { IDLE_MS, saveStatus } from "../app/save-status.js";
 import { CANVAS_FRAME } from "../app/selectors.js";
+import { mainLogPath } from "../app-output.js";
 import { appWindow, prepareCloseAsAPerson, startOverCdp } from "../cdp-app.js";
 
 // Checks the packaged app (`pnpm e2e:packaged`): electron-builder output with asar, Fuses and the
@@ -206,13 +208,16 @@ test("ships main's build on React's production build, from app.asar (#2539)", ()
     .map((file) => file.replace(/^[\\/]/, ""))
     .filter((file) => /^out[\\/]main[\\/].+\.js$/.test(file));
   expect(main).toContain(join("out", "main", "export-worker.js"));
-  // Nothing asks for a component's compile until C3 (#2161), so its files are all there is to check:
-  // the process's own, and the thread's, which it loads by name.
+  // The component compiler's: the process's own, and the thread's, which it loads by name.
   expect(main).toContain(join("out", "main", "component-compiler.js"));
   expect(main.filter((file) => /component-compiler-thread-[^\\/]+\.js$/.test(file))).toHaveLength(
     1,
   );
-  const scripts = main.map((file) => ({ file, code: extractFile(archive, file).toString("utf8") }));
+  // With the page of the hidden view that draws a site's own components, which holds React's own.
+  const scripts = [...main, join("out", "preload", "component-view.cjs")].map((file) => ({
+    file,
+    code: extractFile(archive, file).toString("utf8"),
+  }));
   expect(reactDevelopmentFiles(scripts)).toEqual([]);
 });
 
@@ -453,6 +458,33 @@ test("signs in over SFTP with ssh2's JavaScript, no native module to rebuild (4.
     expect(ssh2Files.filter((file) => /\.node$|binding\.gyp$/.test(file))).toEqual([]);
     expect(existsSync(join(unpacked, "cpu-features"))).toBe(false);
   }
+});
+
+test("draws a site's own component from app.asar, and logs nothing it says (6.23)", async () => {
+  test.skip(child === undefined, "Needs the running packaged app");
+  const marker = "packaged-component-says";
+  const render = "return <h2 id={useId()}>{title}<RichText value={blurb} /></h2>;";
+  const card = ownComponent(render);
+  // Not more: this test's DevTools copies each line, which takes main far longer than the draw.
+  const loud = ownComponent(
+    render,
+    `for (let line = 0; line < 2_000; line += 1) console.log("${marker}", line);`,
+  );
+  await trustSources(page, [card, loud]);
+  // Compiled in its process and drawn in its view, each as it's packaged.
+  expect(await drawOwn(page, card, { title: "Rye" })).toEqual({
+    status: "drawn",
+    html: expect.stringMatching(
+      /^<h2 id="[^"]+">Rye<div class="[^"]+"><p>Baked here\.<\/p><\/div><\/h2>$/,
+    ),
+  });
+  expect(await drawOwn(page, loud)).toMatchObject({ status: "drawn" });
+  const log = mainLogPath(userData);
+  // Main may have had nothing to log at all: then there's no file.
+  if (log !== undefined && existsSync(log)) {
+    expect(readFileSync(log, "utf8")).not.toContain(marker);
+  }
+  // The view is still open for the test below, which quits with it.
 });
 
 // Last: it quits the app.

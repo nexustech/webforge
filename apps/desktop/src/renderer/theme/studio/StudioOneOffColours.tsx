@@ -88,6 +88,9 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
                       <Button
                         size="sm"
                         variant="outline"
+                        // A name of the person's, in the Theme tab's narrow column too.
+                        wrap
+                        className="max-w-full py-0.5 text-left"
                         aria-label={
                           advanced
                             ? t("theme.studio.oneOff.nearestLabel", { hex, name: nearest.name })
