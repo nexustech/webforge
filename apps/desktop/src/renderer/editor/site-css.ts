@@ -412,6 +412,14 @@ function listPxClasses(
   return classes;
 }
 
+/** What the site's own components drew (C4), as far as the canvas's CSS goes. */
+export type DrawnClasses = {
+  /** The classes in what they drew. */
+  readonly classes: ReadonlyStore<readonly string[]>;
+  /** Told of the classes the CSS on the canvas has now: a drawing with others waits for them. */
+  styledWith(classes: ReadonlySet<string>): void;
+};
+
 /**
  * Keeps the canvas styled with the site's own CSS (1.12), compiled by the export pipeline in a
  * utility process. It recompiles only when the set of classes the site uses or its theme changes,
@@ -440,14 +448,14 @@ function listPxClasses(
  * left the side with no padding or margin for several frames.
  *
  * `drawn` holds the classes in what the site's own components drew (C4), which their code alone
- * knows: a new one compiles again as a change to the document does.
+ * knows: a new one compiles at once, and is told of the CSS shown, as its drawing waits for it.
  */
 export function connectSiteCss(
   engine: CanvasEngine,
   session: EditorSession,
   compile: CompileCanvasCss,
   status: SiteCssStatus,
-  drawn: ReadonlyStore<readonly string[]>,
+  drawn: DrawnClasses,
 ): Unsubscribe {
   /**
    * What was last sent to compile: the theme (any token change makes a new one), the classes and
@@ -546,7 +554,7 @@ export function connectSiteCss(
       const found = collected
         ? siteClasses(site, session)
         : shownClasses(site, session, session.ui.getState().pageId);
-      candidates = cssCandidates([...found, ...drawn.getState()]);
+      candidates = cssCandidates([...found, ...drawn.classes.getState()]);
     } catch {
       // A render that throws: the canvas keeps the styles it has.
       return;
@@ -604,6 +612,7 @@ export function connectSiteCss(
           status.failed.setState(false, true);
           engine.setSiteCss(result.css, result.bodyClass);
           compiled = new Set(candidates);
+          drawn.styledWith(compiled);
           showUncompiled();
           // The chosen colour is in the site's CSS now: the preview over it can go.
           if (previews.getState().preview?.chosen === true && key.theme !== previewFrom) {
@@ -626,6 +635,8 @@ export function connectSiteCss(
     timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
   };
 
+  // This canvas has none of it yet, whatever another had.
+  drawn.styledWith(compiled);
   update();
   // Another page shown shows its px sides at once too.
   const stopPage = session.ui.subscribe((state, previous) => {
@@ -637,8 +648,11 @@ export function connectSiteCss(
     updateSoon();
   });
   // Nor is any page rendered again for what a component drew: its classes are compiled with those
-  // collected already.
-  const stopDrawn = drawn.subscribe(updateSoon);
+  // collected already, at once: the drawing waits for them.
+  const stopDrawn = drawn.classes.subscribe(() => {
+    failures = 0;
+    update();
+  });
   // Try again: the same request is sent at once, from the first try.
   const disconnect = status.connect(() => {
     failures = 0;

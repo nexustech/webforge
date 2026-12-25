@@ -97,7 +97,11 @@ function setup(
   );
   const status = createSiteCssStatus();
   const drawn = createStore<readonly string[]>(() => []);
-  const stop = connectSiteCss(engine, session, compile, status, drawn);
+  const styledWith = vi.fn<(classes: ReadonlySet<string>) => void>();
+  const stop = connectSiteCss(engine, session, compile, status, {
+    classes: drawn,
+    styledWith,
+  });
   // A list a tick (#895): every one, until the whole site is collected.
   if (collect) vi.runAllTimers();
   /** Answers request `n` (0-based) and lets the promise settle. */
@@ -110,11 +114,14 @@ function setup(
     session.history.run(label, recipe);
     vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
   };
-  return { session, engine, compile, stop, reply, edit, status, drawn };
+  return { session, engine, compile, stop, reply, edit, status, drawn, styledWith };
 }
 
 /** For a site none of whose own components drew anything. */
-const NOTHING_DRAWN = createStore<readonly string[]>(() => []);
+const NOTHING_DRAWN = {
+  classes: createStore<readonly string[]>(() => []),
+  styledWith: () => undefined,
+};
 
 /** A compile that failed, and whether another try may pass (#2595). */
 const failed = (retry: boolean): CanvasCssResult => ({ status: "failed", retry });
@@ -1018,21 +1025,22 @@ describe("the classes in what the site's own components drew (C4)", () => {
     vi.useRealTimers();
   });
 
-  it("are compiled with the site's, once for several that come together, rendering no page again", async () => {
-    const { compile, reply, drawn, edit } = setup();
+  it("are compiled at once with the site's, rendering no page again, and told once they are shown", async () => {
+    const { compile, reply, drawn, edit, styledWith } = setup();
+    // The canvas has none of them until its first styles.
+    expect(styledWith.mock.calls).toEqual([[new Set()]]);
     await reply(0);
     const compiles = compile.mock.calls.length;
     renderNodesToHtml.mockClear();
 
-    drawn.setState(["own-one"], true);
     drawn.setState(["own-one", "own-two"], true);
-    expect(compile).toHaveBeenCalledTimes(compiles);
-    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
-
     expect(compile).toHaveBeenCalledTimes(compiles + 1);
     const asked = compile.mock.lastCall?.[0].candidates;
     expect(asked).toEqual(expect.arrayContaining(["own-one", "own-two", "site-section"]));
     expect(renderNodesToHtml).not.toHaveBeenCalled();
+    expect(styledWith.mock.lastCall?.[0].has("own-two")).toBe(false);
+    await reply(compiles);
+    expect(styledWith.mock.lastCall?.[0].has("own-two")).toBe(true);
 
     // And stay in what a later change compiles.
     edit("Changed the theme", (draft) => {

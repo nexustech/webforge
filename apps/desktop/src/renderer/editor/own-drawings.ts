@@ -1,5 +1,4 @@
 import type { CanvasEngine } from "@webforge/engine";
-import type { ReadonlyStore } from "@webforge/history";
 import {
   createRecentlyUsed,
   eachNode,
@@ -20,13 +19,16 @@ import { reportFailure } from "../log.js";
 
 import type { EditorSession } from "./editor-session.js";
 import { canvasLayout } from "./shared-layout.js";
-import { classesOfHtml } from "./site-css.js";
+import { classesOfHtml, cssCandidates, type DrawnClasses } from "./site-css.js";
 
 /** The most kept of what was drawn, in characters with the values it's kept by, for a page shown again. */
 const KEPT_MAX = 20_000_000;
 
 /** How long until a draw that found the compiler or the view not started is asked for once more. */
 export const DRAW_AGAIN_MS = 60_000;
+
+/** The longest a drawing waits for the CSS it needs, which may never come: a compile can fail. */
+export const UNSTYLED_MS = 1000;
 
 /**
  * The most class names the canvas's CSS is compiled for, those of drawings no longer shown among
@@ -45,9 +47,7 @@ type OwnDrawingsOptions = {
 };
 
 /** What the site's own components drew for the canvas; see {@link createOwnDrawings}. */
-export type OwnDrawings = {
-  /** The classes in what's drawn, for the canvas's CSS. */
-  readonly classes: ReadonlyStore<readonly string[]>;
+export type OwnDrawings = DrawnClasses & {
   /** Draws for `engine` until the returned call. */
   connect(engine: Pick<CanvasEngine, "setDrawings" | "onStyled">): () => void;
 };
@@ -137,6 +137,8 @@ function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wan
  *   for each letter, and a slow component holds up its own elements only.
  * - **The last drawing stays until the next comes,** kept here and not in the canvas, which draws
  *   every element anew for another list of components.
+ * - **A drawing with classes the canvas has no CSS for yet waits for it,** a second at the most, so
+ *   it's never seen unstyled first; what was there stays meanwhile.
  * - **What was drawn is kept by its values,** so a duplicate, an undo and a page shown again have
  *   theirs at once. Why something can't be drawn is kept too: with these values, or, when it's the
  *   component's own doing, until its source changes.
@@ -148,6 +150,7 @@ export function createOwnDrawings({
   onTrusted,
 }: OwnDrawingsOptions): OwnDrawings {
   const classes = createStore<readonly string[]>(() => []);
+  const styled = createStore<ReadonlySet<string>>(() => new Set());
 
   /** A number for each version of a component, which the document keeps while it's unchanged. */
   const names = new WeakMap<StoredComponent, number>();
@@ -181,6 +184,12 @@ export function createOwnDrawings({
     else byComponent.set(component, drawing);
   };
 
+  /** Whether the canvas has the CSS `drawing` needs, as far as a compile takes its classes. */
+  const isStyled = (drawing: OwnDrawing): boolean => {
+    const has = styled.getState();
+    return cssCandidates(classesOf(drawing)).every((name) => has.has(name));
+  };
+
   /** Adds what `drawing` is styled with to the classes the canvas's CSS is compiled for. */
   const collect = (drawing: OwnDrawing, shown: Iterable<OwnDrawing>) => {
     const have = new Set(classes.getState());
@@ -196,6 +205,9 @@ export function createOwnDrawings({
   const connect: OwnDrawings["connect"] = (engine) => {
     /** What each element on the page shows now: its last drawing, or why it has none. */
     const shown = new Map<string, OwnDrawing>();
+    /** The drawings to show in their places once the canvas has the CSS they need. */
+    const held = new Map<string, OwnDrawing>();
+    let unstyled: ReturnType<typeof setTimeout> | undefined;
     /** Each element on the page, as it's wanted now. */
     let wanted = new Map<string, Wanted>();
     /** The elements still to be drawn, by component id: the one asked for longest ago first. */
@@ -209,12 +221,36 @@ export function createOwnDrawings({
 
     const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId));
 
-    /** Shows `next` in the place of `nodeId`. Returns whether that's a change. */
+    /** Shows `next` in the place of `nodeId`, once it's styled. Returns whether that's a change. */
     const show = (nodeId: string, next: OwnDrawing): boolean => {
+      if (held.get(nodeId) === next) return false;
+      held.delete(nodeId);
       if (shown.get(nodeId) === next) return false;
-      shown.set(nodeId, next);
-      collect(next, shown.values());
-      return true;
+      if (isStyled(next)) {
+        shown.set(nodeId, next);
+        return true;
+      }
+      held.set(nodeId, next);
+      // From the first that waits: typing on mustn't put it off.
+      unstyled ??= setTimeout(() => showHeld(() => true), UNSTYLED_MS);
+      collect(next, [...shown.values(), ...held.values()]);
+      return false;
+    };
+
+    /** Shows the drawings that wait, of those `ready` to be. */
+    const showHeld = (isReady: (drawing: OwnDrawing) => boolean) => {
+      let changed = false;
+      for (const [nodeId, next] of held) {
+        if (!isReady(next)) continue;
+        held.delete(nodeId);
+        shown.set(nodeId, next);
+        changed = true;
+      }
+      if (held.size === 0) {
+        clearTimeout(unstyled);
+        unstyled = undefined;
+      }
+      if (changed) tell();
     };
 
     const ask = async (one: Wanted): Promise<OwnDrawing | undefined> => {
@@ -300,6 +336,9 @@ export function createOwnDrawings({
       for (const nodeId of shown.keys()) {
         if (!wanted.has(nodeId)) gone = shown.delete(nodeId) || gone;
       }
+      for (const nodeId of held.keys()) {
+        if (!wanted.has(nodeId)) held.delete(nodeId);
+      }
       if (gone) tell();
       clearTimeout(again);
       again = undefined;
@@ -307,6 +346,7 @@ export function createOwnDrawings({
     };
 
     const stop = [
+      styled.subscribe(() => showHeld(isStyled)),
       engine.onStyled(() => {
         ready = true;
         for (const id of waiting.keys()) void drawNext(id);
@@ -324,11 +364,12 @@ export function createOwnDrawings({
     return () => {
       stopped = true;
       clearTimeout(again);
+      clearTimeout(unstyled);
       for (const each of stop) each();
     };
   };
 
-  return { classes, connect };
+  return { classes, styledWith: (names) => styled.setState(names, true), connect };
 }
 
 /** The classes in `drawing` as it's shown, and none for one that isn't. */

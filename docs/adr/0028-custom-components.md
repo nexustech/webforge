@@ -373,3 +373,13 @@ Measured in CI, on unpackaged Electron (24 Dec 2026):
 - **A view's end is no crash of Webforge's,** so no crash report is written, unless the view died before any component's code ran in it.
 - **Native crash dumps are the exception.** A view that crashes leaves one, and on Linux one that main ends can too. It may hold the values being drawn. It stays on this computer, as the editor's own does, and nothing clears that folder.
 - **In code,** main's lists of windows all come from `editorWindows()`, which leaves out Help's window and every one of `hiddenWindows`, where `captureWindows` went.
+
+## Amendment, 25 Dec 2026 (6.24, #2162): a drawn component on the canvas as built
+
+- **The editor asks, not the canvas.** It asks main to draw each element of a component on the page shown, with that component's own fields only. It asks for nothing until the canvas has shown the site with its styles, so neither the compiler nor a view starts while a site opens (point 4, S42). A test opens a site with three components that hang and checks the order.
+- **One ask at a time for each component,** with the latest values. The last drawing stays until the next comes. What was drawn is kept by its values, up to 20 million characters, so a duplicate, an undo and a page shown again have theirs at once.
+- **The HTML is cleaned where it's written** (point 7), once for each drawing, so nothing can hand the canvas HTML that skipped it. **At most 100,000 characters of one element are shown,** counted before the cleaning, which runs on the editor's own thread.
+- **It's written in an element of its own,** a `<section>` or a `<div>`, which keeps in its margins and what it places (`relative isolate flow-root`). On the canvas `contain: layout` also keeps in a part fixed to the window, so it can't cover the editor's page.
+- **A drawing waits for the CSS its classes need,** a second at the most, so it's never seen unstyled first. Its classes are compiled at once, with no page rendered again to collect them.
+- **An element with nothing to show says why in its place:** not drawn yet, code not confirmed, values it can't be drawn with, its code at fault, a newer version's, or nothing left once cleaned. Main's own trouble (a view or the compiler that didn't start) is none of these: the last drawing stays, and it's asked for once more after a minute, then as the page changes.
+- **A website still leaves them out,** and an export's report says so, until C5 (#2163).

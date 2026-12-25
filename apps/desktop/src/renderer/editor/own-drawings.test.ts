@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { CLASSES_MAX, createOwnDrawings, DRAW_AGAIN_MS } from "./own-drawings.js";
+import { CLASSES_MAX, createOwnDrawings, DRAW_AGAIN_MS, UNSTYLED_MS } from "./own-drawings.js";
 
 const card = testComponent("pricecard0000000", {
   label: "Price card",
@@ -39,9 +39,9 @@ const failed = (reason: Extract<DrawResult, { status: "failed" }>["reason"]): Dr
 
 /**
  * The canvas of a site whose home page ends with `nodes`, with every draw it asks for: each waits
- * for `answer`.
+ * for `answer`. Its CSS has a drawing's classes at once, unless `noCss`.
  */
-function setUp(nodes: readonly NodeDoc[], { unstyled = false } = {}) {
+function setUp(nodes: readonly NodeDoc[], { unstyled = false, noCss = false } = {}) {
   const site = structuredClone(starterSite());
   site.components = { [card.id]: card, [badge.id]: badge };
   contentOf(site).push(...nodes);
@@ -72,6 +72,9 @@ function setUp(nodes: readonly NodeDoc[], { unstyled = false } = {}) {
       return () => undefined;
     },
   });
+  if (!noCss) {
+    drawings.classes.subscribe((classes) => drawings.styledWith(new Set(classes)));
+  }
   const stop = drawings.connect(engine);
   /** What the canvas has for element `id`. */
   const shown = (id: string): OwnDrawing | undefined =>
@@ -310,6 +313,60 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     stop();
     await asks[2]?.answer(drawn("<p>new</p>"));
     expect(vi.mocked(engine.setDrawings).mock.calls).toHaveLength(told);
+  });
+
+  it("shows a drawing once the canvas has the CSS it needs, what was there staying meanwhile", async () => {
+    const { asks, shown, setTitle, drawings } = setUp([of(card, "a", { title: "1" })], {
+      noCss: true,
+    });
+    await asks[0]?.answer(drawn('<p class="p-8">1</p>'));
+    expect(shown("a")).toBeUndefined();
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    expect(shown("a")).toBeUndefined();
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">1</p>' });
+
+    // One with the same classes shows at once, and one with another waits, a second at the most,
+    // however many come after it.
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+    setTitle("a", "3");
+    await asks[2]?.answer(drawn('<p class="p-9">3</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS - 1);
+    setTitle("a", "4");
+    await asks[3]?.answer(drawn('<p class="p-10">4</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shown("a")).toEqual({ html: '<p class="p-10">4</p>' });
+    // One with a class too long for any compile waits for the others alone, which it has.
+    setTitle("a", "long");
+    const long = `<p class="p-8 bg-[${"x".repeat(250)}]">long</p>`;
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "p-8"]));
+    await asks[4]?.answer(drawn(long));
+    expect(shown("a")).toEqual({ html: long });
+    // A notice needs none of the site's CSS.
+    setTitle("a", "5");
+    await asks[5]?.answer(failed("threw"));
+    expect(shown("a")).toEqual({ problem: "values" });
+  });
+
+  it("never shows a drawing that waited for its CSS once its element, or the canvas, has gone", async () => {
+    const { engine, asks, edit, stop, drawings } = setUp([of(card, "a"), of(badge, "b")], {
+      noCss: true,
+    });
+    await asks[0]?.answer(drawn("<p>a</p>"));
+    edit((content) =>
+      content.splice(
+        content.findIndex(({ props }) => props.id === "a"),
+        1,
+      ),
+    );
+    await asks[1]?.answer(drawn("<p>b</p>"));
+    stop();
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    await vi.advanceTimersByTimeAsync(10 * UNSTYLED_MS);
+    expect(engine.setDrawings).not.toHaveBeenCalled();
   });
 
   it("does nothing for a site with none of its own", () => {
