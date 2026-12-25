@@ -122,7 +122,11 @@ describe("a failed call (R4, #237)", () => {
     registerDomain(ipc, isTrusted, { compileCss: canvasChannels.compileCss }, { compileCss: fail });
 
     await expect(
-      invoke(clipboardChannels.read, "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d"),
+      invoke(
+        clipboardChannels.read,
+        "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",
+        "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a",
+      ),
     ).resolves.toEqual({
       status: "failed",
       reason: "unknown",

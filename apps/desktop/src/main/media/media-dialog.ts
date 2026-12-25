@@ -3,7 +3,7 @@ import { DOCUMENT_EXTENSIONS } from "@webforge/model";
 import type { OpenDialogOptions } from "electron";
 import type { MediaWanted } from "../../shared/ipc/media.js";
 
-const IMAGES = ["jpg", "jpeg", "png"];
+const IMAGES = ["jpg", "jpeg", "png", "webp"];
 const DOCUMENTS = Object.values(DOCUMENT_EXTENSIONS);
 
 /**

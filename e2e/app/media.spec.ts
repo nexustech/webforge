@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
-import type { MediaId } from "@webforge/model";
 import { withOrientation, withPngOrientation } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { sha256 } from "@webforge/storage/hash";
@@ -9,6 +8,7 @@ import { blackPng, heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { editor } from "./editor.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
+import { shopFront } from "./shop-front.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, type SiteFile, writeSite } from "./test.js";
 
@@ -22,6 +22,7 @@ type MediaWindow = {
     media: {
       import(
         sessionId: string,
+        operationId: string,
         files: { fileName: string; data: Uint8Array }[],
       ): Promise<{
         status: string;
@@ -33,7 +34,7 @@ type MediaWindow = {
         operationId: string,
         wanted: { files: "one" | "several"; kind: "image" | "file" | "any" },
       ): Promise<{ status: string; items?: ImportedItem[] }>;
-      onChooseProgress(
+      onImportProgress(
         listener: (operationId: string, progress: { done: number; total: number }) => void,
       ): () => void;
     };
@@ -45,61 +46,6 @@ let sitePath: string;
 
 /** A site a test saves in Media before the launch, as `build` changes it (`writeSite`, test.ts). */
 type Saved = Pick<SiteFile, "build">;
-
-/**
- * Media with Shop front.jpg in it, its alt text "Our shop front", and a Hero titled "Fresh bread":
- * the photo placed on the Hero with `placed`, and cropped round a focal point with `cropped`, as
- * the Media and Edit panels leave it. `data` is another photo's bytes, saved at the same size.
- */
-const shopFront = ({
-  placed,
-  cropped = false,
-  data = heroPhoto(),
-}: {
-  placed: boolean;
-  cropped?: boolean;
-  data?: Uint8Array;
-}): Saved => ({
-  build: (site, store) => {
-    site.settings.general.language = "en-GB";
-    const { hash } = store.putAsset({
-      mediaId: "shop",
-      data,
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    site.media = {
-      ["shop" as MediaId]: {
-        id: "shop" as MediaId,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
-        width: 1600,
-        height: 1000,
-        alt: "Our shop front",
-        ...(cropped
-          ? { focal: { x: 0.5, y: 0.4 }, crop: { x: 0.1875, y: 0, width: 0.625, height: 1 } }
-          : {}),
-      },
-    };
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    home.doc.content = [
-      {
-        type: "Hero",
-        props: {
-          id: "hero",
-          title: "Fresh bread",
-          ...(placed ? { image: { mediaId: "shop" } } : {}),
-        },
-      },
-    ];
-  },
-});
 
 /**
  * The fixture (test.ts), each test's app opening Media, an empty site file in the test's folder
@@ -138,7 +84,7 @@ test("imports a dropped photo unmodified and shows its thumbnail and original", 
   const result = await page.evaluate(
     async (bytes) => {
       const { project, media } = (window as unknown as MediaWindow).webforge;
-      return media.import((await project.getCurrent())?.sessionId ?? "", [
+      return media.import((await project.getCurrent())?.sessionId ?? "", crypto.randomUUID(), [
         { fileName: "Shop front.jpg", data: new Uint8Array(bytes) },
         { fileName: "notes.html", data: new TextEncoder().encode("<p>hello</p>") },
       ]);
@@ -193,7 +139,7 @@ test("imports files chosen in the dialog, telling how far they've come (#2748)",
     const { project, media } = (window as unknown as MediaWindow).webforge;
     const operationId = crypto.randomUUID();
     const told: unknown[] = [];
-    const stop = media.onChooseProgress((id, progress) => {
+    const stop = media.onImportProgress((id, progress) => {
       if (id === operationId) told.push(progress);
     });
     try {
@@ -541,7 +487,7 @@ test.describe(() => {
     await expect(panel.getByText("1600 × 1000 px")).toBeVisible();
     expect(await opened()).toEqual({
       title: "Choose a Replacement",
-      extensions: ["jpg", "jpeg", "png"],
+      extensions: ["jpg", "jpeg", "png", "webp"],
     });
 
     await answerMediaDialog(app, [sign, oven]);
@@ -584,7 +530,10 @@ test.describe(() => {
 
     await expect(page.getByText("“Prices.pdf” isn't an image, so it wasn't added.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Image Change image…" })).toBeVisible();
-    expect(await opened()).toEqual({ title: "Add Images", extensions: ["jpg", "jpeg", "png"] });
+    expect(await opened()).toEqual({
+      title: "Add Images",
+      extensions: ["jpg", "jpeg", "png", "webp"],
+    });
   });
 });
 
@@ -594,7 +543,7 @@ test("takes documents by their name and content, and rejects a renamed program (
   const result = await page.evaluate(
     async ({ docx }) => {
       const { project, media } = (window as unknown as MediaWindow).webforge;
-      return media.import((await project.getCurrent())?.sessionId ?? "", [
+      return media.import((await project.getCurrent())?.sessionId ?? "", crypto.randomUUID(), [
         { fileName: "Price list.docx", data: new Uint8Array(docx) },
         { fileName: "Opening times.csv", data: new TextEncoder().encode("Day,Opens\nMon,9:00\n") },
         // A Windows program renamed to look like a PDF.

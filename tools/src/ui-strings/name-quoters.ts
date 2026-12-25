@@ -20,6 +20,7 @@ export const NAME_QUOTERS: Readonly<Record<string, string>> = {
   "apps/desktop/src/renderer/clipboard/element-clipboard.ts":
     "the {item} of cantPaste and of a cut copy",
   "apps/desktop/src/renderer/media/MediaPanel.tsx": "{names}, a list of names each in quotes",
+  "apps/desktop/src/renderer/media/import-media.ts": "{names}, a list of names each in quotes",
   "packages/commands/src/plan-command.ts": "{pages}, a list of names each in quotes",
 };
 
