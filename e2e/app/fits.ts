@@ -201,6 +201,20 @@ function keepingKeysFrom(page: Page): Promise<string[]> {
 }
 
 /**
+ * Waits until the window has folded its side columns, or not, for the size it was just given: it
+ * does as it's resized, and has two frames on. What's opened before then can press a tab that is
+ * about to go: 6 of 20 starts at 960 px did (24 Dec 2026, #2657).
+ */
+export async function columnsFolded(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
+      }),
+  );
+}
+
+/**
  * Opens the left column again where the window folded it to its strip (#1742): a window narrower
  * than 1100 px with both side columns open folds the left, whatever the layout. A spec that uses
  * the left column, or measures the editor with both open, calls this once it has sized the window,
@@ -209,16 +223,10 @@ function keepingKeysFrom(page: Page): Promise<string[]> {
  * where the window hasn't folded it.
  */
 export async function openBothColumns(page: Page): Promise<void> {
-  // The window folds as it's resized, before the next frame is drawn: two frames on, it has.
   // Frames, not a wait for the strip: a narrow window doesn't always fold. One the left was opened
   // in stays as it is made narrower still, so the strip can't be waited for without knowing how
   // the window got here.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
+  await columnsFolded(page);
   const strip = editor(page).leftStrip;
   if (!(await strip.isVisible())) return;
   const edge = page.getByRole("separator", { name: "Resize the left panels", exact: true });

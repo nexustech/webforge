@@ -26,6 +26,10 @@ export type Round = {
   /** The systems it runs on; every one by default. It is skipped on the rest, saying so. */
   readonly systems?: readonly NodeJS.Platform[];
   readonly theme: "dark" | "light";
+  /**
+   * The rules checked in it. The keyboard's, 7 and 8, are checked in the editor's window only, not
+   * on the start screen (#2370): the dialogs there are the editor's, walked in the same round.
+   */
   readonly rules: readonly FitRule[];
   /** Whether each case's changes of state are driven, for rule 5. */
   readonly changes: boolean;

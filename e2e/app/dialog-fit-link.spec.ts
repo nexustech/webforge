@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { CASES } from "./dialog-fit/cases.js";
+import { caseNamed } from "./dialog-fit/cases.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
 import { readyForRound, seedSite } from "./dialog-fit/run.js";
 import { sizeWindow } from "./fits.js";
@@ -39,10 +39,8 @@ seeded(
     // `start()` gives it elsewhere; the window is then made the round's size with it open.
     const opened = { ...round, width: 1366, height: 768 };
     await readyForRound(app, page, opened);
-    const context = { app, page, round: opened };
-    const link = CASES.find((each) => each.name === "Link");
-    if (link === undefined) throw new Error("no Link case");
-    const dialog = await link.open(context);
+    const context = { app, page, window: "editor", round: opened } as const;
+    const dialog = await caseNamed("Link").open(context);
     // Read once the box has settled (anti-pattern 19): a dialog opens zooming in from 95%, so a
     // read during it is up to 5% short, as one on a slow macOS runner was (260 for 274, #1964).
     const height = async () => Math.round((await settled(dialog, "the Link dialog")).height);
