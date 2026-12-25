@@ -2,8 +2,7 @@ import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { ElementClipboard } from "./clipboard.js";
 import { registerDomain } from "./ipc.js";
-import { importMediaFiles } from "./media/media-import.js";
-import { importFilesAt } from "./media/media-ipc.js";
+import { mediaImporter } from "./media/media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { staleFailure, withSite } from "./with-site.js";
 
@@ -36,8 +35,8 @@ export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
             // open.
             const site = session.forSession(sessionId);
             return clipboard.read(site, {
-              files: (paths) => importFilesAt(site, paths),
-              image: (file) => importMediaFiles(site, [file]),
+              files: async (paths) => (await mediaImporter()).importFilesAt(site, paths),
+              image: async (file) => (await mediaImporter()).importMediaFiles(site, [file]),
             });
           },
           staleFailure,

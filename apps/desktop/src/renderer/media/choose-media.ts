@@ -1,7 +1,7 @@
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { MediaMeta } from "@webforge/model";
-import type { MediaApi } from "../../shared/ipc/media.js";
+import type { MediaApi, MediaWanted } from "../../shared/ipc/media.js";
 import { runWithProgress } from "../editor/build-flow.js";
 import { siteSession } from "../storage/index.js";
 import { type ImportProgress, importOutcome, quarterly } from "./import-media.js";
@@ -48,13 +48,14 @@ export type ChosenFiles = {
 };
 
 /**
- * Asks for files with Media's dialog and adds them (#2748), as an operation of its own (A14): once
+ * Asks for the files `wanted` with Media's dialog and adds them (#2748), as an operation of its own (A14): once
  * they're chosen, and not before, the progress notice counts them in, and its Cancel stops the
  * rest. Anything left out is told with `notify`, as for a drop.
  */
 export async function chooseAndImport(
   media: Pick<MediaApi, "choose" | "cancelChoose" | "onChooseProgress">,
   notify: (message: string) => void,
+  wanted: MediaWanted,
 ): Promise<ChosenFiles> {
   const operationId = crypto.randomUUID();
   const started = Promise.withResolvers<ImportProgress>();
@@ -64,7 +65,11 @@ export async function chooseAndImport(
     if (id === operationId) counted(progress);
   });
   try {
-    const answer = importOutcome(() => media.choose(siteSession(), operationId), notify);
+    const answer = importOutcome(
+      () => media.choose(siteSession(), operationId, wanted),
+      notify,
+      wanted.kind,
+    );
     // The dialog is open until the first count: no notice over it, and none if nothing is chosen.
     const first = await Promise.race([started.promise, answer.then(() => undefined)]);
     if (first === undefined) {
