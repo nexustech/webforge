@@ -37,7 +37,7 @@ The build has to run off the UI thread, in an Electron `utilityProcess`, and wor
 - **Desktop:**
   - an **Export site** button;
   - the `exportSite` IPC call, which takes a validated `SiteSnapshot` and no path (main asks for the folder with a native dialog);
-  - one `utilityProcess` per export (`src/worker/export-worker.ts`), with zod-validated messages in both directions, stopped after 10 minutes so an export can never hang;
+  - one `utilityProcess` per export (`src/worker/export-worker.ts`), with zod-validated messages in both directions, stopped after 10 minutes so an export can never hang (since #2842, after 10 minutes without progress, so a large site's export isn't stopped while it's moving);
   - errors are logged as codes only.
 
 ### Findings
