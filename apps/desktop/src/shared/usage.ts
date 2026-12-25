@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COMMAND_FAMILIES, COMMAND_IDS, type CommandId, commandFamilyOf } from "./command-ids.js";
+import { FILE_REFUSALS } from "./file-refusals.js";
 
 // The usage summary's names that both processes know (5.40, BD-1, research/product/22 §4): the
 // commands counted, the quick start's steps, and what the editor tells main it did. The summary
@@ -67,14 +68,7 @@ export const ASSISTANT_TOOL_STATES = [
 ] as const;
 
 /** Why adding files to Media left one out, or failed. */
-export const FILE_FAILURES = [
-  "unsupported",
-  "too-large",
-  "not-text",
-  "no-site",
-  "read-only",
-  "unknown",
-] as const;
+export const FILE_FAILURES = [...FILE_REFUSALS, "no-site", "read-only", "unknown"] as const;
 
 /** The quick start's steps, in order (QS-1). */
 export const QUICK_START_STEPS = ["business", "look", "pages", "details"] as const;

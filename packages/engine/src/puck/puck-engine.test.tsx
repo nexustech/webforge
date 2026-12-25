@@ -9,7 +9,13 @@ import {
   type SharedSectionId,
   type SharedSectionsDoc,
 } from "@webforge/model";
-import { boundText, type ComponentLibrary, textValue } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import {
+  boundText,
+  type ComponentLibrary,
+  textValue,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { act, Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasEngine, CanvasSize, EngineEdit, Unsubscribe } from "../canvas-engine.js";
@@ -837,6 +843,30 @@ describe("createPuckEngine", () => {
     expect(open()).toBe(false);
   });
 
+  it("shows what the site's own components drew as it arrives, and keeps it with another list (C4)", async () => {
+    const card = testComponent("pricecard0000000", { label: "Price card", place: "section" });
+    const own = () =>
+      [...element.querySelectorAll(".wf-own, .wf-not-ready")].map((e) => e.innerHTML);
+    const at = (id: string) => ({ type: card.type, props: { id } });
+    await act(async () => {
+      engine.setLibrary(withStoredComponents(library, [card]));
+      engine.applyChange({ page: { ...page, content: [at("one"), at("two")] } });
+    });
+    await settle();
+    const waiting = "“Price card” isn’t ready to show yet.";
+    expect(own()).toEqual([waiting, waiting]);
+
+    const drawings = new Map([["two", { html: "<p>Two</p>" }]]);
+    await act(async () => engine.setDrawings((id) => drawings.get(id)));
+    await settle();
+    expect(own()).toEqual([waiting, "<p>Two</p>"]);
+
+    // Another list draws every element anew; what they drew is the app's to give, not Puck's.
+    await act(async () => engine.setLibrary(withStoredComponents(library, [card])));
+    await settle();
+    expect(own()).toEqual([waiting, "<p>Two</p>"]);
+  });
+
   it("draws again only the elements that read what changed, with Puck's config as it was (#727)", async () => {
     await act(async () =>
       engine.applyChange({
@@ -935,6 +965,7 @@ describe("createPuckEngine", () => {
         pageAddress: "https://rosasbakery.co.uk/blog/spring.html",
       });
       engine.setPosts(() => undefined);
+      engine.setDrawings(() => undefined);
       engine.applyChange({ page: { ...page, content: [{ type: "Keys", props: { id: "k" } }] } });
     });
     await settle();

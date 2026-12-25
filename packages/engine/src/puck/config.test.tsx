@@ -6,6 +6,7 @@ import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
+  type OwnDrawing,
   type RenderContext,
   siteLibrary,
   slotComponent,
@@ -247,7 +248,8 @@ describe("toPuckConfig", () => {
     );
   });
 
-  it("draws a site's own component, which nothing draws yet, as a notice with its name (C1)", () => {
+  it("draws a site's own component as what it drew, or a notice with its name and why (C1, C4)", () => {
+    let drawing: OwnDrawing | undefined;
     const own = toPuckConfig(
       withStoredComponents(library, [
         testComponent("pricecard0000000", {
@@ -256,14 +258,42 @@ describe("toPuckConfig", () => {
           defaults: { title: "Ours" },
         }),
       ]),
+      undefined,
+      fixedRenderContext(() => ({ ...EDITOR_RENDER_CONTEXT, drawing: () => drawing })),
     );
     const PriceCard = (own.components["custom:pricecard0000000"] as ComponentConfig).render as (
       props: Record<string, unknown>,
     ) => ReactNode;
+    const shown = (next: OwnDrawing | undefined, props: Record<string, unknown> = {}) => {
+      drawing = next;
+      return renderToStaticMarkup(<PriceCard id="p" title="Ours" {...props} />);
+    };
+    const notice = (words: string) => `<div class="${NOT_READY_CLASS}">${words}</div>`;
 
-    expect(renderToStaticMarkup(<PriceCard id="p" title="Ours" />)).toBe(
-      `<div class="${NOT_READY_CLASS}">“Price card” isn’t ready to show yet.</div>`,
+    expect(shown(undefined)).toBe(notice("“Price card” isn’t ready to show yet."));
+    expect(shown({ problem: "untrusted" })).toBe(
+      notice("“Price card” has code you haven’t confirmed, so it isn’t shown."),
     );
+    expect(shown({ problem: "values" })).toBe(
+      notice("“Price card” can’t be shown with what’s in it now. Change it in the Edit panel."),
+    );
+    expect(shown({ problem: "code" })).toBe(
+      notice(
+        "“Price card” can’t be shown, because something is wrong in its code. You can delete it, or ask whoever made it to fix it.",
+      ),
+    );
+    expect(shown({ problem: "newer" })).toBe(
+      notice("This version of Webforge can’t show this item."),
+    );
+    expect(shown({ html: "<script>x()</script>" })).toBe(
+      notice("“Price card” has nothing to show. Change it in the Edit panel."),
+    );
+    // Drawn, with what any element's root has: its Advanced class, and the canvas's marks.
+    const classes = "wf-own relative isolate flow-root";
+    expect(shown({ html: "<p>£4</p>" })).toBe(`<div class="${classes}"><p>£4</p></div>`);
+    expect(
+      shown({ html: "<p>£4</p>" }, { hidden: true, advanced: { className: "lg:hidden" } }),
+    ).toBe(`<div class="${classes} lg:hidden" ${HIDDEN_ATTRIBUTE}=""><p>£4</p></div>`);
     // Its fields are its descriptor's, as for any component with text (and its example marks).
     expect(Object.keys(own.components["custom:pricecard0000000"]?.fields ?? {})).toEqual([
       "title",

@@ -493,6 +493,13 @@ export interface CanvasEngine {
    */
   setPosts(posts: RenderContext["posts"]): void;
   /**
+   * Shows what the site's own components drew (C4, ADR 0028), by element: their code never runs in
+   * the canvas, which cleans each drawing's HTML as it writes it, and says in the element's place
+   * why one has nothing to show. Called again as drawings arrive, with another function; only the
+   * elements whose drawing changed draw again.
+   */
+  setDrawings(drawing: RenderContext["drawing"]): void;
+  /**
    * Does `action` to the selected element. Edits are reported through {@link onUserEdit} as one
    * step each, like the same action done with the mouse. Returns false if there is nothing to do:
    * no selection, the end of the list, or an action Content mode doesn't allow.

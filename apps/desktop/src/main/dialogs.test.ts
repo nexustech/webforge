@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { DOCUMENT_EXTENSIONS } from "@webforge/model";
 import type { BaseWindow, Dialog, OpenDialogOptions, SaveDialogOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { createNativeDialogs, type DialogParts } from "./dialogs.js";
@@ -31,6 +32,8 @@ function setUp(
   };
   return { dialogs: createNativeDialogs(parts), dialog };
 }
+
+const SEVERAL = ["openFile", "multiSelections"];
 
 describe("createNativeDialogs", () => {
   it("asks where to save a new site, named after it, modal to the focused window", async () => {
@@ -71,7 +74,9 @@ describe("createNativeDialogs", () => {
 
     await expect(dialogs.project.chooseProjectToOpen()).resolves.toBe("/a");
     await expect(dialogs.export.chooseExportFolder()).resolves.toBe("/a");
-    await expect(dialogs.media.chooseMediaFiles()).resolves.toEqual(["/a", "/b"]);
+    await expect(
+      dialogs.media.chooseMediaFiles({ files: "several", kind: "any" }),
+    ).resolves.toEqual(["/a", "/b"]);
     expect(dialog.showOpenDialog.mock.calls.map(([, options]) => options?.properties)).toEqual([
       ["openFile"],
       ["openDirectory", "createDirectory", "promptToCreate"],
@@ -79,7 +84,33 @@ describe("createNativeDialogs", () => {
     ]);
     const cancelled = setUp({ open: { canceled: true, filePaths: [] } }).dialogs;
     await expect(cancelled.export.chooseExportFolder()).resolves.toBeUndefined();
-    await expect(cancelled.media.chooseMediaFiles()).resolves.toBeUndefined();
+    await expect(
+      cancelled.media.chooseMediaFiles({ files: "several", kind: "any" }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("asks for the files Media wants: how many, and of which kind (#2752)", async () => {
+    const images = ["jpg", "jpeg", "png"];
+    const documents = Object.values(DOCUMENT_EXTENSIONS);
+    for (const [wanted, title, properties, extensions] of [
+      [
+        { files: "several", kind: "any" },
+        "Add Images or Files",
+        SEVERAL,
+        [...images, ...documents],
+      ],
+      [{ files: "several", kind: "image" }, "Add Images", SEVERAL, images],
+      [{ files: "one", kind: "image" }, "Choose a Replacement", ["openFile"], images],
+      [{ files: "one", kind: "file" }, "Choose a Replacement", ["openFile"], documents],
+    ] as const) {
+      const { dialogs, dialog } = setUp();
+      await dialogs.media.chooseMediaFiles(wanted);
+      expect(dialog.showOpenDialog.mock.calls[0]?.at(-1)).toMatchObject({
+        title,
+        properties,
+        filters: [{ extensions }],
+      });
+    }
   });
 
   it("saves an export's ZIP under the site's name, as a .zip (3.3)", async () => {
