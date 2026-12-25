@@ -6,11 +6,13 @@ import { themePreset } from "@webforge/themes";
 import { userEvent, within } from "storybook/test";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
-import { fakeFonts } from "../../testing/fake-fonts.js";
 import { siteWideForTest } from "../../testing/fixtures.js";
-import { itemPreviewsForTest } from "../../testing/item-previews.js";
 import { dialogStory, scrollToTop } from "../../testing/stories.js";
-import { ownThemesForTest } from "../../testing/theme-fixtures.js";
+import {
+  ownThemesForTest,
+  paleBrand,
+  themeStudioPropsForTest,
+} from "../../testing/theme-fixtures.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
 import { ThemeStudio } from "./ThemeStudio.js";
 
@@ -21,21 +23,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Theme Studio open on `section`, with a preview strip but on Themes. */
-const openOn = (section: StudioSection): Story =>
-  dialogStory((session) => {
-    const studio = createStudio();
-    studio.setState({ open: true, section });
-    return (
-      <ThemeStudio
-        session={session}
-        studio={studio}
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        itemPreviews={itemPreviewsForTest}
-        fonts={fakeFonts}
-      />
-    );
-  });
+const openOn = (section: StudioSection, site = starterSite()): Story =>
+  dialogStory(
+    (session) => {
+      const studio = createStudio();
+      studio.setState({ open: true, section });
+      return <ThemeStudio {...themeStudioPropsForTest()} session={session} studio={studio} />;
+    },
+    { site },
+  );
 
 /** The themes as cards, live in their own colours, fonts and corners; the site's marked. */
 export const Themes: Story = openOn("themes");
@@ -45,6 +41,17 @@ export const Themes: Story = openOn("themes");
  * sample page in the theme.
  */
 export const Colours: Story = openOn("colors");
+
+/** A brand colour hard to read, with a darker shade one click away, as in the Theme tab (TS-23). */
+export const ColoursHardToRead: Story = {
+  ...openOn("colors", paleBrand()),
+  play: async () => {
+    const shade = await within(document.body).findByRole("button", {
+      name: "Use a darker shade Brand Page",
+    });
+    await scrollToTop(shade.closest("tr") ?? shade);
+  },
+};
 
 /** Colours at 1920 × 1080 px: the dialog fills the window (CT-11). */
 export const ColoursWide: Story = { ...openOn("colors"), tags: ["wide-window"] };
@@ -71,6 +78,7 @@ export const ColoursAddingWhileSavingFirst: Story = {
       studio.setState({ open: true, section: "colors" });
       return (
         <ThemeStudio
+          {...themeStudioPropsForTest()}
           session={session}
           studio={studio}
           // A version being saved first, which never finishes: the add waits.
@@ -79,9 +87,6 @@ export const ColoursAddingWhileSavingFirst: Story = {
             savingFirst: () => true,
             beforeUnaskedChange: () => new Promise<void>(() => undefined),
           }}
-          ownThemes={ownThemesForTest()}
-          itemPreviews={itemPreviewsForTest}
-          fonts={fakeFonts}
         />
       );
     },
@@ -121,11 +126,9 @@ export const MyThemes: Story = dialogStory((session) => {
   ]);
   return (
     <ThemeStudio
-      itemPreviews={itemPreviewsForTest}
-      fonts={fakeFonts}
+      {...themeStudioPropsForTest()}
       session={session}
       studio={studio}
-      siteWide={siteWideForTest()}
       ownThemes={ownThemes}
     />
   );
@@ -137,16 +140,7 @@ const componentsOn = (kind: string): Story =>
     (session) => {
       const studio = createStudio();
       studio.setState({ open: true, section: "components", kind });
-      return (
-        <ThemeStudio
-          session={session}
-          studio={studio}
-          siteWide={siteWideForTest()}
-          ownThemes={ownThemesForTest()}
-          itemPreviews={itemPreviewsForTest}
-          fonts={fakeFonts}
-        />
-      );
+      return <ThemeStudio {...themeStudioPropsForTest()} session={session} studio={studio} />;
     },
     {
       site: {

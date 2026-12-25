@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import { Select } from "@webforge/editor-ui";
+import type { ThemeSetting } from "@webforge/themes";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
+import { groupLabel } from "../theme-controls.js";
 
 /** A setting's row in Theme Studio: its name, then its control, with its help line under it. */
 export function StudioRow({
@@ -41,6 +44,55 @@ export function StudioRow({
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A {@link StudioRow}'s list of choices, named by the row and described by its help line. */
+export function StudioSelect({
+  labelId,
+  help,
+  helpId,
+  ...select
+}: Pick<ComponentProps<typeof Select>, "options" | "value"> & {
+  readonly labelId: string;
+  readonly help: string | undefined;
+  readonly helpId: string;
+  readonly onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      aria-labelledby={labelId}
+      {...(help === undefined ? {} : { "aria-describedby": helpId })}
+      className="h-7 w-44 text-xs"
+      options={select.options}
+      value={select.value}
+      onChange={(event) => select.onChange(event.currentTarget.value)}
+    />
+  );
+}
+
+/** `settings` by group, each group under its heading, its settings drawn by `row`. */
+export function SettingGroups<S extends ThemeSetting>({
+  settings,
+  row,
+}: {
+  readonly settings: readonly S[];
+  readonly row: (setting: S) => ReactNode;
+}) {
+  const groups = [...new Set(settings.map(({ group }) => group))];
+  return (
+    <div className="flex flex-col gap-3">
+      {groups.map((group) => (
+        <section key={group} aria-label={groupLabel(group)}>
+          <h3 className="m-0 mb-1 text-xs font-semibold">{groupLabel(group)}</h3>
+          {settings
+            .filter((setting) => setting.group === group)
+            .map((setting) => (
+              <Fragment key={setting.id}>{row(setting)}</Fragment>
+            ))}
+        </section>
+      ))}
     </div>
   );
 }

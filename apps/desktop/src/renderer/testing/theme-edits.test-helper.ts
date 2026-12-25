@@ -1,7 +1,7 @@
 import type { SiteDoc } from "@webforge/model";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith, siteWideForTest } from "./fixtures.js";
-import { themeAsksForTest } from "./theme-fixtures.js";
+import { type ThemeAsksForTest, themeAsksForTest } from "./theme-fixtures.js";
 
 /** A session on the starter site, the labels of its steps, and its theme now. */
 export function setUp(site: SiteDoc = starterSite()) {
@@ -26,7 +26,7 @@ export const RED = { l: 0.6, c: 0.2, h: 30 };
  * version of the site for the first; then lets it finish. What each answered.
  */
 export function whileSaving<T>(
-  ...changes: readonly ((asks: ReturnType<typeof themeAsksForTest>) => Promise<T>)[]
+  ...changes: readonly ((asks: ThemeAsksForTest) => Promise<T>)[]
 ): Promise<T[]> {
   let saved = () => {};
   const saving = new Promise<void>((resolve) => {

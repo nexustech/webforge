@@ -22,7 +22,7 @@ import { lookFieldsOf } from "../../clipboard/index.js";
 import { specOf } from "../../editor/editing/edit-panel-fields.js";
 import { provenanceOf } from "../../editor/provenance.js";
 import { isOverridden, valueAt, withValueAt } from "../../editor/responsive-value.js";
-import { STUDIO_SETTINGS } from "./studio-settings.js";
+import { TOKEN_CONTROLS } from "../theme-controls.js";
 import type { LookDraft } from "./studio-state.js";
 import { TokenRow } from "./TokenRow.js";
 
@@ -91,7 +91,7 @@ const hasControl = (library: ComponentLibrary, type: string, control: ThemeContr
  * controls (a Button), the card style for Card.
  */
 const tokensOf = (library: ComponentLibrary, type: string): readonly TokenSetting[] =>
-  STUDIO_SETTINGS.components.filter(
+  TOKEN_CONTROLS.filter(
     (control) =>
       (hasControl(library, type, "buttons") && control.group === "buttons") ||
       (type === CARD_KIND && control.id === "cards.style"),

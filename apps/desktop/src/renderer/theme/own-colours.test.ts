@@ -4,7 +4,7 @@ import { hexOf } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { RED, setUp, toastsOf, whileSaving } from "../testing/theme-edits.test-helper.js";
-import { themeAsksForTest } from "../testing/theme-fixtures.js";
+import { type ThemeAsksForTest, themeAsksForTest } from "../testing/theme-fixtures.js";
 import {
   addOneOffToOwnColors,
   addOwnColor,
@@ -18,8 +18,6 @@ import {
   withOwnColor,
 } from "./own-colours.js";
 import { withPaletteColor } from "./theme-edits.js";
-
-type Asks = ReturnType<typeof themeAsksForTest>;
 
 describe("your colours (TC-1b, #1218)", () => {
   const SKY = { l: 0.7, c: 0.12, h: 230 };
@@ -112,7 +110,7 @@ describe("your colours (TC-1b, #1218)", () => {
       if (sky === undefined) throw new Error("not added");
       useOn(session, sky);
       await whileSaving(
-        ...(changed ? [(asks: Asks) => setOwnColor(session, asks, sky, SEA)] : []),
+        ...(changed ? [(asks: ThemeAsksForTest) => setOwnColor(session, asks, sky, SEA)] : []),
         (asks) => deleteOwnColor(session, asks, sky, { kind: "oneOff" }, isColorField),
       );
       return background(session);
@@ -239,6 +237,30 @@ describe("a one-off made one of your colours (TC-3, #1221)", () => {
       await addOneOffToOwnColors(session, themeAsksForTest(), "#1f6feb", "Ocean", isColorField),
     ).toBeUndefined();
     expect(labels().at(-1)).toBe("Used a colour twice");
+  });
+
+  it("takes no more than it can, when two are added while a version is saved", async () => {
+    const { session, labels, theme } = setUp();
+    session.history.run("Nearly full", (site) => {
+      site.theme.ownColors = Array.from({ length: OWN_COLORS_MAX - 1 }, (_, n) => ({
+        id: `c${n}`,
+        name: `Colour ${n}`,
+        color: RED,
+      }));
+    });
+    twoUses(session);
+    const steps = labels().length;
+
+    const [sea, oneOff] = await whileSaving(
+      (asks) => addOwnColor(session, asks, "Sea", RED),
+      (asks) => addOneOffToOwnColors(session, asks, "#1f6feb", "Blue", isColorField),
+    );
+    expect(sea).toBeDefined();
+    expect(oneOff).toBeUndefined();
+    expect(theme().ownColors).toHaveLength(OWN_COLORS_MAX);
+    expect(labels()).toHaveLength(steps + 1);
+    // Its uses are left as they were.
+    expect(backgrounds(session)).toEqual(["[#1f6feb]/50", "[#1f6feb]"]);
   });
 });
 

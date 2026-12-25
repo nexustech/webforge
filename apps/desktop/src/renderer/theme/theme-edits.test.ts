@@ -18,7 +18,7 @@ import {
   toastsOf,
   whileSaving,
 } from "../testing/theme-edits.test-helper.js";
-import { themeAsksForTest } from "../testing/theme-fixtures.js";
+import { type ThemeAsksForTest, themeAsksForTest } from "../testing/theme-fixtures.js";
 import { TOKEN_CONTROLS } from "./theme-controls.js";
 import {
   lookReach,
@@ -99,7 +99,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     const { session, labels, theme } = setUp();
     const said = toastsOf(session);
     const lora = { family: "Lora", fallback: "serif" } as const;
-    const twice = async (change: (asks: ReturnType<typeof themeAsksForTest>) => Promise<boolean>) =>
+    const twice = async (change: (asks: ThemeAsksForTest) => Promise<boolean>) =>
       expect(await whileSaving(change, change)).toEqual([true, false]);
 
     await twice((asks) => setFont(session, asks, "heading", lora));
@@ -415,7 +415,7 @@ describe("the Theme tab's edits (2.3a)", () => {
 
     const said = toastsOf(session);
     const asks = answering(false);
-    expect(await setBrandColours(session, asks, proposal, "Logo.png")).toBe(true);
+    await setBrandColours(session, asks, proposal, "Logo.png");
     expect(asks.siteWide.asked).toEqual([]);
     expect(said).toEqual([expect.stringMatching(/^Colours from “Logo.png” used on \d+ pages?$/)]);
 
@@ -432,6 +432,11 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(reversed?.["base-100"]).toEqual(before.inverse?.["base-100"]);
     expect(theme().colors["base-100"]).toEqual(before.colors["base-100"]);
     expect(labels()).toEqual(["Changed brand colours from “Logo.png”"]);
+
+    // The same image again: they're in use, so the suggestion closes, with nothing to undo.
+    await setBrandColours(session, asks, proposal, "Logo.png");
+    expect(labels()).toHaveLength(1);
+    expect(said).toHaveLength(1);
   });
 
   it("undoes them all back to the theme it started with", async () => {

@@ -35,6 +35,18 @@ export function withOwnColor(tokens: ThemeTokens, id: string, color: Oklch): The
 }
 
 /**
+ * Adds `colour` to the person's own in `tokens`, unless it has as many as it takes: checked as the
+ * change is made, as another may have been added while it waited ({@link changeTheme}).
+ */
+function appendOwnColor(
+  tokens: ThemeTokens,
+  colour: NonNullable<ThemeTokens["ownColors"]>[number],
+): void {
+  const colors = tokens.ownColors ?? [];
+  if (colors.length < OWN_COLORS_MAX) tokens.ownColors = [...colors, colour];
+}
+
+/**
  * Adds one of the person's own colours, `name` and `color`, to the theme (TC-1b, #1218): one step.
  * Its new id, which every use of it refers to, or undefined if the theme has as many as it takes.
  */
@@ -53,7 +65,7 @@ export async function addOwnColor(
     t("theme.history.ownAdded", { name }),
     undefined,
     (tokens) => {
-      tokens.ownColors = [...(tokens.ownColors ?? []), { id, name, color }];
+      appendOwnColor(tokens, { id, name, color });
     },
   );
   return added ? id : undefined;
@@ -128,25 +140,23 @@ export function deleteOwnColor(
   if (uses.kind === "replace" && !theme(session).ownColors?.some((each) => each.id === uses.to)) {
     return Promise.resolve(false);
   }
-  let color = was.color;
-  const asOneOff = (ref: ColorRef) =>
-    formatColorRef({
-      // As it looks on the page: its shade worked out, the same everywhere from now on.
-      base: { hex: hexOf(ref.shade === undefined ? color : shadeOf(color, ref.shade)) },
-      ...(ref.opacity === undefined ? {} : { opacity: ref.opacity }),
-    });
   return changeTheme(
     session,
     asks,
     t("theme.history.ownDeleted", { name: was.name }),
     undefined,
     (tokens) => {
-      const colors = tokens.ownColors ?? [];
-      color = { ...(colors.find((each) => each.id === id)?.color ?? color) };
-      tokens.ownColors = colors.filter((each) => each.id !== id);
+      tokens.ownColors = (tokens.ownColors ?? []).filter((each) => each.id !== id);
     },
     {
-      site: (draft) => {
+      site: (draft, before) => {
+        const color = before.ownColors?.find((each) => each.id === id)?.color ?? was.color;
+        const asOneOff = (ref: ColorRef) =>
+          formatColorRef({
+            // As it looks on the page: its shade worked out, the same everywhere from now on.
+            base: { hex: hexOf(ref.shade === undefined ? color : shadeOf(color, ref.shade)) },
+            ...(ref.opacity === undefined ? {} : { opacity: ref.opacity }),
+          });
         const replaced =
           uses.kind === "replace" && draft.theme.ownColors?.some((each) => each.id === uses.to);
         rewriteOwnColorUses(draft, id, isColorField, replaced ? toOwnColor(uses.to) : asOneOff);
@@ -178,7 +188,7 @@ export async function addOneOffToOwnColors(
     t("theme.history.ownFromOneOff", { name: named }),
     undefined,
     (tokens) => {
-      tokens.ownColors = [...(tokens.ownColors ?? []), { id, name: named, color: hexToOklch(hex) }];
+      appendOwnColor(tokens, { id, name: named, color: hexToOklch(hex) });
     },
     {
       site: (draft) => {

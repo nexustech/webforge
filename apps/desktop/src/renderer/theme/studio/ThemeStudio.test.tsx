@@ -18,10 +18,12 @@ import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
-import { fakeFonts } from "../../testing/fake-fonts.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
-import { itemPreviewsForTest } from "../../testing/item-previews.js";
-import { ownThemesForTest, themePanelPropsForTest } from "../../testing/theme-fixtures.js";
+import {
+  paleBrand,
+  themePanelPropsForTest,
+  themeStudioPropsForTest,
+} from "../../testing/theme-fixtures.js";
 import { OwnThemeDialogs } from "../OwnThemeDialogs.js";
 import { ThemePanel } from "../ThemePanel.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
@@ -29,17 +31,15 @@ import { ThemeStudio, type ThemeStudioProps } from "./ThemeStudio.js";
 
 afterEach(cleanup);
 
-/** Theme Studio open on `section`, on the starter site, with a confirmation that says yes. */
-function setUp(section: StudioSection = "themes") {
-  const session = sessionWith();
+/** Theme Studio open on `section`, on `site`, the starter one by default, with a confirmation that says yes. */
+function setUp(section: StudioSection = "themes", site = starterSite()) {
+  const session = sessionWith(site);
   const studio = createStudio();
   studio.setState({ open: true, section });
   const siteWide = siteWideForTest();
   render(
     <ThemeStudio
-      itemPreviews={itemPreviewsForTest}
-      fonts={fakeFonts}
-      ownThemes={ownThemesForTest()}
+      {...themeStudioPropsForTest()}
       session={session}
       studio={studio}
       siteWide={siteWide}
@@ -63,14 +63,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     render(
       <>
         <ThemePanel {...themePanelPropsForTest()} session={session} studio={studio} />
-        <ThemeStudio
-          itemPreviews={itemPreviewsForTest}
-          fonts={fakeFonts}
-          siteWide={siteWideForTest()}
-          ownThemes={ownThemesForTest()}
-          session={session}
-          studio={studio}
-        />
+        <ThemeStudio {...themeStudioPropsForTest()} session={session} studio={studio} />
       </>,
     );
 
@@ -102,11 +95,9 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     studio.setState({ open: true, section: "themes" });
     render(
       <ThemeStudio
-        ownThemes={ownThemesForTest()}
+        {...themeStudioPropsForTest()}
         session={session}
         studio={studio}
-        siteWide={siteWideForTest()}
-        fonts={fakeFonts}
         itemPreviews={(node, device, theme) => (
           <span data-testid={`${node.type}-${device}`}>
             {JSON.stringify(theme?.colors.primary)}
@@ -177,14 +168,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       const studio = createStudio();
       studio.setState({ open: true, section: "colors" });
       render(
-        <ThemeStudio
-          itemPreviews={itemPreviewsForTest}
-          fonts={fakeFonts}
-          siteWide={siteWideForTest()}
-          ownThemes={ownThemesForTest()}
-          session={sessionWith(site)}
-          studio={studio}
-        />,
+        <ThemeStudio {...themeStudioPropsForTest()} session={sessionWith(site)} studio={studio} />,
         { wrapper: atLevel(level) },
       );
       const texts = screen.getAllByText(/ is hard to read on /).map((each) => each.textContent);
@@ -232,12 +216,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
   });
 
   it("offers a shade that reads under a colour that's hard to read, there and in one step (5.60)", async () => {
-    const { dialog, labels, session, theme, user } = setUp("colors");
-    act(() => {
-      session.history.run("Pale", (site) => {
-        site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
-      });
-    });
+    const { dialog, labels, theme, user } = setUp("colors", paleBrand());
 
     await user.click(dialog().getByRole("button", { name: "Use a darker shade Brand Page" }));
 
@@ -301,9 +280,7 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
       return (
         <>
           <ThemeStudio
-            itemPreviews={itemPreviewsForTest}
-            fonts={fakeFonts}
-            siteWide={siteWideForTest()}
+            {...themeStudioPropsForTest()}
             session={session}
             studio={studio}
             ownThemes={ownThemes}
@@ -426,11 +403,10 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
       JSON.stringify((theme ?? session.history.document.getState().theme).looks?.[type] ?? {});
     render(
       <ThemeStudio
-        ownThemes={ownThemesForTest()}
+        {...themeStudioPropsForTest()}
         session={session}
         studio={studio}
         siteWide={siteWide}
-        fonts={fakeFonts}
         itemPreviews={(node, device, theme) => (
           <span data-testid={`preview-${device}`}>{lookOf(node.type, theme)}</span>
         )}
@@ -584,16 +560,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     const session = sessionWith(site);
     const studio = createStudio();
     studio.setState({ open: true, section: "components", kind: "Button" });
-    render(
-      <ThemeStudio
-        itemPreviews={itemPreviewsForTest}
-        fonts={fakeFonts}
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={session}
-        studio={studio}
-      />,
-    );
+    render(<ThemeStudio {...themeStudioPropsForTest()} session={session} studio={studio} />);
     const button = within(screen.getByRole("region", { name: "Button" }));
     const user = userEvent.setup({ delay: null });
 
@@ -676,10 +643,8 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     studio.setState({ open: true, section: "colors" });
     render(
       <ThemeStudio
-        itemPreviews={itemPreviewsForTest}
-        fonts={fakeFonts}
+        {...themeStudioPropsForTest()}
         siteWide={siteWide}
-        ownThemes={ownThemesForTest()}
         session={session}
         studio={studio}
       />,
@@ -738,14 +703,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     const studio = createStudio();
     studio.setState({ open: true, section: "colors" });
     render(
-      <ThemeStudio
-        itemPreviews={itemPreviewsForTest}
-        fonts={fakeFonts}
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={sessionWith(site)}
-        studio={studio}
-      />,
+      <ThemeStudio {...themeStudioPropsForTest()} session={sessionWith(site)} studio={studio} />,
       {
         wrapper: atLevel("advanced"),
       },

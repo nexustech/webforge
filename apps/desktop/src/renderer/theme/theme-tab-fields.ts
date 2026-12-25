@@ -325,11 +325,18 @@ export function themeTabFields(theme: ThemeTokens, own: readonly OwnTheme[]): Ed
   return THEME_TAB_ROWS.map((row) => themeTabField(row, context));
 }
 
-/**
- * `setting`'s field as the Theme tab has it, for Theme Studio's rows of the same (5.60). A colour's
- * contrast and the person's own themes, which it draws its own way, aren't in it.
- */
-export const themeFieldOf = (setting: ThemeSetting, theme: ThemeTokens): EditPanelField =>
+/** The fonts' settings and the size of all the text, which Theme Studio draws as the tab does. */
+export type FontSetting = Extract<
+  ThemeSetting,
+  { readonly kind: "pairing" | "font" | "textScale" }
+>;
+
+/** Whether `setting` is a {@link FontSetting}. */
+export const isFontSetting = (setting: ThemeSetting): setting is FontSetting =>
+  setting.kind === "pairing" || setting.kind === "font" || setting.kind === "textScale";
+
+/** `setting`'s field as the Theme tab has it, for Theme Studio's rows of the same (5.60). */
+export const fontSettingField = (setting: FontSetting, theme: ThemeTokens): EditPanelField =>
   themeTabField(
     { setting, name: themeFieldName(setting), group: setting.group },
     { theme, own: [], issues: [] },

@@ -229,8 +229,11 @@ export async function changeTheme(
     site,
     keepBuiltIn = false,
   }: {
-    /** What else the step changes in the site, beside its theme: a deleted colour's uses (#1218). */
-    readonly site?: (draft: SiteDoc) => void;
+    /**
+     * What else the step changes in the site, beside its theme, given the theme as it was: a deleted
+     * colour's uses (#1218). Not asked when the theme has the change already, which makes no step.
+     */
+    readonly site?: (draft: SiteDoc, before: ThemeTokens) => void;
     /** Leaves a built-in theme built in: the change is the site's own choice, not the theme's. */
     readonly keepBuiltIn?: boolean;
   } = {},
@@ -249,7 +252,6 @@ export async function changeTheme(
   }
   // Read after any wait: the theme as it is when the change is made.
   const now = theme(session);
-  // What else a step changes in the site goes with its theme's change, so none is needed either.
   const next = structuredClone(now);
   recipe(next);
   if (sameJson(next, now)) return false;
@@ -262,7 +264,7 @@ export async function changeTheme(
     label,
     (draft) => {
       recipe(draft.theme);
-      site?.(draft);
+      site?.(draft, now);
       if (own !== undefined) draft.theme.own = { ...own };
     },
     reach?.toast === undefined
@@ -502,15 +504,16 @@ export function withPaletteColor(
  * "Changed brand colours from “Logo.png”", with an Undo toast (LF-15): Brand, Accent and Second accent, each
  * with its text. Reversed sections take each brand colour's hue and chroma at their own lightness
  * (#200), fitted to their own surface with their text as the page's are ({@link reversedBrand},
- * #462 review), so a reversed band stays readable.
+ * #462 review), so a reversed band stays readable. No step when the theme
+ * has them already, as when the same image is chosen again.
  */
 export async function setBrandColours(
   session: ThemeSession,
   asks: ThemeAsks,
   proposal: BrandProposal,
   image: string,
-): Promise<boolean> {
-  return changeTheme(
+): Promise<void> {
+  await changeTheme(
     session,
     asks,
     t("theme.history.image", { name: image }),
