@@ -1,7 +1,7 @@
 import { sameJson } from "@webforge/model";
 import type { DrawFailure, DrawnComponent } from "../../shared/ipc/components.js";
 import { createPerMinute } from "../../shared/per-minute.js";
-import { log } from "../log.js";
+import { log, logFailure } from "../log.js";
 import type { ComponentView, DrawJob, DrawOutcome, ViewEnd } from "./component-view.js";
 
 /** How long a component has to draw in a view that others have drawn in. */
@@ -225,7 +225,12 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
     working = true;
     clearTimeout(idle);
     for (let next = takeNext(); next !== undefined; next = takeNext()) {
-      next.settle(await drawNow(next.draw));
+      // One that couldn't even be tried holds up none of the rest.
+      const answer = await drawNow(next.draw).catch((error: unknown) => {
+        logFailure("Webforge could not try to draw a site's own component", error);
+        return failed("unknown");
+      });
+      next.settle(answer);
     }
     working = false;
     const rest = () => {

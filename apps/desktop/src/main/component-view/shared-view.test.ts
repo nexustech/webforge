@@ -253,6 +253,16 @@ describe("createSharedView (6.23)", () => {
     expect(draws.at(-1)).toBe("y@3 10000");
   });
 
+  it("goes on to the next draw after one that couldn't be tried", async () => {
+    let asked = 0;
+    const { said } = setUp(undefined, () => {
+      asked += 1;
+      if (asked === 1) throw new Error("No windows");
+      return true;
+    });
+    expect(await Promise.all([said("x"), said("y")])).toEqual(["unknown", "drawn"]);
+  });
+
   it("starts no second view once Webforge is quitting", async () => {
     let quitting = false;
     const { said, views, shared } = setUp(
