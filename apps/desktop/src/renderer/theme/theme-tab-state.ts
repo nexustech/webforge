@@ -1,7 +1,6 @@
 import { optionGroupKey } from "@webforge/editor-ui";
-import { THEME_SETTING_GROUPS } from "@webforge/themes";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { themeTabGroupOf } from "./theme-tab-fields.js";
+import { FOLDED, themeTabGroupOf } from "./theme-tab-fields.js";
 
 /** What the Theme tab keeps while the window is open, through a change of tab and of mode. */
 export type ThemeTabState = {
@@ -20,7 +19,7 @@ const groupKey = (id: string) => optionGroupKey("content", id);
 /** A Theme tab's state as the window opens. */
 export const createThemeTabState = (): StoreApi<ThemeTabState> =>
   createStore<ThemeTabState>()(() => ({
-    closed: THEME_SETTING_GROUPS.filter((group) => group.folded).map(({ id }) => groupKey(id)),
+    closed: [...FOLDED].map(groupKey),
   }));
 
 /** Asks the tab to show field `name`, with its group open: a folded one isn't drawn. */

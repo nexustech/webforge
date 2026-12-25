@@ -3,6 +3,7 @@
 exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
 [
   {
+    "alsoCalled": "theme",
     "group": "content",
     "help": "Plain and bright, a neutral start for any business",
     "helpAmong": [
@@ -128,6 +129,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "light",
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -146,6 +148,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -164,6 +167,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -182,6 +186,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -200,6 +205,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -598,6 +604,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "help": "Plain and clear, for any business",
     "helpAmong": [
@@ -690,6 +697,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "simple",
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "kind": "font",
     "label": "Headings",
@@ -704,6 +712,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     },
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "kind": "font",
     "label": "Body text",
@@ -718,6 +727,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     },
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "help": "For text whose Font is set to Accent in its Style tab.",
     "kind": "font",
@@ -733,6 +743,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     },
   },
   {
+    "alsoCalled": "text sizes",
     "group": "content",
     "kind": "select",
     "label": "Text size",
@@ -1190,6 +1201,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "sm",
   },
   {
+    "alsoCalled": "animations",
     "group": "content",
     "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
     "kind": "select",
@@ -1216,6 +1228,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "off",
   },
   {
+    "alsoCalled": "headings",
     "group": "content",
     "kind": "select",
     "label": "Heading letters",
@@ -1241,6 +1254,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "normal",
   },
   {
+    "alsoCalled": "headings",
     "group": "content",
     "kind": "select",
     "label": "Heading letter spacing",
@@ -1266,6 +1280,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "normal",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button shape",
@@ -1291,6 +1306,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "rounded",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button size",
@@ -1316,6 +1332,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "m",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button style",
@@ -1363,6 +1380,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "always",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of boxes and cards",
@@ -1400,6 +1418,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "m",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of buttons and fields",
@@ -1437,6 +1456,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "s",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of checkboxes and badges",
@@ -1474,6 +1494,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "m",
   },
   {
+    "alsoCalled": "images",
     "group": "content",
     "kind": "select",
     "label": "Image corners",
@@ -1499,6 +1520,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "rounded",
   },
   {
+    "alsoCalled": "cards",
     "group": "content",
     "kind": "select",
     "label": "Card style",
@@ -1524,6 +1546,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "flat",
   },
   {
+    "alsoCalled": "sections",
     "group": "content",
     "kind": "select",
     "label": "Section backgrounds",
@@ -1545,6 +1568,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "plain",
   },
   {
+    "alsoCalled": "spacing",
     "group": "content",
     "kind": "select",
     "label": "Room around things",
@@ -1570,6 +1594,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     "value": "normal",
   },
   {
+    "alsoCalled": "shadows",
     "group": "content",
     "kind": "select",
     "label": "Shadows",
@@ -1646,6 +1671,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
 exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
 [
   {
+    "alsoCalled": "theme",
     "group": "content",
     "kind": "select",
     "label": "Theme",
@@ -1723,6 +1749,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "from-a-newer-version",
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -1741,6 +1768,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -1759,6 +1787,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -1777,6 +1806,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -1795,6 +1825,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -2193,6 +2224,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "warnings": [],
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "help": "These fonts aren't one of the listed pairs",
     "helpAmong": [
@@ -2289,6 +2321,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "own",
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "kind": "font",
     "label": "Headings",
@@ -2303,6 +2336,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     },
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "kind": "font",
     "label": "Body text",
@@ -2317,6 +2351,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     },
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "help": "For text whose Font is set to Accent in its Style tab.",
     "kind": "font",
@@ -2332,6 +2367,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     },
   },
   {
+    "alsoCalled": "text sizes",
     "group": "content",
     "kind": "select",
     "label": "Text size",
@@ -2793,6 +2829,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "sm",
   },
   {
+    "alsoCalled": "animations",
     "group": "content",
     "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
     "kind": "select",
@@ -2819,6 +2856,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "lively",
   },
   {
+    "alsoCalled": "headings",
     "group": "content",
     "kind": "select",
     "label": "Heading letters",
@@ -2844,6 +2882,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "normal",
   },
   {
+    "alsoCalled": "headings",
     "group": "content",
     "kind": "select",
     "label": "Heading letter spacing",
@@ -2869,6 +2908,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "normal",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button shape",
@@ -2894,6 +2934,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "rounded",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button size",
@@ -2919,6 +2960,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "m",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button style",
@@ -2966,6 +3008,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "always",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of boxes and cards",
@@ -3003,6 +3046,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "m",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of buttons and fields",
@@ -3040,6 +3084,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "s",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of checkboxes and badges",
@@ -3077,6 +3122,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "m",
   },
   {
+    "alsoCalled": "images",
     "group": "content",
     "kind": "select",
     "label": "Image corners",
@@ -3102,6 +3148,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "rounded",
   },
   {
+    "alsoCalled": "cards",
     "group": "content",
     "kind": "select",
     "label": "Card style",
@@ -3127,6 +3174,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "flat",
   },
   {
+    "alsoCalled": "sections",
     "group": "content",
     "kind": "select",
     "label": "Section backgrounds",
@@ -3148,6 +3196,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "plain",
   },
   {
+    "alsoCalled": "spacing",
     "group": "content",
     "kind": "select",
     "label": "Room around things",
@@ -3173,6 +3222,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     "value": "normal",
   },
   {
+    "alsoCalled": "shadows",
     "group": "content",
     "kind": "select",
     "label": "Shadows",
@@ -3249,6 +3299,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
 exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as theirs 1`] = `
 [
   {
+    "alsoCalled": "theme",
     "group": "content",
     "help": "A theme of your own, which began as “Light”",
     "helpAmong": [
@@ -3374,6 +3425,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "own:th-0000000001",
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -3392,6 +3444,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -3410,6 +3463,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -3428,6 +3482,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -3446,6 +3501,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "warnings": [],
   },
   {
+    "alsoCalled": "colours",
     "code": false,
     "group": "content",
     "kind": "themeColor",
@@ -3844,6 +3900,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "warnings": [],
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "help": "Plain and clear, for any business",
     "helpAmong": [
@@ -3936,6 +3993,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "simple",
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "kind": "font",
     "label": "Headings",
@@ -3950,6 +4008,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     },
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "kind": "font",
     "label": "Body text",
@@ -3964,6 +4023,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     },
   },
   {
+    "alsoCalled": "fonts",
     "group": "content",
     "help": "For text whose Font is set to Accent in its Style tab.",
     "kind": "font",
@@ -3979,6 +4039,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     },
   },
   {
+    "alsoCalled": "text sizes",
     "group": "content",
     "kind": "select",
     "label": "Text size",
@@ -4436,6 +4497,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "sm",
   },
   {
+    "alsoCalled": "animations",
     "group": "content",
     "help": "How sections move in as visitors scroll to them. A section's own Entrance animation wins.",
     "kind": "select",
@@ -4462,6 +4524,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "off",
   },
   {
+    "alsoCalled": "headings",
     "group": "content",
     "kind": "select",
     "label": "Heading letters",
@@ -4487,6 +4550,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "normal",
   },
   {
+    "alsoCalled": "headings",
     "group": "content",
     "kind": "select",
     "label": "Heading letter spacing",
@@ -4512,6 +4576,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "normal",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button shape",
@@ -4537,6 +4602,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "rounded",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button size",
@@ -4562,6 +4628,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "m",
   },
   {
+    "alsoCalled": "buttons",
     "group": "content",
     "kind": "select",
     "label": "Button style",
@@ -4609,6 +4676,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "always",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of boxes and cards",
@@ -4646,6 +4714,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "m",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of buttons and fields",
@@ -4683,6 +4752,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "s",
   },
   {
+    "alsoCalled": "corners",
     "group": "content",
     "kind": "select",
     "label": "Corners of checkboxes and badges",
@@ -4720,6 +4790,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "m",
   },
   {
+    "alsoCalled": "images",
     "group": "content",
     "kind": "select",
     "label": "Image corners",
@@ -4745,6 +4816,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "rounded",
   },
   {
+    "alsoCalled": "cards",
     "group": "content",
     "kind": "select",
     "label": "Card style",
@@ -4770,6 +4842,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "flat",
   },
   {
+    "alsoCalled": "sections",
     "group": "content",
     "kind": "select",
     "label": "Section backgrounds",
@@ -4791,6 +4864,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "plain",
   },
   {
+    "alsoCalled": "spacing",
     "group": "content",
     "kind": "select",
     "label": "Room around things",
@@ -4816,6 +4890,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     "value": "normal",
   },
   {
+    "alsoCalled": "shadows",
     "group": "content",
     "kind": "select",
     "label": "Shadows",
