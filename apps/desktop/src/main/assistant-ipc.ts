@@ -23,12 +23,16 @@ export function assistantCallsFeature(deps: AssistantCallsDeps): CallsFeature {
       registerDomain(ipc, isTrustedSender, assistantChannels, {
         status: () => service.status(),
         setEnabled: (enabled, version) => service.setEnabled(enabled, version),
+        deleteKeysLeft: () => service.deleteKeysLeft(),
         update: (settings) => service.update(settings),
         signIn: (mode) => service.signIn(mode),
         finishSignIn: (code) => service.finishSignIn(code),
         cancelSignIn: async () => {
           await service.cancelSignIn();
         },
+        gitHubCode: () => service.gitHubCode(),
+        gitHubSignedIn: () => service.gitHubSignedIn(),
+        gitHubSignOut: () => service.gitHubSignOut(),
         setKey: (key) => service.setKey(key),
         models: () => service.models(),
         siteConsent: (session) => service.siteConsent(session),

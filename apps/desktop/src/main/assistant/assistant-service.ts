@@ -7,7 +7,11 @@ import type { AssistantService } from "../assistant-ipc.js";
 import type { FileCredentialStore } from "../credential-store.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { createAssistantHeld } from "./assistant-held.js";
-import { createAssistantKeys } from "./assistant-keys.js";
+import {
+  type AssistantKeys,
+  type AssistantKeysOptions,
+  createAssistantKeys,
+} from "./assistant-keys.js";
 import { type EndpointResult, providerOf } from "./assistant-providers.js";
 import {
   type AssistantReplies,
@@ -15,7 +19,13 @@ import {
   createAssistantReplies,
   type Preflight,
 } from "./assistant-replies.js";
-import { covers, createAssistantSettings, givenFor, monthOf } from "./assistant-settings.js";
+import {
+  covers,
+  createAssistantSettings,
+  givenFor,
+  keysLeftOf,
+  monthOf,
+} from "./assistant-settings.js";
 import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
@@ -44,6 +54,8 @@ export type AssistantServiceOptions = Pick<
   readonly dir: string;
   readonly credentials: FileCredentialStore;
   readonly signIn: OpenRouterSignIn;
+  /** GitHub's sign-in (6.37b), documented on `AssistantKeysOptions`. */
+  readonly gitHub: AssistantKeysOptions["gitHub"];
   /** The app's name, for OpenRouter's title header: it carries no content. */
   readonly appName: string;
   readonly now?: () => Date;
@@ -55,7 +67,8 @@ export type AssistantServiceOptions = Pick<
  * adding a reply's cost.
  */
 export type Assistant = AssistantService &
-  Pick<AssistantReplies, "endAll"> & {
+  Pick<AssistantReplies, "endAll"> &
+  Pick<AssistantKeys, "endGitHubSignIn" | "freshGitHubToken"> & {
     /** Each site's conversation, by its project id, in memory only (§6): the replies keep it. */
     readonly conversations: Map<string, ConversationTurn[]>;
     /**
@@ -83,6 +96,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       forgetKeysOf: (from, to) => keys.forgetKeysOf(from, to),
       leaving: () => keys.leaving(),
       forgetAll: () => keys.forgetAll(),
+      forgetLeft: (names) => keys.forgetLeft(names),
+      undeleted: () => keys.undeleted(),
     },
     projectOf: options.projectOf,
     emit: options.emit,
@@ -91,6 +106,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   const keys = createAssistantKeys({
     credentials: options.credentials,
     signIn: options.signIn,
+    gitHub: options.gitHub,
     fetchFn: options.fetchFn,
     settings,
     changed,
@@ -128,8 +144,10 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     const chosen = providerOf(file.provider);
     const hasKey = chosen.key !== null && (await options.credentials.get(chosen.key.name)) !== null;
     const now = chosen.reach;
+    const enabled =
+      file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now);
     const status: AssistantStatus = {
-      enabled: file.consentVersion === ASSISTANT_CONSENT_VERSION && covers(file.consentReach, now),
+      enabled,
       consentVersion: file.consentVersion,
       consentReach: givenFor(file.consentReach),
       provider: chosen.status(hasKey),
@@ -138,6 +156,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       month: monthOf(file),
       reviewBeforeApplying: file.reviewBeforeApplying,
       allowRetainingModels: file.allowRetainingModels,
+      keyNotDeleted: await keys.anyKept(keysLeftOf(file), chosen.key?.name),
     };
     return { status, chosen, hasKey };
   };
@@ -182,10 +201,16 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     conversations: replies.conversations,
     status,
     setEnabled: settings.setEnabled,
+    deleteKeysLeft: settings.deleteKeysLeft,
     update: settings.update,
     signIn: keys.signIn,
     finishSignIn: keys.finishSignIn,
     cancelSignIn: keys.cancelSignIn,
+    gitHubCode: keys.gitHubCode,
+    gitHubSignedIn: keys.gitHubSignedIn,
+    gitHubSignOut: keys.gitHubSignOut,
+    endGitHubSignIn: keys.endGitHubSignIn,
+    freshGitHubToken: keys.freshGitHubToken,
     setKey: keys.setKey,
     models: keys.models,
     siteConsent: settings.siteConsent,

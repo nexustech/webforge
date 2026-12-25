@@ -2,8 +2,10 @@ import { t } from "@webforge/i18n/main";
 import type { Net, Shell } from "electron";
 import { ASSISTANT_APP_ID } from "../shared/ipc/ai.js";
 import { type AssistantEvent, assistantEvents } from "../shared/ipc/assistant.js";
+import { localDay } from "../shared/local-day.js";
 import type { AiAppsFeature } from "./ai-apps/ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
+import { COPILOT_OFFERED } from "./assistant/assistant-providers.js";
 import {
   type Assistant,
   type AssistantServiceOptions,
@@ -45,11 +47,16 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
   let service: Assistant | undefined;
   /** Whatever is under way ends: no Cancel or Stop will come from a page that's gone (#2671). */
   const endAll = () => service?.endAll();
+  /** The page showing GitHub's code goes with the window's page: no site's, so no site ends it. */
+  const pageGone = () => {
+    endAll();
+    service?.endGitHubSignIn();
+  };
   return {
     // A site closed, or another opened over it: its drafts and replies end with it.
     site: { closed: endAll },
     // The window's page going (a reload, a hand-off's, the window closed): its own end (#2682).
-    page: { loading: endAll, gone: endAll },
+    page: { loading: pageGone, gone: pageGone },
     register(ipc, isTrustedSender) {
       const made = createAssistantService({
         dir: deps.userData,
@@ -59,13 +66,17 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
         signIn: createOpenRouterSignIn({
           fetchFn,
           openExternal,
-          keyLabel: () =>
-            t("assistant.signIn.keyLabel", { date: new Date().toISOString().slice(0, 10) }),
+          // The person's own day, as the rest of the app dates things (#2783).
+          keyLabel: () => t("assistant.signIn.keyLabel", { date: localDay() }),
           donePage: () => ({
             title: t("assistant.signIn.donePageTitle"),
             body: t("assistant.signIn.donePage"),
           }),
         }),
+        gitHub: {
+          offered: COPILOT_OFFERED,
+          clientId: import.meta.env.MAIN_VITE_GITHUB_CLIENT_ID,
+        },
         projectOf: (session) =>
           deps.site.staleReason(session) === undefined ? deps.site.projectId() : undefined,
         emit: (event: AssistantEvent) => sendEvent(deps.window(), assistantEvents.event, event),

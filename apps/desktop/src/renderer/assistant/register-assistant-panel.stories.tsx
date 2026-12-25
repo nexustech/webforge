@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { takingClicks } from "@webforge/editor-ui/stories";
+import { expect, screen, waitFor, within } from "storybook/test";
 import {
   createFakeAssistant,
   earlierTurn,
@@ -7,6 +8,7 @@ import {
   type FakeAssistantOptions,
   type FakeReply,
   NEWER_VERSION_STATUS,
+  serverStatus,
 } from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { panelStory } from "../testing/stories.js";
@@ -66,6 +68,25 @@ export const Off: Story = story({
 
 /** A provider only a newer version knows was chosen (6.37a): Settings chooses another. */
 export const NewerVersionProvider: Story = story({ status: NEWER_VERSION_STATUS });
+
+/**
+ * Asked again for a new provider, and Turn On couldn't be done (#2754): the question gives way to
+ * the line above the panel's button, which asks it again, in the app's smallest window.
+ */
+export const TurnOnFailed: Story = {
+  ...story({ status: serverStatus("ai.example.org"), settingsFail: true }),
+  tags: ["short-window"],
+  play: async ({ canvas, userEvent }) => {
+    // The consent's own button: the panel's is behind it.
+    const consent = await screen.findByRole("dialog", { name: "Turn On the Assistant?" });
+    await userEvent.click(
+      await takingClicks(within(consent).findByRole("button", { name: "Turn On" })),
+    );
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't turn the assistant/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(canvas.getByRole("button", { name: "Turn On" })).toBeVisible();
+  },
+};
 
 /** The first time on a site: its own yes first. */
 export const SiteNotAsked: Story = story({ siteConsent: { asked: false, allowed: false } });
