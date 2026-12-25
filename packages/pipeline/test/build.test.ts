@@ -2180,6 +2180,101 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
         code: "unreadable-image",
         image: "banner",
       });
+
+      // Cancelled as it reads the picture: cancelled, not a picture to mend.
+      const stop = new AbortController();
+      const stopping = {
+        ...gone,
+        readMedia: async () => {
+          stop.abort();
+          return undefined;
+        },
+      };
+      await expect(
+        buildSite(site, siteLibrary, stopping, { signal: stop.signal }),
+      ).rejects.toMatchObject({ code: "cancelled" });
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
+describe("buildSite: a page shorter than the window (#2809)", () => {
+  const section = (id: string, props: Record<string, unknown> = {}) => ({
+    type: "TextSection",
+    props: { id, title: "Our story", text: "<p>Since 1998.</p>", ...props },
+  });
+  /** sampleSite's home page alone, holding `content`, with a centred Header, no `flex-1` in it. */
+  const siteOf = (content: NodeDoc[], striped = false): SiteSnapshot => {
+    const base = sampleSite();
+    const [home] = base.pages;
+    if (home === undefined) throw new Error("No home page");
+    return {
+      ...base,
+      theme: {
+        ...DEFAULT_THEME,
+        preset: "styled",
+        sections: { rhythm: striped ? "alternating" : "plain" },
+      },
+      layout: {
+        header: [{ type: "Header", props: { id: "header", siteName: "Rosa", variant: "centred" } }],
+        footer: base.layout.footer,
+      },
+      pages: [{ ...home, doc: { root: { props: {} }, content } }],
+    };
+  };
+  const PLAIN = '<main id="main" class="flex-1">';
+  const COLUMN = '<main id="main" class="flex flex-1 flex-col">';
+
+  it(
+    "makes main a column only for a page that ends in a coloured or a striped section",
+    async () => {
+      const [a, b] = [section("a"), section("b")];
+      const built = async (site: SiteSnapshot) => {
+        const exported = await buildSite(site, siteLibrary, resources);
+        return {
+          html: text(exported, "index.html"),
+          css: text(exported, fileNamed(exported, /^assets\/css\//)),
+        };
+      };
+      const plain = await built(siteOf([a, b]));
+      expect(plain.html).toContain(PLAIN);
+      expect(plain.html).not.toContain("mt-auto");
+      // The page template's own class, whatever the page's Header uses.
+      expect(plain.css).toMatch(/\.flex-1 \{/);
+      expect(plain.css).not.toMatch(/\.mt-auto \{/);
+
+      const coloured = await built(siteOf([a, section("b", { colors: "inverse" })]));
+      expect(coloured.html).toContain(COLUMN);
+      expect(coloured.css).toMatch(/\.mt-auto \{/);
+
+      const striped = await built(siteOf([a, b], true));
+      expect(striped.html).toContain(COLUMN);
+      expect(striped.html.match(/mt-auto/g)).toHaveLength(1);
+
+      // The person's own margins, which a column changes: the page as it was.
+      const css = "section { max-width: 60rem; margin: 0 auto; }";
+      const style = `<style>${css}</style>`;
+      const none = { css: "", js: "", head: "", bodyEnd: "" };
+      const last = section("b", { colors: "inverse" });
+      const holding: NodeDoc = {
+        type: "Section",
+        props: {
+          id: "holding",
+          content: [{ type: "CustomCode", props: { id: "own", code: style } }],
+        },
+      };
+      const sites = [
+        ...[{ css }, { head: style }, { bodyEnd: style }].map((code) => ({
+          ...siteOf([a, last]),
+          code: { ...none, ...code },
+        })),
+        siteOf([holding, last]),
+      ];
+      for (const site of sites) {
+        const centred = await built(site);
+        expect(centred.html).toContain(PLAIN);
+        expect(centred.html).not.toContain("mt-auto");
+      }
     },
     scaledTestTimeout(60_000),
   );

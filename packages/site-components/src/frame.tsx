@@ -30,7 +30,14 @@ import {
   SECTION_ENTRANCE_FIELDS,
   sectionEntrance,
 } from "./motion.js";
-import type { DefaultsOf, FieldDef, RenderContext, RenderPropsOf, ValuesOf } from "./schema.js";
+import type {
+  DefaultsOf,
+  FieldDef,
+  RenderContext,
+  RenderPropsOf,
+  SpareHeight,
+  ValuesOf,
+} from "./schema.js";
 import {
   PageHeadingHere,
   SectionSubtitleAppearance,
@@ -329,6 +336,17 @@ type SectionPlace = {
   readonly joined: boolean;
 };
 
+/** The classes on the section that takes a short page's spare height (`RenderContext.spareHeight`). */
+const SPARE_HEIGHT = { above: "mt-auto", grows: "grow content-center" } as const;
+
+const spareHeightClasses = ({ grows }: SpareHeight): string =>
+  grows ? SPARE_HEIGHT.grows : SPARE_HEIGHT.above;
+
+/** Each class of {@link SPARE_HEIGHT}, which only an exported page has: Site Check knows them. */
+export const SPARE_HEIGHT_CLASSES: readonly string[] = Object.values(SPARE_HEIGHT).flatMap(
+  (classes) => classes.split(" "),
+);
+
 /** A section's frame when it says nothing: the page's own background (#1997). */
 const PAGE_BACKGROUND = () => "bg-base-100";
 
@@ -465,6 +483,10 @@ export function defineSection<const F extends Fields, const Variant extends stri
         `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
         backgroundClasses(stored),
+        // It takes the height left over on a page shorter than the window (#2809).
+        props.context.spareHeight?.section === props.id
+          ? spareHeightClasses(props.context.spareHeight)
+          : "",
       ].filter((part) => part !== "");
       const theme = stored.colors === "inverse" ? { "data-theme": INVERSE_THEME } : {};
       const framed = (

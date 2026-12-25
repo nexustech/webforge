@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    // The repository skips every .d.ts, and contract.d.ts is written by hand: a mistake in it would
+    // go unseen. Its tests are a project of their own, tsconfig.test.json, as this checks the types
+    // of whatever a project loads.
+    "skipLibCheck": false
+  },
+  "include": ["src"],
+  "exclude": ["src/*.test.ts", "src/*.test.tsx", "src/*.test-helper.tsx"]
+}

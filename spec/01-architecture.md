@@ -108,6 +108,7 @@ wforge/
 │   ├── commands/                Typed queries and commands for AI apps (F-AI-1) and the built-in assistant (6.9a–d), over model + history
 │   ├── errors/                  WebforgeError (a code, never shown) and errorCode, what a log may say about an error
 │   ├── mcp-bridge/              Small stdio bridge to the local MCP server, for AI apps that speak only stdio (ADR 0021)
+│   ├── component/               What a site's own components import: defineCustomComponent, RichText and their types (ADR 0028)
 │   ├── site-components/         Section & element components, fields, daisyUI markup, webforge.js behaviours
 │   ├── templates/               Starting templates and their pictures, page recipes, the quick start's business details
 │   ├── themes/                  Curated themes, fonts catalogue, theme → Tailwind @theme generation
@@ -129,6 +130,7 @@ wforge/
 - `model`, `history`, `storage`, `pipeline`, `publish` are **framework-free** (no React), except `pipeline` rendering through `site-components`.
 - **Only `engine` imports Puck.** Only `editor-ui` and `apps/desktop/renderer` import shadcn/ui.
 - Renderer code never imports Node built-ins; main-process code never imports React.
+- `component` imports nothing but React, and only the hidden view that draws a site's own components loads it.
 - `site-components` must not import editor code. Its output must render to static HTML.
 - `commands` is framework-free: no React and no Puck. It reads field schemas from a React-free catalogue entry point that `site-components` exports as plain zod data.
 

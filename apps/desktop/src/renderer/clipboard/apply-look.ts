@@ -41,9 +41,12 @@ export type LookSession = Pick<EditorSession, "history" | "ui" | "library" | "ed
 /**
  * The fields of `component` a look holds (2.22, ST-1; CT-1): its Appearance group's, with its hover
  * row, and *Style this ‹component›…*'s deeper groups (3.13b), the look it can pass on. In the order
- * the component has them.
+ * the component has them. None for a site's own component (ADR 0028), whose fields are its own
+ * whatever they're called: if those are ever given Webforge's Appearance group, this is the line to
+ * change.
  */
 export function lookFieldsOf(component: ComponentDef): string[] {
+  if (component.stored !== undefined) return [];
   return Object.keys(component.fields).filter((name) =>
     (LOOK_FIELDS as readonly string[]).includes(name),
   );

@@ -1,4 +1,4 @@
-import { type StoredComponent, storedComponentSchema } from "./components.js";
+import { COMPONENT_CONTRACT, type StoredComponent, storedComponentSchema } from "./components.js";
 import type { NodeDoc } from "./documents.js";
 import { mediaIdSchema } from "./ids.js";
 import { crc32 } from "./image-size.js";
@@ -148,7 +148,7 @@ export function testComponent(
       defaults: { text: "New" },
       ...descriptor,
     },
-    contract: 1,
+    contract: COMPONENT_CONTRACT,
     kept: false,
   });
 }

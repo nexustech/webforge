@@ -1,6 +1,7 @@
 import { COMPONENT_SOURCE_MAX } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { compileComponent } from "./compile-component.js";
+import { runComponent } from "./testing.js";
 
 /** Why `source` is refused, each as `reason@line`, or nothing when it compiles. */
 function refusals(source: string): string[] {
@@ -29,25 +30,10 @@ function codeOf(source: string): string {
   return result.code;
 }
 
-/** Runs a compiled module with the modules it asks for, as the hidden view will (C3). */
-function run(source: string, modules: Record<string, unknown>) {
-  const asked: string[] = [];
-  const module = { exports: {} as Record<string, unknown> };
-  new Function("module", "exports", "require", codeOf(source))(
-    module,
-    module.exports,
-    (name: string) => {
-      asked.push(name);
-      return modules[name];
-    },
-  );
-  return { exports: module.exports, asked };
-}
-
 describe("a component that compiles", () => {
   it("is a CommonJS module that asks for React, its JSX runtime and Webforge's helpers", () => {
     const jsx = (type: unknown, props: unknown) => ({ type, props });
-    const { exports, asked } = run(PRICE_CARD, {
+    const { exports, asked } = runComponent(PRICE_CARD, {
       react: { useId: () => "a1" },
       "react/jsx-runtime": { jsx },
       "@webforge/component": { defineCustomComponent: (each: unknown) => each },
@@ -71,7 +57,7 @@ import {
 import e, * as all from "react";
 export default [a, d, e, all.c, new Error().stack];`;
     const react = { __esModule: true, default: 3, b: 1, c: 2 };
-    const values = run(source, { react }).exports.default as unknown[];
+    const values = runComponent(source, { react }).exports.default as unknown[];
     expect(values.slice(0, 4)).toEqual([1, 2, 3, 2]);
     // The function's two lines come first.
     expect(values[4]).toMatch(/<anonymous>:9:/);
@@ -99,14 +85,15 @@ const value = (() => 1) as () => number
 ${between}
 (() => { ran = 1 })()
 export default [value, ran];`;
-    const [value, ran] = run(source, {}).exports.default as [() => number, number];
+    const [value, ran] = runComponent(source, {}).exports.default as [() => number, number];
     expect([value(), ran]).toEqual([1, 1]);
   });
 
   it("may have a pasted icon's attributes, by the names React has for them", () => {
     const jsx = (_: unknown, props: unknown) => props;
     const source = `export default () => <use xlink:href="#a" xml:space={"b"} data-c="1" />`;
-    const draw = run(source, { "react/jsx-runtime": { jsx } }).exports.default as () => unknown;
+    const draw = runComponent(source, { "react/jsx-runtime": { jsx } }).exports
+      .default as () => unknown;
     expect(draw()).toEqual({ xlinkHref: "#a", xmlSpace: "b", "data-c": "1" });
   });
 
@@ -170,7 +157,7 @@ export default [value, ran];`;
   // sucrase's own fault, unlike TypeScript: with the type gone, the next line's `(` calls `f`.
   it.each(["f as any", "f satisfies any"])("runs %s on into a line that starts with (", (typed) => {
     const source = `const f = (a?: number) => a;\nconst b = ${typed}\n(1)\nexport default b;`;
-    expect(run(source, {}).exports.default).toBe(1);
+    expect(runComponent(source, {}).exports.default).toBe(1);
   });
 
   // The check is no boundary (ADR 0028 point 1): the hidden view's policy, with no `unsafe-eval`,

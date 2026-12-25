@@ -5,14 +5,14 @@ title: Header, Footer, announcements and shared sections
 summary: The parts that are the same on every page, an announcement bar above them, and sections you share between pages.
 components: [Header, Footer, FooterColumn, MenuLinks, AnnouncementBar]
 related: [pages, layers, add-panel, site-check]
-updated: 2026-12-16
+updated: 2026-12-24
 ---
 
 # Header, Footer, announcements and shared sections
 
 ## Header and Footer
 
-The **Header**, at the top, and the **Footer**, at the bottom, are the same on every page. Change them on any page and every page changes. While you edit one, a line above the page says how many pages the change applies to.
+The **Header**, at the top, and the **Footer**, at the bottom, are the same on every page. On a page shorter than the visitor's window, the Footer sits at the foot of the window. Change them on any page and every page changes. While you edit one, a line above the page says how many pages the change applies to.
 
 **Header** options:
 

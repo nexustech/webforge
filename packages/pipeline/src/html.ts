@@ -7,6 +7,9 @@ export { escapeHtml };
 /** Classes on every page's `<body>`; the pipeline adds them to the CSS candidates. */
 export const BODY_CLASS = "flex min-h-screen flex-col bg-base-100 font-sans text-base-content";
 
+/** The classes on a page's `<main>`, a column where `RenderedPage.mainColumn` says so. */
+export const mainClass = (column: boolean): string => (column ? "flex flex-1 flex-col" : "flex-1");
+
 /** Everything one exported page's HTML document is made of. */
 export type PageDocument = {
   readonly language: string;
@@ -23,6 +26,8 @@ export type PageDocument = {
   readonly customScript?: string;
   readonly header: string;
   readonly main: string;
+  /** Its `<main>` is a column, for the section that takes a short page's spare height (#2809). */
+  readonly mainColumn: boolean;
   readonly footer: string;
   /**
    * The single-picture lightbox its Images that open larger share (#646), after the Footer, or
@@ -101,7 +106,7 @@ ${head.join("\n")}
 </head>
 <body class="${BODY_CLASS}">
 ${sharedRegion("Header", page.header)}
-<main id="main" class="flex-1">
+<main id="main" class="${mainClass(page.mainColumn)}">
 ${page.main}
 </main>
 ${sharedRegion("Footer", page.footer)}

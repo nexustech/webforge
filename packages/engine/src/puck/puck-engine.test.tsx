@@ -927,6 +927,8 @@ describe("createPuckEngine", () => {
       );
       engine.setLooks({ Button: { lookCorners: "full" } });
       engine.setDarkGrounds({ colors: ["neutral"], inverse: [] });
+      engine.setStriped(true);
+      engine.setOwnMargins(true);
       engine.setItem({
         item: () => undefined,
         emptyItem: () => "Add it",

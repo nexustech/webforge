@@ -766,6 +766,18 @@ describe("Editor", () => {
     expect(engine.setCustomCss).toHaveBeenLastCalledWith("");
   });
 
+  it("tells the canvas whether any of the site's code sets margins, as the export reads it (#2809)", async () => {
+    expect(engine.setOwnMargins).toHaveBeenLastCalledWith(false);
+    await act(async () =>
+      session.edit("props", "Edited site code", (draft) => {
+        draft.code.bodyEnd = "<style>section { margin: 0 auto; }</style>";
+      }),
+    );
+    expect(engine.setOwnMargins).toHaveBeenLastCalledWith(true);
+    await act(async () => session.history.undo());
+    expect(engine.setOwnMargins).toHaveBeenLastCalledWith(false);
+  });
+
   it("offers Undo and Redo as commands, enabled as the history allows", async () => {
     expect(registry.get("edit.undo")).toMatchObject({ label: "Undo", menu: "edit" });
     expect(enabled("edit.undo")).toBe(false);
