@@ -5,7 +5,12 @@ import decodePng from "@jsquash/png/decode.js";
 import encodePng from "@jsquash/png/encode.js";
 import decodeWebp, { init as initWebpDecode } from "@jsquash/webp/decode.js";
 import { type MediaItem, sniffImage } from "@webforge/model";
-import { EXIF_LENGTH, withOrientation, withPngOrientation } from "@webforge/model/testing";
+import {
+  EXIF_LENGTH,
+  pngHeader,
+  withOrientation,
+  withPngOrientation,
+} from "@webforge/model/testing";
 import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import { blackPng, heroPhoto } from "@webforge/test-utils";
@@ -14,11 +19,13 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { cornerPhoto, cornerPng, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
 import {
   decodeOriginal,
+  ImageTooTallError,
   imageAt,
   makeThumbnail,
   pictureImage,
   plannedImage,
   processImage,
+  UndecodableImageError,
   windowWideFiles,
   windowWideUrl,
 } from "./images.js";
@@ -382,6 +389,139 @@ describe("an image shown across the window (#2812)", () => {
     );
     expect(addresses).toHaveLength(8);
     for (const address of addresses) expect(address).toMatch(/^\.\.\/assets\/img\/banner-/);
+  });
+});
+
+describe("an image too tall for a WebP (#2851)", () => {
+  // Narrow, so its files are quick to make.
+  const strip = (width: number, height: number) => ({
+    id: "a",
+    name: "strip",
+    mimeType: "image/png" as const,
+    data: blackPng(width, height),
+  });
+  const originalOf = (data: Uint8Array) => ({ hash: sha256(data), read: async () => data });
+
+  beforeAll(readyWebp);
+
+  it("is exported at 16,383 px high, and refused at 16,384", async () => {
+    const fits = await process(strip(8, 16_383));
+    expect(fits.files.map(({ path }) => path)).toEqual(["strip-8.webp", "strip-8.jpg"]);
+    expect(fits.image.height).toBe(16_383);
+
+    await expect(process(strip(8, 16_384))).rejects.toThrow(ImageTooTallError);
+  });
+
+  it("is refused from its header alone, before anything is decoded", async () => {
+    // Nothing after its header: decoding it would say the file is damaged.
+    const data = pngHeader(640, 20_000, 29);
+
+    await expect(process({ ...strip(1, 1), data })).rejects.toThrow(ImageTooTallError);
+  });
+
+  it("is judged by the way up it's shown", async () => {
+    const lying = withPngOrientation(blackPng(16_384, 8), 6);
+    const standing = withPngOrientation(blackPng(8, 16_384), 6);
+
+    await expect(process({ ...strip(1, 1), data: lying })).rejects.toThrow(ImageTooTallError);
+    expect((await process({ ...strip(1, 1), data: standing })).image.width).toBe(1920);
+  });
+
+  it("is judged by the part its crop keeps", async () => {
+    const kept = (height: number) => ({
+      ...strip(8, 20_000),
+      crop: { x: 0, y: 0, width: 1, height },
+    });
+
+    expect((await process(kept(0.5))).image.height).toBe(10_000);
+    await expect(process(kept(0.9))).rejects.toThrow(ImageTooTallError);
+  });
+
+  it(
+    "goes without its file for across the window when only that would be too tall",
+    async () => {
+      const item = {
+        ...strip(1, 1),
+        mimeType: "image/jpeg" as const,
+        data: await cornerPhoto(1930, 16_390),
+      };
+      const { files, image } = await process(item);
+
+      // 1920 px wide it's 16,305 high.
+      expect(image.height).toBe(16_305);
+      expect(files.map(({ path }) => path)).toContain("strip-1920.webp");
+      expect(image).not.toHaveProperty("windowWide");
+      expect(await windowWideFiles(item, originalOf(item.data), codecs)).toEqual([]);
+      expect(plannedImage(item, { width: 1930, height: 16_390 })).toEqual(image);
+    },
+    scaledTestTimeout(120_000),
+  );
+
+  it.each([
+    ["at its usual width", 640, 20_000, [320, 10_000]],
+    ["narrower, when that would be too tall", 400, 40_000, [163, 16_300]],
+    ["squashed, when it's too thin to fit at any width", 1, 70_000, [1, 16_383]],
+  ])("has a thumbnail in Media all the same, %s", async (_how, width, height, size) => {
+    const thumbnail = await makeThumbnail(blackPng(width, height), "image/png", codecs);
+    const image = await decoded(thumbnail, decodeWebp);
+
+    expect([image.width, image.height]).toEqual(size);
+  });
+});
+
+describe("a line one pixel high (#2851)", () => {
+  it("is exported at every width, never 0 px high", async () => {
+    const item = { id: "a", name: "line", mimeType: "image/png" as const, data: blackPng(1300, 1) };
+    const { files, image } = await process(item);
+
+    expect(files.map(({ path }) => path)).toEqual([
+      "line-640.webp",
+      "line-640.jpg",
+      "line-1280.webp",
+      "line-1280.jpg",
+      "line-1300.webp",
+      "line-1300.jpg",
+    ]);
+    const smallest = await decoded(files[1]?.data, decodeJpeg);
+    expect([smallest.width, smallest.height]).toEqual([640, 1]);
+    expect(plannedImage(item, { width: 1300, height: 1 }).height).toBe(image.height);
+  });
+});
+
+describe("a damaged image whose header is fine (#2851)", () => {
+  /** `bytes` cut to the first `part` of them. */
+  const cut = (bytes: Uint8Array, part: number) => bytes.slice(0, Math.floor(bytes.length * part));
+  /** A JPEG whose first Huffman table counts more codes than there can be. */
+  const badTables = (jpeg: Uint8Array) => {
+    const bytes = jpeg.slice();
+    const at = bytes.findIndex((byte, index) => byte === 0xff && bytes[index + 1] === 0xc4);
+    bytes.fill(0xff, at + 5, at + 21);
+    return bytes;
+  };
+
+  it.each(["image/png", "image/jpeg"] as const)(
+    "is said to be, and the next image is decoded as ever (%s)",
+    async (mimeType) => {
+      const good = mimeType === "image/png" ? await cornerPng(96, 64) : await cornerPhoto(96, 64);
+      const damaged = mimeType === "image/png" ? cut(good, 0.5) : badTables(good);
+      expect(sniffImage(damaged)).toMatchObject({ width: 96, height: 64 });
+      const before = await decodeOriginal(good, mimeType);
+
+      // More than once: whatever a failure leaves behind would add up.
+      for (let time = 0; time < 5; time += 1) {
+        await expect(decodeOriginal(damaged, mimeType)).rejects.toThrow(UndecodableImageError);
+        const after = await decodeOriginal(good, mimeType);
+        expect(Buffer.from(after.data).equals(Buffer.from(before.data))).toBe(true);
+      }
+    },
+  );
+
+  it("is still exported when it's a JPEG cut short, as browsers show what there is of it", async () => {
+    const data = cut(heroPhoto(), 0.6);
+
+    const { image } = await process({ id: "a", name: "hero", mimeType: "image/jpeg", data });
+
+    expect([image.width, image.height]).toEqual([1600, 1000]);
   });
 });
 

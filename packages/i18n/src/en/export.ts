@@ -89,6 +89,9 @@ export const exportSite = {
   // A Media image the export doesn't decode (S12): over 50 megapixels, or not what it says it is.
   "export.failed.unreadableImage":
     "The image “{image}” can't be exported: it's larger than 50 megapixels, or its file is damaged. Replace it in Media and export again.",
+  // A Media image taller than an exported one can be, at the size it's exported (#2851).
+  "export.failed.imageTooTall":
+    "The image “{image}” can't be exported: it's too tall. An image can be up to {max} pixels tall. Crop it in Media, or replace it with a shorter one, and export again.",
   "export.failed.reservedName":
     "The page “{page}” can't be exported: Windows keeps its name, or its folder's, for itself. Rename it in the Pages panel and export again.",
 } as const;

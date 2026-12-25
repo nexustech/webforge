@@ -15,7 +15,7 @@ export const PHONE_BASE = "/fedcba9876543210fedcba9876543210/";
 
 /** A server that records what it was asked; `local` listens on 5001, `network` on 5002. */
 export function fakePreviewServer() {
-  const watchers: (() => void)[] = [];
+  const watchers: (() => boolean)[] = [];
   const phoneStoppedListeners: (() => void)[] = [];
   let watching = 0;
   const server = {
@@ -26,13 +26,14 @@ export function fakePreviewServer() {
       scope === "local" ? 5001 : 5002,
     ),
     stop: vi.fn(async (_scope: "local" | "network") => undefined),
-    update: vi.fn((_build: PreviewBuild) => undefined),
+    building: vi.fn(() => undefined),
+    update: vi.fn((_build: PreviewBuild, _more?: boolean) => undefined),
     showVersion: vi.fn((_build: PreviewBuild) => undefined),
     showCapture: vi.fn((_build: PreviewBuild | undefined) => undefined),
     show: vi.fn((_page: string) => undefined),
     watching: () => watching,
-    onWatch: (listener: () => void) => watchers.push(listener),
-    failed: vi.fn(() => undefined),
+    onWatch: (listener: () => boolean) => watchers.push(listener),
+    failed: vi.fn((_message?: string) => undefined),
     close: vi.fn(async () => undefined),
   } satisfies PreviewServer;
   return {
@@ -62,6 +63,7 @@ export function fakePreview(overrides: Partial<PreviewDeps> = {}) {
   const media = vi.fn(async (_sessionId: string, _hash: string) => undefined);
   const builder = {
     request: vi.fn((_job: PreviewJob) => undefined),
+    busy: vi.fn(() => false),
     close: vi.fn(() => undefined),
   } satisfies PreviewBuilder;
   const deps: PreviewDeps = {

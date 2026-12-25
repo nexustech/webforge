@@ -1098,6 +1098,65 @@ describe("buildSite: checks (X5)", () => {
     });
   });
 
+  it.each(["export", "preview", "publish"] as const)(
+    "fails a build for %s, naming it, for an image too tall to export (#2851)",
+    async (mode) => {
+      const tall = {
+        id: "menu",
+        name: "menu",
+        mimeType: "image/png" as const,
+        data: blackPng(640, 20_000),
+      };
+      const hero = { type: "Hero", props: { id: "h", title: "Menu", image: { mediaId: "menu" } } };
+
+      await expect(
+        (async () => {
+          const site = siteWith([hero], { media: [tall] });
+          for await (const _event of buildEvents(site, siteLibrary, resources, { mode })) {
+            // Only how it ends matters.
+          }
+        })(),
+      ).rejects.toMatchObject({ name: "BuildError", code: "image-too-tall", image: "menu" });
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "makes the site icon and a share picture from an image too tall to export (#2851)",
+    async () => {
+      const base = siteWith([]);
+      const site: SiteSnapshot = {
+        ...base,
+        media: [{ id: "menu", name: "menu", mimeType: "image/png", data: blackPng(640, 20_000) }],
+        icon: "menu",
+        pages: base.pages.map((page) => ({ ...page, shareImage: "menu" })),
+      };
+
+      const { files } = await buildSite(site, siteLibrary, resources);
+
+      expect([...files.keys()]).toEqual(
+        expect.arrayContaining(["favicon.ico", "assets/img/menu-share.jpg"]),
+      );
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it("fails, naming it, for an image whose header is fine but whose file is damaged (#2851)", async () => {
+    const data = blackPng(640, 400);
+    const site = siteWith(
+      [{ type: "Hero", props: { id: "h", title: "Broken", image: { mediaId: "broken" } } }],
+      {
+        media: [{ id: "broken", name: "broken", mimeType: "image/png", data: data.slice(0, 60) }],
+      },
+    );
+
+    await expect(buildSite(site, siteLibrary, resources)).rejects.toMatchObject({
+      name: "BuildError",
+      code: "unreadable-image",
+      image: "broken",
+    });
+  });
+
   it("leaves out an image deleted from Media, with a warning, instead of failing (1.16)", async () => {
     const site = siteWith([
       { type: "Hero", props: { id: "h", title: "Fresh bread", image: { mediaId: "gone" } } },

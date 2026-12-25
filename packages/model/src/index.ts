@@ -181,10 +181,15 @@ export {
   themeIdSchema,
 } from "./ids.js";
 export {
+  croppedArea,
   decodableImage,
+  exportedFit,
+  heightAtWidth,
+  MAX_EXPORTED_IMAGE_HEIGHT,
   MAX_IMAGE_PIXELS,
   pngOrientation,
   sniffImage,
+  WIDEST_IMAGE,
 } from "./image-size.js";
 export { isRecord } from "./is-record.js";
 export {
@@ -231,6 +236,7 @@ export {
   cropSchema,
   DOCUMENT_EXTENSIONS,
   FILE_MIME_TYPES,
+  fileNameSchema,
   focalPointSchema,
   IMAGE_MIME_TYPES,
   imageChangeOf,
