@@ -10,6 +10,7 @@ export const theme = {
   "theme.group.preset": "Theme",
   "theme.group.colors": "Colours",
   // These and the text's two start folded (TS-20). Every colour has the five above again, with codes.
+  "theme.group.imageColours": "Colours from an image",
   "theme.group.ownColours": "Your colours",
   "theme.group.everyColour": "Every colour",
   "theme.group.reversed": "Reversed sections",
@@ -295,6 +296,9 @@ export const theme = {
   "theme.studio.size": "Size",
   "theme.studio.weight": "Weight",
   "theme.studio.leading": "Line height",
+  // A row of the Theme tab's Weight and line height: {style} is Heading 1, Body text…
+  "theme.textPart.weight": "{style} weight",
+  "theme.textPart.leading": "{style} line height",
   "theme.studio.weight.300": "Light",
   "theme.studio.weight.400": "Regular",
   "theme.studio.weight.500": "Medium",

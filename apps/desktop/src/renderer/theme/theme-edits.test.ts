@@ -17,13 +17,11 @@ import {
   lookReach,
   ownCopyName,
   setBrandColours,
-  setColor,
   setFont,
   setLook,
   setPairing,
   setPaletteColor,
   setTextScale,
-  setTextSize,
   setTextStep,
   setToken,
   switchPreset,
@@ -53,7 +51,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     };
 
     await setToken(session, { ...themeAsksForTest(), siteWide }, control("cards.style"), "raised");
-    await setTextSize(session, { ...themeAsksForTest(), siteWide }, "h1", "6xl");
+    await setTextStep(session, { ...themeAsksForTest(), siteWide }, "h1", { size: "6xl" });
     // Another theme is asked about: the confirmed action's own hook runs instead.
     const bistro = themePreset("bistro");
     if (bistro === undefined) throw new Error("no Bistro");
@@ -96,7 +94,7 @@ describe("the Theme tab's edits (2.3a)", () => {
   it("sets a text style's size as one step naming it", async () => {
     const { session, labels, theme } = setUp();
 
-    await setTextSize(session, themeAsksForTest(), "h1", "6xl");
+    await setTextStep(session, themeAsksForTest(), "h1", { size: "6xl" });
 
     expect(theme().typeScale.h1.size).toBe("6xl");
     expect(labels()).toEqual(["Changed text size for Heading 1"]);
@@ -203,7 +201,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     const before = theme();
     const reversed = before.inverse?.primary;
 
-    expect(await setColor(session, answering(true), "primary", BRAND)).toBe(true);
+    expect(await setPaletteColor(session, answering(true), "colors", "primary", BRAND)).toBe(true);
 
     expect(theme().colors.primary).toEqual(BRAND);
     expect(theme().inverse?.primary).toEqual({ l: reversed?.l, c: BRAND.c, h: BRAND.h });
@@ -215,14 +213,22 @@ describe("the Theme tab's edits (2.3a)", () => {
     const { session, theme } = setUp();
     const reversed = theme().inverse;
 
-    await setColor(session, answering(true), "base-100", { l: 0.97, c: 0.01, h: 90 });
-    await setColor(session, answering(true), "base-content", { l: 0.2, c: 0.01, h: 90 });
+    await setPaletteColor(session, answering(true), "colors", "base-100", {
+      l: 0.97,
+      c: 0.01,
+      h: 90,
+    });
+    await setPaletteColor(session, answering(true), "colors", "base-content", {
+      l: 0.2,
+      c: 0.01,
+      h: 90,
+    });
     expect(theme().inverse).toEqual(reversed);
 
     const site = starterSite();
     delete site.theme.inverse;
     const plain = setUp(site);
-    await setColor(plain.session, answering(true), "secondary", BRAND);
+    await setPaletteColor(plain.session, answering(true), "colors", "secondary", BRAND);
     expect(plain.theme().inverse).toBeUndefined();
     expect(plain.labels()).toEqual(["Changed accent colour"]);
   });
@@ -230,9 +236,9 @@ describe("the Theme tab's edits (2.3a)", () => {
   it("changes nothing for a colour it already has", async () => {
     const { session, labels, theme } = setUp();
 
-    expect(await setColor(session, themeAsksForTest(), "accent", theme().colors.accent)).toBe(
-      false,
-    );
+    expect(
+      await setPaletteColor(session, themeAsksForTest(), "colors", "accent", theme().colors.accent),
+    ).toBe(false);
     expect(labels()).toEqual([]);
   });
 
@@ -324,7 +330,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(theme().colors["info-content"]).toEqual(page);
 
     expect(labels()).toEqual([
-      "Changed Brand colour",
+      "Changed brand colour",
       "Changed Text on Information colour in reversed sections",
     ]);
   });
@@ -384,9 +390,9 @@ describe("the Theme tab's edits (2.3a)", () => {
     if (bistro === undefined) throw new Error("no Bistro");
 
     await switchPreset(session, themeAsksForTest(), bistro);
-    await setColor(session, themeAsksForTest(), "primary", BRAND);
+    await setPaletteColor(session, themeAsksForTest(), "colors", "primary", BRAND);
     await setToken(session, themeAsksForTest(), control("sections.rhythm"), "alternating");
-    await setTextSize(session, themeAsksForTest(), "body", "base");
+    await setTextStep(session, themeAsksForTest(), "body", { size: "base" });
     while (session.history.undo()) {
       // Every step, back to the start.
     }
@@ -417,7 +423,7 @@ describe("your own themes (2.23, PH2-17)", () => {
     const builtIn = JSON.stringify(THEME_PRESETS);
     const asks = naming("Bistro (yours)");
 
-    expect(await setColor(session, asks, "primary", BRAND)).toBe(true);
+    expect(await setPaletteColor(session, asks, "colors", "primary", BRAND)).toBe(true);
 
     expect(theme().colors.primary).toEqual(BRAND);
     expect(theme().own).toEqual({ id: expect.any(String), name: "Light (yours)" });
@@ -461,7 +467,7 @@ describe("your own themes (2.23, PH2-17)", () => {
 
     // A look's change then saves the person's own copy, which keeps the site's Animations.
     await setToken(session, asks, animations, "subtle");
-    await setColor(session, asks, "primary", BRAND);
+    await setPaletteColor(session, asks, "colors", "primary", BRAND);
     expect(theme().own?.name).toBe("Light (yours)");
     expect(theme().animations).toBe("subtle");
     // On the person's own theme they're stored as any of its values, under the same label.
@@ -483,19 +489,19 @@ describe("your own themes (2.23, PH2-17)", () => {
     // My themes as the window keeps them: each saved theme is listed from then on.
     const asks = naming();
 
-    await setColor(session, asks, "primary", BRAND);
+    await setPaletteColor(session, asks, "colors", "primary", BRAND);
     const first = theme().own;
     if (first !== undefined) asks.list.push({ ...first });
     session.history.undo();
     expect(theme().own).toBeUndefined();
-    await setColor(session, asks, "primary", { l: 0.6, c: 0.1, h: 200 });
+    await setPaletteColor(session, asks, "colors", "primary", { l: 0.6, c: 0.1, h: 200 });
 
     // The same id and name, which My themes keeps in place: not "Light (yours, 2)".
     expect(theme().own).toEqual(first);
     expect(first?.name).toBe("Light (yours)");
     // Another opening of a site saves one of its own.
     const other = setUp();
-    await setColor(other.session, asks, "primary", BRAND);
+    await setPaletteColor(other.session, asks, "colors", "primary", BRAND);
     expect(other.theme().own?.id).not.toBe(first?.id);
     expect(other.theme().own?.name).toBe("Light (yours, 2)");
   });
@@ -504,7 +510,7 @@ describe("your own themes (2.23, PH2-17)", () => {
     const { session, theme } = setUp();
     const asks = naming();
     const tryColour = async (h: number) => {
-      await setColor(session, asks, "primary", { l: 0.5, c: 0.2, h });
+      await setPaletteColor(session, asks, "colors", "primary", { l: 0.5, c: 0.2, h });
       const own = theme().own;
       if (own !== undefined && asks.list.every((each) => each.id !== own.id)) {
         asks.list.push({ ...own });
@@ -541,7 +547,7 @@ describe("your own themes (2.23, PH2-17)", () => {
     const pages = Object.keys(session.history.document.getState().pages).length;
     const asks = answering(false);
 
-    expect(await setColor(session, asks, "primary", BRAND)).toBe(true);
+    expect(await setPaletteColor(session, asks, "colors", "primary", BRAND)).toBe(true);
     expect(await setFont(session, asks, "heading", { family: "Lora", fallback: "serif" })).toBe(
       true,
     );

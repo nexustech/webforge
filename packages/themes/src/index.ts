@@ -90,6 +90,7 @@ export {
   COLOUR_ROLE_KEYS,
   EVERY_COLOUR,
   FONT_ROLES,
+  IMAGE_COLOURS,
   isEssentialColour,
   isTokenSetting,
   LEADINGS,

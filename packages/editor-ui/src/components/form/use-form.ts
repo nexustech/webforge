@@ -125,6 +125,7 @@ const EMPTIABLE: Readonly<Record<FieldKind, boolean>> = {
   action: false,
   font: false,
   pages: false,
+  block: false,
 };
 
 /**

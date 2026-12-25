@@ -62,7 +62,7 @@ export type StudioImagePaletteProps = {
 };
 
 /**
- * A palette from an image (PG-2, F-DS-7), at the top of Theme Studio's colours: a logo or photo
+ * A palette from an image (PG-2, F-DS-7), in Theme Studio's Colours and the Theme tab: a logo or photo
  * chosen from Media proposes Brand, Accent and Second accent, each with its text, made readable as
  * the contrast guideline asks. Worked out on this computer from a small copy of the image; nothing
  * is sent anywhere. The proposal is shown first, and used as one step only when the person says so.
@@ -118,7 +118,7 @@ export function StudioImagePalette({
             />
             <ul
               aria-label={t("theme.image.proposal", { name: shown.image.fileName })}
-              className="m-0 flex list-none gap-2 p-0"
+              className="m-0 flex list-none flex-wrap gap-2 p-0"
             >
               {PAIRS.map(([role, text, name]) => (
                 <li

@@ -270,3 +270,25 @@ export const ownColorUseCount = (
  */
 export const colorFieldsOf = (library: ComponentLibrary): IsColorField =>
   colorFieldsIn(library.components);
+
+/** Each site's one-offs as last found, with the components they were found by. */
+const found = new WeakMap<
+  SiteDoc,
+  { readonly library: ComponentLibrary; readonly uses: ReturnType<typeof oneOffUsesIn> }
+>();
+
+/**
+ * Every one-off colour `site` uses, with where (TC-4), kept for the site and the components it was
+ * found by: finding them walks the whole site, and the Theme tab's search takes the list off and
+ * puts it back at each letter. A site is never changed in place, so another one walks again.
+ */
+export function oneOffsOf(
+  site: SiteDoc,
+  library: ComponentLibrary,
+): ReturnType<typeof oneOffUsesIn> {
+  const known = found.get(site);
+  if (known?.library === library) return known.uses;
+  const uses = oneOffUsesIn(site, colorFieldsOf(library));
+  found.set(site, { library, uses });
+  return uses;
+}

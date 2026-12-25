@@ -9,7 +9,6 @@ import {
   type Oklch,
   type SiteDoc,
   sameJson,
-  type TEXT_SIZES,
   TEXT_STYLES,
   type TextStyle,
   type ThemeTokens,
@@ -27,6 +26,7 @@ import {
   COLOUR_ROLE_KEYS,
   FONT_ROLES,
   inverseColors,
+  isEssentialColour,
   pairedFonts,
   setTokenValue,
   switchedTheme,
@@ -373,25 +373,6 @@ export function setLook(
   );
 }
 
-/** Sets the size of text style `style`: one step, "Changed text size for Heading 1". */
-export function setTextSize(
-  session: ThemeSession,
-  asks: ThemeAsks,
-  style: TextStyle,
-  size: (typeof TEXT_SIZES)[number],
-): Promise<boolean> {
-  if (theme(session).typeScale[style].size === size) return Promise.resolve(false);
-  return changeTheme(
-    session,
-    asks,
-    t("theme.history.textSize", { style: t(`theme.textStyle.${style}`) }),
-    undefined,
-    (tokens) => {
-      tokens.typeScale[style].size = size;
-    },
-  );
-}
-
 /**
  * Sets every text style's size to `scale`'s (Simple mode's Text size, LF-16): one step, "Changed
  * text size", or none if they are that already.
@@ -413,8 +394,8 @@ export function setTextScale(
 type TextStep = ThemeTokens["typeScale"][TextStyle];
 
 /**
- * Sets text style `style`'s size, weight or line height (Theme Studio): one step, "Changed text
- * style for Heading 1", or none if nothing changes.
+ * Sets text style `style`'s size, weight or line height: one step, "Changed text size for Heading 1"
+ * for its size alone, else "Changed text style for Heading 1", or none if nothing changes.
  */
 export function setTextStep(
   session: ThemeSession,
@@ -427,10 +408,13 @@ export function setTextStep(
   if (next.size === now.size && next.weight === now.weight && next.leading === now.leading) {
     return Promise.resolve(false);
   }
+  const sizeOnly = next.weight === now.weight && next.leading === now.leading;
   return changeTheme(
     session,
     asks,
-    t("theme.history.textStyle", { style: t(`theme.textStyle.${style}`) }),
+    t(sizeOnly ? "theme.history.textSize" : "theme.history.textStyle", {
+      style: t(`theme.textStyle.${style}`),
+    }),
     undefined,
     (tokens) => {
       tokens.typeScale[style] = next;
@@ -439,11 +423,14 @@ export function setTextStep(
 }
 
 /**
- * Sets colour `role` of the page's colours or reversed sections' (Theme Studio, F-DS-7): at once,
- * one step, "Changed Brand colour in reversed sections", with an Undo toast (LF-15). A page colour follows the
- * one rule for page colours ({@link setPageColor}): a brand colour's hue reaches reversed sections.
- * A reversed colour changes there alone; a theme without reversed colours of its own starts them
- * from those it shows there ({@link inverseColors}).
+ * Sets colour `role` of the page's colours or reversed sections': at once, one step ("Changed brand
+ * colour", "Changed Brand colour in reversed sections"), with an Undo toast that says how far it
+ * reached ("Brand colour changed on 6 pages", LF-15). A page colour follows the one rule for page
+ * colours ({@link setPageColor}): a brand colour changes reversed sections' too, in the same step,
+ * to its hue and chroma, at the lightness they have it (#200, decided for 2.3a); Surface and Text
+ * leave them as they are, meant to be the opposite. A reversed colour changes there alone; a theme
+ * without reversed colours of its own starts them from those it shows there
+ * ({@link inverseColors}).
  */
 export async function setPaletteColor(
   session: ThemeSession,
@@ -460,7 +447,11 @@ export async function setPaletteColor(
   return changeTheme(
     session,
     asks,
-    reversed ? t("theme.history.colorReversed", { name }) : t("theme.history.color", { name }),
+    reversed
+      ? t("theme.history.colorReversed", { name })
+      : isEssentialColour(role)
+        ? t(COLOR_HISTORY[role])
+        : t("theme.history.color", { name }),
     {
       toast: (pages) =>
         plural(reversed ? "theme.changed.colorReversed" : "theme.changed.color", pages, { name }),
@@ -483,7 +474,7 @@ const paletteColor =
 
 /**
  * The theme as it would be with `palette`'s colour `role` set to `color`, as {@link setPaletteColor}
- * and {@link setColor} set it: what a colour being dragged shows before it's chosen (5.30, OL-18).
+ * sets it: what a colour being dragged shows before it's chosen (5.30, OL-18).
  */
 export function withPaletteColor(
   tokens: ThemeTokens,
@@ -551,31 +542,6 @@ export async function switchPreset(
     draft.theme = next;
   });
   return true;
-}
-
-/**
- * Sets colour `role`: at once, one step ("Changed brand colour"), with an Undo toast that says how
- * far it reached ("Brand colour changed on 6 pages", LF-15). A brand colour on a
- * theme with colours for reversed sections changes there too, in the same step: to its hue and
- * chroma, at the lightness reversed sections have it (#200, decided for 2.3a). Surface and Text
- * leave reversed sections as they are: those are meant to be the opposite.
- */
-export async function setColor(
-  session: ThemeSession,
-  asks: ThemeAsks,
-  role: EssentialColour,
-  color: Oklch,
-): Promise<boolean> {
-  const now = theme(session).colors[role];
-  if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
-  const name = t(COLOUR_ROLE_KEYS[role]);
-  return changeTheme(
-    session,
-    asks,
-    t(COLOR_HISTORY[role]),
-    { toast: (pages) => plural("theme.changed.color", pages, { name }) },
-    (tokens) => setPageColor(tokens, role, color),
-  );
 }
 
 /** Sets the fonts: at once, one step, "Changed fonts", with an Undo toast (LF-15). */

@@ -1,4 +1,4 @@
-import { Button, Swatch, useEditorLevel } from "@webforge/editor-ui";
+import { Button, cn, Swatch, useEditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n/components";
 import type { OwnColor } from "@webforge/model";
 import { oklchCss } from "@webforge/themes";
@@ -27,14 +27,16 @@ export type StudioOneOffColoursProps = {
   readonly onAdd: (hex: string, name: string) => Promise<boolean>;
   /** Gives every use of `hex` the nearest of the person's colours. */
   readonly onUseNearest: (hex: string) => void;
-  /** Goes to a use that can be shown on the canvas, selected: Theme Studio closes first. */
+  /** Goes to a use that can be shown on the canvas, selected. */
   readonly onShow: (hex: string, key: string) => void;
   /** Whether an add waits while Version History saves a version first, which it says (#1949). */
   readonly saving: SavingFirst;
+  /** In the Theme tab (5.60), which scrolls: the list doesn't scroll itself. */
+  readonly inTab?: boolean;
 };
 
 /**
- * Theme Studio's *Colours outside your theme* (5.32, TC-4): every one-off colour the site uses,
+ * *Colours outside your theme* (5.32, TC-4), in Theme Studio and the Theme tab: every one-off colour the site uses,
  * each with where (a use goes to its element on the canvas), *Add to Your Colours…* (as the Edit
  * panel's, TC-3) and *Use ‹name› Instead*, the nearest of the person's colours. Each is one undo
  * step across all its uses. What a one-off costs is said, not enforced: it stays the same when the
@@ -42,12 +44,15 @@ export type StudioOneOffColoursProps = {
  * its hex code; Simple mode, which shows no codes (UI rules §8.3, #1738), by its place in the list.
  */
 export function StudioOneOffColours(props: StudioOneOffColoursProps) {
-  const { colours } = props;
+  const { colours, inTab = false } = props;
   const id = useId();
   const advanced = useEditorLevel() === "advanced";
   const [adding, setAdding] = useState<string | undefined>(undefined);
   return (
-    <section aria-labelledby={`${id}-title`} className="mb-4 flex flex-col gap-2">
+    <section
+      aria-labelledby={`${id}-title`}
+      className={cn("flex flex-col gap-2", !inTab && "mb-4")}
+    >
       <h3 id={`${id}-title`} className="m-0 text-xs font-semibold">
         {t("theme.studio.oneOff.title")}
       </h3>
@@ -58,7 +63,10 @@ export function StudioOneOffColours(props: StudioOneOffColoursProps) {
       {colours.length === 0 ? null : (
         <ul
           aria-label={t("theme.studio.oneOff.title")}
-          className="m-0 flex max-h-96 list-none flex-col gap-1.5 overflow-y-auto p-0"
+          className={cn(
+            "m-0 flex list-none flex-col gap-1.5 p-0",
+            !inTab && "max-h-96 overflow-y-auto",
+          )}
         >
           {colours.map(({ hex, uses }, index) => {
             const nearest = props.nearest(hex);

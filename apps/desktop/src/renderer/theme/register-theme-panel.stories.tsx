@@ -28,10 +28,10 @@ export const HardToRead: Story = panelStory(
   { site: paleBrand() },
 );
 
-/** The tab with the group `name`, which starts folded, open and at its top. */
-const withGroupOpen = (name: string): Story => ({
+/** `site`'s tab with the group `name`, which starts folded, open and at its top. */
+const withGroupOpen = (name: string, site = paleBrand()): Story => ({
   ...panelStory((panels, session) => registerThemePanel(panels, session, themePanelDepsForTest()), {
-    site: paleBrand(),
+    site,
   }),
   play: async ({ canvasElement }) => {
     const heading = await within(canvasElement).findByRole("button", { name });
@@ -45,3 +45,33 @@ export const EveryColour: Story = withGroupOpen("Every colour");
 
 /** A size for each kind of text, in px, in either mode (TS-20). */
 export const EachTextSize: Story = withGroupOpen("Size of each kind of text");
+
+/** Reversed sections' colours, with codes and ratios (TS-23). */
+export const ReversedSections: Story = withGroupOpen("Reversed sections");
+
+/** Each kind of text's weight and line height (TS-23). */
+export const WeightAndLineHeight: Story = withGroupOpen("Weight and line height");
+
+/** Colours from an image, before one is chosen (TS-23). */
+export const ImageColours: Story = withGroupOpen("Colours from an image");
+
+/** A site with colours of the person's own, one hard to read as text, and one outside the theme. */
+function ownColours() {
+  const site = starterSite();
+  site.theme.ownColors = [
+    { id: "sign", name: "Shop sign green", color: { l: 0.45, c: 0.1, h: 150 } },
+    {
+      id: "cream",
+      name: "Cream from the menus and window boards",
+      color: { l: 0.95, c: 0.03, h: 90 },
+    },
+  ];
+  site.pages[site.homePageId]?.doc.content.push({
+    type: "Section",
+    props: { id: "one", lookBackground: "[#1f6feb]", content: [] },
+  });
+  return site;
+}
+
+/** Your colours, and those outside the theme, in the narrow column (TS-23). */
+export const YourColours: Story = withGroupOpen("Your colours", ownColours());

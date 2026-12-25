@@ -210,13 +210,14 @@ export function FieldList({
             : undefined;
         const bodyId = `${idPrefix}-group-${index}`;
         // Copy takes the group's values; paste sets those of them that this group has too, of the
-        // same kind, and that can change now (SP-7). A line that leads elsewhere holds none.
+        // same kind, and that can change now (SP-7). A line that leads elsewhere holds none, nor
+        // does a block.
         const copy = () =>
           onCopy({
             group: key,
             values: new Map(
               inGroup
-                .filter((field) => field.kind !== "action")
+                .filter((field) => field.kind !== "action" && field.kind !== "block")
                 .map((field) => [field.name, { kind: field.kind, value: field.value }]),
             ),
           });

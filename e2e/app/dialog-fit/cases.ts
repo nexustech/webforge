@@ -1164,7 +1164,14 @@ export const CASES: readonly FitCase[] = [
     kind: "panel",
     open: ({ page }) => sideTab(page, "Right", "Theme"),
     // The groups that start folded (TS-20): the longest rows, with codes and sizes.
-    changes: ["Every colour", "Size of each kind of text"].map(
+    changes: [
+      "Colours from an image",
+      "Your colours",
+      "Every colour",
+      "Reversed sections",
+      "Size of each kind of text",
+      "Weight and line height",
+    ].map(
       (group): Change => ({
         name: `${group} opened`,
         run: async (panel) => {

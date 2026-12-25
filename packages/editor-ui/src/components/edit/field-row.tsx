@@ -228,6 +228,26 @@ export function FieldRow({
       ? field.devices
       : undefined;
   const devicesId = `${id}-devices`;
+  const control = drawField(renderers, field.kind, {
+    id,
+    labelId,
+    ...(helpId === undefined ? {} : { helpId }),
+    ...(errorId === undefined ? {} : { errorId }),
+    ...fieldOff(field.disabledReason),
+    name: field.name,
+    field,
+    value: field.value,
+    onChange: (value) => onChange(field.name, value),
+    onCommit: () => onCommit(field.name),
+  });
+  // A part of its own: the row's width, with no label, reset or lines under it.
+  if (field.kind === "block") {
+    return (
+      <div className="col-span-2 min-w-0 [contain:inline-size]" data-field={field.name}>
+        {control}
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
@@ -313,20 +333,7 @@ export function FieldRow({
           )}
         />
       )}
-      <div className="min-w-0">
-        {drawField(renderers, field.kind, {
-          id,
-          labelId,
-          ...(helpId === undefined ? {} : { helpId }),
-          ...(errorId === undefined ? {} : { errorId }),
-          ...fieldOff(field.disabledReason),
-          name: field.name,
-          field,
-          value: field.value,
-          onChange: (value) => onChange(field.name, value),
-          onCommit: () => onCommit(field.name),
-        })}
-      </div>
+      <div className="min-w-0">{control}</div>
       {/* Under the control, in its column; words on the value chosen, across the row. */}
       {errorId === undefined ? null : (
         <p id={errorId} className={cn("text-2xs text-destructive-text", !wide && "col-start-2")}>
