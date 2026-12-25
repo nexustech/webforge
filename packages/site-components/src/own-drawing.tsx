@@ -1,4 +1,4 @@
-import { plainText } from "@webforge/model";
+import { OWN_DRAWING_CLASS, plainText } from "@webforge/model";
 import type { ReactNode } from "react";
 import { sanitizeCustomCode } from "./custom-code.js";
 
@@ -23,8 +23,8 @@ export type OwnDrawing = { readonly html: string } | { readonly problem: OwnDraw
  */
 export const OWN_DRAWING_MAX = 100_000;
 
-/** The class of the element a drawing is written in, which the canvas's CSS keeps it inside. */
-export const OWN_DRAWING_CLASS = "wf-own";
+/** What lays that element out, as every one has: compiled with the classes in the drawing. */
+export const OWN_DRAWING_CLASSES = ["relative", "isolate", "flow-root"] as const;
 
 /** A drawing as it may be shown: its cleaned HTML, or why it can't be, `empty` with nothing left. */
 type CleanedDrawing = { readonly html: string } | { readonly problem: OwnDrawingProblem | "empty" };
@@ -40,6 +40,7 @@ const TEXT_TAG =
 /**
  * Something that shows without any text, in cleaned HTML: a picture that kept its address (one on
  * the web loses it), a line, or an element with a look of its own that isn't there for its text.
+ * Only ever for cleaned HTML, where a `<` starts a tag: thousands of bare ones take it seconds.
  */
 const SHOWS_WITHOUT_TEXT = new RegExp(
   `<(?:(?:svg|hr)\\b|img\\s[^>]*?\\bsrc="[^"]|(?!(?:img|${TEXT_TAG})\\b)[^>]*\\s(?:class|style)="[^"])`,
@@ -59,8 +60,8 @@ function clean(drawing: OwnDrawing): CleanedDrawing {
 
 /**
  * `drawing` as it may be shown, on the canvas and in an exported page alike (ADR 0028 point 7):
- * nothing in it runs or posts, and no address in its attributes or styles loads. A class can still
- * name one (`bg-[url(https://…)]`): the canvas's content security policy blocks that request, and
+ * nothing in it runs or posts, and no web address in its attributes or styles loads. A class can
+ * still name one (`bg-[url(https://…)]`): the canvas's content security policy blocks that request, and
  * an exported page has no such policy (#2163). Cleaned once, however often it's drawn.
  */
 export function cleanedDrawing(drawing: OwnDrawing): CleanedDrawing {
@@ -82,7 +83,7 @@ export function ownDrawingElement(drawing: OwnDrawing | undefined, isSection: bo
   const Root = isSection ? "section" : "div";
   return (
     <Root
-      className={`${OWN_DRAWING_CLASS} relative isolate flow-root`}
+      className={[OWN_DRAWING_CLASS, ...OWN_DRAWING_CLASSES].join(" ")}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: cleaned by cleanedDrawing, just above.
       dangerouslySetInnerHTML={{ __html: shown.html }}
     />

@@ -1,4 +1,5 @@
 import type { CanvasEngine, Unsubscribe } from "@webforge/engine";
+import type { ReadonlyStore } from "@webforge/history";
 import {
   anchorsIn,
   collectionOf,
@@ -260,16 +261,21 @@ function siteLists(site: SiteDoc): readonly (readonly NodeDoc[])[] {
   ];
 }
 
-/** The classes of `lists` and every spacing class (1.32), sorted and without duplicates. */
+/**
+ * The classes of `lists`, those in what the site's own components `drew` (C4), which no list
+ * renders, and every spacing class (1.32), sorted and without duplicates.
+ */
 function classesOfLists(
   lists: readonly (readonly NodeDoc[])[],
   site: SiteDoc,
   session: EditorSession,
+  drew: readonly string[],
 ): string[] {
   const classes = lists.flatMap((nodes) => listClasses(nodes, session, site.theme.looks));
   return [
     ...new Set([
       ...classes,
+      ...drew,
       ...underHeaderPxClasses(classes),
       ...BOX_CLASS_SAFELIST,
       // A Whole screen Hero's height first on its page, which a page drawn alone lacks (#1489).
@@ -282,8 +288,12 @@ function classesOfLists(
  * Every class name the site's pages, Header and Footer use, and every spacing class a spacing
  * handle can drag to (1.32), sorted and without duplicates.
  */
-export function siteClasses(site: SiteDoc, session: EditorSession): string[] {
-  return classesOfLists(siteLists(site), site, session);
+export function siteClasses(
+  site: SiteDoc,
+  session: EditorSession,
+  drew: readonly string[] = [],
+): string[] {
+  return classesOfLists(siteLists(site), site, session, drew);
 }
 
 /**
@@ -347,8 +357,13 @@ function shownLists(site: SiteDoc, pageId: PageId): readonly (readonly NodeDoc[]
  * The classes of what the canvas shows now (#895): the Header, the Footer, a post's Blog design
  * (6.10a) and the page `pageId`, with the spacing classes, as {@link siteClasses} has them.
  */
-function shownClasses(site: SiteDoc, session: EditorSession, pageId: PageId): string[] {
-  return classesOfLists(shownLists(site, pageId), site, session);
+function shownClasses(
+  site: SiteDoc,
+  session: EditorSession,
+  pageId: PageId,
+  drew: readonly string[],
+): string[] {
+  return classesOfLists(shownLists(site, pageId), site, session, drew);
 }
 
 /** The px sides' classes of each list of nodes (#1944), kept as {@link classesOfList} keeps its. */
@@ -413,12 +428,16 @@ function listPxClasses(
  * so at each change the rules of the shown px classes the CSS shown lacks are laid over it
  * ({@link boxPxRules}), until the CSS compiled with them is shown. The compile alone, with no wait,
  * left the side with no padding or margin for several frames.
+ *
+ * `drawn` holds the classes in what the site's own components drew (C4), which their code alone
+ * knows: a new one compiles again as a change to the document does.
  */
 export function connectSiteCss(
   engine: CanvasEngine,
   session: EditorSession,
   compile: CompileCanvasCss,
   status: SiteCssStatus,
+  drawn: ReadonlyStore<readonly string[]>,
 ): Unsubscribe {
   /**
    * What was last sent to compile: the theme (any token change makes a new one), the classes and
@@ -515,8 +534,8 @@ export function connectSiteCss(
     let candidates: string[];
     try {
       candidates = collected
-        ? siteClasses(site, session)
-        : shownClasses(site, session, session.ui.getState().pageId);
+        ? siteClasses(site, session, drawn.getState())
+        : shownClasses(site, session, session.ui.getState().pageId, drawn.getState());
     } catch {
       // A render that throws: the canvas keeps the styles it has.
       return;
@@ -589,6 +608,13 @@ export function connectSiteCss(
     );
   };
 
+  /** A change starts the tries afresh: the one it sends is the first. */
+  const updateSoon = () => {
+    failures = 0;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
+  };
+
   update();
   // Another page shown shows its px sides at once too.
   const stopPage = session.ui.subscribe((state, previous) => {
@@ -597,11 +623,11 @@ export function connectSiteCss(
   const unsubscribe = session.history.document.subscribe(() => {
     // At once, in the change's own task: before the canvas draws the change.
     showUncompiled();
-    // A change starts the tries afresh: the one it sends is the first.
-    failures = 0;
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
+    updateSoon();
   });
+  // Nor is any page rendered again for what a component drew: its classes are compiled with those
+  // collected already.
+  const stopDrawn = drawn.subscribe(updateSoon);
   // Try again: the same request is sent at once, from the first try.
   const disconnect = status.connect(() => {
     failures = 0;
@@ -617,6 +643,7 @@ export function connectSiteCss(
     if (collecting !== null) clearTimeout(collecting);
     stopShown();
     stopPage();
+    stopDrawn();
     unsubscribe();
   };
 }

@@ -8,10 +8,11 @@ import { CANVAS_AREA, UNDO_STEP } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
-// A section made for the site (C1, #2159), kept in its file's components part, which nothing
-// draws yet (C4 will): the canvas shows a notice with its name in its place, Layers names it so,
-// the Edit panel has its fields, which Undo takes back, and an export leaves it out, naming it and
-// its page. A version saved before the site had it restores the site without it.
+// A section made for the site (C1, #2159), kept in its file's components part, whose code nobody
+// has confirmed on this computer: the canvas shows a notice with its name in its place, Layers
+// names it so, the Edit panel has its fields, which Undo takes back, and an export leaves it out,
+// naming it and its page. A version saved before the site had it restores the site without it.
+// One that's confirmed is drawn: own-component-canvas.spec.ts.
 
 const PRICE_CARD = testComponent("pricecard0000000", {
   label: "Price card",
@@ -43,14 +44,16 @@ const test = fixture.extend({
   },
 });
 
-test.describe("A section made for the site, not ready to show yet", () => {
+test.describe("A section made for the site, its code not confirmed", () => {
   test("shows its name in its place, has its fields, and is left out of an export, named", async ({
     app,
     page,
     folder,
   }) => {
     const { canvas, right } = editor(page);
-    const notice = canvas.getByText("“Price card” isn’t ready to show yet.");
+    const notice = canvas.getByText(
+      "You haven’t chosen to keep the code in “Price card”, so it isn’t shown.",
+    );
     await expect(notice).toBeVisible();
     await expect(await editor(page).layersRow("Price card")).toBeVisible();
 
@@ -63,18 +66,20 @@ test.describe("A section made for the site, not ready to show yet", () => {
     await stubFileDialogs(app, exported);
     const report = await exportFromEditor(page);
     expect(report).toContain(
-      "On “Home”, “Price card” isn’t ready to show yet, so it was left out.",
+      "On “Home”, “Price card” was left out: Webforge can’t put it in a website yet.",
     );
     const home = readFileSync(join(exported, "index.html"), "utf8");
     expect(home).not.toContain("Cakes from");
-    expect(home).not.toContain("ready to show");
+    expect(home).not.toContain("confirmed");
   });
 
   test("takes an edit of its fields back with Undo, and goes with a version saved before it", async ({
     page,
   }) => {
     const { canvas, left, right } = editor(page);
-    const notice = canvas.getByText("“Price card” isn’t ready to show yet.");
+    const notice = canvas.getByText(
+      "You haven’t chosen to keep the code in “Price card”, so it isn’t shown.",
+    );
     await clickOnCanvas(notice);
     const title = right.getByLabel("Title");
     await title.fill("Cakes from £12");

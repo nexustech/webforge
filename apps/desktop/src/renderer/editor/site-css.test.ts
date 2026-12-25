@@ -8,6 +8,7 @@ import {
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -90,7 +91,8 @@ function setup(
       }),
   );
   const status = createSiteCssStatus();
-  const stop = connectSiteCss(engine, session, compile, status);
+  const drawn = createStore<readonly string[]>(() => []);
+  const stop = connectSiteCss(engine, session, compile, status, drawn);
   // A list a tick (#895): every one, until the whole site is collected.
   if (collect) vi.runAllTimers();
   /** Answers request `n` (0-based) and lets the promise settle. */
@@ -103,8 +105,11 @@ function setup(
     session.history.run(label, recipe);
     vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
   };
-  return { session, engine, compile, stop, reply, edit, status };
+  return { session, engine, compile, stop, reply, edit, status, drawn };
 }
+
+/** For a site none of whose own components drew anything. */
+const NOTHING_DRAWN = createStore<readonly string[]>(() => []);
 
 /** A compile that failed, and whether another try may pass (#2595). */
 const failed = (retry: boolean): CanvasCssResult => ({ status: "failed", retry });
@@ -489,7 +494,7 @@ describe("connectSiteCss", () => {
     const session = createEditorSession(() => library, site);
     const engine = createFakeEngine();
     const compile = vi.fn(() => new Promise<CanvasCssResult>(() => {}));
-    const stop = connectSiteCss(engine, session, compile, createSiteCssStatus());
+    const stop = connectSiteCss(engine, session, compile, createSiteCssStatus(), NOTHING_DRAWN);
     session.history.run("Renamed site", (draft) => {
       draft.settings.general.name = "A name";
     });
@@ -734,7 +739,7 @@ describe("connectSiteCss", () => {
   it("handles a compile call that rejects, and tries again after the next change", async () => {
     const session = sessionWith();
     const compile = vi.fn(() => Promise.reject(new Error("IPC failed")));
-    connectSiteCss(createFakeEngine(), session, compile, createSiteCssStatus());
+    connectSiteCss(createFakeEngine(), session, compile, createSiteCssStatus(), NOTHING_DRAWN);
     await Promise.resolve();
 
     session.history.run("Changed site name", (draft) => {
@@ -947,7 +952,7 @@ describe("connectSiteCss", () => {
       async (_request: CanvasCssRequest): Promise<CanvasCssResult> => failed(false),
     );
 
-    connectSiteCss(createFakeEngine(), session, compile, createSiteCssStatus())();
+    connectSiteCss(createFakeEngine(), session, compile, createSiteCssStatus(), NOTHING_DRAWN)();
 
     expect(compile).toHaveBeenCalledOnce();
     expect(compile.mock.calls[0]?.[0].candidates).toContain("site-section");
@@ -979,5 +984,46 @@ describe("siteSelectors (6.8)", () => {
     expect(used.classes).toContain("site-section");
     expect(used.classes).toContain("min-h-screen");
     expect([...used.ids]).toEqual(expect.arrayContaining(["main", "hours", "hours-2"]));
+  });
+});
+
+describe("the classes in what the site's own components drew (C4)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("are compiled with the site's, once for several that come together, rendering no page again", async () => {
+    const { compile, reply, drawn, edit } = setup();
+    await reply(0);
+    const compiles = compile.mock.calls.length;
+    renderNodesToHtml.mockClear();
+
+    drawn.setState(["own-one"], true);
+    drawn.setState(["own-one", "own-two"], true);
+    expect(compile).toHaveBeenCalledTimes(compiles);
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+
+    expect(compile).toHaveBeenCalledTimes(compiles + 1);
+    const asked = compile.mock.lastCall?.[0].candidates;
+    expect(asked).toEqual(expect.arrayContaining(["own-one", "own-two", "site-section"]));
+    expect(renderNodesToHtml).not.toHaveBeenCalled();
+
+    // And stay in what a later change compiles.
+    edit("Changed the theme", (draft) => {
+      draft.theme.preset = "other";
+    });
+    expect(compile.mock.lastCall?.[0].candidates).toContain("own-two");
+  });
+
+  it("compile nothing once the canvas has gone", () => {
+    const { compile, stop, drawn } = setup();
+    const compiles = compile.mock.calls.length;
+    stop();
+    drawn.setState(["own-one"], true);
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+    expect(compile).toHaveBeenCalledTimes(compiles);
   });
 });
