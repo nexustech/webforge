@@ -23,6 +23,7 @@ export function assistantCallsFeature(deps: AssistantCallsDeps): CallsFeature {
       registerDomain(ipc, isTrustedSender, assistantChannels, {
         status: () => service.status(),
         setEnabled: (enabled, version) => service.setEnabled(enabled, version),
+        deleteKeysLeft: () => service.deleteKeysLeft(),
         update: (settings) => service.update(settings),
         signIn: (mode) => service.signIn(mode),
         finishSignIn: (code) => service.finishSignIn(code),
