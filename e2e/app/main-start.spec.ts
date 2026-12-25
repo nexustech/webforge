@@ -60,6 +60,7 @@ const NOT_AT_START = [
  * What loads at its first use, by the path the bundle's own comments give it: each must be in main's
  * build, so one renamed or moved can't pass by not being found, and outside what loads at start-up,
  * where one static import would bring it back unseen under the budget (#2884).
+ * `preview/page-capture.ts` loads late too, but the build gives it no such comment.
  */
 const AT_FIRST_USE = [
   // Netlify's calls and client.
@@ -73,7 +74,6 @@ const AT_FIRST_USE = [
   // (PR 2874).
   "src/main/component-view/drawing-in-views.ts",
   "src/main/preview/preview-live-reload.ts",
-  "src/main/preview/page-capture.ts",
   "src/main/media/media-import.ts",
   "src/main/diagnostics/report-problem.ts",
   "src/main/assistant/assistant-loop.ts",
