@@ -321,17 +321,26 @@ test("one that hangs, crashes or fills the memory costs its own drawing: its pro
   }
 
   // One that crashes between two draws, which a system may tell main of late: the next says so.
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()
-      .find(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
-      ?.webContents.forcefullyCrashRenderer();
-  });
+  const [crashed] = await views(app);
+  if (crashed === undefined) throw new Error("There is no view to crash");
+  if (process.platform === "linux") {
+    // A forced crash hangs there (`crash-reports.spec.ts`), and outlives the app: the worker then
+    // waits for it for good. Webforge ships for Windows and macOS.
+    process.kill(crashed.pid, "SIGKILL");
+  } else {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
+        ?.webContents.forcefullyCrashRenderer();
+    });
+  }
   await expect
     .poll(async () => {
       title += 1;
       return (await drawOwn(page, CARD, { title: String(title) })).status;
     })
     .toBe("drawn");
+  await expect.poll(() => isRunning(crashed.pid)).toBe(false);
 
   // The editor's own page never noticed, and no report is written of a component's fault.
   await expect(page.getByRole("banner")).toBeVisible();
