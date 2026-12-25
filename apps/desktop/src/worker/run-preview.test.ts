@@ -1,4 +1,5 @@
 import type { SiteSnapshot } from "@webforge/model";
+import { pngHeader } from "@webforge/model/testing";
 import { createPipeline, type PipelineResources, PREVIEW_STYLESHEET } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { siteLibrary } from "@webforge/site-components";
@@ -151,6 +152,40 @@ describe("createPreviewBuilds (3.2)", () => {
       expect(await preview({ type: "preview", snapshot: site, fonts: [], families: [] })).toEqual({
         type: "preview-failed",
         detail: "missing-font",
+      });
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "names the image or page to fix (#2859)",
+    async () => {
+      const build = createPreviewBuilds(loadResources, { pipeline: createPipeline() });
+      const site = sampleSite();
+      const tall = {
+        ...site,
+        media: site.media.map((item) =>
+          item.id === "hero-photo"
+            ? { ...item, mimeType: "image/png" as const, data: pngHeader(640, 20_000, 29) }
+            : item,
+        ),
+      };
+      expect(await build(await job(tall), reads)).toEqual({
+        type: "preview-failed",
+        detail: "image-too-tall",
+        problem: { code: "image-too-tall", image: "hero-photo" },
+      });
+
+      const reserved = {
+        ...site,
+        pages: site.pages.map((page) =>
+          page.path === "about" ? { ...page, path: "con", title: "Contact" } : page,
+        ),
+      };
+      expect(await build(await job(reserved), reads)).toEqual({
+        type: "preview-failed",
+        detail: "reserved-name",
+        problem: { code: "reserved-name", page: "Contact" },
       });
     },
     scaledTestTimeout(60_000),

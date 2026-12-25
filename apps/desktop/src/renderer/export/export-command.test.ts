@@ -71,7 +71,7 @@ describe("exportFailure", () => {
     );
   });
 
-  it("names the image to replace as Media shows it when it can't be decoded (S12)", () => {
+  it("names the image as Media shows it when it can't be decoded (S12), or is too tall (#2851)", () => {
     const huge = "huge" as MediaId;
     const site: SiteDoc = {
       ...bakery(),
@@ -93,6 +93,9 @@ describe("exportFailure", () => {
       exportFailure({ status: "failed", reason: "unreadable-image", image: "huge" }, site),
     ).toBe(
       "The image “Shop front.png” can't be exported: it's larger than 50 megapixels, or its file is damaged. Replace it in Media and export again.",
+    );
+    expect(exportFailure({ status: "failed", reason: "image-too-tall", image: "huge" }, site)).toBe(
+      "The image “Shop front.png” can't be exported: it's too tall. An image can be up to 16,383 pixels tall. Crop it in Media, or replace it with a shorter one, and export again.",
     );
     // An image no longer in Media is named by its id.
     expect(

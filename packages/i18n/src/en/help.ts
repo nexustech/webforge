@@ -94,6 +94,7 @@ export const help = {
   "diagnostics.name.failure.reserved-name": "A name the computer can't use",
   "diagnostics.name.failure.too-large": "Too large",
   "diagnostics.name.failure.unreadable-image": "An image couldn't be read",
+  "diagnostics.name.failure.image-too-tall": "An image was too tall",
   "diagnostics.name.failure.unauthorized": "The sign-in was refused",
   "diagnostics.name.failure.not-found": "Not found at the host",
   "diagnostics.name.failure.rate-limited": "Too many tries",

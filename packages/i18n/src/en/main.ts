@@ -104,6 +104,12 @@ export const main = {
   "preview.save.pdfTitle": "Save Page as PDF",
   "preview.save.pdfType": "PDF file",
   "preview.save.untitled": "Page",
+  "preview.stopped.imageTooTall":
+    "The preview can't be shown: the image “{image}” is too tall. An image can be up to {max} pixels tall. In {appName}, crop it in Media, or replace it with a shorter one, then reload this page.",
+  "preview.stopped.reservedName":
+    "The preview can't be shown: Windows keeps the name of the page “{page}”, or its folder's, for itself. In {appName}, rename it in the Pages panel, then reload this page.",
+  "preview.stopped.unreadableImage":
+    "The preview can't be shown: the image “{image}” is larger than 50 megapixels, or its file is damaged. In {appName}, replace it in Media, then reload this page.",
   "publish.keyFile.chooseTitle": "Choose Your Private Key File",
   "shell.menu.edit": "Edit",
   "shell.menu.file": "File",

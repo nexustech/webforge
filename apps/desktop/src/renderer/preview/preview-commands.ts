@@ -1,6 +1,12 @@
 import { toast } from "@webforge/editor-ui";
-import { plural, reason, t } from "@webforge/i18n";
-import { type PageId, pagePath, type SiteDoc, unpublishedRoots } from "@webforge/model";
+import { formatNumber, plural, reason, t } from "@webforge/i18n";
+import {
+  MAX_EXPORTED_IMAGE_HEIGHT,
+  type PageId,
+  pagePath,
+  type SiteDoc,
+  unpublishedRoots,
+} from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import type { StoreApi } from "zustand/vanilla";
 import { DEVICE_SIZE } from "../../shared/ipc/prefs.js";
@@ -16,6 +22,7 @@ import type { CodeDecision } from "../editor/code-trust.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
+import { imageFileName } from "../editor/image-file-name.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -86,25 +93,33 @@ function savedWords(
   result: SavePageResult,
   width: number,
   kind: PageFileKind,
+  site: SiteDoc,
 ): readonly [string, string] | string {
-  switch (result.status) {
-    case "saved":
-      return [
-        t("preview.save.saved", { name: result.fileName }),
-        result.cut ? t("preview.save.cut") : t("preview.save.savedDescription", { width }),
-      ];
-    case "failed":
-      return result.reason === "not-allowed"
-        ? t("preview.save.notAllowed")
-        : result.reason === "disk-full"
-          ? t("preview.save.diskFull")
-          : result.reason === "write"
-            ? t("preview.save.writeFailed")
-            : kind === "pdf"
-              ? t("preview.save.pdfFailed")
-              : t("preview.save.drawFailed");
-    default:
-      return "";
+  if (result.status === "canceled") return "";
+  if (result.status === "saved") {
+    return [
+      t("preview.save.saved", { name: result.fileName }),
+      result.cut ? t("preview.save.cut") : t("preview.save.savedDescription", { width }),
+    ];
+  }
+  switch (result.reason) {
+    case "not-allowed":
+      return t("preview.save.notAllowed");
+    case "disk-full":
+      return t("preview.save.diskFull");
+    case "write":
+      return t("preview.save.writeFailed");
+    case "draw":
+      return kind === "pdf" ? t("preview.save.pdfFailed") : t("preview.save.drawFailed");
+    case "reserved-name":
+      return t("preview.save.reservedName", { page: result.page ?? "" });
+    case "unreadable-image":
+      return t("preview.save.unreadableImage", { image: imageFileName(result.image, site) });
+    case "image-too-tall":
+      return t("preview.save.imageTooTall", {
+        image: imageFileName(result.image, site),
+        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
+      });
   }
 }
 
@@ -278,7 +293,7 @@ export function registerPreviewCommands(
     )
       .then((result) => {
         if (result === undefined) return;
-        const words = savedWords(result, width, kind);
+        const words = savedWords(result, width, kind, site());
         if (typeof words !== "string") {
           const [message, description] = words;
           toast.success(message, { description });

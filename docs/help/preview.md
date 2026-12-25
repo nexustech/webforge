@@ -4,7 +4,7 @@ id: preview
 title: Preview
 summary: See your site in your web browser and on your phone, as visitors will, while you edit, and save a page as an image or a PDF.
 related: [export, site-check, custom-code, pages, layers]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Preview
@@ -20,6 +20,8 @@ The preview follows you as you work:
 - change the theme or a style and it updates straight away;
 - change a page and it reloads;
 - go to another page in {appName} and the browser goes there too.
+
+If something on your site stops the preview, such as an image that's too tall or damaged, the page in your browser names it and says what to do. Put it right in {appName}, then reload the page. A page that's already open stays as it was until then.
 
 On a very wide screen, an image as wide as the window can look a little sharper on your published site than in the preview.
 
@@ -49,6 +51,7 @@ To show someone a page before it's published, choose **File › Save Page as Ima
 - **An image is the whole page,** top to bottom, not only the part you can see. A very long page stops short at the end of what one image can hold, and {appName} says so: save a PDF to have all of it.
 - **A PDF keeps its backgrounds,** as wide as the device, and runs on to more pages if it's long.
 - Animations show as they end, and a slideshow shows its first slide. Nothing is put on the internet, and nothing is kept but the file you save.
+- If an image that's too tall or damaged stops the page being saved, {appName} names it and says what to do. See [On your website](media.md#on-your-website).
 - If drawing the page stalls, {appName} tries once more by itself. If a PDF still can't be made, it says so: try again, or save the page as an image instead.
 
 ## If {appName} asks about code

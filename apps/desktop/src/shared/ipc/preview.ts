@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
+import { NAMED_BUILD_FAILURES, whatToFixSchema } from "../what-to-fix.js";
 import { DEVICE_SIZE } from "./prefs.js";
 import { sessionIdSchema } from "./project.js";
 import { siteContentSchema } from "./site.js";
@@ -64,10 +65,11 @@ const savePageResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     /**
-     * The page couldn't be built or drawn; or the file couldn't be written: no permission there,
-     * a full disk, or another reason.
+     * The page couldn't be built or drawn, by the page or image that stopped it where one did
+     * (#2859); or the file couldn't be written: no permission there, a full disk, or another reason.
      */
-    reason: z.enum(["draw", "not-allowed", "disk-full", "write"]),
+    reason: z.enum(["draw", "not-allowed", "disk-full", "write", ...NAMED_BUILD_FAILURES]),
+    ...whatToFixSchema.shape,
   }),
 ]);
 

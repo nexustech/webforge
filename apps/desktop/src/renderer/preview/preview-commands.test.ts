@@ -325,6 +325,30 @@ describe("registerPreviewCommands (3.2)", () => {
     expect(api.savePage.mock.calls[1]?.[2].kind).toBe("pdf");
   });
 
+  it("names the page or image that stopped a page being saved (#2859)", async () => {
+    const { registry, api } = setUp();
+    // An image no longer in Media is named by its id.
+    for (const [result, words] of [
+      [
+        { reason: "image-too-tall", image: "menu" },
+        "The page can't be saved: the image “menu” is too tall. An image can be up to 16,383 pixels tall. Crop it in Media, or replace it with a shorter one, and save the page again.",
+      ],
+      [
+        { reason: "unreadable-image", image: "menu" },
+        "The page can't be saved: the image “menu” is larger than 50 megapixels, or its file is damaged. Replace it in Media and save the page again.",
+      ],
+      [
+        { reason: "reserved-name", page: "Contact" },
+        "The page can't be saved: Windows keeps the name of the page “Contact”, or its folder's, for itself. Rename it in the Pages panel and save the page again.",
+      ],
+    ] as const) {
+      toast.error.mockClear();
+      api.savePage.mockResolvedValueOnce({ status: "failed", ...result });
+      await runSettled(registry, COMMAND_IDS.savePagePdf);
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith(words));
+    }
+  });
+
   it("draws a Desktop wider than any device at the widest, and asks nothing about code (5.22)", async () => {
     const { session, api, confirmCode } = setUp();
     const commands = createCommandRegistry();

@@ -18,7 +18,7 @@ import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "@webforge/publish/co
 import { catalogueFontSchema, fontFileNameSchema } from "@webforge/themes";
 import { z } from "zod";
 import { exportWarningSchema, MAX_REPORTED_WARNINGS } from "./ipc/site.js";
-import { whatToFixSchema } from "./what-to-fix.js";
+import { NAMED_BUILD_FAILURES, whatToFixSchema } from "./what-to-fix.js";
 
 /**
  * The downloaded families a site's theme uses (2.2), as the main process keeps them: its heading
@@ -348,9 +348,8 @@ const exportOutcomeSchema = z.discriminatedUnion("type", [
       "folder-not-empty",
       "write-failed",
       "build-failed",
-      "reserved-name",
       "too-large",
-      "unreadable-image",
+      ...NAMED_BUILD_FAILURES,
     ]),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string(),
@@ -370,8 +369,7 @@ export const PUBLISH_FAILURES = [
     (code): code is Exclude<PublishErrorCode, "cancelled"> => code !== "cancelled",
   ),
   "build-failed",
-  "reserved-name",
-  "unreadable-image",
+  ...NAMED_BUILD_FAILURES,
 ] as const;
 
 /**
@@ -419,7 +417,7 @@ const MAX_PREVIEW_FILES = 50_000;
 /**
  * The preview worker's answer to a {@link PreviewJob} (3.2): the files that changed since its last
  * build and those gone, or every file (`full`) when it has none from before. A failure carries only
- * a code, as an export's does.
+ * a code, as an export's does, and `problem` when it names the page or image to fix (#2859).
  */
 const previewOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
@@ -430,7 +428,14 @@ const previewOutcomeSchema = z.discriminatedUnion("type", [
       .max(MAX_PREVIEW_FILES),
     removed: z.array(builtPathSchema).max(MAX_PREVIEW_FILES),
   }),
-  z.strictObject({ type: z.literal("preview-failed"), detail: z.string().max(200) }),
+  z.strictObject({
+    type: z.literal("preview-failed"),
+    /** Safe to log; `problem` never is. */
+    detail: z.string().max(200),
+    problem: z
+      .strictObject({ code: z.enum(NAMED_BUILD_FAILURES), ...whatToFixSchema.shape })
+      .optional(),
+  }),
 ]);
 
 /** The preview worker's answer to a {@link PreviewJob}. */

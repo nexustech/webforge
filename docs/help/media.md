@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add images and files to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Media
@@ -49,5 +49,7 @@ Files show their type and size, such as "Word file, 820 KB". To offer one on you
 When you export, {appName} makes each image in modern sizes for phones, tablets and computers. Each has a copy that older browsers can show. Images load as visitors scroll to them, so pages open quickly. Images and files that no page uses are left out.
 
 An image shown across the whole page, such as a section's background or a Hero's _Image behind the text_, looks best when its file is at least 2560 pixels wide: it then stays sharp on a large screen. {appName} never enlarges an image, so a smaller one looks a little soft there.
+
+An image can be up to 16,383 pixels tall on your website. Only a very long, narrow one is taller, such as a screenshot of a whole web page. If a page uses one, {appName} doesn't export or publish your site, or show its preview, and says which image it is. **Crop** it in Media, or replace it with a shorter one. {appName} also stops, and names the image, if its file is damaged: **Replace…** it.
 
 An image taken with a phone is shown the way up it was taken, in {appName} and on your website.

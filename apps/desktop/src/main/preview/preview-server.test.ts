@@ -47,7 +47,12 @@ async function started() {
  * the same step, so the page is waiting then, however long the request took to arrive (#565).
  */
 function held(preview: PreviewServer): Promise<void> {
-  return new Promise((resolve) => preview.onWatch(resolve));
+  return new Promise((resolve) =>
+    preview.onWatch(() => {
+      resolve();
+      return false;
+    }),
+  );
 }
 
 /** A request to the server; resolves its status, headers and body. */
@@ -299,7 +304,10 @@ describe("the preview server (3.2)", () => {
   it("holds a page asked for before the first build, and answers it once it's built", async () => {
     const { server: preview, port } = await started();
     let watched = 0;
-    preview.onWatch(() => watched++);
+    preview.onWatch(() => {
+      watched++;
+      return true;
+    });
     const asked = held(preview);
 
     const waiting = get(port, preview.base);
@@ -321,6 +329,97 @@ describe("the preview server (3.2)", () => {
     expect(await waiting).toMatchObject({
       status: 503,
       body: "The preview isn't ready yet. Reload this page in a moment.",
+    });
+  });
+
+  describe("after a build failed for something the person can fix (#2859)", () => {
+    // A name can hold anything the person typed: it's text, never markup.
+    const PROBLEM = "The image “<b>Menu</b>.png” is too tall.";
+    const told = {
+      status: 503,
+      type: "text/plain; charset=utf-8",
+      cache: "no-store",
+      body: PROBLEM,
+    };
+
+    it("says what, at once, before the first build and to every page asked for after", async () => {
+      const { server: preview, port } = await started();
+      const asked = held(preview);
+      const waiting = get(port, preview.base);
+      await asked;
+      preview.failed(PROBLEM);
+
+      expect(await waiting).toMatchObject(told);
+      expect(await get(port, preview.base)).toMatchObject(told);
+      expect(await get(port, `${preview.base}services/about.html`)).toMatchObject(told);
+    });
+
+    it("says it in place of a page the browser has kept, which is current again once fixed", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      const { etag } = await get(port, preview.base);
+      const reload = () => get(port, preview.base, "GET", { "If-None-Match": etag });
+      expect((await reload()).status).toBe(304);
+
+      preview.failed(PROBLEM);
+      expect(await reload()).toMatchObject(told);
+      // What a page already open shows is still there.
+      expect((await get(port, `${preview.base}${PREVIEW_STYLESHEET}`)).status).toBe(200);
+
+      preview.update({ type: "previewed", full: false, changed: [], removed: [] });
+      expect((await reload()).status).toBe(304);
+    });
+
+    it("holds a page asked for while an edit is built, for that build's answer", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      preview.failed(PROBLEM);
+      let ask: () => void = () => undefined;
+      preview.onWatch(() => {
+        ask();
+        return true;
+      });
+      const asking = () => {
+        const asked = new Promise<void>((resolve) => {
+          ask = resolve;
+        });
+        return { asked, page: get(port, preview.base) };
+      };
+
+      const still = asking();
+      await still.asked;
+      preview.failed("Another problem.");
+      expect(await still.page).toMatchObject({ status: 503, body: "Another problem." });
+
+      const fixed = asking();
+      await fixed.asked;
+      preview.update({
+        type: "previewed",
+        full: false,
+        changed: [{ path: "index.html", data: page("Fixed") }],
+        removed: [],
+      });
+      expect(await fixed.page).toMatchObject({ status: 200 });
+      expect((await fixed.page).body).toContain("Fixed");
+    });
+
+    it("serves the last good build again after a failure that names nothing", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      preview.failed();
+      expect((await get(port, preview.base)).body).toContain("Home");
+
+      preview.failed(PROBLEM);
+      preview.failed();
+      expect((await get(port, preview.base)).body).toContain("Home");
+    });
+
+    it("says it on a phone too", async () => {
+      const { server: preview } = await started();
+      const phone = await preview.listen("network", "127.0.0.1");
+      preview.failed(PROBLEM);
+
+      expect(await get(phone, preview.phoneBase() ?? "")).toMatchObject(told);
     });
   });
 

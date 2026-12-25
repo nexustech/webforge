@@ -19,6 +19,8 @@ import { STALE_REASONS, sessionIdSchema } from "./project.js";
 const exportMediaSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]+$/),
   name: mediaNameSchema,
+  /** Its name in Media, for main to name it in a preview it stopped (#2859): never logged. */
+  fileName: z.string().max(1000).optional(),
   mimeType: z.enum(IMAGE_MIME_TYPES),
   hash: sha256HexSchema,
   alt: z.string(),
@@ -37,7 +39,7 @@ const exportDocumentSchema = z.strictObject({
 import type { ExportChoices } from "@webforge/model";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
-import { whatToFixSchema } from "../what-to-fix.js";
+import { NAMED_BUILD_FAILURES, whatToFixSchema } from "../what-to-fix.js";
 
 export type { ExportChoices };
 
@@ -78,12 +80,9 @@ export const EXPORT_FAILURES = [
   "folder-not-empty",
   "build-failed",
   "write-failed",
-  // A page or its folder is named after a Windows device: `page` says which, to rename (R16).
-  "reserved-name",
   // Too large for a ZIP file (3.3): a folder takes it.
   "too-large",
-  // A Media image the export doesn't decode (S12): `image` says which, to replace.
-  "unreadable-image",
+  ...NAMED_BUILD_FAILURES,
 ] as const;
 
 const exportFailureReasonSchema = z.enum(EXPORT_FAILURES);

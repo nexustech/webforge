@@ -32,6 +32,21 @@ function previewOf(overrides: Partial<PreviewDeps> = {}) {
   return { preview: createPreview(fake.deps), ...fake };
 }
 
+/** `content` with one image, as the renderer sends it. */
+const withPicture = (content: ReturnType<typeof site>): ReturnType<typeof site> => ({
+  ...content,
+  media: [
+    {
+      id: "menu",
+      name: "menu",
+      fileName: "Menu 2026.png",
+      mimeType: "image/png",
+      hash: "a".repeat(64),
+      alt: "",
+    },
+  ],
+});
+
 describe("createPreview (3.2)", () => {
   it("builds with the Media of the opening it was started for (#663)", async () => {
     const { preview, read, media } = previewOf();
@@ -138,7 +153,7 @@ describe("createPreview (3.2)", () => {
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     finish(build);
 
-    expect(await drawing).toBe(
+    expect((await drawing).drawn).toBe(
       `http://127.0.0.1:5001${BASE}__webforge/capture/services/about.html`,
     );
     expect(builder.request.mock.calls[0]?.[0].snapshot.name).toBe("Now");
@@ -161,7 +176,7 @@ describe("createPreview (3.2)", () => {
     // The preview's own build, then the drawing's.
     await vi.waitFor(() => expect(before.builder.request).toHaveBeenCalledTimes(2));
     before.finish(build);
-    expect(await drawn).toBe("drawn");
+    expect(await drawn).toEqual({ drawn: "drawn" });
     expect(before.server.close).not.toHaveBeenCalled();
 
     const during = previewOf();
@@ -169,7 +184,7 @@ describe("createPreview (3.2)", () => {
     await vi.waitFor(() => expect(during.builder.request).toHaveBeenCalledOnce());
     await during.preview.open(SITE_A, site("Bakery"), "index.html");
     during.finish(build);
-    expect(await drawing).toBe("drawn");
+    expect(await drawing).toEqual({ drawn: "drawn" });
     expect(during.server.close).not.toHaveBeenCalled();
   });
 
@@ -179,7 +194,7 @@ describe("createPreview (3.2)", () => {
     const failing = preview.render(SITE_A, site("Now"), "index.html", draw);
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     finish({ type: "preview-failed", detail: "missing-font" });
-    expect(await failing).toBeUndefined();
+    expect(await failing).toEqual({});
     expect(draw).not.toHaveBeenCalled();
 
     const throwing = preview.render(SITE_A, site("Now"), "index.html", async () => {
@@ -187,11 +202,11 @@ describe("createPreview (3.2)", () => {
     });
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
     finish({ type: "previewed", full: true, changed: [], removed: [] });
-    expect(await throwing).toBeUndefined();
+    expect(await throwing).toEqual({});
     expect(server.showCapture).toHaveBeenLastCalledWith(undefined);
 
     opened.sessionId = SITE_B;
-    expect(await preview.render(SITE_A, site("Now"), "index.html", draw)).toBeUndefined();
+    expect(await preview.render(SITE_A, site("Now"), "index.html", draw)).toEqual({});
     expect(draw).not.toHaveBeenCalled();
   });
 
@@ -200,7 +215,7 @@ describe("createPreview (3.2)", () => {
     const draw = vi.fn(async () => "drawn");
 
     // Its build never answers: its builder closes, and the preview it started stops.
-    expect(await preview.render(SITE_A, site("Now"), "index.html", draw)).toBeUndefined();
+    expect(await preview.render(SITE_A, site("Now"), "index.html", draw)).toEqual({});
     expect(builder.close).toHaveBeenCalledTimes(2);
     expect(draw).not.toHaveBeenCalled();
 
@@ -208,7 +223,7 @@ describe("createPreview (3.2)", () => {
     const next = preview.render(SITE_A, site("Next"), "index.html", draw);
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
     finish({ type: "previewed", full: true, changed: [], removed: [] });
-    expect(await next).toBe("drawn");
+    expect(await next).toEqual({ drawn: "drawn" });
   });
 
   it("previews no version whose build failed, nor one for another opening", async () => {
@@ -303,6 +318,84 @@ describe("createPreview (3.2)", () => {
     // A failed build answers the pages waiting for the first one at once.
     expect(server.failed).toHaveBeenCalledOnce();
     expect(server.show).toHaveBeenCalledWith("about.html");
+  });
+
+  it("names what stopped a build, as Media does, in the words the page shows (#2859)", async () => {
+    const { preview, server, finish } = previewOf();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await preview.open(SITE_A, withPicture(site("One")), "index.html");
+
+    finish({
+      type: "preview-failed",
+      detail: "image-too-tall",
+      problem: { code: "image-too-tall", image: "menu" },
+    });
+    finish({
+      type: "preview-failed",
+      detail: "unreadable-image",
+      problem: { code: "unreadable-image", image: "gone" },
+    });
+    finish({
+      type: "preview-failed",
+      detail: "reserved-name",
+      problem: { code: "reserved-name", page: "Contact us" },
+    });
+
+    expect(server.failed.mock.calls).toEqual([
+      [
+        "The preview can't be shown: the image “Menu 2026.png” is too tall. An image can be up to 16,383 pixels tall. In Webforge, crop it in Media, or replace it with a shorter one, then reload this page.",
+      ],
+      [
+        "The preview can't be shown: the image “gone” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
+      ],
+      [
+        "The preview can't be shown: Windows keeps the name of the page “Contact us”, or its folder's, for itself. In Webforge, rename it in the Pages panel, then reload this page.",
+      ],
+    ]);
+    // Only the codes are logged.
+    expect(JSON.stringify(error.mock.calls)).not.toMatch(/Menu 2026|Contact us/);
+    error.mockRestore();
+  });
+
+  it("builds again for the next page asked for after a failure that names nothing, never by itself (#2859)", async () => {
+    const { preview, built, watch, finish } = previewOf();
+    await preview.open(SITE_A, site("One"), "index.html");
+
+    // Before a good build, and after one.
+    finish({ type: "preview-failed", detail: "worker-exit-1" });
+    expect(built()).toEqual(["One"]);
+    watch();
+    expect(built()).toEqual(["One", "One"]);
+    finish({ type: "previewed", full: true, changed: [], removed: [] });
+    await preview.update(SITE_A, site("Two"));
+    finish({ type: "preview-failed", detail: "timeout" });
+    expect(built()).toEqual(["One", "One", "Two"]);
+    watch();
+    expect(built()).toEqual(["One", "One", "Two", "Two"]);
+  });
+
+  it("waits for an edit after a failure that names what to fix (#2859)", async () => {
+    const { preview, built, watch, finish } = previewOf();
+    await preview.open(SITE_A, site("One"), "index.html");
+    finish({
+      type: "preview-failed",
+      detail: "image-too-tall",
+      problem: { code: "image-too-tall", image: "menu" },
+    });
+
+    watch();
+    expect(built()).toEqual(["One"]);
+    await preview.update(SITE_A, site("Fixed"));
+    expect(built()).toEqual(["One", "Fixed"]);
+  });
+
+  it("leaves a failure untold when an edit since is being built (#2859)", async () => {
+    const { preview, server, builder, finish } = previewOf();
+    await preview.open(SITE_A, site("One"), "index.html");
+    builder.busy.mockReturnValue(true);
+
+    finish({ type: "preview-failed", detail: "worker-exit-1" });
+    expect(server.failed).not.toHaveBeenCalled();
   });
 
   it("gives a phone its address on the network, or says there's no network", async () => {
@@ -443,7 +536,7 @@ describe("createPreview (3.2)", () => {
     await preview.close();
     finish({ type: "previewed", full: true, changed: [], removed: [] });
 
-    expect(await drawing).toBeUndefined();
+    expect(await drawing).toEqual({});
     expect(draw).not.toHaveBeenCalled();
     expect(server.showCapture).not.toHaveBeenCalled();
     expect(server.close).toHaveBeenCalledOnce();
@@ -515,7 +608,7 @@ describe("savePage (5.22)", () => {
     const drew: [string, string][] = [];
     const render: Preview["render"] = async (sessionId, _site, page, draw) => {
       drew.push([sessionId, page]);
-      return draw("http://x/");
+      return { drawn: await draw("http://x/") };
     };
     const saves: PageSaves = {
       chooseFile: vi.fn(async () => chosen),
@@ -547,11 +640,30 @@ describe("savePage (5.22)", () => {
     expect(saves.write).toHaveBeenCalledWith("/Users/sam/Desktop/Home.png", drawn.data);
   });
 
+  it("names the page or image that stopped a page being saved (#2859)", async () => {
+    const { saves } = saving("/x/Home.png");
+    for (const [problem, result] of [
+      [
+        { code: "image-too-tall", image: "menu" },
+        { status: "failed", reason: "image-too-tall", image: "menu" },
+      ],
+      [
+        { code: "reserved-name", page: "Contact" },
+        { status: "failed", reason: "reserved-name", page: "Contact" },
+      ],
+    ] as const) {
+      const render = async () => ({ problem });
+      expect(await savePage({ render }, saves, SITE_A, site("Now"), PAGE)).toEqual(result);
+    }
+    expect(saves.write).not.toHaveBeenCalled();
+  });
+
   it("says why a page wasn't saved: not drawn, or not written", async () => {
     const { saves } = saving("/x/Home.png");
-    expect(
-      await savePage({ render: async () => undefined }, saves, SITE_A, site("Now"), PAGE),
-    ).toEqual({ status: "failed", reason: "draw" });
+    expect(await savePage({ render: async () => ({}) }, saves, SITE_A, site("Now"), PAGE)).toEqual({
+      status: "failed",
+      reason: "draw",
+    });
     expect(saves.write).not.toHaveBeenCalled();
     const failing = (code: string) => async () => {
       throw Object.assign(new Error("No"), { code });

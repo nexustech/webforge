@@ -1,6 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { decodableImage, MAX_IMAGE_PIXELS, pngOrientation, sniffImage } from "./image-size.js";
+import {
+  decodableImage,
+  exportedFit,
+  MAX_EXPORTED_IMAGE_HEIGHT,
+  MAX_IMAGE_PIXELS,
+  pngOrientation,
+  sniffImage,
+} from "./image-size.js";
 import {
   EXIF_LENGTH,
   orientationExif,
@@ -383,6 +390,78 @@ describe("sniffImage and pngOrientation on a PNG stored turned (#2792)", () => {
         const image = sniffImage(photo);
         expect(image === undefined || (image.width > 0 && image.height > 0)).toBe(true);
       }),
+    );
+  });
+});
+
+describe("exportedFit (#2851)", () => {
+  const size = (width: number, height: number) => ({ width, height });
+
+  it.each([
+    ["as tall as a WebP can be", size(640, 16_383)],
+    // Exported 1920 × 16,000: its original is over the limit, but no file of it is.
+    ["made smaller to be as wide as a page", size(2400, 20_000)],
+    ["a line one pixel high", size(1300, 1)],
+  ])("lets through an image %s", (_name, image) => {
+    expect(exportedFit(image)).toEqual({ tooTall: false });
+  });
+
+  it.each([
+    [size(640, 16_384), 639],
+    [size(640, 20_000), 524],
+    [size(2400, 20_800), 1890],
+    // Over 16,383 times as tall as it's wide: too tall even one pixel wide.
+    [size(1, 20_000), undefined],
+  ])("finds %o too tall, and gives the width that fits: %s", (image, width) => {
+    expect(exportedFit(image)).toEqual({ tooTall: true, width });
+  });
+
+  it("judges the part a crop keeps", () => {
+    const image = size(640, 20_000);
+    expect(exportedFit(image, { x: 0, y: 0, width: 1, height: 0.5 })).toEqual({ tooTall: false });
+    expect(exportedFit(image, { x: 0, y: 0, width: 1, height: 0.9 })).toEqual({
+      tooTall: true,
+      width: 582,
+    });
+    // 960 px of 2400 × 20,000 aren't made smaller, so the crop is too tall where the whole isn't.
+    expect(exportedFit(size(2400, 20_000), { x: 0, y: 0, width: 0.4, height: 1 }).tooTall).toBe(
+      true,
+    );
+  });
+
+  it("gives a width that fits, whatever the size and crop", () => {
+    const fraction = fc.double({ min: 0, max: 0.5, noNaN: true });
+    const kept = fc.double({ min: 0.3, max: 0.5, noNaN: true });
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 3000 }),
+        fc.integer({ min: MAX_EXPORTED_IMAGE_HEIGHT + 1, max: 200_000 }),
+        fc.option(fc.record({ x: fraction, y: fraction, width: kept, height: kept }), {
+          nil: undefined,
+        }),
+        (width, height, crop) => {
+          const fit = exportedFit(size(width, height), crop);
+          if (!fit.tooTall || fit.width === undefined) return;
+          const made = size(fit.width, Math.round((height * fit.width) / width));
+          expect(exportedFit(made, crop)).toEqual({ tooTall: false });
+        },
+      ),
+      // The one whose crop rounds to a pixel too many at the first width tried.
+      {
+        numRuns: 2000,
+        examples: [
+          [
+            1864,
+            25_904,
+            {
+              x: 0.15671295657292428,
+              y: 0.3607594274723384,
+              width: 0.14772401820390546,
+              height: 0.6341677383611285,
+            },
+          ],
+        ],
+      },
     );
   });
 });

@@ -38,7 +38,9 @@ function setUp() {
 describe("picturesWith (#1561, #2129)", () => {
   it("draws a picture from a build of its page alone, given up with its signal", async () => {
     const jpeg = new Uint8Array([0xff, 0xd8]);
-    const render = vi.fn(async (..._args: unknown[]) => ({ data: jpeg, cut: false }));
+    const render = vi.fn(async (..._args: unknown[]) => ({
+      drawn: { data: jpeg, cut: false },
+    }));
     const drawPage = vi.fn(async () => ({ data: jpeg, cut: false }));
     const given = new AbortController();
     const site = siteContent("Now");
