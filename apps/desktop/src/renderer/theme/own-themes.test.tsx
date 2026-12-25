@@ -9,7 +9,7 @@ import { sessionWith } from "../testing/fixtures.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
 import { ownThemeList } from "./own-themes-list.js";
 import { registerOwnThemes } from "./register-own-themes.js";
-import { setColor, switchPreset } from "./theme-edits.js";
+import { setPaletteColor, switchPreset } from "./theme-edits.js";
 
 afterEach(() => {
   cleanup();
@@ -160,7 +160,7 @@ describe("My themes (2.23)", () => {
 
     // The first change to the built-in theme saves the person's own, without asking (LF-15).
     expect(
-      await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+      await setPaletteColor(session, themeAsksForTest({ names: themes }), "colors", "primary", {
         l: 0.5,
         c: 0.2,
         h: 30,
@@ -201,7 +201,7 @@ describe("My themes (2.23)", () => {
       unload: new EventTarget(),
     });
 
-    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+    await setPaletteColor(session, themeAsksForTest({ names: themes }), "colors", "primary", {
       l: 0.5,
       c: 0.2,
       h: 30,
@@ -210,7 +210,7 @@ describe("My themes (2.23)", () => {
     act(() => {
       session.history.undo();
     });
-    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+    await setPaletteColor(session, themeAsksForTest({ names: themes }), "colors", "primary", {
       l: 0.6,
       c: 0.1,
       h: 200,
@@ -256,7 +256,7 @@ describe("My themes (2.23)", () => {
     const { themes: library, deleted } = themes.store.getState();
     expect(ownThemeList(library, site(), deleted)).toEqual([]);
     // A change to the site's theme, its undo and redo, don't bring it back.
-    await setColor(session, themeAsksForTest({ names: themes }), "primary", {
+    await setPaletteColor(session, themeAsksForTest({ names: themes }), "colors", "primary", {
       l: 0.5,
       c: 0.2,
       h: 30,

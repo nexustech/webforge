@@ -8,6 +8,7 @@ import {
   ownColorOf,
   resolveColorRef,
   type Srgb,
+  shownColors,
   srgbContrast,
 } from "./colors.js";
 
@@ -55,7 +56,9 @@ const pairsOf = (tokens: ThemeTokens): readonly (readonly [ColorRole, ColorRole,
 const SHADE_STEP = 0.01;
 
 /**
- * A shade of page colour `role` that reads with every colour it is paired with (#1174): its hue
+ * A shade of `palette`'s colour `role`, the page's unless said, that reads with every colour it is
+ * paired with there (#1174; reversed sections' from those the theme shows there, its own or not,
+ * 5.60): its hue
  * and chroma (as much as a screen shows) at the nearest lightness, darker or lighter, where none of its pairs is below WCAG
  * AA. What the Theme tab suggests beside a colour that is hard to read. None when it reads
  * already, or when no lightness does.
@@ -63,18 +66,23 @@ const SHADE_STEP = 0.01;
  * can't show is clipped (by the export's browser as by `contrastRatio`), and what's suggested is
  * the colour that is checked, never a brighter one whose contrast differs once drawn.
  */
-export function readableShade(tokens: ThemeTokens, role: ColorRole): Oklch | undefined {
+export function readableShade(
+  tokens: ThemeTokens,
+  role: ColorRole,
+  palette: ContrastIssue["palette"] = "colors",
+): Oklch | undefined {
+  const shown = shownColors(tokens, palette);
   const pairs = pairsOf(tokens).filter(([background, foreground]) =>
     [background, foreground].includes(role),
   );
   const reads = (color: Oklch) => {
-    const colors = { ...tokens.colors, [role]: color };
+    const colors = { ...shown, [role]: color };
     return pairs.every(
       ([background, foreground, required]) =>
         contrastRatio(colors[foreground], colors[background]) >= required,
     );
   };
-  return nearestReadable(tokens.colors[role], reads);
+  return nearestReadable(shown[role], reads);
 }
 
 /**
@@ -161,7 +169,7 @@ const SURFACES = ["base-100", "base-200", "base-300"] as const;
  */
 export function ownColorIssues(tokens: ThemeTokens): OwnColorIssue[] {
   return (["colors", "inverse"] as const).flatMap((palette) => {
-    const colors = palette === "inverse" ? inverseColors(tokens) : tokens.colors;
+    const colors = shownColors(tokens, palette);
     return (tokens.ownColors ?? []).flatMap(({ id }) => {
       const color = ownColorOf(tokens, id, palette);
       if (color === undefined) return [];
@@ -209,7 +217,7 @@ const laidOver = (top: Srgb, opacity: number, under: Srgb): Srgb => ({
  */
 export function overlayContrast(tokens: ThemeTokens, overlay: SectionOverlay): number {
   const palette = overlay.inverse === true ? "inverse" : "colors";
-  const colors = palette === "inverse" ? inverseColors(tokens) : tokens.colors;
+  const colors = shownColors(tokens, palette);
   const [ground, own] =
     overlay.color === "base"
       ? [colors["base-100"], colors["base-content"]]

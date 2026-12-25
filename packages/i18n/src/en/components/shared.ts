@@ -134,7 +134,8 @@ export const shared = {
   // Off for a moment while it adds (#2187).
   "colour.addConfirm.adding": "Adding the colour: wait for it to be added.",
   "colour.addLater": "Not Now",
-  "colour.addFull": "Your colours are full. Delete one in Theme Studio to make room for this one.",
+  "colour.addFull":
+    "Your colours are full. Delete one in the Theme tab or Theme Studio to make room for this one.",
   "colour.addTaken": "You already have a colour called “{name}”. Choose another name.",
   "colour.newName": "Colour {n}",
   "colour.offTheme": "Off the theme: changing the theme leaves this colour as it is.",
