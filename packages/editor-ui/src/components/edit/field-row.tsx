@@ -124,6 +124,10 @@ export const resettable = (field: EditPanelField) => resetReason(field) === unde
 export const marked = (field: EditPanelField) =>
   field.changed === true && field.source !== undefined;
 
+/** A field that shows a warning under its control: its own, or a theme colour's hard to read. */
+export const warned = (field: EditPanelField) =>
+  field.warning !== undefined || (field.kind === "themeColor" && field.warnings.length > 0);
+
 /**
  * The mark beside a changed field's label, and a changed group's heading (#1517): a dot in the
  * accent, not a warning's colour. Hidden from screen readers, which read the field's source words,

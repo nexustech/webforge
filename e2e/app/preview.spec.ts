@@ -52,7 +52,7 @@ test("opens the site in the browser, and every edit reaches it", async ({ app, p
   await site.evaluate(() => Object.assign(window, { stillHere: true }));
   const before = await brand(site);
   await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
-  // Its picker: Simple mode's Theme tab shows no hex code (LF-16). At once, nothing asked (LF-15).
+  // Its picker: the Theme tab's open rows show no hex code (TS-20). At once, nothing asked (LF-15).
   await chooseColour(
     page,
     page.locator('[data-field="color.primary"]').getByRole("button", { name: "Brand" }),

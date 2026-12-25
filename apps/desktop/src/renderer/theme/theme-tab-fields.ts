@@ -129,7 +129,7 @@ export function themeTabSettingOf(name: string): ThemeSetting | undefined {
 export const themeTabGroupOf = (name: string): string | undefined => rowOf(name)?.group;
 
 /** The groups that start folded. */
-const FOLDED: ReadonlySet<string> = new Set(
+export const FOLDED: ReadonlySet<string> = new Set(
   THEME_SETTING_GROUPS.filter((group) => group.folded).map(({ id }) => id),
 );
 
@@ -227,8 +227,8 @@ function themeTabField(row: TabRow, context: FieldContext): EditPanelField {
     name,
     group: "content" as const,
     optionGroup: { id: group, label: groupLabel(group) },
-    // A folded group's rows are found by its name too: "every colour".
-    ...(folded ? { alsoCalled: groupLabel(group).toLocaleLowerCase() } : {}),
+    // The search finds a group's rows by its name too: "every colour".
+    alsoCalled: groupLabel(group).toLocaleLowerCase(),
   };
   if ("tool" in row)
     return { kind: "block", ...base, label: t(TOOL_LABELS[row.tool]), value: undefined };

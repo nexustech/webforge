@@ -17,6 +17,7 @@ import {
 import {
   AA_LARGE,
   AA_TEXT,
+  type ContrastIssue,
   contrastIssues,
   contrastNeeded,
   contrastOn,
@@ -24,6 +25,7 @@ import {
   resolveColorRef,
   type Surface,
   surfaceOf,
+  THEME_SETTINGS,
 } from "@webforge/themes";
 import {
   eachFieldValue,
@@ -33,6 +35,21 @@ import {
   type PlacedValue,
 } from "../fields.js";
 import type { CheckInput, CheckRule, Finding } from "../types.js";
+
+/** The settings that show as the Theme tab opens, by id. */
+const SHOWN_AT_ONCE: ReadonlySet<string> = new Set(
+  THEME_SETTINGS.filter((setting) => setting.essential).map((setting) => setting.id),
+);
+
+/**
+ * The setting to change for a pair of the theme's colours that's hard to read: the text's colour, or
+ * what it sits on where only that one shows as the Theme tab opens (Brand, for the text on it).
+ */
+function settingToFix({ palette, foreground, background }: ContrastIssue): string {
+  const text = `${palette}.${foreground}`;
+  const under = `${palette}.${background}`;
+  return !SHOWN_AT_ONCE.has(text) && SHOWN_AT_ONCE.has(under) ? under : text;
+}
 
 /** The theme colour each text colour mark's class shows (2.25): `text-secondary` → `secondary`. */
 const MARK_COLORS = new Map(
@@ -96,7 +113,7 @@ export const contrastRule: CheckRule = {
     const { theme } = input.site;
     const found: Finding[] = contrastIssues(theme).map((issue) => ({
       key: `${issue.palette}/${issue.background}/${issue.foreground}`,
-      place: { kind: "theme" },
+      place: { kind: "theme", setting: settingToFix(issue) },
       values: {
         palette: issue.palette,
         background: issue.background,

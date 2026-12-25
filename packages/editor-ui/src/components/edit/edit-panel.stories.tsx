@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
 import { useState } from "react";
-import { fireEvent, userEvent, within } from "storybook/test";
+import { expect, fireEvent, userEvent, within } from "storybook/test";
 import { inAdvancedMode } from "../../simple-mode.js";
 import { EditPanel } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
@@ -378,6 +378,46 @@ export const Narrow: Story = {
         ],
       },
     ],
+  },
+};
+
+/**
+ * A group's name too long for its line, in a column at its narrowest (200 px): it takes a second
+ * line and its row grows with it, as another language's or a wider font's would.
+ */
+export const LongGroupName: Story = {
+  args: {
+    kind: "Text",
+    heading: "Text",
+    single: true,
+    fields: ["Size of each kind of text and its headings", "Fonts"].map((label) => ({
+      name: label,
+      kind: "select",
+      label: "Size",
+      group: "content",
+      value: "medium",
+      options: sizes,
+      optionGroup: { id: label, label },
+    })),
+    onResetToDefault: () => undefined,
+  },
+  decorators: [
+    (Story) => (
+      <div className="h-full" style={{ width: 200 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const heading = within(canvasElement).getByRole("button", { name: /^Size of each kind/ });
+    // The words, measured apart from their button: a row of a fixed height lets them spill out.
+    const words = document.createRange();
+    words.selectNodeContents(heading);
+    const row = heading.getBoundingClientRect();
+    const text = [...words.getClientRects()].filter(({ height }) => height > 0);
+    await expect(row.height).toBeGreaterThan(30);
+    await expect(Math.min(...text.map(({ top }) => top))).toBeGreaterThanOrEqual(row.top - 1);
+    await expect(Math.max(...text.map(({ bottom }) => bottom))).toBeLessThanOrEqual(row.bottom + 1);
   },
 };
 

@@ -26,7 +26,11 @@ describe("file sizes (#1732)", () => {
       mimeType: "application/pdf",
       size: BYTES,
     });
-    const finding: Finding = { key: "k", place: { kind: "theme" }, values: { bytes: BYTES } };
+    const finding: Finding = {
+      key: "k",
+      place: { kind: "theme", setting: "colors.primary" },
+      values: { bytes: BYTES },
+    };
     const exported: Extract<ExportResult, { status: "exported" }> = {
       status: "exported",
       format: "folder",

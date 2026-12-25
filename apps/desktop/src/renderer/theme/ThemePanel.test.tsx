@@ -41,7 +41,11 @@ const groups = () =>
     screen
       .getAllByRole("button")
       .filter((each) => each.closest("[data-field-group-heading]") !== null)
-      .map((each) => [each.textContent, each.getAttribute("aria-expanded") === "true"]),
+      .map((each) => [
+        // Its name alone, without what a screen reader is told of its marks.
+        [...each.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)?.textContent,
+        each.getAttribute("aria-expanded") === "true",
+      ]),
   );
 
 /** Opens, or folds, the option group `name` by its heading. */

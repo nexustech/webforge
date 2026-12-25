@@ -41,10 +41,10 @@ Switching theme never turns animations on or off: the site keeps its **Animation
 
 ## Changing the theme
 
-The Theme tab lists the theme's settings in groups. Some start folded, so the tab stays short: click a group's name to open it, or fold it again. A group stays as you left it while your site is open. To find a setting, type its name, or its group's, in the search box at the top.
+The Theme tab lists the theme's settings in groups. Some start folded, so the tab stays short: click a group's name to open it, or fold it again. A group stays as you left it while your site is open. A warning sign beside a folded group's name means something in it is hard to read: open it to see what. To find a setting, type its name, or its group's, in the search box at the top.
 
 - **Colours:** **Brand**, **Accent**, **Second accent**, **Surface** (backgrounds) and **Text**. Click a colour's swatch to choose another in the colour picker (see [The colour picker](#the-colour-picker)).
-  - When a colour you choose would be hard to read with one it sits with, {appName} says so under it straight away, such as "Brand is hard to read on Surface". Site Check says the same.
+  - When a colour you choose would be hard to read with one it sits with, {appName} says so under it straight away, such as "Brand is hard to read on Surface". Site Check says the same; click what it says there to go to the colour.
   - **Use a darker shade** (or **Use a lighter shade**) picks the nearest shade of the same colour that reads well.
 - **Fonts:**
   - **Font pairing:** a tested pair for headings and text, with a line saying what it's like and who it suits (see [Font pairings](#font-pairings)).
