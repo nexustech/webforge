@@ -1,5 +1,5 @@
 import { type Field, RichTextMenu } from "@puckeditor/core";
-import { Extension, type Extensions } from "@tiptap/core";
+import { type Editor, Extension, type Extensions, getAttributes, isActive } from "@tiptap/core";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   RICH_TEXT_FILE_LINK,
@@ -57,9 +57,21 @@ export const RICH_TEXT_OPTIONS: NonNullable<RichtextField["options"]> = {
   },
 };
 
+/**
+ * What a control of the toolbar shows itself from: the editor's state, which is a new object on
+ * every change, and null before there's an editor. Never the editor, which stays the same object
+ * while what it holds changes: the React Compiler keeps what was read from it the first time.
+ */
+type ToolbarState = Editor["state"] | null;
+
 /** Why a control that works on the selected text is off, while nothing is selected (#2801). */
-function noTextSelected(editor: ToolbarProps["editor"]): DisabledReasonText | undefined {
-  return editor?.state.selection.empty === true ? reason("canvas.richText.noText") : undefined;
+function noTextSelected(state: ToolbarState): DisabledReasonText | undefined {
+  return state?.selection.empty === true ? reason("canvas.richText.noText") : undefined;
+}
+
+/** Whether the selection, or the caret, is in a link. */
+function inLink(state: ToolbarState): boolean {
+  return state !== null && isActive(state, "link");
 }
 
 /**
@@ -68,9 +80,17 @@ function noTextSelected(editor: ToolbarProps["editor"]): DisabledReasonText | un
  * and its tooltip says so: from an element round it, as Puck's control passes no attributes on. It's
  * there whether the button is off or not (coming and going would remount it), and draws no box.
  */
-function LinkControl({ editor, pick }: { editor: ToolbarProps["editor"]; pick: PickLink }) {
-  const isLink = editor?.isActive("link") === true;
-  const why = isLink ? undefined : noTextSelected(editor);
+function LinkControl({
+  editor,
+  state,
+  pick,
+}: {
+  editor: ToolbarProps["editor"];
+  state: ToolbarState;
+  pick: PickLink;
+}) {
+  const isLink = inLink(state);
+  const why = isLink ? undefined : noTextSelected(state);
   return (
     <span data-wf-why={why} style={{ display: "contents" }}>
       <RichTextMenu.Control
@@ -92,8 +112,18 @@ function LinkControl({ editor, pick }: { editor: ToolbarProps["editor"]; pick: P
  * A theme role's colour for the selected text, as `name`'s mark (ST-3): None or one of the roles.
  * A native select, so it reads and works as one from the keyboard and to assistive technology.
  */
-function RoleSelect({ editor, name }: { editor: ToolbarProps["editor"]; name: TextMarkName }) {
-  const role = (editor?.getAttributes(name).role ?? "") as TextMarkRole | "";
+function RoleSelect({
+  editor,
+  state,
+  name,
+}: {
+  editor: ToolbarProps["editor"];
+  state: ToolbarState;
+  name: TextMarkName;
+}) {
+  const role = ((state === null ? undefined : getAttributes(state, name).role) ?? "") as
+    | TextMarkRole
+    | "";
   const label = t(
     name === "themeHighlight" ? "canvas.richText.highlight" : "canvas.richText.color",
   );
@@ -133,9 +163,17 @@ const REWRITE_HOWS: readonly RewriteHow[] = ["friendlier", "shorter", "grammar"]
  * that goes back to its label once chosen. Without text selected there's nothing to rewrite, as its
  * tooltip says.
  */
-function RewriteSelect({ editor, rewrite }: { editor: ToolbarProps["editor"]; rewrite: Rewrite }) {
+function RewriteSelect({
+  editor,
+  state,
+  rewrite,
+}: {
+  editor: ToolbarProps["editor"];
+  state: ToolbarState;
+  rewrite: Rewrite;
+}) {
   const label = t("canvas.richText.rewrite");
-  const why = noTextSelected(editor);
+  const why = noTextSelected(state);
   return (
     <select
       aria-label={label}
@@ -172,8 +210,8 @@ export function createFormatToolbar(
   rewriter: () => Rewrite | null = () => null,
 ) {
   return function FormatToolbar({ editor }: ToolbarProps) {
-    // Drawn again on every change of the content or selection, so the link buttons follow it.
-    useEditorState(editor);
+    // Drawn again on every change of the content or selection, so the controls follow it.
+    const state = useEditorState(editor);
     const pick = picker();
     const rewrite = rewriter();
     return (
@@ -184,13 +222,13 @@ export function createFormatToolbar(
           <RichTextMenu.Underline />
         </RichTextMenu.Group>
         <RichTextMenu.Group>
-          <RoleSelect editor={editor} name="themeHighlight" />
-          <RoleSelect editor={editor} name="themeColor" />
+          <RoleSelect editor={editor} state={state} name="themeHighlight" />
+          <RoleSelect editor={editor} state={state} name="themeColor" />
         </RichTextMenu.Group>
         {pick === null ? null : (
           <RichTextMenu.Group>
-            <LinkControl editor={editor} pick={pick} />
-            {editor?.isActive("link") === true ? (
+            <LinkControl editor={editor} state={state} pick={pick} />
+            {editor !== null && inLink(state) ? (
               <RichTextMenu.Control
                 icon={<UnlinkIcon size={16} />}
                 title={t("canvas.richText.removeLink")}
@@ -213,7 +251,7 @@ export function createFormatToolbar(
         </RichTextMenu.Group>
         {rewrite === null ? null : (
           <RichTextMenu.Group>
-            <RewriteSelect editor={editor} rewrite={rewrite} />
+            <RewriteSelect editor={editor} state={state} rewrite={rewrite} />
           </RichTextMenu.Group>
         )}
       </RichTextMenu>

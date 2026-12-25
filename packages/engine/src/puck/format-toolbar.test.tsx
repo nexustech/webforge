@@ -25,6 +25,13 @@ const Link = Mark.create({
   renderHTML: () => ["a", 0],
 });
 
+const ThemeColor = Mark.create({
+  name: "themeColor",
+  addAttributes: () => ({ role: { default: null } }),
+  parseHTML: () => [],
+  renderHTML: () => ["span", 0],
+});
+
 const Toolbar = createFormatToolbar(
   () => async () => null,
   () => async () => undefined,
@@ -52,7 +59,7 @@ async function draw(of: Editor | null) {
 }
 
 function editorWith(content: string): Editor {
-  editor = new Editor({ extensions: [Doc, Paragraph, Text, Link], content });
+  editor = new Editor({ extensions: [Doc, Paragraph, Text, Link, ThemeColor], content });
   return editor;
 }
 
@@ -90,6 +97,35 @@ describe("the format toolbar's controls for selected text (#2801)", () => {
     await draw(editor);
     expect(link()?.disabled).toBe(false);
     expect(whyOf(link())).toBeNull();
+  });
+
+  it("follows the caret into a link and out of it", async () => {
+    const editor = editorWith("<p><a>Opening</a> times</p>");
+    editor.commands.setTextSelection(12);
+    await draw(editor);
+    expect(whyOf(link())).toBe(reason("canvas.richText.noText"));
+
+    await act(async () => editor.commands.setTextSelection(3));
+    expect(link()?.disabled).toBe(false);
+    expect(whyOf(link())).toBeNull();
+
+    await act(async () => editor.commands.setTextSelection(12));
+    expect(link()?.disabled).toBe(true);
+    expect(whyOf(link())).toBe(reason("canvas.richText.noText"));
+  });
+
+  it("shows the selected text's own colour as the selection moves", async () => {
+    const editor = editorWith("<p>Opening times</p>");
+    editor
+      .chain()
+      .setTextSelection({ from: 1, to: 8 })
+      .setMark("themeColor", { role: "brand" })
+      .run();
+    await draw(editor);
+    const colour = () => document.querySelector<HTMLSelectElement>('[aria-label="Text colour"]');
+    expect(colour()?.value).toBe("brand");
+    await act(async () => editor.commands.setTextSelection({ from: 10, to: 13 }));
+    expect(colour()?.value).toBe("");
   });
 
   it("is off with no reason while there's no editor yet: nothing is wrong with the selection", async () => {
