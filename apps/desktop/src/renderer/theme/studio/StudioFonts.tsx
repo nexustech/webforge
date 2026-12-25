@@ -31,6 +31,7 @@ function FieldSettingRow({
       label={field.label}
       labelId={labelId}
       help={field.help}
+      among={field.helpAmong}
       helpId={helpId}
     >
       {field.kind === "select" ? (

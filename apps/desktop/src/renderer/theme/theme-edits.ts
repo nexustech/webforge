@@ -37,6 +37,7 @@ import {
   withHeading,
 } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
+import type { ThemeChange } from "../editor/theme-preview.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { presetName } from "../shell/theme-names.js";
 
@@ -212,7 +213,7 @@ function unaskedCopy(
  * at once, saying `reach.toast` with Undo (LF-15). A built-in theme is read-only (2.23, PH2-17):
  * the first change to one makes it the person's own in the same step, under {@link ownCopyName},
  * without asking, and the same one again after an undo ({@link unaskedCopy}), unless it keeps it
- * built in. False if nothing changed.
+ * built in. Answers what came of it ({@link ThemeChange}).
  *
  * It waits first, for a question or while Version History saves a version, and another change can be
  * made meanwhile. So `recipe` works from the tokens it's given and writes only what it changes:
@@ -237,9 +238,9 @@ export async function changeTheme(
     /** Leaves a built-in theme built in: the change is the site's own choice, not the theme's. */
     readonly keepBuiltIn?: boolean;
   } = {},
-): Promise<boolean> {
+): Promise<ThemeChange> {
   if (reach?.question !== undefined && !(await confirmed(session, asks, reach.question))) {
-    return false;
+    return "declined";
   }
   const pages = pageCount(session);
   if (reach?.question === undefined) {
@@ -254,7 +255,7 @@ export async function changeTheme(
   const now = theme(session);
   const next = structuredClone(now);
   recipe(next);
-  if (sameJson(next, now)) return false;
+  if (sameJson(next, now)) return "already";
   const own =
     !keepBuiltIn && now.own === undefined
       ? unaskedCopy(session, now.preset, asks.names)
@@ -276,7 +277,7 @@ export async function changeTheme(
               : { message: reach.toast(pages), id: reach.toastId },
         },
   );
-  return true;
+  return "changed";
 }
 
 /**
@@ -289,8 +290,8 @@ export function setToken(
   asks: ThemeAsks,
   setting: TokenSetting,
   value: unknown,
-): Promise<boolean> {
-  if (tokenValue(theme(session), setting) === value) return Promise.resolve(false);
+): Promise<ThemeChange> {
+  if (tokenValue(theme(session), setting) === value) return Promise.resolve("already");
   const change = t(`theme.history.${setting.group}` as ComponentMessageKey);
   return changeTheme(
     session,
@@ -337,7 +338,7 @@ export function lookReach(site: SiteDoc, type: string, fields: readonly string[]
  * defaults there. One step, "Changed the theme's look for Button". When it restyles anything, it is
  * asked first (D7), saying how many; with `notice` (Theme Studio, M1), it applies at once and says
  * so after, with Undo, in one notice for the kind: "Changed every Button on your site (12)".
- * False if nothing changed.
+ * Answers what came of it.
  */
 export function setLook(
   session: ThemeSession,
@@ -346,10 +347,10 @@ export function setLook(
   item: string,
   change: Readonly<Record<string, unknown>>,
   { notice = false }: { readonly notice?: boolean } = {},
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const look: Readonly<Record<string, unknown>> = theme(session).looks?.[type] ?? {};
   const fields = Object.keys(change).filter((field) => !sameJson(look[field], change[field]));
-  if (fields.length === 0) return Promise.resolve(false);
+  if (fields.length === 0) return Promise.resolve("already");
   const reach = lookReach(session.history.document.getState(), type, fields);
   const resets = fields.every((field) => change[field] === undefined);
   return changeTheme(
@@ -393,9 +394,9 @@ export function setTextScale(
   session: ThemeSession,
   asks: ThemeAsks,
   scale: TextScale,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const current = theme(session);
-  if (textScaleOf(current) === scale) return Promise.resolve(false);
+  if (textScaleOf(current) === scale) return Promise.resolve("already");
   return changeTheme(session, asks, t("theme.history.textScale"), undefined, (tokens) => {
     const sizes = textScaleSizes(tokens, scale);
     for (const style of TEXT_STYLES) tokens.typeScale[style].size = sizes[style];
@@ -414,11 +415,11 @@ export function setTextStep(
   asks: ThemeAsks,
   style: TextStyle,
   change: Partial<TextStep>,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const now = theme(session).typeScale[style];
   const next = { ...now, ...change };
   if (next.size === now.size && next.weight === now.weight && next.leading === now.leading) {
-    return Promise.resolve(false);
+    return Promise.resolve("already");
   }
   const sizeOnly = next.weight === now.weight && next.leading === now.leading;
   return changeTheme(
@@ -450,10 +451,10 @@ export async function setPaletteColor(
   palette: "colors" | "inverse",
   role: ColorRole,
   color: Oklch,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const tokens = theme(session);
   const now = shownColors(tokens, palette)[role];
-  if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
+  if (now.l === color.l && now.c === color.c && now.h === color.h) return "already";
   const name = t(COLOUR_ROLE_KEYS[role]);
   const reversed = palette === "inverse";
   return changeTheme(
@@ -565,12 +566,12 @@ async function setFonts(
   session: ThemeSession,
   asks: ThemeAsks,
   change: (fonts: ThemeTokens["fonts"]) => Readonly<Record<FontRole, FontRef>>,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const now = theme(session).fonts;
   const fonts = change(now);
   const changed = FONT_ROLES.filter((role) => now[role].family !== fonts[role].family);
   if (changed.length === 0) {
-    return false;
+    return "already";
   }
   // The accent alone changes only what is set in it, so the toast says so (3.22).
   const accentOnly = changed.every((role) => role === "accent");
@@ -599,7 +600,7 @@ export function setFont(
   asks: ThemeAsks,
   which: FontRole,
   font: FontRef,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   return setFonts(session, asks, (fonts) =>
     which === "heading" ? withHeading(fonts, font) : { ...fonts, [which]: font },
   );
@@ -613,6 +614,6 @@ export function setPairing(
   session: ThemeSession,
   asks: ThemeAsks,
   pairing: FontPairing,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   return setFonts(session, asks, (fonts) => pairedFonts(fonts, pairing));
 }

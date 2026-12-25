@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { Announcement } from "../editor/editor-session.js";
+import { followThemeChange, type ThemeChange, themePreviewOf } from "../editor/theme-preview.js";
 import { siteWideForTest, skippedNoticesForTest } from "../testing/fixtures.js";
 import {
   answering,
@@ -95,12 +96,26 @@ describe("the Theme tab's edits (2.3a)", () => {
     expect(theme().fonts).toEqual({ heading: lora, body: lora, accent: pacifico });
   });
 
+  it("keeps a colour chosen twice while a version is saved on the canvas, until its CSS is", async () => {
+    const { session, theme } = setUp();
+    const preview = {
+      theme: { ...theme(), colors: { ...theme().colors, primary: RED } },
+      chosen: true,
+    };
+    themePreviewOf(session).setState({ preview });
+    const choose = (asks: ThemeAsksForTest) =>
+      followThemeChange(session, setPaletteColor(session, asks, "colors", "primary", RED));
+
+    expect(await whileSaving(choose, choose)).toEqual(["changed", "already"]);
+    expect(themePreviewOf(session).getState().preview).toEqual(preview);
+  });
+
   it("makes one step of the same choice made twice while a version is saved, and says it once", async () => {
     const { session, labels, theme } = setUp();
     const said = toastsOf(session);
     const lora = { family: "Lora", fallback: "serif" } as const;
-    const twice = async (change: (asks: ThemeAsksForTest) => Promise<boolean>) =>
-      expect(await whileSaving(change, change)).toEqual([true, false]);
+    const twice = async (change: (asks: ThemeAsksForTest) => Promise<ThemeChange>) =>
+      expect(await whileSaving(change, change)).toEqual(["changed", "already"]);
 
     await twice((asks) => setFont(session, asks, "heading", lora));
     await twice((asks) => setPaletteColor(session, asks, "colors", "primary", RED));
@@ -155,12 +170,12 @@ describe("the Theme tab's edits (2.3a)", () => {
     const { session, labels, theme } = setUp();
     expect(textScaleOf(theme())).toBe("standard");
 
-    expect(await setTextScale(session, themeAsksForTest(), "smaller")).toBe(true);
+    expect(await setTextScale(session, themeAsksForTest(), "smaller")).toBe("changed");
     expect(theme().typeScale.h1.size).toBe("4xl");
     expect(theme().typeScale.body.size).toBe("base");
     expect(textScaleOf(theme())).toBe("smaller");
     // Already that size: no step.
-    expect(await setTextScale(session, themeAsksForTest(), "smaller")).toBe(false);
+    expect(await setTextScale(session, themeAsksForTest(), "smaller")).toBe("already");
     await setTextScale(session, themeAsksForTest(), "standard");
 
     expect(theme().typeScale).toEqual(DEFAULT_THEME.typeScale);
@@ -252,7 +267,9 @@ describe("the Theme tab's edits (2.3a)", () => {
     const before = theme();
     const reversed = before.inverse?.primary;
 
-    expect(await setPaletteColor(session, answering(true), "colors", "primary", BRAND)).toBe(true);
+    expect(await setPaletteColor(session, answering(true), "colors", "primary", BRAND)).toBe(
+      "changed",
+    );
 
     expect(theme().colors.primary).toEqual(BRAND);
     expect(theme().inverse?.primary).toEqual({ l: reversed?.l, c: BRAND.c, h: BRAND.h });
@@ -289,7 +306,7 @@ describe("the Theme tab's edits (2.3a)", () => {
 
     expect(
       await setPaletteColor(session, themeAsksForTest(), "colors", "accent", theme().colors.accent),
-    ).toBe(false);
+    ).toBe("already");
     expect(labels()).toEqual([]);
   });
 
@@ -305,7 +322,7 @@ describe("the Theme tab's edits (2.3a)", () => {
     await setPairing(session, answering(true), classic);
     expect(theme().fonts.heading.family).toBe("Playfair Display");
     expect(theme().fonts.body.family).toBe("Source Sans 3");
-    expect(await setPairing(session, answering(true), classic)).toBe(false);
+    expect(await setPairing(session, answering(true), classic)).toBe("already");
 
     // The accent font (3.22) is set on its own, and a pairing keeps it.
     const said = toastsOf(session);
@@ -479,7 +496,7 @@ describe("your own themes (2.23, PH2-17)", () => {
     const builtIn = JSON.stringify(THEME_PRESETS);
     const asks = naming("Bistro (yours)");
 
-    expect(await setPaletteColor(session, asks, "colors", "primary", BRAND)).toBe(true);
+    expect(await setPaletteColor(session, asks, "colors", "primary", BRAND)).toBe("changed");
 
     expect(theme().colors.primary).toEqual(BRAND);
     expect(theme().own).toEqual({ id: expect.any(String), name: "Light (yours)" });
@@ -507,9 +524,9 @@ describe("your own themes (2.23, PH2-17)", () => {
     const animations = control("animations");
 
     // Off on a site that never set it: nothing to change, so no step.
-    expect(await setToken(session, asks, animations, "off")).toBe(false);
+    expect(await setToken(session, asks, animations, "off")).toBe("already");
     expect(session.history.entries()).toEqual([]);
-    expect(await setToken(session, asks, animations, "subtle")).toBe(true);
+    expect(await setToken(session, asks, animations, "subtle")).toBe("changed");
 
     expect(theme().animations).toBe("subtle");
     expect(theme().own).toBeUndefined();
@@ -603,14 +620,14 @@ describe("your own themes (2.23, PH2-17)", () => {
     const pages = Object.keys(session.history.document.getState().pages).length;
     const asks = answering(false);
 
-    expect(await setPaletteColor(session, asks, "colors", "primary", BRAND)).toBe(true);
+    expect(await setPaletteColor(session, asks, "colors", "primary", BRAND)).toBe("changed");
     expect(await setFont(session, asks, "heading", { family: "Lora", fallback: "serif" })).toBe(
-      true,
+      "changed",
     );
     expect(
       await setFont(session, asks, "accent", { family: "Inter", fallback: "sans-serif" }),
-    ).toBe(true);
-    expect(await setPaletteColor(session, asks, "inverse", "primary", BRAND)).toBe(true);
+    ).toBe("changed");
+    expect(await setPaletteColor(session, asks, "inverse", "primary", BRAND)).toBe("changed");
 
     // Nothing asked, even with a question that would refuse.
     expect(asks.siteWide.asked).toEqual([]);
@@ -692,7 +709,9 @@ describe("the theme's looks (3.12, CT-1)", () => {
     const { session, labels, theme } = setUp(withButtons());
     const asks = answering(true);
 
-    expect(await setLook(session, asks, "Button", "Button", { lookCorners: "full" })).toBe(true);
+    expect(await setLook(session, asks, "Button", "Button", { lookCorners: "full" })).toBe(
+      "changed",
+    );
 
     expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
     expect(labels()).toEqual(["Changed the theme's look for Button"]);
@@ -713,7 +732,9 @@ describe("the theme's looks (3.12, CT-1)", () => {
     const notices = skippedNoticesForTest(asks.siteWide, session);
     const before = session.history.document.getState();
 
-    expect(await setLook(session, asks, "Button", "Button", { lookCorners: "full" })).toBe(true);
+    expect(await setLook(session, asks, "Button", "Button", { lookCorners: "full" })).toBe(
+      "changed",
+    );
 
     expect(asks.siteWide.asked).toEqual([]);
     expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
@@ -730,11 +751,11 @@ describe("the theme's looks (3.12, CT-1)", () => {
 
     expect(
       await setLook(session, answering(false), "Button", "Button", { lookCorners: "full" }),
-    ).toBe(false);
+    ).toBe("declined");
     await setLook(session, themeAsksForTest(), "Button", "Button", { lookCorners: "full" });
     expect(
       await setLook(session, themeAsksForTest(), "Button", "Button", { lookCorners: "full" }),
-    ).toBe(false);
+    ).toBe("already");
 
     expect(theme().looks).toEqual({ Button: { lookCorners: "full" } });
     expect(labels()).toEqual(["Changed the theme's look for Button"]);
@@ -751,7 +772,7 @@ describe("the theme's looks (3.12, CT-1)", () => {
       await setLook(session, asks, "Button", "Button", {
         lookCorners: { $responsive: { mobile: "none", desktop: "full" } },
       }),
-    ).toBe(false);
+    ).toBe("already");
 
     expect(asks.siteWide.asked).toEqual([]);
     expect(labels()).toEqual(["Changed the theme's look for Button"]);

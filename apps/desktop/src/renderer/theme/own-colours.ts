@@ -24,6 +24,7 @@ import {
 } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { hexOf, hexToOklch, nearestColour, shadeOf } from "@webforge/themes";
+import type { ThemeChange } from "../editor/theme-preview.js";
 import { changeTheme, type ThemeAsks, type ThemeSession, theme } from "./theme-edits.js";
 
 /** The theme as it would be with colour `id` of the person's own set to `color` (5.30). */
@@ -68,7 +69,7 @@ export async function addOwnColor(
       appendOwnColor(tokens, { id, name, color });
     },
   );
-  return added ? id : undefined;
+  return added === "changed" ? id : undefined;
 }
 
 /** Renames colour `id` (TC-1b): one step. A use refers to its id, so none changes. */
@@ -77,9 +78,10 @@ export function renameOwnColor(
   asks: ThemeAsks,
   id: string,
   name: string,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const was = theme(session).ownColors?.find((each) => each.id === id);
-  if (was === undefined || was.name === name) return Promise.resolve(false);
+  if (was === undefined) return Promise.resolve("declined");
+  if (was.name === name) return Promise.resolve("already");
   return changeTheme(
     session,
     asks,
@@ -98,9 +100,10 @@ export function setOwnColor(
   asks: ThemeAsks,
   id: string,
   color: Oklch,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const was = theme(session).ownColors?.find((each) => each.id === id);
-  if (was === undefined || sameJson(was.color, color)) return Promise.resolve(false);
+  if (was === undefined) return Promise.resolve("declined");
+  if (sameJson(was.color, color)) return Promise.resolve("already");
   return changeTheme(
     session,
     asks,
@@ -134,11 +137,11 @@ export function deleteOwnColor(
   id: string,
   uses: OwnColorUses,
   isColorField: IsColorField,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const was = theme(session).ownColors?.find((each) => each.id === id);
-  if (was === undefined) return Promise.resolve(false);
+  if (was === undefined) return Promise.resolve("declined");
   if (uses.kind === "replace" && !theme(session).ownColors?.some((each) => each.id === uses.to)) {
-    return Promise.resolve(false);
+    return Promise.resolve("declined");
   }
   return changeTheme(
     session,
@@ -196,7 +199,7 @@ export async function addOneOffToOwnColors(
       },
     },
   );
-  return added ? id : undefined;
+  return added === "changed" ? id : undefined;
 }
 
 /**

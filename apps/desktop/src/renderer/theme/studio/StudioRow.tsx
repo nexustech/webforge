@@ -1,4 +1,4 @@
-import { Select } from "@webforge/editor-ui";
+import { HelpAmong, Select } from "@webforge/editor-ui";
 import type { ThemeSetting } from "@webforge/themes";
 import { type ComponentProps, Fragment, type ReactNode } from "react";
 import { groupLabel } from "../theme-controls.js";
@@ -9,6 +9,7 @@ export function StudioRow({
   label,
   labelId,
   help,
+  among = [],
   helpId,
   children,
 }: {
@@ -18,6 +19,8 @@ export function StudioRow({
   readonly label: string | null;
   readonly labelId: string;
   readonly help: string | undefined;
+  /** Every line its help can be, where it goes with the value: room is kept for the tallest. */
+  readonly among?: readonly string[] | undefined;
   readonly helpId: string;
   readonly children: ReactNode;
 }) {
@@ -39,9 +42,9 @@ export function StudioRow({
         {children}
         {/* Its help line, as the Theme tab's (5.46). */}
         {help === undefined ? null : (
-          <p id={helpId} className="mt-1 text-2xs text-muted-foreground">
-            {help}
-          </p>
+          <div id={helpId} className="mt-1">
+            <HelpAmong help={help} among={among} />
+          </div>
         )}
       </div>
     </div>

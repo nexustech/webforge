@@ -139,7 +139,8 @@ export function ThemeStudio({
   );
   /**
    * Writes the run of changes in the field in use as one step, at once, saying so after with Undo
-   * (M1); whether it's in the theme now. Nothing to write is done.
+   * (M1); whether it's in the theme now, by this or by an earlier write of it. Nothing to write is
+   * done.
    */
   const apply = async (): Promise<boolean> => {
     // Read now, not as drawn: a choice changes the run and leaves its field in the same moment.
@@ -155,7 +156,7 @@ export function ThemeStudio({
       notice: true,
     });
     if (studio.getState().draft === run) studio.setState({ draft: undefined });
-    return applied;
+    return applied !== "declined";
   };
   /** Closes, writing a run still open first, then does `then`: goes to a colour's use (TC-4). */
   const closeThen = (then?: () => void) => {

@@ -47,8 +47,8 @@ describe("your colours (TC-1b, #1218)", () => {
     const sky = await addOwnColor(session, themeAsksForTest(), "Sky", SKY);
     if (sky === undefined) throw new Error("not added");
     useOn(session, sky);
-    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe(true);
-    expect(await setOwnColor(session, themeAsksForTest(), sky, SEA)).toBe(true);
+    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe("changed");
+    expect(await setOwnColor(session, themeAsksForTest(), sky, SEA)).toBe("changed");
     expect(theme().ownColors).toEqual([{ id: sky, name: "Morning sky", color: SEA }]);
     expect(background(session)).toBe(`own-${sky}-300/50`);
     expect(labels()).toEqual([
@@ -58,7 +58,7 @@ describe("your colours (TC-1b, #1218)", () => {
       "Changed colour “Morning sky”",
     ]);
     // Nothing changed: no step.
-    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe(false);
+    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe("already");
   });
 
   it("deletes a colour in use, giving its uses to another, in one step that undoes as one", async () => {
@@ -77,7 +77,7 @@ describe("your colours (TC-1b, #1218)", () => {
         { kind: "replace", to: sea },
         isColorField,
       ),
-    ).toBe(true);
+    ).toBe("changed");
     expect(theme().ownColors?.map(({ id }) => id)).toEqual([sea]);
     expect(background(session)).toBe(`own-${sea}-300/50`);
     expect(labels().at(-1)).toBe("Deleted colour “Sky”");
@@ -95,7 +95,7 @@ describe("your colours (TC-1b, #1218)", () => {
 
     expect(
       await deleteOwnColor(session, themeAsksForTest(), sky, { kind: "oneOff" }, isColorField),
-    ).toBe(true);
+    ).toBe("changed");
     expect(theme().ownColors).toEqual([]);
     // Its shade worked out as a hex colour of its own, its opacity kept: no reference left.
     expect(background(session)).toMatch(/^\[#[0-9a-f]{6}\]\/50$/);

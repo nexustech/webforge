@@ -375,9 +375,10 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
 describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
   /**
    * Theme Studio on Sections and elements' Button, on a site with two Buttons, with a preview strip that says
-   * which look it draws, and the notices it shows.
+   * which look it draws, and the notices it shows. A change waits for `saving`, if given, as it does
+   * while Version History saves a version.
    */
-  function onButton() {
+  function onButton(saving?: Promise<void>) {
     const site = starterSite();
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
@@ -395,6 +396,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     const studio = createStudio();
     studio.setState({ open: true, section: "components", kind: "Button" });
     const siteWide = siteWideForTest();
+    if (saving !== undefined) siteWide.beforeUnaskedChange = () => saving;
     const notices: Announcement[] = [];
     session.onEntryAdded((_entry, _kind, announced) => {
       if (announced !== false) notices.push(announced);
@@ -511,6 +513,26 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     );
     expect(theme().looks).toBeUndefined();
     expect(labels()).toEqual([]);
+  });
+
+  it("undoes a change still waiting for a version to be saved once it's made", async () => {
+    let saved = () => {};
+    const { dialog, studio, labels, theme, session, user } = onButton(
+      new Promise((resolve) => {
+        saved = resolve;
+      }),
+    );
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Corners" }), "full");
+    // Leaves the field, which writes the change: it waits, as does the undo.
+    await user.tab();
+    await user.keyboard("{Control>}z{/Control}");
+    expect(labels()).toEqual([]);
+
+    await act(async () => saved());
+    await waitFor(() => expect(session.history.state.getState().cursor).toBe(0));
+    expect(labels()).toEqual(["Changed the theme's look for Button"]);
+    expect(theme().looks).toBeUndefined();
+    expect(studio.getState().draft).toBeUndefined();
   });
 
   it("writes a run still open before another kind shows, before closing, and before an undo", async () => {
