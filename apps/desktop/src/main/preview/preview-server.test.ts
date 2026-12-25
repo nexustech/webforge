@@ -144,18 +144,27 @@ const changing = (path: string, data?: Uint8Array): PreviewBuild => ({
 });
 
 /**
- * The events a stream opened with `query` is sent as it connects (#2521): what it gets before a
- * `show` sent after it opened, which marks the end of them.
+ * All that a stream opened with `query` is sent as it connects: what it gets before a `show` sent
+ * after it opened, which marks the end of it.
  */
-async function onConnect(preview: PreviewServer, port: number, query: string) {
+async function toldOnConnect(preview: PreviewServer, port: number, query: string) {
   const stream = events(port, preview.base, query);
   const stop = await stream.opened;
   preview.show("marker.html");
   await expect
-    .poll(() => stream.received.some((event) => event.event === "show"), { interval: 5 })
-    .toBe(true);
+    .poll(() => stream.received.at(-1), { interval: 5 })
+    .toEqual({ event: "show", data: { page: "marker.html" } });
   stop();
-  return stream.received.filter((event) => event.event !== "show");
+  return stream.received.slice(0, -1);
+}
+
+/**
+ * What a page just asked for is told as it connects with `query` (#2521): asked for again first, so
+ * an earlier marker is never a move it missed (#2531).
+ */
+async function onConnect(preview: PreviewServer, port: number, query: string) {
+  await get(port, `${preview.base}${new URLSearchParams(query).get("page") ?? ""}`);
+  return toldOnConnect(preview, port, query);
 }
 
 const RELOAD = { event: "reload", data: { pages: [], all: true } };
@@ -600,6 +609,84 @@ ${THEME_VALUES_MARKER}
     expect(await missedAfter(changing("services/about.html"), "services/about.html")).toEqual([
       RELOAD,
     ]);
+  });
+
+  describe("a browser that missed the editor's move to another page (#2531)", () => {
+    const ABOUT = { event: "show", data: { page: "services/about.html" } };
+    it("goes there as it connects, and is told nothing else", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      const v = await servedAt(preview, port);
+      preview.show("services/about.html");
+      // Its own page changed too: it's leaving, so there's nothing to reload.
+      preview.update(changing("index.html", page("Changed")));
+
+      expect(await toldOnConnect(preview, port, `?page=index.html&v=${v}`)).toEqual([ABOUT]);
+    });
+
+    it("goes there from a page held for the first build", async () => {
+      const { server: preview, port } = await started();
+      const asked = held(preview);
+      const waiting = get(port, preview.base);
+      await asked;
+      preview.show("services/about.html");
+      preview.update(FIRST);
+      const v = versionIn((await waiting).body);
+
+      expect(await toldOnConnect(preview, port, `?page=index.html&v=${v}`)).toEqual([ABOUT]);
+    });
+
+    it("goes there from a page the browser had kept", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      const { etag, body } = await get(port, preview.base);
+      preview.show("index.html");
+      expect((await get(port, preview.base, "GET", { "If-None-Match": etag })).status).toBe(304);
+      preview.show("services/about.html");
+
+      expect(await toldOnConnect(preview, port, `?page=index.html&v=${versionIn(body)}`)).toEqual([
+        ABOUT,
+      ]);
+    });
+
+    it("stays on a page asked for since, though a HEAD request doesn't ask for one", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      const v = await servedAt(preview, port);
+      const query = `?page=index.html&v=${v}`;
+      preview.show("services/about.html");
+      await get(port, preview.base, "HEAD");
+      expect(await toldOnConnect(preview, port, query)).toEqual([ABOUT]);
+
+      // A link followed back to it, its content older than the move; then its stream drops and
+      // comes back with nothing shown since.
+      await get(port, preview.base);
+      const first = events(port, preview.base, query);
+      (await first.opened)();
+      expect(await toldOnConnect(preview, port, query)).toEqual([]);
+      expect(first.received).toEqual([]);
+    });
+
+    it("stays where the person went Back to, and is told only what changed there", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      const v = await servedAt(preview, port);
+      preview.show("services/about.html");
+      expect(await toldOnConnect(preview, port, `?page=index.html&v=${v}&back=1`)).toEqual([]);
+
+      preview.update(changing("index.html", page("Changed")));
+      expect(await toldOnConnect(preview, port, `?page=index.html&v=${v}&back=1`)).toEqual([
+        RELOAD,
+      ]);
+    });
+
+    it("tells a page the server never served nothing", async () => {
+      const { server: preview, port } = await started();
+      preview.update(FIRST);
+      const v = await servedAt(preview, port);
+      preview.show("services/about.html");
+      expect(await toldOnConnect(preview, port, `?page=gone.html&v=${v}`)).toEqual([]);
+    });
   });
 
   it("reads a page's version strictly: anything but a whole number reloads it once (#2521)", async () => {

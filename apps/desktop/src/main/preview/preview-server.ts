@@ -194,6 +194,8 @@ const watchedSchema = z.object({
     .regex(/^\d{1,15}$/)
     .transform(Number)
     .catch(0),
+  /** The person came to it by Back or Forward (#2531). */
+  back: z.literal("1").optional().catch(undefined),
 });
 
 /** What a `css` event says: the stylesheet to take in place. */
@@ -236,6 +238,10 @@ export function createPreviewServer(
   let problem: string | undefined;
   /** The pages waiting for a build, each answered with it, or with why there is none. */
   const waiting = new Set<(ready: boolean) => void>();
+  /** The page the editor showed last, and how many times it has shown one (#2531). */
+  let shown = { page: "", count: 0 };
+  /** What {@link shown}'s count was when each page was last asked for. */
+  const askedAt = new Map<string, number>();
   /** The open event streams, each with the listener it came through. */
   const streams = new Map<ServerResponse, Listener>();
   const watchers = new Set<() => boolean>();
@@ -350,15 +356,22 @@ export function createPreviewServer(
       "Content-Type": "text/event-stream; charset=utf-8",
       Connection: "keep-alive",
     });
-    // A dropped stream comes back after a second. It isn't told the page shown: a visitor who
-    // followed a link to another page stays there until the editor shows another.
+    // A dropped stream comes back after a second.
     response.write("retry: 1000\n\n");
     // A page that connects behind what is built catches up at once (#2521): one reloading as the
     // next build landed missed what that build sent, as nothing was listening then. Told to this
     // browser alone: a page behind its own changes reloads; one behind the stylesheet alone (it
     // loaded during a colour drag, say) swaps it, so a drag never keeps a page reloading.
-    const { page, v } = watchedSchema.parse(Object.fromEntries(url.searchParams));
-    if (pageVersion(page) > v) response.write(eventMessage("reload", { pages: [], all: true }));
+    const { page, v, back } = watchedSchema.parse(Object.fromEntries(url.searchParams));
+    // The editor showed another page after this one was asked for, before it could be told (#2531):
+    // it goes there, which is all it needs. A visitor who has followed a link since asked for their
+    // page after that, so they stay. One who came Back may have it from their browser with nothing
+    // asked, so they stay too.
+    const missedShow = back === undefined && (askedAt.get(page) ?? shown.count) < shown.count;
+    if (missedShow && shown.page !== page) {
+      response.write(eventMessage("show", { page: shown.page }));
+    } else if (pageVersion(page) > v)
+      response.write(eventMessage("reload", { pages: [], all: true }));
     else if (stylesheetVersion() > v) response.write(eventMessage("css", SWAP_STYLESHEET));
     streams.set(response, listener);
     const alive = setInterval(() => response.write(": alive\n\n"), KEEP_ALIVE_MS);
@@ -436,10 +449,17 @@ export function createPreviewServer(
       return;
     }
     const wanted = pageFile(path);
+    // As it's asked for, before any wait: the editor may show another page while it's held (#2531).
+    const asked = shown.count;
+    const serve = () => {
+      // Only a page there is, so what's kept is never more than the site's pages.
+      if (!head && wanted.endsWith(".html") && files.has(wanted)) askedAt.set(wanted, asked);
+      serveFile(wanted, listener, request, response, head);
+    };
     // A problem is looked at before the browser's own copy of the page can be called current (a
     // 304). What an open page shows, its images and styles, is served all the same.
     if (built && (problem === undefined || !wanted.endsWith(".html"))) {
-      serveFile(wanted, listener, request, response, head);
+      serve();
       return;
     }
     // Before the first build, or once edits may have fixed the problem: wait for the build, then
@@ -451,7 +471,7 @@ export function createPreviewServer(
     const answer = (ready: boolean) => {
       clearTimeout(timer);
       waiting.delete(answer);
-      if (ready) serveFile(wanted, listener, request, response, head);
+      if (ready) serve();
       else noPage(response);
     };
     const timer = setTimeout(() => answer(false), BUILD_WAIT_MS);
@@ -552,6 +572,7 @@ export function createPreviewServer(
       captureFiles = new Map(build?.changed.map(({ path, data }) => [path, data]));
     },
     show(page) {
+      shown = { page, count: shown.count + 1 };
       send("show", { page });
     },
     failed(message) {
