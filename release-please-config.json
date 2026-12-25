@@ -9,6 +9,7 @@
       "initial-version": "0.1.0",
       "bump-minor-pre-major": true,
       "draft": true,
+      "draft-pull-request": true,
       "force-tag-creation": true,
       "extra-files": [
         {
