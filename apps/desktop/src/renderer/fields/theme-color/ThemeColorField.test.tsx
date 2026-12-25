@@ -129,7 +129,7 @@ describe("a theme colour's field (2.3a)", () => {
     expect(described()).toEqual(["#1f6feb", warning]);
   });
 
-  it("leaves its hex code out where it is asked to: Simple mode's Theme tab (LF-16)", async () => {
+  it("leaves its hex code out where it is asked to: the Theme tab's open rows (TS-20)", async () => {
     const { user } = setUp(BLUE, [], { code: false });
 
     expect(screen.queryByRole("textbox")).toBeNull();
