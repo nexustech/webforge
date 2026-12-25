@@ -39,8 +39,8 @@ const modelSchema = z.strictObject({
 /** The reaches a consent can be given for in this version (§4). */
 const REACHES = ["this-computer", "openrouter", "server"] as const;
 
-/** Whether `reach` is one this version knows. */
-const isReach = (reach: string) => REACHES.some((each) => each === reach);
+/** `reach`, if it's one this version knows. */
+const knownReach = (reach: string) => REACHES.find((each) => each === reach);
 
 /**
  * A provider or a consent's reach that only a newer version knows (6.37a) is kept as that version
@@ -55,7 +55,9 @@ const fileSchema = z.strictObject({
   consentReach: z
     .union([
       z.strictObject({ reach: z.enum(REACHES), host: z.string().min(1).max(300).optional() }),
-      z.looseObject({ reach: z.string().min(1).max(100) }).refine(({ reach }) => !isReach(reach)),
+      z
+        .looseObject({ reach: z.string().min(1).max(100) })
+        .refine(({ reach }) => knownReach(reach) === undefined),
     ])
     .nullable(),
   provider: keptProviderSchema,
@@ -85,7 +87,7 @@ const reachOf = (file: AssistantFile): ConsentReach => providerOf(file.provider)
 /** Where the consent was given for, as the status gives it: a newer version's only as that. */
 export const givenFor = (kept: KeptReach): AssistantStatus["consentReach"] => {
   if (kept === null) return null;
-  const known = REACHES.find((each) => each === kept.reach);
+  const known = knownReach(kept.reach);
   if (known === undefined) return { reach: "newer-version" };
   return { reach: known, ...(typeof kept.host === "string" ? { host: kept.host } : {}) };
 };
@@ -98,8 +100,8 @@ export const givenFor = (kept: KeptReach): AssistantStatus["consentReach"] => {
  */
 export const covers = (given: KeptReach, now: ConsentReach) =>
   given !== null &&
-  isReach(given.reach) &&
-  isReach(now.reach) &&
+  knownReach(given.reach) !== undefined &&
+  knownReach(now.reach) !== undefined &&
   (now.reach === "this-computer" ||
     (given.reach === now.reach && (now.reach !== "server" || given.host === now.host)));
 

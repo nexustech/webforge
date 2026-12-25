@@ -84,11 +84,10 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
       return run.failed(result.error);
     }
 
-    // The call is billed whatever comes of it; at the limit, the reply stops here (§5).
-    const reached = await run.spent(result.usage.costUsd);
+    // The call is billed whatever comes of it (§5).
+    await run.spent(result.usage.costUsd);
     if (result.finish === "length") return run.done("max-tokens");
     if (result.toolCalls.length === 0) return run.done("end");
-    if (reached) return run.done("limit-reached");
 
     messages.push({
       role: "assistant",

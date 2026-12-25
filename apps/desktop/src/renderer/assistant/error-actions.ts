@@ -59,11 +59,8 @@ export function errorActions(
  */
 export function errorMessage(code: string | undefined, provider?: Provider): string {
   const each = known(code);
-  if (
-    provider !== undefined &&
-    provider.kind !== "openrouter" &&
-    provider.kind !== "newer-version"
-  ) {
+  // A server: a provider that has an address.
+  if (provider !== undefined && "baseUrl" in provider) {
     if (each === "unauthorized") return t("assistant.error.unauthorized-server");
     if (each === "no-credit") return t("assistant.error.no-credit-server");
     // A server on this computer or the local network: no internet is involved, so it's named, as

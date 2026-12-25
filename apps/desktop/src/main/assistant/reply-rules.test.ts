@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
-import type { ToolClient, ToolEvent } from "./assistant-calls.js";
+import { describe, expect, it } from "vitest";
 import { CHECK_TOOL } from "./assistant-check.js";
 import { ASK_TOOL } from "./assistant-question.js";
 import { SUGGEST_TOOL, SUGGESTED, SUGGESTED_WITHOUT_WORDS } from "./assistant-suggest.js";
 import type { ChatToolCall } from "./chat-client.js";
 import { REPLY_CAPS, type ReplyRequest, startReply } from "./reply-rules.js";
+import { toolLayer } from "./tool-layer.test-helper.js";
 
 /** A tool call as a model asks for it. */
 const call = (name: string, args: unknown = {}, id = `${name}-1`): ChatToolCall => ({
@@ -18,30 +18,18 @@ const SUGGESTIONS = { suggestions: ["Add your hours", "Change the photo"] };
 
 /** A site whose `updateFields` changes the home page, read by `outline` and checked by Site Check. */
 async function started(more: Partial<ReplyRequest> = {}) {
-  const asked: string[] = [];
-  const events: ToolEvent[] = [];
-  let entries = 0;
-  const answers: Record<string, () => unknown> = {
+  const { client, called } = toolLayer({
     outline: () => ({ status: "done" }),
     updateFields: () => ({
       status: "done",
       label: "Edited Hero text",
-      entryId: `h${++entries}`,
+      entryId: "h1",
       target: { pageId: "home" },
     }),
     [CHECK_TOOL]: () => ({ status: "done", data: { found: [] } }),
-  };
-  const tools = {
-    listTools: vi.fn(async () => ({
-      tools: Object.keys(answers).map((name) => ({ name, inputSchema: { type: "object" } })),
-    })),
-    callTool: vi.fn(async ({ name }: { name: string }) => {
-      asked.push(name);
-      return { content: [{ type: "text", text: JSON.stringify(answers[name]?.()) }] };
-    }),
-  } as unknown as ToolClient;
+  });
   const start = await startReply({
-    tools,
+    tools: client,
     earlier: [],
     message: "Make it shorter",
     selection: {},
@@ -50,12 +38,14 @@ async function started(more: Partial<ReplyRequest> = {}) {
     addCost: async () => false,
     counted: async () => undefined,
     onText: () => undefined,
-    onTool: (event) => events.push(event),
+    onTool: () => undefined,
     ask: async () => ({ answer: "Blue" }),
     ...more,
   });
   if (start.status !== "started") throw new Error("The reply didn't start.");
-  return { run: start.run, asked, events };
+  /** The site's tools asked for so far, by name. */
+  const asked = () => called.map(({ name }) => name);
+  return { run: start.run, asked };
 }
 
 // Whatever engine makes the model calls, these hold (6.37a): asked here as an engine asks them,
@@ -73,11 +63,11 @@ describe("the rules of a reply, for any engine (6.37a)", () => {
     expect(read).toMatchObject({ status: "answered" });
     expect(question).toMatchObject({ text: JSON.stringify({ status: "done", answer: "Blue" }) });
     expect(change).toMatchObject({ text: expect.stringContaining('"not-run"') });
-    expect(asked).toEqual(["outline"]);
+    expect(asked()).toEqual(["outline"]);
     // The next model call's calls were chosen with the answer: they run.
     const next = call("updateFields");
     await run.answering("", [next])(next);
-    expect(asked).toEqual(["outline", "updateFields"]);
+    expect(asked()).toEqual(["outline", "updateFields"]);
   });
 
   it("ends the reply at suggestions only with words, and with no other call beside them", async () => {
@@ -113,13 +103,27 @@ describe("the rules of a reply, for any engine (6.37a)", () => {
     for (const each of calls) answers.push(await answer(each));
     expect(answers.slice(0, -1).every((each) => each.status === "answered")).toBe(true);
     expect(answers.at(-1)).toMatchObject({ status: "ended", outcome: { stop: "tool-cap" } });
-    expect(asked).toHaveLength(REPLY_CAPS.toolCalls);
+    expect(asked()).toHaveLength(REPLY_CAPS.toolCalls);
   });
 
   it("ends the reply before the model call past the cap", async () => {
     const { run } = await started();
     for (let n = 0; n < REPLY_CAPS.modelCalls; n++) expect(run.starting()).toBeUndefined();
     expect(run.starting()).toMatchObject({ stop: "model-call-cap" });
+  });
+
+  it("runs no tool, and starts no model call, once the month's limit is reached", async () => {
+    const { run, asked } = await started({ addCost: async (usd) => usd > 0.5 });
+    const change = call("updateFields");
+    await run.spent(0.1);
+    await run.answering("", [change])(change);
+    await run.spent(1);
+    expect(await run.answering("", [change])(change)).toMatchObject({
+      status: "ended",
+      outcome: { stop: "limit-reached", costUsd: 1.1 },
+    });
+    expect(run.starting()).toMatchObject({ stop: "limit-reached" });
+    expect(asked()).toEqual(["updateFields"]);
   });
 
   it("checks the site once after changes, and not when nothing changed", async () => {
@@ -133,7 +137,7 @@ describe("the rules of a reply, for any engine (6.37a)", () => {
     const checked = await run.check();
     expect(checked).toMatchObject({ status: "checked", text: expect.stringContaining("home") });
     expect(await run.check()).toBeUndefined();
-    expect(asked).toEqual(["outline", "updateFields", CHECK_TOOL]);
+    expect(asked()).toEqual(["outline", "updateFields", CHECK_TOOL]);
   });
 
   it("answers no call, and starts no model call, once Stop came or the site closed", async () => {
@@ -146,7 +150,7 @@ describe("the rules of a reply, for any engine (6.37a)", () => {
       status: "ended",
       outcome: { stop: "stopped" },
     });
-    expect(asked).toEqual([]);
+    expect(asked()).toEqual([]);
 
     const closed = await started({ stillOpen: () => false });
     expect(closed.run.starting()).toMatchObject({ status: "failed", error: "no-site" });
@@ -154,6 +158,6 @@ describe("the rules of a reply, for any engine (6.37a)", () => {
       status: "ended",
       outcome: { error: "no-site" },
     });
-    expect(closed.asked).toEqual([]);
+    expect(closed.asked()).toEqual([]);
   });
 });

@@ -239,8 +239,11 @@ export type ReplyRun = {
    * when nothing has changed or the window has no such check.
    */
   check(): Promise<{ readonly status: "checked"; readonly text: string } | Ended | undefined>;
-  /** Counts a finished model call's cost, toward the month too: whether its limit is reached. */
-  spent(usd: number | null): Promise<boolean>;
+  /**
+   * Counts a finished model call's cost, toward the month too. Its limit reached, the reply ends at
+   * its next tool or model call (§5).
+   */
+  spent(usd: number | null): Promise<void>;
   /** The reply's end, with its changes and cost so far. */
   done(stop: ReplyStop): ReplyOutcome;
   failed(error: AssistantErrorCode): ReplyOutcome;
@@ -272,8 +275,14 @@ export async function startReply(
     steps,
     held,
   });
-  /** The reply's end when its site has closed or Stop came: nothing more is asked or run. */
+  /** Whether the month's limit is reached, by a call of this reply. */
+  let limitReached = false;
+  /**
+   * The reply's end when the month's limit is reached, its site has closed or Stop came: nothing
+   * more is asked or run.
+   */
   const over = (): ReplyOutcome | undefined => {
+    if (limitReached) return done("limit-reached");
     if (!request.stillOpen()) return failed("no-site");
     return signal.aborted ? done("stopped") : undefined;
   };
@@ -395,9 +404,9 @@ export async function startReply(
         return { status: "checked", text: checkResult(checked.text, changed) };
       },
       spent: async (usd) => {
-        if (usd === null) return false;
+        if (usd === null) return;
         costUsd = (costUsd ?? 0) + usd;
-        return usd > 0 ? request.addCost(usd) : false;
+        if (usd > 0) limitReached = await request.addCost(usd);
       },
       done,
       failed,

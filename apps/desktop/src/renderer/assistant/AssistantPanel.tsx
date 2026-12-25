@@ -114,23 +114,14 @@ export function AssistantPanel(props: AssistantPanelProps) {
     return <Loading className="items-start p-3">{t("assistant.loading")}</Loading>;
   }
   const reach = reachOf(status);
-  if (reach === null) {
-    // Chosen in a newer version (6.37a): another is chosen in its settings.
-    return (
-      <div className="flex flex-col gap-2 p-3 text-sm">
-        <p className="m-0">{t("assistant.provider.newerVersion")}</p>
-        <Button size="sm" className="self-start" onClick={props.onOpenSettings}>
-          {t("assistant.setUp")}
-        </Button>
-      </div>
-    );
-  }
-  if (!status.enabled) {
+  // One chosen in a newer version (6.37a) is always off: its settings choose another.
+  if (reach === null || !status.enabled) {
     // Agreed once, for a provider that has since changed: asked again for this one.
-    const again = status.consentVersion !== null;
+    const again = reach !== null && status.consentVersion !== null;
+    const off = reach === null ? "assistant.provider.newerVersion" : "assistant.off";
     return (
       <div className="flex flex-col gap-2 p-3 text-sm">
-        <p className="m-0">{t(again ? "assistant.reconsent" : "assistant.off")}</p>
+        <p className="m-0">{t(again ? "assistant.reconsent" : off)}</p>
         <Button
           size="sm"
           className="self-start"
