@@ -146,7 +146,7 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
   it("stops a publish at its limit over the whole job, though it's moving, until #2850", () =>
     withFakeTimers(async () => {
       const { runner, latest } = runnerOf({ idleMs: 60_000, publishTimeoutMs: 1_000 });
-      const publishing = runner.publish(publishJob, options());
+      const publishing = runner.publish(publishJob, { readMedia: async () => undefined });
       await vi.advanceTimersByTimeAsync(900);
       const progress = { stage: "uploading", done: 1, total: 3 };
       latest().send({ message: "progress", id: latest().lastJob(), progress });
