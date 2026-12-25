@@ -280,7 +280,8 @@ function networkUse(log: string): string[] {
   expect(events.length).toBeGreaterThan(0);
   // The log is of the whole app's network. Chromium looks for the computer's proxy (WPAD) when it
   // likes, and tries first whether there's IPv6: a UDP socket connected to this address, which
-  // sends nothing. One that sent anything, or a component's own names, would still be listed.
+  // sends nothing. One opened since the log began that sent anything, or a component's own names,
+  // would still be listed.
   const tried = new Set(
     events
       .filter(({ params }) => params?.address === "[2001:4860:4860::8888]:443")
@@ -288,7 +289,9 @@ function networkUse(log: string): string[] {
   );
   // And Chromium may still be using a socket of its own from before the log began, such as the one it
   // fetches a spelling dictionary with. Every socket's first event is that it's alive (phase 1), so
-  // one without it isn't the component's, which is first drawn once the log has begun.
+  // one without it isn't the component's, which is first drawn once the log has begun. Were the event
+  // renamed, every socket would count as older, and nothing sent would ever be listed.
+  expect(constants.logEventTypes).toHaveProperty("SOCKET_ALIVE");
   const opened = new Set(
     events
       .filter(({ type, phase }) => names.get(type) === "SOCKET_ALIVE" && phase === 1)

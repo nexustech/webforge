@@ -2,7 +2,7 @@ import { ActionBar, createUsePuck, useGetPuck } from "@puckeditor/core";
 import { t } from "@webforge/i18n";
 import type { Breakpoint } from "@webforge/model";
 import { HIDDEN_ATTRIBUTE, isKeyOf, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
-import { PREVIEW_ATTRIBUTE } from "@webforge/site-components";
+import { OWN_DRAWING_CLASS, PREVIEW_ATTRIBUTE } from "@webforge/site-components";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -210,7 +210,7 @@ ${EMPTY_TABLE_BODY}::after {
   color: ${CHROME_COLOURS.onFill};
 }
 /*
- * One of the site's own components that nothing draws yet (C1): its name in a dashed box, in the
+ * One of the site's own components with nothing to show (C1): why, in a dashed box, in the
  * chrome's own colours and font, so no site theme makes it unreadable. A name without spaces, of
  * up to 100 characters, breaks inside the box in a narrow column or on a phone.
  */
@@ -224,6 +224,13 @@ ${EMPTY_TABLE_BODY}::after {
   color: ${CHROME_COLOURS.unpublished};
   font: 400 14px/20px system-ui, sans-serif;
   text-align: center;
+}
+/*
+ * What one of the site's own components drew (C4): a part it fixes to the window stays inside it,
+ * so it can't cover the canvas. The export has the same markup without this.
+ */
+.${OWN_DRAWING_CLASS} {
+  contain: layout;
 }
 /* Not Puck's dashed outline for its controls inside an element: its buttons have their own. */
 ${ENTRY} .${UNPUBLISHED_BADGE_CLASS}${OVERLAY_PORTAL} {
