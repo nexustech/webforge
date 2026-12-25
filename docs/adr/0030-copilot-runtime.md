@@ -41,6 +41,9 @@ Below all four, the commands themselves still refuse what an AI may not do (S19)
 - GitHub's device flow, in main: the app shows a code, and the person types it on GitHub's page. There's no client secret in the app, and no scope is asked for.
 - The GitHub app that people sign in to is registered under the personal account `nexustech` for now, and can be transferred to an organisation later (the product owner, 25 Dec 2026). GitHub's page on transfers doesn't say whether the Client ID, which the app holds, stays the same: check that before any transfer.
 - The access token and the refresh token are one entry in the encrypted credential store. The access token goes to the runtime through the SDK's token call only: never in its arguments or environment, a file or a log.
+- Its Client ID is a build setting, `MAIN_VITE_GITHUB_CLIENT_ID`, as Netlify's is (ADR 0006). It's public, and empty until the app is registered: signing in then fails without asking GitHub anything. The app needs expiring user tokens turned on, or GitHub gives no refresh token and signing in fails.
+- GitHub ends both tokens of a pair as it gives the next. So one refresh serves everyone who asks at once, and the new pair is kept before it's used. A refresh GitHub refuses deletes the entry.
+- _Turn off_ deletes every entry of the assistant's (`assistant/…`), one that only a newer version knows included. Versions released before 6.37b delete only the entries they know.
 - Signing out deletes the entry. The permission itself is removed on GitHub's site, which the app links to, as doing it from the app would need a client secret.
 
 ### 5. What the runtime is trusted with, and what it isn't

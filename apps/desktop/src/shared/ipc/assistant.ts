@@ -176,6 +176,30 @@ const signInResultSchema = z.strictObject({
   ]),
 });
 
+/** How a sign-in came out. */
+export type SignInResult = z.infer<typeof signInResultSchema>;
+
+/** GitHub's code to type (6.37b), and when it ends (ms since 1970); or why there's none. */
+const gitHubCodeResultSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("waiting"),
+    code: z.string().min(1).max(20),
+    endsAt: z.number(),
+  }),
+  z.strictObject({ status: z.enum(["cancelled", "offline", "failed", "not-offered"]) }),
+]);
+
+/** See {@link gitHubCodeResultSchema}. */
+export type GitHubCodeResult = z.infer<typeof gitHubCodeResultSchema>;
+
+/** How signing in to GitHub came out: `not-offered` while Copilot isn't. */
+const gitHubSignedInResultSchema = z.strictObject({
+  status: z.enum([...signInResultSchema.shape.status.options, "not-offered"]),
+});
+
+/** See {@link gitHubSignedInResultSchema}. */
+export type GitHubSignedInResult = z.infer<typeof gitHubSignedInResultSchema>;
+
 /** Why a message wasn't sent, or a reply stopped early. The panel words each with `t()`. */
 export const ASSISTANT_ERRORS = [
   /** The app's or this site's yes is missing (§4). */
@@ -583,7 +607,28 @@ export const assistantChannels = {
     request: z.tuple([z.string().trim().min(1).max(500)]),
     response: signInResultSchema,
   },
-  /** Stops a sign-in waiting for its callback or code. */
+  /**
+   * Signing in to GitHub for a Copilot subscription (6.37b): a code for the person to type at
+   * GitHub. It comes as the answer, never as an event, so it can't show in a later opening.
+   */
+  gitHubCode: {
+    channel: "assistant:github-code",
+    request: z.tuple([]),
+    response: gitHubCodeResultSchema,
+  },
+  /** Answers once the sign-in whose code was given last has ended, either way. */
+  gitHubSignedIn: {
+    channel: "assistant:github-signed-in",
+    request: z.tuple([]),
+    response: gitHubSignedInResultSchema,
+  },
+  /** Deletes the GitHub sign-in from this computer; the permission itself is removed at GitHub. */
+  gitHubSignOut: {
+    channel: "assistant:github-sign-out",
+    request: z.tuple([]),
+    response: z.strictObject({ status: z.enum(["signed-out", "failed", "not-offered"]) }),
+  },
+  /** Stops a sign-in waiting for its callback or code: OpenRouter's or GitHub's. */
   cancelSignIn: {
     channel: "assistant:cancel-sign-in",
     request: z.tuple([]),

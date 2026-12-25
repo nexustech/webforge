@@ -24,6 +24,14 @@ export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 /** Where each provider's key is kept: only ever in the credential store. */
 export const OPENROUTER_KEY = assistantCredentialKey("openrouter");
 export const SERVER_KEY = assistantCredentialKey("server");
+/** A GitHub sign-in's tokens, for a Copilot subscription (6.37b, `github-tokens.ts`). */
+export const COPILOT_KEY = assistantCredentialKey("copilot");
+
+/**
+ * Whether Copilot is offered. Until it is (6.37d puts this on its entry in {@link PROVIDERS}), main
+ * refuses its sign-in, and the IPC and the settings have no such provider to choose.
+ */
+export const COPILOT_OFFERED = false;
 
 /** Each kind's key: none for a local server, which takes none. */
 const KEYS = {
@@ -33,8 +41,11 @@ const KEYS = {
   server: SERVER_KEY,
 } as const satisfies { readonly [K in ProviderKind]: string | null };
 
-/** Every kind's key, which *Turn off* deletes from this computer. */
-export const PROVIDER_KEYS = Object.values(KEYS).filter((name) => name !== null);
+/** Every key this version knows: *Turn off* deletes these, and any other of the assistant's. */
+export const PROVIDER_KEYS = [
+  ...Object.values(KEYS).filter((name) => name !== null),
+  COPILOT_KEY,
+] as const;
 
 /** A local server's address when Settings gives none. */
 const LOCAL_DEFAULTS = {
@@ -115,6 +126,8 @@ export type Provider = {
     readonly forAddress: boolean;
     readonly required: boolean;
   } | null;
+  /** Whether OpenRouter's sign-in gives its key: Copilot's own is `github-account.ts`. */
+  readonly signsIn: boolean;
   /** Whether a key may go to it: never over plain `http:` to another computer (#976). */
   readonly keySafe: boolean;
   /**
@@ -171,6 +184,7 @@ const openRouter: Provider = {
     forAddress: false,
     required: true,
   },
+  signsIn: true,
   keySafe: true,
   listsZdr: true,
   reach: { reach: "openrouter" },
@@ -192,6 +206,7 @@ const openRouter: Provider = {
 function local({ kind, baseUrl }: SettingsOf["ollama" | "lmstudio"]): Provider {
   return {
     key: null,
+    signsIn: false,
     keySafe: keySafeAt(baseUrl),
     listsZdr: false,
     reach: reachAt(baseUrl),
@@ -210,6 +225,7 @@ function server({ baseUrl }: SettingsOf["server"]): Provider {
   const keySafe = keySafeAt(baseUrl);
   return {
     key: { name: KEYS.server, checkUrl: `${baseUrl}/models`, forAddress: true, required: false },
+    signsIn: false,
     keySafe,
     listsZdr: false,
     reach: reachAt(baseUrl),
@@ -236,6 +252,7 @@ function server({ baseUrl }: SettingsOf["server"]): Provider {
 /** A provider only a newer version knows: nothing is asked of it, and no key goes to it. */
 const newerVersion: Provider = {
   key: null,
+  signsIn: false,
   keySafe: false,
   listsZdr: false,
   reach: { reach: "newer-version" },

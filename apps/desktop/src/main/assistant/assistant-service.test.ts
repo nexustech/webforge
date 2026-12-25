@@ -130,6 +130,7 @@ function setUp(
     credentials: {
       get: async (key) => keys.get(key) ?? null,
       has: async (key) => keys.has(key),
+      names: async (prefix) => [...keys.keys()].filter((key) => key.startsWith(prefix)),
       set: async (key, secret) => {
         await options.keeping?.();
         keys.set(key, secret);
@@ -139,6 +140,7 @@ function setUp(
         keys.delete(key);
       },
     },
+    gitHub: { offered: false, clientId: undefined },
     signIn: {
       start: async () =>
         options.signIn === "cancelled"

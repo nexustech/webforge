@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AssistantEvent, DraftRequest } from "../../shared/ipc/assistant.js";
+import { fakeTime } from "../fake-time.test-helper.js";
 import type { ToolClient } from "./assistant-calls.js";
 import { type EndpointResult, OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { createAssistantReplies } from "./assistant-replies.js";
@@ -143,19 +144,6 @@ function slow(
 /** LM Studio on the local network, with the 5 minutes to start its endpoint gets (#2650). */
 const LOCAL: ChatEndpoint = { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 5 * 60_000 };
 const MINUTE = 60_000;
-
-/**
- * Time that passes only as a test moves it, for the real limits: `AbortSignal.timeout` too, which
- * fake timers don't reach, so a limit set with it can't pass a test by never running out.
- */
-function fakeTime() {
-  vi.useFakeTimers();
-  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const timeout = new AbortController();
-    setTimeout(() => timeout.abort(new DOMException("timed out", "TimeoutError")), ms);
-    return timeout.signal;
-  });
-}
 
 /** Where `promise` has got to: its answer, or `pending`. */
 async function settled(promise: unknown): Promise<unknown> {

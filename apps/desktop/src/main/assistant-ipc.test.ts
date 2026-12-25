@@ -36,6 +36,9 @@ const unbuiltAssistant: AssistantService = {
   signIn: async () => ({ status: "failed" }),
   finishSignIn: async () => ({ status: "failed" }),
   cancelSignIn: async () => undefined,
+  gitHubCode: async () => ({ status: "not-offered" }),
+  gitHubSignedIn: async () => ({ status: "not-offered" }),
+  gitHubSignOut: async () => ({ status: "not-offered" }),
   setKey: async () => ({ status: "failed" }),
   models: async () => ({ status: "not-signed-in" }),
   siteConsent: async () => ({ asked: false, allowed: false }),
@@ -76,6 +79,15 @@ const spied = (): AssistantService => {
 };
 
 describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
+  it("refuses Copilot as the provider until it's offered (6.37b)", async () => {
+    const service = spied();
+    const { invokeRaw } = handlers(service);
+    await expect(
+      invokeRaw(assistantChannels.update, { provider: { kind: "copilot" } }),
+    ).rejects.toThrow();
+    expect(service.update).not.toHaveBeenCalled();
+  });
+
   it("passes each call to the service, with what it was given", async () => {
     const service = spied();
     const { invoke: call } = handlers(service);
@@ -89,6 +101,9 @@ describe("the assistant IPC calls (6.9a, ADR 0026 §7)", () => {
     await call(assistantChannels.finishSignIn, " abc ");
     expect(service.finishSignIn).toHaveBeenCalledWith("abc");
     expect(await call(assistantChannels.cancelSignIn)).toBeNull();
+    for (const each of ["gitHubCode", "gitHubSignedIn", "gitHubSignOut"] as const) {
+      expect(await call(assistantChannels[each])).toEqual({ status: "not-offered" });
+    }
     expect(await call(assistantChannels.models)).toEqual({ status: "not-signed-in" });
     expect(await call(assistantChannels.siteConsent, SESSION)).toEqual({
       asked: false,

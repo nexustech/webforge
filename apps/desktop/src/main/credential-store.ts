@@ -46,7 +46,14 @@ export type CredentialStore = {
  * The credential store kept in a file: it can also say whether a secret is kept under `key`,
  * whether or not it can be decrypted (#2653), and throws if the file can't be read.
  */
-export type FileCredentialStore = CredentialStore & { has(key: string): Promise<boolean> };
+export type FileCredentialStore = CredentialStore & {
+  has(key: string): Promise<boolean>;
+  /**
+   * The keys that start with `prefix` and have a secret kept, whether or not it can be decrypted
+   * (#2865); throws if the file can't be read.
+   */
+  names(prefix: string): Promise<string[]>;
+};
 
 /**
  * The key of a publish destination's secret in a project (#666):
@@ -63,11 +70,18 @@ export function mcpCredentialKey(appId: string): string {
 }
 
 /**
- * The key of the assistant's provider key (6.9a, ADR 0026 §2): `assistant/openrouter`, or
- * `assistant/server` for *Another server…*. Namespaced, as the others are.
+ * What every key of the assistant's starts with. *Turn off* deletes all of them, one that only a
+ * newer version knows included (#2865), so nothing else is kept under it.
  */
-export function assistantCredentialKey(provider: "openrouter" | "server"): string {
-  return `assistant/${provider}`;
+export const ASSISTANT_KEYS = "assistant/";
+
+/**
+ * The key of the assistant's provider key (6.9a, ADR 0026 §2): `assistant/openrouter`,
+ * `assistant/server` for *Another server…*, or `assistant/copilot` for a GitHub sign-in's tokens
+ * (6.37b). Namespaced, as the others are.
+ */
+export function assistantCredentialKey(provider: "openrouter" | "server" | "copilot"): string {
+  return `${ASSISTANT_KEYS}${provider}`;
 }
 
 const fileSchema = z.object({
@@ -163,6 +177,8 @@ export function createCredentialStore(file: string, cipher: SecretCipher): FileC
       return decrypted.result;
     },
     has: async (key) => Object.hasOwn((await store.read()).secrets, key),
+    names: async (prefix) =>
+      Object.keys((await store.read()).secrets).filter((key) => key.startsWith(prefix)),
     set,
     delete: (key) =>
       update((secrets) => {
