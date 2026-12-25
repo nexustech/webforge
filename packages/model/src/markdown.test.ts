@@ -107,6 +107,9 @@ describe("Markdown that never closes (#974)", () => {
       `${"**a".repeat(KB_200 / 6)}${"*** b".repeat(KB_200 / 10)}`,
       "*a_".repeat(KB_200 / 3),
       "(*(**(_".repeat(KB_200 / 7),
+      // Runs that could each only open by the looser rule for `**`, so none pairs (#2825).
+      "a**(".repeat(KB_200 / 4),
+      `${"a**(".repeat(KB_200 / 8)}${"a***(".repeat(KB_200 / 10)}`,
       `# a${" ".repeat(KB_200)}b`,
     ]) {
       markdownToRichText(text);
@@ -315,6 +318,77 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
       ["***Hours:***Mon", "<strong><em>Hours:</em></strong>Mon"],
       ["**Mon:***closed*", "<strong>Mon:</strong><em>closed</em>"],
       ["*Yum!***New** menu", "*Yum!*<strong>New</strong> menu"],
+    ]);
+  });
+
+  it("keeps a footnote mark used twice as text: `**` doesn't open before what ends or separates (#2825)", () => {
+    const asWritten = [
+      "Adults £10**, children £5**",
+      "Haircut £20**, colour £40**.",
+      "Free Wi-Fi**. Parking**.",
+      "Adults £10***, children £5***",
+      "Adults £10**; children £5**",
+      "Adults £10**: children £5**",
+      "Adults £10**! Children £5**!",
+      "Adults £10**? Children £5**?",
+      "Adults (£10**), children (£5**)",
+      "Adults £10**/children £5**",
+      "Adults £10**-£15**",
+      "Adults £10**–£15**",
+      "Adults £10**+£2**",
+      "“Adults £10**”, “children £5**”",
+      "大人**，小孩**",
+      // Bold with no space before it, lost with them: as CommonMark has it.
+      "Call**+44 20**",
+    ];
+    expectEach(asWritten.map((text) => [text, text]));
+    expectEach([
+      [
+        "Adults £10**, children £5**, **Sundays free**",
+        "Adults £10**, children £5**, <strong>Sundays free</strong>",
+      ],
+    ]);
+    expect(asWritten.filter(looksLikeMarkdown)).toEqual([]);
+  });
+
+  it("opens `**` after a letter before what starts something (#2825)", () => {
+    const rows = [
+      ["Open**(weekdays)**", "Open<strong>(weekdays)</strong>"],
+      ["看**《红楼梦》**吧", "看<strong>《红楼梦》</strong>吧"],
+      ["这是**“重点”**内容", "这是<strong>“重点”</strong>内容"],
+      ['Our**"best"**bread', "Our<strong>&quot;best&quot;</strong>bread"],
+      ["now**£5**each", "now<strong>£5</strong>each"],
+      ["now**🎉Sale**", "now<strong>🎉Sale</strong>"],
+      ["hoy**¡Oferta!**", "hoy<strong>¡Oferta!</strong>"],
+      ["hoy**¿Listo?**", "hoy<strong>¿Listo?</strong>"],
+      ["关注**@rosas**吧", "关注<strong>@rosas</strong>吧"],
+      ["话题**#面包**吧", "话题<strong>#面包</strong>吧"],
+      ["Use**`code`**", "Use<strong><code>code</code></strong>"],
+      ["See**[us](https://e.x)**", 'See<strong><a href="https://e.x">us</a></strong>'],
+    ] as const;
+    expectEach(rows);
+    expect(rows.filter(([text]) => !looksLikeMarkdown(text))).toEqual([]);
+  });
+
+  it("pairs no two `**` that could each only open so: a footnote mark twice (#2825)", () => {
+    const asWritten = [
+      "Adults £10**(weekdays), children £5**(weekends)",
+      "Adults 10**€, children 5**€",
+      "„Adults £10**“, „children £5**“",
+    ];
+    expectEach(asWritten.map((text) => [text, text]));
+    expect(asWritten.filter(looksLikeMarkdown)).toEqual([]);
+    const quoted = '"Adults £10**", "children £5**"';
+    expect(inlineMarkdown(quoted)).toBe(quoted.replaceAll('"', "&quot;"));
+    expect(looksLikeMarkdown(quoted)).toBe(false);
+    // One that finds none so doesn't stop a later one that isn't alike from finding the first.
+    expectEach([["a**(_b**(c_ d**", "a<strong>(<em>b**(c</em> d</strong>"]]);
+    // A known limit: with a bracket after the first alone, it reads as `now**£5**each` does.
+    expectEach([
+      [
+        "Adults £10**(weekdays), children £5**",
+        "Adults £10<strong>(weekdays), children £5</strong>",
+      ],
     ]);
   });
 

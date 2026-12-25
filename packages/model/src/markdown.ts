@@ -118,14 +118,22 @@ const UNDERSCORE = 95;
 /** Punctuation and symbols, and the characters that hold code and links aside ({@link inlineMarkdown}). */
 const PUNCTUATION = /^[\p{P}\p{S}\uE000\uE001]$/u;
 
+/**
+ * What a run of two or more `*` straight after a letter may open before (#2825): what starts
+ * something, not what ends or separates. An opening bracket or quotation mark, by its Unicode
+ * kind, a straight `"`, a currency sign, an emoji, `¡`, `¿`, `@`, `#`, or code or a link held aside.
+ */
+const STARTS = /^[\p{Ps}\p{Pi}\p{Sc}\p{So}"¡¿@#\uE000\uE001]$/u;
+
 /** The whole character that ends before position `at`, an emoji's two halves as one; "" for none. */
 function characterBefore(text: string, at: number): string {
   const half = text.charCodeAt(at - 1);
   return text.slice(Math.max(0, half >= 0xdc00 && half <= 0xdfff ? at - 2 : at - 1), at);
 }
 
-/** The whole character at position `at`; "" at the text's end. */
+/** The whole character at position `at`, an escaped `"` as itself; "" at the text's end. */
 function characterAt(text: string, at: number): string {
+  if (text.startsWith("&quot;", at)) return '"';
   const code = text.codePointAt(at);
   return code === undefined ? "" : String.fromCodePoint(code);
 }
@@ -135,9 +143,10 @@ function characterAt(text: string, at: number): string {
  * the text's ends): CommonMark's rules, but for two that keep what owners write as they mean it.
  * - One `*` beside an unaccented letter or digit is no italics from outside it, so `2*3*4` stays
  *   as written.
- * - Two or more `*` beside punctuation open and close against a letter too, so `**Hours:**Mon` is
- *   bold. That is for bold alone ({@link pairs}), so `Adults £10***, children £5*` stays as
- *   written.
+ * - Two or more `*` after punctuation close against a letter too, so `**Hours:**Mon` is bold, and
+ *   open after one before what starts something ({@link STARTS}), as in `now**(sale)**`: never
+ *   before a comma or full stop, so `Adults £10**, children £5**` stays as written. That is for
+ *   bold alone ({@link pairs}), so `Adults £10***, children £5*` does too.
  * The rule of 3 is for a run that could both open and close by CommonMark's own rules, whatever
  * these two make of it, and for what only the second lets a run do.
  */
@@ -160,19 +169,25 @@ function flanking(code: number, length: number, before: string, after: string): 
     return { opens: left && !isLetter(before), closes: right && !isLetter(after), ...rules };
   }
   return {
-    opens: left || (!edgeAfter && !isMark(after)),
+    opens: left || STARTS.test(after),
     closes: right || (!edgeBefore && !isMark(before)),
     ...rules,
   };
 }
 
+/** Whether `run` opens, and only by our looser rule. */
+const onlyOpensLoosely = (run: Run) => run.opens && run.opensLoosely;
+
 /**
  * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: where it holds for either,
  * lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself. And one
- * that opens or closes loosely pairs only while both have the two marks bold takes.
+ * that opens or closes loosely pairs only while both have the two marks bold takes. Two that could
+ * each only open loosely are a footnote's mark twice, as in `£10**(adults), £5**(children)`, and
+ * don't pair.
  */
 const pairs = (opener: Run, closer: Run) =>
   opener.code === closer.code &&
+  !(onlyOpensLoosely(opener) && onlyOpensLoosely(closer)) &&
   (!(opener.opensLoosely || closer.closesLoosely) || (opener.left > 1 && closer.left > 1)) &&
   (!(opener.opensByThree || closer.closesByThree) ||
     (opener.length + closer.length) % 3 !== 0 ||
@@ -194,7 +209,7 @@ function pairRuns(text: string): Run[] {
   const pair = (closer: Run) => {
     const { code, length, closesByThree, closesLoosely } = closer;
     while (closer.left > 0) {
-      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${closer.left > 1}`;
+      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${onlyOpensLoosely(closer)} ${closer.left > 1}`;
       const stop = searched.get(kind) ?? -1;
       let opener = closer.before;
       while (opener !== undefined && opener.at > stop && !pairs(opener, closer)) {
