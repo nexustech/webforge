@@ -41,7 +41,7 @@ const droppedFileSchema = z.strictObject({
  * What Media's file dialog is opened for (#2752): how many files the person can choose, and of
  * which kind. Each caller says both, so none takes files it would then drop without a word.
  */
-export const mediaWantedSchema = z.strictObject({
+const mediaWantedSchema = z.strictObject({
   files: z.enum(["one", "several"]),
   kind: z.enum(["image", "file", "any"]),
 });
