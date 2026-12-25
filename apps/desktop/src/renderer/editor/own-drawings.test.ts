@@ -63,12 +63,17 @@ function setUp(nodes: readonly NodeDoc[], { unstyled = false, noCss = false } = 
       }),
   );
   let trusted: () => void = () => undefined;
+  let spoiled: () => void = () => undefined;
   const drawings = createOwnDrawings({
     draw,
     session,
     sessionId: () => "session",
     onTrusted: (listener) => {
       trusted = listener;
+      return () => undefined;
+    },
+    onSpoiled: (listener) => {
+      spoiled = listener;
       return () => undefined;
     },
   });
@@ -97,6 +102,7 @@ function setUp(nodes: readonly NodeDoc[], { unstyled = false, noCss = false } = 
     edit,
     setTitle,
     trust: () => trusted(),
+    spoil: () => spoiled(),
   };
 }
 
@@ -293,6 +299,57 @@ describe("the site's own components drawn for the canvas (C4)", () => {
       expect(shown("a")).toEqual({ html: "<p>3</p>" });
     },
   );
+
+  it("asks again for one of several elements that couldn't be drawn just then, once the next is", async () => {
+    // Main answers a component's first slow compile so, for the element that asked: its second is
+    // asked for by the next, and draws both.
+    const { asks, shown } = setUp([of(card, "a", { title: "1" }), of(card, "b", { title: "2" })]);
+    await asks[0]?.answer(failed("stopped"));
+    expect(asks.map(({ props }) => props)).toEqual([{ title: "1" }, { title: "2" }]);
+    await asks[1]?.answer(drawn("<p>2</p>"));
+    expect([shown("a"), shown("b")]).toEqual([undefined, { html: "<p>2</p>" }]);
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(drawn("<p>1</p>"));
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    expect(asks).toHaveLength(3);
+  });
+
+  it("asks again for what main says no longer holds, what's shown staying meanwhile", async () => {
+    const { asks, shown, setTitle, session, spoil } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>spoiled</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn("<p>2</p>"));
+    spoil();
+    expect(shown("a")).toEqual({ html: "<p>2</p>" });
+    expect(asks).toHaveLength(3);
+    await asks[2]?.answer(drawn("<p>two</p>"));
+    expect(shown("a")).toEqual({ html: "<p>two</p>" });
+    // Nor is an older one kept, for an undo.
+    session.history.undo();
+    expect(asks[3]?.props).toEqual({ title: "1" });
+    await asks[3]?.answer(drawn("<p>1</p>"));
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+  });
+
+  it("never asks on and on for two that break each other's view", async () => {
+    const { asks, spoil, setTitle } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    for (let round = 0; round < 5; round += 1) {
+      spoil();
+      await asks.at(-1)?.answer(drawn("<p>1</p>"));
+    }
+    expect(asks).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(drawn("<p>1</p>"));
+    spoil();
+    await vi.advanceTimersByTimeAsync(10 * DRAW_AGAIN_MS);
+    expect(asks).toHaveLength(3);
+    // The page changed, so it's at once again.
+    setTitle("a", "2");
+    await asks[3]?.answer(drawn("<p>2</p>"));
+    spoil();
+    expect(asks).toHaveLength(5);
+  });
 
   it("shows nothing that comes for an element deleted, a source changed, or a canvas gone", async () => {
     const { engine, asks, shown, edit, stop } = setUp([of(card, "a"), of(badge, "b")]);

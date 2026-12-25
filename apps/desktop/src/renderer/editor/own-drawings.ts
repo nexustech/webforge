@@ -44,6 +44,8 @@ type OwnDrawingsOptions = {
   readonly sessionId: () => string;
   /** Calls `listener` each time main trusts more of the site's code. Returns how to stop. */
   readonly onTrusted: (listener: () => void) => () => void;
+  /** Calls `listener` each time some of what main drew no longer holds. Returns how to stop. */
+  readonly onSpoiled: ComponentsApi["onSpoiled"];
 };
 
 /** What the site's own components drew for the canvas; see {@link createOwnDrawings}. */
@@ -142,12 +144,15 @@ function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wan
  * - **What was drawn is kept by its values,** so a duplicate, an undo and a page shown again have
  *   theirs at once. Why something can't be drawn is kept too: with these values, or, when it's the
  *   component's own doing, until its source changes.
+ * - **None of it is kept once main says some no longer holds,** as another component broke the view
+ *   it was drawn in: what's shown stays while it's asked for again.
  */
 export function createOwnDrawings({
   draw,
   session,
   sessionId,
   onTrusted,
+  onSpoiled,
 }: OwnDrawingsOptions): OwnDrawings {
   const classes = createStore<readonly string[]>(() => []);
   const styled = createStore<ReadonlySet<string>>(() => new Set());
@@ -164,10 +169,12 @@ export function createOwnDrawings({
   };
 
   /** What was drawn, or can't be with these values, by {@link Wanted.key}. */
-  const byValues = createRecentlyUsed<{ readonly drawing: OwnDrawing; readonly size: number }>(
-    KEPT_MAX,
-    ({ size }) => size,
-  );
+  const newByValues = () =>
+    createRecentlyUsed<{ readonly drawing: OwnDrawing; readonly size: number }>(
+      KEPT_MAX,
+      ({ size }) => size,
+    );
+  let byValues = newByValues();
   /** The versions of components that can't be drawn whatever their values, and why. */
   const byComponent = new WeakMap<StoredComponent, OwnDrawing>();
   let untrusted = new WeakSet<StoredComponent>();
@@ -218,6 +225,8 @@ export function createOwnDrawings({
     let stopped = false;
     /** Asks once more for what couldn't be drawn just then: one time until the page changes. */
     let again: ReturnType<typeof setTimeout> | undefined;
+    /** Whether what no longer held was asked for again already since the page changed. */
+    let askedSpoiled = false;
 
     const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId));
 
@@ -342,6 +351,7 @@ export function createOwnDrawings({
       if (gone) tell();
       clearTimeout(again);
       again = undefined;
+      askedSpoiled = false;
       askAll();
     };
 
@@ -358,6 +368,13 @@ export function createOwnDrawings({
       onTrusted(() => {
         untrusted = new WeakSet();
         askAll();
+      }),
+      onSpoiled(() => {
+        byValues = newByValues();
+        // At once the first time: two that break each other's view would go on and on.
+        if (askedSpoiled) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
+        else askAll();
+        askedSpoiled = true;
       }),
     ];
     update();

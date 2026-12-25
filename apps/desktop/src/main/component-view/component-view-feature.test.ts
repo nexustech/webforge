@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { COMPONENT_CONTRACT } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
-import { componentsChannels } from "../../shared/ipc/components.js";
+import { componentsChannels, componentsEvents } from "../../shared/ipc/components.js";
 import type { AppElectron } from "../app-parts.js";
 import { fakeIpc } from "../fake-ipc.test-helper.js";
 import { componentViewFeature } from "./component-view-feature.js";
@@ -40,12 +40,14 @@ describe("componentViewFeature (6.23)", () => {
       { type: "Browser", pid: 1, memory: { workingSetSize: 1000 } },
       { type: "Tab", pid: 7, memory: { workingSetSize: 100, privateBytes: 600 * 1024 } },
     ]);
+    const send = vi.fn();
     const feature = componentViewFeature({
       electron: { app: { getAppMetrics } } as unknown as AppElectron,
       session: {
         staleReason: (id) => (id === SESSION ? undefined : "stale-session"),
         projectId: () => "site",
       },
+      window: () => ({ webContents: { send } }),
       trust: { trusted: async () => () => true },
       compiler: { compile: async (code) => ({ type: "component-compiled", code }) },
       mayStart: () => true,
@@ -79,6 +81,8 @@ describe("componentViewFeature (6.23)", () => {
     await opened[1]?.next();
     expect(await second).toEqual({ status: "failed", reason: "failing" });
     expect(getAppMetrics).toHaveBeenCalled();
+    // What the first drew there no longer holds, which the editor is told once.
+    expect(send.mock.calls).toEqual([[componentsEvents.spoiled.channel]]);
 
     const third = draw("Three");
     await expect.poll(() => opened.length).toBe(3);
@@ -98,6 +102,7 @@ describe("componentViewFeature (6.23)", () => {
     const feature = componentViewFeature({
       electron: { app: { getAppMetrics: () => [] } } as unknown as AppElectron,
       session: { staleReason: () => undefined, projectId: () => "site" },
+      window: () => undefined,
       trust: { trusted: async () => () => true },
       compiler: { compile: async (code) => ({ type: "component-compiled", code }) },
       mayStart: () => true,
@@ -128,6 +133,7 @@ describe("componentViewFeature (6.23)", () => {
       {
         electron: {} as AppElectron,
         session: { staleReason: () => undefined, projectId: () => "site" },
+        window: () => undefined,
         trust: { trusted: async () => () => true },
         compiler: { compile: async (code) => ({ type: "component-compiled", code }) },
         mayStart: () => !quitting,

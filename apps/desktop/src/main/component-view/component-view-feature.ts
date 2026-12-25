@@ -1,13 +1,22 @@
-import { componentsChannels, type DrawResult } from "../../shared/ipc/components.js";
+import {
+  componentsChannels,
+  componentsEvents,
+  type DrawResult,
+} from "../../shared/ipc/components.js";
 import type { AppFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
+import { type EventWindow, sendEvent } from "../send-event.js";
 import { type OpenProject, withProject } from "../with-site.js";
 import type { ComponentDrawing } from "./component-drawing.js";
 import type { DrawingInViewsDeps } from "./drawing-in-views.js";
 
 /** What {@link componentViewFeature} is made with. */
-export type ComponentViewFeatureDeps = DrawingInViewsDeps & { readonly session: OpenProject };
+export type ComponentViewFeatureDeps = Omit<DrawingInViewsDeps, "onSpoiled"> & {
+  readonly session: OpenProject;
+  /** The editor's window, told when some of what was drawn no longer holds. */
+  readonly window: () => EventWindow | undefined;
+};
 
 /**
  * The drawing of a site's own components as a feature (6.23, ADR 0028): its call, for the site open
@@ -15,7 +24,7 @@ export type ComponentViewFeatureDeps = DrawingInViewsDeps & { readonly session: 
  * Webforge open. Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
  */
 export function componentViewFeature(
-  { session, ...deps }: ComponentViewFeatureDeps,
+  { session, window, ...deps }: ComponentViewFeatureDeps,
   load = () => import("./drawing-in-views.js"),
 ): AppFeature {
   let drawing: ComponentDrawing | undefined;
@@ -27,7 +36,10 @@ export function componentViewFeature(
   const loaded = (): Promise<ComponentDrawing> => {
     loading ??= load().then(
       ({ drawingInViews }) => {
-        drawing = drawingInViews(deps);
+        drawing = drawingInViews({
+          ...deps,
+          onSpoiled: () => sendEvent(window(), componentsEvents.spoiled),
+        });
         return drawing;
       },
       (error: unknown) => {

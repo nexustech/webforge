@@ -336,7 +336,7 @@ Building the view showed that point 2's settings let data out, and that point 3'
 - **A view that fills its memory with nothing to draw** (a timer) marks its component if it has held only one. Otherwise nobody is marked and components stop sharing.
 - **A crash or a broken view may be heard of late:** it came with nothing to draw, and main learns of it only once it asks for the next draw. So in a view that was already open, that draw is tried once more in a new one, and what happens there counts. **At the third time for the same component it's marked,** while its site is open: main hears of most before a draw, so three aren't the system's doing. Otherwise one that crashes at each second draw would start a view, and could leave a crash dump, every time.
 - **They share again** once one is marked, after two minutes without a draw, or as the site closes.
-- **What a view drew is forgotten when it's lost or turns out to have been wrong,** as any of it may be another component's doing.
+- **What a view drew is forgotten when it's lost or turns out to have been wrong,** as any of it may be another component's doing. Main tells the editor as it finds out, which for a view lost with nothing to draw is at the next draw, and the editor drops its own copies and asks again.
 - **Never marked for:**
   - **main's own growth.** It's measured from when the view opened, so an import of pictures, or a long day's editing, can end a view. That never counts against a component, not even alone, and components go on sharing;
   - a crash with nothing to draw, which can be the system's doing when it's short of memory;

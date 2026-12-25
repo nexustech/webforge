@@ -1,6 +1,5 @@
 import { canvasChannels } from "../shared/ipc/canvas.js";
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
-import { componentsChannels } from "../shared/ipc/components.js";
 import { fontsChannels } from "../shared/ipc/fonts.js";
 import { helpChannels } from "../shared/ipc/help.js";
 import { mcpChannels } from "../shared/ipc/mcp.js";
@@ -22,6 +21,7 @@ import {
   logDroppedEvent,
   type Subscribe,
 } from "./api/call.js";
+import { componentsApi } from "./api/components.js";
 import { mediaApi, type PathOfFile } from "./api/media.js";
 import { previewApi } from "./api/preview.js";
 import { projectApi } from "./api/project.js";
@@ -67,6 +67,6 @@ export function createWebforgeApi(
     updates: updatesApi(callEntry, listen),
     posts: callsOf(callEntry, postsChannels),
     assistant: assistantApi(callEntry, listen),
-    components: callsOf(callEntry, componentsChannels),
+    components: componentsApi(callEntry, listen),
   };
 }
