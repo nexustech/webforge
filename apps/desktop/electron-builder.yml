@@ -1,7 +1,8 @@
 # electron-builder configuration: https://www.electron.build/configuration
 # Builds are unsigned for now; code signing and notarisation come with 0.5b.
 appId: app.webforge.desktop
-productName: Webforge
+# THE CHECK (#2865): never merges. A name of its own, so it's never taken for the installed app.
+productName: Webforge Copilot check
 directories:
   output: release/${version}
   # The app's icons (#454), which electron-builder finds here by name: icon.ico (Windows, the
