@@ -83,7 +83,6 @@ export type {
   FontRole,
   TextScale,
   ThemeSetting,
-  ThemeSettingGroup,
   TokenSetting,
 } from "./theme-settings.js";
 export {
