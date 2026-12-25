@@ -119,11 +119,12 @@ const UNDERSCORE = 95;
 const PUNCTUATION = /^[\p{P}\p{S}\uE000\uE001]$/u;
 
 /**
- * What a run of two or more `*` straight after a letter may open before (#2825): what starts
- * something, not what ends or separates. An opening bracket or quotation mark, by its Unicode
- * kind, a straight `"`, a currency sign, an emoji, `¡`, `¿`, `@`, `#`, or code or a link held aside.
+ * What a run of two or more `*` straight after a letter or digit may open before (#2825): what
+ * starts something, not what ends or separates. An opening bracket or quotation mark, by its
+ * Unicode kind, a straight one, a currency sign, an emoji, `¡`, `¿`, `@` or `#` (full-width too),
+ * or code or a link held aside.
  */
-const STARTS = /^[\p{Ps}\p{Pi}\p{Sc}\p{So}"¡¿@#\uE000\uE001]$/u;
+const STARTS = /^[\p{Ps}\p{Pi}\p{Sc}\p{So}"'¡¿@#＠＃\uE000\uE001]$/u;
 
 /** The whole character that ends before position `at`, an emoji's two halves as one; "" for none. */
 function characterBefore(text: string, at: number): string {
@@ -158,7 +159,7 @@ function flanking(code: number, length: number, before: string, after: string): 
   const [punctuationBefore, punctuationAfter] = [PUNCTUATION.test(before), PUNCTUATION.test(after)];
   const left = !edgeAfter && (!punctuationAfter || edgeBefore || punctuationBefore);
   const right = !edgeBefore && (!punctuationBefore || edgeAfter || punctuationAfter);
-  const loosely = { opensLoosely: !left, closesLoosely: !right };
+  const loosely = { opensLoosely: false, closesLoosely: false };
   if (code === UNDERSCORE) {
     const opens = left && (!right || punctuationBefore);
     const closes = right && (!left || punctuationAfter);
@@ -168,15 +169,11 @@ function flanking(code: number, length: number, before: string, after: string): 
   if (length === 1) {
     return { opens: left && !isLetter(before), closes: right && !isLetter(after), ...rules };
   }
-  return {
-    opens: left || STARTS.test(after),
-    closes: right || (!edgeBefore && !isMark(before)),
-    ...rules,
-  };
+  const opensLoosely = !left && STARTS.test(after);
+  const closesLoosely = !right && !edgeBefore && !isMark(before);
+  const [opens, closes] = [left || opensLoosely, right || closesLoosely];
+  return { ...rules, opens, closes, opensLoosely, closesLoosely };
 }
-
-/** Whether `run` opens, and only by our looser rule. */
-const onlyOpensLoosely = (run: Run) => run.opens && run.opensLoosely;
 
 /**
  * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: where it holds for either,
@@ -187,7 +184,7 @@ const onlyOpensLoosely = (run: Run) => run.opens && run.opensLoosely;
  */
 const pairs = (opener: Run, closer: Run) =>
   opener.code === closer.code &&
-  !(onlyOpensLoosely(opener) && onlyOpensLoosely(closer)) &&
+  !(opener.opensLoosely && closer.opensLoosely) &&
   (!(opener.opensLoosely || closer.closesLoosely) || (opener.left > 1 && closer.left > 1)) &&
   (!(opener.opensByThree || closer.closesByThree) ||
     (opener.length + closer.length) % 3 !== 0 ||
@@ -207,9 +204,9 @@ function pairRuns(text: string): Run[] {
   // keeps the pass linear (#974). A kind is all that decides whether a pair can be made.
   const searched = new Map<string, number>();
   const pair = (closer: Run) => {
-    const { code, length, closesByThree, closesLoosely } = closer;
+    const { code, length, closesByThree, closesLoosely, opensLoosely } = closer;
     while (closer.left > 0) {
-      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${onlyOpensLoosely(closer)} ${closer.left > 1}`;
+      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${opensLoosely} ${closer.left > 1}`;
       const stop = searched.get(kind) ?? -1;
       let opener = closer.before;
       while (opener !== undefined && opener.at > stop && !pairs(opener, closer)) {

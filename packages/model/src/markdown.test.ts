@@ -357,12 +357,15 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
       ["看**《红楼梦》**吧", "看<strong>《红楼梦》</strong>吧"],
       ["这是**“重点”**内容", "这是<strong>“重点”</strong>内容"],
       ['Our**"best"**bread', "Our<strong>&quot;best&quot;</strong>bread"],
+      ["Our**'best'**bread", "Our<strong>'best'</strong>bread"],
       ["now**£5**each", "now<strong>£5</strong>each"],
       ["now**🎉Sale**", "now<strong>🎉Sale</strong>"],
       ["hoy**¡Oferta!**", "hoy<strong>¡Oferta!</strong>"],
       ["hoy**¿Listo?**", "hoy<strong>¿Listo?</strong>"],
       ["关注**@rosas**吧", "关注<strong>@rosas</strong>吧"],
       ["话题**#面包**吧", "话题<strong>#面包</strong>吧"],
+      ["关注**＠rosas**吧", "关注<strong>＠rosas</strong>吧"],
+      ["タグ**＃パン**です", "タグ<strong>＃パン</strong>です"],
       ["Use**`code`**", "Use<strong><code>code</code></strong>"],
       ["See**[us](https://e.x)**", 'See<strong><a href="https://e.x">us</a></strong>'],
     ] as const;
@@ -375,6 +378,9 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
       "Adults £10**(weekdays), children £5**(weekends)",
       "Adults 10**€, children 5**€",
       "„Adults £10**“, „children £5**“",
+      "'Adults £10**', 'children £5**'",
+      // Bold lost with them, where a bracket follows it with no space: as CommonMark has it.
+      "推荐**《红楼梦》作者**（曹雪芹）",
     ];
     expectEach(asWritten.map((text) => [text, text]));
     expect(asWritten.filter(looksLikeMarkdown)).toEqual([]);
