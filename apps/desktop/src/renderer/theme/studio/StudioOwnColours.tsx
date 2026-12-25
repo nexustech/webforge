@@ -11,7 +11,6 @@ import {
   Input,
   LiveEmptyState,
   Select,
-  useEditorLevel,
 } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
 import { plural, t } from "@webforge/i18n/components";
@@ -40,25 +39,15 @@ export type StudioOwnColoursProps = {
 };
 
 /**
- * What colour `id`'s contrast lacks, as its row says it: the hardest surface to read it on, with the
- * ratio in Advanced mode only (UI rules §8.3, #1738).
+ * What colour `id`'s contrast lacks, as its row says it: the hardest surface to read it on, and the
+ * ratio, in either mode (TS-20, UI rules §8.3).
  */
-function warningOf(
-  issues: readonly OwnColorIssue[],
-  id: string,
-  advanced: boolean,
-): string | undefined {
+function warningOf(issues: readonly OwnColorIssue[], id: string): string | undefined {
   const [worst] = issues.filter((issue) => issue.id === id).sort((a, b) => a.ratio - b.ratio);
   if (worst === undefined) return undefined;
   const background = t(COLOUR_ROLE_KEYS[worst.background]);
-  const reversed = worst.palette === "inverse";
-  if (!advanced) {
-    return reversed
-      ? t("theme.studio.own.hardToReadReversedSimple", { background })
-      : t("theme.studio.own.hardToReadSimple", { background });
-  }
   const values = { background, ratio: shownRatio(worst.ratio), needed: worst.required };
-  return reversed
+  return worst.palette === "inverse"
     ? t("theme.studio.own.hardToReadReversed", values)
     : t("theme.studio.own.hardToRead", values);
 }
@@ -85,8 +74,6 @@ const SEARCH_FROM = 6;
  */
 export function StudioOwnColours(props: StudioOwnColoursProps) {
   const id = useId();
-  // Simple mode's warnings have no ratio (UI rules §8.3, #1738).
-  const advanced = useEditorLevel() === "advanced";
   const { colors } = props;
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<{ readonly id: string; readonly uses: number } | null>(
@@ -144,7 +131,7 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
             className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0"
           >
             {shown.map((colour) => {
-              const warning = warningOf(props.issues ?? [], colour.id, advanced);
+              const warning = warningOf(props.issues ?? [], colour.id);
               return (
                 <li key={colour.id} className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-2">

@@ -22,8 +22,8 @@ const HEX = /^#?([0-9a-f]{6})$/i;
  * One of the theme's colours in the Theme tab (2.3a, F-DS-2): Webforge's colour picker (5.26) and
  * the colour's hex code, each changing it once the person is done (the picker closed, Enter, or the
  * box left), and under them what its contrast with the colours it's used with lacks, below WCAG AA,
- * with a shade that reads, one click away (#1174). Simple mode's Theme tab leaves the code out
- * (LF-16). With `preview`, the page shows each colour while it's dragged (5.30).
+ * with a shade that reads, one click away (#1174). The Theme tab's open rows leave the code out
+ * (TS-20). With `preview`, the page shows each colour while it's dragged (5.30).
  */
 export function ThemeColorField({
   id,
@@ -53,7 +53,8 @@ export function ThemeColorField({
     onCommit();
   };
 
-  const { warnings, code = true, suggestion } = field;
+  const { warnings, code = true } = field;
+  const suggestion = field.suggestion?.();
   const suggested = suggestion === undefined ? undefined : oklchSchema.safeParse(suggestion.value);
   return (
     <div className="flex flex-col gap-1.5">

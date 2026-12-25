@@ -393,7 +393,7 @@ export function setTextSize(
 }
 
 /**
- * Sets every text style's size to `scale`'s (Simple mode's Text size, LF-16): one step, "Changed
+ * Sets every text style's size to `scale`'s (the one Text size, LF-16): one step, "Changed
  * text size", or none if they are that already.
  */
 export function setTextScale(

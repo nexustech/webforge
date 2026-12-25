@@ -1,0 +1,93 @@
+import type { StoredComponent } from "@webforge/model";
+import { describe, expect, it } from "vitest";
+import { drawnValues } from "./drawn-values.js";
+
+const descriptor: Pick<StoredComponent["descriptor"], "fields" | "defaults"> = {
+  fields: {
+    title: { kind: "text", label: "Title" },
+    tone: { kind: "select", label: "Tone", options: [{ label: "Plain", value: "plain" }] },
+    shown: { kind: "toggle", label: "Shown" },
+    blurb: { kind: "richtext", label: "Blurb" },
+    prices: {
+      kind: "list",
+      label: "Prices",
+      itemLabel: "Price",
+      fields: { name: { kind: "text", label: "Name" }, hot: { kind: "toggle", label: "Hot" } },
+      defaults: { name: "New", hot: false },
+    },
+  },
+  defaults: {
+    title: "Our prices",
+    tone: "plain",
+    shown: true,
+    blurb: "<p>Baked here</p>",
+    prices: [{ id: "1", name: "Rye", hot: true }],
+  },
+};
+
+const prices = (items: unknown) => drawnValues(descriptor, { prices: items }).prices;
+
+describe("drawnValues (6.23)", () => {
+  it("gives each field's default where there's no value", () => {
+    expect(drawnValues(descriptor, {})).toEqual(descriptor.defaults);
+  });
+
+  it("gives the element's own values, and nothing that isn't a field", () => {
+    const props = { title: "", shown: false, id: "e1", lookColor: "red", constructor: "x" };
+    expect(drawnValues(descriptor, props)).toEqual({
+      ...descriptor.defaults,
+      title: "",
+      shown: false,
+    });
+  });
+
+  it("gives the default for a value its field can't hold", () => {
+    const props = { title: 3, tone: "loud", shown: "yes", blurb: null, prices: "none" };
+    expect(drawnValues(descriptor, props)).toEqual(descriptor.defaults);
+  });
+
+  it("gives one value where an older Webforge kept one for each device", () => {
+    const props = { tone: { $responsive: { desktop: "plain" } } };
+    expect(drawnValues(descriptor, props).tone).toBe("plain");
+  });
+
+  it("cleans rich text, the default's too", () => {
+    const unsafe = '<p onclick="x()">Hi<script>x()</script></p>';
+    expect(drawnValues(descriptor, { blurb: unsafe }).blurb).toBe("<p>Hi</p>");
+    const { fields, defaults } = descriptor;
+    expect(drawnValues({ fields, defaults: { ...defaults, blurb: unsafe } }, {}).blurb).toBe(
+      "<p>Hi</p>",
+    );
+  });
+
+  it("takes a list item by item: a bad value, or something that's no item, loses no other", () => {
+    expect(
+      prices([{ id: "a", name: "Rye", hot: "very", note: "x" }, null, "x", [], { id: "b" }]),
+    ).toEqual([
+      { id: "a", name: "Rye", hot: false },
+      { id: "b", name: "New", hot: false },
+    ]);
+    expect(prices([])).toEqual([]);
+  });
+
+  it("gives an item without an id one of its own, the same each time", () => {
+    const items = [{ name: "a" }, { id: "", name: "b" }, { id: 3, name: "c" }];
+    expect(prices(items)).toMatchObject([{ id: "item-1" }, { id: "item-2" }, { id: "item-3" }]);
+    expect(prices(items)).toEqual(prices(items));
+  });
+
+  it("gives an item a new id when one before it has the same, never one a later item has (#2803)", () => {
+    const items = [{ id: "a" }, { id: "a" }, { id: "item-1" }, { id: "x".repeat(65) }, { id: "a" }];
+    expect(prices(items)).toMatchObject([
+      { id: "a" },
+      { id: "item-2" },
+      { id: "item-1" },
+      { id: "item-3" },
+      { id: "item-4" },
+    ]);
+  });
+
+  it("draws a list with the 100 items its field may hold, and no more", () => {
+    expect(prices(Array.from({ length: 150 }, (_, id) => ({ id: String(id) })))).toHaveLength(100);
+  });
+});

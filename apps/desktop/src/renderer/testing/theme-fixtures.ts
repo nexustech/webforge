@@ -1,14 +1,13 @@
-import { createStore } from "zustand/vanilla";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { ItemCssServices } from "../editor/editing/ItemCssView.js";
 import { createOwnThemes, type OwnThemes } from "../editor/own-themes.js";
-import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { ThemePanelDeps } from "../theme/register-theme-panel.js";
 import { createStudio } from "../theme/studio/studio-state.js";
 import type { ThemePanelProps } from "../theme/ThemePanel.js";
 import type { ThemeAsks } from "../theme/theme-edits.js";
+import { createThemeTabState } from "../theme/theme-tab-state.js";
 import { fakeFonts } from "./fake-fonts.js";
-import { preferencesForTest, type SiteWideForTest, siteWideForTest } from "./fixtures.js";
+import { type SiteWideForTest, siteWideForTest } from "./fixtures.js";
 
 /**
  * The theme's fixtures (#2011), for tests and stories of the Theme tab, Theme Studio, Style This
@@ -46,24 +45,19 @@ export function themeAsksForTest({
   return { siteWide: siteWideForTest({ agree }), names, notify: () => undefined };
 }
 
-/** What the Theme tab is registered with (2.3a), as the window gives it, in Simple mode unless told. */
-export function themePanelDepsForTest({
-  preferences = preferencesForTest(),
-}: {
-  readonly preferences?: PreferencesStore;
-} = {}): ThemePanelDeps {
+/** What the Theme tab is registered with (2.3a), as the window gives it. */
+export function themePanelDepsForTest(): ThemePanelDeps {
   return {
     siteWide: siteWideForTest(),
     studio: createStudio(),
     ownThemes: ownThemesForTest(),
     fonts: () => fakeFonts(),
-    preferences,
   };
 }
 
 /**
  * The Theme tab's props but its session (2.3a), as its registration gives them, for a test drawing
- * the tab itself: in Simple mode, with nothing to reveal. A later prop replaces any of them.
+ * the tab itself: its groups folded as a window opens, with nothing to reveal. A later prop replaces any of them.
  */
 export function themePanelPropsForTest(): Omit<ThemePanelProps, "session"> {
   const { siteWide, studio, ownThemes, fonts } = themePanelDepsForTest();
@@ -72,8 +66,7 @@ export function themePanelPropsForTest(): Omit<ThemePanelProps, "session"> {
     studio,
     ownThemes,
     fonts,
-    reveal: createStore<{ readonly field?: string | undefined }>()(() => ({})),
-    advanced: false,
+    state: createThemeTabState(),
   };
 }
 

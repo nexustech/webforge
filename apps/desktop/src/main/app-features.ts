@@ -11,6 +11,7 @@ import { canvasStylesFeature, type createCanvasStyles } from "./canvas-css.js";
 import { type createElementClipboard, elementClipboardFeature } from "./clipboard.js";
 import type { createCodeTrust } from "./code-trust.js";
 import { type ComponentCompiler, componentCompilerFeature } from "./component-compiler.js";
+import { componentViewFeature } from "./component-view/component-view-feature.js";
 import type { createNativeDialogs } from "./dialogs.js";
 import type { createFlushOnClose } from "./flush-on-close.js";
 import type { createMainWindows } from "./main-window.js";
@@ -56,6 +57,8 @@ export type AppFeatureParts = {
   readonly output: ReturnType<typeof siteOutput>;
   readonly canvasStyles: ReturnType<typeof createCanvasStyles>;
   readonly componentCompiler: ComponentCompiler;
+  /** The page script of the view that draws the site's own components (6.23), as it's built. */
+  readonly componentViewScript: string;
   readonly updates: ReturnType<typeof createUpdates>;
   readonly ai: ReturnType<typeof aiFeatures>;
   readonly dialogs: ReturnType<typeof createNativeDialogs>;
@@ -106,6 +109,7 @@ export const APP_FEATURE_ORDER = [
   "netlify",
   "usage",
   "componentCompiler",
+  "componentView",
 ] as const;
 
 /** One of the app's features, by its place in {@link APP_FEATURE_ORDER}. */
@@ -138,6 +142,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     output,
     canvasStyles,
     componentCompiler,
+    componentViewScript,
     updates,
     ai,
     dialogs,
@@ -229,6 +234,16 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     usage: usageFeatureFor({ electron, crashReports, dialogs, lifecycle }),
     // The site's own components, compiled (6.22): forgotten as it closes.
     componentCompiler: componentCompilerFeature(componentCompiler),
+    // And drawn, in a hidden view (6.23), which goes with the site and with the window.
+    componentView: componentViewFeature({
+      electron,
+      session: projectSession,
+      trust: codeTrust,
+      compiler: componentCompiler,
+      mayStart: () => !lifecycle.quitting && lifecycle.mainWindow() !== undefined,
+      pageScript: componentViewScript,
+      reportCrash: (exitCode) => crashReports.reportWorkerExit("component-view", exitCode),
+    }),
   };
   return APP_FEATURE_ORDER.map((name) => ({ name, feature: byName[name] }));
 }

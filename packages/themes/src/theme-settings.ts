@@ -50,7 +50,7 @@ export const COLOUR_ROLE_KEYS: Readonly<Record<ColorRole, ComponentMessageKey>> 
   "error-content": "theme.role.onError",
 };
 
-/** The colours the Theme tab offers by the glossary's names (23 Oct 2026): the essential ones. */
+/** The colours the Theme tab shows as it opens, by the glossary's names (23 Oct 2026). */
 export const ESSENTIAL_COLOURS = [
   "primary",
   "secondary",
@@ -90,7 +90,7 @@ export const TEXT_PARTS = ["size", "weight", "leading"] as const;
 type TextPart = (typeof TEXT_PARTS)[number];
 
 /**
- * Simple mode's text sizes (LF-16): the theme's own, as its preset has them, or every style one size
+ * The one Text size's choices (LF-16): the theme's own, as its preset has them, or every style one size
  * smaller or larger.
  */
 export const TEXT_SCALES = ["smaller", "standard", "larger"] as const;
@@ -102,11 +102,14 @@ export type TextScale = (typeof TEXT_SCALES)[number];
 type Described = {
   /** Its name, the dotted path of what it sets where it sets one: `colors.primary`, `spacing`. */
   readonly id: string;
-  /** The group it is shown in: one of {@link THEME_SETTING_GROUPS}. */
+  /** The id of the group it is shown in: one of {@link THEME_SETTING_GROUPS}. */
   readonly group: string;
   /** The paths in the theme it sets: the pairing sets the heading's and body's fonts. */
   readonly covers: readonly string[];
-  /** One of the essentials: what Simple mode's Theme tab shows (TS-12, 5.57). */
+  /**
+   * One of the essentials: in a group that starts open in the Theme tab (TS-20), so what a person
+   * sees before opening any. Never set by hand: it follows from {@link FOLDED_GROUPS}.
+   */
   readonly essential: boolean;
   /** The site's choice, not the look's: a theme taken keeps it (5.44). */
   readonly siteWide: boolean;
@@ -145,6 +148,27 @@ export type ThemeSetting =
             readonly values: readonly (string | number)[];
           }
       ));
+
+/** A setting as it's described below, before `essential` is read from its group. */
+type Undecided<Setting> = Setting extends unknown ? Omit<Setting, "essential"> : never;
+
+/** The group with all the page's colours: the five essential ones are shown there again, with codes. */
+export const EVERY_COLOUR = "everyColour";
+
+/**
+ * The groups that start folded in the Theme tab, the same in Simple and Advanced mode (TS-20):
+ * codes, sizes in px and what few people change, one step away. Every other group starts open.
+ */
+const FOLDED_GROUPS: ReadonlySet<string> = new Set([
+  "ownColours",
+  EVERY_COLOUR,
+  "reversed",
+  "textEach",
+  "textWeight",
+  "links",
+  "border",
+  "effects",
+]);
 
 /**
  * Keys of the theme that are no setting, each with why: tested against the schema, so a key added
@@ -208,12 +232,12 @@ function valuesOf(schema: z.core.$ZodType): readonly string[] | "toggle" | undef
 }
 
 /** A token's setting at `path` in `group`, if its schema has values. */
-function tokenSetting(path: TokenPath, schema: z.core.$ZodType): TokenSetting[] {
+function tokenSetting(path: TokenPath, schema: z.core.$ZodType): Undecided<TokenSetting>[] {
   const values = valuesOf(schema);
   if (values === undefined) return [];
   const [group] = path;
   const id = path.join(".");
-  const common = { id, group, covers: [id], essential: true, siteWide: SITE_WIDE.has(group) };
+  const common = { id, group, covers: [id], siteWide: SITE_WIDE.has(group) };
   return [
     values === "toggle"
       ? { ...common, kind: "toggle", path }
@@ -231,7 +255,7 @@ const rank = (group: string) => {
  * setting once it has its words. By group in {@link TOKEN_GROUP_ORDER}; a group's in the schema's
  * order.
  */
-const TOKENS: readonly TokenSetting[] = Object.entries(themeTokensSchema.shape)
+const TOKENS: readonly Undecided<TokenSetting>[] = Object.entries(themeTokensSchema.shape)
   .filter(([key]) => !NOT_TOKENS.has(key))
   .flatMap(([key, schema]) => {
     const own = tokenSetting([key], schema);
@@ -243,32 +267,35 @@ const TOKENS: readonly TokenSetting[] = Object.entries(themeTokensSchema.shape)
   // A stable sort: a group's tokens keep the schema's order.
   .sort((a, b) => rank(a.group) - rank(b.group));
 
-/** `role`'s setting in `palette`: essential only among the page's colours. */
-const colour = (palette: "colors" | "inverse", role: ColorRole): ThemeSetting => ({
+/** `role`'s setting in `palette`, in `group`. */
+const colour = (
+  palette: "colors" | "inverse",
+  role: ColorRole,
+  group: string,
+): Undecided<ThemeSetting> => ({
   id: `${palette}.${role}`,
-  group: "colors",
+  group,
   kind: "colour",
   palette,
   role,
   covers: [`${palette}.${role}`],
-  essential: palette === "colors" && isEssentialColour(role),
   siteWide: false,
 });
 
-/** The page's colours, the essential ones first, then reversed sections', then the person's own. */
-const COLOURS: readonly ThemeSetting[] = [
-  ...[...ESSENTIAL_COLOURS, ...COLOR_ROLES.filter((role) => !isEssentialColour(role))].map((role) =>
-    colour("colors", role),
-  ),
-  ...COLOR_ROLES.map((role) => colour("inverse", role)),
+/** The page's essential colours, the person's own, the page's others, then reversed sections'. */
+const COLOURS: readonly Undecided<ThemeSetting>[] = [
+  ...ESSENTIAL_COLOURS.map((role) => colour("colors", role, "colors")),
   {
     id: "ownColors",
-    group: "colors",
+    group: "ownColours",
     kind: "ownColours",
     covers: ["ownColors"],
-    essential: false,
     siteWide: false,
   },
+  ...COLOR_ROLES.filter((role) => !isEssentialColour(role)).map((role) =>
+    colour("colors", role, EVERY_COLOUR),
+  ),
+  ...COLOR_ROLES.map((role) => colour("inverse", role, "reversed")),
 ];
 
 /** The values each part of a text style takes. */
@@ -278,19 +305,21 @@ const PART_VALUES: Readonly<Record<TextPart, readonly (string | number)[]>> = {
   leading: LEADINGS,
 };
 
-/**
- * Every setting of the theme, in the order the Theme tab shows them: the theme, its colours, its
- * fonts, its text, then its tokens by group.
- */
-export const THEME_SETTINGS: readonly ThemeSetting[] = [
-  {
-    id: "preset",
-    group: "preset",
-    kind: "theme",
-    covers: ["preset"],
-    essential: true,
-    siteWide: false,
-  },
+/** `part` of `style` in the type scale, in `group`. */
+const textStep = (style: TextStyle, part: TextPart, group: string): Undecided<ThemeSetting> => ({
+  id: `typeScale.${style}.${part}`,
+  group,
+  kind: "textStep",
+  style,
+  part,
+  values: PART_VALUES[part],
+  covers: [`typeScale.${style}.${part}`],
+  siteWide: false,
+});
+
+/** The settings, each before `essential` is read from its group. */
+const SETTINGS: readonly Undecided<ThemeSetting>[] = [
+  { id: "preset", group: "preset", kind: "theme", covers: ["preset"], siteWide: false },
   ...COLOURS,
   {
     id: "fonts.pairing",
@@ -298,52 +327,51 @@ export const THEME_SETTINGS: readonly ThemeSetting[] = [
     kind: "pairing",
     values: FONT_PAIRINGS.map((pairing) => pairing.id),
     covers: ["fonts.heading", "fonts.body"],
-    essential: true,
     siteWide: false,
   },
   ...FONT_ROLES.map(
-    (role): ThemeSetting => ({
+    (role): Undecided<ThemeSetting> => ({
       id: `fonts.${role}`,
       group: "fonts",
       kind: "font",
       role,
       covers: [`fonts.${role}`],
-      essential: true,
       siteWide: false,
     }),
   ),
-  // Simple mode's one Text size (LF-16), which sets every style's size.
+  // The one Text size (LF-16), which sets every style's size.
   {
     id: "textScale",
     group: "textSizes",
     kind: "textScale",
     values: TEXT_SCALES,
     covers: TEXT_STYLES.map((style) => `typeScale.${style}.size`),
-    essential: true,
     siteWide: false,
   },
-  ...TEXT_STYLES.flatMap((style) =>
-    TEXT_PARTS.map(
-      (part): ThemeSetting => ({
-        id: `typeScale.${style}.${part}`,
-        group: "textSizes",
-        kind: "textStep",
-        style,
-        part,
-        values: PART_VALUES[part],
-        covers: [`typeScale.${style}.${part}`],
-        essential: false,
-        siteWide: false,
-      }),
-    ),
-  ),
+  ...TEXT_STYLES.map((style) => textStep(style, "size", "textEach")),
+  ...TEXT_STYLES.flatMap((style) => [
+    textStep(style, "weight", "textWeight"),
+    textStep(style, "leading", "textWeight"),
+  ]),
   ...TOKENS,
 ];
 
+/**
+ * Every setting of the theme, in the order the Theme tab shows them: the theme, its colours, its
+ * fonts, its text, then its tokens by group.
+ */
+export const THEME_SETTINGS: readonly ThemeSetting[] = SETTINGS.map((setting) => ({
+  ...setting,
+  essential: !FOLDED_GROUPS.has(setting.group),
+}));
+
+/** A group of the theme's settings, and whether it starts folded in the Theme tab (TS-20). */
+type ThemeSettingGroup = { readonly id: string; readonly folded: boolean };
+
 /** The groups, in the order they show: the theme's own, then the tokens'. */
-export const THEME_SETTING_GROUPS: readonly string[] = [
+export const THEME_SETTING_GROUPS: readonly ThemeSettingGroup[] = [
   ...new Set(THEME_SETTINGS.map((setting) => setting.group)),
-];
+].map((id) => ({ id, folded: FOLDED_GROUPS.has(id) }));
 
 /**
  * The key of `setting`'s name, as its row shows it (5.57): the words are the renderer's (`t()` of

@@ -1,15 +1,15 @@
 import { t } from "@webforge/i18n";
 import { PaletteIcon } from "lucide-react";
-import { createStore, type StoreApi } from "zustand/vanilla";
+import type { StoreApi } from "zustand/vanilla";
 import type { FontsApi } from "../../shared/ipc/fonts.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnThemes } from "../editor/own-themes.js";
 import type { PanelRegistry } from "../shell/panels.js";
-import { type PreferencesStore, usePreferences } from "../shell/preferences-store.js";
 import type { StudioState } from "./studio/studio-state.js";
 import { ThemePanel } from "./ThemePanel.js";
 import type { ThemeSiteWide } from "./theme-edits.js";
+import { createThemeTabState, revealField } from "./theme-tab-state.js";
 
 /** What the Theme tab asks with, opens, lists and reads, as the window gives them. */
 export type ThemePanelDeps = {
@@ -18,18 +18,17 @@ export type ThemePanelDeps = {
   readonly ownThemes: OwnThemes;
   /** The computer's fonts for the font picker: the preload API's (#668). */
   readonly fonts: () => FontsApi;
-  readonly preferences: PreferencesStore;
 };
 
 /** The Theme tab's id, which Site › Show Theme Tab shows. */
 export const THEME_PANEL_ID = "theme";
 
 /**
- * Adds the Theme tab to the right column, after Site (2.3a, ADR 0008), in Simple and Advanced
- * mode. Another theme is asked about first with `siteWide` (D7). The tab has a button that opens
+ * Adds the Theme tab to the right column, after Site (2.3a, ADR 0008), the same in Simple and
+ * Advanced mode (TS-20). Another theme is asked about first with `siteWide` (D7). The tab has a button that opens
  * `studio`, Theme Studio (2.3b), which the window draws. It lists `ownThemes`, My themes, first and
- * keeps built-in themes read-only (2.23). It shows codes and a size for each text style in
- * Advanced mode only, as `preferences` say (LF-16).
+ * keeps built-in themes read-only (2.23). A group stays folded or open as the person left it until
+ * the window closes.
  *
  * A request to show it can name what to reveal (CT-3, the Edit panel's provenance): a field of the
  * tab, which it scrolls to and focuses, or `look:‹type›`, a kind's look, which Theme Studio's
@@ -38,10 +37,10 @@ export const THEME_PANEL_ID = "theme";
 export function registerThemePanel(
   panels: PanelRegistry,
   session: EditorSession,
-  { siteWide, studio, ownThemes, fonts, preferences }: ThemePanelDeps,
+  { siteWide, studio, ownThemes, fonts }: ThemePanelDeps,
 ): () => void {
-  // The field to reveal once the tab is drawn: it may be hidden when it is asked for.
-  const reveal = createStore<{ readonly field?: string | undefined }>()(() => ({}));
+  // Here, not in the tab, which may be hidden when a field is asked for.
+  const state = createThemeTabState();
   const stop = panels.onShow((id, target) => {
     if (id !== THEME_PANEL_ID || target === undefined) return;
     if (target.startsWith(LOOK)) {
@@ -50,24 +49,19 @@ export function registerThemePanel(
       // still open as it closes (M1): nothing waits, so the kind shows at once.
       studio.setState({ open: true, section: "components", kind });
     } else {
-      reveal.setState({ field: target });
+      revealField(state, target);
     }
   });
-  /** The tab in the mode the preferences say, Simple or Advanced, as it changes. */
+  /** The tab on this window's site. */
   function Theme() {
-    const advanced = usePreferences(
-      preferences,
-      (state) => state.preferences.editorLevel === "advanced",
-    );
     return (
       <ThemePanel
         session={session}
         siteWide={siteWide}
         studio={studio}
         ownThemes={ownThemes}
-        reveal={reveal}
+        state={state}
         fonts={fonts}
-        advanced={advanced}
       />
     );
   }
