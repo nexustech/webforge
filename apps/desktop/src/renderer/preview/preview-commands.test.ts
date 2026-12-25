@@ -1,4 +1,5 @@
 import { newId } from "@webforge/model";
+import { testImage } from "@webforge/model/testing";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -347,6 +348,25 @@ describe("registerPreviewCommands (3.2)", () => {
       await runSettled(registry, COMMAND_IDS.savePagePdf);
       await vi.waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith(words));
     }
+  });
+
+  it("names an image deleted while the page was being saved, never by its id (#2859)", async () => {
+    const { session, registry, api } = setUp();
+    const picture = testImage("menu-id", { fileName: "Full menu.png" });
+    session.edit("props", "Added", (draft) => {
+      draft.media[picture.id] = picture;
+    });
+    api.savePage.mockImplementationOnce(async () => {
+      session.edit("props", "Deleted", (draft) => {
+        delete draft.media[picture.id];
+      });
+      return { status: "failed", reason: "image-too-tall", image: picture.id };
+    });
+    await runSettled(registry, COMMAND_IDS.savePageImage);
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("“Full menu.png”")),
+    );
   });
 
   it("draws a Desktop wider than any device at the widest, and asks nothing about code (5.22)", async () => {

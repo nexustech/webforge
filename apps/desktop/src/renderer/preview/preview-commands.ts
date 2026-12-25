@@ -281,11 +281,13 @@ export function registerPreviewCommands(
     // A Desktop as wide as a very wide screen is drawn at the widest device a canvas offers.
     const width = Math.min(DEVICE_SIZE.max, Math.max(DEVICE_SIZE.min, Math.round(deps.width())));
     const { pageId } = session.ui.getState();
+    // As it's sent: an image may have gone from Media by the time the build names it.
+    const sent = site();
     void callMain(
       () =>
         api.savePage(sessionId(), content(), {
           page: page(),
-          name: site().pages[pageId]?.title ?? "",
+          name: sent.pages[pageId]?.title ?? "",
           width,
           kind,
         }),
@@ -293,7 +295,7 @@ export function registerPreviewCommands(
     )
       .then((result) => {
         if (result === undefined) return;
-        const words = savedWords(result, width, kind, site());
+        const words = savedWords(result, width, kind, sent);
         if (typeof words !== "string") {
           const [message, description] = words;
           toast.success(message, { description });

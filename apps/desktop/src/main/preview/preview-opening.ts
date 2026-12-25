@@ -56,9 +56,10 @@ export function createOpening(
   hooks: OpeningHooks,
 ): Opening {
   let running: Running | undefined;
-  let latest: PreviewJob | undefined;
-  /** The latest site's images, which a problem names as Media does (#2859). */
-  let media: SiteContent["media"] = [];
+  /** The latest site taken: its job, and its images, which a problem names as Media does (#2859). */
+  let latest: { readonly job: PreviewJob; readonly media: SiteContent["media"] } | undefined;
+  /** The images of the site built last: one may have gone from Media since. */
+  let built: SiteContent["media"] = [];
   let stale = false;
   // Each site taken in turn: one whose fonts take longer to read never replaces a later one.
   let taken = 0;
@@ -66,7 +67,8 @@ export function createOpening(
   const build = () => {
     if (running === undefined || latest === undefined || !stale) return;
     stale = false;
-    running.builder.request(latest);
+    built = latest.media;
+    running.builder.request(latest.job);
   };
 
   const stop = async () => {
@@ -74,7 +76,7 @@ export function createOpening(
     const stopping = running;
     running = undefined;
     latest = undefined;
-    media = [];
+    built = [];
     stale = false;
     if (stopping === undefined) return;
     stopping.builder.close();
@@ -100,7 +102,7 @@ export function createOpening(
         // Nothing for the person to fix, so the next page asked for tries again: never by itself,
         // or a build that always fails would go on for ever. A problem waits for the edit.
         if (problem === undefined) stale = true;
-        server.failed(problem === undefined ? undefined : problemMessage(problem, media));
+        server.failed(problem === undefined ? undefined : problemMessage(problem, built));
       },
       (hash) => site.readMedia(hash),
     );
@@ -122,8 +124,7 @@ export function createOpening(
       const turn = ++taken;
       const job = await deps.jobFor(snapshotOf(site));
       if (turn !== taken) return;
-      latest = job;
-      media = site.media;
+      latest = { job, media: site.media };
       stale = true;
     },
     build,

@@ -357,6 +357,20 @@ describe("createPreview (3.2)", () => {
     error.mockRestore();
   });
 
+  it("names an image gone from Media since the build began, never by its id (#2859)", async () => {
+    const { preview, server, finish } = previewOf();
+    await preview.open(SITE_A, withPicture(site("One")), "index.html");
+    await preview.update(SITE_A, site("Without it"));
+
+    finish({
+      type: "preview-failed",
+      detail: "image-too-tall",
+      problem: { code: "image-too-tall", image: "menu" },
+    });
+
+    expect(server.failed).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Menu 2026.png"));
+  });
+
   it("builds again for the next page asked for after a failure that names nothing, never by itself (#2859)", async () => {
     const { preview, built, watch, finish } = previewOf();
     await preview.open(SITE_A, site("One"), "index.html");
