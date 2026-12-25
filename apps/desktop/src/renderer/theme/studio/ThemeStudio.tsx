@@ -7,40 +7,24 @@ import {
   TabsList,
   TabsTrigger,
   toast,
-  useEditorLevel,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { type Oklch, type OneOffUse, oneOffUsesIn, type ThemeTokens } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
-import { hexToOklch, nearestColour, ownColorIssues } from "@webforge/themes";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ItemPreviews } from "../../editor/areas.js";
 import type { EditorSession } from "../../editor/editor-session.js";
-import { elementPlaceName } from "../../editor/element-place.js";
 import type { OwnThemes } from "../../editor/own-themes.js";
-import { canShowElement, showElement } from "../../editor/show-element.js";
-import { endThemePreview, followThemeChange, previewTheme } from "../../editor/theme-preview.js";
+import { followThemeChange } from "../../editor/theme-preview.js";
 import { useComponents, useDocument } from "../../editor/use-document.js";
-import { addFontPreviews, ColourField, type ThemeColorPreview } from "../../fields/index.js";
+import { addFontPreviews, ColourField } from "../../fields/index.js";
 import { SavingFirstNote, SavingFirstShownAbove } from "../../shell/SavingFirstNote.js";
-import {
-  addOneOffToOwnColors,
-  addOwnColor,
-  applyNearestOwnColor,
-  colorFieldsOf,
-  deleteOwnColor,
-  ownColorUseCount,
-  renameOwnColor,
-  setOwnColor,
-  withOwnColor,
-} from "../own-colours.js";
 import { createOwnTheme, renameOwnTheme } from "../own-themes-edits.js";
 import { useOwnThemeList } from "../own-themes-list.js";
 import { PreviewStrip, StylingFrame } from "../StylingFrame.js";
+import { colourPreview, ImageColours, OneOffColours, OwnColours } from "../ThemeColourTools.js";
 import {
-  setBrandColours,
   setLook,
   setPaletteColor,
   setTextStep,
@@ -63,9 +47,6 @@ import {
   StudioComponents,
   shownKind,
 } from "./StudioComponents.js";
-import { StudioImagePalette } from "./StudioImagePalette.js";
-import { StudioOneOffColours } from "./StudioOneOffColours.js";
-import { StudioOwnColours } from "./StudioOwnColours.js";
 import { StudioStyles } from "./StudioStyles.js";
 import { StudioText } from "./StudioText.js";
 import { StudioThemes } from "./StudioThemes.js";
@@ -103,18 +84,6 @@ export type ThemeStudioProps = {
 };
 
 /**
- * What shows a colour while it's dragged in Theme Studio (5.30, OL-18): the theme as `change` makes
- * it with that colour, on the canvas and the sample page, until the picker closes.
- */
-const previewOf = (
-  change: (tokens: ThemeTokens, color: Oklch) => ThemeTokens,
-  session: EditorSession,
-): ThemeColorPreview => ({
-  show: (color) => previewTheme(session, change(session.history.document.getState().theme, color)),
-  end: (chosen) => endThemePreview(session, chosen),
-});
-
-/**
  * Theme Studio (F-DS-7, UI2): the site's theme in full, in a dialog that fills the window (not a
  * window of its own, decided 2026-10-23), in *Style this ‹kind›…*'s frame (CT-11). Its sections are
  * tabs in the bar at the top: the themes as cards, live in their own colours, fonts and corners;
@@ -147,8 +116,6 @@ export function ThemeStudio({
     ),
   }));
   const theme = useDocument(session, (site) => site.theme);
-  const media = useDocument(session, (site) => site.media);
-  const advanced = useEditorLevel() === "advanced";
   const own = useOwnThemeList(ownThemes, theme);
   // Drawn again when the site's list of components is another (#2158).
   const library = useComponents(session);
@@ -190,16 +157,6 @@ export function ThemeStudio({
       then?.();
     });
   };
-  // Colours outside the theme (TC-4): every one-off on the site, with where it's used.
-  const isColorField = useMemo(() => colorFieldsOf(library), [library]);
-  // Read only while the Colours tab shows: Studio is drawn, closed, under every edit.
-  const listing = open && section === "colors";
-  const doc = useDocument(session, (site) => (listing ? site : undefined));
-  const oneOffs = useMemo(
-    () => (doc === undefined ? [] : oneOffUsesIn(doc, isColorField)),
-    [doc, isColorField],
-  );
-  const keyOfUse = (use: OneOffUse) => `${use.on} ${use.nodeId} ${use.field}`;
   /** Sets fields of `type`'s look in the run, by name; `undefined` takes one off. */
   const changeLook = (type: string, item: string, change: Readonly<Record<string, unknown>>) =>
     studio.setState((state) => ({
@@ -358,58 +315,9 @@ export function ThemeStudio({
               />
             </TabsContent>
             <TabsContent value="colors" className="min-h-0 overflow-auto pr-1">
-              <StudioImagePalette
-                media={media}
-                theme={theme}
-                onUse={(proposal, image) =>
-                  setBrandColours(session, asks, proposal, image.fileName)
-                }
-              />
-              <StudioOwnColours
-                colors={theme.ownColors ?? []}
-                startColor={theme.colors.primary}
-                issues={ownColorIssues(theme)}
-                onAdd={(name, color) => void addOwnColor(session, asks, name, color)}
-                onRename={(id, name) => void renameOwnColor(session, asks, id, name)}
-                onSetColor={(id, color) =>
-                  void followThemeChange(session, setOwnColor(session, asks, id, color))
-                }
-                usesOf={(id) => ownColorUseCount(session, id, colorFieldsOf(session.library))}
-                onDelete={(id, uses) =>
-                  void deleteOwnColor(session, asks, id, uses, colorFieldsOf(session.library))
-                }
-                preview={(id) =>
-                  previewOf((tokens, color) => withOwnColor(tokens, id, color), session)
-                }
-              />
-              <StudioOneOffColours
-                colours={oneOffs.map(({ hex, uses }) => ({
-                  hex,
-                  uses: uses.map((use) => ({
-                    key: keyOfUse(use),
-                    where:
-                      doc === undefined ? "" : elementPlaceName(doc, library, use.on, use.nodeId),
-                    canShow: canShowElement(session, use.on, use.nodeId),
-                  })),
-                }))}
-                own={theme.ownColors ?? []}
-                saving={siteWide}
-                nearest={(hex) => nearestColour(hexToOklch(hex), theme.ownColors ?? [])}
-                onAdd={async (hex, name) =>
-                  (await addOneOffToOwnColors(session, asks, hex, name, isColorField)) !== undefined
-                }
-                onUseNearest={(hex) =>
-                  void applyNearestOwnColor(session, asks, hex, isColorField, advanced)
-                }
-                onShow={(hex, key) => {
-                  const use = oneOffs
-                    .find((each) => each.hex === hex)
-                    ?.uses.find((each) => keyOfUse(each) === key);
-                  if (use !== undefined && canShowElement(session, use.on, use.nodeId)) {
-                    closeThen(() => showElement(session, use.on, use.nodeId));
-                  }
-                }}
-              />
+              <ImageColours session={session} asks={asks} />
+              <OwnColours session={session} asks={asks} />
+              <OneOffColours session={session} asks={asks} beforeShow={closeThen} />
               <StudioColours
                 theme={theme}
                 onChange={(palette, role, color) =>
@@ -419,9 +327,8 @@ export function ThemeStudio({
                   )
                 }
                 preview={(palette, role) =>
-                  previewOf(
-                    (tokens, color) => withPaletteColor(tokens, palette, role, color),
-                    session,
+                  colourPreview(session, (tokens, color) =>
+                    withPaletteColor(tokens, palette, role, color),
                   )
                 }
               />

@@ -133,6 +133,7 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
     expect(ids).toEqual([
       "preset",
       "colors",
+      "imageColours",
       "ownColours",
       "everyColour",
       "reversed",
@@ -211,6 +212,7 @@ describe("the theme's settings, described once (5.57, TS-17)", () => {
 
   it("starts the groups with codes, sizes in px and what few change folded (TS-20)", () => {
     expect(THEME_SETTING_GROUPS.filter((group) => group.folded).map((group) => group.id)).toEqual([
+      "imageColours",
       "ownColours",
       "everyColour",
       "reversed",

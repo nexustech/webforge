@@ -220,6 +220,32 @@ describe("readableShade (#1174)", () => {
     expect(pageIssues(withColor("primary", shade), "primary")).toEqual([]);
   });
 
+  it("finds one in reversed sections, from the colours the theme shows there (5.60)", () => {
+    const reversedIssues = (theme: ThemeTokens) =>
+      contrastIssues(theme).filter(
+        ({ palette, background, foreground }) =>
+          palette === "inverse" && [background, foreground].includes("base-content"),
+      );
+    // A theme with colours of its own there, and one whose reversed colours are the page's Neutral.
+    const own = structuredClone(DEFAULT_THEME);
+    if (own.inverse === undefined) throw new Error("no reversed colours");
+    own.inverse["base-content"] = { ...own.inverse["base-100"] };
+    const made = structuredClone(themeTokensSchema.parse(withoutInverse));
+    made.colors["neutral-content"] = { ...made.colors.neutral };
+    for (const theme of [own, made]) {
+      expect(reversedIssues(theme)).not.toEqual([]);
+      const shade = readableShade(theme, "base-content", "inverse");
+      if (shade === undefined) throw new Error("no shade");
+      const fixed = {
+        ...theme,
+        inverse: { ...inverseColors(theme), "base-content": shade },
+      };
+      expect(reversedIssues(fixed)).toEqual([]);
+      // The page's own text reads, so it's given none.
+      expect(readableShade(theme, "base-content")).toBeUndefined();
+    }
+  });
+
   it("finds one for text too, which reads on every surface", () => {
     const grey: Oklch = { l: 0.7, c: 0, h: 0 };
     const shade = readableShade(withColor("base-content", grey), "base-content");

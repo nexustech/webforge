@@ -130,9 +130,25 @@ test("a folded group opens, changes the theme a step at a time, and stays as it 
   // One of them sized on its own, so the one Text size says so.
   await expect(theme.getByRole("combobox", { name: "Text size" })).toHaveValue("own");
 
+  // What only Theme Studio had (TS-23): a weight, and a colour of reversed sections.
+  await heading("Weight and line height").click();
+  await theme.getByRole("combobox", { name: "Heading 1 weight" }).selectOption({ label: "Light" });
+  await expect(editor(page).canvas.locator("h1").first()).toHaveCSS("font-weight", "300");
+  await heading("Every colour").click();
+  await heading("Reversed sections").click();
+  const reversed = theme.getByRole("textbox", { name: "Neutral hex code", exact: true });
+  await reversed.fill("#445566");
+  await reversed.press("Enter");
+  await expect(
+    page.getByText(/^Neutral colour changed in reversed sections on \d+ pages?$/),
+  ).toBeVisible(UNTIL_SAVED);
+  await heading("Every colour").click();
+
   // Another tab shown, then this one again.
   await page.getByRole("tab", { name: "Undo History" }).click();
   await expect(editor(page).undoSteps).toHaveText([
+    "Changed Neutral colour in reversed sections",
+    "Changed text style for Heading 1",
     "Changed text size for Heading 1",
     "Changed Neutral colour",
     "Opened page",

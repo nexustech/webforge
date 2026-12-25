@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
-import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
+import { DEFAULT_THEME, oneOffUsesIn, themeIdSchema } from "@webforge/model";
 import { readableShade } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -25,6 +25,11 @@ vi.mock("@webforge/themes", async (original) => {
   return { ...actual, readableShade: vi.fn(actual.readableShade) };
 });
 
+vi.mock("@webforge/model", async (original) => {
+  const actual = await original<typeof import("@webforge/model")>();
+  return { ...actual, oneOffUsesIn: vi.fn(actual.oneOffUsesIn) };
+});
+
 afterEach(cleanup);
 
 /** A colour's picker (5.26): its swatch button, named by the colour. */
@@ -36,7 +41,11 @@ const groups = () =>
     screen
       .getAllByRole("button")
       .filter((each) => each.closest("[data-field-group-heading]") !== null)
-      .map((each) => [each.textContent, each.getAttribute("aria-expanded") === "true"]),
+      .map((each) => [
+        // Its name alone, without what a screen reader is told of its marks.
+        [...each.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)?.textContent,
+        each.getAttribute("aria-expanded") === "true",
+      ]),
   );
 
 /** Opens, or folds, the option group `name` by its heading. */
@@ -213,10 +222,14 @@ describe("the Theme tab (2.3a)", () => {
     expect(drawn[0]).toEqual({
       Theme: true,
       Colours: true,
+      "Colours from an image": false,
+      "Your colours": false,
       "Every colour": false,
+      "Reversed sections": false,
       Fonts: true,
       "Text sizes": true,
       "Size of each kind of text": false,
+      "Weight and line height": false,
       Animations: true,
       Headings: true,
       Buttons: true,
@@ -236,8 +249,10 @@ describe("the Theme tab (2.3a)", () => {
   it("names each row once with every group open, and shows a colour's change in both its rows", async () => {
     const session = sessionWith();
     const { container } = render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
-    const folded = Object.entries(groups()).flatMap(([name, open]) => (open ? [] : [name]));
-    for (const name of folded) await toggleGroup(name);
+    for (const heading of container.querySelectorAll('button[aria-expanded="false"]')) {
+      fireEvent.click(heading);
+    }
+    expect(Object.values(groups())).not.toContain(false);
 
     for (const attribute of ["id", "data-field"]) {
       const all = [...container.querySelectorAll(`[${attribute}]`)].map((each) =>
@@ -248,18 +263,20 @@ describe("the Theme tab (2.3a)", () => {
     }
 
     const swatches = () =>
-      screen
-        .getAllByRole("button", { name: "Brand" })
-        .map((each) =>
-          each.querySelector<HTMLElement>("[data-swatch]")?.style.getPropertyValue("--swatch"),
-        );
+      ["color.primary", "everyColour.primary"].map((name) =>
+        container
+          .querySelector<HTMLElement>(`[data-field="${name}"] [data-swatch]`)
+          ?.style.getPropertyValue("--swatch"),
+      );
     const [before] = swatches();
-    const hex = screen.getByRole("textbox", { name: "Brand hex code" });
-    await userEvent.clear(hex);
-    await userEvent.type(hex, "#b45309{Enter}");
+    const hex = container.querySelector('[data-field="everyColour.primary"] input');
+    if (hex === null) throw new Error("no code");
+    fireEvent.change(hex, { target: { value: "#b45309" } });
+    fireEvent.keyDown(hex, { key: "Enter" });
+    fireEvent.blur(hex);
     await vi.waitFor(() => expect(labels(session)).toEqual(["Changed brand colour"]));
     const after = swatches();
-    expect(after).toHaveLength(2);
+    expect(after[0]).toBeTruthy();
     expect(after[0]).toBe(after[1]);
     expect(after[0]).not.toBe(before);
   });
@@ -280,6 +297,85 @@ describe("the Theme tab (2.3a)", () => {
     expect((screen.getByRole("combobox", { name: "Text size" }) as HTMLSelectElement).value).toBe(
       "own",
     );
+  });
+
+  it("changes a reversed colour, and a style's weight and line height, a step each (TS-23)", async () => {
+    const session = sessionWith();
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
+    const before = session.history.document.getState().theme.colors.primary;
+    await toggleGroup("Reversed sections");
+    const hex = screen.getByRole("textbox", { name: "Brand hex code" });
+    await userEvent.clear(hex);
+    await userEvent.type(hex, "#223344{Enter}");
+    await vi.waitFor(() =>
+      expect(labels(session)).toEqual(["Changed Brand colour in reversed sections"]),
+    );
+    expect(session.history.document.getState().theme.colors.primary).toEqual(before);
+
+    await toggleGroup("Weight and line height");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Heading 1 weight" }),
+      "Light",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Heading 1 line height" }),
+      "Relaxed",
+    );
+    expect(session.history.document.getState().theme.typeScale.h1).toMatchObject({
+      weight: 300,
+      leading: "relaxed",
+    });
+    expect(labels(session).slice(1)).toEqual([
+      "Changed text style for Heading 1",
+      "Changed text style for Heading 1",
+    ]);
+  });
+
+  it("adds a colour of the person's own, and finds those outside the theme, in Your colours (TS-23)", async () => {
+    const site = starterSite();
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "Section",
+      props: { id: "one", lookBackground: "[#1f6feb]", content: [] },
+    });
+    const session = sessionWith(site);
+    const walked = vi.mocked(oneOffUsesIn);
+    walked.mockClear();
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
+    // The whole site is walked for them, so not while the group is folded.
+    expect(walked).not.toHaveBeenCalled();
+
+    await toggleGroup("Your colours");
+    expect(screen.getByRole("heading", { name: "Colours outside your theme" })).toBeTruthy();
+    // Its group's heading names Your colours already.
+    expect(screen.queryByRole("heading", { name: "Your colours" })).toBeNull();
+    expect(screen.getByText("Used once")).toBeTruthy();
+    expect(walked).toHaveBeenCalledTimes(1);
+
+    // Found, hidden and found again while a search is typed: the same site isn't walked again.
+    const search = screen.getByRole("searchbox");
+    await userEvent.type(search, "colours outside");
+    expect(screen.getByRole("heading", { name: "Colours outside your theme" })).toBeTruthy();
+    await userEvent.type(search, "x");
+    expect(screen.queryByRole("heading", { name: "Colours outside your theme" })).toBeNull();
+    await userEvent.clear(search);
+    expect(screen.getByRole("heading", { name: "Colours outside your theme" })).toBeTruthy();
+    expect(walked).toHaveBeenCalledTimes(1);
+
+    // The page is beside the tab, so a use is selected on it at once.
+    await userEvent.click(screen.getByRole("button", { name: /^Show Section on / }));
+    expect(session.ui.getState().nodeId).toBe("one");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add a Colour" }));
+    await vi.waitFor(() => expect(labels(session)).toEqual(["Added colour “Colour 1”"]));
+    expect(screen.getByRole("textbox", { name: "Colour 1: its name" })).toBeTruthy();
+    expect(walked).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers colours from an image, in a group of its own (TS-23)", async () => {
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} />);
+    expect(screen.queryByRole("button", { name: "Colours from an Image…" })).toBeNull();
+    await toggleGroup("Colours from an image");
+    expect(screen.getByRole("button", { name: "Colours from an Image…" })).toBeTruthy();
   });
 
   it("finds a folded group's rows by the group's name, open while searched", async () => {

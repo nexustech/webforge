@@ -157,6 +157,12 @@ type FieldSpecs = {
    * pages (`menu`), the others (`others`) or all of them (`all`, HF-5), the value their ids.
    */
   readonly pages: { readonly from: "menu" | "others" | "all" };
+  /**
+   * Drawn by the app: a part with controls and words of its own, which makes its changes itself and
+   * holds no value (the Theme tab's *Your colours*, 5.60). It has the panel's width, and its label
+   * isn't drawn: the search finds it by that, and its group's heading or its own names it.
+   */
+  readonly block: Nothing;
 };
 
 /** A kind of field: the renderer that draws it. */

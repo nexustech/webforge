@@ -531,7 +531,7 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
     expect(document.querySelector('[data-rule="businessProfile"]')).toBeNull();
   });
 
-  it("opens the Theme panel for a colour pair", async () => {
+  it("opens the Theme panel at the colour to change for a colour pair", async () => {
     const site = siteWith();
     const { rule, showPanel } = setUp({
       ...site,
@@ -547,7 +547,7 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
     if (first === undefined) throw new Error("no contrast finding");
     await userEvent.click(first);
 
-    expect(showPanel).toHaveBeenCalledWith("theme");
+    expect(showPanel).toHaveBeenCalledWith("theme", "color.base-content");
   });
 });
 

@@ -13,7 +13,7 @@ import {
   type ThemeTokens,
   valuesWithLook,
 } from "@webforge/model";
-import { contrastRatio, inverseColors, resolveColorRef } from "./colors.js";
+import { contrastRatio, resolveColorRef, shownColors } from "./colors.js";
 import { AA_LARGE, AA_TEXT } from "./contrast.js";
 
 /** Tailwind's text sizes in CSS pixels, as the type scale names them. */
@@ -134,7 +134,7 @@ export function surfaceOf(
     // Drawn over its own colours: its picture is what's behind its content.
     if (pictureBehind(at)) overPicture = true;
   }
-  const colors = palette === "inverse" ? inverseColors(theme) : theme.colors;
+  const colors = shownColors(theme, palette);
   const surface: Surface = {
     palette,
     background: background ?? colors["base-100"],
