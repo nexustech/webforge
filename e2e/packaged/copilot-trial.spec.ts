@@ -1,5 +1,5 @@
 // TRIAL (#2193): never merges.
-import { execFileSync, spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,12 +25,8 @@ const alive = (pid: number) => {
   }
 };
 const show = (command: string, args: string[]) => {
-  try {
-    return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  } catch (error) {
-    const { stdout, stderr } = error as { stdout: string; stderr: string };
-    return `${stdout}${stderr}`;
-  }
+  const { stdout, stderr } = spawnSync(command, args, { encoding: "utf8" });
+  return `${stdout}${stderr}`;
 };
 const size = (dir: string) =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })

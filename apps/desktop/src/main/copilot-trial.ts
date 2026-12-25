@@ -108,6 +108,8 @@ export async function copilotTrial(app: App): Promise<void> {
           },
         ],
       },
+      events: { streaming: true },
+      github: { telemetryEnabled: false, capi: { enabled: false } },
       permissions: { onRequest: () => ({ kind: "approve-once" }) },
     });
     const reply = await session.sendAndWait({ prompt: "go" }, 30_000);
