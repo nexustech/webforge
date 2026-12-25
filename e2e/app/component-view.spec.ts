@@ -185,8 +185,7 @@ test("a hostile component reaches nothing: no network, no storage, no page, noth
       reaching(address.port, udp.address().port),
     );
     await trustSources(page, [source, CARD]);
-    // One drawn first: as a session starts, Chromium looks for the computer's proxy (WPAD), which
-    // is no component's doing. From here all that's asked of the network is the hostile one's.
+    // One drawn first, so the view's session is there to log from.
     expect(await drawOwn(page, CARD, { title: "First" })).toMatchObject({ status: "drawn" });
     await app.evaluate(async ({ app: electronApp, session }, file) => {
       const own = session.fromPartition("webforge-component-1");
@@ -261,13 +260,21 @@ test("a hostile component reaches nothing: no network, no storage, no page, noth
 function networkUse(log: string): string[] {
   const { constants, events } = JSON.parse(log) as {
     constants: { logEventTypes: Record<string, number> };
-    events: { type: number; params?: { address?: string } }[];
+    events: { type: number; source: { id: number }; params?: { address?: string } }[];
   };
   const names = new Map(Object.entries(constants.logEventTypes).map(([name, id]) => [id, name]));
-  // The log is of the view's session: nothing else writes in it.
   expect(events.length).toBeGreaterThan(0);
-  return events.flatMap(({ type, params }) => {
+  // The log is of the whole app's network. Chromium looks for the computer's proxy (WPAD) when it
+  // likes, and tries first whether there's IPv6: a UDP socket connected to this address, which
+  // sends nothing. One that sent anything, or a component's own names, would still be listed.
+  const tried = new Set(
+    events
+      .filter(({ params }) => params?.address === "[2001:4860:4860::8888]:443")
+      .map(({ source }) => source.id),
+  );
+  return events.flatMap(({ type, source, params }) => {
     const name = names.get(type) ?? "";
+    if (name === "UDP_CONNECT" && tried.has(source.id)) return [];
     const text = JSON.stringify(params ?? {});
     const connects = /^(TCP_CONNECT_ATTEMPT|UDP_CONNECT|UDP_BYTES_SENT)$/.test(name);
     const looksUp = /HOST_RESOLVER|DNS_TRANSACTION/.test(name) && text.includes("leak");
@@ -331,15 +338,42 @@ test("one that hangs, crashes or fills the memory costs its own drawing: its pro
   expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
 });
 
-test("closes with a component hanging in its view", async ({ app, page }) => {
+test("closes with its window, with one component hanging in the view and others waiting", async ({
+  app,
+  page,
+}) => {
   const hangs = ownComponent("for (;;) {}");
-  await trustSources(page, [hangs]);
-  void drawOwn(page, hangs).catch(() => undefined);
+  await trustSources(page, [CARD, hangs]);
+  // Each hangs for 3 s in a view of its own, one after another, and the card waits behind them.
+  for (const title of ["1", "2", "3", "4"]) {
+    void drawOwn(page, hangs, { title }).catch(() => undefined);
+  }
+  void drawOwn(page, CARD).catch(() => undefined);
   await expect.poll(async () => (await views(app)).length).toBe(1);
-  const [view] = await views(app);
+  const [first] = await views(app);
+  // The second one's view: every draw has long been asked for by then.
+  let view = first;
+  await expect
+    .poll(
+      async () => {
+        [view] = await views(app);
+        return view !== undefined && view.pid !== first?.pid;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   const began = performance.now();
-  await Promise.all([app.saidClosed, app.close()]);
-  // Not the 30 s after which the test's own close would kill it.
+  // As a person closes it: not `app.quit()`, which stops any view from starting. Not waited for,
+  // as the app may end before it answers.
+  void app
+    .evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find(({ webContents }) => !webContents.getURL().startsWith("webforge-component:"))
+        ?.close();
+    })
+    .catch(() => undefined);
+  await app.saidClosed;
+  // Not the two minutes the card's view would keep it open for.
   expect(performance.now() - began).toBeLessThan(20_000);
   await expect.poll(() => isRunning(view?.pid)).toBe(false);
 });

@@ -284,8 +284,9 @@ export default defineConfig(({ command }) => {
   const devNonce = command === "serve" ? randomBytes(16).toString("base64") : undefined;
   // The files every build bundled, for the third-party notices: shared by the three builds.
   const bundled = new Set<string>();
-  const productionReact =
-    command === "build" ? { define: { "process.env.NODE_ENV": JSON.stringify("production") } } : {};
+  const reactBuild = (mode: "production" | "development") => ({
+    define: { "process.env.NODE_ENV": JSON.stringify(mode) },
+  });
 
   return {
     main: {
@@ -301,7 +302,7 @@ export default defineConfig(({ command }) => {
       // and nothing sets it: the shipped export worker took React's development build, and its
       // checks (#2539). Built, it's production, as the renderer's is; `pnpm dev` keeps React's
       // development build and its warnings. A JSON string: a define's value is code.
-      ...productionReact,
+      ...(command === "build" ? reactBuild("production") : {}),
       build: {
         rolldownOptions: {
           // The export worker runs in its own utility process (07); it bundles the pipeline. So does
@@ -321,8 +322,9 @@ export default defineConfig(({ command }) => {
     },
     preload: {
       plugins: [thirdPartyNotices(bundled)],
-      // The hidden view's page draws with React, as main's workers do: production once built.
-      ...productionReact,
+      // The hidden view's page draws with React, as main's workers do: production once built. Under
+      // `pnpm dev` it's named too, as that page has no `process` to read it from.
+      ...reactBuild(command === "build" ? "production" : "development"),
       build: {
         // A sandboxed preload can't load another file: each entry is one file, with no chunk shared
         // between them.

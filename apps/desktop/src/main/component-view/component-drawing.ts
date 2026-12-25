@@ -56,9 +56,12 @@ export type ComponentDrawing = {
     component: DrawnComponent,
     props: Readonly<Record<string, unknown>>,
   ): Promise<DrawResult>;
-  /** Ends the view, its draws under way answered `closed`: the editor's window has gone. */
+  /**
+   * Ends the view, every draw asked for so far answered `closed`: the editor's window has gone. What
+   * was drawn is kept.
+   */
   stop(): void;
-  /** {@link stop}, and forgets what was drawn: the site has closed. */
+  /** As {@link stop}, and forgets what was drawn: the site has closed. */
   forget(): void;
 };
 
@@ -90,7 +93,8 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
   let idle: ReturnType<typeof setTimeout> | undefined;
   let site = newSite();
 
-  const stop = () => {
+  /** Ends the view alone: a draw still to come starts another. */
+  const endView = () => {
     clearTimeout(idle);
     view?.end();
     view = undefined;
@@ -128,7 +132,7 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
       const drawn = await drawInView({ module: sha256(source), code: compiled.code, values });
       if (drawn.status === "lost" && drawn.end === "start") startFailed.count();
       // Not once the site or the window has gone, which ended the view: nothing's left to stop.
-      if (view !== undefined && view.ended() === undefined) idle = setTimeout(stop, IDLE_MS);
+      if (view !== undefined && view.ended() === undefined) idle = setTimeout(endView, IDLE_MS);
       return drawn;
     });
     if (outcome.status !== "drawn") {
@@ -175,11 +179,15 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
       asker.underWay.set(key, result);
       return result;
     },
-    stop,
+    // Each is first a new `site`, which every draw asked for already finds is no longer its own. Main
+    // still lists a window as its page goes, so `mayStart` alone would let one waiting start a view.
+    stop: () => {
+      site = { kept: site.kept, underWay: new Map() };
+      endView();
+    },
     forget: () => {
-      // What's still to come of a draw stays with the site that asked.
       site = newSite();
-      stop();
+      endView();
     },
   };
 }

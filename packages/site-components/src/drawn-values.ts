@@ -2,17 +2,11 @@
 // component in it, take for granted that each is one its field may hold, so they're made so here.
 
 import { type FieldData, isRecord, type StoredComponent } from "@webforge/model";
-import { acceptsFieldValue } from "./field-values.js";
+import { acceptsFieldValue, ITEM_ID_MAX, LIST_ITEMS_MAX } from "./field-values.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 type Values = Readonly<Record<string, unknown>>;
 type ListField = Extract<FieldData, { kind: "list" }>;
-
-/** The most items a list is drawn with: the most its field may hold. */
-const ITEMS_MAX = 100;
-
-/** The longest id an item has, as its field holds it. */
-const ITEM_ID_MAX = 64;
 
 /** `value` when `field` may hold it, or `fallback`, its default. */
 const heldOr = (field: FieldData, value: unknown, fallback: unknown): unknown =>
@@ -20,7 +14,7 @@ const heldOr = (field: FieldData, value: unknown, fallback: unknown): unknown =>
 
 /** `items` as `field` may hold them: each with a value for each field, and an id of its own. */
 function drawnItems(field: ListField, items: readonly unknown[]): readonly Values[] {
-  const kept = items.filter(isRecord).slice(0, ITEMS_MAX);
+  const kept = items.filter(isRecord).slice(0, LIST_ITEMS_MAX);
   // The ids there are, so one made up is never one a later item has.
   const taken = new Set(kept.map((item) => item.id));
   const used = new Set<string>();

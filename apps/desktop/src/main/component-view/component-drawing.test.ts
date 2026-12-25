@@ -248,6 +248,45 @@ describe("createComponentDrawing (6.23)", () => {
     expect(jobs.map(({ code }) => code)).toEqual(["card", "b", "card"]);
   });
 
+  it("starts no view for a draw that waited as the window closed, while main still lists it", async () => {
+    let hold = true;
+    const { drawing, views } = setUp({
+      draw: ({ code }) => (hold ? never() : { status: "drawn", html: code, descriptor }),
+    });
+    const both = [drawing.draw(SITE, card, {}), drawing.draw(SITE, component("b"), {})];
+    await expect.poll(() => views.length).toBe(1);
+    drawing.stop();
+    expect(await Promise.all(both)).toEqual([failed("closed"), failed("closed")]);
+    expect(views).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+
+    // The next window's draws are its own.
+    hold = false;
+    expect(await drawing.draw(SITE, component("b"), {})).toEqual(html("b"));
+    expect(views).toHaveLength(2);
+  });
+
+  it("draws one that was compiling as the view ended for want of a draw", async () => {
+    let compiled = () => undefined as undefined;
+    const compile = (code: string) =>
+      code === "slow"
+        ? new Promise<{ type: "component-compiled"; code: string }>((resolve) => {
+            compiled = () => {
+              resolve({ type: "component-compiled", code });
+              return undefined;
+            };
+          })
+        : Promise.resolve({ type: "component-compiled", code } as const);
+    const { drawing, views } = setUp({ compiler: { compile } });
+    await drawing.draw(SITE, card, {});
+    const slow = drawing.draw(SITE, component("slow"), {});
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(views[0]?.view.ended()).toBe("ended");
+    compiled();
+    expect(await slow).toEqual(html("slow: Hello"));
+    expect(views).toHaveLength(2);
+  });
+
   it("ends the view with the editor's window, and starts none without one", async () => {
     let open = true;
     const { drawing, views } = setUp({ mayStart: () => open });
