@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/main";
-import { DOCUMENT_EXTENSIONS, safeFileName } from "@webforge/model";
+import { safeFileName } from "@webforge/model";
 import type { BaseWindow, Dialog, OpenDialogOptions, SaveDialogOptions } from "electron";
 import type { E2eDialog } from "./e2e-dialogs.js";
 import type { ExportDialogs } from "./export/export-ipc.js";
@@ -144,24 +144,9 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       // dialog in main instead (`stubFileDialogs`). Import Posts' files and the publish key file
       // are asked for in an open site too, but no E2E test reaches them; one that does takes
       // their test answer out the same way, or stubs the dialog.
-      chooseMediaFiles: async ({ files, kind }) => {
-        const images = ["jpg", "jpeg", "png"];
-        const documents = Object.values(DOCUMENT_EXTENSIONS);
-        const filter = {
-          image: { name: t("site.media.imageType"), extensions: images },
-          file: { name: t("site.media.documentType"), extensions: documents },
-          any: { name: t("site.media.fileType"), extensions: [...images, ...documents] },
-        }[kind];
-        const result = await open({
-          title:
-            files === "one"
-              ? t("site.media.replaceTitle")
-              : kind === "image"
-                ? t("site.media.chooseImagesTitle")
-                : t("site.media.chooseTitle"),
-          filters: [filter],
-          properties: files === "one" ? ["openFile"] : ["openFile", "multiSelections"],
-        });
+      chooseMediaFiles: async (wanted) => {
+        const { mediaDialogOptions } = await import("./media/media-dialog.js");
+        const result = await open(mediaDialogOptions(wanted));
         return result.canceled ? undefined : result.filePaths;
       },
     },
