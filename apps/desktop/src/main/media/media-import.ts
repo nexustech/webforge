@@ -1,4 +1,5 @@
 import { type MediaId, type MediaMeta, mediaNameFor, newId } from "@webforge/model";
+import type { RejectedFile } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { SessionSite } from "../session-site.js";
 import type { ImportFileResult } from "../site/site-media.js";
@@ -23,10 +24,10 @@ type ImportFailure = Extract<ImportFileResult, { status: "failed" }>;
  */
 function createMediaImport(
   session: Pick<SessionSite, "importFile">,
-  createId: () => MediaId = () => newId("media"),
+  { createId = () => newId("media"), kind }: Pick<ImportMediaOptions, "createId" | "kind">,
 ) {
   const items: MediaMeta[] = [];
-  const rejected: { fileName: string; reason: "unsupported" | "too-large" | "not-text" }[] = [];
+  const rejected: RejectedFile[] = [];
   return {
     /** Imports one file; gives why the import has to stop, if it does. One file at a time. */
     async add(file: ImportFile): Promise<ImportFailure | undefined> {
@@ -40,6 +41,7 @@ function createMediaImport(
         id,
         fileName,
         "path" in file ? { path: file.path } : { data: file.data ?? new Uint8Array() },
+        ...(kind === undefined ? [] : [kind]),
       );
       switch (result.status) {
         case "failed":
@@ -85,6 +87,8 @@ function createMediaImport(
 export type ImportMediaOptions = {
   /** Makes each item's id: a test names them. */
   readonly createId?: () => MediaId;
+  /** The only kind of file wanted (#2752); the others are listed as rejected. */
+  readonly kind?: MediaMeta["kind"];
   /**
    * Told before the first file, then after each one, with how many of the files came in: one left
    * out isn't counted, so the count and the end agree, as a drop's do.
@@ -100,7 +104,7 @@ export async function importMediaFiles(
   files: readonly ImportFile[],
   options: ImportMediaOptions = {},
 ): Promise<MediaImportResult> {
-  const running = createMediaImport(session, options.createId);
+  const running = createMediaImport(session, options);
   options.onProgress?.(0, files.length);
   for (const file of files) {
     if (options.signal?.aborted === true) break;

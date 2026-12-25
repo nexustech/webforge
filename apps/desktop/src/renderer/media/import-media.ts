@@ -233,6 +233,8 @@ const REJECTED_MESSAGE = {
   "too-large": "site.media.rejected.tooLarge",
   unsupported: "site.media.rejected.unsupported",
   "not-text": "site.media.rejected.notText",
+  "not-image": "site.media.rejected.notImage",
+  "not-file": "site.media.rejected.notFile",
 } as const;
 
 /** What a failed import says, by why. */

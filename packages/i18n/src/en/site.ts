@@ -5,7 +5,12 @@ export const site = {
   "site.openDialogTitle": "Open Site",
   "site.untitledName": "My site",
   "site.media.chooseTitle": "Add Images or Files",
+  // The dialog of Replace…, which takes one file, and of an image option's Add a New Image… (#2752).
+  "site.media.replaceTitle": "Choose a Replacement",
+  "site.media.chooseImagesTitle": "Add Images",
   "site.media.fileType": "Images and files",
+  "site.media.imageType": "Images",
+  "site.media.documentType": "Files",
   "site.media.title": "Media",
   "site.media.add": "Add Images or Files…",
   "site.media.dropHint": "Drop images or files here.",
@@ -95,6 +100,11 @@ export const site = {
   "site.media.history.alt": "Edited alt text of “{name}”",
   "site.media.rejected.notText":
     "“{name}” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
+  // A document chosen where only an image can go, and an image where only a document can (#2752).
+  "site.media.rejected.notImage":
+    "“{name}” isn't an image, so it wasn't added. Choose a JPEG or PNG image.",
+  "site.media.rejected.notFile":
+    "“{name}” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
   "site.media.rejected.unsupported":
     "“{name}” isn't an image or file Media takes, so it wasn't added. Save it as JPEG, PNG, PDF or an Office file, then add it again.",
   "site.media.rejected.tooLarge":

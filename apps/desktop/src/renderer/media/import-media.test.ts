@@ -102,6 +102,8 @@ describe("importOutcome", () => {
           { fileName: "logo.gif", reason: "unsupported" },
           { fileName: "poster.png", reason: "too-large" },
           { fileName: "notes.txt", reason: "not-text" },
+          { fileName: "menu.pdf", reason: "not-image" },
+          { fileName: "shop.jpg", reason: "not-file" },
         ],
       }),
       notify,
@@ -117,6 +119,10 @@ describe("importOutcome", () => {
       ],
       [
         "“notes.txt” isn't plain text, so it wasn't added. It may be another kind of file renamed. Open it in the program that made it, and save it as plain text.",
+      ],
+      ["“menu.pdf” isn't an image, so it wasn't added. Choose a JPEG or PNG image."],
+      [
+        "“shop.jpg” is an image, so it can't replace this file. Choose a PDF, an Office file or a text file.",
       ],
     ]);
   });

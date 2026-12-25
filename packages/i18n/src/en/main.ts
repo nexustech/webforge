@@ -120,9 +120,13 @@ export const main = {
   "site.keptCopy.fileNameUndated": "{name} (from before the update)",
   "site.keptCopy.saveDialogTitle": "Save the Copy from Before the Update",
   "site.keptCopy.versions": "{first} to {last}",
+  "site.media.chooseImagesTitle": "Add Images",
   "site.media.chooseTitle": "Add Images or Files",
+  "site.media.documentType": "Files",
   "site.media.fileType": "Images and files",
+  "site.media.imageType": "Images",
   "site.media.pastedImage": "Pasted image",
+  "site.media.replaceTitle": "Choose a Replacement",
   "site.newDialogTitle": "New Site",
   "site.openDialogTitle": "Open Site",
   "site.openFailed.damaged":

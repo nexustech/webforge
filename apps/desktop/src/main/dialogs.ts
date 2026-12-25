@@ -144,16 +144,23 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
       // dialog in main instead (`stubFileDialogs`). Import Posts' files and the publish key file
       // are asked for in an open site too, but no E2E test reaches them; one that does takes
       // their test answer out the same way, or stubs the dialog.
-      chooseMediaFiles: async () => {
+      chooseMediaFiles: async ({ files, kind }) => {
+        const images = ["jpg", "jpeg", "png"];
+        const documents = Object.values(DOCUMENT_EXTENSIONS);
+        const filter = {
+          image: { name: t("site.media.imageType"), extensions: images },
+          file: { name: t("site.media.documentType"), extensions: documents },
+          any: { name: t("site.media.fileType"), extensions: [...images, ...documents] },
+        }[kind];
         const result = await open({
-          title: t("site.media.chooseTitle"),
-          filters: [
-            {
-              name: t("site.media.fileType"),
-              extensions: ["jpg", "jpeg", "png", ...Object.values(DOCUMENT_EXTENSIONS)],
-            },
-          ],
-          properties: ["openFile", "multiSelections"],
+          title:
+            files === "one"
+              ? t("site.media.replaceTitle")
+              : kind === "image"
+                ? t("site.media.chooseImagesTitle")
+                : t("site.media.chooseTitle"),
+          filters: [filter],
+          properties: files === "one" ? ["openFile"] : ["openFile", "multiSelections"],
         });
         return result.canceled ? undefined : result.filePaths;
       },

@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
 import { withOrientation, withPngOrientation } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
+import { sha256 } from "@webforge/storage/hash";
 import { blackPng, heroPhoto, minimalDocx } from "@webforge/test-utils";
 import { editor } from "./editor.js";
 import { answerQuestion } from "./questions.js";
@@ -30,6 +31,7 @@ type MediaWindow = {
       choose(
         sessionId: string,
         operationId: string,
+        wanted: { files: "one" | "several"; kind: "image" | "file" | "any" },
       ): Promise<{ status: string; items?: ImportedItem[] }>;
       onChooseProgress(
         listener: (operationId: string, progress: { done: number; total: number }) => void,
@@ -195,7 +197,14 @@ test("imports files chosen in the dialog, telling how far they've come (#2748)",
       if (id === operationId) told.push(progress);
     });
     try {
-      const result = await media.choose((await project.getCurrent())?.sessionId ?? "", operationId);
+      const result = await media.choose(
+        (await project.getCurrent())?.sessionId ?? "",
+        operationId,
+        {
+          files: "several",
+          kind: "any",
+        },
+      );
       return { result, told };
     } finally {
       stop();
@@ -479,6 +488,100 @@ test.describe(() => {
     expect(index).toContain("Fresh bread");
     expect(index).not.toContain("<img");
     expect(existsSync(join(exported, "assets", "img"))).toBe(false);
+  });
+});
+
+/**
+ * Media's file dialog answering `paths` as the system's does: only the first, unless it lets the
+ * person choose several. Gives back what it was last opened with.
+ */
+async function answerMediaDialog(app: ElectronApplication, paths: readonly string[]) {
+  await app.evaluate(({ dialog }, chosen) => {
+    Object.assign(dialog, {
+      showOpenDialog: async (...args: unknown[]) => {
+        const options = args.at(-1) as Electron.OpenDialogOptions;
+        Object.assign(globalThis, { mediaDialog: options });
+        const several = options.properties?.includes("multiSelections") === true;
+        return { canceled: false, filePaths: several ? chosen : chosen.slice(0, 1) };
+      },
+    });
+  }, paths);
+  return () =>
+    app.evaluate(() => {
+      const { mediaDialog } = globalThis as { mediaDialog?: Electron.OpenDialogOptions };
+      return { title: mediaDialog?.title, extensions: mediaDialog?.filters?.[0]?.extensions };
+    });
+}
+
+test.describe(() => {
+  test.use({ saved: shopFront({ placed: true }) });
+
+  test("Replace… takes one image, stores no other, and refuses a document by name (#2752)", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const prices = join(folder, "Prices.pdf");
+    writeFileSync(prices, "%PDF-1.7\nprices");
+    const sign = join(folder, "Shop sign.png");
+    writeFileSync(sign, blackPng(800, 600));
+    const oven = join(folder, "Oven.jpg");
+    writeFileSync(oven, heroPhoto());
+    await page.getByRole("tab", { name: "Media" }).click();
+    const panel = page.getByRole("region", { name: "Media" });
+    await panel.getByRole("button", { name: "Shop front.jpg" }).click();
+    const replace = panel.getByRole("button", { name: "Replace…" });
+
+    // A document, as a name typed in the dialog can give: the pages would point at no image.
+    const opened = await answerMediaDialog(app, [prices]);
+    await replace.click();
+    await expect(page.getByText("“Prices.pdf” isn't an image, so it wasn't added.")).toBeVisible();
+    await expect(panel.getByText("1600 × 1000 px")).toBeVisible();
+    expect(await opened()).toEqual({
+      title: "Choose a Replacement",
+      extensions: ["jpg", "jpeg", "png"],
+    });
+
+    await answerMediaDialog(app, [sign, oven]);
+    await replace.click();
+    await expect(panel.getByText("800 × 600 px")).toBeVisible();
+    // Only the file that took its place is in the site's file.
+    await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+    const store = ProjectStore.open(sitePath, { readOnly: true });
+    try {
+      expect(store.hasBlob(sha256(new Uint8Array(readFileSync(sign))))).toBe(true);
+      expect(Object.values(store.readSite().media)).toMatchObject([
+        { id: "shop", kind: "image", fileName: "Shop sign.png" },
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+});
+
+test.describe(() => {
+  test.use({ saved: shopFront({ placed: false }) });
+
+  test("Add a New Image… says a document chosen with an image wasn't added (#2752)", async ({
+    app,
+    page,
+    folder,
+  }) => {
+    const prices = join(folder, "Prices.pdf");
+    writeFileSync(prices, "%PDF-1.7\nprices");
+    const sign = join(folder, "Shop sign.png");
+    writeFileSync(sign, blackPng(800, 600));
+    await editor(page).canvas.locator("h1").click();
+    await page.getByRole("button", { name: "Image Choose an image…" }).click();
+    const opened = await answerMediaDialog(app, [prices, sign]);
+    await page
+      .getByRole("dialog", { name: "Choose an image" })
+      .getByRole("button", { name: "Add a new image…" })
+      .click();
+
+    await expect(page.getByText("“Prices.pdf” isn't an image, so it wasn't added.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Image Change image…" })).toBeVisible();
+    expect(await opened()).toEqual({ title: "Add Images", extensions: ["jpg", "jpeg", "png"] });
   });
 });
 

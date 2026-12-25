@@ -1,6 +1,7 @@
 import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, sha256HexSchema, siteDocSchema } from "@webforge/model";
 import { z } from "zod";
 import { failureCodeSchema } from "./error-details.js";
+import { FILE_REFUSALS } from "./file-refusals.js";
 
 // Messages between the main process and the storage writer thread (R13b, ADR 0013). An import
 // takes two steps: the thread prepares it (reads, checks and hashes the file) while the main
@@ -50,6 +51,8 @@ const idSchema = z.number().int();
 const prepareRequestSchema = z.strictObject({
   fileName: z.string().min(1).max(255),
   source: importSourceSchema,
+  /** The only kind of file wanted (#2752): one of another kind is refused. */
+  kind: z.enum(["image", "file"]).exactOptional(),
 });
 
 /** Store the bytes prepared under `prepared` as Media item `mediaId`'s asset in `sitePath`. */
@@ -133,7 +136,7 @@ const prepareOutcomeSchema = z.discriminatedUnion("status", [
   }),
   z.strictObject({
     status: z.literal("rejected"),
-    reason: z.enum(["too-large", "unsupported", "not-text"]),
+    reason: z.enum(FILE_REFUSALS),
   }),
   z.strictObject({ status: z.literal("skipped") }),
   z.strictObject({ status: z.literal("failed") }),

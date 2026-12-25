@@ -2,6 +2,7 @@ import { basename, isAbsolute } from "node:path";
 import {
   type ChooseProgress,
   MAX_MEDIA_FILES,
+  type MediaWanted,
   mediaChannels,
   mediaInternalChannels,
 } from "../../shared/ipc/media.js";
@@ -33,8 +34,8 @@ async function counted(
 
 /** The native dialog of the Media import, injected so the handlers can be tested. */
 export type MediaDialogs = {
-  /** Asks for images or PDFs to import; `undefined` if the user cancels. */
-  chooseMediaFiles(): Promise<readonly string[] | undefined>;
+  /** Asks for the files `wanted` to import; `undefined` if the user cancels. */
+  chooseMediaFiles(wanted: MediaWanted): Promise<readonly string[] | undefined>;
 };
 
 /** What Media's calls work with (#2003). */
@@ -77,24 +78,32 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
           // Under way from the start, the id with it; one name, one dialog.
           choose: withSite(
             session,
-            (sessionId, operationId) =>
+            (sessionId, operationId, wanted) =>
               operations.run(
                 operationId,
                 (): MediaImportResult => ({ status: "canceled" }),
                 async (signal) => {
-                  const paths = await dialogs.chooseMediaFiles();
+                  const paths = await dialogs.chooseMediaFiles(wanted);
                   if (paths === undefined || paths.length === 0) {
                     return { status: "canceled" };
                   }
                   // The dialog may have stayed open while a hand-off opened another site: stored
                   // only if not (R6), as each file is stored.
                   return counted(
-                    importFilesAt(session.forSession(sessionId), paths, {
-                      signal,
-                      // Told from 0 at once, so the window can show the files being added, and
-                      // stop them.
-                      onProgress: (done, total) => deps.sendProgress(operationId, { done, total }),
-                    }),
+                    // One wanted, one imported, whatever the dialog gave: a file the caller
+                    // wouldn't use is never read, or kept in the site's file (#2752).
+                    importFilesAt(
+                      session.forSession(sessionId),
+                      wanted.files === "one" ? paths.slice(0, 1) : paths,
+                      {
+                        signal,
+                        ...(wanted.kind === "any" ? {} : { kind: wanted.kind }),
+                        // Told from 0 at once, so the window can show the files being added, and
+                        // stop them.
+                        onProgress: (done, total) =>
+                          deps.sendProgress(operationId, { done, total }),
+                      },
+                    ),
                   );
                 },
               ),
@@ -133,7 +142,7 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
 export function importFilesAt(
   session: Pick<SessionSite, "importFile">,
   paths: readonly string[],
-  options?: Pick<ImportMediaOptions, "onProgress" | "signal">,
+  options?: Pick<ImportMediaOptions, "kind" | "onProgress" | "signal">,
 ): Promise<MediaImportResult> {
   return importMediaFiles(
     session,

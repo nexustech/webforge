@@ -1,5 +1,6 @@
 import { mediaMetaSchema, sha256HexSchema } from "@webforge/model";
 import { z } from "zod";
+import { FILE_REFUSALS } from "../file-refusals.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema, siteFailure } from "./project.js";
@@ -36,13 +37,33 @@ const droppedFileSchema = z.strictObject({
     .refine((data) => data.byteLength <= MAX_MEDIA_BYTES),
 });
 
+/**
+ * What Media's file dialog is opened for (#2752): how many files the person can choose, and of
+ * which kind. Each caller says both, so none takes files it would then drop without a word.
+ */
+export const mediaWantedSchema = z.strictObject({
+  files: z.enum(["one", "several"]),
+  kind: z.enum(["image", "file", "any"]),
+});
+
+/** See {@link mediaWantedSchema}. */
+export type MediaWanted = z.infer<typeof mediaWantedSchema>;
+
 /** Why a file wasn't imported; the others in the same import still are. */
 export const rejectedFileSchema = z.strictObject({
   fileName: z.string().min(1).max(255),
-  /** Not a JPEG, PNG or PDF (judged by its bytes), or over 50 MB or 50 megapixels. */
-  /** `not-text`: named as plain text or CSV, but not text (another kind of file renamed). */
-  reason: z.enum(["unsupported", "too-large", "not-text"]),
+  /**
+   * - `unsupported`: not a file Media takes, judged by its bytes.
+   * - `too-large`: over 50 MB or 50 megapixels.
+   * - `not-text`: named as plain text or CSV, but not text (another kind of file renamed).
+   * - `not-image`, `not-file`: one Media takes, but a document where an image was wanted, or an
+   *   image where a document was (#2752).
+   */
+  reason: z.enum(FILE_REFUSALS),
 });
+
+/** A file that wasn't imported, and why. */
+export type RejectedFile = z.infer<typeof rejectedFileSchema>;
 
 /**
  * Outcome of an import. Each imported file is stored, unmodified, in the open site's file and comes
@@ -97,14 +118,14 @@ export const mediaChannels = {
     response: importResultSchema,
   },
   /**
-   * Asks for images or PDFs with a native dialog, then imports them, as `import` does: only if the
-   * open site is still the opening `sessionId` names. As operation `operationId` (A14, #2748): its
+   * Asks for the files `wanted` with a native dialog, then imports them, as `import` does: only if
+   * the open site is still the opening `sessionId` names. As operation `operationId` (A14, #2748): its
    * progress (`chooseProgress`) and its cancel (`cancelChoose`) name it, and an id already under
    * way is refused (`canceled`).
    */
   choose: {
     channel: "media:choose",
-    request: z.tuple([sessionIdSchema, operationIdSchema]),
+    request: z.tuple([sessionIdSchema, operationIdSchema, mediaWantedSchema]),
     response: importResultSchema,
   },
   /**
