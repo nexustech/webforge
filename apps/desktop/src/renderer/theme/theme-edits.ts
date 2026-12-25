@@ -9,7 +9,6 @@ import {
   type Oklch,
   type SiteDoc,
   sameJson,
-  type TEXT_SIZES,
   TEXT_STYLES,
   type TextStyle,
   type ThemeTokens,
@@ -27,8 +26,10 @@ import {
   COLOUR_ROLE_KEYS,
   FONT_ROLES,
   inverseColors,
+  isEssentialColour,
   pairedFonts,
   setTokenValue,
+  shownColors,
   switchedTheme,
   textScaleOf,
   textScaleSizes,
@@ -36,6 +37,7 @@ import {
   withHeading,
 } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
+import type { ThemeChange } from "../editor/theme-preview.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { presetName } from "../shell/theme-names.js";
 
@@ -128,8 +130,8 @@ const BRAND_COLORS: readonly ColorRole[] = ["primary", "secondary", "accent"];
  * wherever they change (the Theme tab, Theme Studio's Page column, colours from an image; #200,
  * #457 review). A brand colour carries its hue and chroma into reversed sections, at the lightness
  * they have it, when the theme has reversed colours of its own; a theme without them shows its page
- * colours there, so they follow as they are. Only Theme Studio's Reversed column changes reversed
- * sections' colours on their own.
+ * colours there, so they follow as they are. Only a reversed colour's own row, in the Theme tab or
+ * Theme Studio, changes reversed sections' colours on their own.
  */
 function setPageColor(tokens: ThemeTokens, role: ColorRole, color: Oklch): void {
   tokens.colors[role] = { ...color };
@@ -211,7 +213,12 @@ function unaskedCopy(
  * at once, saying `reach.toast` with Undo (LF-15). A built-in theme is read-only (2.23, PH2-17):
  * the first change to one makes it the person's own in the same step, under {@link ownCopyName},
  * without asking, and the same one again after an undo ({@link unaskedCopy}), unless it keeps it
- * built in. False if nothing changed.
+ * built in. Answers what came of it ({@link ThemeChange}).
+ *
+ * It waits first, for a question or while Version History saves a version, and another change can be
+ * made meanwhile. So `recipe` works from the tokens it's given and writes only what it changes:
+ * a value read from the theme before the call would put back what the other change replaced. And a
+ * change the theme already has by then, as when the same font is chosen twice, makes no step.
  */
 export async function changeTheme(
   session: ThemeSession,
@@ -223,14 +230,17 @@ export async function changeTheme(
     site,
     keepBuiltIn = false,
   }: {
-    /** What else the step changes in the site, beside its theme: a deleted colour's uses (#1218). */
-    readonly site?: (draft: SiteDoc) => void;
+    /**
+     * What else the step changes in the site, beside its theme, given the theme as it was: a deleted
+     * colour's uses (#1218). Not asked when the theme has the change already, which makes no step.
+     */
+    readonly site?: (draft: SiteDoc, before: ThemeTokens) => void;
     /** Leaves a built-in theme built in: the change is the site's own choice, not the theme's. */
     readonly keepBuiltIn?: boolean;
   } = {},
-): Promise<boolean> {
+): Promise<ThemeChange> {
   if (reach?.question !== undefined && !(await confirmed(session, asks, reach.question))) {
-    return false;
+    return "declined";
   }
   const pages = pageCount(session);
   if (reach?.question === undefined) {
@@ -243,6 +253,9 @@ export async function changeTheme(
   }
   // Read after any wait: the theme as it is when the change is made.
   const now = theme(session);
+  const next = structuredClone(now);
+  recipe(next);
+  if (sameJson(next, now)) return "already";
   const own =
     !keepBuiltIn && now.own === undefined
       ? unaskedCopy(session, now.preset, asks.names)
@@ -252,7 +265,7 @@ export async function changeTheme(
     label,
     (draft) => {
       recipe(draft.theme);
-      site?.(draft);
+      site?.(draft, now);
       if (own !== undefined) draft.theme.own = { ...own };
     },
     reach?.toast === undefined
@@ -264,7 +277,7 @@ export async function changeTheme(
               : { message: reach.toast(pages), id: reach.toastId },
         },
   );
-  return true;
+  return "changed";
 }
 
 /**
@@ -277,8 +290,8 @@ export function setToken(
   asks: ThemeAsks,
   setting: TokenSetting,
   value: unknown,
-): Promise<boolean> {
-  if (tokenValue(theme(session), setting) === value) return Promise.resolve(false);
+): Promise<ThemeChange> {
+  if (tokenValue(theme(session), setting) === value) return Promise.resolve("already");
   const change = t(`theme.history.${setting.group}` as ComponentMessageKey);
   return changeTheme(
     session,
@@ -325,7 +338,7 @@ export function lookReach(site: SiteDoc, type: string, fields: readonly string[]
  * defaults there. One step, "Changed the theme's look for Button". When it restyles anything, it is
  * asked first (D7), saying how many; with `notice` (Theme Studio, M1), it applies at once and says
  * so after, with Undo, in one notice for the kind: "Changed every Button on your site (12)".
- * False if nothing changed.
+ * Answers what came of it.
  */
 export function setLook(
   session: ThemeSession,
@@ -334,10 +347,10 @@ export function setLook(
   item: string,
   change: Readonly<Record<string, unknown>>,
   { notice = false }: { readonly notice?: boolean } = {},
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const look: Readonly<Record<string, unknown>> = theme(session).looks?.[type] ?? {};
   const fields = Object.keys(change).filter((field) => !sameJson(look[field], change[field]));
-  if (fields.length === 0) return Promise.resolve(false);
+  if (fields.length === 0) return Promise.resolve("already");
   const reach = lookReach(session.history.document.getState(), type, fields);
   const resets = fields.every((field) => change[field] === undefined);
   return changeTheme(
@@ -373,38 +386,19 @@ export function setLook(
   );
 }
 
-/** Sets the size of text style `style`: one step, "Changed text size for Heading 1". */
-export function setTextSize(
-  session: ThemeSession,
-  asks: ThemeAsks,
-  style: TextStyle,
-  size: (typeof TEXT_SIZES)[number],
-): Promise<boolean> {
-  if (theme(session).typeScale[style].size === size) return Promise.resolve(false);
-  return changeTheme(
-    session,
-    asks,
-    t("theme.history.textSize", { style: t(`theme.textStyle.${style}`) }),
-    undefined,
-    (tokens) => {
-      tokens.typeScale[style].size = size;
-    },
-  );
-}
-
 /**
- * Sets every text style's size to `scale`'s (Simple mode's Text size, LF-16): one step, "Changed
+ * Sets every text style's size to `scale`'s (the one Text size, LF-16): one step, "Changed
  * text size", or none if they are that already.
  */
 export function setTextScale(
   session: ThemeSession,
   asks: ThemeAsks,
   scale: TextScale,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const current = theme(session);
-  if (textScaleOf(current) === scale) return Promise.resolve(false);
-  const sizes = textScaleSizes(current, scale);
+  if (textScaleOf(current) === scale) return Promise.resolve("already");
   return changeTheme(session, asks, t("theme.history.textScale"), undefined, (tokens) => {
+    const sizes = textScaleSizes(tokens, scale);
     for (const style of TEXT_STYLES) tokens.typeScale[style].size = sizes[style];
   });
 }
@@ -413,37 +407,43 @@ export function setTextScale(
 type TextStep = ThemeTokens["typeScale"][TextStyle];
 
 /**
- * Sets text style `style`'s size, weight or line height (Theme Studio): one step, "Changed text
- * style for Heading 1", or none if nothing changes.
+ * Sets text style `style`'s size, weight or line height: one step, "Changed text size for Heading 1"
+ * for its size alone, else "Changed text style for Heading 1", or none if nothing changes.
  */
 export function setTextStep(
   session: ThemeSession,
   asks: ThemeAsks,
   style: TextStyle,
   change: Partial<TextStep>,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const now = theme(session).typeScale[style];
   const next = { ...now, ...change };
   if (next.size === now.size && next.weight === now.weight && next.leading === now.leading) {
-    return Promise.resolve(false);
+    return Promise.resolve("already");
   }
+  const sizeOnly = next.weight === now.weight && next.leading === now.leading;
   return changeTheme(
     session,
     asks,
-    t("theme.history.textStyle", { style: t(`theme.textStyle.${style}`) }),
+    t(sizeOnly ? "theme.history.textSize" : "theme.history.textStyle", {
+      style: t(`theme.textStyle.${style}`),
+    }),
     undefined,
     (tokens) => {
-      tokens.typeScale[style] = next;
+      Object.assign(tokens.typeScale[style], change);
     },
   );
 }
 
 /**
- * Sets colour `role` of the page's colours or reversed sections' (Theme Studio, F-DS-7): at once,
- * one step, "Changed Brand colour in reversed sections", with an Undo toast (LF-15). A page colour follows the
- * one rule for page colours ({@link setPageColor}): a brand colour's hue reaches reversed sections.
- * A reversed colour changes there alone; a theme without reversed colours of its own starts them
- * from those it shows there ({@link inverseColors}).
+ * Sets colour `role` of the page's colours or reversed sections': at once, one step ("Changed brand
+ * colour", "Changed Brand colour in reversed sections"), with an Undo toast that says how far it
+ * reached ("Brand colour changed on 6 pages", LF-15). A page colour follows the one rule for page
+ * colours ({@link setPageColor}): a brand colour changes reversed sections' too, in the same step,
+ * to its hue and chroma, at the lightness they have it (#200, decided for 2.3a); Surface and Text
+ * leave them as they are, meant to be the opposite. A reversed colour changes there alone; a theme
+ * without reversed colours of its own starts them from those it shows there
+ * ({@link inverseColors}).
  */
 export async function setPaletteColor(
   session: ThemeSession,
@@ -451,16 +451,20 @@ export async function setPaletteColor(
   palette: "colors" | "inverse",
   role: ColorRole,
   color: Oklch,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const tokens = theme(session);
-  const now = (palette === "colors" ? tokens.colors : inverseColors(tokens))[role];
-  if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
+  const now = shownColors(tokens, palette)[role];
+  if (now.l === color.l && now.c === color.c && now.h === color.h) return "already";
   const name = t(COLOUR_ROLE_KEYS[role]);
   const reversed = palette === "inverse";
   return changeTheme(
     session,
     asks,
-    reversed ? t("theme.history.colorReversed", { name }) : t("theme.history.color", { name }),
+    reversed
+      ? t("theme.history.colorReversed", { name })
+      : isEssentialColour(role)
+        ? t(COLOR_HISTORY[role])
+        : t("theme.history.color", { name }),
     {
       toast: (pages) =>
         plural(reversed ? "theme.changed.colorReversed" : "theme.changed.color", pages, { name }),
@@ -483,7 +487,7 @@ const paletteColor =
 
 /**
  * The theme as it would be with `palette`'s colour `role` set to `color`, as {@link setPaletteColor}
- * and {@link setColor} set it: what a colour being dragged shows before it's chosen (5.30, OL-18).
+ * sets it: what a colour being dragged shows before it's chosen (5.30, OL-18).
  */
 export function withPaletteColor(
   tokens: ThemeTokens,
@@ -501,15 +505,16 @@ export function withPaletteColor(
  * "Changed brand colours from “Logo.png”", with an Undo toast (LF-15): Brand, Accent and Second accent, each
  * with its text. Reversed sections take each brand colour's hue and chroma at their own lightness
  * (#200), fitted to their own surface with their text as the page's are ({@link reversedBrand},
- * #462 review), so a reversed band stays readable.
+ * #462 review), so a reversed band stays readable. No step when the theme
+ * has them already, as when the same image is chosen again.
  */
 export async function setBrandColours(
   session: ThemeSession,
   asks: ThemeAsks,
   proposal: BrandProposal,
   image: string,
-): Promise<boolean> {
-  return changeTheme(
+): Promise<void> {
+  await changeTheme(
     session,
     asks,
     t("theme.history.image", { name: image }),
@@ -554,40 +559,19 @@ export async function switchPreset(
 }
 
 /**
- * Sets colour `role`: at once, one step ("Changed brand colour"), with an Undo toast that says how
- * far it reached ("Brand colour changed on 6 pages", LF-15). A brand colour on a
- * theme with colours for reversed sections changes there too, in the same step: to its hue and
- * chroma, at the lightness reversed sections have it (#200, decided for 2.3a). Surface and Text
- * leave reversed sections as they are: those are meant to be the opposite.
+ * Sets the fonts to what `change` makes of the theme's: at once, one step, "Changed fonts", with an
+ * Undo toast (LF-15). It's asked again as the change is made, for the fonts there are by then.
  */
-export async function setColor(
-  session: ThemeSession,
-  asks: ThemeAsks,
-  role: EssentialColour,
-  color: Oklch,
-): Promise<boolean> {
-  const now = theme(session).colors[role];
-  if (now.l === color.l && now.c === color.c && now.h === color.h) return false;
-  const name = t(COLOUR_ROLE_KEYS[role]);
-  return changeTheme(
-    session,
-    asks,
-    t(COLOR_HISTORY[role]),
-    { toast: (pages) => plural("theme.changed.color", pages, { name }) },
-    (tokens) => setPageColor(tokens, role, color),
-  );
-}
-
-/** Sets the fonts: at once, one step, "Changed fonts", with an Undo toast (LF-15). */
 async function setFonts(
   session: ThemeSession,
   asks: ThemeAsks,
-  fonts: Readonly<Record<FontRole, FontRef>>,
-): Promise<boolean> {
+  change: (fonts: ThemeTokens["fonts"]) => Readonly<Record<FontRole, FontRef>>,
+): Promise<ThemeChange> {
   const now = theme(session).fonts;
+  const fonts = change(now);
   const changed = FONT_ROLES.filter((role) => now[role].family !== fonts[role].family);
   if (changed.length === 0) {
-    return false;
+    return "already";
   }
   // The accent alone changes only what is set in it, so the toast says so (3.22).
   const accentOnly = changed.every((role) => role === "accent");
@@ -600,10 +584,11 @@ async function setFonts(
         plural(accentOnly ? "theme.changed.accentFont" : "theme.changed.fonts", pages),
     },
     (tokens) => {
+      const next = change(tokens.fonts);
       tokens.fonts = {
-        heading: { ...fonts.heading },
-        body: { ...fonts.body },
-        accent: { ...fonts.accent },
+        heading: { ...next.heading },
+        body: { ...next.body },
+        accent: { ...next.accent },
       };
     },
   );
@@ -615,11 +600,8 @@ export function setFont(
   asks: ThemeAsks,
   which: FontRole,
   font: FontRef,
-): Promise<boolean> {
-  const fonts = theme(session).fonts;
-  return setFonts(
-    session,
-    asks,
+): Promise<ThemeChange> {
+  return setFonts(session, asks, (fonts) =>
     which === "heading" ? withHeading(fonts, font) : { ...fonts, [which]: font },
   );
 }
@@ -632,6 +614,6 @@ export function setPairing(
   session: ThemeSession,
   asks: ThemeAsks,
   pairing: FontPairing,
-): Promise<boolean> {
-  return setFonts(session, asks, pairedFonts(theme(session).fonts, pairing));
+): Promise<ThemeChange> {
+  return setFonts(session, asks, (fonts) => pairedFonts(fonts, pairing));
 }

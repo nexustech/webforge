@@ -84,7 +84,7 @@ test("a colour hard to read says so under it at once, in words, with a shade tha
   await openTheme(page);
   const brand = page.locator('[data-field="color.primary"]');
   await expect(brand.getByRole("listitem")).toHaveCount(0);
-  // Simple mode shows no codes (LF-16): no hex code, and one text size for the site.
+  // No codes as the tab opens (TS-20): no hex code, and one text size for the site.
   const theme = editor(page).right;
   await expect(theme.getByRole("textbox", { name: /hex code/ })).toHaveCount(0);
   await expect(theme.getByRole("combobox", { name: "Text size" })).toHaveValue("standard");
@@ -108,6 +108,55 @@ test("a colour hard to read says so under it at once, in words, with a shade tha
   await expect(brand.getByRole("listitem")).toHaveCount(0);
   await page.getByRole("tab", { name: "Undo History" }).click();
   await expect(editor(page).undoSteps.first()).toHaveText("Changed brand colour");
+});
+
+test("a folded group opens, changes the theme a step at a time, and stays as it was left (TS-20)", async ({
+  page,
+}) => {
+  await openTheme(page);
+  const theme = editor(page).right;
+  const heading = (name: string) => theme.getByRole("button", { name, exact: true });
+  await expect(heading("Every colour")).toHaveAttribute("aria-expanded", "false");
+
+  await heading("Every colour").click();
+  const neutral = theme.getByRole("textbox", { name: "Neutral hex code", exact: true });
+  await neutral.fill("#223344");
+  await neutral.press("Enter");
+  await expect(page.getByText(/^Neutral colour changed on \d+ pages?$/)).toBeVisible(UNTIL_SAVED);
+
+  await heading("Size of each kind of text").click();
+  await theme.getByRole("combobox", { name: "Heading 1", exact: true }).selectOption("sm");
+  await expect(editor(page).canvas.locator("h1").first()).toHaveCSS("font-size", "14px");
+  // One of them sized on its own, so the one Text size says so.
+  await expect(theme.getByRole("combobox", { name: "Text size" })).toHaveValue("own");
+
+  // What only Theme Studio had (TS-23): a weight, and a colour of reversed sections.
+  await heading("Weight and line height").click();
+  await theme.getByRole("combobox", { name: "Heading 1 weight" }).selectOption({ label: "Light" });
+  await expect(editor(page).canvas.locator("h1").first()).toHaveCSS("font-weight", "300");
+  await heading("Every colour").click();
+  await heading("Reversed sections").click();
+  const reversed = theme.getByRole("textbox", { name: "Neutral hex code", exact: true });
+  await reversed.fill("#445566");
+  await reversed.press("Enter");
+  await expect(
+    page.getByText(/^Neutral colour changed in reversed sections on \d+ pages?$/),
+  ).toBeVisible(UNTIL_SAVED);
+  await heading("Every colour").click();
+
+  // Another tab shown, then this one again.
+  await page.getByRole("tab", { name: "Undo History" }).click();
+  await expect(editor(page).undoSteps).toHaveText([
+    "Changed Neutral colour in reversed sections",
+    "Changed text style for Heading 1",
+    "Changed text size for Heading 1",
+    "Changed Neutral colour",
+    "Opened page",
+  ]);
+  await theme.getByRole("tab", { name: "Site", exact: true }).click();
+  await theme.getByRole("tab", { name: "Theme", exact: true }).click();
+  await expect(heading("Every colour")).toHaveAttribute("aria-expanded", "true");
+  await expect(heading("Borders")).toHaveAttribute("aria-expanded", "false");
 });
 
 test("Theme Studio opens from the View menu, switches theme from a card, and undoes it there", async ({
@@ -146,6 +195,46 @@ test("Theme Studio opens from the View menu, switches theme from a card, and und
     "true",
   );
   await expect.poll(async () => (await themeOf(page)).preset, UNTIL_SAVED).toBe("light");
+});
+
+test("Theme Studio's Text tab stays put as a font pairing with a longer line is chosen (#2434)", async ({
+  app,
+  page,
+}) => {
+  await openTheme(page);
+  for (const size of [
+    { width: 960, height: 600 },
+    { width: 960, height: 600, zoom: 1.25 },
+  ]) {
+    await sizeWindow(app, page, size);
+    await chooseFromMenu(app, page, "Site", "Theme Studio…");
+    const studio = page.getByRole("dialog", { name: "Theme Studio" });
+    await studio.getByRole("tab", { name: "Text", exact: true }).click();
+    const pairing = studio.getByRole("combobox", { name: "Font pairing" });
+    const tops = () =>
+      studio
+        .locator("[data-setting]")
+        .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
+    const description = () =>
+      pairing.evaluate(
+        (select) =>
+          document.getElementById(select.getAttribute("aria-describedby") ?? "")?.textContent,
+      );
+    await expect(pairing).toHaveValue("simple");
+    const before = await tops();
+    const plain = await description();
+    expect(before.length).toBeGreaterThan(3);
+
+    // Simple's line takes one line at this size, and Technical's two.
+    await pairing.selectOption("technical");
+    await expect.poll(description, UNTIL_SAVED).not.toBe(plain);
+    expect(await tops()).toEqual(before);
+    await pairing.selectOption("simple");
+    await expect.poll(description, UNTIL_SAVED).toBe(plain);
+    expect(await tops()).toEqual(before);
+    await page.keyboard.press("Escape");
+    await expect(studio).toHaveCount(0);
+  }
 });
 
 test("a photo in Media proposes brand colours, read on this computer, used as one step (PG-2)", async ({

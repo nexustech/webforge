@@ -127,7 +127,7 @@ export function resolveColorRef(
 ): { readonly color: Oklch; readonly opacity: number } | undefined {
   const parsed = parseColorRef(ref);
   if (parsed === undefined) return undefined;
-  const colors = palette === "inverse" ? inverseColors(tokens) : tokens.colors;
+  const colors = shownColors(tokens, palette);
   const base =
     "role" in parsed.base
       ? colors[parsed.base.role]
@@ -251,3 +251,9 @@ export function nearestColour<T extends { readonly color: Oklch }>(
   }
   return nearest;
 }
+
+/** `palette`'s colours as the theme shows them: reversed sections' are its own, or those it makes. */
+export const shownColors = (
+  tokens: ThemeTokens,
+  palette: "colors" | "inverse",
+): ThemeTokens["colors"] => (palette === "inverse" ? inverseColors(tokens) : tokens.colors);

@@ -21,8 +21,8 @@ import { sectionText } from "./public-exports.js";
 export const THEME_PAGE = "themes.md";
 
 /**
- * The page's sections a setting may be named in. One the Theme tab always shows (`essential`) is
- * explained with the tab; the rest may be there or with Theme Studio, which is where they are. A
+ * The page's sections a setting may be named in. One the Theme tab shows as it opens (`essential`)
+ * is explained with the tab; the rest may be there or with Theme Studio. A
  * label elsewhere, or in bold for something else there, doesn't count.
  */
 const TAB_SECTIONS = ["Choosing a theme", "Changing the theme"] as const;
@@ -37,8 +37,9 @@ const timesBold = (text: string, label: string) =>
 
 /**
  * What the Themes page's text, `page`, leaves out: a setting's label, a theme or a font pairing;
- * none when it has them all. A label that names settings of different groups, as Accent is both a
- * colour and a font, is needed once for each.
+ * none when it has them all. A label that names settings of different kinds, as Accent is both a
+ * colour and a font, is needed once for each: not once for each group, as Brand is a colour of the
+ * page's and of reversed sections'.
  */
 export function checkThemeHelp(
   page: string,
@@ -62,19 +63,19 @@ export function checkThemeHelp(
   const tab = textOf(TAB_SECTIONS);
   const anywhere = textOf([...TAB_SECTIONS, STUDIO_SECTION]);
 
-  /** Each label's settings, one for each group that has it: the essential one first. */
+  /** Each label's settings, one for each kind that has it: the essential one first. */
   const labels = new Map<string, Map<string, ThemeSetting>>();
   for (const setting of settings) {
     const label = say(settingLabelKey(setting));
-    const groups = labels.get(label) ?? new Map<string, ThemeSetting>();
-    const same = groups.get(setting.group);
+    const kinds = labels.get(label) ?? new Map<string, ThemeSetting>();
+    const same = kinds.get(setting.kind);
     if (same === undefined || (setting.essential && !same.essential)) {
-      groups.set(setting.group, setting);
+      kinds.set(setting.kind, setting);
     }
-    labels.set(label, groups);
+    labels.set(label, kinds);
   }
-  for (const [label, groups] of labels) {
-    const each = [...groups.values()];
+  for (const [label, kinds] of labels) {
+    const each = [...kinds.values()];
     const essential = each.filter((setting) => setting.essential).length;
     const short =
       timesBold(tab, label) < essential

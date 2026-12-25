@@ -8,17 +8,17 @@ import {
   AlertDialogTitle,
   Button,
   ColourPicker,
+  cn,
   Input,
   LiveEmptyState,
   Select,
-  useEditorLevel,
 } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
 import { plural, t } from "@webforge/i18n/components";
 import { type Oklch, OWN_COLOR_NAME_MAX, OWN_COLORS_MAX, type OwnColor } from "@webforge/model";
 import { COLOUR_ROLE_KEYS, hexOf, hexToOklch, type OwnColorIssue } from "@webforge/themes";
 import { PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { shownRatio, type ThemeColorPreview } from "../../fields/index.js";
 import type { OwnColorUses } from "../own-colours.js";
 
@@ -37,28 +37,20 @@ export type StudioOwnColoursProps = {
   readonly preview?: ((id: string) => ThemeColorPreview) | undefined;
   /** The colours hard to read as text on a surface (`ownColorIssues`), each said under it. */
   readonly issues?: readonly OwnColorIssue[] | undefined;
+  /** In the Theme tab (5.60): its group's heading names it, and the tab scrolls, not the list. */
+  readonly inTab?: boolean;
 };
 
 /**
- * What colour `id`'s contrast lacks, as its row says it: the hardest surface to read it on, with the
- * ratio in Advanced mode only (UI rules §8.3, #1738).
+ * What colour `id`'s contrast lacks, as its row says it: the hardest surface to read it on, and the
+ * ratio, in either mode (TS-20, UI rules §8.3).
  */
-function warningOf(
-  issues: readonly OwnColorIssue[],
-  id: string,
-  advanced: boolean,
-): string | undefined {
+function warningOf(issues: readonly OwnColorIssue[], id: string): string | undefined {
   const [worst] = issues.filter((issue) => issue.id === id).sort((a, b) => a.ratio - b.ratio);
   if (worst === undefined) return undefined;
   const background = t(COLOUR_ROLE_KEYS[worst.background]);
-  const reversed = worst.palette === "inverse";
-  if (!advanced) {
-    return reversed
-      ? t("theme.studio.own.hardToReadReversedSimple", { background })
-      : t("theme.studio.own.hardToReadSimple", { background });
-  }
   const values = { background, ratio: shownRatio(worst.ratio), needed: worst.required };
-  return reversed
+  return worst.palette === "inverse"
     ? t("theme.studio.own.hardToReadReversed", values)
     : t("theme.studio.own.hardToRead", values);
 }
@@ -76,7 +68,7 @@ function newName(colors: readonly OwnColor[]): string {
 const SEARCH_FROM = 6;
 
 /**
- * Theme Studio › Colours' list of the person's own colours (TC-1b, #1218): their business's colours
+ * The person's own colours, in Theme Studio › Colours and the Theme tab (TC-1b, #1218, TS-23): their business's colours
  * beside the theme's roles, each with a name and its colour, to use in any colour field. Add,
  * rename, change and delete are each one step. A long list can be searched by name. Deleting a
  * colour in use asks what becomes of its uses: given to another of their colours, or each kept as a
@@ -84,10 +76,7 @@ const SEARCH_FROM = 6;
  * surface says so under it (TC-1a's `ownColorIssues`).
  */
 export function StudioOwnColours(props: StudioOwnColoursProps) {
-  const id = useId();
-  // Simple mode's warnings have no ratio (UI rules §8.3, #1738).
-  const advanced = useEditorLevel() === "advanced";
-  const { colors } = props;
+  const { colors, inTab = false } = props;
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<{ readonly id: string; readonly uses: number } | null>(
     null,
@@ -103,11 +92,15 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
   const to = replacement ?? others[0]?.id;
 
   return (
-    <section aria-labelledby={`${id}-title`} className="mb-4 flex flex-col gap-2">
+    <section
+      data-setting="ownColors"
+      aria-label={t("theme.studio.own.title")}
+      className={cn("flex flex-col gap-2", !inTab && "mb-4")}
+    >
       <div className="flex items-center gap-2">
-        <h3 id={`${id}-title`} className="m-0 text-xs font-semibold">
-          {t("theme.studio.own.title")}
-        </h3>
+        {inTab ? null : (
+          <h3 className="m-0 text-xs font-semibold">{t("theme.studio.own.title")}</h3>
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -141,10 +134,13 @@ export function StudioOwnColours(props: StudioOwnColoursProps) {
         <>
           <ul
             aria-label={t("theme.studio.own.title")}
-            className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0"
+            className={cn(
+              "m-0 flex list-none flex-col gap-1 p-0",
+              !inTab && "max-h-72 overflow-y-auto",
+            )}
           >
             {shown.map((colour) => {
-              const warning = warningOf(props.issues ?? [], colour.id, advanced);
+              const warning = warningOf(props.issues ?? [], colour.id);
               return (
                 <li key={colour.id} className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-2">

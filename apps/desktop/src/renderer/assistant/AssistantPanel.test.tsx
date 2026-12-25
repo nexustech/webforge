@@ -5,7 +5,12 @@ import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { shown } from "../testing/assistant-panel.test-helper.js";
-import { earlierTurn, FAKE_STATUS, type FakeAssistantOptions } from "../testing/fake-assistant.js";
+import {
+  earlierTurn,
+  FAKE_STATUS,
+  type FakeAssistantOptions,
+  NEWER_VERSION_STATUS,
+} from "../testing/fake-assistant.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { measuredScrollers } from "../testing/scroller.test-helper.js";
 import { atFoot } from "./keep-foot.js";
@@ -177,6 +182,14 @@ describe("the assistant's panel (6.9c)", () => {
     expect(consent.getByText(/server at ai.example.org/)).toBeDefined();
     await moved.user.click(consent.getByRole("button", { name: "Turn On" }));
     expect(enable).toHaveBeenCalledWith(true, FAKE_STATUS.consentVersion);
+  });
+
+  it("leads to Settings where a newer version's provider was chosen, asking no consent (6.37a)", async () => {
+    const { openSettings, user } = shown({ status: NEWER_VERSION_STATUS });
+    await screen.findByText(/^The provider chosen before needs a newer version/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Set Up the Assistant…" }));
+    expect(openSettings).toHaveBeenCalledOnce();
   });
 
   it("sends a message with what's selected, and undoes its changes from the review card", async () => {

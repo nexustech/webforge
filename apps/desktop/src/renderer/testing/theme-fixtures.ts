@@ -1,14 +1,16 @@
-import { createStore } from "zustand/vanilla";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
+import { starterSite } from "../../shared/starter-site.js";
 import type { ItemCssServices } from "../editor/editing/ItemCssView.js";
 import { createOwnThemes, type OwnThemes } from "../editor/own-themes.js";
-import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { ThemePanelDeps } from "../theme/register-theme-panel.js";
 import { createStudio } from "../theme/studio/studio-state.js";
+import type { ThemeStudioProps } from "../theme/studio/ThemeStudio.js";
 import type { ThemePanelProps } from "../theme/ThemePanel.js";
 import type { ThemeAsks } from "../theme/theme-edits.js";
+import { createThemeTabState } from "../theme/theme-tab-state.js";
 import { fakeFonts } from "./fake-fonts.js";
-import { preferencesForTest, type SiteWideForTest, siteWideForTest } from "./fixtures.js";
+import { type SiteWideForTest, siteWideForTest } from "./fixtures.js";
+import { itemPreviewsForTest } from "./item-previews.js";
 
 /**
  * The theme's fixtures (#2011), for tests and stories of the Theme tab, Theme Studio, Style This
@@ -46,24 +48,19 @@ export function themeAsksForTest({
   return { siteWide: siteWideForTest({ agree }), names, notify: () => undefined };
 }
 
-/** What the Theme tab is registered with (2.3a), as the window gives it, in Simple mode unless told. */
-export function themePanelDepsForTest({
-  preferences = preferencesForTest(),
-}: {
-  readonly preferences?: PreferencesStore;
-} = {}): ThemePanelDeps {
+/** What the Theme tab is registered with (2.3a), as the window gives it. */
+export function themePanelDepsForTest(): ThemePanelDeps {
   return {
     siteWide: siteWideForTest(),
     studio: createStudio(),
     ownThemes: ownThemesForTest(),
     fonts: () => fakeFonts(),
-    preferences,
   };
 }
 
 /**
  * The Theme tab's props but its session (2.3a), as its registration gives them, for a test drawing
- * the tab itself: in Simple mode, with nothing to reveal. A later prop replaces any of them.
+ * the tab itself: its groups folded as a window opens, with nothing to reveal. A later prop replaces any of them.
  */
 export function themePanelPropsForTest(): Omit<ThemePanelProps, "session"> {
   const { siteWide, studio, ownThemes, fonts } = themePanelDepsForTest();
@@ -72,9 +69,17 @@ export function themePanelPropsForTest(): Omit<ThemePanelProps, "session"> {
     studio,
     ownThemes,
     fonts,
-    reveal: createStore<{ readonly field?: string | undefined }>()(() => ({})),
-    advanced: false,
+    state: createThemeTabState(),
   };
+}
+
+/**
+ * Theme Studio's props but its session and state (2.3b), as the window gives them, for a test or a
+ * story drawing it. A later prop replaces any of them.
+ */
+export function themeStudioPropsForTest(): Omit<ThemeStudioProps, "session" | "studio"> {
+  const { siteWide, ownThemes, fonts } = themePanelDepsForTest();
+  return { siteWide, ownThemes, fonts, itemPreviews: itemPreviewsForTest };
 }
 
 /**
@@ -94,4 +99,11 @@ export function itemCssForTest(): ItemCssServices {
     copyText: async () => null,
     onOpenStylesheet: () => undefined,
   };
+}
+
+/** A starter site whose brand colour is too pale to read on the page. */
+export function paleBrand() {
+  const site = starterSite();
+  site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
+  return site;
 }

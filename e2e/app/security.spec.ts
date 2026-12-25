@@ -87,6 +87,7 @@ test.describe("desktop shell", () => {
         "updates",
         "posts",
         "assistant",
+        "components",
       ],
     });
   });

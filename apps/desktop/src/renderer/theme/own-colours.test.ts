@@ -3,8 +3,8 @@ import { countOneOffUses, DEFAULT_THEME, type OneOffUse, OWN_COLORS_MAX } from "
 import { hexOf } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { RED, setUp, toastsOf } from "../testing/theme-edits.test-helper.js";
-import { themeAsksForTest } from "../testing/theme-fixtures.js";
+import { RED, setUp, toastsOf, whileSaving } from "../testing/theme-edits.test-helper.js";
+import { type ThemeAsksForTest, themeAsksForTest } from "../testing/theme-fixtures.js";
 import {
   addOneOffToOwnColors,
   addOwnColor,
@@ -47,8 +47,8 @@ describe("your colours (TC-1b, #1218)", () => {
     const sky = await addOwnColor(session, themeAsksForTest(), "Sky", SKY);
     if (sky === undefined) throw new Error("not added");
     useOn(session, sky);
-    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe(true);
-    expect(await setOwnColor(session, themeAsksForTest(), sky, SEA)).toBe(true);
+    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe("changed");
+    expect(await setOwnColor(session, themeAsksForTest(), sky, SEA)).toBe("changed");
     expect(theme().ownColors).toEqual([{ id: sky, name: "Morning sky", color: SEA }]);
     expect(background(session)).toBe(`own-${sky}-300/50`);
     expect(labels()).toEqual([
@@ -58,7 +58,7 @@ describe("your colours (TC-1b, #1218)", () => {
       "Changed colour “Morning sky”",
     ]);
     // Nothing changed: no step.
-    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe(false);
+    expect(await renameOwnColor(session, themeAsksForTest(), sky, "Morning sky")).toBe("already");
   });
 
   it("deletes a colour in use, giving its uses to another, in one step that undoes as one", async () => {
@@ -77,7 +77,7 @@ describe("your colours (TC-1b, #1218)", () => {
         { kind: "replace", to: sea },
         isColorField,
       ),
-    ).toBe(true);
+    ).toBe("changed");
     expect(theme().ownColors?.map(({ id }) => id)).toEqual([sea]);
     expect(background(session)).toBe(`own-${sea}-300/50`);
     expect(labels().at(-1)).toBe("Deleted colour “Sky”");
@@ -95,11 +95,42 @@ describe("your colours (TC-1b, #1218)", () => {
 
     expect(
       await deleteOwnColor(session, themeAsksForTest(), sky, { kind: "oneOff" }, isColorField),
-    ).toBe(true);
+    ).toBe("changed");
     expect(theme().ownColors).toEqual([]);
     // Its shade worked out as a hex colour of its own, its opacity kept: no reference left.
     expect(background(session)).toMatch(/^\[#[0-9a-f]{6}\]\/50$/);
     expect(ownColorUseCount(session, sky, isColorField)).toBe(0);
+  });
+
+  it("keeps a deleted colour's uses as they look by then, when it's changed while a version is saved", async () => {
+    /** The use left by deleting Sky, once `changed` to Sea or as Sea from the start. */
+    const leftBy = async (start: typeof SKY, changed: boolean) => {
+      const { session } = setUp();
+      const sky = await addOwnColor(session, themeAsksForTest(), "Sky", start);
+      if (sky === undefined) throw new Error("not added");
+      useOn(session, sky);
+      await whileSaving(
+        ...(changed ? [(asks: ThemeAsksForTest) => setOwnColor(session, asks, sky, SEA)] : []),
+        (asks) => deleteOwnColor(session, asks, sky, { kind: "oneOff" }, isColorField),
+      );
+      return background(session);
+    };
+    expect(await leftBy(SKY, true)).toBe(await leftBy(SEA, false));
+    expect(await leftBy(SKY, true)).not.toBe(await leftBy(SKY, false));
+  });
+
+  it("leaves no use on a colour that's gone, when both are deleted while a version is saved", async () => {
+    const { session, theme } = setUp();
+    const sky = await addOwnColor(session, themeAsksForTest(), "Sky", SKY);
+    const sea = await addOwnColor(session, themeAsksForTest(), "Sea", SEA);
+    if (sky === undefined || sea === undefined) throw new Error("not added");
+    useOn(session, sky);
+    await whileSaving(
+      (asks) => deleteOwnColor(session, asks, sea, { kind: "oneOff" }, isColorField),
+      (asks) => deleteOwnColor(session, asks, sky, { kind: "replace", to: sea }, isColorField),
+    );
+    expect(theme().ownColors).toEqual([]);
+    expect(background(session)).toMatch(/^\[#[0-9a-f]{6}\]\/50$/);
   });
 });
 
@@ -207,6 +238,30 @@ describe("a one-off made one of your colours (TC-3, #1221)", () => {
     ).toBeUndefined();
     expect(labels().at(-1)).toBe("Used a colour twice");
   });
+
+  it("takes no more than it can, when two are added while a version is saved", async () => {
+    const { session, labels, theme } = setUp();
+    session.history.run("Nearly full", (site) => {
+      site.theme.ownColors = Array.from({ length: OWN_COLORS_MAX - 1 }, (_, n) => ({
+        id: `c${n}`,
+        name: `Colour ${n}`,
+        color: RED,
+      }));
+    });
+    twoUses(session);
+    const steps = labels().length;
+
+    const [sea, oneOff] = await whileSaving(
+      (asks) => addOwnColor(session, asks, "Sea", RED),
+      (asks) => addOneOffToOwnColors(session, asks, "#1f6feb", "Blue", isColorField),
+    );
+    expect(sea).toBeDefined();
+    expect(oneOff).toBeUndefined();
+    expect(theme().ownColors).toHaveLength(OWN_COLORS_MAX);
+    expect(labels()).toHaveLength(steps + 1);
+    // Its uses are left as they were.
+    expect(backgrounds(session)).toEqual(["[#1f6feb]/50", "[#1f6feb]"]);
+  });
 });
 
 describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
@@ -247,6 +302,23 @@ describe("a one-off given the nearest of your colours (TC-4, #1222)", () => {
 
     session.history.undo();
     expect(backgrounds(session)).toEqual(["[#1f6feb]/50", "[#1f6feb]"]);
+  });
+
+  it("changes nothing, with no step, when the nearest is deleted while a version is saved", async () => {
+    const { session, labels } = setUp();
+    const said = toastsOf(session);
+    const sky = await addOwnColor(session, themeAsksForTest(), "Sky", { l: 0.6, c: 0.17, h: 260 });
+    if (sky === undefined) throw new Error("not added");
+    twoUses(session);
+
+    const [, used] = await whileSaving<unknown>(
+      (asks) => deleteOwnColor(session, asks, sky, { kind: "oneOff" }, isColorField),
+      (asks) => applyNearestOwnColor(session, asks, "#1f6feb", isColorField, true),
+    );
+    expect(used).toBeUndefined();
+    expect(backgrounds(session)).toEqual(["[#1f6feb]/50", "[#1f6feb]"]);
+    expect(labels().at(-1)).toBe("Deleted colour “Sky”");
+    expect(said).toEqual([]);
   });
 
   it("names no hex in Simple mode's toast (#1738)", async () => {

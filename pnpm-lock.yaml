@@ -394,6 +394,9 @@ importers:
       '@webforge/commands':
         specifier: workspace:*
         version: link:../../packages/commands
+      '@webforge/component':
+        specifier: workspace:*
+        version: link:../../packages/component
       '@webforge/editor-ui':
         specifier: workspace:*
         version: link:../../packages/editor-ui

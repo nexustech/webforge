@@ -180,6 +180,92 @@ describe("createWorkerChannel (A14)", () => {
     expect(workers[1]?.worker.kill).toHaveBeenCalled();
   });
 
+  describe("the limit on a job", () => {
+    const idle = { idleMs: 1_000 };
+    const moving = (id: number | undefined) => ({
+      message: "progress" as const,
+      id: id ?? -1,
+      progress: { stage: "writing" as const },
+    });
+
+    it("starts an idle limit again at each progress and each read, then ends a silent job (#2842)", async () => {
+      vi.useFakeTimers();
+      const { channel, latest } = channelOf();
+      const ended = vi.fn();
+
+      void channel.run(thumbnail, idle).then(ended);
+      const id = latest().jobs[0]?.id;
+      for (let read = 0; read < 5; read++) {
+        await vi.advanceTimersByTimeAsync(900);
+        latest().send(moving(id));
+        await vi.advanceTimersByTimeAsync(900);
+        latest().send({ message: "read-blob", id: id ?? -1, read, hash: "a".repeat(64) });
+      }
+      await vi.advanceTimersByTimeAsync(999);
+      expect(ended).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: "timeout" });
+      expect(latest().worker.kill).toHaveBeenCalled();
+    });
+
+    it("doesn't start it again for another job's progress", async () => {
+      vi.useFakeTimers();
+      const { channel, latest } = channelOf();
+
+      const silent = channel.run(thumbnail, idle);
+      void channel.run(thumbnail, { idleMs: 60_000 });
+      await vi.advanceTimersByTimeAsync(900);
+      latest().send(moving(latest().jobs[1]?.id));
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(await silent).toEqual({ ok: false, reason: "timeout" });
+    });
+
+    it("keeps a limit over the whole job, however well it's moving", async () => {
+      vi.useFakeTimers();
+      const { channel, latest } = channelOf();
+
+      const job = channel.run(thumbnail, options);
+      await vi.advanceTimersByTimeAsync(900);
+      latest().send(moving(latest().jobs[0]?.id));
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(await job).toEqual({ ok: false, reason: "timeout" });
+    });
+
+    it("doesn't end a job for the time the computer slept, only a step of it (#2842)", async () => {
+      vi.useFakeTimers();
+      const { channel } = channelOf();
+      const ended = vi.fn();
+      void channel.run(thumbnail, idle).then(ended);
+
+      // Waking an hour later: the timer under way is overdue, and runs once.
+      vi.setSystemTime(Date.now() + 60 * 60_000);
+      await vi.advanceTimersToNextTimerAsync();
+      expect(ended).not.toHaveBeenCalled();
+      // The rest of the limit is still there, for a job that is stuck.
+      await vi.advanceTimersByTimeAsync(899);
+      expect(ended).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: "timeout" });
+    });
+
+    it("leaves no timer behind once the job has ended", async () => {
+      vi.useFakeTimers();
+      const { channel, latest } = channelOf();
+
+      const job = channel.run(thumbnail, idle);
+      const id = latest().jobs[0]?.id;
+      latest().send(moving(id));
+      latest().answer({ id, type: "thumbnail-failed" });
+      await job;
+      latest().send(moving(id));
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   it("fails a job whose worker can't start or be sent it, and tries again next time", async () => {
     let starts = 0;
     const made = fakeWorker();

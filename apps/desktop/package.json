@@ -55,6 +55,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "6.2.1",
     "@webforge/commands": "workspace:*",
+    "@webforge/component": "workspace:*",
     "@webforge/editor-ui": "workspace:*",
     "@webforge/engine": "workspace:*",
     "@webforge/errors": "workspace:*",

@@ -1,6 +1,7 @@
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../../shared/ipc/preview.js";
 import type { SiteContent } from "../../shared/ipc/site.js";
+import type { NamedBuildFailure } from "../../shared/what-to-fix.js";
 import { snapshotOf } from "../export/export-ipc.js";
 import { log, logFailure } from "../log.js";
 import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
@@ -21,6 +22,12 @@ export type DrawingHooks = {
   readonly stop: () => Promise<void>;
 };
 
+/**
+ * What drawing a page gave: `drawn`, or, when it couldn't be, the `problem` that stopped its build
+ * if it names what the person can fix (#2859), else neither.
+ */
+export type Drawn<T> = { readonly drawn?: T; readonly problem?: NamedBuildFailure };
+
 /** Drawing a page of a site as it is now, apart from the preview's builds (5.22). */
 export type Drawing = {
   /** Draws `page` of `site` with `draw`, one at a time, within a time: see `Preview.render`. */
@@ -30,7 +37,7 @@ export type Drawing = {
     page: PreviewPage,
     draw: (url: string) => Promise<T>,
     options?: RenderOptions,
-  ): Promise<T | undefined>;
+  ): Promise<Drawn<T>>;
 };
 
 /** How `Preview.render` draws a page: see there. */
@@ -94,28 +101,28 @@ export function createDrawing(
     draw: (url: string) => Promise<T>,
     stopped: AbortSignal,
     pictureOnly: PreviewJob["pictureOnly"],
-  ): Promise<T | undefined> {
-    if (!isCurrent(deps, sessionId)) return undefined;
+  ): Promise<Drawn<T>> {
+    if (!isCurrent(deps, sessionId)) return {};
     try {
       if (hooks.running()?.sessionId !== sessionId) await hooks.stop();
       const started = await hooks.start(sessionId);
       const { server } = started;
       try {
         // Given up on while the preview started (#2129): nothing built.
-        if (stopped.aborted) return undefined;
+        if (stopped.aborted) return {};
         const built = await buildOnce(deps, sessionId, site, stopped, pictureOnly);
         if (built?.type !== "previewed") {
-          if (built !== undefined) {
-            log.error("Webforge could not build a page to draw", { detail: built.detail });
-          }
-          return undefined;
+          if (built === undefined) return {};
+          log.error("Webforge could not build a page to draw", { detail: built.detail });
+          return built.problem === undefined ? {} : { problem: built.problem };
         }
         // The site closed, or another opened, while it built: its server has stopped.
-        if (hooks.running()?.server !== server || stopped.aborted) return undefined;
+        if (hooks.running()?.server !== server || stopped.aborted) return {};
         server.showCapture(built);
         try {
           const port = await server.listen("local");
-          return await draw(pageUrl("127.0.0.1", port, `${server.base}${CAPTURE_PATH}`, page));
+          const url = pageUrl("127.0.0.1", port, `${server.base}${CAPTURE_PATH}`, page);
+          return { drawn: await draw(url) };
         } finally {
           server.showCapture(undefined);
         }
@@ -125,7 +132,7 @@ export function createDrawing(
       }
     } catch (error) {
       logFailure("Webforge could not draw a page", error);
-      return undefined;
+      return {};
     }
   }
 
@@ -133,10 +140,16 @@ export function createDrawing(
   let drawing: Promise<unknown> = Promise.resolve();
 
   return {
-    render(sessionId, site, page, draw, { signal, forPicture = false } = {}) {
-      const turn = drawing.then(() => {
+    render<T>(
+      sessionId: string,
+      site: SiteContent,
+      page: PreviewPage,
+      draw: (url: string) => Promise<T>,
+      { signal, forPicture = false }: RenderOptions = {},
+    ) {
+      const turn = drawing.then((): Drawn<T> | Promise<Drawn<T>> => {
         // Given up on before its turn (#2129): nothing built, and the next goes at once.
-        if (signal?.aborted) return undefined;
+        if (signal?.aborted) return {};
         // Built and drawn within a time, all told: a build that never answers mustn't keep the
         // saves off, nor hold every later one behind it. Its builder closes when time's up, or
         // when whoever asked gives up on it (#2129): the build ends, its capture files are taken
@@ -147,11 +160,11 @@ export function createDrawing(
         // The page alone, by its path in the build (`about/team` for `about/team.html`).
         const pictureOnly = forPicture ? { page: page.slice(0, -".html".length) } : undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const late = new Promise<undefined>((resolve) => {
+        const late = new Promise<Drawn<T>>((resolve) => {
           timer = setTimeout(() => {
             log.error("Webforge took too long to draw a page");
             stopped.abort();
-            resolve(undefined);
+            resolve({});
           }, deps.renderMs ?? RENDER_MS);
         });
         return Promise.race([

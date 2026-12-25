@@ -47,6 +47,21 @@ describe("the Themes page's check (#2109, #2113)", () => {
     ]);
   });
 
+  it("asks for a label once for settings of one kind in different groups, such as a reversed colour", () => {
+    const named = (ids: readonly string[]) =>
+      checkThemeHelp(
+        changed("**Third surface:**", "Third surface:"),
+        THEME_SETTINGS.filter(({ id }) => ids.includes(id)),
+      );
+    const both = ["colors.base-300", "inverse.base-300"];
+    expect(named(both)).toEqual([
+      expect.stringContaining("**Third surface** (colors.base-300) isn't named in bold in"),
+    ]);
+    expect(
+      new Set(THEME_SETTINGS.filter(({ id }) => both.includes(id)).map((s) => s.group)).size,
+    ).toBe(2);
+  });
+
   it("fails a setting added to the description without a line in the help", () => {
     const shadow = THEME_SETTINGS.find(({ id }) => id === "shadow");
     if (shadow === undefined) throw new Error("no shadow setting");

@@ -81,10 +81,10 @@ const brand = () =>
 
 /**
  * Sets the theme's brand colour to `hex` in the Theme tab: at once on Enter, nothing asked (LF-15).
- * `starting` runs just before Enter. The hex codes are Advanced mode's (#1269, LF-16).
+ * `starting` runs just before Enter. Its hex code is in *Every colour*, opened before (TS-20).
  */
 async function brandColour(hex: string, starting: () => void = () => undefined) {
-  const field = page.getByRole("textbox", { name: "Brand hex code" });
+  const field = page.getByRole("textbox", { name: "Brand hex code", exact: true });
   await field.selectText();
   await page.keyboard.type(hex);
   starting();
@@ -92,12 +92,12 @@ async function brandColour(hex: string, starting: () => void = () => undefined) 
 }
 
 test("a colour of the theme reaches the browser in under 100 ms", async () => {
-  // A colour's hex code, which Simple mode doesn't show (#1269): typed, the change is made on Enter
-  // alone, so the time is the change's, not a picker's drag (#1337).
-  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
   // Site › Show Theme Tab: the Theme tab wherever the panels put it, as a strip of icons on a
   // smaller screen (#1166).
   await chooseFromMenu(app, page, "Site", "Show Theme Tab");
+  // A colour's hex code, in a group that starts folded (TS-20): typed, the change is made on Enter
+  // alone, so the time is the change's, not a picker's drag (#1337).
+  await page.getByRole("button", { name: "Every colour", exact: true }).click();
   // The first change saves the person's own theme; the one timed is the second, once the first
   // has reached the browser.
   const initial = await brand();

@@ -131,7 +131,7 @@ describe("followThemeChange (#1316)", () => {
 
   it("ends a chosen preview at once when its change doesn't happen", async () => {
     const one = chosen(1);
-    expect(await followThemeChange(one, Promise.resolve(false))).toBe(false);
+    expect(await followThemeChange(one, Promise.resolve("declined"))).toBe("declined");
     expect(themePreviewOf(one).getState().preview).toBeUndefined();
   });
 
@@ -142,17 +142,20 @@ describe("followThemeChange (#1316)", () => {
     expect(themePreviewOf(one).getState().preview).toBeUndefined();
   });
 
-  it("leaves it to the page's CSS when the change happens", async () => {
-    const one = chosen(1);
-    expect(await followThemeChange(one, Promise.resolve(true))).toBe(true);
-    expect(themePreviewOf(one).getState().preview).toEqual({ theme: hue(1), chosen: true });
-  });
+  it.each(["changed", "already"] as const)(
+    "leaves it to the page's CSS when the theme has the colour (%s)",
+    async (outcome) => {
+      const one = chosen(1);
+      expect(await followThemeChange(one, Promise.resolve(outcome))).toBe(outcome);
+      expect(themePreviewOf(one).getState().preview).toEqual({ theme: hue(1), chosen: true });
+    },
+  );
 
   it("leaves a colour still being dragged", async () => {
     const one = session();
     previewTheme(one, hue(1));
     frames.run();
-    await followThemeChange(one, Promise.resolve(false));
+    await followThemeChange(one, Promise.resolve("declined"));
     expect(themePreviewOf(one).getState().preview).toEqual({ theme: hue(1), chosen: false });
   });
 });

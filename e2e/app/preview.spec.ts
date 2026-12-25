@@ -52,7 +52,7 @@ test("opens the site in the browser, and every edit reaches it", async ({ app, p
   await site.evaluate(() => Object.assign(window, { stillHere: true }));
   const before = await brand(site);
   await editor(page).right.getByRole("tab", { name: "Theme", exact: true }).click();
-  // Its picker: Simple mode's Theme tab shows no hex code (LF-16). At once, nothing asked (LF-15).
+  // Its picker: the Theme tab's open rows show no hex code (TS-20). At once, nothing asked (LF-15).
   await chooseColour(
     page,
     page.locator('[data-field="color.primary"]').getByRole("button", { name: "Brand" }),
@@ -66,17 +66,60 @@ test("opens the site in the browser, and every edit reaches it", async ({ app, p
   // Another page shown in the editor: the browser goes there. Out of the colour's field first,
   // where Ctrl/Cmd+K could be the field's; the Commands dialog's own search, among the panels' many.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("ControlOrMeta+k");
-  await page
-    .getByRole("dialog", { name: "Commands" })
-    .getByRole("combobox")
-    .pressSequentially("page not found");
-  await page
-    .getByRole("dialog", { name: "Commands" })
-    .getByRole("option", { name: "Page not found" })
-    .click();
+  await showPageNotFound(page);
   await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
   await expect(site.locator("h1")).toHaveText("Sorry, this page doesn't exist");
+});
+
+/** Shows the editor's *Page not found*, the starter site's other page, from the Commands dialog. */
+async function showPageNotFound(page: Page): Promise<void> {
+  await page.keyboard.press("ControlOrMeta+k");
+  const commands = page.getByRole("dialog", { name: "Commands" });
+  await commands.getByRole("combobox").pressSequentially("page not found");
+  await commands.getByRole("option", { name: "Page not found" }).click();
+}
+
+test("a browser still loading goes where the editor went, and Back stays Back (#2531)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const url = await previewAddress(app, page);
+  const site = await context.newPage();
+  // The page's script held back: it can't hear the editor, as one reloading can't.
+  const held = Promise.withResolvers<void>();
+  await site.route("**/__webforge/live.js", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  const asked = site.waitForRequest("**/__webforge/live.js");
+  await site.goto(url, { waitUntil: "commit" });
+  await asked;
+  await showPageNotFound(page);
+  await expect(editor(page).canvas.locator("h1")).toHaveText("Sorry, this page doesn't exist");
+  held.resolve();
+  await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
+
+  // Back: the home page, where it stays once its stream is open and it has had time to be told.
+  const connected = site.waitForResponse(/__webforge\/events\?page=index\.html/);
+  await site.goBack({ waitUntil: "commit" });
+  await connected;
+  await site.waitForTimeout(1_500);
+  await expect(site).toHaveURL(/\/index\.html$/);
+  await expect(site.locator("h1")).toHaveText("Welcome to our business");
+});
+
+test("a browser waiting for the first build goes where the editor went meanwhile (#2531)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const site = await context.newPage();
+  const url = await previewAddress(app, page);
+  const loading = site.goto(url, { waitUntil: "commit" });
+  await showPageNotFound(page);
+  await loading;
+  await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
 });
 
 /**

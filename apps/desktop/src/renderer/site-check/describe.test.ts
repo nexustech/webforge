@@ -152,7 +152,7 @@ describe("describePlace", () => {
     expect(
       name(
         at(
-          { kind: "theme" },
+          { kind: "theme", setting: "colors.primary" },
           { palette: "inverse", foreground: "primary", background: "base-100" },
         ),
       ),
@@ -160,7 +160,10 @@ describe("describePlace", () => {
     // In the Theme tab's words (#1174).
     expect(
       name(
-        at({ kind: "theme" }, { palette: "colors", foreground: "primary", background: "base-300" }),
+        at(
+          { kind: "theme", setting: "colors.primary" },
+          { palette: "colors", foreground: "primary", background: "base-300" },
+        ),
       ),
     ).toBe("Brand is hard to read on Third surface");
     expect(name(at({ kind: "address" }))).toBe("Site Settings › Web address");
@@ -187,7 +190,7 @@ describe("describeDetail", () => {
   });
 
   it("gives a ratio, a size in pixels or in MB, or nothing", () => {
-    const place = { kind: "theme" } as const;
+    const place = { kind: "theme", setting: "colors.primary" } as const;
     expect(inAdvanced(at(place, { ratio: 2.1, required: 4.5 }))).toBe("2.1:1, needs 4.5:1");
     // An icon's or a logo's, which needs less than text (#670).
     expect(inAdvanced(at(place, { ratio: 2.48, required: 3, drawn: "graphic" }))).toBe(
@@ -249,7 +252,7 @@ describe("describeDetail", () => {
   });
 
   it("shows no ratio and no file name in Simple mode, saying where on a gradient (#1738)", () => {
-    const theme = { kind: "theme" } as const;
+    const theme = { kind: "theme", setting: "colors.primary" } as const;
     const doc = site();
     const home = doc.pages[doc.homePageId];
     if (home === undefined) throw new Error("The starter site has no Home page");

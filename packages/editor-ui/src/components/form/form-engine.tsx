@@ -455,6 +455,7 @@ const TYPED: Readonly<Record<FieldKind, boolean>> = {
   action: false,
   font: false,
   pages: false,
+  block: false,
 };
 
 /** A list item's field the focus has left: the list's name, the item's id and the field's name. */

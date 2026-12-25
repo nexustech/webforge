@@ -130,6 +130,7 @@ function setUp(
     credentials: {
       get: async (key) => keys.get(key) ?? null,
       has: async (key) => keys.has(key),
+      names: async (prefix) => [...keys.keys()].filter((key) => key.startsWith(prefix)),
       set: async (key, secret) => {
         await options.keeping?.();
         keys.set(key, secret);
@@ -139,6 +140,7 @@ function setUp(
         keys.delete(key);
       },
     },
+    gitHub: { offered: false, clientId: undefined },
     signIn: {
       start: async () =>
         options.signIn === "cancelled"
@@ -776,6 +778,44 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     });
     await service.update({ provider: { kind: "server", baseUrl: "https://other.example.com/v1" } });
     expect((await service.status()).enabled).toBe(false);
+  });
+
+  it("is off, asks nothing and sends nothing with a provider only a newer version knows (6.37a)", async () => {
+    // Turned on and allowed on the site, then another provider chosen in a newer version.
+    const before = setUp({ project: PROJECT });
+    await before.service.signIn("browser");
+    await before.service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+    await before.service.setSiteConsent(SESSION, true);
+    const path = join(before.dir, "assistant.json");
+    const file = {
+      ...JSON.parse(await fs.readFile(path, "utf8")),
+      provider: { kind: "copilot" },
+      consentReach: { reach: "copilot" },
+    };
+    await fs.writeFile(path, JSON.stringify(file));
+
+    const { service, fetchFn } = setUp({ project: PROJECT, dir: before.dir });
+    const newer = {
+      enabled: false,
+      provider: { kind: "newer-version" },
+      reach: "newer-version",
+      consentReach: { reach: "newer-version" },
+    };
+    expect(await service.status()).toMatchObject(newer);
+    // Main never takes the window's word that it may be turned on.
+    expect(await service.setEnabled(true, ASSISTANT_CONSENT_VERSION)).toMatchObject(newer);
+    expect(await service.send(SESSION, "Hello", {})).toEqual({ status: "consent-needed" });
+    expect(await service.models()).toEqual({ status: "consent-needed" });
+    expect(await service.setKey("a-key")).toEqual({ status: "failed" });
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    // Another chosen here: asked for its consent, with the site's answer still kept.
+    expect(await service.update({ provider: { kind: "openrouter" } })).toMatchObject({
+      enabled: false,
+      provider: { kind: "openrouter" },
+    });
+    await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+    expect(await service.siteConsent(SESSION)).toEqual({ asked: true, allowed: true });
   });
 
   it("opens only a web address the reply holds, from main's own conversation", async () => {

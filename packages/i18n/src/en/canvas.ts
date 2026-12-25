@@ -186,8 +186,15 @@ export const canvas = {
   "canvas.cantShow.name": "Item that can’t be shown",
   // As a sentence names it: "Deleted item that can’t be shown" (D2).
   "canvas.cantShow.inSentence": "item that can’t be shown",
-  // One of the site's own components (named by the person) that nothing draws yet (C1, #2159).
+  // One of the site's own components (named by the person) with nothing to show on the canvas: not
+  // drawn yet (C1, #2159), then why it can't be (C4, #2162).
   "canvas.notReady": "“{name}” isn’t ready to show yet.",
+  "canvas.own.untrusted": "“{name}” has code you haven’t confirmed, so it isn’t shown.",
+  "canvas.own.values":
+    "“{name}” can’t be shown with what’s in it now. Change it in the Edit panel.",
+  "canvas.own.code":
+    "“{name}” can’t be shown, because something is wrong in its code. You can delete it, or ask whoever made it to fix it.",
+  "canvas.own.empty": "“{name}” has nothing to show. Change it in the Edit panel.",
   "editPanel.cantShow":
     "This version of {appName} can’t show this item, so there’s nothing in it to edit. It’s kept in your site, as it was: to edit it, open the site in the version it came from.",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).
@@ -231,6 +238,8 @@ export const canvas = {
   "editPanel.group.locked": "Some options here are off for now: each says why under it.",
   /** A group heading's description when a setting in it is set here, beside its dot (#1517). */
   "editPanel.group.changed": "Changed",
+  // A folded group with a warning in it: on its heading, for the pointer and a screen reader.
+  "editPanel.group.warned": "Something here has a warning: open the group to see it.",
   // The Edit panel's groups (UX-13): Ctrl/Cmd + Enter on a group's title opens or closes them all.
   "editPanel.expandAll": "Expand All",
   "editPanel.collapseAll": "Collapse All",

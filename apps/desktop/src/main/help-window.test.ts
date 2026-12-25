@@ -41,6 +41,7 @@ function fakeWindow() {
     setBackgroundColor: vi.fn(),
     webContents: {
       send: vi.fn(),
+      setZoomFactor: vi.fn(),
       isLoading: () => loading,
       setWindowOpenHandler: vi.fn((handler: () => { action: string }) => {
         openHandler = handler;
@@ -130,6 +131,14 @@ describe("the Help window (5.4b, HP-10)", () => {
     const plain = setUp();
     plain.help.open({ page: "the-editor" });
     expect(plain.options[0]?.webPreferences?.zoomFactor).toBe(1);
+  });
+
+  it("follows the interface zoom while it's open", () => {
+    const { help, made } = setUp();
+    help.setZoom(1.5);
+    help.open({});
+    help.setZoom(0.8);
+    expect(made[0]?.raw.webContents.setZoomFactor).toHaveBeenCalledExactlyOnceWith(0.8);
   });
 
   it("moves the open window to another page and brings it to the front, rather than opening another", () => {

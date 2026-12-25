@@ -22,8 +22,8 @@ const HEX = /^#?([0-9a-f]{6})$/i;
  * One of the theme's colours in the Theme tab (2.3a, F-DS-2): Webforge's colour picker (5.26) and
  * the colour's hex code, each changing it once the person is done (the picker closed, Enter, or the
  * box left), and under them what its contrast with the colours it's used with lacks, below WCAG AA,
- * with a shade that reads, one click away (#1174). Simple mode's Theme tab leaves the code out
- * (LF-16). With `preview`, the page shows each colour while it's dragged (5.30).
+ * with a shade that reads, one click away (#1174). The Theme tab's open rows leave the code out
+ * (TS-20). With `preview`, the page shows each colour while it's dragged (5.30).
  */
 export function ThemeColorField({
   id,
@@ -53,11 +53,12 @@ export function ThemeColorField({
     onCommit();
   };
 
-  const { warnings, code = true, suggestion } = field;
+  const { warnings, code = true } = field;
+  const suggestion = field.suggestion?.();
   const suggested = suggestion === undefined ? undefined : oklchSchema.safeParse(suggestion.value);
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {/* Its colour is a change once it closes, not at every step of a drag, which only shows
             it (5.30); the stored colour shows again when a change is declined (D7). */}
         <ColourPicker
@@ -78,7 +79,8 @@ export function ThemeColorField({
             <Input
               id={hexId}
               aria-labelledby={`${labelId} ${hexLabelId}`}
-              className="w-0 flex-1 font-mono text-xs"
+              // Room for a whole code, "#405f39": under the swatch where the column is too narrow.
+              className="w-0 min-w-[calc(7ch+1.25rem)] flex-1 font-mono text-xs"
               value={text}
               spellCheck={false}
               disabled={disabled}

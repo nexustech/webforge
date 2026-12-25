@@ -16,6 +16,7 @@ export {
   useEditorLevel,
 } from "./components/edit/editor-level.js";
 export { FieldRenderersProvider } from "./components/edit/field-context.js";
+export { optionGroupKey } from "./components/edit/field-list.js";
 export type {
   /** @public: docs/ui-rules.md, "Every control can be found, reached and understood" */
   FieldAvailability,
@@ -29,6 +30,7 @@ export type {
   PlainFieldKind,
 } from "./components/edit/field-spec.js";
 export { fieldOff } from "./components/edit/field-spec.js";
+export { HelpAmong } from "./components/edit/help-among.js";
 export { moveReasons } from "./components/edit/list-field.js";
 export { PasswordInput } from "./components/edit/password-input.js";
 export {

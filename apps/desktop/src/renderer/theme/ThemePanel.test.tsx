@@ -1,21 +1,18 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
+import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
-import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
+import { DEFAULT_THEME, oneOffUsesIn, themeIdSchema } from "@webforge/model";
+import { readableShade } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
-import {
-  preferencesForTest,
-  registriesForTest,
-  sessionWith,
-  siteWideForTest,
-} from "../testing/fixtures.js";
+import { registriesForTest, sessionWith, siteWideForTest } from "../testing/fixtures.js";
 import {
   ownThemesForTest,
+  paleBrand,
   themePanelDepsForTest,
   themePanelPropsForTest,
 } from "../testing/theme-fixtures.js";
@@ -23,10 +20,37 @@ import { registerThemePanel } from "./register-theme-panel.js";
 import { createStudio } from "./studio/studio-state.js";
 import { ThemePanel } from "./ThemePanel.js";
 
+// Watched, not changed: which colours a shade is worked out for.
+vi.mock("@webforge/themes", async (original) => {
+  const actual = await original<typeof import("@webforge/themes")>();
+  return { ...actual, readableShade: vi.fn(actual.readableShade) };
+});
+
+vi.mock("@webforge/model", async (original) => {
+  const actual = await original<typeof import("@webforge/model")>();
+  return { ...actual, oneOffUsesIn: vi.fn(actual.oneOffUsesIn) };
+});
+
 afterEach(cleanup);
 
 /** A colour's picker (5.26): its swatch button, named by the colour. */
 const colourPicker = (name: string) => screen.getByRole("button", { name });
+
+/** The option groups' headings, each with whether it's open, as they're drawn. */
+const groups = () =>
+  Object.fromEntries(
+    screen
+      .getAllByRole("button")
+      .filter((each) => each.closest("[data-field-group-heading]") !== null)
+      .map((each) => [
+        // Its name alone, without what a screen reader is told of its marks.
+        [...each.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)?.textContent,
+        each.getAttribute("aria-expanded") === "true",
+      ]),
+  );
+
+/** Opens, or folds, the option group `name` by its heading. */
+const toggleGroup = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
 const labels = (session: ReturnType<typeof sessionWith>) =>
   session.history.entries().map((entry) => entry.label);
@@ -43,8 +67,8 @@ describe("the Theme tab (2.3a)", () => {
     expect(panels.list()).toEqual([]);
   });
 
-  it("shows the theme as rows in groups: its preset, colours, fonts, sizes and tokens", () => {
-    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} advanced />);
+  it("shows the theme as rows in groups: its preset, colours, fonts, sizes and tokens", async () => {
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} />);
 
     expect(screen.getByRole("heading", { name: "Theme: Light" })).toBeTruthy();
     expect((screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement).value).toBe(
@@ -59,12 +83,14 @@ describe("the Theme tab (2.3a)", () => {
     expect(
       (screen.getByRole("combobox", { name: "Font pairing" }) as HTMLSelectElement).value,
     ).toBe("simple");
+    await toggleGroup("Size of each kind of text");
     expect((screen.getByRole("combobox", { name: "Heading 1" }) as HTMLSelectElement).value).toBe(
       "5xl",
     );
     expect((screen.getByRole("combobox", { name: "Card style" }) as HTMLSelectElement).value).toBe(
       "flat",
     );
+    await toggleGroup("Effects");
     expect(screen.getByRole("switch", { name: "Depth on buttons and fields" })).toBeTruthy();
   });
 
@@ -81,9 +107,10 @@ describe("the Theme tab (2.3a)", () => {
 
   it("makes a token's change one labelled step", async () => {
     const session = sessionWith();
-    render(<ThemePanel {...themePanelPropsForTest()} session={session} advanced />);
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
 
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Card style" }), "raised");
+    await toggleGroup("Size of each kind of text");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Heading 2" }), "4xl");
 
     const theme = session.history.document.getState().theme;
@@ -104,35 +131,32 @@ describe("the Theme tab (2.3a)", () => {
     expect(await screen.findByRole("heading", { name: "Theme: Atelier" })).toBeTruthy();
   });
 
-  it("says when a colour is hard to read with those it's used with, in words, the ratio in Advanced mode (WCAG AA, #1174)", () => {
-    const site = starterSite();
+  it("says when a colour is hard to read with those it's used with, in words, with the ratio beside its code (WCAG AA, #1174)", async () => {
     // A pale brand colour: its own text, and the brand as text on the page, both fail.
-    site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
-    const { unmount } = render(
-      <ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(paleBrand())} />);
 
-    const row = (name: string) => {
-      const found = colourPicker(name).closest("[data-field]");
-      if (!(found instanceof HTMLElement)) throw new Error(`no ${name} row`);
+    const row = (field: string) => {
+      const found = document.querySelector<HTMLElement>(`[data-field="${field}"]`);
+      if (found === null) throw new Error(`no ${field} row`);
       return found;
     };
     // As Site Check's row says it.
-    expect(within(row("Brand")).getByText("Text on Brand is hard to read on Brand")).toBeTruthy();
-    expect(within(row("Brand")).getByText("Brand is hard to read on Surface")).toBeTruthy();
-    expect(row("Accent").textContent).not.toMatch(/hard to read/);
-    unmount();
-
-    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} advanced />);
     expect(
-      within(row("Brand")).getByText(/^Brand is hard to read on Surface: [\d.]+:1, needs 4\.5:1$/),
+      within(row("color.primary")).getByText("Text on Brand is hard to read on Brand"),
+    ).toBeTruthy();
+    expect(within(row("color.primary")).getByText("Brand is hard to read on Surface")).toBeTruthy();
+    expect(row("color.secondary").textContent).not.toMatch(/hard to read/);
+
+    await toggleGroup("Every colour");
+    expect(
+      within(row("everyColour.primary")).getByText(
+        /^Brand is hard to read on Surface: [\d.]+:1, needs 4\.5:1$/,
+      ),
     ).toBeTruthy();
   });
 
   it("offers a shade that reads beside a colour that doesn't, which takes the warnings away in one step (#1174)", async () => {
-    const site = starterSite();
-    site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
-    const session = sessionWith(site);
+    const session = sessionWith(paleBrand());
     render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Use a darker shade Brand" }));
@@ -147,14 +171,232 @@ describe("the Theme tab (2.3a)", () => {
     expect(screen.queryByRole("button", { name: /shade/ })).toBeNull();
   });
 
-  it("shows no codes in Simple mode: no hex codes, and one text size for the site (LF-16)", async () => {
+  it.each(["simple", "advanced"] as const)(
+    "shows no codes as it opens in %s mode, and codes once a group with them is opened (TS-20)",
+    async (level) => {
+      // Hard to read, so its row has a warning.
+      const site = paleBrand();
+      const { container } = render(
+        <ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />,
+        { wrapper: atLevel(level) },
+      );
+
+      // Codes shown or said, but what every colour picker's swatch is described by in Advanced mode.
+      const codes = () => simpleModeCodesIn(container).filter((each) => !swatchCodes.has(each));
+      const swatchCodes = new Set(
+        level === "simple"
+          ? []
+          : [...container.querySelectorAll('[data-slot="colour-picker-trigger"] .sr-only')].map(
+              (each) => each.textContent ?? "",
+            ),
+      );
+      // No code, ratio, px, file name or protocol (UI rules §8.3, #1738).
+      expect(screen.getAllByText(/hard to read/).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(codes()).toEqual([]);
+
+      for (const group of ["Every colour", "Size of each kind of text"]) {
+        await toggleGroup(group);
+        expect(codes(), group).not.toEqual([]);
+        await toggleGroup(group);
+        expect(codes(), group).toEqual([]);
+      }
+    },
+  );
+
+  it("starts with the same groups folded in either mode, and none with Copy (TS-20)", () => {
+    const drawn = (["simple", "advanced"] as const).map((level) => {
+      render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} />, {
+        wrapper: atLevel(level),
+      });
+      const shown = groups();
+      // Nothing to paste into here, so nothing to copy.
+      expect(screen.queryByRole("button", { name: /^Copy / })).toBeNull();
+      cleanup();
+      return shown;
+    });
+    expect(drawn[0]).toEqual({
+      Theme: true,
+      Colours: true,
+      "Colours from an image": false,
+      "Your colours": false,
+      "Every colour": false,
+      "Reversed sections": false,
+      Fonts: true,
+      "Text sizes": true,
+      "Size of each kind of text": false,
+      "Weight and line height": false,
+      Animations: true,
+      Headings: true,
+      Buttons: true,
+      Links: false,
+      Corners: true,
+      Images: true,
+      Cards: true,
+      Sections: true,
+      Spacing: true,
+      Shadows: true,
+      Borders: false,
+      Effects: false,
+    });
+    expect(drawn[1]).toEqual(drawn[0]);
+  });
+
+  it("names each row once with every group open, and shows a colour's change in both its rows", async () => {
     const session = sessionWith();
     const { container } = render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
+    for (const heading of container.querySelectorAll('button[aria-expanded="false"]')) {
+      fireEvent.click(heading);
+    }
+    expect(Object.values(groups())).not.toContain(false);
 
-    expect(screen.queryByRole("textbox", { name: /hex code/ })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Heading 1" })).toBeNull();
-    // Nor a ratio, px, a file name or a protocol, shown or said (UI rules §8.3, #1738).
-    expect(simpleModeCodesIn(container)).toEqual([]);
+    for (const attribute of ["id", "data-field"]) {
+      const all = [...container.querySelectorAll(`[${attribute}]`)].map((each) =>
+        each.getAttribute(attribute),
+      );
+      expect(all.length).toBeGreaterThan(0);
+      expect(all.filter((each, index) => all.indexOf(each) !== index)).toEqual([]);
+    }
+
+    const swatches = () =>
+      ["color.primary", "everyColour.primary"].map((name) =>
+        container
+          .querySelector<HTMLElement>(`[data-field="${name}"] [data-swatch]`)
+          ?.style.getPropertyValue("--swatch"),
+      );
+    const [before] = swatches();
+    const hex = container.querySelector('[data-field="everyColour.primary"] input');
+    if (hex === null) throw new Error("no code");
+    fireEvent.change(hex, { target: { value: "#b45309" } });
+    fireEvent.keyDown(hex, { key: "Enter" });
+    fireEvent.blur(hex);
+    await vi.waitFor(() => expect(labels(session)).toEqual(["Changed brand colour"]));
+    const after = swatches();
+    expect(after[0]).toBeTruthy();
+    expect(after[0]).toBe(after[1]);
+    expect(after[0]).not.toBe(before);
+  });
+
+  it("changes a colour only Every colour has, and one text style's size, a step each", async () => {
+    const session = sessionWith();
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
+    await toggleGroup("Every colour");
+    const hex = screen.getByRole("textbox", { name: "Neutral hex code" });
+    await userEvent.clear(hex);
+    await userEvent.type(hex, "#223344{Enter}");
+    await vi.waitFor(() => expect(labels(session)).toEqual(["Changed Neutral colour"]));
+
+    await toggleGroup("Size of each kind of text");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Small text" }), "base");
+    expect(labels(session)).toEqual(["Changed Neutral colour", "Changed text size for Small text"]);
+    // Sized one by one, so Text size, in either mode, says so.
+    expect((screen.getByRole("combobox", { name: "Text size" }) as HTMLSelectElement).value).toBe(
+      "own",
+    );
+  });
+
+  it("changes a reversed colour, and a style's weight and line height, a step each (TS-23)", async () => {
+    const session = sessionWith();
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
+    const before = session.history.document.getState().theme.colors.primary;
+    await toggleGroup("Reversed sections");
+    const hex = screen.getByRole("textbox", { name: "Brand hex code" });
+    await userEvent.clear(hex);
+    await userEvent.type(hex, "#223344{Enter}");
+    await vi.waitFor(() =>
+      expect(labels(session)).toEqual(["Changed Brand colour in reversed sections"]),
+    );
+    expect(session.history.document.getState().theme.colors.primary).toEqual(before);
+
+    await toggleGroup("Weight and line height");
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Heading 1 weight" }),
+      "Light",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Heading 1 line height" }),
+      "Relaxed",
+    );
+    expect(session.history.document.getState().theme.typeScale.h1).toMatchObject({
+      weight: 300,
+      leading: "relaxed",
+    });
+    expect(labels(session).slice(1)).toEqual([
+      "Changed text style for Heading 1",
+      "Changed text style for Heading 1",
+    ]);
+  });
+
+  it("adds a colour of the person's own, and finds those outside the theme, in Your colours (TS-23)", async () => {
+    const site = starterSite();
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "Section",
+      props: { id: "one", lookBackground: "[#1f6feb]", content: [] },
+    });
+    const session = sessionWith(site);
+    const walked = vi.mocked(oneOffUsesIn);
+    walked.mockClear();
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
+    // The whole site is walked for them, so not while the group is folded.
+    expect(walked).not.toHaveBeenCalled();
+
+    await toggleGroup("Your colours");
+    expect(screen.getByRole("heading", { name: "Colours outside your theme" })).toBeTruthy();
+    // Its group's heading names Your colours already.
+    expect(screen.queryByRole("heading", { name: "Your colours" })).toBeNull();
+    expect(screen.getByText("Used once")).toBeTruthy();
+    expect(walked).toHaveBeenCalledTimes(1);
+
+    // Found, hidden and found again while a search is typed: the same site isn't walked again.
+    const search = screen.getByRole("searchbox");
+    await userEvent.type(search, "colours outside");
+    expect(screen.getByRole("heading", { name: "Colours outside your theme" })).toBeTruthy();
+    await userEvent.type(search, "x");
+    expect(screen.queryByRole("heading", { name: "Colours outside your theme" })).toBeNull();
+    await userEvent.clear(search);
+    expect(screen.getByRole("heading", { name: "Colours outside your theme" })).toBeTruthy();
+    expect(walked).toHaveBeenCalledTimes(1);
+
+    // The page is beside the tab, so a use is selected on it at once.
+    await userEvent.click(screen.getByRole("button", { name: /^Show Section on / }));
+    expect(session.ui.getState().nodeId).toBe("one");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add a Colour" }));
+    await vi.waitFor(() => expect(labels(session)).toEqual(["Added colour “Colour 1”"]));
+    expect(screen.getByRole("textbox", { name: "Colour 1: its name" })).toBeTruthy();
+    expect(walked).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers colours from an image, in a group of its own (TS-23)", async () => {
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} />);
+    expect(screen.queryByRole("button", { name: "Colours from an Image…" })).toBeNull();
+    await toggleGroup("Colours from an image");
+    expect(screen.getByRole("button", { name: "Colours from an Image…" })).toBeTruthy();
+  });
+
+  it("finds a folded group's rows by the group's name, open while searched", async () => {
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} />);
+    await userEvent.type(screen.getByRole("searchbox"), "every col");
+    expect(groups()).toEqual({ "Every colour": true });
+    expect(screen.getByRole("textbox", { name: "Neutral hex code" })).toBeTruthy();
+  });
+
+  it("asks for a shade for the open rows only, while the groups are folded (#1174)", () => {
+    const asked = vi.mocked(readableShade);
+    asked.mockClear();
+    render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith()} />);
+    expect(asked.mock.calls.map(([, role]) => role)).toEqual([
+      "primary",
+      "secondary",
+      "accent",
+      "base-100",
+      "base-content",
+    ]);
+  });
+
+  it("sets every style's size at once with Text size (LF-16)", async () => {
+    const session = sessionWith();
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} />);
     const size = screen.getByRole("combobox", { name: "Text size" }) as HTMLSelectElement;
     expect([...size.options].map((option) => option.text)).toEqual([
       "Smaller",
@@ -180,7 +422,7 @@ describe("the Theme tab (2.3a)", () => {
     );
   });
 
-  it("says Your own for sizes set one by one, in Theme Studio or Advanced mode (LF-16)", () => {
+  it("says Your own for sizes set one by one, one style at a time (LF-16)", () => {
     const site = starterSite();
     site.theme.typeScale.h2.size = "4xl";
     render(<ThemePanel {...themePanelPropsForTest()} session={sessionWith(site)} />);
@@ -190,12 +432,11 @@ describe("the Theme tab (2.3a)", () => {
     expect(size.selectedOptions[0]?.text).toBe("Your own");
   });
 
-  it("changes a colour from its hex code at once in Advanced mode, asking nothing (LF-15)", async () => {
+  it("changes a colour from its hex code at once, asking nothing (LF-15)", async () => {
     const session = sessionWith();
     const siteWide = siteWideForTest();
-    render(
-      <ThemePanel {...themePanelPropsForTest()} session={session} siteWide={siteWide} advanced />,
-    );
+    render(<ThemePanel {...themePanelPropsForTest()} session={session} siteWide={siteWide} />);
+    await toggleGroup("Every colour");
 
     const hex = screen.getByRole("textbox", { name: "Accent hex code" });
     await userEvent.clear(hex);
@@ -309,36 +550,37 @@ describe("the Theme tab's reveal (3.12, CT-3)", () => {
     remove();
   });
 
-  it("reveals Simple mode's Text size for a text style's size, and the style's own in Advanced", () => {
+  it("opens a folded group to show the field a request names, in either mode (TS-20)", () => {
+    for (const level of ["simple", "advanced"] as const) {
+      const { panels } = registriesForTest();
+      const remove = registerThemePanel(panels, sessionWith(), themePanelDepsForTest());
+      const Theme = panels.list()[0]?.component;
+      if (Theme === undefined) throw new Error("not registered");
+      // As the Edit panel's "Theme's: Heading 2" asks (provenance).
+      panels.show("theme", "textSize.h2");
+      render(<Theme />, { wrapper: atLevel(level) });
+      const row = document.querySelector('[data-field="textSize.h2"]');
+      expect(row?.contains(document.activeElement)).toBe(true);
+      // Its group alone: the others stay as they were.
+      expect(groups()).toMatchObject({ "Size of each kind of text": true, "Every colour": false });
+      cleanup();
+      remove();
+    }
+  });
+
+  it("keeps a group as it was left while another tab is shown, through a change of mode", async () => {
     const { panels } = registriesForTest();
     const remove = registerThemePanel(panels, sessionWith(), themePanelDepsForTest());
     const Theme = panels.list()[0]?.component;
     if (Theme === undefined) throw new Error("not registered");
-    // As the Edit panel's "Theme's: Heading 2" asks (provenance), in Simple mode (LF-16).
-    panels.show("theme", "textSize.h2");
-    const { unmount } = render(<Theme />);
-    expect(
-      document.querySelector('[data-field="textScale"]')?.contains(document.activeElement),
-    ).toBe(true);
+    const { unmount } = render(<Theme />, { wrapper: atLevel("simple") });
+    await toggleGroup("Every colour");
+    await toggleGroup("Buttons");
+    // Another tab shown: this one isn't drawn.
     unmount();
+    render(<Theme />, { wrapper: atLevel("advanced") });
+    expect(groups()).toMatchObject({ "Every colour": true, Buttons: false, Links: false });
     remove();
-
-    const advanced = preferencesForTest({
-      preferences: { editorLevel: "advanced" },
-    });
-    const removeAdvanced = registerThemePanel(
-      panels,
-      sessionWith(),
-      themePanelDepsForTest({ preferences: advanced }),
-    );
-    const InMode = panels.list()[0]?.component;
-    if (InMode === undefined) throw new Error("not registered");
-    panels.show("theme", "textSize.h2");
-    render(<InMode />);
-    expect(
-      document.querySelector('[data-field="textSize.h2"]')?.contains(document.activeElement),
-    ).toBe(true);
-    removeAdvanced();
   });
 
   it("opens Theme Studio's Sections and elements at a kind's look", () => {

@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add images and files to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Media
@@ -15,7 +15,7 @@ updated: 2026-12-24
 
 - Click **Add Images or Files…**, or drag files from your computer onto the Media panel. If adding them takes more than a second, a notice counts them in, such as _3 of 20 added_, and **Add Images or Files…** waits until they're in. **Cancel** stops it before the next one: those already in stay, and the notice says _Added 3 of 20 to Media_, with **Undo**. If something goes wrong partway, those already in stay too, and {appName} says why the rest didn't come in.
 - Paste an image onto the page and it's added to Media.
-- In an image option, **Add a New Image…** adds one and places it straight away. If you close the picker or select another element before it's in, it's added to Media but not placed, and **Cancel** on its notice places nothing either.
+- In an image option, **Add a New Image…** adds one and places it straight away. It takes images only. If you close the picker or select another element before it's in, it's added to Media but not placed, and **Cancel** on its notice places nothing either.
 
 {appName} takes:
 
@@ -33,7 +33,7 @@ Select an image in Media to see:
 - **Alt text:** a short description for people who can't see the image, such as "Fresh bread on the counter". It's used everywhere the image is placed, and search engines read it too. [Site Check](site-check.md) lists images without it.
 - **Focal point:** click the part of the image that must stay in view. When a shape or a small screen cuts the image to fit, that part stays.
 - **Crop:** _Original_, _Square_, _4:3_, _3:2_, _16:9_ or _3:4_, centred on the focal point.
-- **Replace…:** swaps in a new file everywhere the image is used. Its name, alt text and focal point stay. **Cancel** on its notice leaves the image as it was.
+- **Replace…:** swaps in one new image everywhere the image is used. Its name, alt text and focal point stay. **Cancel** on its notice leaves the image as it was.
 - **Delete:** if a page uses it, or a shared section not yet on a page does, {appName} asks first, saying how many pages use it, or which of those shared sections do; otherwise it goes at once. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it never asks, and a message says where it was used, with **Undo**. Either way, you can undo it.
 
 ## Placing an image
@@ -42,12 +42,14 @@ Image options in the Edit panel have **Choose an Image…**. Double-click an ima
 
 ## Files
 
-Files show their type and size, such as "Word file, 820 KB". To offer one on your site, [link to it](links.md) with the **File** kind of link. Only files something links to go on your website.
+Files show their type and size, such as "Word file, 820 KB". **Replace…** swaps in another file, but not an image. To offer one on your site, [link to it](links.md) with the **File** kind of link. Only files something links to go on your website.
 
 ## On your website
 
 When you export, {appName} makes each image in modern sizes for phones, tablets and computers. Each has a copy that older browsers can show. Images load as visitors scroll to them, so pages open quickly. Images and files that no page uses are left out.
 
 An image shown across the whole page, such as a section's background or a Hero's _Image behind the text_, looks best when its file is at least 2560 pixels wide: it then stays sharp on a large screen. {appName} never enlarges an image, so a smaller one looks a little soft there.
+
+An image can be up to 16,383 pixels tall on your website. Only a very long, narrow one is taller, such as a screenshot of a whole web page. If a page uses one, {appName} doesn't export or publish your site, or show its preview, and says which image it is. **Crop** it in Media, or replace it with a shorter one. {appName} also stops, and names the image, if its file is damaged: **Replace…** it.
 
 An image taken with a phone is shown the way up it was taken, in {appName} and on your website.

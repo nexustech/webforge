@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import { sha256 } from "@webforge/storage/hash";
 import { BUNDLE_MAX_NESTED } from "../../shared/ipc/site.js";
+import { bodyOf } from "../body-of.js";
 import { e2eSwitch } from "../e2e-hooks.js";
 
 /**
@@ -240,37 +241,6 @@ async function whereIs(
   }
   if (addresses.length === 0) return "unknown";
   return addresses.some(isLocalAddress) ? "local" : "elsewhere";
-}
-
-/**
- * The body of `response`, read as it comes, or `too-large` once it passes `limit` bytes, when it
- * stops reading: however the server sends it, chunked or compressed, with no length or a false one.
- */
-export async function bodyOf(
-  response: Response,
-  limit: number,
-): Promise<Uint8Array<ArrayBuffer> | "too-large"> {
-  const reader = response.body?.getReader();
-  if (reader === undefined) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel().catch(() => undefined);
-      return "too-large";
-    }
-    chunks.push(value);
-  }
-  const data = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    data.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return data;
 }
 
 /** The address `address` is, `//` taking `https:`; undefined when it isn't one. */

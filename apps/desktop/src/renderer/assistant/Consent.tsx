@@ -22,8 +22,12 @@ export type ConsentReach =
   | { readonly kind: "server"; readonly host: string }
   | { readonly kind: "this-computer" };
 
-/** Where requests go with the provider `status` names, for the consent's wording. */
-export function reachOf(status: AssistantStatus): ConsentReach {
+/**
+ * Where requests go with the provider `status` names, for the consent's wording; null for one only
+ * a newer version knows (6.37a), which nothing here can name and nothing is sent to.
+ */
+export function reachOf(status: AssistantStatus): ConsentReach | null {
+  if (status.provider.kind === "newer-version") return null;
   if (status.provider.kind === "openrouter") {
     return { kind: "openrouter", maker: status.model?.maker ?? null };
   }

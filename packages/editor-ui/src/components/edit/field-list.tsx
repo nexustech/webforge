@@ -1,10 +1,17 @@
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
-import { ChevronRightIcon, ClipboardPasteIcon, CopyIcon, RotateCcwIcon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  ClipboardPasteIcon,
+  CopyIcon,
+  RotateCcwIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
 import { LabelWithReason, reasonsShown, tipWithReason } from "../ui/disabled-reason.js";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../ui/dropdown-menu.js";
 import { EmptyState, LiveEmptyState } from "../ui/empty-state.js";
+import { describedBy } from "../ui/field-control.js";
 import { PointMenu, QUIET_CONTROL_CLASSES, useRowMenus } from "../ui/row-actions.js";
 import { WithTooltip } from "../ui/tooltip.js";
 import type {
@@ -13,7 +20,7 @@ import type {
   FieldGroup,
   OptionGroup,
 } from "./edit-panel-types.js";
-import { ChangedDot, FieldRow, marked, resettable } from "./field-row.js";
+import { ChangedDot, FieldRow, marked, resettable, warned } from "./field-row.js";
 import type { FieldKind } from "./field-spec.js";
 
 /** The groups of fields that name none (UX-13), by kind; each id is its translation key's. */
@@ -59,6 +66,12 @@ function optionGroupOf(field: EditPanelField): OptionGroup {
 }
 
 /**
+ * What the option group `id` on `tab` is known by among the closed ones (`closedGroups`): `tab:id`,
+ * for an app that starts one closed.
+ */
+export const optionGroupKey = (tab: FieldGroup, id: string): string => `${tab}:${id}`;
+
+/**
  * `fields` by option group, in the order each group's first field comes. A group is known as
  * `tab:id`: each tab's groups are its own, so closing Style's Text leaves Content's open.
  */
@@ -66,7 +79,7 @@ function optionGroupsOf(tab: FieldGroup, fields: readonly EditPanelField[]) {
   const groups = new Map<string, { id: string; label: string; fields: EditPanelField[] }>();
   for (const field of fields) {
     const { id, label } = optionGroupOf(field);
-    const key = `${tab}:${id}`;
+    const key = optionGroupKey(tab, id);
     const group = groups.get(key) ?? { id, label, fields: [] };
     group.fields.push(field);
     groups.set(key, group);
@@ -203,14 +216,18 @@ export function FieldList({
                 )
             : undefined;
         const bodyId = `${idPrefix}-group-${index}`;
+        // Folded over a field that shows a warning, its heading has the sign, as no one would see
+        // the field's own. Open, the field says what's wrong.
+        const warns = !open && inGroup.some(warned);
         // Copy takes the group's values; paste sets those of them that this group has too, of the
-        // same kind, and that can change now (SP-7). A line that leads elsewhere holds none.
+        // same kind, and that can change now (SP-7). A line that leads elsewhere holds none, nor
+        // does a block.
         const copy = () =>
           onCopy({
             group: key,
             values: new Map(
               inGroup
-                .filter((field) => field.kind !== "action")
+                .filter((field) => field.kind !== "action" && field.kind !== "block")
                 .map((field) => [field.name, { kind: field.kind, value: field.value }]),
             ),
           });
@@ -260,49 +277,67 @@ export function FieldList({
                   "sticky top-0 z-10 bg-panel shadow-[0_1px_0_var(--color-border)] hover:bg-[color-mix(in_oklab,var(--color-panel),var(--color-foreground)_6%)]",
               )}
             >
-              <button
-                id={`${bodyId}-title`}
-                type="button"
-                aria-expanded={open}
-                aria-controls={open ? bodyId : undefined}
-                className={cn(
-                  "flex h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
-                  "focus-visible:focus-ring-inset",
-                  changed.length > 0 ? "text-ring" : "text-foreground",
-                )}
-                data-changed={changed.length > 0 ? "" : undefined}
-                aria-describedby={dotted ? `${bodyId}-changed` : undefined}
-                onClick={() => onToggle(key)}
-                onContextMenu={menus.of(`group:${key}`).onContextMenu}
-                onKeyDown={(event) => {
-                  if (!(event.ctrlKey || event.metaKey)) return;
-                  // Ctrl/Cmd + Enter opens or closes every group, Cmd + Esc resets this one
-                  // (F-ED-27, UX-13). Not Ctrl + Esc: Windows opens the Start menu with it, and
-                  // the group's right-click menu resets it there (#290).
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    onToggleAll(all);
-                  } else if (event.key === "Escape" && event.metaKey && resetGroup !== undefined) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    resetGroup();
-                  }
-                }}
-              >
-                <ChevronRightIcon
-                  aria-hidden
-                  className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
-                />
-                {name}
-                {dotted ? (
-                  <>
-                    <ChangedDot />
-                    <span id={`${bodyId}-changed`} hidden>
-                      {t("editPanel.group.changed")}
-                    </span>
-                  </>
-                ) : null}
-              </button>
+              <WithTooltip tooltip={warns ? t("editPanel.group.warned") : undefined}>
+                <button
+                  id={`${bodyId}-title`}
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={open ? bodyId : undefined}
+                  className={cn(
+                    // At least 28 px: a long name takes a second line in a narrow column.
+                    "flex min-h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
+                    "focus-visible:focus-ring-inset",
+                    changed.length > 0 ? "text-ring" : "text-foreground",
+                  )}
+                  data-changed={changed.length > 0 ? "" : undefined}
+                  aria-describedby={describedBy(
+                    dotted ? `${bodyId}-changed` : undefined,
+                    warns ? `${bodyId}-warned` : undefined,
+                  )}
+                  onClick={() => onToggle(key)}
+                  onContextMenu={menus.of(`group:${key}`).onContextMenu}
+                  onKeyDown={(event) => {
+                    if (!(event.ctrlKey || event.metaKey)) return;
+                    // Ctrl/Cmd + Enter opens or closes every group, Cmd + Esc resets this one
+                    // (F-ED-27, UX-13). Not Ctrl + Esc: Windows opens the Start menu with it, and
+                    // the group's right-click menu resets it there (#290).
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      onToggleAll(all);
+                    } else if (
+                      event.key === "Escape" &&
+                      event.metaKey &&
+                      resetGroup !== undefined
+                    ) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      resetGroup();
+                    }
+                  }}
+                >
+                  <ChevronRightIcon
+                    aria-hidden
+                    className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+                  />
+                  {name}
+                  {dotted ? (
+                    <>
+                      <ChangedDot />
+                      <span id={`${bodyId}-changed`} hidden>
+                        {t("editPanel.group.changed")}
+                      </span>
+                    </>
+                  ) : null}
+                  {warns ? (
+                    <>
+                      <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0 text-warning" />
+                      <span id={`${bodyId}-warned`} hidden>
+                        {t("editPanel.group.warned")}
+                      </span>
+                    </>
+                  ) : null}
+                </button>
+              </WithTooltip>
               <PointMenu
                 menu={menus.of(`group:${key}`)}
                 label={name}
@@ -342,17 +377,20 @@ export function FieldList({
                   </>
                 )}
               />
-              <GroupButton label={t("editPanel.group.copy", { group: name })} onClick={copy}>
-                <CopyIcon />
-              </GroupButton>
+              {/* Both or neither: a copy with nowhere to paste it does nothing. */}
               {onPaste === undefined ? null : (
-                <GroupButton
-                  label={t("editPanel.group.paste", { group: name })}
-                  onClick={paste}
-                  why={reason(pasteWhy)}
-                >
-                  <ClipboardPasteIcon />
-                </GroupButton>
+                <>
+                  <GroupButton label={t("editPanel.group.copy", { group: name })} onClick={copy}>
+                    <CopyIcon />
+                  </GroupButton>
+                  <GroupButton
+                    label={t("editPanel.group.paste", { group: name })}
+                    onClick={paste}
+                    why={reason(pasteWhy)}
+                  >
+                    <ClipboardPasteIcon />
+                  </GroupButton>
+                </>
               )}
               {onResetToDefault === undefined ? null : (
                 <GroupButton

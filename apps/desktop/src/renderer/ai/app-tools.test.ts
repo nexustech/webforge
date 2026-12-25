@@ -144,7 +144,7 @@ describe("the window's own AI tools (4.9)", () => {
     ).found;
     const contrast = found.find((each) => each.rule === "contrast");
 
-    expect(contrast?.places).toContainEqual({ kind: "theme" });
+    expect(contrast?.places).toContainEqual({ kind: "theme", setting: "colors.base-content" });
     const atTheme = contrast?.places.flatMap((place, at) =>
       place.kind === "theme" ? [contrast.facts?.[at]] : [],
     );

@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
+import type { FontsApi } from "../../shared/ipc/fonts.js";
 import type { ItemPreviews } from "../editor/areas.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnThemes } from "../editor/own-themes.js";
@@ -15,6 +16,8 @@ type ThemeStudioDeps = {
   readonly ownThemes: OwnThemes;
   /** Its preview strip's drawings, on Desktop and Mobile, before and after a draft look (CT-11). */
   readonly itemPreviews: ItemPreviews;
+  /** The computer's fonts for the font picker: the preload API's (#668). */
+  readonly fonts: () => FontsApi;
 };
 
 /**
@@ -25,7 +28,7 @@ type ThemeStudioDeps = {
 export function registerThemeStudio(
   dialogs: WindowDialogRegistry,
   session: EditorSession,
-  { studio, siteWide, ownThemes, itemPreviews }: ThemeStudioDeps,
+  { studio, siteWide, ownThemes, itemPreviews, fonts }: ThemeStudioDeps,
 ): () => void {
   function Studio() {
     return (
@@ -35,6 +38,7 @@ export function registerThemeStudio(
         siteWide={siteWide}
         ownThemes={ownThemes}
         itemPreviews={itemPreviews}
+        fonts={fonts}
       />
     );
   }

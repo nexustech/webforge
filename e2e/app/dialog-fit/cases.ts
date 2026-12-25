@@ -213,6 +213,14 @@ const search = (label: string, text: string): Change => ({
   run: (target) => target.getByLabel(label).fill(text),
 });
 
+/** Theme Studio's tab `name`, opened from the menu: its panel, once it's drawn (#1687). */
+async function studioTab(app: WebforgeApp, page: Page, name: string): Promise<Locator> {
+  await chooseFromMenu(app, page, "Site", "Theme Studio…");
+  const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+  await studio.getByRole("tab", { name, exact: true }).click();
+  return shown(studio.getByRole("tabpanel", { name, exact: true }));
+}
+
 /**
  * Opens the picker of the seeded Hero's bottom padding grip with a click (#1830), checking the grip
  * is what's under the click, and the picker opens beside it and the band its side takes.
@@ -437,12 +445,8 @@ export const CASES: readonly FitCase[] = [
     name: "Colour picker",
     kind: "dialog",
     open: async ({ app, page }) => {
-      await chooseFromMenu(app, page, "Site", "Theme Studio…");
-      const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
-      await studio.getByRole("tab", { name: "Colours", exact: true }).click();
-      // Its panel shown before its swatch is clicked, not clicked into while it draws (#1687).
-      await shown(studio.getByRole("tabpanel", { name: "Colours" }));
-      await studio.getByRole("button", { name: "Brand Page", exact: true }).click();
+      const colours = await studioTab(app, page, "Colours");
+      await colours.getByRole("button", { name: "Brand Page", exact: true }).click();
       return shown(page.getByRole("dialog", { name: "Colour picker" }));
     },
   },
@@ -586,11 +590,8 @@ export const CASES: readonly FitCase[] = [
     name: "New Theme",
     kind: "dialog",
     open: async ({ app, page }) => {
-      await chooseFromMenu(app, page, "Site", "Theme Studio…");
-      const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
-      // It opens on the section it was last left on.
-      await studio.getByRole("tab", { name: "Themes", exact: true }).click();
-      await studio.getByRole("button", { name: "New Theme…" }).click();
+      const themes = await studioTab(app, page, "Themes");
+      await themes.getByRole("button", { name: "New Theme…" }).click();
       return shown(page.getByRole("dialog", { name: "New Theme" }));
     },
     changes: [leftWrong("Theme name", "")],
@@ -612,6 +613,16 @@ export const CASES: readonly FitCase[] = [
     open: async ({ page }) => {
       const panel = await sideTab(page, "Right", "Theme");
       await panel.getByRole("button", { name: /^Headings / }).click();
+      return shown(page.getByRole("dialog", { name: "Choose a font" }));
+    },
+  },
+  // The same picker over Theme Studio, which has the fonts too (5.60).
+  {
+    name: "Choose a Font, from Theme Studio",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      const text = await studioTab(app, page, "Text");
+      await text.getByRole("button", { name: /^Headings / }).click();
       return shown(page.getByRole("dialog", { name: "Choose a font" }));
     },
   },
@@ -1159,7 +1170,30 @@ export const CASES: readonly FitCase[] = [
     kind: "panel",
     open: ({ page }) => selectHero(page),
   },
-  ...["Site", "Theme", "Media"].map(
+  {
+    name: "the Theme panel",
+    kind: "panel",
+    open: ({ page }) => sideTab(page, "Right", "Theme"),
+    // The groups that start folded (TS-20): the longest rows, with codes and sizes.
+    changes: [
+      "Colours from an image",
+      "Your colours",
+      "Every colour",
+      "Reversed sections",
+      "Size of each kind of text",
+      "Weight and line height",
+    ].map(
+      (group): Change => ({
+        name: `${group} opened`,
+        run: async (panel) => {
+          const heading = panel.getByRole("button", { name: group, exact: true });
+          if ((await heading.getAttribute("aria-expanded")) !== "true") await heading.click();
+          await expect(heading).toHaveAttribute("aria-expanded", "true");
+        },
+      }),
+    ),
+  },
+  ...["Site", "Media"].map(
     (name): FitCase => ({
       name: `the ${name} panel`,
       kind: "panel",

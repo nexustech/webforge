@@ -124,6 +124,7 @@ describe("EditPanel", () => {
         ]}
         onChange={vi.fn()}
         onCommit={vi.fn()}
+        onPaste={vi.fn()}
       />,
     );
     const heading = document.querySelector<HTMLElement>("[data-field-group-heading]");
@@ -1056,6 +1057,14 @@ describe("style field renderers (1.14 part 2)", () => {
     expect(onResetToDefault).toHaveBeenCalledExactlyOnceWith(["padding"], "Spacing");
   });
 
+  it("has no Copy on a group where the panel can't paste", () => {
+    const props = { heading: "Hero", kind: "Hero", onChange: vi.fn(), onCommit: vi.fn() };
+    render(<EditPanel {...props} fields={styleFields} itemKey="a" />);
+    // The group is there, with neither: a copy with nowhere to go does nothing.
+    expect(screen.getByRole("button", { name: "Spacing" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Copy|Paste) / })).toBeNull();
+  });
+
   it("draws a line that leads elsewhere, and leaves it out of its group's copy (HH-1)", async () => {
     const onPaste = vi.fn();
     const run = vi.fn();
@@ -1490,6 +1499,53 @@ describe("style field renderers (1.14 part 2)", () => {
 
     // The Style tab's Text group, not the Content tab's of the same name.
     expect(onClosedGroupsChange).toHaveBeenLastCalledWith(["style:text"]);
+  });
+
+  it("marks a folded group that has a warning in it, and an open one by its field's own", async () => {
+    const text = { id: "text", label: "Text" };
+    render(
+      <EditPanel
+        kind="Heading"
+        heading="Heading"
+        single
+        fields={[
+          {
+            name: "bold",
+            kind: "toggle",
+            label: "Bold",
+            group: "content",
+            value: true,
+            optionGroup: text,
+            warning: "Hard to read",
+          },
+          {
+            name: "wide",
+            kind: "toggle",
+            label: "Wide",
+            group: "content",
+            value: true,
+            optionGroup: { id: "layout", label: "Layout" },
+          },
+        ]}
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup();
+    const heading = (name: string) => screen.getByRole("button", { name });
+    const said = "Something here has a warning: open the group to see it.";
+    const describes = (name: string) =>
+      document.getElementById(heading(name).getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(heading("Text").querySelector("svg.text-warning")).toBeNull();
+
+    await user.click(heading("Text"));
+    await user.click(heading("Layout"));
+    expect(heading("Text").querySelector("svg.text-warning")).not.toBeNull();
+    expect(describes("Text")).toBe(said);
+    expect(heading("Layout").querySelector("svg.text-warning")).toBeNull();
+
+    await user.click(heading("Text"));
+    expect(heading("Text").querySelector("svg.text-warning")).toBeNull();
   });
 
   it("shows a grey dot while a field uses Desktop's value on this device (UX-19)", () => {

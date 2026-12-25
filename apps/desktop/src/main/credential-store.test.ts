@@ -121,6 +121,23 @@ describe("createCredentialStore", () => {
     expect(await store.has("foreign")).toBe(false);
   });
 
+  it("lists the keys kept under a prefix, readable or not, and throws if the file can't be read (#2865)", async () => {
+    const file = fileIn(tempDir());
+    const store = createCredentialStore(file, cipher());
+    expect(await store.names("assistant/")).toEqual([]);
+    for (const key of ["assistant/a", "assistant/b", "mcp/assistant"]) await store.set(key, "x");
+    const unreadable = createCredentialStore(file, {
+      ...cipher(),
+      decryptString: async () => {
+        throw new Error("another computer's");
+      },
+    });
+    expect(await unreadable.get("assistant/a")).toBeNull();
+    expect(await unreadable.names("assistant/")).toEqual(["assistant/a", "assistant/b"]);
+    // A folder where the file would be can't be read as one.
+    await expect(createCredentialStore(tempDir(), cipher()).names("assistant/")).rejects.toThrow();
+  });
+
   it("saves, reads and deletes secrets by key", async () => {
     const store = createCredentialStore(fileIn(tempDir()), cipher());
     const key = publishCredentialKey("project-1", "live");

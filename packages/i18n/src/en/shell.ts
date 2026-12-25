@@ -166,6 +166,15 @@ export const shell = {
   "preview.notFound":
     "This page isn't in the preview. Go back to the home page, or open Preview again from {appName}.",
   "preview.notReady": "The preview isn't ready yet. Reload this page in a moment.",
+  // In a message's quotes, in place of the file name of an image no longer in Media.
+  "media.unnamedImage": "An image",
+  // The server's answer when a page or an image stops the site being built (#2859).
+  "preview.stopped.imageTooTall":
+    "The preview can't be shown: the image “{image}” is too tall. An image can be up to {max} pixels tall. In {appName}, crop it in Media, or replace it with a shorter one, then reload this page.",
+  "preview.stopped.unreadableImage":
+    "The preview can't be shown: the image “{image}” is larger than 50 megapixels, or its file is damaged. In {appName}, replace it in Media, then reload this page.",
+  "preview.stopped.reservedName":
+    "The preview can't be shown: Windows keeps the name of the page “{page}”, or its folder's, for itself. In {appName}, rename it in the Pages panel, then reload this page.",
   // Preview and Preview on Phone (3.2, F-PV-1).
   "preview.opened": "Opened in your browser",
   "preview.unpublished.one":
@@ -184,6 +193,13 @@ export const shell = {
   "preview.save.cut":
     "The page is longer than one image can hold, so it stops short of the end. Save it as a PDF to have all of it.",
   "preview.save.drawFailed": "{appName} couldn't draw the page. Try again in a moment.",
+  // The same, for a page being saved as an image or a PDF (#2859).
+  "preview.save.imageTooTall":
+    "The page can't be saved: the image “{image}” is too tall. An image can be up to {max} pixels tall. Crop it in Media, or replace it with a shorter one, and save the page again.",
+  "preview.save.unreadableImage":
+    "The page can't be saved: the image “{image}” is larger than 50 megapixels, or its file is damaged. Replace it in Media and save the page again.",
+  "preview.save.reservedName":
+    "The page can't be saved: Windows keeps the name of the page “{page}”, or its folder's, for itself. Rename it in the Pages panel and save the page again.",
   // A PDF that couldn't be made, even after a second go (#1508): the picture is the other way.
   "preview.save.pdfFailed":
     "{appName} couldn't make the PDF. Try again, or save the page as an image.",

@@ -98,6 +98,15 @@ export const FAKE_STATUS: AssistantStatus = {
   allowRetainingModels: false,
 };
 
+/** A provider chosen in a newer version, which this one doesn't know (6.37a): off. */
+export const NEWER_VERSION_STATUS: AssistantStatus = {
+  ...FAKE_STATUS,
+  enabled: false,
+  consentReach: { reach: "newer-version" },
+  provider: { kind: "newer-version" },
+  reach: "newer-version",
+};
+
 const DEFAULT_REPLY: FakeReply = {
   text: "I've rewritten the Hero's heading to say you open on Saturdays.",
   steps: [
@@ -280,6 +289,10 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     },
     finishSignIn: async () => ({ status: "signed-in" }),
     cancelSignIn: async () => null,
+    // Copilot isn't offered yet (6.37d).
+    gitHubCode: async () => ({ status: "not-offered" }),
+    gitHubSignedIn: async () => ({ status: "not-offered" }),
+    gitHubSignOut: async () => ({ status: "not-offered" }),
     setKey: async () => ({ status: "signed-in" }),
     models: async () => ({ status: "ok", models: [...(options.models ?? [FAKE_MODEL])] }),
     siteConsent: async (session) =>

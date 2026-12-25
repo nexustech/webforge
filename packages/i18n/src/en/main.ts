@@ -96,6 +96,7 @@ export const main = {
   "help.report.screenshot.fileType": "PNG image",
   "help.report.screenshot.saveTitle": "Save the Screenshot",
   "help.window.title": "{appName} Help",
+  "media.unnamedImage": "An image",
   "preview.notFound":
     "This page isn't in the preview. Go back to the home page, or open Preview again from {appName}.",
   "preview.notReady": "The preview isn't ready yet. Reload this page in a moment.",
@@ -104,6 +105,12 @@ export const main = {
   "preview.save.pdfTitle": "Save Page as PDF",
   "preview.save.pdfType": "PDF file",
   "preview.save.untitled": "Page",
+  "preview.stopped.imageTooTall":
+    "The preview can't be shown: the image “{image}” is too tall. An image can be up to {max} pixels tall. In {appName}, crop it in Media, or replace it with a shorter one, then reload this page.",
+  "preview.stopped.reservedName":
+    "The preview can't be shown: Windows keeps the name of the page “{page}”, or its folder's, for itself. In {appName}, rename it in the Pages panel, then reload this page.",
+  "preview.stopped.unreadableImage":
+    "The preview can't be shown: the image “{image}” is larger than 50 megapixels, or its file is damaged. In {appName}, replace it in Media, then reload this page.",
   "publish.keyFile.chooseTitle": "Choose Your Private Key File",
   "shell.menu.edit": "Edit",
   "shell.menu.file": "File",
@@ -113,9 +120,13 @@ export const main = {
   "site.keptCopy.fileNameUndated": "{name} (from before the update)",
   "site.keptCopy.saveDialogTitle": "Save the Copy from Before the Update",
   "site.keptCopy.versions": "{first} to {last}",
+  "site.media.chooseImagesTitle": "Add Images",
   "site.media.chooseTitle": "Add Images or Files",
+  "site.media.documentType": "Files",
   "site.media.fileType": "Images and files",
+  "site.media.imageType": "Images",
   "site.media.pastedImage": "Pasted image",
+  "site.media.replaceTitle": "Choose a Replacement",
   "site.newDialogTitle": "New Site",
   "site.openDialogTitle": "Open Site",
   "site.openFailed.damaged":

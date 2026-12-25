@@ -1,7 +1,12 @@
-import { Button, EditPanel, FieldRenderersProvider, toast } from "@webforge/editor-ui";
+import {
+  Button,
+  EditPanel,
+  type FieldRendererProps,
+  type FieldRenderers,
+  FieldRenderersProvider,
+  toast,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
-import type { Oklch } from "@webforge/model";
-import { isEssentialColour } from "@webforge/themes";
 import { PaletteIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -9,37 +14,44 @@ import type { StoreApi } from "zustand/vanilla";
 import type { FontsApi } from "../../shared/ipc/fonts.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnThemes } from "../editor/own-themes.js";
-import { endThemePreview, previewTheme } from "../editor/theme-preview.js";
 import { useDocument } from "../editor/use-document.js";
 import { themeFieldRenderers } from "../fields/index.js";
 import { SavingFirstNote } from "../shell/SavingFirstNote.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
+import { colourPreview, ImageColours, OneOffColours, OwnColours } from "./ThemeColourTools.js";
 import { type ThemeAsks, type ThemeSiteWide, themeName, withPaletteColor } from "./theme-edits.js";
 import {
   applyThemeTabChange,
-  shownField,
+  OWN_COLOURS_FIELD,
+  type ThemeTool,
   themeTabFields,
   themeTabSettingOf,
 } from "./theme-tab-fields.js";
+import type { ThemeTabState } from "./theme-tab-state.js";
 
-/**
- * What shows the Theme tab's colour `name` (`color.primary`) while it's dragged (5.30, OL-18): the
- * theme with it, on the canvas, until the picker closes.
- */
-const colourPreview = (session: EditorSession) => (name: string) => {
+/** What shows the Theme tab's colour `name` (`color.primary`) while it's dragged (5.30, OL-18). */
+const previewOf = (session: EditorSession) => (name: string) => {
   const setting = themeTabSettingOf(name);
-  if (setting?.kind !== "colour" || !isEssentialColour(setting.role)) return undefined;
-  const { role } = setting;
-  return {
-    show: (color: Oklch) =>
-      previewTheme(
-        session,
-        withPaletteColor(session.history.document.getState().theme, "colors", role, color),
-      ),
-    end: (chosen: boolean) => endThemePreview(session, chosen),
-  };
+  if (setting?.kind !== "colour") return undefined;
+  const { palette, role } = setting;
+  return colourPreview(session, (tokens, color) => withPaletteColor(tokens, palette, role, color));
 };
+
+/** The tab's blocks (5.60), by field: Theme Studio's own, drawn only while their group is open. */
+const BLOCKS: Readonly<Record<string, typeof OwnColours>> = {
+  [OWN_COLOURS_FIELD]: OwnColours,
+  imageColours: ImageColours,
+  oneOffColours: OneOffColours,
+} satisfies Readonly<Record<ThemeTool | typeof OWN_COLOURS_FIELD, unknown>>;
+
+/** The renderer of the tab's blocks, whose changes ask through `asks`. */
+function blockField(session: EditorSession, asks: ThemeAsks) {
+  return function BlockField({ name }: FieldRendererProps<"block">) {
+    const Tool = name === undefined ? undefined : BLOCKS[name];
+    return Tool === undefined ? null : <Tool session={session} asks={asks} inTab />;
+  };
+}
 
 /** Props of {@link ThemePanel}. */
 export type ThemePanelProps = {
@@ -54,23 +66,21 @@ export type ThemePanelProps = {
    */
   readonly ownThemes: OwnThemes;
   /**
-   * A field to reveal (CT-3): scrolled to and focused once drawn, then cleared. The Edit panel's
-   * *Same as theme (Corners: Medium)* asks for its token's.
+   * Which groups are folded, and a field to reveal (CT-3), scrolled to and focused once drawn, then
+   * cleared: the Edit panel's *Same as theme (Corners: Medium)* asks for its token's. The window's,
+   * as the tab isn't drawn while another is shown.
    */
-  readonly reveal: StoreApi<{ readonly field?: string | undefined }>;
+  readonly state: StoreApi<ThemeTabState>;
   /** The computer's fonts for the font picker: the preload API's (#668). */
   readonly fonts: () => FontsApi;
-  /**
-   * Advanced mode: each colour's hex code and contrast ratio, and a size for each text style. In
-   * Simple mode the tab shows no codes (LF-16).
-   */
-  readonly advanced: boolean;
 };
 
 /**
  * The Theme tab (2.3a, F-DS-2): the site's theme as the Edit panel's rows. Its preset; its colours
  * by the glossary's names, each with what its contrast lacks; its fonts, as a pairing or one by one
- * in the font picker; its text sizes; then each token the theme has, by group. Another theme is
+ * in the font picker; its text; then each token the theme has, by group: every setting Theme Studio
+ * has (TS-23). The same in Simple and
+ * Advanced mode, codes and sizes in groups that start folded (TS-20). Another theme is
  * asked about first (D7); a colour or the fonts apply at once, with a toast that offers Undo
  * (LF-15); each change is one labelled step. The person's own themes are listed first; the first
  * change to a built-in one saves their own version of it, without asking (2.23, PH2-17, LF-15).
@@ -80,28 +90,34 @@ export function ThemePanel({
   siteWide,
   studio,
   ownThemes,
-  reveal,
+  state,
   fonts,
-  advanced,
 }: ThemePanelProps) {
   const theme = useDocument(session, (site) => site.theme);
-  const [renderers] = useState(() => themeFieldRenderers(fonts, colourPreview(session)));
+  // A change cancelled at a question says so (#614).
+  const [asks] = useState<ThemeAsks>(() => ({
+    siteWide,
+    names: ownThemes,
+    notify: (message) => toast(message),
+  }));
+  const [renderers] = useState<FieldRenderers>(() => ({
+    ...themeFieldRenderers(fonts, previewOf(session)),
+    block: blockField(session, asks),
+  }));
   const root = useRef<HTMLDivElement>(null);
-  const field = useStore(reveal, (state) => state.field);
+  const field = useStore(state, (now) => now.field);
+  const closed = useStore(state, (now) => now.closed);
   useEffect(() => {
     if (field === undefined) return;
-    const shown = shownField(field, advanced);
-    const row = root.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(shown)}"]`);
+    const row = root.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(field)}"]`);
     row?.scrollIntoView({ block: "center" });
     row?.querySelector<HTMLElement>("input, select, button, [tabindex]")?.focus();
-    reveal.setState({ field: undefined });
-  }, [field, reveal, advanced]);
+    state.setState({ field: undefined });
+  }, [field, state]);
   const own = useOwnThemeList(ownThemes, theme);
   useEffect(() => {
     void ownThemes.refresh();
   }, [ownThemes]);
-  // A change cancelled at a question says so (#614).
-  const asks: ThemeAsks = { siteWide, names: ownThemes, notify: (message) => toast(message) };
   const onChange = (name: string, value: unknown) =>
     applyThemeTabChange(name, value, { session, asks, own });
   return (
@@ -135,7 +151,9 @@ export function ThemePanel({
             kind="theme"
             itemKey="theme"
             single
-            fields={themeTabFields(theme, own, advanced)}
+            fields={themeTabFields(theme, own)}
+            closedGroups={closed}
+            onClosedGroupsChange={(next) => state.setState({ closed: next })}
             onChange={onChange}
             // Each change is its own step as it's made: nothing waits for the field to be left.
             onCommit={() => undefined}

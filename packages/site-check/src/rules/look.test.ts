@@ -71,6 +71,26 @@ describe("contrast", () => {
       },
     ]);
   });
+
+  it("names the setting to change: the text's, or what it sits on where only that shows at once", () => {
+    const { passing } = themeWithLightAccent();
+    const pale = { l: 0.9, c: 0.02, h: 250 };
+    const settings = (colors: Partial<typeof passing.colors>) =>
+      findIn(
+        contrastRule,
+        testSite([], { theme: { ...passing, colors: { ...passing.colors, ...colors } } }),
+      ).map(({ place }) => (place.kind === "theme" ? place.setting : place.kind));
+
+    // Neither shows as the tab opens: the text's, in Every colour.
+    expect(settings({ neutral: pale, "neutral-content": pale })).toContain(
+      "colors.neutral-content",
+    );
+    // Brand does, and the text on it doesn't.
+    expect(settings({ primary: pale, "primary-content": pale })).toContain("colors.primary");
+    expect(settings({ primary: pale, "primary-content": pale })).not.toContain(
+      "colors.primary-content",
+    );
+  });
 });
 
 describe("underlined text (2.25)", () => {
@@ -287,7 +307,7 @@ describe("contrast on what the text is drawn on (#670)", () => {
     // pair says so, once, as for any outlined button.
     expect(found).toContainEqual(
       expect.objectContaining({
-        place: { kind: "theme" },
+        place: { kind: "theme", setting: "colors.primary" },
         values: expect.objectContaining({ background: "base-100", foreground: "primary" }),
       }),
     );

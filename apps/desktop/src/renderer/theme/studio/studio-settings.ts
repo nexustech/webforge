@@ -1,10 +1,7 @@
-import {
-  isTokenSetting,
-  THEME_SETTINGS,
-  type ThemeSetting,
-  type TokenSetting,
-} from "@webforge/themes";
+import { TEXT_STYLES } from "@webforge/model";
+import { THEME_SETTINGS, type ThemeSetting, type TokenSetting } from "@webforge/themes";
 import { TOKEN_CONTROLS } from "../theme-controls.js";
+import { type FontSetting, isFontSetting } from "../theme-tab-fields.js";
 
 /**
  * Groups of tokens shown elsewhere in Theme Studio: links are with the text; the buttons' tokens
@@ -13,18 +10,23 @@ import { TOKEN_CONTROLS } from "../theme-controls.js";
 const ELSEWHERE = new Set(["links", "buttons", "cards"]);
 
 /**
- * What Theme Studio's Styles and Text tabs offer of the theme's settings (5.57, TS-17), as data:
- * the Styles tab the tokens by group, but those shown elsewhere; the Text tab each text style's
- * size, weight and line height, then links. The Components tab's tokens go with a kind's look
- * (`StudioComponents`); the Colours tab is drawn its own way.
+ * What Theme Studio's Text and Styles tabs offer of the theme's settings (5.57, TS-17), as data:
+ * Text the fonts and the size of all the text, then each text style's size, weight and line height,
+ * then links; Styles the tokens by group, but those shown elsewhere. Themes, Colours, and Sections
+ * and elements are drawn their own way. Between its tabs Theme Studio has every setting, as the
+ * Theme tab has (TS-23): `parity.test.tsx` reads what each draws.
  */
 export const STUDIO_SETTINGS: {
+  readonly fonts: readonly FontSetting[];
   readonly styles: readonly TokenSetting[];
   readonly text: readonly ThemeSetting[];
 } = {
+  fonts: THEME_SETTINGS.filter(isFontSetting),
   styles: TOKEN_CONTROLS.filter((setting) => !ELSEWHERE.has(setting.group)),
-  text: THEME_SETTINGS.filter(
-    (setting) =>
-      setting.kind === "textStep" || (isTokenSetting(setting) && setting.group === "links"),
-  ),
+  text: [
+    ...TEXT_STYLES.flatMap((style) =>
+      THEME_SETTINGS.filter((setting) => setting.kind === "textStep" && setting.style === style),
+    ),
+    ...TOKEN_CONTROLS.filter((setting) => setting.group === "links"),
+  ],
 };

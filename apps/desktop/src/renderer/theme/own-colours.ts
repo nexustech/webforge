@@ -24,6 +24,7 @@ import {
 } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { hexOf, hexToOklch, nearestColour, shadeOf } from "@webforge/themes";
+import type { ThemeChange } from "../editor/theme-preview.js";
 import { changeTheme, type ThemeAsks, type ThemeSession, theme } from "./theme-edits.js";
 
 /** The theme as it would be with colour `id` of the person's own set to `color` (5.30). */
@@ -32,6 +33,18 @@ export function withOwnColor(tokens: ThemeTokens, id: string, color: Oklch): The
   const colour = next.ownColors?.find((each) => each.id === id);
   if (colour !== undefined) colour.color = { ...color };
   return next;
+}
+
+/**
+ * Adds `colour` to the person's own in `tokens`, unless it has as many as it takes: checked as the
+ * change is made, as another may have been added while it waited ({@link changeTheme}).
+ */
+function appendOwnColor(
+  tokens: ThemeTokens,
+  colour: NonNullable<ThemeTokens["ownColors"]>[number],
+): void {
+  const colors = tokens.ownColors ?? [];
+  if (colors.length < OWN_COLORS_MAX) tokens.ownColors = [...colors, colour];
 }
 
 /**
@@ -53,10 +66,10 @@ export async function addOwnColor(
     t("theme.history.ownAdded", { name }),
     undefined,
     (tokens) => {
-      tokens.ownColors = [...(tokens.ownColors ?? []), { id, name, color }];
+      appendOwnColor(tokens, { id, name, color });
     },
   );
-  return added ? id : undefined;
+  return added === "changed" ? id : undefined;
 }
 
 /** Renames colour `id` (TC-1b): one step. A use refers to its id, so none changes. */
@@ -65,9 +78,10 @@ export function renameOwnColor(
   asks: ThemeAsks,
   id: string,
   name: string,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const was = theme(session).ownColors?.find((each) => each.id === id);
-  if (was === undefined || was.name === name) return Promise.resolve(false);
+  if (was === undefined) return Promise.resolve("declined");
+  if (was.name === name) return Promise.resolve("already");
   return changeTheme(
     session,
     asks,
@@ -86,9 +100,10 @@ export function setOwnColor(
   asks: ThemeAsks,
   id: string,
   color: Oklch,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const was = theme(session).ownColors?.find((each) => each.id === id);
-  if (was === undefined || sameJson(was.color, color)) return Promise.resolve(false);
+  if (was === undefined) return Promise.resolve("declined");
+  if (sameJson(was.color, color)) return Promise.resolve("already");
   return changeTheme(
     session,
     asks,
@@ -112,7 +127,9 @@ export type OwnColorUses =
 
 /**
  * Deletes colour `id` (TC-1b): one step, with its uses as `uses` says, so none is left referring
- * to a colour the theme no longer has. `isColorField` tells which fields hold colours.
+ * to a colour the theme no longer has. `isColorField` tells which fields hold colours. Both colours
+ * are looked up as the change is made, as another may have changed or deleted them while it waited
+ * ({@link changeTheme}): uses whose new colour is gone by then are kept as one-offs instead.
  */
 export function deleteOwnColor(
   session: ThemeSession,
@@ -120,23 +137,12 @@ export function deleteOwnColor(
   id: string,
   uses: OwnColorUses,
   isColorField: IsColorField,
-): Promise<boolean> {
+): Promise<ThemeChange> {
   const was = theme(session).ownColors?.find((each) => each.id === id);
-  if (was === undefined) return Promise.resolve(false);
+  if (was === undefined) return Promise.resolve("declined");
   if (uses.kind === "replace" && !theme(session).ownColors?.some((each) => each.id === uses.to)) {
-    return Promise.resolve(false);
+    return Promise.resolve("declined");
   }
-  const rewrite =
-    uses.kind === "replace"
-      ? toOwnColor(uses.to)
-      : (ref: ColorRef) =>
-          formatColorRef({
-            // As it looks now on the page: its shade worked out, the same everywhere from now on.
-            base: {
-              hex: hexOf(ref.shade === undefined ? was.color : shadeOf(was.color, ref.shade)),
-            },
-            ...(ref.opacity === undefined ? {} : { opacity: ref.opacity }),
-          });
   return changeTheme(
     session,
     asks,
@@ -146,8 +152,17 @@ export function deleteOwnColor(
       tokens.ownColors = (tokens.ownColors ?? []).filter((each) => each.id !== id);
     },
     {
-      site: (draft) => {
-        rewriteOwnColorUses(draft, id, isColorField, rewrite);
+      site: (draft, before) => {
+        const color = before.ownColors?.find((each) => each.id === id)?.color ?? was.color;
+        const asOneOff = (ref: ColorRef) =>
+          formatColorRef({
+            // As it looks on the page: its shade worked out, the same everywhere from now on.
+            base: { hex: hexOf(ref.shade === undefined ? color : shadeOf(color, ref.shade)) },
+            ...(ref.opacity === undefined ? {} : { opacity: ref.opacity }),
+          });
+        const replaced =
+          uses.kind === "replace" && draft.theme.ownColors?.some((each) => each.id === uses.to);
+        rewriteOwnColorUses(draft, id, isColorField, replaced ? toOwnColor(uses.to) : asOneOff);
       },
     },
   );
@@ -176,7 +191,7 @@ export async function addOneOffToOwnColors(
     t("theme.history.ownFromOneOff", { name: named }),
     undefined,
     (tokens) => {
-      tokens.ownColors = [...(tokens.ownColors ?? []), { id, name: named, color: hexToOklch(hex) }];
+      appendOwnColor(tokens, { id, name: named, color: hexToOklch(hex) });
     },
     {
       site: (draft) => {
@@ -184,13 +199,14 @@ export async function addOneOffToOwnColors(
       },
     },
   );
-  return added ? id : undefined;
+  return added === "changed" ? id : undefined;
 }
 
 /**
  * Gives every use of one-off colour `hex` the nearest of the person's colours (TC-4, #1222), each
  * keeping its opacity: one step, named for both, its toast saying how far it reached, with Undo
- * (LF-15). The colour's name, or undefined while they have none. Nothing in the theme changes, so
+ * (LF-15). The colour's name, or undefined while they have none, or if it's deleted while the
+ * change waits for a version to be saved: then nothing changes. Nothing in the theme changes, so
  * a built-in theme stays as it is. The step's label names no hex, as it's kept and shown in either
  * mode; the toast names it in Advanced mode only (UI rules §8.3, #1738).
  */
@@ -203,29 +219,32 @@ export async function applyNearestOwnColor(
 ): Promise<string | undefined> {
   const nearest = nearestColour(hexToOklch(hex), theme(session).ownColors ?? []);
   if (nearest === undefined) return undefined;
-  const label = t("theme.history.oneOffToNearest", { name: nearest.name });
+  const labelOf = (name: string) => t("theme.history.oneOffToNearest", { name });
   const site = session.history.document.getState();
   const uses = oneOffUsesIn(site, isColorField).find((each) => each.hex === hex.toLowerCase());
   const pages = pagesShowing(site, uses?.uses ?? []);
   await asks.siteWide.beforeUnaskedChange({
-    action: label,
-    confirm: label,
+    action: labelOf(nearest.name),
+    confirm: labelOf(nearest.name),
     destructive: false,
     affectedPages: pages,
   });
+  // Looked up again after the wait: it may have been deleted or renamed meanwhile.
+  const now = theme(session).ownColors?.find((each) => each.id === nearest.id);
+  if (now === undefined) return undefined;
   session.edit(
     "props",
-    label,
+    labelOf(now.name),
     (draft) => {
       rewriteOneOffUses(draft, hex, isColorField, toOwnColor(nearest.id));
     },
     {
       announce: advanced
-        ? plural("theme.changed.oneOffToNearest", pages, { name: nearest.name, hex })
-        : plural("theme.changed.oneOffToNearestSimple", pages, { name: nearest.name }),
+        ? plural("theme.changed.oneOffToNearest", pages, { name: now.name, hex })
+        : plural("theme.changed.oneOffToNearestSimple", pages, { name: now.name }),
     },
   );
-  return nearest.name;
+  return now.name;
 }
 
 /**
@@ -270,3 +289,25 @@ export const ownColorUseCount = (
  */
 export const colorFieldsOf = (library: ComponentLibrary): IsColorField =>
   colorFieldsIn(library.components);
+
+/** Each site's one-offs as last found, with the components they were found by. */
+const found = new WeakMap<
+  SiteDoc,
+  { readonly library: ComponentLibrary; readonly uses: ReturnType<typeof oneOffUsesIn> }
+>();
+
+/**
+ * Every one-off colour `site` uses, with where (TC-4), kept for the site and the components it was
+ * found by: finding them walks the whole site, and the Theme tab's search takes the list off and
+ * puts it back at each letter. A site is never changed in place, so another one walks again.
+ */
+export function oneOffsOf(
+  site: SiteDoc,
+  library: ComponentLibrary,
+): ReturnType<typeof oneOffUsesIn> {
+  const known = found.get(site);
+  if (known?.library === library) return known.uses;
+  const uses = oneOffUsesIn(site, colorFieldsOf(library));
+  found.set(site, { library, uses });
+  return uses;
+}

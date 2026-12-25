@@ -14,6 +14,7 @@ import type {
 } from "./edit-panel-types.js";
 import { drawField, useFieldRenderers } from "./field-context.js";
 import { fieldOff } from "./field-spec.js";
+import { HelpAmong } from "./help-among.js";
 
 /**
  * A dot in a label's line of text (#1719): after its last word, on the line's middle, glued to it
@@ -124,6 +125,10 @@ export const resettable = (field: EditPanelField) => resetReason(field) === unde
 export const marked = (field: EditPanelField) =>
   field.changed === true && field.source !== undefined;
 
+/** A field that shows a warning under its control: its own, or a theme colour's hard to read. */
+export const warned = (field: EditPanelField) =>
+  field.warning !== undefined || (field.kind === "themeColor" && field.warnings.length > 0);
+
 /**
  * The mark beside a changed field's label, and a changed group's heading (#1517): a dot in the
  * accent, not a warning's colour. Hidden from screen readers, which read the field's source words,
@@ -148,25 +153,6 @@ const isWide = (field: EditPanelField) =>
   field.kind === "imageChoice" ||
   field.kind === "multiChoice" ||
   (field.kind === "text" && field.multiline === true);
-
-/** Help that is one of `among`, in the room the tallest of them takes ({@link FieldSpec}). */
-function HelpAmong({ help, among }: { readonly help: string; readonly among: readonly string[] }) {
-  return (
-    <div className="grid text-2xs text-muted-foreground *:col-start-1 *:row-start-1">
-      <p>{help}</p>
-      {/* Each drawn unseen in the same place, so the room is right at any width and text size, and
-          by CSS, so it's no text of the page's. */}
-      {among.map((line) => (
-        <span
-          key={line}
-          aria-hidden
-          data-line={line}
-          className="invisible before:content-[attr(data-line)]"
-        />
-      ))}
-    </div>
-  );
-}
 
 /**
  * One field (LF-7): its muted label on the left, about two fifths of the row, with its per-device
@@ -228,6 +214,26 @@ export function FieldRow({
       ? field.devices
       : undefined;
   const devicesId = `${id}-devices`;
+  const control = drawField(renderers, field.kind, {
+    id,
+    labelId,
+    ...(helpId === undefined ? {} : { helpId }),
+    ...(errorId === undefined ? {} : { errorId }),
+    ...fieldOff(field.disabledReason),
+    name: field.name,
+    field,
+    value: field.value,
+    onChange: (value) => onChange(field.name, value),
+    onCommit: () => onCommit(field.name),
+  });
+  // A part of its own: the row's width, with no label, reset or lines under it.
+  if (field.kind === "block") {
+    return (
+      <div className="col-span-2 min-w-0 [contain:inline-size]" data-field={field.name}>
+        {control}
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
@@ -313,20 +319,7 @@ export function FieldRow({
           )}
         />
       )}
-      <div className="min-w-0">
-        {drawField(renderers, field.kind, {
-          id,
-          labelId,
-          ...(helpId === undefined ? {} : { helpId }),
-          ...(errorId === undefined ? {} : { errorId }),
-          ...fieldOff(field.disabledReason),
-          name: field.name,
-          field,
-          value: field.value,
-          onChange: (value) => onChange(field.name, value),
-          onCommit: () => onCommit(field.name),
-        })}
-      </div>
+      <div className="min-w-0">{control}</div>
       {/* Under the control, in its column; words on the value chosen, across the row. */}
       {errorId === undefined ? null : (
         <p id={errorId} className={cn("text-2xs text-destructive-text", !wide && "col-start-2")}>

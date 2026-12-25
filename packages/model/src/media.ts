@@ -68,7 +68,7 @@ export const cropSchema = z
 export const mediaNameSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 /** The name the file had on the user's computer, e.g. `shop.jpg`; shown in the Media panel. */
-const fileNameSchema = z
+export const fileNameSchema = z
   .string()
   .min(1)
   .max(255)

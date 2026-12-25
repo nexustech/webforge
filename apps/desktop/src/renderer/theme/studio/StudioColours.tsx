@@ -1,4 +1,4 @@
-import { useEditorLevel, WithTooltip } from "@webforge/editor-ui";
+import { WithTooltip } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n/components";
 import {
   type ColorRole,
@@ -18,6 +18,7 @@ import {
 import { type CSSProperties, useId } from "react";
 import { ThemeColorField, type ThemeColorPreview } from "../../fields/index.js";
 import { contrastWarnings } from "../contrast-warnings.js";
+import { suggestedShade } from "../theme-tab-fields.js";
 
 /** The palettes side by side (F-DS-7): the page's colours, and reversed sections'. */
 const PALETTES = ["colors", "inverse"] as const;
@@ -88,7 +89,6 @@ function ColourRow({
   readonly preview?: ((palette: Palette, role: ColorRole) => ThemeColorPreview) | undefined;
 }) {
   const nameId = useId();
-  const advanced = useEditorLevel() === "advanced";
   const name = t(COLOUR_ROLE_KEYS[role]);
   const colours = { colors: theme.colors, inverse: inverseColors(theme) };
   return (
@@ -99,7 +99,7 @@ function ColourRow({
       {PALETTES.map((palette) => {
         const color = colours[palette][role];
         return (
-          <td key={palette} className="py-2 pr-3">
+          <td key={palette} className="py-2 pr-3" data-setting={`${palette}.${role}`}>
             <div className="flex w-full max-w-56 min-w-0 flex-col gap-1">
               <ThemeColorField
                 id={`${nameId}-${palette}`}
@@ -108,9 +108,10 @@ function ColourRow({
                 field={{
                   kind: "themeColor",
                   label: name,
-                  // The ratio in Advanced mode only (#1738). The field keeps its hex code in either
-                  // mode: Theme Studio is where Simple mode has them (LF-16).
-                  warnings: contrastWarnings(issues, palette, role, advanced),
+                  // With the ratio, as with the code, in either mode (TS-20).
+                  warnings: contrastWarnings(issues, palette, role, true),
+                  // The nearest shade that reads, one click away, as in the Theme tab (TS-23).
+                  suggestion: () => suggestedShade(theme, palette, role),
                 }}
                 value={color}
                 onChange={(next) => {

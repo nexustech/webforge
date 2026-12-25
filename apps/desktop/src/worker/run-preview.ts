@@ -1,8 +1,11 @@
 import type { Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
-import { BuildError, RUNS_ALL_CODE } from "@webforge/pipeline";
+import { RUNS_ALL_CODE } from "@webforge/pipeline";
 import type { ComponentLibrary } from "@webforge/site-components";
 import type { PreviewJob, PreviewOutcome } from "../shared/export-worker-protocol.js";
+import type { JobProgress } from "../shared/worker-channel-protocol.js";
+import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
+import { atMostOnceASecond } from "./once-a-second.js";
 
 /** What the preview's builds keep between them: the preview's own pipeline (3.1). */
 export type PreviewChannel = {
@@ -16,6 +19,8 @@ export type PreviewReads = {
   readonly readMedia: (hash: string) => Promise<StoredMedia | undefined>;
   /** The components the site is made of, which it's built with (#2158). */
   readonly library: ComponentLibrary;
+  /** Told that the build is moving, at most once a second: nobody is shown it (#2842). */
+  readonly onProgress: (progress: JobProgress) => void;
 };
 
 /** Whether two files hold the same bytes. */
@@ -37,6 +42,7 @@ export function createPreviewBuilds(
 ): (job: PreviewJob, reads: PreviewReads) => Promise<PreviewOutcome> {
   let last: ReadonlyMap<string, Uint8Array> | undefined;
   return async (job, reads) => {
+    const moving = atMostOnceASecond(reads.onProgress);
     try {
       const resources = await resourcesFor(job, loadResources, reads.readMedia);
       for await (const event of channel.pipeline.build(job.snapshot, reads.library, resources, {
@@ -45,7 +51,10 @@ export function createPreviewBuilds(
         runsCode: RUNS_ALL_CODE,
         pictureOnly: job.pictureOnly,
       })) {
-        if (event.stage !== "done") continue;
+        if (event.stage !== "done") {
+          moving(event);
+          continue;
+        }
         const { files } = event.site;
         const before = last;
         last = files;
@@ -60,10 +69,21 @@ export function createPreviewBuilds(
       }
       return { type: "preview-failed", detail: "unexpected" };
     } catch (error) {
-      return {
-        type: "preview-failed",
-        detail: error instanceof BuildError ? error.code : "unexpected",
-      };
+      return previewFailureOf(error);
     }
+  };
+}
+
+/** How a preview's build that threw `error` failed, with the page or image it names (#2859). */
+function previewFailureOf(error: unknown): PreviewOutcome {
+  const failure = buildFailureOf(error);
+  if (failure?.type !== "failed") {
+    return { type: "preview-failed", detail: failure?.type ?? "unexpected" };
+  }
+  const { type: _type, detail, code, ...toFix } = failure;
+  return {
+    type: "preview-failed",
+    detail,
+    ...(code === "build-failed" ? {} : { problem: { code, ...toFix } }),
   };
 }

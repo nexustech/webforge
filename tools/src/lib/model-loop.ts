@@ -1,5 +1,5 @@
 // The AI-app path of trial 5.63 (#2177): a model given Webforge's tools over MCP, asked to build
-// the site a brief describes, within the assistant's limits (`REPLY_CAPS`, assistant-loop.ts) or a
+// the site a brief describes, within the assistant's limits (`REPLY_CAPS`, reply-rules.ts) or a
 // higher output cap the trial records as such. It keeps the conversation in memory only, and
 // returns counts and why it stopped. Imported as `@webforge/tools/lib/model-loop`.
 
@@ -7,7 +7,7 @@ import type { McpTool, ToolAnswer } from "@webforge/tools/lib/mcp-client";
 import { z } from "zod";
 
 /**
- * The assistant's limits for one reply (`REPLY_CAPS`, assistant-loop.ts), and the trial's time
+ * The assistant's limits for one reply (`REPLY_CAPS`, reply-rules.ts), and the trial's time
  * limit.
  */
 export type LoopCaps = {

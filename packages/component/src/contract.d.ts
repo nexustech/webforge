@@ -67,6 +67,9 @@
  *   `bg-primary` is the brand colour, and `text-primary-content` the text that reads on it.
  * - **An icon can be drawn as an inline `<svg>`** of paths and simple shapes, with fills and
  *   strokes. `<use>` is taken out.
+ * - **What it draws can be up to 100,000 characters of HTML,** with the values it's given. An
+ *   ordinary section is under 10,000, but a large illustration repeated in a list can pass it, and
+ *   then it isn't shown.
  */
 
 import type { ReactNode } from "react";

@@ -59,9 +59,25 @@ export default {
       name: "component-only-in-its-view",
       severity: "error",
       comment:
-        "Only the hidden view that draws a site's own components loads @webforge/component (C3, #2161, adds its folder here), so it never reaches the editor's page. Its types, read as text, may be anywhere.",
-      from: { pathNot: "^packages/component/" },
+        "Only the hidden view that draws a site's own components loads @webforge/component (C3, #2161), so it never reaches the editor's page. Its types, read as text, may be anywhere.",
+      from: { pathNot: "^(packages/component|apps/desktop/src/component-view)/" },
       to: { path: "^packages/component/", pathNot: "^packages/component/src/contract\\.d\\.ts$" },
+    },
+    {
+      name: "component-view-loads-little",
+      severity: "error",
+      comment:
+        "The hidden view's page (C3, ADR 0028) runs beside code someone else may have written, so it loads React, @webforge/component and what it and main say to each other, and nothing else of the app's. Its tests may compile a component.",
+      from: { path: "^apps/desktop/src/component-view/", pathNot: "\\.test\\.ts$" },
+      to: {
+        path: ".",
+        pathNot: [
+          "^apps/desktop/src/component-view/",
+          "^apps/desktop/src/shared/component-view-protocol\\.ts$",
+          "^packages/component/",
+          REACT,
+        ],
+      },
     },
     {
       name: "renderer-no-node",
@@ -366,16 +382,16 @@ export default {
         "The catalogue as data, the rich-text cleaning it offers, what a field may hold " +
         "(field-values, #667), which fields are hidden (hidden-fields, #670) and which pictures are " +
         "behind the content (picture-behind, #670) and which fields colour text " +
-        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982), what a component collects (collects, #1643), what else it declares (component-facts, #1995), how the editor names a component (component-label, #2158), what a slot holds once (held-once, 5.39) a site's own component as data (stored-data, C1) and as it's defined (defined-descriptor, #2803), what a slot of a place allows (placed-slots, ADR 0005), " +
+        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982), what a component collects (collects, #1643), what else it declares (component-facts, #1995), how the editor names a component (component-label, #2158), what a slot holds once (held-once, 5.39) a site's own component as data (stored-data, C1) and as it's defined (defined-descriptor, #2803), and the values one is drawn with (drawn-values, 6.23), what a slot of a place allows (placed-slots, ADR 0005), " +
         "load without " +
         "React or the components (4.8).",
       from: {
-        path: "^packages/site-components/src/(catalogue-data|component-label|defined-descriptor|rich-text-html|document-path|field-values|held-once|hidden-fields|main-heading|collects|component-facts|picture-behind|placed-slots|stored-data|text-colour-fields)\\.ts$",
+        path: "^packages/site-components/src/(catalogue-data|component-label|defined-descriptor|drawn-values|rich-text-html|document-path|field-values|held-once|hidden-fields|main-heading|collects|component-facts|picture-behind|placed-slots|stored-data|text-colour-fields)\\.ts$",
       },
       to: {
         path: [REACT, "^packages/site-components/src/"],
         pathNot:
-          "^packages/site-components/src/(catalogue-data\\.(ts|json)|component-label\\.ts|defined-descriptor\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|picture-behind\\.ts|placed-slots\\.ts|stored-data\\.ts|text-colour-fields\\.ts)$",
+          "^packages/site-components/src/(catalogue-data\\.(ts|json)|component-label\\.ts|defined-descriptor\\.ts|drawn-values\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|picture-behind\\.ts|placed-slots\\.ts|stored-data\\.ts|text-colour-fields\\.ts)$",
       },
     },
     {
@@ -385,7 +401,7 @@ export default {
         "A publish secret is saved only through PublishSecrets, tied to where it was typed for " +
         "(security review S2, S38): the keychain's store is opened by app.ts and used by " +
         "publish-secrets.ts, ai-apps.ts (its own MCP keys) and the assistant's service, " +
-        "providers, keys and endpoint (its provider keys, ADR 0026), and the publish IPC reads its " +
+        "providers, keys, endpoint and GitHub tokens (its provider keys, ADR 0026 and 0030), and the publish IPC reads its " +
         "error type.",
       from: {
         path: "^apps/desktop/src/",
@@ -394,7 +410,7 @@ export default {
           "^apps/desktop/src/main/app\\.ts$",
           "^apps/desktop/src/main/publish/(publish-secrets|publish-destinations-ipc)\\.ts$",
           "^apps/desktop/src/main/ai-apps/ai-apps\\.ts$",
-          "^apps/desktop/src/main/assistant/(assistant-service|assistant-providers|assistant-keys|endpoint)\\.ts$",
+          "^apps/desktop/src/main/assistant/(assistant-service|assistant-providers|assistant-keys|endpoint|github-tokens)\\.ts$",
         ],
       },
       to: { path: "^apps/desktop/src/main/credential-store\\.ts$" },

@@ -5,6 +5,7 @@ import { sha256 } from "@webforge/storage/hash";
 import type { SiteIcon } from "../html.js";
 import {
   type ImageOriginal,
+  ImageTooTallError,
   processImage,
   UndecodableImageError,
   windowWideFiles,
@@ -16,8 +17,9 @@ import { bytesOf, stopIfCancelled } from "./shared.js";
 import { BuildError, type BuildEvent, type BuildState, type DrawnPage } from "./types.js";
 
 /**
- * What `make` makes from Media image `item`, an original it refuses to decode (S12) failing the
- * build as `unreadable-image`, naming the image for the person to replace.
+ * What `make` makes from Media image `item`, naming the image when it stops the build, for the
+ * person to put right: an original that can't be decoded (S12) as `unreadable-image`, and one too
+ * tall to export (#2851) as `image-too-tall`.
  */
 async function decodingOf<T>(item: MediaItem, make: () => Promise<T>): Promise<T> {
   try {
@@ -25,6 +27,9 @@ async function decodingOf<T>(item: MediaItem, make: () => Promise<T>): Promise<T
   } catch (error) {
     if (error instanceof UndecodableImageError) {
       throw new BuildError("unreadable-image", error.message, { image: item.id, cause: error });
+    }
+    if (error instanceof ImageTooTallError) {
+      throw new BuildError("image-too-tall", error.message, { image: item.id, cause: error });
     }
     throw error;
   }

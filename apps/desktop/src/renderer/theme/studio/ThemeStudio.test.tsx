@@ -2,7 +2,7 @@
 
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
+import { atLevel } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
 import {
   DEFAULT_THEME,
@@ -12,14 +12,18 @@ import {
   themeIdSchema,
 } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
+import { contrastIssues, textScaleOf } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
-import { itemPreviewsForTest } from "../../testing/item-previews.js";
-import { ownThemesForTest, themePanelPropsForTest } from "../../testing/theme-fixtures.js";
+import {
+  paleBrand,
+  themePanelPropsForTest,
+  themeStudioPropsForTest,
+} from "../../testing/theme-fixtures.js";
 import { OwnThemeDialogs } from "../OwnThemeDialogs.js";
 import { ThemePanel } from "../ThemePanel.js";
 import { createStudio, type StudioSection } from "./studio-state.js";
@@ -27,16 +31,15 @@ import { ThemeStudio, type ThemeStudioProps } from "./ThemeStudio.js";
 
 afterEach(cleanup);
 
-/** Theme Studio open on `section`, on the starter site, with a confirmation that says yes. */
-function setUp(section: StudioSection = "themes") {
-  const session = sessionWith();
+/** Theme Studio open on `section`, on `site`, the starter one by default, with a confirmation that says yes. */
+function setUp(section: StudioSection = "themes", site = starterSite()) {
+  const session = sessionWith(site);
   const studio = createStudio();
   studio.setState({ open: true, section });
   const siteWide = siteWideForTest();
   render(
     <ThemeStudio
-      itemPreviews={itemPreviewsForTest}
-      ownThemes={ownThemesForTest()}
+      {...themeStudioPropsForTest()}
       session={session}
       studio={studio}
       siteWide={siteWide}
@@ -60,13 +63,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     render(
       <>
         <ThemePanel {...themePanelPropsForTest()} session={session} studio={studio} />
-        <ThemeStudio
-          itemPreviews={itemPreviewsForTest}
-          siteWide={siteWideForTest()}
-          ownThemes={ownThemesForTest()}
-          session={session}
-          studio={studio}
-        />
+        <ThemeStudio {...themeStudioPropsForTest()} session={session} studio={studio} />
       </>,
     );
 
@@ -98,10 +95,9 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     studio.setState({ open: true, section: "themes" });
     render(
       <ThemeStudio
-        ownThemes={ownThemesForTest()}
+        {...themeStudioPropsForTest()}
         session={session}
         studio={studio}
-        siteWide={siteWideForTest()}
         itemPreviews={(node, device, theme) => (
           <span data-testid={`${node.type}-${device}`}>
             {JSON.stringify(theme?.colors.primary)}
@@ -164,41 +160,22 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
     expect(theme().colors.info).toEqual(page);
   });
 
-  it("says a colour is hard to read with no ratio in Simple mode, the ratio in Advanced (#1738)", () => {
+  it("says a colour is hard to read with the ratio, in either mode (TS-20)", () => {
     const site = starterSite();
     // The text the colour of the page: hard to read, in either palette.
     site.theme.colors["base-content"] = site.theme.colors["base-100"];
-    const warnings = (level: "simple" | "advanced") => {
+    for (const level of ["simple", "advanced"] as const) {
       const studio = createStudio();
       studio.setState({ open: true, section: "colors" });
       render(
-        <ThemeStudio
-          itemPreviews={itemPreviewsForTest}
-          siteWide={siteWideForTest()}
-          ownThemes={ownThemesForTest()}
-          session={sessionWith(site)}
-          studio={studio}
-        />,
-        {
-          wrapper: atLevel(level),
-        },
+        <ThemeStudio {...themeStudioPropsForTest()} session={sessionWith(site)} studio={studio} />,
+        { wrapper: atLevel(level) },
       );
-      const shown = screen.getAllByText(/ is hard to read on /);
-      const said = {
-        texts: shown.map((each) => each.textContent ?? ""),
-        codes: shown.flatMap(simpleModeCodesIn),
-      };
+      const texts = screen.getAllByText(/ is hard to read on /).map((each) => each.textContent);
+      expect(texts.length).toBeGreaterThan(0);
+      expect(texts.filter((each) => !/\d:1/.test(each ?? ""))).toEqual([]);
       cleanup();
-      return said;
-    };
-
-    const simple = warnings("simple");
-    expect(simple.texts.length).toBeGreaterThan(0);
-    // Its colours' hex codes stay, as LF-16 places them in Theme Studio: only the words are checked.
-    expect(simple.codes).toEqual([]);
-    const advanced = warnings("advanced");
-    expect(advanced.texts).toHaveLength(simple.texts.length);
-    expect(advanced.texts.every((each) => /\d:1/.test(each))).toBe(true);
+    }
   });
 
   it("sets a text style's size, weight and line height, and the links' underline", async () => {
@@ -219,6 +196,33 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       "Changed text style for Body text",
       "Changed link style",
     ]);
+  });
+
+  it("sets the fonts and the size of all the text, one step each (5.60)", async () => {
+    const { dialog, labels, theme, user } = setUp("text");
+
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Font pairing" }), "classic");
+    const paired = theme().fonts;
+    await user.click(dialog().getByRole("button", { name: /^Body text / }));
+    const picker = within(screen.getByRole("dialog", { name: "Choose a Font" }));
+    await user.type(picker.getByRole("searchbox"), "Inter");
+    await user.keyboard("{Enter}");
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Text size" }), "larger");
+
+    expect(theme().fonts.heading).toEqual(paired.heading);
+    expect(theme().fonts.body.family).toBe("Inter");
+    expect(textScaleOf(theme())).toBe("larger");
+    expect(labels()).toHaveLength(3);
+  });
+
+  it("offers a shade that reads under a colour that's hard to read, there and in one step (5.60)", async () => {
+    const { dialog, labels, theme, user } = setUp("colors", paleBrand());
+
+    await user.click(dialog().getByRole("button", { name: "Use a darker shade Brand Page" }));
+
+    expect(theme().colors.primary.l).toBeLessThan(0.7);
+    expect(contrastIssues(theme()).filter((each) => each.palette === "colors")).toEqual([]);
+    expect(labels().at(-1)).toBe("Changed brand colour");
   });
 
   it("sets the other styles, the corner scale drawn as samples", async () => {
@@ -276,8 +280,7 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
       return (
         <>
           <ThemeStudio
-            itemPreviews={itemPreviewsForTest}
-            siteWide={siteWideForTest()}
+            {...themeStudioPropsForTest()}
             session={session}
             studio={studio}
             ownThemes={ownThemes}
@@ -372,9 +375,10 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
 describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
   /**
    * Theme Studio on Sections and elements' Button, on a site with two Buttons, with a preview strip that says
-   * which look it draws, and the notices it shows.
+   * which look it draws, and the notices it shows. A change waits for `saving`, if given, as it does
+   * while Version History saves a version.
    */
-  function onButton() {
+  function onButton(saving?: Promise<void>) {
     const site = starterSite();
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
@@ -392,6 +396,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     const studio = createStudio();
     studio.setState({ open: true, section: "components", kind: "Button" });
     const siteWide = siteWideForTest();
+    if (saving !== undefined) siteWide.beforeUnaskedChange = () => saving;
     const notices: Announcement[] = [];
     session.onEntryAdded((_entry, _kind, announced) => {
       if (announced !== false) notices.push(announced);
@@ -400,7 +405,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
       JSON.stringify((theme ?? session.history.document.getState().theme).looks?.[type] ?? {});
     render(
       <ThemeStudio
-        ownThemes={ownThemesForTest()}
+        {...themeStudioPropsForTest()}
         session={session}
         studio={studio}
         siteWide={siteWide}
@@ -510,6 +515,26 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     expect(labels()).toEqual([]);
   });
 
+  it("undoes a change still waiting for a version to be saved once it's made", async () => {
+    let saved = () => {};
+    const { dialog, studio, labels, theme, session, user } = onButton(
+      new Promise((resolve) => {
+        saved = resolve;
+      }),
+    );
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Corners" }), "full");
+    // Leaves the field, which writes the change: it waits, as does the undo.
+    await user.tab();
+    await user.keyboard("{Control>}z{/Control}");
+    expect(labels()).toEqual([]);
+
+    await act(async () => saved());
+    await waitFor(() => expect(session.history.state.getState().cursor).toBe(0));
+    expect(labels()).toEqual(["Changed the theme's look for Button"]);
+    expect(theme().looks).toBeUndefined();
+    expect(studio.getState().draft).toBeUndefined();
+  });
+
   it("writes a run still open before another kind shows, before closing, and before an undo", async () => {
     const { studio, kinds, labels, theme, user } = onButton();
     const run = { type: "Button", item: "Button", change: { lookCorners: "full" } };
@@ -557,15 +582,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     const session = sessionWith(site);
     const studio = createStudio();
     studio.setState({ open: true, section: "components", kind: "Button" });
-    render(
-      <ThemeStudio
-        itemPreviews={itemPreviewsForTest}
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={session}
-        studio={studio}
-      />,
-    );
+    render(<ThemeStudio {...themeStudioPropsForTest()} session={session} studio={studio} />);
     const button = within(screen.getByRole("region", { name: "Button" }));
     const user = userEvent.setup({ delay: null });
 
@@ -648,9 +665,8 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     studio.setState({ open: true, section: "colors" });
     render(
       <ThemeStudio
-        itemPreviews={itemPreviewsForTest}
+        {...themeStudioPropsForTest()}
         siteWide={siteWide}
-        ownThemes={ownThemesForTest()}
         session={session}
         studio={studio}
       />,
@@ -709,13 +725,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     const studio = createStudio();
     studio.setState({ open: true, section: "colors" });
     render(
-      <ThemeStudio
-        itemPreviews={itemPreviewsForTest}
-        siteWide={siteWideForTest()}
-        ownThemes={ownThemesForTest()}
-        session={sessionWith(site)}
-        studio={studio}
-      />,
+      <ThemeStudio {...themeStudioPropsForTest()} session={sessionWith(site)} studio={studio} />,
       {
         wrapper: atLevel("advanced"),
       },

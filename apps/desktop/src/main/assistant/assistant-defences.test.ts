@@ -8,8 +8,8 @@ import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { ASSISTANT_CONSENT_VERSION, type AssistantEvent } from "../../shared/ipc/assistant.js";
 import { createAssistantMcpServer } from "../ai-apps/mcp-server.js";
 import { setLogSink } from "../log.js";
-import { REPLY_CAPS } from "./assistant-loop.js";
 import { createAssistantService } from "./assistant-service.js";
+import { REPLY_CAPS } from "./reply-rules.js";
 
 /**
  * The assistant against a model that does what injected text tells it (AIA-9, product/14 §6.4),
@@ -84,6 +84,7 @@ async function assistant(
     credentials: {
       get: async (key) => keys.get(key) ?? null,
       has: async (key) => keys.has(key),
+      names: async (prefix) => [...keys.keys()].filter((key) => key.startsWith(prefix)),
       set: async (key, secret) => {
         keys.set(key, secret);
       },
@@ -91,6 +92,7 @@ async function assistant(
         keys.delete(key);
       },
     },
+    gitHub: { offered: false, clientId: undefined },
     signIn: {
       start: async () => ({ status: "signed-in", key: "sk-or-v1-test" }),
       finishWithCode: async () => ({ status: "refused" }),

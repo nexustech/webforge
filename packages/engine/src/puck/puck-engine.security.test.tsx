@@ -5,7 +5,8 @@
 // runs in it, only in a separate view with no preload. A sandbox here would mean that ADR changes.
 
 import { DEFAULT_THEME, type PageDoc } from "@webforge/model";
-import { type ComponentLibrary, textValue } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import { type ComponentLibrary, textValue, withStoredComponents } from "@webforge/site-components";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { createPuckEngine } from "./puck-engine.js";
@@ -46,6 +47,53 @@ describe("security review customcode-2: canvas iframe isolation (spec 01 §9, AD
       expect(iframe?.hasAttribute("sandbox")).toBe(false);
     } finally {
       // Inside act(), so React's work after the unmount ends here, not after the environment goes.
+      await act(async () => engine.destroy());
+      element.remove();
+    }
+  });
+});
+
+describe("what a site's own component drew, on the canvas (C4, ADR 0028 point 7)", () => {
+  it("is cleaned by the canvas itself, whatever it's handed", async () => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    // Without the iframe, so the canvas is in this document.
+    const engine = createPuckEngine({ iframe: false });
+    const card = testComponent("pricecard0000000", { label: "Price card", place: "section" });
+    const html = [
+      '<p class="t-kept" onclick="steal()">Kept</p>',
+      "<script>steal()</script>",
+      '<img src="x" onerror="steal()">',
+      '<img src="https://example.com/seen.png">',
+      '<a class="t-link" href="javascript:steal()">Link</a>',
+      '<iframe src="https://example.com"></iframe>',
+      '<form action="https://example.com"><input name="x"></form>',
+      '<div class="t-styled" style="background: url(https://example.com/seen.png)">Styled</div>',
+    ].join("");
+    try {
+      await act(async () => {
+        engine.mount(element, {
+          library: withStoredComponents(library, [card]),
+          theme: { ...DEFAULT_THEME, preset: "test" },
+        });
+        engine.loadPage(
+          { root: { props: {} }, content: [{ type: card.type, props: { id: "p" } }] },
+          { header: [], footer: [] },
+        );
+        engine.setDrawings(() => ({ html }));
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      const drawn = element.querySelector(".wf-own");
+      expect(drawn?.querySelector(".t-kept")?.textContent).toBe("Kept");
+      expect(drawn?.querySelectorAll("script, iframe, form, input")).toHaveLength(0);
+      expect(drawn?.querySelector(".t-link")?.hasAttribute("href")).toBe(false);
+      const attributes = [...(drawn?.querySelectorAll("*") ?? [])].flatMap((each) =>
+        [...each.attributes].map(({ name, value }) => `${name}=${value}`),
+      );
+      expect(attributes.filter((each) => /^on|javascript:|https?:/.test(each))).toEqual([]);
+    } finally {
       await act(async () => engine.destroy());
       element.remove();
     }

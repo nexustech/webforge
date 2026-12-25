@@ -46,6 +46,8 @@ export {
   DEFINED_ITEM_OPTIONS,
   definedDescriptorSchema,
 } from "./defined-descriptor.js";
+// The values a site's own component is drawn with (6.23).
+export { drawnValues } from "./drawn-values.js";
 // What a field may hold (#667), the rule the editor uses too, and the icon names it takes (#1251).
 export { fieldValueSchema, ICON_NAMES_TAKEN } from "./field-values.js";
 // The fields a component's layout or values leave unused, as the Edit panel hides them (#670).

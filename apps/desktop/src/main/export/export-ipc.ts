@@ -113,7 +113,8 @@ export function toExportResult(
 export function snapshotOf(request: SiteContent): SiteSnapshot {
   return {
     ...request.snapshot,
-    media: request.media.map((image) => ({ ...image })),
+    // Its name in Media is for the person: no build reads it.
+    media: request.media.map(({ fileName: _fileName, ...image }) => image),
     documents: (request.documents ?? []).map((file) => ({ ...file })),
   };
 }
