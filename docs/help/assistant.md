@@ -18,7 +18,7 @@ It's off until you turn it on, and {appName} shows what it sends, and to whom, b
 
 Open [Settings](settings.md#assistant) and click **Assistant Settings…**, or click **Set Up the Assistant…** in the assistant's panel. What you change there happens at once, without **Save**.
 
-- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer. If the key can't be deleted, it stays on this computer, and {appName} says so each time you open **Assistant Settings…** until it's gone: click **Delete Key** to try again.
+- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer. If the key can't be deleted, it stays on this computer, and {appName} says so each time you open **Assistant Settings…** until it's gone: click **Delete Key** to try again, which leaves any key you've saved since. If {appName} can't tell whether the key was deleted, it says that too.
 - **Where requests go:**
   - _OpenRouter_, an online service with many AI models. Your own OpenRouter account pays. Click **Sign In with OpenRouter…** and finish in your browser, or **Sign In with a Code…** and paste the code OpenRouter shows.
   - _Ollama on this computer_ or _LM Studio on this computer_: a model running on this computer. Nothing leaves it.

@@ -33,6 +33,7 @@ const ASSISTANT_OFF: AssistantStatus = {
 const unbuiltAssistant: AssistantService = {
   status: async () => ASSISTANT_OFF,
   setEnabled: async () => ASSISTANT_OFF,
+  deleteKeysLeft: async () => ASSISTANT_OFF,
   update: async () => ASSISTANT_OFF,
   signIn: async () => ({ status: "failed" }),
   finishSignIn: async () => ({ status: "failed" }),

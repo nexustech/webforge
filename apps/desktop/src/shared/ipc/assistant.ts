@@ -130,8 +130,8 @@ const statusSchema = z.strictObject({
   /** Advanced: models that may keep requests (§2); false by default. */
   allowRetainingModels: z.boolean(),
   /**
-   * Off, with a key *Turn off* couldn't delete still on this computer (#2755): Settings says so
-   * each time it's opened, until the key is gone or the assistant is on again.
+   * A key *Turn off* couldn't delete is still on this computer (#2755): Settings says so each time
+   * it's opened, on or off, until it's gone, replaced, or its provider is turned on again.
    */
   keyNotDeleted: z.boolean(),
 });
@@ -593,6 +593,12 @@ export const assistantChannels = {
   setEnabled: {
     channel: "assistant:set-enabled",
     request: z.tuple([z.boolean(), z.int().positive()]),
+    response: statusSchema,
+  },
+  /** Tries again to delete the keys *Turn off* couldn't, and no other (#2755). */
+  deleteKeysLeft: {
+    channel: "assistant:delete-keys-left",
+    request: z.tuple([]),
     response: statusSchema,
   },
   update: {

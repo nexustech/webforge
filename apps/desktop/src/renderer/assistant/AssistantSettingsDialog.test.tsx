@@ -76,7 +76,9 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
 
   describe("a Turn Off main couldn't finish (#2696)", () => {
     const KEPT =
-      "The assistant is off, but Webforge couldn't delete its key from this computer. Click Delete Key to try again.";
+      "Webforge couldn't delete one of the assistant's keys from this computer. Click Delete Key to try again.";
+    const UNKNOWN =
+      "Webforge couldn't check that the assistant's keys were deleted from this computer. Click Delete Key to try again.";
     const NOT_OFF = "Webforge couldn't turn the assistant off. Try again.";
     /** Off, with a key it couldn't delete, as main's status says (#2755). */
     const KEY_LEFT = { ...FAKE_STATUS, enabled: false, consentVersion: null, keyNotDeleted: true };
@@ -98,8 +100,11 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
       expect((await dialog.findByRole("alert")).textContent).toBe(KEPT);
       expect(dialog.getByText("The assistant is off")).toBeDefined();
       enable.mockClear();
+      const deleteLeft = vi.spyOn(api, "deleteKeysLeft");
       await user.click(dialog.getByRole("button", { name: "Delete Key" }));
-      expect(enable).toHaveBeenCalledExactlyOnceWith(false, ASSISTANT_CONSENT_VERSION);
+      // Only what was left: turning off again would delete a key saved since.
+      expect(deleteLeft).toHaveBeenCalledOnce();
+      expect(enable).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(dialog.queryByRole("alert")).toBeNull());
       expect(dialog.queryByRole("button", { name: "Delete Key" })).toBeNull();
     });
@@ -173,7 +178,12 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
         onLocalNetwork: true,
       } as const;
       update.mockImplementationOnce(async () => {
-        const moved = { ...FAKE_STATUS, enabled: false, provider: ollama };
+        const moved = {
+          ...FAKE_STATUS,
+          enabled: false,
+          provider: ollama,
+          reach: "this-computer" as const,
+        };
         api.emit({ type: "status", status: moved });
         return moved;
       });
@@ -210,13 +220,45 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
 
       // Away while it's tried, back when it fails again, gone once it's deleted.
       const again = Promise.withResolvers<typeof FAKE_STATUS>();
-      vi.spyOn(api, "setEnabled").mockReturnValueOnce(again.promise);
+      vi.spyOn(api, "deleteKeysLeft").mockReturnValueOnce(again.promise);
       await user.click(dialog.getByRole("button", { name: "Delete Key" }));
       expect(dialog.queryByRole("alert")).toBeNull();
       await act(async () => again.reject(new Error("keychain")));
       expect(dialog.getByRole("alert").textContent).toBe(KEPT);
       await user.click(dialog.getByRole("button", { name: "Delete Key" }));
       await vi.waitFor(() => expect(dialog.queryByRole("alert")).toBeNull());
+    });
+
+    it("says it couldn't check, when Turn Off fails and the status names no key left (#2755)", async () => {
+      const { api, dialog, user } = shown();
+      const off = { ...FAKE_STATUS, enabled: false, consentVersion: null };
+      vi.spyOn(api, "setEnabled").mockImplementationOnce(async () => {
+        api.emit({ type: "status", status: off });
+        throw new Error("busy");
+      });
+      await user.click(await dialog.findByRole("button", { name: "Turn Off" }));
+      expect((await dialog.findByRole("alert")).textContent).toBe(UNKNOWN);
+      expect(dialog.getByText("The assistant is off")).toBeDefined();
+
+      await user.click(dialog.getByRole("button", { name: "Delete Key" }));
+      await vi.waitFor(() => expect(dialog.queryByRole("alert")).toBeNull());
+    });
+
+    it("says it couldn't check, when Delete Key fails and the status names no key left (#2755)", async () => {
+      const { api, dialog, user } = shown(KEY_LEFT);
+      vi.spyOn(api, "deleteKeysLeft").mockImplementationOnce(async () => {
+        api.emit({ type: "status", status: { ...KEY_LEFT, keyNotDeleted: false } });
+        throw new Error("busy");
+      });
+      await user.click(await dialog.findByRole("button", { name: "Delete Key" }));
+      await vi.waitFor(() => expect(dialog.getByRole("alert").textContent).toBe(UNKNOWN));
+      expect(dialog.getByRole("button", { name: "Delete Key" })).toBeDefined();
+    });
+
+    it("says an earlier provider's key is left with the assistant on (#2755)", async () => {
+      const { dialog } = shown({ ...FAKE_STATUS, keyNotDeleted: true });
+      expect((await dialog.findByRole("alert")).textContent).toBe(KEPT);
+      expect(dialog.getByText("The assistant is on")).toBeDefined();
     });
 
     it("says it again in the next opening, where main says the key is still here (#2755)", async () => {

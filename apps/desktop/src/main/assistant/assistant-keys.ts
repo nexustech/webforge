@@ -5,7 +5,7 @@ import type { AssistantService } from "../assistant-ipc.js";
 import { ASSISTANT_KEYS, type FileCredentialStore } from "../credential-store.js";
 import { createTurns } from "../in-turn.js";
 import { logFailure, logFailures } from "../log.js";
-import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
+import { COPILOT_KEY, OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
 import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
 import {
   createGitHubAccount,
@@ -53,6 +53,9 @@ export type AssistantKeys = Pick<
     anyKept(names: readonly string[], chosen: string | undefined): Promise<boolean>;
   };
 
+/** Whether `name` is a key only a newer version knows (#2865). */
+const isUnknown = (name: string) => !PROVIDER_KEYS.some((known) => known === name);
+
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
   /**
@@ -71,8 +74,10 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
    * even if it was turned on again meanwhile (#2702).
    */
   let turnedOff = 0;
-  /** The names the last turning off couldn't delete (#2755). */
+  /** The names the last turning off, or Delete Key, couldn't delete (#2755). */
   let undeleted: readonly string[] = [];
+  /** Whether it couldn't list the names kept: one only a newer version knows may be left. */
+  let unlisted = false;
   /** A key, checked with one request before it's kept: OpenRouter's `/key`, a server's `/models`. */
   const checkKey = async (url: string, key: string) => {
     try {
@@ -127,6 +132,44 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     changed: options.changed,
   });
 
+  /**
+   * Deletes the keys under `names`, and with `unknownToo` those this version doesn't know. Every
+   * key is tried, whatever the store does with one before it (#2533): the first failure is the
+   * caller's, and the rest are logged.
+   */
+  const forget = async (names: readonly string[], unknownToo: boolean): Promise<void> => {
+    const listing: unknown[] = [];
+    const unknown = !unknownToo
+      ? []
+      : await options.credentials.names(ASSISTANT_KEYS).then(
+          (kept) => kept.filter(isUnknown),
+          // Not listed: the caller hears that one may be left, and one already known to be is
+          // tried all the same, so its name isn't lost (#2755).
+          async (error: unknown) => {
+            listing.push(error);
+            const file = await options.settings.read().catch(() => undefined);
+            return (file?.keysLeft ?? []).filter(isUnknown);
+          },
+        );
+    const left: string[] = [];
+    const all = new Set([...names, ...unknown]);
+    const errors = await runEachAsync(all, async (name) => {
+      try {
+        await options.credentials.delete(name);
+      } catch (error) {
+        left.push(name);
+        throw error;
+      }
+    });
+    if (all.has(COPILOT_KEY)) gitHub.gitHubPairForgotten();
+    undeleted = left;
+    unlisted = listing.length > 0;
+    throwAfter(
+      [...errors, ...listing],
+      logFailures("Webforge could not delete one of the assistant's keys"),
+    );
+  };
+
   return {
     listed: () => listed,
     turn,
@@ -161,31 +204,10 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       signIns.end();
       options.signIn.cancel();
       gitHub.endGitHubSignIn();
-      // One only a newer version knows goes too (#2865). If they can't be listed, those this one
-      // knows are tried all the same, and the caller hears that one may be left.
-      const unlisted: unknown[] = [];
-      const kept = await options.credentials.names(ASSISTANT_KEYS).catch(async (error: unknown) => {
-        unlisted.push(error);
-        // One already known to be left is tried too, so its name isn't lost (#2755).
-        const file = await options.settings.read().catch(() => undefined);
-        return file?.keysLeft ?? [];
-      });
-      // Every key is tried, whatever the store does with one before it (#2533): the first failure
-      // is the caller's, and the rest are logged.
-      const left: string[] = [];
-      const errors = await runEachAsync(new Set([...PROVIDER_KEYS, ...kept]), async (name) => {
-        try {
-          await options.credentials.delete(name);
-        } catch (error) {
-          left.push(name);
-          throw error;
-        }
-      });
-      undeleted = left;
-      gitHub.gitHubPairForgotten();
-      errors.push(...unlisted);
-      throwAfter(errors, logFailures("Webforge could not delete one of the assistant's keys"));
+      // One only a newer version knows goes too (#2865).
+      await forget(PROVIDER_KEYS, true);
     },
+    forgetLeft: (names) => forget(names, unlisted),
     undeleted: () => undeleted,
     anyKept: async (names, chosen) => {
       for (const name of names) {

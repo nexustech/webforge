@@ -96,6 +96,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       forgetKeysOf: (from, to) => keys.forgetKeysOf(from, to),
       leaving: () => keys.leaving(),
       forgetAll: () => keys.forgetAll(),
+      forgetLeft: (names) => keys.forgetLeft(names),
       undeleted: () => keys.undeleted(),
     },
     projectOf: options.projectOf,
@@ -155,7 +156,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       month: monthOf(file),
       reviewBeforeApplying: file.reviewBeforeApplying,
       allowRetainingModels: file.allowRetainingModels,
-      keyNotDeleted: !enabled && (await keys.anyKept(keysLeftOf(file), chosen.key?.name)),
+      keyNotDeleted: await keys.anyKept(keysLeftOf(file), chosen.key?.name),
     };
     return { status, chosen, hasKey };
   };
@@ -200,6 +201,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     conversations: replies.conversations,
     status,
     setEnabled: settings.setEnabled,
+    deleteKeysLeft: settings.deleteKeysLeft,
     update: settings.update,
     signIn: keys.signIn,
     finishSignIn: keys.finishSignIn,

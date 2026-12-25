@@ -22,6 +22,7 @@ function setUp(clock: { now: Date }, files?: JsonStoreFiles, dir = tempDir()) {
     forgetKeysOf: vi.fn(async (_from: unknown, _to: unknown) => undefined),
     leaving: vi.fn(),
     forgetAll: vi.fn(async () => undefined),
+    forgetLeft: vi.fn(async (_names: readonly string[]) => undefined),
     undeleted: vi.fn((): readonly string[] => []),
   };
   const emit = vi.fn();
@@ -314,6 +315,34 @@ describe("the keys Turn off couldn't delete (#2755)", () => {
     keys.undeleted.mockReturnValue([]);
     await settings.setEnabled(false, 1);
     expect(await written()).not.toHaveProperty("keysLeft");
+  });
+
+  it("lets only the chosen provider's name go as it's turned on", async () => {
+    const { settings, turnOffLeaving } = onDisk();
+    await turnOffLeaving(OPENROUTER, SERVER);
+    await settings.setEnabled(true, 1);
+    expect(keysLeftOf(await settings.read())).toEqual([SERVER]);
+  });
+
+  it("tries only the names left on Delete Key, keeping those that stay, and turns nothing off", async () => {
+    const { settings, keys, changed, turnOffLeaving } = onDisk();
+    await turnOffLeaving(OPENROUTER, SERVER);
+    await settings.setEnabled(true, 1);
+    keys.forgetAll.mockClear();
+    changed.mockClear();
+    keys.forgetLeft.mockRejectedValueOnce(new Error("busy"));
+    keys.undeleted.mockReturnValue([SERVER]);
+    await expect(settings.deleteKeysLeft()).rejects.toThrow("busy");
+    expect(changed).toHaveBeenCalledOnce();
+    expect(keysLeftOf(await settings.read())).toEqual([SERVER]);
+
+    keys.undeleted.mockReturnValue([]);
+    await settings.deleteKeysLeft();
+    expect(keys.forgetLeft.mock.calls).toEqual([[[SERVER]], [[SERVER]]]);
+    expect(keys.forgetAll).not.toHaveBeenCalled();
+    const file = await settings.read();
+    expect(keysLeftOf(file)).toEqual([]);
+    expect(file.consentVersion).toBe(1);
   });
 
   it("leaves out a name its file couldn't be read with, and keeps the rest", async () => {

@@ -258,9 +258,13 @@ export const assistant = {
   "assistant.settings.turnOff": "Turn Off",
   // Turn Off came back failed with the assistant still on (#2696).
   "assistant.settings.turnOff.failed": "{appName} couldn't turn the assistant off. Try again.",
-  // Turned off, but a key couldn't be deleted (#2696): it stays on this computer until it is.
+  // A key Turn Off couldn't delete (#2696), said on or off until it's gone (#2755): of the provider
+  // chosen or of an earlier one.
   "assistant.settings.keyKept.failed":
-    "The assistant is off, but {appName} couldn't delete its key from this computer. Click Delete Key to try again.",
+    "{appName} couldn't delete one of the assistant's keys from this computer. Click Delete Key to try again.",
+  // Deleting failed, and whether a key is left can't be told, as while the keys can't be read.
+  "assistant.settings.keyKept.unknown":
+    "{appName} couldn't check that the assistant's keys were deleted from this computer. Click Delete Key to try again.",
   "assistant.settings.deleteKey": "Delete Key",
   "assistant.settings.limit": "Monthly limit",
   "assistant.settings.limitField": "Limit in US dollars",

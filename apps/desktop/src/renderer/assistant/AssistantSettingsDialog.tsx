@@ -44,6 +44,7 @@ export type AssistantSettingsDialogProps = {
     AssistantApi,
     | "status"
     | "setEnabled"
+    | "deleteKeysLeft"
     | "update"
     | "onEvent"
     | "signIn"
@@ -113,22 +114,48 @@ export function AssistantSettingsDialog({
   const id = useId();
   // None for a provider only a newer version knows (6.37a): there's no turning that on here.
   const reach = status === undefined ? null : reachOf(status);
-  // Turn On's and Turn Off's failures are said only while the assistant is as it was, and requests
-  // go where they went: a change of where they go turns it off too (its consent doesn't cover
-  // them), and that off isn't Turn Off's.
+  // Turn On's and Turn Off's failures are said only while requests go where they went, as a change
+  // of that turns the assistant off too (its consent doesn't cover them), and that off isn't Turn
+  // Off's. Turn On's, only while it's as it was; Turn Off's stands once it's off, as a key may
+  // still be here (#2755).
   const about = { enabled: status?.enabled ?? null, reach };
   const onStatus = setStatus;
   const turnOn = useStatusCall({ opened, about, onStatus, context: "assistant.enable" });
-  const turnOff = useStatusCall({ opened, about, onStatus, context: "assistant.off" });
+  const turnOff = useStatusCall({ opened, about: reach, onStatus, context: "assistant.off" });
+  const deleting = useStatusCall({ opened, onStatus, context: "assistant.deleteKeysLeft" });
+  /** Whether it has been off since Turn Off failed: on after that, it was turned on again. */
+  const [wentOff, setWentOff] = useOpeningState<boolean>(opened);
+  if (open && turnOff.failed && status?.enabled === false && wentOff !== true) setWentOff(true);
   const setting = useStatusCall({ opened, onStatus, context: "assistant.limit" });
   /**
-   * Turns the assistant off, deleting its keys (`setEnabled(false)`, safe to ask again), as Delete
-   * Key does too. Main tells the window the status before it throws (`changedAfter`): one saying
-   * off, with `keyNotDeleted`, means only a key is still here. One saying on means the consent
-   * couldn't be cleared, neither could be done, or both were and only telling the window failed:
-   * Turn Off again does them.
+   * Turns the assistant off, deleting its keys (`setEnabled(false)`, safe to ask again). Main tells
+   * the window the status before it throws (`changedAfter`): one saying off means only a key may
+   * still be here. One saying on means the consent couldn't be cleared, neither could be done, or
+   * both were and only telling the window failed: Turn Off again does them.
    */
-  const askOff = () => void turnOff.ask(() => api.setEnabled(false, ASSISTANT_CONSENT_VERSION));
+  const askOff = () => {
+    deleting.forget();
+    setWentOff(false);
+    void turnOff.ask(() => api.setEnabled(false, ASSISTANT_CONSENT_VERSION));
+  };
+  /** Delete Key: only what Turn Off left, so a key saved since stays. */
+  const askDelete = () => {
+    turnOff.forget();
+    void deleting.ask(() => api.deleteKeysLeft());
+  };
+  /**
+   * What to say of a key left: that one is, or, after a failure main's status names none for, as
+   * when the keys can't be read, that one may be. Nothing while it's tried, so a second failure is
+   * said, and read out, again.
+   */
+  const keyLeft =
+    status === undefined || turnOff.asking || deleting.asking
+      ? undefined
+      : status.keyNotDeleted
+        ? t("assistant.settings.keyKept.failed")
+        : deleting.failed || (!status.enabled && turnOff.failed)
+          ? t("assistant.settings.keyKept.unknown")
+          : undefined;
   const typed = Number(limit);
   const limitValid =
     limit !== "" && Number.isFinite(typed) && typed >= LIMIT.min && typed <= LIMIT.max;
@@ -170,25 +197,20 @@ export function AssistantSettingsDialog({
               <p className="m-0 w-full text-xs text-muted-foreground">
                 {t(status.enabled ? "assistant.settings.onHint" : "assistant.settings.offHint")}
               </p>
-              {status.enabled && turnOff.failed ? (
+              {status.enabled && turnOff.failed && wentOff !== true ? (
                 <ErrorText role="alert" message={t("assistant.settings.turnOff.failed")} />
               ) : null}
               {!status.enabled && turnOn.failed ? (
                 <ErrorText role="alert" message={t("assistant.settings.turnOn.failed")} />
               ) : null}
-              {/* Away while it's tried, so a second failure is said, and read out, again. */}
-              {status.keyNotDeleted && !turnOff.asking ? (
+              {keyLeft === undefined ? null : (
                 <div className="flex w-full flex-wrap items-center gap-2">
-                  <ErrorText
-                    role="alert"
-                    message={t("assistant.settings.keyKept.failed")}
-                    className="min-w-0 flex-1"
-                  />
-                  <Button size="sm" variant="outline" onClick={askOff}>
+                  <ErrorText role="alert" message={keyLeft} className="min-w-0 flex-1" />
+                  <Button size="sm" variant="outline" onClick={askDelete}>
                     {t("assistant.settings.deleteKey")}
                   </Button>
                 </div>
-              ) : null}
+              )}
             </section>
             <ProviderSection opened={opened} status={status} api={api} onStatus={setStatus} />
             {reach === null ? null : (

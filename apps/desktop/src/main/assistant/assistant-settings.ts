@@ -198,7 +198,12 @@ export type KeysForSettings = {
    * first failure. A key asked for before it is never kept after it (#2702).
    */
   forgetAll(): Promise<void>;
-  /** The names of the keys the last {@link forgetAll} couldn't delete (#2755), in the same turn. */
+  /**
+   * Delete Key, in the turn: tries `names` again, those *Turn off* left, and no key kept since;
+   * rejects with the first failure (#2755). A sign-in under way goes on.
+   */
+  forgetLeft(names: readonly string[]): Promise<void>;
+  /** The names the last {@link forgetAll} or {@link forgetLeft} couldn't delete, in the same turn. */
   undeleted(): readonly string[];
 };
 
@@ -217,7 +222,7 @@ export type AssistantSettingsOptions = {
 /** The settings and the calls that change them. */
 export type AssistantSettings = Pick<
   AssistantService,
-  "setEnabled" | "update" | "siteConsent" | "setSiteConsent"
+  "setEnabled" | "deleteKeysLeft" | "update" | "siteConsent" | "setSiteConsent"
 > & {
   /** Adds a reply's cost to the month's (§5), saying so at 80% and at the limit. */
   addCost(usd: number): Promise<AssistantStatus["month"]>;
@@ -300,8 +305,11 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
             // No wording names somewhere only a newer version knows: it stays off.
             return now.reach === "newer-version"
               ? file
-              : // The keys left are wanted again (#2755).
-                withKeysLeft({ ...file, consentVersion: version, consentReach: now }, []);
+              : // The chosen provider's key is wanted again; another's is still left (#2755).
+                withKeysLeft(
+                  { ...file, consentVersion: version, consentReach: now },
+                  keysLeftOf(file).filter((name) => name !== providerOf(file.provider).key?.name),
+                );
           }),
         );
       } else {
@@ -331,6 +339,19 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         return changedAfter(errors, "Webforge could not finish turning the assistant off");
       }
       return options.changed();
+    },
+    deleteKeysLeft: async () => {
+      const errors = await options.keys.turn(async () => {
+        const left = keysLeftOf(await read());
+        return runEachAsync(
+          [
+            () => options.keys.forgetLeft(left),
+            () => write((file) => withKeysLeft(file, options.keys.undeleted())),
+          ],
+          (step) => step(),
+        );
+      });
+      return changedAfter(errors, "Webforge could not delete the assistant's keys left");
     },
     keyKept: async (name) => {
       keptAnew.add(name);

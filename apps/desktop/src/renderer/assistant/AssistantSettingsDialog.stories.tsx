@@ -60,12 +60,41 @@ export const KeyNotDeleted: Story = {
   play: async () => {
     const { dialog, top } = await openedDialog();
     const said = await screen.findByRole("alert");
-    expect(said.textContent).toMatch(/couldn't delete its key/);
+    expect(said.textContent).toMatch(/couldn't delete one of the assistant's keys/);
     await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Delete Key" })));
     // Another line: the first went as it was tried.
     await waitFor(() => expect(screen.getByRole("alert")).not.toBe(said));
     expect(screen.getByRole("button", { name: "Delete Key" })).toBeVisible();
     // The line comes in below: the dialog's top edge stays where it was (UI rules §1).
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+  },
+};
+
+/** Turned off, but whether a key is left can't be told, as the keys can't be read (#2755). */
+export const KeyNotKnown: Story = {
+  tags: ["short-window"],
+  render: () => {
+    const api = createFakeAssistant();
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{
+          ...api,
+          setEnabled: async () => {
+            api.emit({ type: "status", status: { ...FAKE_STATUS, enabled: false } });
+            throw new Error("The keys can't be read.");
+          },
+        }}
+      />
+    );
+  },
+  play: async () => {
+    const { dialog, top } = await openedDialog();
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Turn Off" })));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't check/);
+    expect(screen.getByText("The assistant is off")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete Key" })).toBeVisible();
     expect(dialog.getBoundingClientRect().top).toBe(top);
   },
 };

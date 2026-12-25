@@ -11,7 +11,7 @@ import {
 } from "../../shared/ipc/assistant.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import type { ToolClient } from "./assistant-calls.js";
-import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
+import { COPILOT_KEY, OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { createAssistantService } from "./assistant-service.js";
 
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
@@ -379,6 +379,47 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       const deleted = await restarted.setEnabled(false, ASSISTANT_CONSENT_VERSION);
       expect(deleted.keyNotDeleted).toBe(false);
       expect(keys.size).toBe(0);
+    });
+
+    it("deletes only the key left on Delete Key, not those saved since", async () => {
+      const undeletable = new Set([OPENROUTER]);
+      const { service, keys, cancelled } = setUp({ undeletable });
+      await service.signIn("browser");
+      await off(service);
+      await service.update({ provider: { kind: "server", baseUrl: "https://a.example/v1" } });
+      keys.set(SERVER, "sk-a").set(COPILOT_KEY, "a-pair");
+      const ended = cancelled.count;
+      await expect(service.deleteKeysLeft()).rejects.toThrow();
+      expect(await said(service)).toBe(true);
+
+      undeletable.clear();
+      expect((await service.deleteKeysLeft()).keyNotDeleted).toBe(false);
+      expect([...keys.keys()]).toEqual([SERVER, COPILOT_KEY]);
+      // Nor does it end a sign-in under way.
+      expect(cancelled.count).toBe(ended);
+    });
+
+    it("tries one only a newer version knows on Delete Key, when it couldn't be listed (#2865)", async () => {
+      const NEWER = "assistant/of-a-newer-version";
+      const unreadable = { now: true };
+      const { service, keys } = setUp({ unreadable });
+      keys.set(NEWER, "a-newer-key");
+      await off(service);
+      await expect(service.deleteKeysLeft()).rejects.toThrow();
+      unreadable.now = false;
+      keys.set(SERVER, "sk-saved-since");
+      await service.deleteKeysLeft();
+      expect(keys.has(NEWER)).toBe(false);
+    });
+
+    it("is still said of another provider's once the assistant is on again", async () => {
+      const undeletable = new Set([OPENROUTER]);
+      const { service } = setUp({ undeletable });
+      await service.signIn("browser");
+      await off(service);
+      await service.update({ provider: OLLAMA });
+      const on = await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      expect(on).toMatchObject({ enabled: true, keyNotDeleted: true });
     });
 
     it("keeps saying so of one it couldn't list as it was tried again (#2865)", async () => {

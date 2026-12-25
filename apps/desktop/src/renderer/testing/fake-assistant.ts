@@ -303,6 +303,10 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
           : { ...next, provider: { kind: "openrouter", signedIn: false } },
       );
     },
+    deleteKeysLeft: async () => {
+      await written();
+      return setStatus({ ...status, keyNotDeleted: false });
+    },
     update: async (settings) => {
       await written();
       const limitUsd = settings.monthlyLimitUsd ?? status.month.limitUsd;
