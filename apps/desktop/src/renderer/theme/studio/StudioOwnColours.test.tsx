@@ -2,7 +2,7 @@
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
+import { atLevel } from "@webforge/editor-ui/simple-mode";
 import type { OwnColor } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StudioOwnColours, type StudioOwnColoursProps } from "./StudioOwnColours.js";

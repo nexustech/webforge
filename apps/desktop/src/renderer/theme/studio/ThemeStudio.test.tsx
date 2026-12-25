@@ -2,7 +2,7 @@
 
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
+import { atLevel } from "@webforge/editor-ui/simple-mode";
 import { t } from "@webforge/i18n";
 import {
   DEFAULT_THEME,
