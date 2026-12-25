@@ -11,6 +11,7 @@ import {
   brandFromImage,
   hexToOklch,
   inverseColors,
+  ownColorIssues,
   readableShade,
   THEME_SETTING_GROUPS,
   THEME_SETTINGS,
@@ -200,15 +201,13 @@ describe("the Theme tab's fields (5.57)", () => {
     }
   });
 
-  it("has Your colours warn of a colour that's hard to read, for its folded group's sign", () => {
-    const warningWith = (l: number) => {
-      const theme = copyTheme(DEFAULT_THEME);
-      theme.ownColors = [{ id: "sign", name: "Shop sign", color: { l, c: 0.03, h: 90 } }];
-      return themeTabFields(theme, []).find(({ name }) => name === OWN_COLOURS_FIELD)?.warning;
-    };
-    // Cream on white, and a grey that reads on the page and in reversed sections.
-    expect(warningWith(0.95)).toBeDefined();
-    expect(warningWith(0.6)).toBeUndefined();
+  it("gives Your colours no sign for a colour that's hard to read as text: it may be a background's", () => {
+    const theme = copyTheme(DEFAULT_THEME);
+    theme.ownColors = [{ id: "cream", name: "Cream", color: { l: 0.95, c: 0.03, h: 90 } }];
+    expect(ownColorIssues(theme)).not.toEqual([]);
+    const field = themeTabFields(theme, []).find(({ name }) => name === OWN_COLOURS_FIELD);
+    expect(field?.kind).toBe("block");
+    expect(field?.warning).toBeUndefined();
   });
 
   it("finds a group's rows by the group's name, folded or open", () => {
