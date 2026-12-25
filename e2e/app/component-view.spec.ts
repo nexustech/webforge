@@ -417,12 +417,20 @@ test("a fault of its own values, or a view that crashed, costs only the draw it 
   expect(await drawOwn(page, CARD, { title: "3" })).toMatchObject({ status: "drawn" });
 
   // Between two draws, which a system may tell main of late: the next is drawn all the same.
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()
-      .find(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
-      ?.webContents.forcefullyCrashRenderer();
-  });
+  const [crashed] = await views(app);
+  if (process.platform === "linux") {
+    // A forced crash hangs there (`crash-reports.spec.ts`), and outlives the app: the worker then
+    // waits for it for good. Webforge ships for Windows and macOS.
+    process.kill(crashed?.pid ?? Number.NaN, "SIGKILL");
+  } else {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find(({ webContents }) => webContents.getURL().startsWith("webforge-component:"))
+        ?.webContents.forcefullyCrashRenderer();
+    });
+  }
   expect(await drawOwn(page, CARD, { title: "4" })).toMatchObject({ status: "drawn" });
+  await expect.poll(() => isRunning(crashed?.pid)).toBe(false);
   expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
   // It may hold what was being drawn, and stays here, as any crash's does (ADR 0028).
   info.annotations.push({ type: "Crash dumps", description: `${await crashDumps(app)}` });
