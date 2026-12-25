@@ -46,7 +46,7 @@ Don't close milestones or change due dates until I approve.
 
 Pick items in plan order whose dependencies are closed, until the scope is filled.
 
-**Foundation pass first.** Group the selected items, the milestone's other open items, and the next milestone's when it's being pulled forward, by the files and shared pieces they would change. For any piece two or more items need that doesn't exist yet, propose a foundation issue (its days taken out of theirs) and put it first; for each shared piece being built or reshaped in this block, name the one stream that writes it. Show the groups in the plan.
+**Foundation pass first.** Group the selected items, the milestone's other open items, and the next milestone's when it's being pulled forward, by the files and shared pieces they would change. For any piece two or more items need that doesn't exist yet, propose a foundation issue (its days taken out of theirs) and put it first; for each shared piece being built or reshaped in this block, name the one stream that writes it. Propose as a batch any that change the same files or have the same cause and fit in one PR; I decide each. Show the groups in the plan.
 
 For each item give:
 

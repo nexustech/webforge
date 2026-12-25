@@ -199,11 +199,11 @@ describe("the Theme tab's fields (5.57)", () => {
     }
   });
 
-  it("finds a folded group's rows by the group's name", () => {
+  it("finds a group's rows by the group's name, folded or open", () => {
     const field = (name: string) =>
       themeTabFields(DEFAULT_THEME, []).find((each) => each.name === name);
     expect(field("color.neutral")?.alsoCalled).toBe("every colour");
-    expect(field("color.primary")?.alsoCalled).toBeUndefined();
+    expect(field("color.primary")?.alsoCalled).toBe("colours");
   });
 
   it("suggests the nearest shade that reads, darker or lighter, worked out once for a theme (#1174)", () => {

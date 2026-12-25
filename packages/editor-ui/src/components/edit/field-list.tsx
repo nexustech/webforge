@@ -287,7 +287,8 @@ export function FieldList({
                   aria-expanded={open}
                   aria-controls={open ? bodyId : undefined}
                   className={cn(
-                    "flex h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
+                    // At least 28 px: a long name takes a second line in a narrow column.
+                    "flex min-h-7 min-w-0 flex-1 items-center gap-1 px-2 text-left text-base font-semibold",
                     "focus-visible:focus-ring-inset",
                     changed.length > 0 ? "text-ring" : "text-foreground",
                   )}

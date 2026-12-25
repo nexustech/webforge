@@ -108,8 +108,8 @@ export const theme = {
   "theme.textStyle.body": "Body text",
   "theme.textStyle.small": "Small text",
   "theme.textSize.option": "{px} px",
-  // Simple mode's one text size for the whole site (LF-16): every style a step smaller or larger
-  // than the theme has them. Theme Studio, and Advanced mode, size each style.
+  // The one text size for the whole site (LF-16): every style a step smaller or larger than the
+  // theme has them. Each style's own is in a group that starts folded, and in Theme Studio.
   "theme.textScale": "Text size",
   "theme.textScale.smaller": "Smaller",
   "theme.textScale.standard": "Standard",

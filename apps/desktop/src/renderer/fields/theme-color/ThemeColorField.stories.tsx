@@ -50,7 +50,7 @@ export const HardToRead: Story = {
   },
 };
 
-/** In Simple mode's Theme tab (LF-16): no hex code, and the warnings in words alone. */
+/** In the Theme tab's open rows (TS-20): no hex code, and the warnings in words alone. */
 export const Simple: Story = {
   args: {
     value: hexToOklch("#c7c2f5"),

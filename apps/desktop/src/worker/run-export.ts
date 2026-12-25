@@ -11,6 +11,7 @@ import type { ExportJob, ExportOutcome } from "../shared/export-worker-protocol.
 import { type ExportProgress, MAX_REPORTED_WARNINGS } from "../shared/ipc/site.js";
 import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
+import { atMostOnceASecond } from "./once-a-second.js";
 
 /** What an export reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
 export type ExportChannel = {
@@ -46,9 +47,12 @@ export async function runExport(
         continue;
       }
       const built = event.site;
-      channel.onProgress?.({ stage: "writing" });
+      // Told again as the files are written, so a large site on a slow drive isn't taken for one
+      // that has stopped (#2842).
+      const writing = atMostOnceASecond(() => channel.onProgress?.({ stage: "writing" }));
+      writing();
       const write = job.format === "zip" ? writeSiteZip : writeSiteFolder;
-      await write(built.files, job.destination, channel.signal);
+      await write(built.files, job.destination, channel.signal, writing);
       const { warnings } = built.report;
       return {
         type: "exported",

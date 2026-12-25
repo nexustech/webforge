@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
+import { SIDE_MIN_PX } from "../shell/narrow-window.js";
 import { panelStory, scrollToTop } from "../testing/stories.js";
 import { themePanelDepsForTest } from "../testing/theme-fixtures.js";
 import { registerThemePanel } from "./register-theme-panel.js";
@@ -75,3 +76,39 @@ function ownColours() {
 
 /** Your colours, and those outside the theme, in the narrow column (TS-23). */
 export const YourColours: Story = withGroupOpen("Your colours", ownColours());
+
+/**
+ * The right column at its narrowest, every group open. A name too long for its line is
+ * _Edit/EditPanel_'s Long Group Name: these fit in the font the stories are drawn in.
+ */
+export const Narrowest: Story = {
+  ...panelStory((panels, session) => registerThemePanel(panels, session, themePanelDepsForTest()), {
+    width: SIDE_MIN_PX,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const longest = await canvas.findByRole("button", { name: "Size of each kind of text" });
+    // The groups' headings alone: a colour's swatch is a button that opens too.
+    for (const folded of canvasElement.querySelectorAll(
+      '[data-field-group-heading] > button[aria-expanded="false"]',
+    )) {
+      await userEvent.click(folded);
+    }
+    await scrollToTop(longest);
+  },
+};
+
+/** Every colour at the right column's narrowest: each code shows whole, under its swatch if need be. */
+export const EveryColourNarrowest: Story = {
+  ...panelStory((panels, session) => registerThemePanel(panels, session, themePanelDepsForTest()), {
+    width: SIDE_MIN_PX,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole("button", { name: "Every colour" });
+    await userEvent.click(heading);
+    await scrollToTop(heading);
+    const codes = canvas.getAllByRole<HTMLInputElement>("textbox", { name: /hex code$/i });
+    await expect(codes.filter((code) => code.scrollWidth > code.clientWidth)).toEqual([]);
+  },
+};
