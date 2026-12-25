@@ -191,6 +191,14 @@ describe("componentViewFeature (6.23)", () => {
     },
   );
 
+  it("answers closed, not unknown, when the site goes and the load then fails", async () => {
+    const { feature, loads, draw } = setUp();
+    const asked = draw();
+    feature.site?.closed?.();
+    loads[0]?.reject(new Error("No file"));
+    expect(await asked).toEqual({ status: "failed", reason: "closed" });
+  });
+
   it("loads again at the next draw after a load that failed", async () => {
     const { loads, arrives, draw } = setUp();
     const both = [draw(), draw()];

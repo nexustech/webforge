@@ -74,6 +74,12 @@ export {
   navigationFor,
   pageLinksFor,
 } from "./navigation.js";
+export {
+  cleanedDrawing,
+  OWN_DRAWING_CLASS,
+  OWN_DRAWING_MAX,
+  type OwnDrawing,
+} from "./own-drawing.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
