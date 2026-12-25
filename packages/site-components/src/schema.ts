@@ -23,6 +23,7 @@ import type {
   ThemeAnimations,
 } from "@webforge/model";
 import type { ComponentType, ReactNode } from "react";
+import type { OwnDrawing } from "./own-drawing.js";
 import type { EditPreviews } from "./previews.js";
 
 /** A choice offered by a field: its translated label and the stored value. */
@@ -561,6 +562,12 @@ export type RenderContext = SiteBindings & {
   readonly previews?: EditPreviews;
   /** What an Image without its image shows instead (2.9): a hint on the canvas; nothing in the export. */
   readonly emptyImage?: () => ReactNode;
+  /**
+   * What came of drawing the element `nodeId`, of one of the site's own components (C4, ADR 0028):
+   * their code never runs where the page is drawn, so what the hidden view drew is handed in.
+   * Undefined while there's none. Set by the canvas; by the export from C5.
+   */
+  readonly drawing?: (nodeId: string) => OwnDrawing | undefined;
   /**
    * Whether an Embed video or Embed map without its address draws its frame, empty: a preview's,
    * to see its look against (#1450). The canvas shows its hint instead, and the export nothing.

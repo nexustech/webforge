@@ -665,6 +665,10 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       changeContext({ parts: withParts(parts, { posts }) });
     },
 
+    setDrawings(drawing) {
+      changeContext({ parts: withParts(parts, { drawing }) });
+    },
+
     setPreviews(previews) {
       // Drawing the page again is only worth it when what it previews changes.
       if (samePreviews(parts.previews ?? {}, previews)) return;

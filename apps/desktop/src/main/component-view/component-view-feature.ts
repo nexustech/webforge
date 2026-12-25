@@ -40,13 +40,14 @@ export function componentViewFeature(
 
   const draw = async (...asked: Parameters<ComponentDrawing["draw"]>): Promise<DrawResult> => {
     const mine = run;
+    const isClosed = () => mine !== run || !deps.mayStart();
     try {
       const { draw: drawNow } = drawing ?? (await loaded());
-      if (mine !== run || !deps.mayStart()) return { status: "failed", reason: "closed" };
+      if (isClosed()) return { status: "failed", reason: "closed" };
       return drawNow(...asked);
     } catch (error) {
       logFailure("Webforge could not load what draws a site's own components", error);
-      return { status: "failed", reason: "unknown" };
+      return { status: "failed", reason: isClosed() ? "closed" : "unknown" };
     }
   };
 

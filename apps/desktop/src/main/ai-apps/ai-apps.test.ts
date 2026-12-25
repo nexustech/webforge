@@ -335,6 +335,10 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
         touched.push(`has ${key}`);
         return credentials.has(key);
       },
+      names: async (prefix) => {
+        touched.push(`names ${prefix}`);
+        return credentials.names(prefix);
+      },
       set: async (key, secret) => {
         touched.push(`set ${key}`);
         return credentials.set(key, secret);

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMPONENT_CONTRACT, type FieldData, type ListItemFieldData } from "@webforge/model";
 import { runComponent } from "@webforge/pipeline/testing";
+import { OWN_DRAWING_MAX } from "@webforge/site-components";
 import {
   type DEFINED_COMMON_OPTIONS,
   type DEFINED_FIELD_OPTIONS,
@@ -53,6 +54,12 @@ const MODULES = {
 type Frozen<T> = T extends object ? { readonly [Key in keyof T]: Frozen<T[Key]> } : T;
 
 describe("the contract's types and the module's code (#2803)", () => {
+  it("say how much a component may draw, as Webforge takes it (#2162)", () => {
+    expect(CONTRACT).toContain(
+      `up to ${OWN_DRAWING_MAX.toLocaleString("en-GB")} characters of HTML`,
+    );
+  });
+
   it("offer the same names, and none of the contract's private ones", () => {
     const declared = [...code.matchAll(/export declare (?:function|const) (\w+)/g)].map(
       ([, name]) => name,

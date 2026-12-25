@@ -116,6 +116,7 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
     setOwnMargins: vi.fn(),
     setItem: vi.fn(),
     setPosts: vi.fn(),
+    setDrawings: vi.fn(),
     perform: vi.fn(() => true),
     onAddRequest: adds.add,
     onFieldDrag: drags.add,
