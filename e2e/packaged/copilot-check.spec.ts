@@ -32,9 +32,33 @@ const runtimes = () =>
 
 let started: ChildProcess | undefined;
 
-/** The buttons are links the program cancels, so a click has no navigation to wait for. */
-const press = (page: Page, name: string) =>
-  page.getByText(name, { exact: true }).click({ noWaitAfter: true, timeout: 30_000 });
+/**
+ * The window, read and clicked through the browser's own protocol: the program cancels each button's
+ * navigation, and Playwright's locators then wait for it for ever.
+ */
+async function windowOf(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const evaluate = async (expression: string): Promise<unknown> =>
+    (await session.send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+  return {
+    text: (id: string) => evaluate(`document.getElementById(${JSON.stringify(id)}).textContent`),
+    press: async (id: string) => {
+      const at = `document.getElementById(${JSON.stringify(id)})?.getBoundingClientRect()`;
+      await expect.poll(() => evaluate(`${at}?.width ?? 0`)).toBeGreaterThan(0);
+      const x = Number(await evaluate(`${at}.x + ${at}.width / 2`));
+      const y = Number(await evaluate(`${at}.y + ${at}.height / 2`));
+      for (const type of ["mousePressed", "mouseReleased"] as const) {
+        await session.send("Input.dispatchMouseEvent", {
+          type,
+          x,
+          y,
+          button: "left",
+          clickCount: 1,
+        });
+      }
+    },
+  };
+}
 
 async function open(env: Record<string, string>) {
   const port = 41_000 + Math.floor(Math.random() * 20_000);
@@ -51,7 +75,7 @@ async function open(env: Record<string, string>) {
     expect(page).toBeDefined();
   }).toPass({ timeout: 40_000 });
   if (page === undefined) throw new Error("no window");
-  return { page, exited };
+  return { page, exited, ...(await windowOf(page)) };
 }
 const rehearsal = { WEBFORGE_CHECK_REHEARSAL: certificates };
 
@@ -78,25 +102,27 @@ test("holds this system's runtime only, and nothing to sign in with", () => {
 
 test("isn't ready without a Client ID", async () => {
   test.skip(existsSync(join(place, "client-id.txt")), "it has one");
-  const { page, exited } = await open({});
-  await expect(page.locator("#title")).toHaveText("Not ready yet");
+  const { page, exited, text } = await open({});
+  await expect.poll(() => text("title")).toBe("Not ready yet");
   await page.close();
   await exited;
 });
 
 test("signs in, checks, shows the record and saves it", async () => {
-  const { page, exited } = await open(rehearsal);
-  await expect(page.locator("#title")).toHaveText("Type this code at GitHub", { timeout: 30_000 });
-  await expect(page.locator("#code")).toHaveText("MADE-UPCD");
-  await press(page, "Open GitHub");
-  await expect(page.locator("#title")).toHaveText("This is everything it recorded", {
-    timeout: 100_000,
-  });
+  const { page, exited, text, press } = await open(rehearsal);
+  await expect.poll(() => text("title"), { timeout: 30_000 }).toBe("Type this code at GitHub");
+  await expect.poll(() => text("code")).toBe("MADE-UPCD");
+  await press("github");
+  await expect
+    .poll(() => text("title"), {
+      timeout: 100_000,
+    })
+    .toBe("This is everything it recorded");
   expect(existsSync(record)).toBe(false);
-  await press(page, "Save");
-  await expect(page.locator("#title")).toHaveText("Saved");
-  const text = readFileSync(record, "utf8");
-  const saved = JSON.parse(text);
+  await press("save");
+  await expect.poll(() => text("title")).toBe("Saved");
+  const written = readFileSync(record, "utf8");
+  const saved = JSON.parse(written);
   expect(saved.problems).toEqual([]);
   expect(saved.answers).toMatchObject({
     "a reply came": "yes",
@@ -105,7 +131,7 @@ test("signs in, checks, shows the record and saves it", async () => {
   });
   expect(saved.sessions).toHaveLength(3);
   expect(saved.tokensOnDisk).toMatch(/^no:/);
-  expect(text).not.toMatch(/made-up-(access|refresh)|MADE-UP|made-up-person/);
+  expect(written).not.toMatch(/made-up-(access|refresh)|MADE-UP|made-up-person/);
   await page.close();
   await exited;
   expect(runtimes()).toBe("0");
@@ -113,11 +139,13 @@ test("signs in, checks, shows the record and saves it", async () => {
 });
 
 test("closing the window part-way ends everything and saves nothing", async () => {
-  const { page, exited } = await open(rehearsal);
-  await press(page, "Open GitHub");
-  await expect(page.locator("#text")).toContainText("Sending a made-up message", {
-    timeout: 60_000,
-  });
+  const { page, exited, text, press } = await open(rehearsal);
+  await press("github");
+  await expect
+    .poll(() => text("text"), {
+      timeout: 60_000,
+    })
+    .toContain("Sending a made-up message");
   expect(runtimes()).not.toBe("0");
   await page.close();
   await exited;
