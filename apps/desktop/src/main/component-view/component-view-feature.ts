@@ -58,7 +58,11 @@ export function componentViewFeature(deps: ComponentViewFeatureDeps): AppFeature
       createComponentView({
         open,
         script: () => {
-          script ??= readFile(pageScript, "utf8");
+          // One that can't be read now may be for the next view.
+          script ??= readFile(pageScript, "utf8").catch((error: unknown) => {
+            script = undefined;
+            throw error;
+          });
           return script;
         },
         memory: (processId) => readMemory(electron.app, processId),

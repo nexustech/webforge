@@ -144,6 +144,32 @@ describe("createComponentDrawing (6.23)", () => {
     expect(views).toHaveLength(0);
   });
 
+  it.each([
+    ["timeout", "compile"],
+    ["memory", "compile"],
+    ["start", "start"],
+    ["worker", "unknown"],
+  ] as const)("answers a compile that failed for %s with %s", async (reason, answer) => {
+    const compile = async () => ({ type: "component-failed", reason }) as const;
+    const { drawing, views } = setUp({ compiler: { compile } });
+    expect(await drawing.draw(SITE, card, {})).toEqual(failed(answer));
+    expect(views).toHaveLength(0);
+  });
+
+  it("answers closed when the site closes as its component compiles", async () => {
+    let stopped: () => void = () => undefined;
+    const compile = () =>
+      new Promise<{ type: "component-failed"; reason: "worker" }>((resolve) => {
+        stopped = () => resolve({ type: "component-failed", reason: "worker" });
+      });
+    const { drawing } = setUp({ compiler: { compile } });
+    const result = drawing.draw(SITE, card, {});
+    await vi.advanceTimersByTimeAsync(0);
+    stopped();
+    drawing.forget();
+    expect(await result).toEqual(failed("closed"));
+  });
+
   it("draws none that says another thing of itself than the site keeps", async () => {
     const says = { ...descriptor, label: "Other" };
     const { drawing, jobs } = setUp({

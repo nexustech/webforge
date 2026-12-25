@@ -36,8 +36,11 @@ const VIEWS_MAX = 2;
 export type ViewWindow = {
   /** Its page's process, or undefined before it has one. */
   processId(): number | undefined;
-  /** Calls `listener` when the page goes, with its process's exit code: it crashed, or closed. */
-  onGone(listener: (exitCode: number) => void): void;
+  /**
+   * Calls `listener` when the page goes: with its process's exit code when that went, or without
+   * one when only the window closed, as Webforge quits or by the page's own `window.close()`.
+   */
+  onGone(listener: (exitCode?: number) => void): void;
   /** Ends it at once, whatever its page is doing. */
   destroy(): void;
 };
@@ -54,7 +57,8 @@ export type OpenView = (
 /** A session a view is drawn in, one view at a time, and what answers that view. */
 type Place = {
   readonly partition: string;
-  session?: Session;
+  /** Its session's set-up, by the first view here: done once, however many wait for it. */
+  ready?: Promise<void>;
   view?: { readonly origin: string; readonly respond: (request: Request) => Promise<Response> };
 };
 
@@ -132,14 +136,11 @@ export function electronViews(
     const { BrowserWindow, session } = electron;
     let window: BrowserWindow | undefined;
     let destroyed = false;
-    let gone: (exitCode: number) => void = () => undefined;
+    let gone: (exitCode?: number) => void = () => undefined;
 
     const open = async () => {
-      if (place.session === undefined) {
-        const own = session.fromPartition(place.partition);
-        await prepare(own, place);
-        place.session = own;
-      }
+      place.ready ??= prepare(session.fromPartition(place.partition), place);
+      await place.ready;
       if (destroyed) return;
       window = new BrowserWindow(windowOptions(place.partition));
       // Before it loads: never taken for the editor's window, nor its crash for Webforge's.
@@ -148,8 +149,7 @@ export function electronViews(
       componentViewContents.add(webContents);
       webContents.on("will-frame-navigate", (event) => event.preventDefault());
       webContents.on("render-process-gone", (_event, { exitCode }) => gone(exitCode));
-      // A page can close its own window (`window.close()`), which ends it as a crash does.
-      window.on("closed", () => gone(0));
+      window.on("closed", () => gone());
       webContents.setAudioMuted(true);
       // Without it WebRTC sends packets past the policy and the filter, and looks names up.
       webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");

@@ -165,6 +165,20 @@ describe("createComponentView (6.23)", () => {
     expect(later.onStartCrash).not.toHaveBeenCalled();
   });
 
+  it("takes a window that closes for no crash, even as it starts: Webforge may be quitting", async () => {
+    const early = setUp();
+    const result = early.view.draw(job, 3_000);
+    early.page.close();
+    expect(await result).toEqual(lost("start"));
+    expect(early.onStartCrash).not.toHaveBeenCalled();
+
+    const later = setUp();
+    void started(later).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    later.page.close();
+    expect(later.view.ended()).toBe("broken");
+  });
+
   describe("a page that lies", () => {
     it("counts one answer for a job, and only for the job under way", async () => {
       const { view, page } = setUp();

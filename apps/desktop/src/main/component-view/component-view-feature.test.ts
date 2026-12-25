@@ -88,4 +88,27 @@ describe("componentViewFeature (6.23)", () => {
     feature.site?.closed?.();
     expect(await fourth).toEqual({ status: "failed", reason: "closed" });
   });
+
+  it("reads the page's script again for the next view, when one read failed", async () => {
+    opened.length = 0;
+    const pageScript = join(tempDir(), "component-view.cjs");
+    const feature = componentViewFeature({
+      electron: { app: { getAppMetrics: () => [] } } as unknown as AppElectron,
+      session: { staleReason: () => undefined, projectId: () => "site" },
+      trust: { trusted: async () => () => true },
+      compiler: { compile: async (code) => ({ type: "component-compiled", code }) },
+      mayStart: () => true,
+      pageScript,
+      reportCrash: vi.fn(),
+    });
+    const ipc = fakeIpc(APP_URL);
+    feature.register?.(ipc.ipc, (url) => url === APP_URL);
+    const drawing = ipc.invoke(componentsChannels.draw, SESSION, card, {});
+    await expect.poll(() => opened.length).toBe(1);
+    await expect(opened[0]?.get("/view.js")).rejects.toThrow();
+    writeFileSync(pageScript, "page()");
+    expect(await (await opened[0]?.get("/view.js"))?.text()).toBe("page()");
+    feature.page?.gone?.();
+    expect(await drawing).toEqual({ status: "failed", reason: "closed" });
+  });
 });

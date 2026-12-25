@@ -195,6 +195,17 @@ describe("electronViews (6.23)", () => {
     expect(sessions.get("webforge-component-1")?.setProxy).toHaveBeenCalledOnce();
   });
 
+  it("sets a session up once, for a view that takes the place of one still opening", async () => {
+    const { electron, windows, sessions } = fakeElectron();
+    const open = electronViews(electron, vi.fn());
+    open(ORIGIN, respond)?.destroy();
+    open("webforge-component://view-2", respond);
+    await settled();
+    expect(sessions.get("webforge-component-1")?.setProxy).toHaveBeenCalledOnce();
+    expect(windows).toHaveLength(1);
+    expect(windows[0]?.loadURL).toHaveBeenCalledWith("webforge-component://view-2/");
+  });
+
   it("tells of its page going, by a crash or by closing itself", async () => {
     const { electron, windows } = fakeElectron();
     const view = electronViews(electron, vi.fn())(ORIGIN, respond);
@@ -204,7 +215,7 @@ describe("electronViews (6.23)", () => {
     windows[0]?.contentsListeners.get("render-process-gone")?.({}, { exitCode: 9 });
     expect(gone).toHaveBeenLastCalledWith(9);
     windows[0]?.listeners.get("closed")?.();
-    expect(gone).toHaveBeenLastCalledWith(0);
+    expect(gone).toHaveBeenLastCalledWith();
   });
 
   it("opens no window once it was ended before it could, and says a load failed only if not", async () => {

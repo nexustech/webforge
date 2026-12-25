@@ -3,11 +3,11 @@ import type { ViewWindow } from "./view-window.js";
 
 /** A view's window with no page: a test asks and answers as its page would, or as it never does. */
 export function fakeView(origin: string, respond: (request: Request) => Promise<Response>) {
-  let gone: (exitCode: number) => void = () => undefined;
+  let gone: (exitCode?: number) => void = () => undefined;
   const window: ViewWindow & { destroyed: boolean } = {
     destroyed: false,
     processId: () => 7,
-    onGone: (listener: (exitCode: number) => void) => {
+    onGone: (listener: (exitCode?: number) => void) => {
       gone = listener;
     },
     destroy() {
@@ -32,6 +32,8 @@ export function fakeView(origin: string, respond: (request: Request) => Promise<
     answer: (job: ViewJob, answer: ViewAnswer) => post(job.id, JSON.stringify(answer)),
     /** Its process goes. */
     crash: (exitCode = 5) => gone(exitCode),
+    /** Its window closes. */
+    close: () => gone(),
   };
 }
 

@@ -480,7 +480,10 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
   });
   expect(await drawOwn(page, loud)).toMatchObject({ status: "drawn" });
   const log = mainLogPath(userData);
-  if (log !== undefined) expect(readFileSync(log, "utf8")).not.toContain(marker);
+  // Main may have had nothing to log at all: then there's no file.
+  if (log !== undefined && existsSync(log)) {
+    expect(readFileSync(log, "utf8")).not.toContain(marker);
+  }
   // The view is still open for the test below, which quits with it.
 });
 

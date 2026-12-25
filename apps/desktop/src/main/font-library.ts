@@ -33,7 +33,8 @@ import type {
 } from "../shared/ipc/fonts.js";
 import { fontsChannels } from "../shared/ipc/fonts.js";
 import type { CallsFeature } from "./app-feature.js";
-import { type BundleFetch, bodyOf } from "./bundle/bundle-download.js";
+import { bodyOf } from "./body-of.js";
+import type { BundleFetch } from "./bundle/bundle-download.js";
 import { createFontReader, type ExpectedFont, type FontReader } from "./fonts.js";
 import { createTurns } from "./in-turn.js";
 import { registerDomain } from "./ipc.js";

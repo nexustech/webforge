@@ -9,6 +9,7 @@ import {
   type ViewAnswer,
   type ViewJob,
 } from "../../shared/component-view-protocol.js";
+import { bodyOf } from "../body-of.js";
 import type { OpenView } from "./view-window.js";
 
 /** How often a view is looked at. Time is counted in these, never by the clock. */
@@ -33,7 +34,7 @@ const REQUESTS_MAX = 20;
  * Why a view was ended:
  * - `start`: it never asked for a job. No component's code has run in it.
  * - `timeout`, `crash`, `memory`: what its components did, the one being drawn or another.
- * - `broken`: it stopped asking for jobs, or asked or answered as its page never does.
+ * - `broken`: it stopped asking for jobs, asked or answered as its page never does, or closed.
  * - `main-memory`: main grew too much while it was open. It may not be the view's doing.
  * - `ended`: main had no more use for it.
  */
@@ -89,23 +90,10 @@ const wrapped = (code: string) =>
 
 /** `request`'s body as an answer, or undefined when it's too long, or isn't one. */
 async function answerOf(request: Request): Promise<ViewAnswer | undefined> {
-  const reader = request.body?.getReader();
-  if (reader === undefined) return undefined;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > VIEW_ANSWER_MAX) {
-      // Whatever length it claims, no more of it is read.
-      void reader.cancel().catch(() => undefined);
-      return undefined;
-    }
-    chunks.push(value);
-  }
+  const body = await bodyOf(request, VIEW_ANSWER_MAX);
+  if (body === "too-large") return undefined;
   try {
-    return answerSchema.safeParse(JSON.parse(Buffer.concat(chunks).toString("utf8"))).data;
+    return answerSchema.safeParse(JSON.parse(Buffer.from(body).toString("utf8"))).data;
   } catch {
     return undefined;
   }
@@ -260,9 +248,10 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
   const window = deps.open(origin, respond);
   window?.onGone((exitCode) => {
     if (end !== undefined) return;
-    if (doing !== "starting") return lose("crash");
-    lose("start");
-    deps.onStartCrash(exitCode);
+    const starting = doing === "starting";
+    if (exitCode === undefined) return lose(starting ? "start" : "broken");
+    lose(starting ? "start" : "crash");
+    if (starting) deps.onStartCrash(exitCode);
   });
   // As many views as there can be are open.
   if (window === undefined) lose("start");

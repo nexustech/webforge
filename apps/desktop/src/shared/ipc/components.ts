@@ -29,7 +29,7 @@ const drawResultSchema = z.discriminatedUnion("status", [
     ...VIEW_FAILURES,
     // It, or one drawn beside it, hung or crashed the view, or filled its memory.
     "stopped",
-    // The view couldn't start: worth asking again a minute later.
+    // The compiler or the view couldn't start: worth asking again a minute later.
     "start",
     // The site or the window closed first.
     "closed",

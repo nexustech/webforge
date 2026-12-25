@@ -1,5 +1,4 @@
 import { COMPONENT_CONTRACT, createRecentlyUsed, sameJson } from "@webforge/model";
-import { definedDescriptorSchema, drawnValues } from "@webforge/site-components/catalogue-data";
 import { sha256 } from "@webforge/storage/hash";
 import type { DrawnComponent, DrawResult } from "../../shared/ipc/components.js";
 import { createPerMinute } from "../../shared/per-minute.js";
@@ -21,6 +20,20 @@ const KEPT_MAX = 20_000_000;
 type Failure = Extract<DrawResult, { status: "failed" }>["reason"];
 
 const failed = (reason: Failure): DrawResult => ({ status: "failed", reason });
+
+/** What a compile without an answer is to who asked: the source's doing, or Webforge's own. */
+const COMPILE_FAILURES = {
+  timeout: "compile",
+  memory: "compile",
+  start: "start",
+  worker: "unknown",
+} as const satisfies Record<
+  Extract<
+    Awaited<ReturnType<ComponentCompiler["compile"]>>,
+    { type: "component-failed" }
+  >["reason"],
+  Failure
+>;
 
 /** What {@link createComponentDrawing} works with. */
 export type ComponentDrawingDeps = {
@@ -104,7 +117,10 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
     asker: typeof site,
   ): Promise<DrawResult> => {
     const compiled = await deps.compiler.compile(source);
-    if (compiled.type !== "component-compiled") return failed("compile");
+    // The compiler stops with the site, whatever it says of a source it had then.
+    if (asker !== site) return failed("closed");
+    if (compiled.type === "component-refused") return failed("compile");
+    if (compiled.type === "component-failed") return failed(COMPILE_FAILURES[compiled.reason]);
     const outcome = await inTurn(async (): Promise<DrawOutcome> => {
       if (asker !== site || !deps.mayStart()) return { status: "lost", end: "ended" };
       if (startFailed.full()) return { status: "lost", end: "start" };
@@ -142,6 +158,10 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
         return failed("unknown");
       }
       if (contract > COMPONENT_CONTRACT) return failed("newer");
+      // Loaded at the first draw: main's start-up has no use for the catalogue (#892).
+      const { definedDescriptorSchema, drawnValues } = await import(
+        "@webforge/site-components/catalogue-data"
+      );
       if (!definedDescriptorSchema.safeParse(descriptor).success) return failed("definition");
       const values = drawnValues(descriptor, props);
       const key = sha256(JSON.stringify([source, contract, descriptor, values]));

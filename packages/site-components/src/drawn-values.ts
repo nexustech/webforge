@@ -1,15 +1,12 @@
 // The values a site's own component is drawn with (6.23, ADR 0028 point 5): the hidden view, and the
 // component in it, take for granted that each is one its field may hold, so they're made so here.
 
-import type { FieldData, StoredComponent } from "@webforge/model";
+import { type FieldData, isRecord, type StoredComponent } from "@webforge/model";
 import { acceptsFieldValue } from "./field-values.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 type Values = Readonly<Record<string, unknown>>;
 type ListField = Extract<FieldData, { kind: "list" }>;
-
-const isValues = (value: unknown): value is Values =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The most items a list is drawn with: the most its field may hold. */
 const ITEMS_MAX = 100;
@@ -23,7 +20,7 @@ const heldOr = (field: FieldData, value: unknown, fallback: unknown): unknown =>
 
 /** `items` as `field` may hold them: each with a value for each field, and an id of its own. */
 function drawnItems(field: ListField, items: readonly unknown[]): readonly Values[] {
-  const kept = items.filter(isValues).slice(0, ITEMS_MAX);
+  const kept = items.filter(isRecord).slice(0, ITEMS_MAX);
   // The ids there are, so one made up is never one a later item has.
   const taken = new Set(kept.map((item) => item.id));
   const used = new Set<string>();
