@@ -27,9 +27,15 @@ files:
   - "!**/node_modules/ssh2/lib/protocol/crypto/{binding.gyp,src/**}"
   - "!**/node_modules/cpu-features/**"
   - "!**/node_modules/nan/**"
+  - "!**/node_modules/koffi/**"
+  - "!**/node_modules/@koromix/**"
+  - "!**/node_modules/@microsoft/copilot-sdk-*/**"
 # The installer's fonts (2.2), outside app.asar as plain files: the main process checks each one
 # against the font catalogue's SHA-256 when it reads it.
 extraResources:
+  # TRIAL (#2193): never merges.
+  - from: node_modules/@microsoft/copilot-sdk-${platform}-${arch}
+    to: copilot
   - from: out/fonts
     to: fonts
   # The templates New Site offers (2.14a): each a folder with its template.json, images.json and

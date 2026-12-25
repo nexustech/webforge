@@ -36,3 +36,8 @@ void startApp(electron, {
     return electronUpdater(nsis);
   },
 });
+
+// TRIAL (#2193): never merges.
+if (import.meta.env.MODE === "e2e" && process.env.WEBFORGE_TRIAL_COPILOT !== undefined) {
+  void import("./copilot-trial.js").then(({ copilotTrial }) => copilotTrial(electron.app));
+}
