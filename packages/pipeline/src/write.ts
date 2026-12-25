@@ -97,11 +97,15 @@ export async function renameWithRetry(from: string, to: string): Promise<void> {
  * a temporary sibling folder first, which is then swapped in, so a failure never leaves a
  * half-written site (export pipeline stage 10). Aborting `signal` stops before the next file and
  * removes the temporary folder: the destination is left as it was (R15).
+ *
+ * `movedOn` is called after each file, and before the folder is swapped in and the previous export
+ * deleted, each of which can be long on a network drive: the write hasn't stopped (#2842).
  */
 export async function writeSiteFolder(
   files: ReadonlyMap<string, Uint8Array>,
   destination: string,
   signal?: AbortSignal,
+  movedOn?: () => void,
 ): Promise<void> {
   // A file's path decides where it goes: one that leaves the folder is refused before anything is
   // written (R16). The snapshot schema checks pages' paths too; this holds for any caller.
@@ -126,8 +130,10 @@ export async function writeSiteFolder(
       const target = join(staging, ...path.split("/"));
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, data);
+      movedOn?.();
     }
     await writeFile(join(staging, EXPORT_MARKER), exportMarkerFor(files.keys()));
+    movedOn?.();
   } catch (error) {
     await rm(staging, { recursive: true, force: true });
     if (error instanceof WriteError) throw error;
@@ -150,6 +156,7 @@ export async function writeSiteFolder(
     await rm(staging, { recursive: true, force: true });
     throw new WriteError("write-failed", "Could not replace the previous export", { cause: error });
   }
+  movedOn?.();
   // The new site is in place; failing to delete the old copy must not turn that into an error.
   await rm(previous, { recursive: true, force: true }).catch(() => {});
 }

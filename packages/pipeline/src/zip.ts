@@ -20,11 +20,14 @@ function stopIfCancelled(signal: AbortSignal | undefined): void {
  * It's written beside the destination one file at a time, so it never holds a second copy of the
  * site in memory, and then moved into place: a failure or a cancel leaves what was there as it was.
  * A site too large for a ZIP (over 4 GB, or 65,535 files) is refused before anything is written.
+ *
+ * `movedOn` is called as the write gets further, as `writeZipAtomically` does (#2842).
  */
 export async function writeSiteZip(
   files: ReadonlyMap<string, Uint8Array>,
   destination: string,
   signal?: AbortSignal,
+  movedOn?: () => void,
 ): Promise<void> {
   for (const path of files.keys()) {
     if (!sitePathSchema.safeParse(path).success) {
@@ -48,6 +51,7 @@ export async function writeSiteZip(
     await writeZipAtomically(entries, destination, {
       stored: (path) => STORED.test(path),
       signal,
+      movedOn,
       rename: renameWithRetry,
     });
   } catch (error) {
