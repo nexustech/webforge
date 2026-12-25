@@ -32,7 +32,7 @@ function setUp(
   media: SiteDoc["media"] = { [logo.id]: logo },
   read: (url: string) => Promise<ArrayLike<number>> = () => Promise.resolve(LOGO_PIXELS),
 ) {
-  const onUse = vi.fn(() => Promise.resolve(true));
+  const onUse = vi.fn(() => Promise.resolve());
   render(
     <StudioImagePalette
       media={media}
@@ -93,7 +93,7 @@ describe("a palette from an image (2.3b, PG-2)", () => {
   });
 
   it("fits the proposal to the theme as it is when it's used, not when it was chosen (#462)", async () => {
-    const onUse = vi.fn(() => Promise.resolve(true));
+    const onUse = vi.fn(() => Promise.resolve());
     const props = {
       media: { [logo.id]: logo },
       onUse,
