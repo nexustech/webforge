@@ -573,7 +573,7 @@ Product owner, 2026-12-07. Recorded in `spec/02` §7 item 87, and planned as PH5
 **Amended 2026-12-24 (product owner, `spec/02` §7 item 107), before building AIA-18:**
 
 - **The runtime ships with the app for everyone,** rather than being fetched by those who choose Copilot.
-- **The organisation owns the GitHub app** that people sign in to. The product owner registers it.
+- **The product owner registers and owns the GitHub app** that people sign in to. Which account it belongs to is still to be decided.
 - **No usage figure is shown** for a reply through Copilot, where AIA-18 had its premium requests (decided with 6.37's plan).
 - **The sizes, measured in 6.37's trial on 25 Dec 2026,** replace §11.5's: the Windows installer goes from 139 to 210 MB, the Mac's ZIP from 136 to 238 MB and its DMG from 140 to 245 MB. Installed, it adds 245 MB on Windows and 272 MB on a Mac.
 - **The check before "done"** runs with the last call of each model call that changed the site, so the model has its result before its closing message. §11.5's follow-up turn isn't needed.
