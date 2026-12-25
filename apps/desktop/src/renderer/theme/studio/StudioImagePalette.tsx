@@ -53,8 +53,8 @@ async function coloursOf(
 export type StudioImagePaletteProps = {
   readonly media: SiteDoc["media"];
   readonly theme: ThemeTokens;
-  /** Uses the proposal, at once (LF-15); resolves whether it was used. */
-  readonly onUse: (proposal: BrandProposal, image: ImageMeta) => Promise<boolean>;
+  /** Uses the proposal, at once (LF-15); resolves once the theme has it. */
+  readonly onUse: (proposal: BrandProposal, image: ImageMeta) => Promise<void>;
   /** An image's URL; Media's thumbnails by default. */
   readonly imageUrl?: (item: ImageMeta) => string;
   /** Reads an image's pixels; drawn on a canvas by default. */
@@ -147,9 +147,7 @@ export function StudioImagePalette({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  void onUse(proposal, shown.image).then((used) => {
-                    if (used) setShown(null);
-                  });
+                  void onUse(proposal, shown.image).then(() => setShown(null));
                 }}
               >
                 {t("theme.image.use")}

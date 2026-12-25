@@ -21,5 +21,6 @@ export { type ShortfallWords, shortfallWords } from "./color/contrast-words.js";
 export { colourField } from "./color/field.js";
 export { FIELD_KINDS } from "./field-kinds.js";
 export { fieldRenderers, themeFieldRenderers } from "./field-renderers.js";
+export { fontField } from "./font/field.js";
 export { addFontPreviews, previewFamily } from "./font/font-previews.js";
 export { ThemeColorField, type ThemeColorPreview } from "./theme-color/ThemeColorField.js";

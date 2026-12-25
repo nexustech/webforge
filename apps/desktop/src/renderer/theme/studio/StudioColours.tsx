@@ -18,6 +18,7 @@ import {
 import { type CSSProperties, useId } from "react";
 import { ThemeColorField, type ThemeColorPreview } from "../../fields/index.js";
 import { contrastWarnings } from "../contrast-warnings.js";
+import { suggestedShade } from "../theme-tab-fields.js";
 
 /** The palettes side by side (F-DS-7): the page's colours, and reversed sections'. */
 const PALETTES = ["colors", "inverse"] as const;
@@ -98,7 +99,7 @@ function ColourRow({
       {PALETTES.map((palette) => {
         const color = colours[palette][role];
         return (
-          <td key={palette} className="py-2 pr-3">
+          <td key={palette} className="py-2 pr-3" data-setting={`${palette}.${role}`}>
             <div className="flex w-full max-w-56 min-w-0 flex-col gap-1">
               <ThemeColorField
                 id={`${nameId}-${palette}`}
@@ -109,6 +110,8 @@ function ColourRow({
                   label: name,
                   // With the ratio, as with the code, in either mode (TS-20).
                   warnings: contrastWarnings(issues, palette, role, true),
+                  // The nearest shade that reads, one click away, as in the Theme tab (TS-23).
+                  suggestion: () => suggestedShade(theme, palette, role),
                 }}
                 value={color}
                 onChange={(next) => {

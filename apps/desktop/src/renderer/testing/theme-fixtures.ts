@@ -1,13 +1,16 @@
 import type { OwnTheme } from "../../shared/ipc/themes.js";
+import { starterSite } from "../../shared/starter-site.js";
 import type { ItemCssServices } from "../editor/editing/ItemCssView.js";
 import { createOwnThemes, type OwnThemes } from "../editor/own-themes.js";
 import type { ThemePanelDeps } from "../theme/register-theme-panel.js";
 import { createStudio } from "../theme/studio/studio-state.js";
+import type { ThemeStudioProps } from "../theme/studio/ThemeStudio.js";
 import type { ThemePanelProps } from "../theme/ThemePanel.js";
 import type { ThemeAsks } from "../theme/theme-edits.js";
 import { createThemeTabState } from "../theme/theme-tab-state.js";
 import { fakeFonts } from "./fake-fonts.js";
 import { type SiteWideForTest, siteWideForTest } from "./fixtures.js";
+import { itemPreviewsForTest } from "./item-previews.js";
 
 /**
  * The theme's fixtures (#2011), for tests and stories of the Theme tab, Theme Studio, Style This
@@ -71,6 +74,15 @@ export function themePanelPropsForTest(): Omit<ThemePanelProps, "session"> {
 }
 
 /**
+ * Theme Studio's props but its session and state (2.3b), as the window gives them, for a test or a
+ * story drawing it. A later prop replaces any of them.
+ */
+export function themeStudioPropsForTest(): Omit<ThemeStudioProps, "session" | "studio"> {
+  const { siteWide, ownThemes, fonts } = themePanelDepsForTest();
+  return { siteWide, ownThemes, fonts, itemPreviews: itemPreviewsForTest };
+}
+
+/**
  * The *CSS* tab's worker and clipboard (3.14) for a test or a story: the item as one button, and
  * an empty rule for each of its classes. The clipboard takes the text and does nothing with it,
  * and *Open Stylesheet*, which the app always has, opens nothing.
@@ -87,4 +99,11 @@ export function itemCssForTest(): ItemCssServices {
     copyText: async () => null,
     onOpenStylesheet: () => undefined,
   };
+}
+
+/** A starter site whose brand colour is too pale to read on the page. */
+export function paleBrand() {
+  const site = starterSite();
+  site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
+  return site;
 }

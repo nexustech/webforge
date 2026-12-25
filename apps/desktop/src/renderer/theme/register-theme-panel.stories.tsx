@@ -3,7 +3,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { SIDE_MIN_PX } from "../shell/narrow-window.js";
 import { panelStory, scrollToTop } from "../testing/stories.js";
-import { themePanelDepsForTest } from "../testing/theme-fixtures.js";
+import { paleBrand, themePanelDepsForTest } from "../testing/theme-fixtures.js";
 import { registerThemePanel } from "./register-theme-panel.js";
 
 // The Theme tab as registerThemePanel adds it, with its Theme Studio button.
@@ -15,13 +15,6 @@ type Story = StoryObj<typeof meta>;
 export const Theme: Story = panelStory((panels, session) =>
   registerThemePanel(panels, session, themePanelDepsForTest()),
 );
-
-/** A starter site whose brand colour is too pale to read on the page. */
-function paleBrand() {
-  const site = starterSite();
-  site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
-  return site;
-}
 
 /** A brand colour hard to read, in words, with a darker shade one click away (#1174). */
 export const HardToRead: Story = panelStory(
