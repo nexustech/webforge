@@ -26,6 +26,7 @@ const ASSISTANT_OFF: AssistantStatus = {
   },
   reviewBeforeApplying: false,
   allowRetainingModels: false,
+  keyNotDeleted: false,
 };
 
 /** A service that stays off, and refuses to turn on or send: each call answered as a default. */

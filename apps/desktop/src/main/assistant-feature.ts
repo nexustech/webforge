@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n/main";
 import type { Net, Shell } from "electron";
 import { ASSISTANT_APP_ID } from "../shared/ipc/ai.js";
 import { type AssistantEvent, assistantEvents } from "../shared/ipc/assistant.js";
+import { localDay } from "../shared/local-day.js";
 import type { AiAppsFeature } from "./ai-apps/ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
 import {
@@ -59,8 +60,8 @@ export function assistantFeature(deps: AssistantFeatureDeps): AppFeature {
         signIn: createOpenRouterSignIn({
           fetchFn,
           openExternal,
-          keyLabel: () =>
-            t("assistant.signIn.keyLabel", { date: new Date().toISOString().slice(0, 10) }),
+          // The person's own day, as the rest of the app dates things (#2783).
+          keyLabel: () => t("assistant.signIn.keyLabel", { date: localDay() }),
           donePage: () => ({
             title: t("assistant.signIn.donePageTitle"),
             body: t("assistant.signIn.donePage"),

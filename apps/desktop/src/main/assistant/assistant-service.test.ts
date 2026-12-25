@@ -100,8 +100,12 @@ function setUp(
     safety?: "saved" | "held" | "failed";
     /** The settings' folder: another service's, as after a restart. */
     dir?: string;
-    /** A key the credential store can't delete, as with a locked keychain (#2533). */
-    undeletable?: string;
+    /** Keys the credential store can't delete now, as with a locked keychain (#2533). */
+    undeletable?: ReadonlySet<string>;
+    /** Whether the credential store's file can't be opened now: nothing in it is read or deleted. */
+    unreadable?: { now: boolean };
+    /** The keys kept: another service's, as after a restart. */
+    keys?: Map<string, string>;
     /** The settings' disk: a stand-in that holds a write open (#2702). */
     files?: JsonStoreFiles;
     /** Awaited before each key is kept: a keep held part way (#2702). */
@@ -109,7 +113,10 @@ function setUp(
   } = {},
 ) {
   const dir = options.dir ?? tempDir();
-  const keys = new Map<string, string>();
+  const keys = options.keys ?? new Map<string, string>();
+  const openStore = () => {
+    if (options.unreadable?.now === true) throw new Error("The file is busy");
+  };
   const events: AssistantEvent[] = [];
   const opened: string[] = [];
   const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) =>
@@ -128,14 +135,18 @@ function setUp(
     dir,
     ...(options.files === undefined ? {} : { files: options.files }),
     credentials: {
-      get: async (key) => keys.get(key) ?? null,
-      has: async (key) => keys.has(key),
+      get: async (key) => (options.unreadable?.now === true ? null : (keys.get(key) ?? null)),
+      has: async (key) => {
+        openStore();
+        return keys.has(key);
+      },
       set: async (key, secret) => {
         await options.keeping?.();
         keys.set(key, secret);
       },
       delete: async (key) => {
-        if (key === options.undeletable) throw new Error("The keychain is locked");
+        openStore();
+        if (options.undeletable?.has(key) === true) throw new Error("The keychain is locked");
         keys.delete(key);
       },
     },
@@ -287,7 +298,9 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
   });
 
   it("turns off even when a key can't be deleted: the others go, and the window hears it's off (#2533)", async () => {
-    const { service, keys, events } = setUp({ undeletable: "assistant/openrouter" });
+    const { service, keys, events } = setUp({
+      undeletable: new Set(["assistant/openrouter"]),
+    });
     await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
     await service.signIn("browser");
     keys.set("assistant/server", "sk-for-a-server");
@@ -300,7 +313,9 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
   });
 
   it("stays on a server whose key can't be deleted: the key never goes to another address (#2533)", async () => {
-    const { service, keys, events, fetchFn } = setUp({ undeletable: "assistant/server" });
+    const { service, keys, events, fetchFn } = setUp({
+      undeletable: new Set(["assistant/server"]),
+    });
     const first = { kind: "server", baseUrl: "https://ai.example.com/v1" } as const;
     await service.update({ provider: first });
     keys.set("assistant/server", "sk-for-ai-example");
@@ -315,6 +330,108 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     await service.models();
     const sent = vi.mocked(fetchFn).mock.calls.map(([url]) => String(url));
     expect(sent.filter((url) => url.startsWith("https://other.example"))).toEqual([]);
+  });
+
+  describe("a key turning off couldn't delete (#2755)", () => {
+    const OPENROUTER = "assistant/openrouter";
+    const SERVER = "assistant/server";
+    const OLLAMA = { kind: "ollama" } as const;
+    const OPEN_ROUTER = { kind: "openrouter" } as const;
+    type Service = ReturnType<typeof setUp>["service"];
+    const off = (service: Service) =>
+      expect(service.setEnabled(false, ASSISTANT_CONSENT_VERSION)).rejects.toThrow();
+    const said = async (service: Service) => (await service.status()).keyNotDeleted;
+
+    it("is said with the status, still after a restart, until it's deleted", async () => {
+      const undeletable = new Set([OPENROUTER]);
+      const { service, keys, events, dir } = setUp({ undeletable });
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      await service.signIn("browser");
+      expect(await said(service)).toBe(false);
+      await off(service);
+      expect(events.at(-1)).toMatchObject({ status: { enabled: false, keyNotDeleted: true } });
+
+      const restarted = setUp({ undeletable, keys, dir }).service;
+      expect(await said(restarted)).toBe(true);
+      await restarted.update({ provider: OLLAMA });
+      expect(await said(restarted)).toBe(true);
+      undeletable.clear();
+      const deleted = await restarted.setEnabled(false, ASSISTANT_CONSENT_VERSION);
+      expect(deleted.keyNotDeleted).toBe(false);
+      expect(keys.size).toBe(0);
+    });
+
+    it("isn't said once the assistant is on again, nor after it's turned off as it should", async () => {
+      const undeletable = new Set([OPENROUTER]);
+      const { service } = setUp({ undeletable });
+      await service.signIn("browser");
+      await off(service);
+      expect((await service.setEnabled(true, ASSISTANT_CONSENT_VERSION)).keyNotDeleted).toBe(false);
+      undeletable.clear();
+      const now = await service.setEnabled(false, ASSISTANT_CONSENT_VERSION);
+      expect(now.keyNotDeleted).toBe(false);
+    });
+
+    it("is said while another is left, when one is replaced by a new key", async () => {
+      const undeletable = new Set([OPENROUTER, SERVER]);
+      const { service, keys } = setUp({ undeletable });
+      keys.set(OPENROUTER, "sk-or-old").set(SERVER, "sk-server-old");
+      await off(service);
+      await service.signIn("browser");
+      expect(await said(service)).toBe(true);
+      // The server's goes elsewhere: the one just signed in with isn't one that was left.
+      keys.delete(SERVER);
+      expect(await said(service)).toBe(false);
+    });
+
+    it("stops being said when a change of server deletes the key left", async () => {
+      const undeletable = new Set([SERVER]);
+      const { service, keys } = setUp({ undeletable });
+      await service.update({ provider: { kind: "server", baseUrl: "https://a.example/v1" } });
+      keys.set(SERVER, "sk-a");
+      await off(service);
+      expect(await said(service)).toBe(true);
+      undeletable.clear();
+      await service.update({ provider: OPEN_ROUTER });
+      expect(await said(service)).toBe(false);
+    });
+
+    it("isn't said of someone who only ever used Ollama, with a store that can't be read", async () => {
+      const unreadable = { now: true };
+      const { service } = setUp({ unreadable });
+      await service.update({ provider: OLLAMA });
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      // Every delete fails, though there was no key under either name.
+      await off(service);
+      expect(await said(service)).toBe(false);
+      unreadable.now = false;
+      expect(await said(service)).toBe(false);
+    });
+
+    it("is said of an earlier provider's key once the store can be read again", async () => {
+      const unreadable = { now: false };
+      const { service } = setUp({ unreadable });
+      await service.signIn("browser");
+      await service.update({ provider: OLLAMA });
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      unreadable.now = true;
+      await off(service);
+      expect(await said(service)).toBe(false);
+      unreadable.now = false;
+      expect(await said(service)).toBe(true);
+    });
+
+    it("is said of OpenRouter's while it's chosen, the store read or not", async () => {
+      const unreadable = { now: false };
+      const { service } = setUp({ unreadable });
+      await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+      await service.signIn("browser");
+      unreadable.now = true;
+      await off(service);
+      expect(await said(service)).toBe(true);
+      unreadable.now = false;
+      expect(await said(service)).toBe(true);
+    });
   });
 
   describe("a key checked while what it's for changes (#2702)", () => {

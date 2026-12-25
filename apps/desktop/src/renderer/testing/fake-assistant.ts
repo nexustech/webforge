@@ -96,6 +96,7 @@ export const FAKE_STATUS: AssistantStatus = {
   month: { spentUsd: 0, limitUsd: MONTHLY_LIMIT_DEFAULT_USD, warned: false, reached: false },
   reviewBeforeApplying: false,
   allowRetainingModels: false,
+  keyNotDeleted: false,
 };
 
 /** A provider chosen in a newer version, which this one doesn't know (6.37a): off. */
@@ -269,10 +270,12 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
   const api: AssistantApi = {
     status: async () => status,
     setEnabled: async (enabled, version) => {
+      // On or off, no key is left that it couldn't delete.
+      const next = { ...status, enabled, keyNotDeleted: false };
       return setStatus(
         enabled
-          ? { ...status, enabled, consentVersion: version, consentReach: { reach: status.reach } }
-          : { ...status, enabled, provider: { kind: "openrouter", signedIn: false } },
+          ? { ...next, consentVersion: version, consentReach: { reach: status.reach } }
+          : { ...next, provider: { kind: "openrouter", signedIn: false } },
       );
     },
     update: async (settings) => {

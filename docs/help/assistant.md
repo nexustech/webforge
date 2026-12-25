@@ -18,7 +18,7 @@ It's off until you turn it on, and {appName} shows what it sends, and to whom, b
 
 Open [Settings](settings.md#assistant) and click **Assistant Settings…**, or click **Set Up the Assistant…** in the assistant's panel. What you change there happens at once, without **Save**.
 
-- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer. If the key can't be deleted, {appName} says so, and the key stays on this computer until it is: click **Delete Key** to try again.
+- **Turn On…** shows what the assistant sends and who receives it. Read it, then click **Turn On**. **Turn Off** stops it at once and deletes its key from this computer. If the key can't be deleted, it stays on this computer, and {appName} says so each time you open **Assistant Settings…** until it's gone: click **Delete Key** to try again.
 - **Where requests go:**
   - _OpenRouter_, an online service with many AI models. Your own OpenRouter account pays. Click **Sign In with OpenRouter…** and finish in your browser, or **Sign In with a Code…** and paste the code OpenRouter shows.
   - _Ollama on this computer_ or _LM Studio on this computer_: a model running on this computer. Nothing leaves it.
@@ -33,6 +33,8 @@ Under **Advanced**:
 - **Review changes before they're made:** off at first, so the assistant changes your site as it works. Turned on, it shows what it would change and waits for you. See [Reviewing changes first](#reviewing-changes-first).
 - **Allow models that may keep requests:** off at first, so only models whose providers don't keep or train on what you send are offered. Turning it on warns you first.
 - **An OpenRouter key, instead of signing in:** paste a key from your OpenRouter account and click **Save Key**. The eye button in a key's field shows what you pasted, to check it first, and once the key is saved the field is hidden again.
+
+If {appName} can't turn the assistant on, or can't change the model, the limit or a setting under **Advanced**, it says so beside it, and what you had before stays. Try again.
 
 Each of these buttons, and **Set Limit**, waits for what it needs: until then it's greyed out, and says what to type when you point at it or reach it with Tab.
 

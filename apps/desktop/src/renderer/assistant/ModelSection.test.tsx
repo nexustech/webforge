@@ -11,6 +11,9 @@ import { ModelSection } from "./ModelSection.js";
 
 afterEach(cleanup);
 
+/** Assistant settings' opening, the same for each draw. */
+const OPENING = {};
+
 const PRICEY: AssistantModel = {
   ...FAKE_MODEL,
   id: "example/model-large",
@@ -26,7 +29,7 @@ function shown(status: AssistantStatus = FAKE_STATUS, models = [FAKE_MODEL, PRIC
     update: vi.fn<AssistantApi["update"]>(async () => status),
     setKey: vi.fn<AssistantApi["setKey"]>(async () => ({ status: "signed-in" })),
   };
-  render(<ModelSection status={status} api={api} onStatus={vi.fn()} />);
+  render(<ModelSection opened={OPENING} status={status} api={api} onStatus={vi.fn()} />);
   return { api, user: userEvent.setup({ delay: null }) };
 }
 
@@ -77,6 +80,74 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
     expect((review as HTMLInputElement).checked).toBe(false);
     await user.click(review);
     expect(api.update).toHaveBeenCalledWith({ reviewBeforeApplying: true });
+  });
+
+  it("says beside it when the model couldn't be changed, until another is asked for (#2754)", async () => {
+    const { api, user } = shown(FAKE_STATUS, [
+      FAKE_MODEL,
+      PRICEY,
+      { ...PRICEY, id: "example/model-small", name: "Example Small", pricey: false },
+    ]);
+    const list = await screen.findByRole("combobox", { name: "The model that answers" });
+    const NOT_CHANGED = "Webforge couldn't change the model. Try again.";
+
+    api.update.mockRejectedValueOnce(new Error("disk"));
+    await user.selectOptions(list, "example/model-small");
+    expect((await screen.findByRole("alert")).textContent).toBe(NOT_CHANGED);
+    expect((list as HTMLSelectElement).value).toBe(FAKE_MODEL.id);
+    await user.selectOptions(list, "example/model-small");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+
+    // A costlier one, once agreed to.
+    api.update.mockRejectedValueOnce(new Error("disk"));
+    await user.selectOptions(list, "example/model-large");
+    await user.click(screen.getByRole("button", { name: "Use This Model" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(NOT_CHANGED);
+  });
+
+  it("says no more of a model once requests go to another provider (#2754)", async () => {
+    const api = {
+      models: vi.fn<AssistantApi["models"]>(async () => ({
+        status: "ok",
+        models: [FAKE_MODEL, { ...PRICEY, pricey: false }],
+      })),
+      update: vi.fn<AssistantApi["update"]>().mockRejectedValue(new Error("disk")),
+      setKey: vi.fn<AssistantApi["setKey"]>(),
+    };
+    const section = (status: AssistantStatus) => (
+      <ModelSection opened={OPENING} status={status} api={api} onStatus={vi.fn()} />
+    );
+    const { rerender } = render(section(FAKE_STATUS));
+    const user = userEvent.setup({ delay: null });
+    const list = await screen.findByRole("combobox", { name: "The model that answers" });
+    await user.selectOptions(list, "example/model-large");
+    await screen.findByRole("alert");
+
+    rerender(
+      section({
+        ...FAKE_STATUS,
+        provider: { kind: "ollama", baseUrl: "http://localhost:11434/v1", onLocalNetwork: true },
+      }),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    // For good: coming back to OpenRouter asks afresh.
+    rerender(section(FAKE_STATUS));
+    await screen.findByRole("combobox", { name: "The model that answers" });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["Review changes before they're made", undefined],
+    ["Allow models that may keep requests", "Allow Them"],
+  ])("says so when “%s” couldn't be changed (#2754)", async (name, confirm) => {
+    const { api, user } = shown();
+    api.update.mockRejectedValueOnce(new Error("disk"));
+    await user.click(screen.getByText("Advanced"));
+    await user.click(screen.getByRole("checkbox", { name: new RegExp(name) }));
+    if (confirm !== undefined) await user.click(screen.getByRole("button", { name: confirm }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Webforge couldn't change this setting. Try again.",
+    );
   });
 
   it("takes an OpenRouter key pasted instead of signing in (AIA-1)", async () => {
@@ -130,12 +201,24 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
     const { rerender } = render(
-      <ModelSection status={at("http://localhost:8080/v1")} api={api} onStatus={vi.fn()} />,
+      <ModelSection
+        opened={OPENING}
+        status={at("http://localhost:8080/v1")}
+        api={api}
+        onStatus={vi.fn()}
+      />,
     );
     answer([FAKE_MODEL]);
     expect(await screen.findByRole("combobox", { name: "The model that answers" })).toBeDefined();
 
-    rerender(<ModelSection status={at("http://localhost:9090/v1")} api={api} onStatus={vi.fn()} />);
+    rerender(
+      <ModelSection
+        opened={OPENING}
+        status={at("http://localhost:9090/v1")}
+        api={api}
+        onStatus={vi.fn()}
+      />,
+    );
     expect(api.models).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("combobox")).toBeNull();
     // Being read: the shared loading line, which says so once a second has passed (#2009).
@@ -157,14 +240,16 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       update: vi.fn<AssistantApi["update"]>(),
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
-    const { rerender } = render(<ModelSection status={FAKE_STATUS} api={api} onStatus={vi.fn()} />);
+    const { rerender } = render(
+      <ModelSection opened={OPENING} status={FAKE_STATUS} api={api} onStatus={vi.fn()} />,
+    );
     const local: AssistantStatus = {
       ...FAKE_STATUS,
       provider: { kind: "lmstudio", baseUrl: "http://localhost:1234/v1", onLocalNetwork: false },
       model: null,
     };
     // OpenRouter's list is still being read when LM Studio is picked.
-    rerender(<ModelSection status={local} api={api} onStatus={vi.fn()} />);
+    rerender(<ModelSection opened={OPENING} status={local} api={api} onStatus={vi.fn()} />);
     expect(api.models).toHaveBeenCalledTimes(2);
     // The late answer, with what it sets settled.
     await act(async () => answers[0]?.([PRICEY]));
@@ -201,7 +286,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       update: vi.fn<AssistantApi["update"]>(),
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
-    render(<ModelSection status={FAKE_STATUS} api={offline} onStatus={vi.fn()} />);
+    render(<ModelSection opened={OPENING} status={FAKE_STATUS} api={offline} onStatus={vi.fn()} />);
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't be reached/);
   });
 });
@@ -235,7 +320,7 @@ describe("the model list's Try Again (#2666)", () => {
   /** The section, its list answered in turn by each of `answers`: a code, or the models. */
   function failing(status: AssistantStatus, ...answers: (string | AssistantModel[])[]) {
     const { api, release } = answering(...answers);
-    render(<ModelSection status={status} api={api} onStatus={vi.fn()} />);
+    render(<ModelSection opened={OPENING} status={status} api={api} onStatus={vi.fn()} />);
     return { api, release, user: userEvent.setup({ delay: null }) };
   }
 
@@ -294,7 +379,7 @@ describe("the model list's Try Again (#2666)", () => {
       };
       render(
         <Profiler id="model-section" onRender={committed}>
-          <ModelSection status={NEARBY} api={api} onStatus={vi.fn()} />
+          <ModelSection opened={OPENING} status={NEARBY} api={api} onStatus={vi.fn()} />
         </Profiler>,
       );
     });

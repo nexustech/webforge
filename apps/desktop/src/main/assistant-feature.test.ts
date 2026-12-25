@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { assistantChannels, type DraftRequest } from "../shared/ipc/assistant.js";
 import type { SaveVersionResult } from "../shared/ipc/versions.js";
 import type { AssistantServiceOptions } from "./assistant/assistant-service.js";
@@ -22,6 +22,15 @@ vi.mock("./assistant/assistant-service.js", () => ({
       send: vi.fn(async () => ({ status: "no-site" })),
       draft: vi.fn(async () => ({ status: "no-site" })),
     };
+  },
+}));
+
+/** The label OpenRouter's sign-in was given for its key: the real one starts a server for it. */
+const signInWith = vi.hoisted(() => ({ keyLabel: () => "" }));
+vi.mock("./assistant/openrouter-sign-in.js", () => ({
+  createOpenRouterSignIn: ({ keyLabel }: { readonly keyLabel: () => string }) => {
+    signInWith.keyLabel = keyLabel;
+    return { start: vi.fn(), finishWithCode: vi.fn(), cancel: vi.fn() };
   },
 }));
 
@@ -99,5 +108,21 @@ describe("the end of an opening's drafts and replies (#2671)", () => {
     const { feature, endAll } = registered({ status: "skipped" });
     feature.site?.closed?.();
     expect(endAll).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the label of an OpenRouter key (#2783)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  // Last in the file, and keep it last: on Windows, Node stays in the stubbed time zone after
+  // `unstubAllEnvs` deletes TZ (see `local-day.test.ts`).
+  it("has the day on this computer, not UTC's", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland");
+    vi.useFakeTimers({ now: new Date("2026-10-28T11:00:00Z") });
+    registered({ status: "skipped" });
+    expect(signInWith.keyLabel()).toBe("Webforge, 2026-10-29");
   });
 });

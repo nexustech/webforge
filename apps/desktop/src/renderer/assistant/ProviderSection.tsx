@@ -1,10 +1,10 @@
 import { Button, ErrorText, Input, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
-import { callMain } from "../call-main.js";
 import { reportFailure } from "../log.js";
 import { type SignInStatus, signInKey } from "./sign-in-words.js";
+import { useStatusCall } from "./use-status-call.js";
 
 /** The providers the person can choose (ADR 0026 §2). */
 const PROVIDERS = ["openrouter", "ollama", "lmstudio", "server"] as const;
@@ -15,6 +15,8 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
 /** Props of {@link ProviderSection}. */
 export type ProviderSectionProps = {
+  /** The opening of Assistant settings it's in, `null` while that's closed. */
+  readonly opened: object | null;
   readonly status: AssistantStatus;
   readonly api: Pick<
     AssistantApi,
@@ -29,7 +31,7 @@ export type ProviderSectionProps = {
  * server by its address, with a key if it needs one. A provider the consent doesn't cover turns the
  * assistant off in main until the person agrees again, so nothing is sent there before that.
  */
-export function ProviderSection({ status, api, onStatus }: ProviderSectionProps) {
+export function ProviderSection({ opened, status, api, onStatus }: ProviderSectionProps) {
   const id = useId();
   /**
    * The provider picked here, until main has it; none picked follows where requests go now, as
@@ -37,8 +39,8 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
    */
   const [picked, setPicked] = useState<ProviderKind | undefined>(undefined);
   const chosen = picked ?? status.provider.kind;
-  /** Changes asked for, so only the last one's answer moves the choice or says it failed. */
-  const asked = useRef(0);
+  /** A change of provider main couldn't make is said (#2696) until another is asked for. */
+  const change = useStatusCall({ opened, onStatus, context: "assistant.provider" });
   const [address, setAddress] = useState(
     status.provider.kind === "server" ? status.provider.baseUrl : "",
   );
@@ -46,8 +48,6 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
   const [code, setCode] = useState("");
   const [key, setKey] = useState("");
   const [said, setSaid] = useState<SignInStatus | undefined>(undefined);
-  /** The last change of provider main couldn't make (#2696), until another is asked for. */
-  const [failed, setFailed] = useState(false);
   // A code, key or address typed and not used yet: Assistant settings asks before losing it (#1439).
   // The address only while another server is chosen: with another provider it's put aside, not
   // waiting to be used.
@@ -62,19 +62,13 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
    * requests going where they went (#2702): the choice goes back to it and says so (#2696), and an
    * address typed for another server stays, to use again (UI rules §2).
    */
-  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) => {
-    const call = ++asked.current;
-    setFailed(false);
-    void callMain(() => api.update({ provider }), { context: "assistant.provider" }).then(
-      (changed) => {
+  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) =>
+    void change
+      .ask(() => api.update({ provider }))
+      .then(({ changed, latest }) => {
         // Every change main made is kept; only the last one asked for moves the choice.
-        if (changed !== undefined) onStatus(changed);
-        if (call !== asked.current || changed !== undefined) return;
-        setPicked(undefined);
-        setFailed(true);
-      },
-    );
-  };
+        if (latest && !changed) setPicked(undefined);
+      });
   /** Says how a sign-in step came out; one that fails in IPC is *failed*, logged without content. */
   const outcome = (step: Promise<{ status: SignInStatus }>) =>
     step.catch((error: unknown) => {
@@ -121,12 +115,9 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
                 setPicked(kind);
                 setSaid(undefined);
                 if (kind !== "server") use({ kind });
-                else {
-                  // Asked for once its address is used: a change still on its way no longer
-                  // moves the choice off it.
-                  asked.current++;
-                  setFailed(false);
-                }
+                // Asked for once its address is used: a change still on its way no longer moves the
+                // choice off it.
+                else change.forget();
               }}
             />
             <span className="flex flex-col">
@@ -141,7 +132,7 @@ export function ProviderSection({ status, api, onStatus }: ProviderSectionProps)
       {chosen === "newer-version" ? (
         <p className="m-0 text-xs">{t("assistant.provider.newerVersion")}</p>
       ) : null}
-      {failed ? <ErrorText role="alert" message={t("assistant.provider.failed")} /> : null}
+      {change.failed ? <ErrorText role="alert" message={t("assistant.provider.failed")} /> : null}
       {chosen === "server" ? (
         <form
           className="flex items-end gap-2"

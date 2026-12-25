@@ -129,6 +129,11 @@ const statusSchema = z.strictObject({
   reviewBeforeApplying: z.boolean(),
   /** Advanced: models that may keep requests (§2); false by default. */
   allowRetainingModels: z.boolean(),
+  /**
+   * Off, with a key *Turn off* couldn't delete still on this computer (#2755): Settings says so
+   * each time it's opened, until the key is gone or the assistant is on again.
+   */
+  keyNotDeleted: z.boolean(),
 });
 
 /** See {@link statusSchema}. */

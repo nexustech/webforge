@@ -31,41 +31,129 @@ export const Off: Story = {
   ),
 };
 
+/** The dialog once it has finished opening, as it zooms in, and where its top edge is. */
+async function openedDialog() {
+  const dialog = await screen.findByRole("dialog", { name: "Assistant" });
+  await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0));
+  return { dialog, top: dialog.getBoundingClientRect().top };
+}
+
+/** A call to main that fails, as when its disk is full, after a moment, as main's do. */
+const failing = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  throw new Error("Main couldn't do it.");
+};
+
 /**
- * Turned off, but a key couldn't be deleted (#2696): it stays on this computer, said with Delete
- * Key to try again, in the app's smallest window.
+ * Turned off before, but a key couldn't be deleted (#2696): said each time Settings opens until
+ * it's gone (#2755), with Delete Key to try again, in the app's smallest window. Tried here, and
+ * failed again: the line goes and comes back.
  */
 export const KeyNotDeleted: Story = {
   tags: ["short-window"],
-  render: () => {
-    const fake = createFakeAssistant();
-    return (
-      <AssistantSettingsDialog
-        opened={OPENING}
-        onOpenChange={() => undefined}
-        api={{
-          ...fake,
-          // Turned off and said so, as main does, then the key's delete fails (`changedAfter`):
-          // still signed in, as the key is still here.
-          setEnabled: async () => {
-            fake.emit({ type: "status", status: { ...FAKE_STATUS, enabled: false } });
-            throw new Error("The key couldn't be deleted.");
-          },
-        }}
-      />
-    );
-  },
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={{
+        ...createFakeAssistant({
+          // Still signed in, as the key is still here.
+          status: { ...FAKE_STATUS, enabled: false, consentVersion: null, keyNotDeleted: true },
+        }),
+        setEnabled: failing,
+      }}
+    />
+  ),
   play: async () => {
-    const dialog = await screen.findByRole("dialog", { name: "Assistant" });
-    // Measured once it has finished opening, as it zooms in, and turned off.
-    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0));
-    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Turn Off" })));
-    await screen.findByText("The assistant is off");
-    const top = dialog.getBoundingClientRect().top;
-    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't delete its key/);
+    const { dialog, top } = await openedDialog();
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toMatch(/couldn't delete its key/);
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Delete Key" })));
+    // Another line: the first went as it was tried.
+    await waitFor(() => expect(screen.getByRole("alert")).not.toBe(said));
     expect(screen.getByRole("button", { name: "Delete Key" })).toBeVisible();
     // The line comes in below: the dialog's top edge stays where it was (UI rules §1).
     expect(dialog.getBoundingClientRect().top).toBe(top);
+  },
+};
+
+/** Turn On couldn't be done (#2754): still off, said beside the button. */
+export const TurnOnFailed: Story = {
+  tags: ["short-window"],
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={{
+        ...createFakeAssistant({
+          status: { ...FAKE_STATUS, enabled: false, consentVersion: null },
+        }),
+        setEnabled: failing,
+      }}
+    />
+  ),
+  play: async () => {
+    const { dialog, top } = await openedDialog();
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Turn On…" })));
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Turn On" })));
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /couldn't turn the assistant on/,
+    );
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+  },
+};
+
+/** The limit couldn't be set (#2754): said under the field, which keeps what was typed. */
+export const LimitNotSet: Story = {
+  tags: ["short-window"],
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={{ ...createFakeAssistant(), update: failing }}
+    />
+  ),
+  play: async () => {
+    const { dialog, top } = await openedDialog();
+    const field = await takingClicks(
+      screen.findByRole("spinbutton", { name: "Limit in US dollars" }),
+    );
+    await userEvent.type(field, "12");
+    await userEvent.click(screen.getByRole("button", { name: "Set Limit" }));
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toMatch(/couldn't set the limit/);
+    expect(field).toHaveValue(12);
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+    said.scrollIntoView({ block: "center" });
+  },
+};
+
+/** The model couldn't be changed (#2754): the list shows the one that still answers. */
+export const ModelNotChanged: Story = {
+  tags: ["short-window"],
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={{
+        ...createFakeAssistant({
+          models: [FAKE_MODEL, { ...FAKE_MODEL, id: "example/model-small", name: "Example Small" }],
+        }),
+        update: failing,
+      }}
+    />
+  ),
+  play: async () => {
+    const { dialog, top } = await openedDialog();
+    const list = await takingClicks(
+      screen.findByRole("combobox", { name: "The model that answers" }),
+    );
+    await userEvent.selectOptions(list, "example/model-small");
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toMatch(/couldn't change the model/);
+    expect(list).toHaveValue(FAKE_MODEL.id);
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+    said.scrollIntoView({ block: "center" });
   },
 };
 

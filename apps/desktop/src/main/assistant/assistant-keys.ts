@@ -28,7 +28,7 @@ export type AssistantKeysOptions = {
   readonly signIn: OpenRouterSignIn;
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
-  readonly settings: Pick<AssistantSettings, "read" | "preselect">;
+  readonly settings: Pick<AssistantSettings, "read" | "preselect" | "keyKept">;
   /** Tells the window the status after a change, and gives it. */
   readonly changed: () => Promise<AssistantStatus>;
 };
@@ -38,7 +38,14 @@ export type AssistantKeys = Pick<
   AssistantService,
   "signIn" | "finishSignIn" | "cancelSignIn" | "setKey" | "models"
 > &
-  KeysForSettings;
+  KeysForSettings & {
+    /**
+     * Whether a key is still kept under one of `names`, those *Turn off* couldn't delete (#2755).
+     * When the store can't be read it can't say, and every delete fails whether or not there was
+     * a key: only `chosen` counts then, the key of the provider chosen now, if it has one.
+     */
+    anyKept(names: readonly string[], chosen: string | undefined): Promise<boolean>;
+  };
 
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
@@ -56,6 +63,8 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
    * even if it was turned on again meanwhile (#2702).
    */
   let turnedOff = 0;
+  /** The names the last turning off couldn't delete (#2755). */
+  let undeleted: readonly string[] = [];
   /** A key, checked with one request before it's kept: OpenRouter's `/key`, a server's `/models`. */
   const checkKey = async (url: string, key: string) => {
     try {
@@ -90,7 +99,9 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
   ): Promise<SignInResult> => {
     const status = await turn(async () => {
       if (!(await still())) return "failed";
-      return (await keep(name, key)) ? "signed-in" : "keychain-unavailable";
+      if (!(await keep(name, key))) return "keychain-unavailable";
+      await options.settings.keyKept(name);
+      return "signed-in";
     });
     if (status === "signed-in") await options.changed();
     return { status };
@@ -130,8 +141,24 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       options.signIn.cancel();
       // Every key is tried, whatever the store does with one before it (#2533): the first failure
       // is the caller's, and the rest are logged.
-      const errors = await runEachAsync(PROVIDER_KEYS, (name) => options.credentials.delete(name));
+      const left: string[] = [];
+      const errors = await runEachAsync(PROVIDER_KEYS, async (name) => {
+        try {
+          await options.credentials.delete(name);
+        } catch (error) {
+          left.push(name);
+          throw error;
+        }
+      });
+      undeleted = left;
       throwAfter(errors, logFailures("Webforge could not delete one of the assistant's keys"));
+    },
+    undeleted: () => undeleted,
+    anyKept: async (names, chosen) => {
+      for (const name of names) {
+        if (await options.credentials.has(name).catch(() => name === chosen)) return true;
+      }
+      return false;
     },
     signIn: (mode) => {
       const signing = (async (): Promise<SignInResult> => {

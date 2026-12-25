@@ -12,8 +12,13 @@ import {
 import { localDay } from "../../shared/local-day.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
-import { logFailures } from "../log.js";
-import { keptProviderSchema, providerOf, settingsOf } from "./assistant-providers.js";
+import { logFailure, logFailures } from "../log.js";
+import {
+  keptProviderSchema,
+  PROVIDER_KEYS,
+  providerOf,
+  settingsOf,
+} from "./assistant-providers.js";
 import { preselected } from "./models.js";
 
 /**
@@ -41,6 +46,9 @@ const REACHES = ["this-computer", "openrouter", "server"] as const;
 
 /** `reach`, if it's one this version knows. */
 const knownReach = (reach: string) => REACHES.find((each) => each === reach);
+
+/** How many names `keysLeft` holds at most: far more than there are keys. */
+const MAX_KEYS_LEFT = 20;
 
 /**
  * A provider or a consent's reach that only a newer version knows (6.37a) is kept as that version
@@ -74,6 +82,12 @@ const fileSchema = z.strictObject({
   }),
   /** Each site's yes or no, by its project id. */
   sites: z.record(z.uuid(), z.boolean()),
+  /**
+   * The names of the keys *Turn off* couldn't delete (#2755), never a key: Settings says so until
+   * they're gone. Any name, as a newer version may leave one this one doesn't know. Left out when
+   * there are none: a version from before it reads the file as damaged.
+   */
+  keysLeft: z.array(z.string().min(1).max(100)).max(MAX_KEYS_LEFT).exactOptional(),
 });
 
 export type AssistantFile = z.infer<typeof fileSchema>;
@@ -104,6 +118,23 @@ export const covers = (given: KeptReach, now: ConsentReach) =>
   knownReach(now.reach) !== undefined &&
   (now.reach === "this-computer" ||
     (given.reach === now.reach && (now.reach !== "server" || given.host === now.host)));
+
+/** Whether `name` is a key this version knows, and so deletes on *Turn off* and speaks of. */
+const isKnownKey = (name: string) => PROVIDER_KEYS.some((known) => known === name);
+
+/** The keys left by *Turn off* that this version can speak of: a newer version's aren't said. */
+export const keysLeftOf = (file: AssistantFile): readonly string[] =>
+  (file.keysLeft ?? []).filter(isKnownKey);
+
+/** `file` with `names` as the keys left, the field left out when there are none. */
+const withKeysLeft = (file: AssistantFile, names: readonly string[]): AssistantFile => {
+  const { keysLeft: _before, ...rest } = file;
+  return names.length === 0 ? rest : { ...rest, keysLeft: names.slice(0, MAX_KEYS_LEFT) };
+};
+
+/** `file` with `left` as the keys this version left, a newer version's names kept beside them. */
+const leaving = (file: AssistantFile, left: readonly string[]) =>
+  withKeysLeft(file, [...left, ...(file.keysLeft ?? []).filter((name) => !isKnownKey(name))]);
 
 /** A calendar month's key in this computer's time zone: `2026-11`. */
 const monthKey = (date: Date) => localDay(date).slice(0, 7);
@@ -172,6 +203,8 @@ export type KeysForSettings = {
    * first failure. A key asked for before it is never kept after it (#2702).
    */
   forgetAll(): Promise<void>;
+  /** The names of the keys the last {@link forgetAll} couldn't delete (#2755), in the same turn. */
+  undeleted(): readonly string[];
 };
 
 export type AssistantSettingsOptions = {
@@ -200,6 +233,12 @@ export type AssistantSettings = Pick<
    * (`asked`): a first list's tested default (§2). Whether it was chosen.
    */
   preselect(model: AssistantModel, asked: ListFor): Promise<boolean>;
+  /**
+   * A new key was kept under `name`, in the keys' turn: it's no longer one *Turn off* left (#2755).
+   * Never rejects, as the key is kept: a write that fails is logged, and the next that works, of
+   * any setting, does it.
+   */
+  keyKept(name: string): Promise<void>;
 };
 
 /** The assistant's settings, in `options.dir`'s `assistant.json`. */
@@ -217,8 +256,28 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
   };
   /** The file, as this month sees it. */
   const read = async (): Promise<AssistantFile> => current(await store.read());
+  /** Keys kept anew whose names are still to go from `keysLeft` ({@link AssistantSettings.keyKept}). */
+  const keptAnew = new Set<string>();
   const write = async (change: (file: AssistantFile) => AssistantFile) => {
-    await store.update((file) => change(current(file)));
+    let gone: readonly string[] = [];
+    try {
+      await store.update((stored) => {
+        const file = current(stored);
+        gone = [...keptAnew];
+        keptAnew.clear();
+        return change(
+          gone.length === 0
+            ? file
+            : withKeysLeft(
+                file,
+                (file.keysLeft ?? []).filter((name) => !gone.includes(name)),
+              ),
+        );
+      });
+    } catch (error) {
+      for (const name of gone) keptAnew.add(name);
+      throw error;
+    }
   };
   /**
    * Tells the window the status that stands, and gives it; with `failed`, throws the first after
@@ -263,19 +322,27 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
             // No wording names somewhere only a newer version knows: it stays off.
             return now.reach === "newer-version"
               ? file
-              : { ...file, consentVersion: version, consentReach: now };
+              : // The keys left are wanted again (#2755).
+                leaving({ ...file, consentVersion: version, consentReach: now }, []);
           }),
         );
       } else {
         // Turn off: the keys go from this computer; the sites' answers name no secret, and stay. A
         // key the store can't delete doesn't keep the assistant on (#2533): the consent is cleared
-        // and the window hears it's off before the failure is reported. Both run in the keys'
-        // turn, so a key checked meanwhile isn't kept after them (#2702).
+        // and the window hears it's off before the failure is reported. The same write keeps the
+        // names of those keys, for Settings to say (#2755). Both run in the keys' turn, so a key
+        // checked meanwhile isn't kept after them (#2702).
         const errors = await options.keys.turn(() =>
           runEachAsync(
             [
               () => options.keys.forgetAll(),
-              () => write((file) => ({ ...file, consentVersion: null, consentReach: null })),
+              () =>
+                write((file) =>
+                  leaving(
+                    { ...file, consentVersion: null, consentReach: null },
+                    options.keys.undeleted(),
+                  ),
+                ),
             ],
             (step) => step(),
           ),
@@ -283,6 +350,15 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
         return changedAfter(errors, "Webforge could not finish turning the assistant off");
       }
       return options.changed();
+    },
+    keyKept: async (name) => {
+      keptAnew.add(name);
+      try {
+        if ((await read()).keysLeft?.includes(name) === true) await write((file) => file);
+        else keptAnew.delete(name);
+      } catch (error) {
+        logFailure("Webforge could not forget that a key of the assistant's was left", error);
+      }
     },
     update: async (settings) => {
       const model =

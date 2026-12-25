@@ -253,6 +253,8 @@ export const assistant = {
     "Turning it on shows what it sends, and to whom, before anything is sent.",
   "assistant.settings.turnOn": "Turn On…",
   "assistant.settings.turnOn.noProvider": "No provider to use yet: choose where requests go first.",
+  // Turn On that main couldn't do (#2754), here and in the panel: it's still off.
+  "assistant.settings.turnOn.failed": "{appName} couldn't turn the assistant on. Try again.",
   "assistant.settings.turnOff": "Turn Off",
   // Turn Off came back failed with the assistant still on (#2696).
   "assistant.settings.turnOff.failed": "{appName} couldn't turn the assistant off. Try again.",
@@ -268,6 +270,8 @@ export const assistant = {
   // Why Set Limit is off, while the limit typed isn't one it takes (#1677).
   "assistant.settings.setLimit.invalid":
     "Not a limit that can be set: type one between $1 and $1,000.",
+  // A limit main couldn't set (#2754): the one before stands, and what was typed stays.
+  "assistant.settings.setLimit.failed": "{appName} couldn't set the limit. Try again.",
   "assistant.settings.close": "Close",
   // Where requests go, and signing in (ADR 0026 §2–§3).
   "assistant.provider.title": "Where requests go",
@@ -327,6 +331,9 @@ export const assistant = {
   "assistant.model.title": "Model",
   "assistant.model.field": "The model that answers",
   "assistant.model.none": "Choose a model",
+  // A model, or a setting under Advanced, main couldn't change (#2754): it stays as it was.
+  "assistant.model.failed": "{appName} couldn't change the model. Try again.",
+  "assistant.model.settingFailed": "{appName} couldn't change this setting. Try again.",
   "assistant.model.signInFirst": "Sign in to OpenRouter to choose a model.",
   "assistant.model.perReply": "about {cost} a reply",
   "assistant.model.tested": "tested",

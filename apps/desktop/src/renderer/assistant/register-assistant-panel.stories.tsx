@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { takingClicks } from "@webforge/editor-ui/stories";
+import { expect, screen, waitFor, within } from "storybook/test";
 import {
   createFakeAssistant,
   earlierTurn,
@@ -25,6 +26,8 @@ const story = (
   message?: string,
   more: Partial<FakeReply> = {},
   height?: number,
+  /** Whether main can't turn the assistant on (#2754). */
+  turnOnFails = false,
 ): Story =>
   panelStory(
     (panels, session) => {
@@ -45,6 +48,11 @@ const story = (
         },
         ...options,
       });
+      if (turnOnFails) {
+        api.setEnabled = async () => {
+          throw new Error("The settings couldn't be written.");
+        };
+      }
       if (message !== undefined) void api.send("story", message, {});
       return registerAssistantPanel({
         panels,
@@ -66,6 +74,43 @@ export const Off: Story = story({
 
 /** A provider only a newer version knows was chosen (6.37a): Settings chooses another. */
 export const NewerVersionProvider: Story = story({ status: NEWER_VERSION_STATUS });
+
+/**
+ * Asked again for a new provider, and Turn On couldn't be done (#2754): the question gives way to
+ * the line above the panel's button, which asks it again, in the app's smallest window.
+ */
+export const TurnOnFailed: Story = {
+  ...story(
+    {
+      status: {
+        ...FAKE_STATUS,
+        enabled: false,
+        provider: {
+          kind: "server",
+          baseUrl: "https://ai.example.org/v1",
+          hasKey: true,
+          onLocalNetwork: false,
+        },
+        reach: "server",
+      },
+    },
+    undefined,
+    {},
+    undefined,
+    true,
+  ),
+  tags: ["short-window"],
+  play: async ({ canvas, userEvent }) => {
+    // The consent's own button: the panel's is behind it.
+    const consent = await screen.findByRole("dialog", { name: "Turn On the Assistant?" });
+    await userEvent.click(
+      await takingClicks(within(consent).findByRole("button", { name: "Turn On" })),
+    );
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't turn the assistant/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(canvas.getByRole("button", { name: "Turn On" })).toBeVisible();
+  },
+};
 
 /** The first time on a site: its own yes first. */
 export const SiteNotAsked: Story = story({ siteConsent: { asked: false, allowed: false } });
