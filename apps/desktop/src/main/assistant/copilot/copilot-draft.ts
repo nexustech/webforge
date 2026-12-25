@@ -1,6 +1,7 @@
 import type { DraftRequest } from "../../../shared/ipc/assistant.js";
-import { DRAFT_TIMEOUT_MS, type DraftAnswer } from "../assistant-engine.js";
+import { DRAFT_TIMEOUT_MS } from "../assistant-engine.js";
 import { draftChat } from "../drafts.js";
+import type { DraftAnswer } from "../reply-target.js";
 import type { CopilotUse } from "./begin.js";
 import { exchange } from "./exchange.js";
 

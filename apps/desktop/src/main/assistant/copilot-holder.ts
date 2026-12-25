@@ -1,8 +1,8 @@
-import type { AssistantEngine } from "./assistant-engine.js";
 import type { CopilotUse } from "./copilot/begin.js";
 import type { CopilotRuntime } from "./copilot/runtime.js";
 import type { TokenSource } from "./copilot/token-source.js";
 import type { ModelList } from "./models.js";
+import type { AssistantEngine } from "./reply-target.js";
 
 /**
  * What the assistant holds of Copilot's runtime (6.37c, ADR 0030). Main's start-up loads this and

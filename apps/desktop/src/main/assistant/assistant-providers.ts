@@ -7,9 +7,9 @@ import {
 } from "../../shared/ipc/assistant.js";
 import { assistantCredentialKey, type CredentialStore } from "../credential-store.js";
 import { onLocalNetwork } from "../network-address.js";
-import type { AssistantEngine, ReplyTarget } from "./assistant-engine.js";
 import { type ChatEndpoint, isLoopback, keySafeAt } from "./chat-client.js";
 import { type ModelList, openRouterModels, serverModels } from "./models.js";
+import type { AssistantEngine, ReplyTarget } from "./reply-target.js";
 
 /**
  * The assistant's providers (ADR 0026 §2), by kind: all the assistant does differently for

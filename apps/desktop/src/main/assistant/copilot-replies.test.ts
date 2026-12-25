@@ -196,6 +196,8 @@ describe("a reply and a draft through Copilot (6.37c)", () => {
     expect(JSON.stringify(runtime.starts())).not.toContain(MARKER);
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("")).not.toMatch(new RegExp(`MADE-UP|${MARKER}`));
+    // The runtime still runs, so its folder is there to look in.
+    expect(readdirSync(join(dir, "copilot-runs"))).toHaveLength(1);
     expect(wordsIn(join(dir, "copilot-runs"))).not.toContain(MARKER);
   });
 });

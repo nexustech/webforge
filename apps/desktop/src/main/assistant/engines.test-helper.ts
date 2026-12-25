@@ -1,10 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { type AssistantEngine, engineOf } from "./assistant-engine.js";
+import { engineOf } from "./assistant-engine.js";
 import { fakeModel } from "./copilot/fake-model.test-helper.js";
 import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
 import type { FakeTurn, ModelRequest } from "./copilot/fake-runtime-process.test-helper.js";
 import { createCopilotHolder } from "./copilot-holder.js";
+import type { AssistantEngine } from "./reply-target.js";
 
 /**
  * The assistant's two engines behind one made-up model (6.37c): what `answer` says at each model
