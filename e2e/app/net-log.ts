@@ -46,8 +46,7 @@ export function networkUse(log: string): string[] {
       .filter(({ params }) => params?.address === "[2001:4860:4860::8888]:443")
       .map(({ source }) => source.id),
   );
-  // And Chromium may still be using a socket of its own from before the log began, such as the one it
-  // fetches a spelling dictionary with. Every socket's first event is that it's alive (phase 1), so
+  // And Chromium may still be using a socket of its own from before the log began. Every socket's first event is that it's alive (phase 1), so
   // one without it isn't the component's, which is first drawn once the log has begun. Were the event
   // renamed, every socket would count as older, and nothing sent would ever be listed.
   expect(constants.logEventTypes).toHaveProperty("SOCKET_ALIVE");
@@ -79,20 +78,37 @@ export function networkUse(log: string): string[] {
 }
 
 /**
- * The addresses beyond this computer that a net log's requests were for. Not `wpad`, where Chromium
- * looks on the local network for the computer's proxy settings.
+ * A log whose end may never have been written: Chromium writes it as it shuts down, and the launcher
+ * ends a process that takes too long (`closingWithin`). It writes an event to a line, so one cut off
+ * is closed after its last whole event.
  */
-export function requestsAway(log: string): string[] {
-  const { constants, events, names } = read(log);
+function closedOff(log: string): string {
+  try {
+    JSON.parse(log);
+    return log;
+  } catch {
+    return `${log.slice(0, log.lastIndexOf("},\n") + 1)}]}`;
+  }
+}
+
+/** The addresses a whole run's net log (`--log-net-log`) says were requested, cut off or not. */
+export function requested(log: string): string[] {
+  const { constants, events, names } = read(closedOff(log));
   // Were the event renamed, no request would ever be listed.
   expect(constants.logEventTypes).toHaveProperty("URL_REQUEST_START_JOB");
   const asked = events
     .filter(({ type }) => names.get(type) === "URL_REQUEST_START_JOB")
     .flatMap(({ params }) => (params?.url === undefined ? [] : [params.url]));
-  return [...new Set(asked)].filter((address) => {
-    const { protocol, hostname } = new URL(address);
-    return (
-      /^(https?|wss?):$/.test(protocol) && !["127.0.0.1", "localhost", "wpad"].includes(hostname)
-    );
-  });
+  return [...new Set(asked)];
+}
+
+/**
+ * Whether `address` is beyond this computer. Not `wpad`, where Chromium looks on the local network
+ * for the computer's proxy settings.
+ */
+export function isAway(address: string): boolean {
+  const { protocol, hostname } = new URL(address);
+  return (
+    /^(https?|wss?):$/.test(protocol) && !["127.0.0.1", "localhost", "wpad"].includes(hostname)
+  );
 }
