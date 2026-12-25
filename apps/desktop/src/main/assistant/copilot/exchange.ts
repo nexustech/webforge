@@ -98,16 +98,30 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
   const called = new Map<string, string>();
   let ours = Promise.resolve(true);
 
+  /**
+   * The runtime stopped answering, or refused: `why`, unless the sign-in or the consent has gone,
+   * which stops it and is no fault.
+   */
+  const gone = async (why: () => Failure) => {
+    const now = await copilot.tokens.token();
+    if (!over) fail(now.status === "ok" ? why() : errorOf(now.status));
+  };
+
   /** Calls the model made: one we didn't offer is a name it made up, or a tool that isn't ours. */
   const look = (calls: readonly { readonly toolCallId: string; readonly name: string }[]) => {
     const unseen = calls.filter(({ toolCallId, name }) => called.get(toolCallId) !== name);
     for (const { toolCallId, name } of unseen) called.set(toolCallId, name);
     if (unseen.every(({ name }) => names.has(name))) return;
-    ours = ours.then(
-      async (still) => still && session !== undefined && (await offersOnly(session, ask.tools)),
-    );
-    void ours.then((still) => {
-      if (!still && !over) fail(notOurs("list"));
+    ours = ours.then(async (still) => {
+      if (!still || session === undefined) return false;
+      try {
+        if (await offersOnly(session, ask.tools)) return true;
+        if (!over) fail(notOurs("list"));
+      } catch {
+        // It couldn't say: no call is answered then either.
+        await gone(exited).catch(() => fail("failed"));
+      }
+      return false;
     });
   };
   /** The runtime may be done, by itself, before its list was read again: that's waited for. */
@@ -194,7 +208,7 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
     });
     const opened = await openSession(held, options, ask.tools).catch(() => undefined);
     if (opened === undefined) {
-      if (!over) fail(notOpened());
+      if (!over) await gone(notOpened);
       return;
     }
     if (opened === "not-ours") {
@@ -208,9 +222,7 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
       if (!over) end({ status: "finished" });
     } catch {
       // Nothing but this says that it ended: an error of the session's came as an event before.
-      const now = await copilot.tokens.token();
-      // A sign-out or a turn-off stops it, and is no crash.
-      if (!over) fail(now.status === "ok" ? exited() : errorOf(now.status));
+      if (!over) await gone(exited);
     } finally {
       await closeSession(opened);
     }

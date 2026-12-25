@@ -67,9 +67,9 @@ describe("a session with Copilot's runtime (6.37c)", () => {
       disconnect: vi.fn(never),
     };
     const held = { client: { createSession: async () => session } } as unknown as RuntimeHold;
-    const opened = openSession(held, optionsFor(), []);
+    const opened = expect(openSession(held, optionsFor(), [])).rejects.toThrow("Out of time");
     await vi.advanceTimersByTimeAsync(40_000);
-    expect(await opened).toBe("not-ours");
+    await opened;
     expect(session.disconnect).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });

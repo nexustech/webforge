@@ -104,26 +104,23 @@ export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
   } as const satisfies CreateSessionOptions;
 }
 
-/** Whether `session` offers the model exactly `tools`: not if it can't say, or not in time. */
+/** Whether `session` offers the model exactly `tools`. Rejects if it can't say, or not in time. */
 export async function offersOnly(
   session: CopilotSession,
   tools: readonly ChatTool[],
 ): Promise<boolean> {
-  try {
-    // Without it, a session that hasn't had a message yet may have no list to read.
-    await inTime(OPEN_MS, session.rpc.tools.initializeAndValidate());
-    const { tools: offered } = await inTime(OPEN_MS, session.rpc.tools.getCurrentMetadata());
-    const names = (offered ?? []).map(({ name }) => name).sort();
-    const ours = tools.map((tool) => tool.function.name).sort();
-    return offered !== null && names.join(" ") === ours.join(" ");
-  } catch {
-    return false;
-  }
+  // Without it, a session that hasn't had a message yet may have no list to read.
+  await inTime(OPEN_MS, session.rpc.tools.initializeAndValidate());
+  const { tools: offered } = await inTime(OPEN_MS, session.rpc.tools.getCurrentMetadata());
+  const names = (offered ?? []).map(({ name }) => name).sort();
+  const ours = tools.map((tool) => tool.function.name).sort();
+  return offered !== null && names.join(" ") === ours.join(" ");
 }
 
 /**
  * Opens a session, and checks that it offers our tools alone: `not-ours`, and closed, if it
- * doesn't. Rejects if the runtime refuses it, as when it was given no token, or takes too long.
+ * doesn't. Rejects if the runtime refuses it, as when it was given no token, or takes too long, or
+ * can't say what it offers: closed then too.
  */
 export async function openSession(
   { client }: RuntimeHold,
@@ -136,9 +133,13 @@ export async function openSession(
     void opening.then(closeSession, () => undefined);
     throw error;
   });
-  if (await offersOnly(session, tools)) return session;
-  await closeSession(session);
-  return "not-ours";
+  let isOurs = false;
+  try {
+    isOurs = await offersOnly(session, tools);
+  } finally {
+    if (!isOurs) await closeSession(session);
+  }
+  return isOurs ? session : "not-ours";
 }
 
 /** Ends what `session` is doing and lets it go, for as long as the runtime answers. Never rejects. */

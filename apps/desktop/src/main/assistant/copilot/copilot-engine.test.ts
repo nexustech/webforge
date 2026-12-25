@@ -239,6 +239,30 @@ describe("what a reply through Copilot makes of its events (6.37c)", () => {
     expect(ended).toHaveBeenCalledWith(expect.objectContaining({ stop: "stopped" }));
   });
 
+  it("takes a tool list that can't be read for a runtime that has gone, not for one with more tools", async () => {
+    const lines = loggedLines();
+    const stub = stubSession();
+    const ended = await replying(stub);
+    vi.spyOn(stub.session.rpc.tools, "getCurrentMetadata").mockRejectedValue(new Error("Closed"));
+    await asks(stub, "madeUp");
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "failed" }));
+    expect(lines.join("")).toContain("copilot-exit");
+    expect(lines.join("")).not.toContain("copilot-not-ours");
+  });
+
+  it("logs nothing when a sign-out stops the runtime as its tool list is read", async () => {
+    const lines = loggedLines();
+    const stub = stubSession();
+    const token = vi.fn(stub.copilot.tokens.token);
+    const copilot = { ...stub.copilot, tokens: { ...stub.copilot.tokens, token } };
+    const ended = await replying({ ...stub, copilot });
+    vi.spyOn(stub.session.rpc.tools, "getCurrentMetadata").mockRejectedValue(new Error("Closed"));
+    token.mockResolvedValue({ status: "not-signed-in" });
+    await asks(stub, "madeUp");
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "not-signed-in" }));
+    expect(lines).toEqual([]);
+  });
+
   it("ends when the connection breaks part way through the words, and says none twice", async () => {
     const stub = stubSession();
     const onText = vi.fn();

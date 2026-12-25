@@ -34,7 +34,7 @@ export type CopilotHolder = {
 export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolder {
   let swept: Promise<void> | undefined;
   let runtime: Promise<CopilotRuntime> | undefined;
-  /** How many times it was stopped: a hold asked for before one gives none after it. */
+  /** How many times it was stopped: whatever began before one is given no hold after it. */
   let stops = 0;
   /** Whether another provider was chosen last. */
   let left = false;
@@ -61,33 +61,43 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
     return loaded;
   };
 
-  const hold: CopilotRuntime["hold"] = async () => {
-    const before = stops;
+  const hold = async (asked: number): ReturnType<CopilotRuntime["hold"]> => {
+    if (stops !== asked) return { status: "stopped" };
     runtime ??= load().catch((error: unknown) => {
       // Code that couldn't be loaded isn't held on to: the next need tries again.
       runtime = undefined;
       throw error;
     });
     const loaded = await runtime;
-    return stops === before ? loaded.hold() : { status: "stopped" };
+    return stops === asked ? loaded.hold() : { status: "stopped" };
   };
 
-  const use: CopilotUse = { hold, tokens: options };
+  /** The runtime for a list, a reply or a draft that begins now: it waits for a token first. */
+  const use = (): CopilotUse => {
+    const asked = stops;
+    return { hold: () => hold(asked), tokens: options };
+  };
 
   return {
     models: async () => {
+      const copilot = use();
       const { copilotModels } = await import("./copilot/copilot-models.js");
       // Another provider chosen while its token was fetched: nobody wants the list any more.
-      return copilotModels({ ...use, hold: async () => (left ? { status: "stopped" } : hold()) });
+      return copilotModels({
+        ...copilot,
+        hold: async () => (left ? { status: "stopped" } : copilot.hold()),
+      });
     },
     engine: (model) => ({
       runReply: async (request) => {
+        const copilot = use();
         const { copilotReply } = await import("./copilot/copilot-reply.js");
-        return copilotReply(use, model, request);
+        return copilotReply(copilot, model, request);
       },
       runDraft: async (request, { signal }) => {
+        const copilot = use();
         const { copilotDraft } = await import("./copilot/copilot-draft.js");
-        return copilotDraft(use, model, request, signal);
+        return copilotDraft(copilot, model, request, signal);
       },
     }),
     sweep,
