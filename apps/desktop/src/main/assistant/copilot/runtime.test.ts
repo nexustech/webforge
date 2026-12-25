@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -204,7 +204,8 @@ describe("a run's folder and environment (6.37c)", () => {
     expect(start.env.COPILOT_TELEMETRY_DISABLED).toBe("true");
     expect(start.env.HTTPS_PROXY).toBe("http://proxy.example:3128");
     const runs = join(userData, "copilot-runs");
-    expect(start.folder.startsWith(runs)).toBe(true);
+    // It says its folder without the links in its path: macOS has one to its temporary folder.
+    expect(start.folder.startsWith(realpathSync(runs))).toBe(true);
     for (const name of ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "COPILOT_HOME"]) {
       expect(start.env[name]?.startsWith(runs), name).toBe(true);
     }
