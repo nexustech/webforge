@@ -332,6 +332,16 @@ export function themeTabFields(theme: ThemeTokens, own: readonly OwnTheme[]): Ed
   return THEME_TAB_ROWS.map((row) => themeTabField(row, context));
 }
 
+/**
+ * `setting`'s field as the Theme tab has it, for Theme Studio's rows of the same (5.60). A colour's
+ * contrast and the person's own themes, which it draws its own way, aren't in it.
+ */
+export const themeFieldOf = (setting: ThemeSetting, theme: ThemeTokens): EditPanelField =>
+  themeTabField(
+    { setting, name: themeFieldName(setting), group: setting.group },
+    { theme, own: [], issues: [] },
+  );
+
 /** What a change in the Theme tab is made through. */
 export type ThemeTabChange = {
   readonly session: EditorSession;
@@ -344,13 +354,18 @@ export type ThemeTabChange = {
  * Makes the Theme tab's change of field `name` to `value`, through the setting it is for: one step
  * for each, as its setter says. A value the setting doesn't take changes nothing.
  */
-export function applyThemeTabChange(
-  name: string,
+export function applyThemeTabChange(name: string, value: unknown, change: ThemeTabChange): void {
+  const setting = themeTabSettingOf(name);
+  if (setting !== undefined) applySettingChange(setting, value, change);
+}
+
+/** Makes the change of `setting` to `value`, from the Theme tab or Theme Studio. */
+export function applySettingChange(
+  setting: ThemeSetting,
   value: unknown,
   { session, asks, own }: ThemeTabChange,
 ): void {
-  const setting = themeTabSettingOf(name);
-  switch (setting?.kind) {
+  switch (setting.kind) {
     case "theme": {
       const chosen = own.find((each) => ownValue(each) === value) ?? themePreset(String(value));
       if (chosen !== undefined) void switchPreset(session, asks, chosen);

@@ -3,6 +3,7 @@ import type { ThemeTokens } from "@webforge/model";
 import { radiusCss, shadowCss, type TokenSetting, tokenValue } from "@webforge/themes";
 import { type CSSProperties, type ReactNode, useId } from "react";
 import { settingLabel, tokenHelp, tokenOptions, valueLabel } from "../theme-controls.js";
+import { StudioRow } from "./StudioRow.js";
 
 /** A sample of a scale's step: a corner size or a shadow, drawn as the site draws it. */
 function sampleStyle(control: TokenSetting, value: string): CSSProperties | undefined {
@@ -78,28 +79,15 @@ export function TokenRow({
     );
   }
   return (
-    <div
-      className={`grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)] gap-3 py-1 ${
-        // With a help line under its control, the name stays level with the control.
-        help === undefined ? "items-center" : "items-start"
-      }`}
+    <StudioRow
+      id={control.id}
+      // A checkbox names itself, beside it.
+      label={control.kind === "toggle" ? null : label}
+      labelId={labelId}
+      help={help}
+      helpId={helpId}
     >
-      {/* A checkbox names itself, beside it. */}
-      <span
-        id={labelId}
-        className={`text-xs text-muted-foreground ${help === undefined ? "" : "leading-7"}`}
-      >
-        {control.kind === "toggle" ? null : label}
-      </span>
-      <div className="min-w-0">
-        {drawn}
-        {/* Its help line, as the Theme tab's (5.46). */}
-        {help === undefined ? null : (
-          <p id={helpId} className="mt-1 text-2xs text-muted-foreground">
-            {help}
-          </p>
-        )}
-      </div>
-    </div>
+      {drawn}
+    </StudioRow>
   );
 }

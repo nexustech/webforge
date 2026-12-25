@@ -6,6 +6,7 @@ import { themePreset } from "@webforge/themes";
 import { userEvent, within } from "storybook/test";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
+import { fakeFonts } from "../../testing/fake-fonts.js";
 import { siteWideForTest } from "../../testing/fixtures.js";
 import { itemPreviewsForTest } from "../../testing/item-previews.js";
 import { dialogStory, scrollToTop } from "../../testing/stories.js";
@@ -31,6 +32,7 @@ const openOn = (section: StudioSection): Story =>
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         itemPreviews={itemPreviewsForTest}
+        fonts={fakeFonts}
       />
     );
   });
@@ -79,6 +81,7 @@ export const ColoursAddingWhileSavingFirst: Story = {
           }}
           ownThemes={ownThemesForTest()}
           itemPreviews={itemPreviewsForTest}
+          fonts={fakeFonts}
         />
       );
     },
@@ -119,6 +122,7 @@ export const MyThemes: Story = dialogStory((session) => {
   return (
     <ThemeStudio
       itemPreviews={itemPreviewsForTest}
+      fonts={fakeFonts}
       session={session}
       studio={studio}
       siteWide={siteWideForTest()}
@@ -140,6 +144,7 @@ const componentsOn = (kind: string): Story =>
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
           itemPreviews={itemPreviewsForTest}
+          fonts={fakeFonts}
         />
       );
     },

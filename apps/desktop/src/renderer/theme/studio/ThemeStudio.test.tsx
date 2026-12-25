@@ -12,11 +12,13 @@ import {
   themeIdSchema,
 } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
+import { contrastIssues, textScaleOf } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../../shared/ipc/themes.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
+import { fakeFonts } from "../../testing/fake-fonts.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import { itemPreviewsForTest } from "../../testing/item-previews.js";
 import { ownThemesForTest, themePanelPropsForTest } from "../../testing/theme-fixtures.js";
@@ -36,6 +38,7 @@ function setUp(section: StudioSection = "themes") {
   render(
     <ThemeStudio
       itemPreviews={itemPreviewsForTest}
+      fonts={fakeFonts}
       ownThemes={ownThemesForTest()}
       session={session}
       studio={studio}
@@ -62,6 +65,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
         <ThemePanel {...themePanelPropsForTest()} session={session} studio={studio} />
         <ThemeStudio
           itemPreviews={itemPreviewsForTest}
+          fonts={fakeFonts}
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
           session={session}
@@ -102,6 +106,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
         session={session}
         studio={studio}
         siteWide={siteWideForTest()}
+        fonts={fakeFonts}
         itemPreviews={(node, device, theme) => (
           <span data-testid={`${node.type}-${device}`}>
             {JSON.stringify(theme?.colors.primary)}
@@ -174,6 +179,7 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       render(
         <ThemeStudio
           itemPreviews={itemPreviewsForTest}
+          fonts={fakeFonts}
           siteWide={siteWideForTest()}
           ownThemes={ownThemesForTest()}
           session={sessionWith(site)}
@@ -206,6 +212,38 @@ describe("Theme Studio (2.3b, F-DS-7)", () => {
       "Changed text style for Body text",
       "Changed link style",
     ]);
+  });
+
+  it("sets the fonts and the size of all the text, one step each (5.60)", async () => {
+    const { dialog, labels, theme, user } = setUp("text");
+
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Font pairing" }), "classic");
+    const paired = theme().fonts;
+    await user.click(dialog().getByRole("button", { name: /^Body text / }));
+    const picker = within(screen.getByRole("dialog", { name: "Choose a Font" }));
+    await user.type(picker.getByRole("searchbox"), "Inter");
+    await user.keyboard("{Enter}");
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Text size" }), "larger");
+
+    expect(theme().fonts.heading).toEqual(paired.heading);
+    expect(theme().fonts.body.family).toBe("Inter");
+    expect(textScaleOf(theme())).toBe("larger");
+    expect(labels()).toHaveLength(3);
+  });
+
+  it("offers a shade that reads under a colour that's hard to read, there and in one step (5.60)", async () => {
+    const { dialog, labels, session, theme, user } = setUp("colors");
+    act(() => {
+      session.history.run("Pale", (site) => {
+        site.theme.colors.primary = { l: 0.85, c: 0.08, h: 277 };
+      });
+    });
+
+    await user.click(dialog().getByRole("button", { name: "Use a darker shade Brand Page" }));
+
+    expect(theme().colors.primary.l).toBeLessThan(0.7);
+    expect(contrastIssues(theme()).filter((each) => each.palette === "colors")).toEqual([]);
+    expect(labels().at(-1)).toBe("Changed brand colour");
   });
 
   it("sets the other styles, the corner scale drawn as samples", async () => {
@@ -264,6 +302,7 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
         <>
           <ThemeStudio
             itemPreviews={itemPreviewsForTest}
+            fonts={fakeFonts}
             siteWide={siteWideForTest()}
             session={session}
             studio={studio}
@@ -391,6 +430,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
         session={session}
         studio={studio}
         siteWide={siteWide}
+        fonts={fakeFonts}
         itemPreviews={(node, device, theme) => (
           <span data-testid={`preview-${device}`}>{lookOf(node.type, theme)}</span>
         )}
@@ -547,6 +587,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     render(
       <ThemeStudio
         itemPreviews={itemPreviewsForTest}
+        fonts={fakeFonts}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         session={session}
@@ -636,6 +677,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     render(
       <ThemeStudio
         itemPreviews={itemPreviewsForTest}
+        fonts={fakeFonts}
         siteWide={siteWide}
         ownThemes={ownThemesForTest()}
         session={session}
@@ -698,6 +740,7 @@ describe("Theme Studio's colours outside your theme (5.32, TC-4)", () => {
     render(
       <ThemeStudio
         itemPreviews={itemPreviewsForTest}
+        fonts={fakeFonts}
         siteWide={siteWideForTest()}
         ownThemes={ownThemesForTest()}
         session={sessionWith(site)}

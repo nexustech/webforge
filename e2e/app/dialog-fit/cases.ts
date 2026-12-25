@@ -615,6 +615,19 @@ export const CASES: readonly FitCase[] = [
       return shown(page.getByRole("dialog", { name: "Choose a font" }));
     },
   },
+  // The same picker over Theme Studio, which has the fonts too (5.60).
+  {
+    name: "Choose a Font, from Theme Studio",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await chooseFromMenu(app, page, "Site", "Theme Studio…");
+      const studio = await shown(page.getByRole("dialog", { name: "Theme Studio" }));
+      await studio.getByRole("tab", { name: "Text", exact: true }).click();
+      const text = await shown(studio.getByRole("tabpanel", { name: "Text" }));
+      await text.getByRole("button", { name: /^Headings / }).click();
+      return shown(page.getByRole("dialog", { name: "Choose a font" }));
+    },
+  },
   // The seeded site has a destination (run.ts), so Publish lists it, and a web host is added from
   // Add Destination.
   {
