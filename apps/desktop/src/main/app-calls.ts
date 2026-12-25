@@ -6,7 +6,6 @@ import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { applicationMenu, runMenuCommand } from "./app-menu.js";
 import { reportFeature } from "./diagnostics/report-ipc.js";
 import { failureLogFeature } from "./failure-ipc.js";
-import { firstUse } from "./first-use.js";
 import { guidesFeature } from "./guides.js";
 import { helpFeature } from "./help-ipc.js";
 import type { HelpWindows } from "./help-window.js";
@@ -80,8 +79,6 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
       );
       deps.crashReports.registerHandlers(ipc, isTrustedSender);
       const openExternal = (url: string) => deps.shell().openExternal(url);
-      // Help › Report a Problem (OL-10): opened in the browser or mail app; nothing sent from here.
-      // Its code is loaded when first used, never with main at start-up (#892).
       // Calls only (`CallsFeature`): what this registers is all any of them does.
       const parts: readonly CallsFeature[] = [
         spellCheckFeature({
@@ -104,8 +101,10 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
           openPath: (path) => deps.shell().openPath(path),
         }),
         helpFeature({ help: deps.helpWindows, openExternal }),
+        // Help › Report a Problem (OL-10): opened in the browser or mail app; nothing sent from here.
+        // Its code is loaded when first used, never with main at start-up (#892).
         reportFeature({
-          calls: firstUse(async () => {
+          calls: async () => {
             const { createReportCalls, REPORT_EMAIL, reportParts } = await import(
               "./diagnostics/report-problem.js"
             );
@@ -115,7 +114,7 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
               email: REPORT_EMAIL,
               openExternal,
             });
-          }).get,
+          },
         }),
       ];
       for (const part of parts) part.register(ipc, isTrustedSender);

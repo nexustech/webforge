@@ -266,6 +266,7 @@ describe("registerDomainAtFirstUse (#2884)", () => {
   it("runs the calls that waited in the order they came", async () => {
     const { invoke, loads, ran, impl } = setUp();
     const both = Promise.all([invoke(testChannels.echo, "hi"), invoke(testChannels.forget)]);
+    expect(loads).toHaveLength(1);
     for (const load of loads) load.resolve(impl);
     expect(await both).toEqual(["hi!", null]);
     expect(ran).toEqual(["hi", "forget"]);

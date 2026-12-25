@@ -114,8 +114,6 @@ type StaticGraph = {
   readonly componentString: string | undefined;
   /** The first of the editor's own strings in those files, if any. */
   readonly editorString: string | undefined;
-  /** Those of {@link AT_FIRST_USE} in those files. */
-  readonly atFirstUse: readonly string[];
 };
 
 /** `out/main/index.js` and every file it imports statically, with the packages in them. */
@@ -125,7 +123,6 @@ function staticGraph(): StaticGraph {
   const packages = new Set<string>();
   let componentString: string | undefined;
   let editorString: string | undefined;
-  const atFirstUse: string[] = [];
   const waiting = ["index.js"];
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
     if (files.has(file)) continue;
@@ -133,14 +130,13 @@ function staticGraph(): StaticGraph {
     files.set(file, Buffer.byteLength(code));
     componentString ??= COMPONENT_STRING.exec(code)?.[0];
     editorString ??= EDITOR_STRING.exec(code)?.[0];
-    atFirstUse.push(...atFirstUseIn(code));
     for (const [, target = ""] of code.matchAll(STATIC_IMPORT)) {
       if (target.startsWith(".")) waiting.push(normalize(join(dirname(file), target)));
       else if (!target.startsWith("node:")) packages.add(packageOf(target));
     }
     for (const [, name = ""] of code.matchAll(BUNDLED_MODULE)) packages.add(name);
   }
-  return { files, packages, componentString, editorString, atFirstUse };
+  return { files, packages, componentString, editorString };
 }
 
 /** The package `specifier` names: `ssh2`, `@modelcontextprotocol/sdk`. */
@@ -161,12 +157,19 @@ test("main's start-up loads none of the export's tools, within its budget (#892)
 });
 
 test("what main loads at its first use is in its build, and not in its start-up (#2884)", () => {
-  const built = new Set(mainBuildScripts().flatMap(({ code }) => atFirstUseIn(code)));
+  const scripts = mainBuildScripts();
+  const { files } = staticGraph();
+  const built = new Set(scripts.flatMap(({ code }) => atFirstUseIn(code)));
+  const atStart = scripts.filter(({ file }) => files.has(file));
+  expect(atStart).toHaveLength(files.size);
   expect(
     AT_FIRST_USE.filter((name) => !built.has(name)),
     "not in main's build",
   ).toEqual([]);
-  expect(staticGraph().atFirstUse, "loaded as main starts").toEqual([]);
+  expect(
+    atStart.flatMap(({ code }) => atFirstUseIn(code)),
+    "loaded as main starts",
+  ).toEqual([]);
 });
 
 test("main's build runs React's production build, with no NODE_ENV left to read as it runs (#2539)", () => {

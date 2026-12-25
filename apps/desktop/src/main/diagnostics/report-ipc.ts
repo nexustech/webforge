@@ -5,7 +5,7 @@ import type { ReportCalls } from "./report-problem.js";
 
 /** What Report a Problem's calls work with (#2003). */
 export type ReportDeps = {
-  /** Report a Problem's own calls, loaded when first used (#892). */
+  /** Loads Report a Problem's own calls: asked for once, at the first of them (#892). */
   readonly calls: () => Promise<ReportCalls>;
 };
 

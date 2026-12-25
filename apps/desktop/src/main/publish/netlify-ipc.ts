@@ -12,7 +12,7 @@ export type NetlifyCalls = ImplOf<typeof callsAtFirstUse>;
 export type NetlifyDeps = {
   /** Webforge's Netlify OAuth client ID, or `undefined` until one is registered (a build setting). */
   readonly clientId: string | undefined;
-  /** The other calls, with Netlify's client, loaded when first used (#2884). */
+  /** Loads the other calls, with Netlify's client: asked for once, at the first of them (#2884). */
   readonly calls: () => Promise<NetlifyCalls>;
 };
 

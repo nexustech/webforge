@@ -160,7 +160,7 @@ export function siteOutput(deps: SiteOutputDeps) {
     // empty until Webforge's Netlify app is registered, when only a pasted token works.
     netlify: netlifyFeature({
       clientId,
-      calls: firstUse(async () => {
+      calls: async () => {
         const [{ createNetlifySignIns }, { netlifyCalls }] = await Promise.all([
           import("../publish/netlify-auth.js"),
           import("../publish/netlify-calls.js"),
@@ -175,7 +175,7 @@ export function siteOutput(deps: SiteOutputDeps) {
           site: (sessionId) => session.site(sessionId),
           secrets,
         });
-      }).get,
+      },
     }),
   };
 }

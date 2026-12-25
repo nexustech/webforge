@@ -2,6 +2,7 @@ import { keysOf } from "@webforge/model";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import type { z } from "zod";
 import type { HandlerOf, ImplOf, IpcChannels, IpcEntry } from "../shared/ipc-api.js";
+import { firstUse } from "./first-use.js";
 import { log, logFailure } from "./log.js";
 
 /**
@@ -115,7 +116,7 @@ const loadedHandler =
 
 /**
  * {@link registerDomain}, for handlers main loads at their first call (#2884): `load` gives them,
- * once they're loaded (`firstUse(…).get`). A refused call loads nothing. Calls waiting for one load
+ * once for them all ({@link firstUse}). A refused call loads nothing. Calls waiting for one load
  * run in the order they came, so a cancel never overtakes what it cancels. A load that fails is
  * logged and answered as a handler that throws is.
  */
@@ -125,12 +126,13 @@ export function registerDomainAtFirstUse<C extends IpcChannels>(
   channels: C,
   load: () => Promise<NoInfer<ImplOf<C>>>,
 ): void {
+  const { get } = firstUse(load);
   for (const method of keysOf<keyof C & string>(channels)) {
     registerEntry<C[typeof method]>(
       ipc,
       channels[method],
       isTrustedSender,
-      loadedHandler(async () => (await load())[method]),
+      loadedHandler(async () => (await get())[method]),
     );
   }
 }
