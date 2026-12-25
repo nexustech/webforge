@@ -181,7 +181,8 @@ export function AssistantSettingsDialog({
                 {t(status.enabled ? "assistant.settings.on" : "assistant.settings.off")}
               </h3>
               {status.enabled ? (
-                <Button size="sm" variant="outline" onClick={turnOff}>
+                // Never off itself: `false` keeps it the same button as Turn On…, focus and all.
+                <Button size="sm" variant="outline" unavailable={false} onClick={turnOff}>
                   {t("assistant.settings.turnOff")}
                 </Button>
               ) : (

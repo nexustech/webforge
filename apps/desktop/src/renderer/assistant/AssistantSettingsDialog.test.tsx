@@ -70,6 +70,8 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     await user.click(await dialog.findByRole("button", { name: "Turn Off" }));
     expect(enable).toHaveBeenCalledWith(false, ASSISTANT_CONSENT_VERSION);
     expect(await dialog.findByText("The assistant is off")).toBeDefined();
+    // The keyboard stays where it was, on the button that turns it on again.
+    expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Turn On…" }));
   });
 
   describe("a Turn Off main couldn't finish (#2696)", () => {
