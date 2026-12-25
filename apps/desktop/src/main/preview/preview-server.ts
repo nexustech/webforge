@@ -227,8 +227,15 @@ const eventMessage = (event: string, data: unknown) =>
  * pages say what (#2859).
  */
 export function createPreviewServer(
-  options: { readonly phoneIdleMs?: number } = {},
+  options: {
+    readonly phoneIdleMs?: number;
+    /** Loads the live reload script; a test's own can fail. */
+    readonly loadScript?: () => Promise<string>;
+  } = {},
 ): PreviewServer {
+  const loadScript =
+    options.loadScript ??
+    (async () => (await import("./preview-live-reload.js")).LIVE_RELOAD_SCRIPT);
   const phoneIdleMs = options.phoneIdleMs ?? PHONE_IDLE_MS;
   const base = newBase();
   const encoder = new TextEncoder();
@@ -385,14 +392,17 @@ export function createPreviewServer(
     response.end(head ? undefined : body);
   };
 
-  /** The live reload script, loaded once a page asks for it: main's start-up never needs it. */
+  /**
+   * The live reload script, loaded once a page asks for it: main's start-up never needs it. A
+   * failure isn't kept: the next request tries again.
+   */
   const serveScript = async (response: ServerResponse, head: boolean) => {
-    const { LIVE_RELOAD_SCRIPT } = await import("./preview-live-reload.js");
+    const script = await loadScript();
     response.writeHead(200, {
       ...COMMON_HEADERS,
       "Content-Type": "text/javascript; charset=utf-8",
     });
-    response.end(head ? undefined : LIVE_RELOAD_SCRIPT);
+    response.end(head ? undefined : script);
   };
 
   const openStream = (

@@ -256,6 +256,22 @@ describe("the preview server (3.2)", () => {
     expect(await get(port, preview.base, "HEAD")).toMatchObject({ status: 200, body: "" });
   });
 
+  it("loads the live reload script again for the next request when it couldn't (#892)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const loadScript = vi
+      .fn(async () => "the script")
+      .mockRejectedValueOnce(Object.assign(new Error("busy"), { code: "EBUSY" }));
+    server = createPreviewServer({ loadScript });
+    const port = await server.listen("local");
+    const path = `${server.base}__webforge/live.js`;
+
+    // Dropped, so the browser never takes an empty script for the real one.
+    await expect(get(port, path)).rejects.toThrow();
+    expect(JSON.stringify(error.mock.calls)).toContain("EBUSY");
+    expect(await get(port, path)).toMatchObject({ status: 200, body: "the script" });
+    error.mockRestore();
+  });
+
   it("serves a version's build apart, as it is, on this computer only (4.6)", async () => {
     const { server: preview, port } = await started();
     preview.update(FIRST);
