@@ -1,0 +1,225 @@
+import type { CreateSessionOptions, SessionEvent } from "@microsoft/copilot-sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loggedLines } from "../../log-capture.test-helper.js";
+import type { ReplyRequest } from "../reply-rules.js";
+import { toolLayer } from "../tool-layer.test-helper.js";
+import type { CopilotUse } from "./begin.js";
+import { copilotDraft } from "./copilot-draft.js";
+import { copilotReply } from "./copilot-reply.js";
+import type { RuntimeHold } from "./runtime.js";
+
+// How long a reply and a draft wait, and how they let go, on a stopped clock (6.37c): the session
+// is the test's own. What they do with a runtime is `both-engines.test.ts`'s and
+// `copilot-replies.test.ts`'s.
+
+const MINUTE = 60_000;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** A session the test speaks for: its events are what `say` gives. */
+function stubSession({ opens = true, closes = true } = {}) {
+  const never = () => new Promise<never>(() => undefined);
+  let options: CreateSessionOptions | undefined;
+  const { promise: finished, resolve: finish } = Promise.withResolvers<undefined>();
+  const session = {
+    rpc: {
+      tools: {
+        initializeAndValidate: async () => ({}),
+        getCurrentMetadata: async () => ({ tools: options?.tools?.definitions ?? [] }),
+      },
+    },
+    sendAndWait: () => finished,
+    abort: vi.fn(closes ? async () => undefined : never),
+    disconnect: vi.fn(closes ? async () => undefined : never),
+  };
+  const createSession = (given: CreateSessionOptions) => {
+    options = given;
+    return opens ? Promise.resolve(session) : never();
+  };
+  const release = vi.fn();
+  const refused = vi.fn<CopilotUse["tokens"]["refused"]>(async () => "provider-error");
+  const copilot: CopilotUse = {
+    hold: async () =>
+      ({
+        status: "held",
+        client: { createSession },
+        folder: {},
+        release,
+      }) as unknown as RuntimeHold,
+    tokens: {
+      token: async () => ({ status: "ok", token: "made-up-token", secondsLeft: 7_200 }),
+      refused,
+    },
+  };
+  return {
+    copilot,
+    ...{ session, release, refused },
+    /** Sends an event as the runtime does. */
+    say: async (type: SessionEvent["type"], data: object = {}) => {
+      options?.events?.onEvent?.({ type, data } as unknown as SessionEvent);
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    /** The runtime calls a tool of ours: its answer, once it has one. */
+    call: (name: string, id: string, input: object = {}) => {
+      const tool = options?.tools?.definitions?.find((each) => each.name === name);
+      return tool?.handler?.(input, { toolCallId: id } as never);
+    },
+    finish: () => finish(undefined),
+  };
+}
+
+/** A reply under way, and whether it has ended. */
+async function replying(stub: ReturnType<typeof stubSession>, more: Partial<ReplyRequest> = {}) {
+  const ended = vi.fn();
+  const { client } = toolLayer({ outline: () => ({ status: "done", data: {} }) });
+  void copilotReply(stub.copilot, "model-a", {
+    ...{ tools: client, earlier: [], message: "Hello", selection: {} },
+    signal: new AbortController().signal,
+    stillOpen: () => true,
+    addCost: async () => false,
+    counted: async () => undefined,
+    onText: () => undefined,
+    onTool: () => undefined,
+    ...more,
+  }).then(ended);
+  await vi.advanceTimersByTimeAsync(0);
+  return ended;
+}
+
+/** The model asks for one call to `name`. */
+const asks = async (stub: ReturnType<typeof stubSession>, name: string, input: object = {}) => {
+  await stub.say("assistant.turn_start");
+  await stub.say("assistant.streaming_delta");
+  await stub.say("assistant.message", {
+    content: "",
+    toolRequests: [{ toolCallId: "call-1", name, arguments: input }],
+  });
+  // Not awaited here: its answer may be the person's, and the clock has to move first.
+  return { answered: stub.call(name, "call-1", input) };
+};
+
+const OFFLINE = expect.objectContaining({ status: "failed", error: "offline" });
+
+describe("how long a reply through Copilot waits (6.37c)", () => {
+  it("is five minutes for a model call's first piece, then one between pieces", async () => {
+    const stub = stubSession();
+    const ended = await replying(stub);
+    await stub.say("assistant.turn_start");
+    await vi.advanceTimersByTimeAsync(5 * MINUTE - 1_000);
+    // Its thinking counts, where it sends it.
+    await stub.say("assistant.reasoning_delta", { deltaContent: "Hm" });
+    await vi.advanceTimersByTimeAsync(MINUTE - 1_000);
+    await stub.say("assistant.message_delta", { deltaContent: "Hel" });
+    await vi.advanceTimersByTimeAsync(MINUTE - 1_000);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(ended).toHaveBeenCalledWith(OFFLINE);
+  });
+
+  it("ends at five minutes when nothing comes at all", async () => {
+    const stub = stubSession();
+    const ended = await replying(stub);
+    await vi.advanceTimersByTimeAsync(5 * MINUTE - 1);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended).toHaveBeenCalledWith(OFFLINE);
+  });
+
+  it("has no end while the person has a question, an hour or more", async () => {
+    const stub = stubSession();
+    const answer = Promise.withResolvers<{ answer: string }>();
+    const ended = await replying(stub, { ask: () => answer.promise });
+    const { answered } = await asks(stub, "askPerson", {
+      ...{ topic: "Colour", question: "Which colour?", answers: ["Blue", "Red"] },
+    });
+    await vi.advanceTimersByTimeAsync(90 * MINUTE);
+    expect(ended).not.toHaveBeenCalled();
+    answer.resolve({ answer: "Blue" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await answered).toMatchObject({
+      textResultForLlm: expect.stringContaining('"answer":"Blue"'),
+    });
+    await stub.say("assistant.turn_start");
+    stub.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ status: "done", stop: "end" }));
+  });
+
+  it("gives a session half a minute to open, then asks about the token", async () => {
+    loggedLines();
+    const stub = stubSession({ opens: false });
+    const ended = await replying(stub);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(stub.refused).toHaveBeenCalledWith("made-up-token", "other");
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "provider-error" }));
+    expect(stub.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't for the runtime to hear of Stop: it's let go once it has had its time", async () => {
+    const stub = stubSession({ closes: false });
+    const stop = new AbortController();
+    const ended = await replying(stub, { signal: stop.signal });
+    await stub.say("assistant.turn_start");
+    stop.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ stop: "stopped" }));
+    expect(stub.session.abort).toHaveBeenCalledTimes(1);
+    expect(stub.release).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(stub.session.disconnect).toHaveBeenCalledTimes(1);
+    expect(stub.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends one message that runs past what a model call may write", async () => {
+    const stub = stubSession();
+    const ended = await replying(stub);
+    const half = "x".repeat(8_000);
+    // Each message has the whole of it: the first's words don't count toward the second's.
+    for (const _message of [1, 2]) {
+      await stub.say("assistant.turn_start");
+      for (const deltaContent of [half, half])
+        await stub.say("assistant.message_delta", { deltaContent });
+    }
+    expect(ended).not.toHaveBeenCalled();
+    await stub.say("assistant.message_delta", { deltaContent: "x" });
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ stop: "max-tokens" }));
+  });
+});
+
+describe("a draft through Copilot (6.37c)", () => {
+  const drafting = async (stub: ReturnType<typeof stubSession>) => {
+    const ended = vi.fn();
+    void copilotDraft(
+      stub.copilot,
+      "model-a",
+      { kind: "rewrite", how: "shorter", text: "We bake every day." },
+      new AbortController().signal,
+    ).then(ended);
+    await vi.advanceTimersByTimeAsync(0);
+    return ended;
+  };
+
+  it("has two minutes in all", async () => {
+    const stub = stubSession();
+    const ended = await drafting(stub);
+    await stub.say("assistant.turn_start");
+    await vi.advanceTimersByTimeAsync(2 * MINUTE - 1);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended).toHaveBeenCalledWith({ status: "offline" });
+  });
+
+  it("is what there is of one that ran on", async () => {
+    const stub = stubSession();
+    const ended = await drafting(stub);
+    await stub.say("assistant.turn_start");
+    await stub.say("assistant.message_delta", { deltaContent: "We bake da" });
+    await stub.say("assistant.usage", { finishReason: "length" });
+    expect(ended).toHaveBeenCalledWith({ status: "ok", text: "We bake da", costUsd: null });
+  });
+});

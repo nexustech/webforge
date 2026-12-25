@@ -218,7 +218,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     // so a model chosen before they were kept has them once its list is read again.
     const pricesUsd =
       keys.listed().find((each) => each.id === file.model?.id)?.pricesUsd ?? file.model?.pricesUsd;
-    return found.status === "ok" && pricesUsd !== undefined
+    return "endpoint" in found && pricesUsd !== undefined
       ? { ...found, endpoint: { ...found.endpoint, pricesUsd } }
       : found;
   }

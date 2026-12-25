@@ -1,17 +1,14 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
 import { createCredentialStore } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
 import type { Assistant } from "./assistant-service.js";
-import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
-import type { RuntimePlan } from "./copilot/fake-runtime-process.test-helper.js";
-import { fakeGitHub, gitHubService, noNetwork } from "./fake-github.test-helper.js";
-import { keptAs } from "./github-tokens.js";
+import { COPILOT_TOKEN, copilotService } from "./copilot-service.test-helper.js";
+import { noNetwork } from "./fake-github.test-helper.js";
 
 /** The runtime's module as loaded: what a sign-out, a turn-off or quitting must not load. */
 const loaded = vi.hoisted(() => ({ runtime: 0 }));
@@ -20,13 +17,6 @@ vi.mock("./copilot/runtime.js", async (original) => {
   return original();
 });
 
-const tempDir = tempDirFactory("webforge-copilot-");
-const open: Assistant[] = [];
-afterEach(async () => {
-  await Promise.all(open.splice(0).map((service) => service.copilot.stop()));
-});
-
-const TOKEN = `${MARKER}-access-0`;
 const MODELS = [
   {
     id: "model-a",
@@ -41,58 +31,12 @@ const MODELS = [
   { name: "No id" },
 ];
 
-/**
- * The service with Copilot chosen, signed in and allowed, as 6.37d's settings will: until then the
- * file is written here.
- */
-async function setUp({
-  plan = { models: MODELS },
-  consent = true,
-  signedIn = true,
-  offered = true,
-  hoursLeft = 8,
-}: {
-  plan?: RuntimePlan;
-  consent?: boolean;
-  signedIn?: boolean;
-  offered?: boolean;
-  hoursLeft?: number;
-} = {}) {
-  const root = tempDir();
-  const dir = join(root, "user-data");
-  mkdirSync(dir);
-  const credentials = createCredentialStore(join(dir, "credentials.json"), reversingCipher());
-  const gitHub = fakeGitHub();
-  const runtime = fakeRuntime(join(root, "program"), plan);
-  const { service } = gitHubService(dir, credentials, gitHub, {
-    offered,
-    copilotPath: runtime.path,
+/** The service with Copilot chosen: its lists are `MODELS`, unless a test's plan says otherwise. */
+const setUp = (given: Parameters<typeof copilotService>[1] = {}) =>
+  copilotService((dir) => createCredentialStore(join(dir, "credentials.json"), reversingCipher()), {
+    plan: { models: MODELS },
+    ...given,
   });
-  open.push(service);
-  await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
-  const path = join(dir, "assistant.json");
-  writeFileSync(
-    path,
-    JSON.stringify({
-      ...JSON.parse(readFileSync(path, "utf8")),
-      provider: { kind: "copilot" },
-      ...(consent ? { consentReach: { reach: "server", host: "github.com" } } : {}),
-    }),
-  );
-  if (signedIn) {
-    const lasts = 28_800_000;
-    await credentials.set(
-      COPILOT_KEY,
-      keptAs({
-        accessToken: TOKEN,
-        accessEnds: Date.now() + hoursLeft * 3_600_000,
-        accessLasts: lasts,
-        refreshToken: `${MARKER}-refresh-0`,
-      }),
-    );
-  }
-  return { service, credentials, gitHub, runtime, dir };
-}
 
 const model = (id: string, name: string, maker: string | null) => ({
   ...{ id, name, maker, tested: false, zdr: false },
@@ -107,7 +51,7 @@ describe("Copilot's models (6.37c)", () => {
       models: [model("model-a", "Model A", "Acme"), model("model-b", "Model B", null)],
     });
     // The token goes as that one call's parameter, and nowhere else the program can be asked for.
-    expect(runtime.asked("models.list")).toEqual([{ gitHubToken: TOKEN }]);
+    expect(runtime.asked("models.list")).toEqual([{ gitHubToken: COPILOT_TOKEN }]);
     expect(JSON.stringify(runtime.starts())).not.toContain(MARKER);
   });
 

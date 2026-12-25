@@ -27,19 +27,19 @@ export type SessionAsk = {
   readonly message: string;
   /** The tools it's offered: none for a draft. */
   readonly tools: readonly ChatTool[];
-  /** A tool of those whose success ends the turn, with no further model call. */
-  readonly endingTool?: string;
-  /** Answers a call to one of them. */
-  readonly call: (call: SessionCall) => Promise<SessionAnswer>;
+  /** Answers a call to one of them, for the model to read: the runtime waits for it. */
+  readonly call: (call: SessionCall) => Promise<string>;
   readonly token: TokenSource["token"];
   readonly onEvent: (event: SessionEvent) => void;
 };
 
 export type SessionCall = { readonly id: string; readonly name: string; readonly input: unknown };
-type SessionAnswer = { readonly text: string; readonly failed: boolean };
 
 /** How long the runtime may take to say what tools it has, and to close a session. */
 const ANSWER_MS = 5_000;
+
+/** How long it may take to open one: it asks GitHub about the token first. */
+const OPEN_MS = 30_000;
 
 /** The session's options: see the top of this file. */
 export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
@@ -58,16 +58,13 @@ export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
         parameters,
         // Offered from the start: it has no tool of its own to look for them with.
         defer: "never",
-        ...(name === ask.endingTool ? { isTerminal: true } : {}),
-        handler: async (input: unknown, { toolCallId }: { readonly toolCallId: string }) => {
-          const { text, failed } = await ask.call({ id: toolCallId, name, input });
-          return {
-            textResultForLlm: text,
-            resultType: failed ? "failure" : "success",
-            // A long one is otherwise put in a file, for tools the model doesn't have to read.
-            skipLargeOutputProcessing: true,
-          };
-        },
+        handler: async (input: unknown, { toolCallId }: { readonly toolCallId: string }) => ({
+          // What went wrong is in the text, as it is over HTTP.
+          textResultForLlm: await ask.call({ id: toolCallId, name, input }),
+          resultType: "success",
+          // A long one is otherwise put in a file, for tools the model doesn't have to read.
+          skipLargeOutputProcessing: true,
+        }),
       })),
     },
     permissions: {
@@ -104,7 +101,10 @@ export function sessionOptions(folder: RuntimeHold["folder"], ask: SessionAsk) {
 }
 
 /** Whether `session` offers the model exactly `tools`: not if it can't say, or not in time. */
-async function offersOnly(session: CopilotSession, tools: readonly ChatTool[]): Promise<boolean> {
+export async function offersOnly(
+  session: CopilotSession,
+  tools: readonly ChatTool[],
+): Promise<boolean> {
   try {
     // Without it, a session that hasn't had a message yet may have no list to read.
     await inTime(ANSWER_MS, session.rpc.tools.initializeAndValidate());
@@ -119,15 +119,23 @@ async function offersOnly(session: CopilotSession, tools: readonly ChatTool[]): 
 
 /**
  * Opens a session, and checks that it offers our tools alone: `not-ours`, and closed, if it
- * doesn't. Rejects if the runtime refuses it, as when it was given no token.
+ * doesn't. Rejects if the runtime refuses it, as when it was given no token, or takes too long.
  */
 export async function openSession(
   { client }: RuntimeHold,
   options: CreateSessionOptions,
   tools: readonly ChatTool[],
 ): Promise<CopilotSession | "not-ours"> {
-  const session = await client.createSession(options);
+  const session = await inTime(OPEN_MS, client.createSession(options));
   if (await offersOnly(session, tools)) return session;
-  await inTime(ANSWER_MS, session.disconnect()).catch(() => undefined);
+  await closeSession(session);
   return "not-ours";
+}
+
+/** Ends what `session` is doing and lets it go, for as long as the runtime answers. Never rejects. */
+export async function closeSession(
+  session: Pick<CopilotSession, "abort" | "disconnect">,
+): Promise<void> {
+  await inTime(ANSWER_MS, session.abort()).catch(() => undefined);
+  await inTime(ANSWER_MS, session.disconnect()).catch(() => undefined);
 }

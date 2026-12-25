@@ -16,6 +16,10 @@ import { assistantClient } from "../../ai-apps/assistant-client.test-helper.js";
 import type { ChatTool } from "../chat-client.js";
 import { draftChat } from "../drafts.js";
 import { openingOf, startReply } from "../reply-rules.js";
+import type { CopilotUse } from "./begin.js";
+import { copilotReply } from "./copilot-reply.js";
+import { fakeModel } from "./fake-model.test-helper.js";
+import { fakeRuntime } from "./fake-runtime.test-helper.js";
 import { type CopilotRuntime, createCopilotRuntime, type RuntimeHold } from "./runtime.js";
 import { runtimePath } from "./runtime-path.js";
 import { openSession, type SessionAsk, type SessionCall, sessionOptions } from "./session.js";
@@ -29,7 +33,8 @@ import { openSession, type SessionAsk, type SessionCall, sessionOptions } from "
 
 /** In the path of the run's folder: it's in the request if any path of ours is. */
 const PLANTED = "PLANTED-FOLDER";
-const userData = join(tempDirForFile("webforge-copilot-guard-"), PLANTED);
+const tempDir = tempDirForFile("webforge-copilot-guard-");
+const userData = join(tempDir, PLANTED);
 const MESSAGE = "Make the header blue.";
 
 let runtime: CopilotRuntime;
@@ -119,7 +124,7 @@ async function sent(
     model: "any",
     call: async (call) => {
       calls.push(call);
-      return { text: LONG, failed: false };
+      return LONG;
     },
     token: async () => ({ status: "not-signed-in" }),
     onEvent: (event) => events.push(event),
@@ -229,6 +234,133 @@ describe("what Copilot's runtime sends (6.37c)", () => {
         tools: { ...options.tools, availableTools: ["custom:*", "builtin:*"] },
       }));
       expect(got).toEqual({ status: "not-ours", requests: [] });
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
+/** What the engine reads of a session's events: the stand-in runtime must say the same. */
+const heard = (events: readonly SessionEvent[]) =>
+  events.flatMap((event): unknown[] => {
+    switch (event.type) {
+      case "system.message":
+        return [[event.type, event.data.content]];
+      case "assistant.usage":
+        return [[event.type, event.data.finishReason]];
+      case "assistant.message":
+        return [
+          [
+            event.type,
+            event.data.content,
+            event.data.toolRequests?.map(({ toolCallId, name, arguments: input }) => [
+              ...[toolCallId, name, input],
+            ]),
+          ],
+        ];
+      case "tool.execution_start":
+        return [[event.type, event.data.toolCallId, event.data.toolName]];
+      case "assistant.turn_start":
+        return [event.type];
+      default:
+        return [];
+    }
+  });
+
+/** Each call's end, in any order: those of one model call end as they're answered. */
+const callsEnded = (events: readonly SessionEvent[]) =>
+  events
+    .flatMap((event) =>
+      event.type === "tool.execution_complete"
+        ? [`${event.data.toolCallId} ${event.data.success}`]
+        : [],
+    )
+    .sort();
+
+describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
+  /** What the model says, for the engine and both runtimes. */
+  const SCRIPT = [
+    { text: "Looking. ", calls: [{ name: "outline" }, { name: "madeUp" }, { name: "pageTree" }] },
+    { text: "All done." },
+  ] as const;
+
+  it(
+    "runs a reply from its first word to its end",
+    async () => {
+      server = await startModelServer({ listen: listenOnUsablePort, answers: SCRIPT });
+      const { baseUrl, requests } = server;
+      const real = held.client;
+      const copilot: CopilotUse = {
+        // The runtime itself, with only where the model is replaced.
+        hold: async () => ({
+          ...{ status: "held", folder: held.folder, release: () => undefined },
+          client: {
+            createSession: (options: CreateSessionOptions) =>
+              real.createSession(atStandIn(options, baseUrl)),
+          } as unknown as RuntimeHold["client"],
+        }),
+        tokens: {
+          token: async () => ({ status: "ok", token: "made-up-token", secondsLeft: 7_200 }),
+          refused: async () => "provider-error",
+        },
+      };
+      const asked: string[] = [];
+      const { client } = await assistantClient(async (request) => {
+        asked.push(request.name);
+        return { status: "done", data: {} };
+      });
+      const said: string[] = [];
+      const states: string[] = [];
+      const outcome = await copilotReply(copilot, "any", {
+        ...{ tools: client, earlier: [], message: MESSAGE, selection: {} },
+        signal: new AbortController().signal,
+        stillOpen: () => true,
+        addCost: async () => false,
+        counted: async () => undefined,
+        onText: (delta) => said.push(delta),
+        onTool: ({ tool, state }) => states.push(`${tool} ${state}`),
+      });
+      expect(outcome).toMatchObject({ status: "done", stop: "end", costUsd: null });
+      expect(said.join("")).toBe("Looking. All done.");
+      expect(asked).toEqual(["outline"]);
+      // In the order asked, whatever order the runtime started them in.
+      expect(states.filter((state) => state.endsWith("running"))).toEqual([
+        ...["outline running", "madeUp running", "pageTree running"],
+      ]);
+      expect(requests).toHaveLength(2);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "hears from the stand-in runtime what the real one says",
+    async () => {
+      const real = await sent(reply, SCRIPT);
+      if (real.status !== "sent") throw new Error("Not sent");
+
+      const model = await fakeModel((call) => SCRIPT[call - 1] ?? {});
+      const program = fakeRuntime(join(tempDir, "program"), { model: model.address });
+      const fake = createCopilotRuntime({
+        ...{ userData: join(tempDir, "user-data"), path: program.path, swept: Promise.resolve() },
+      });
+      try {
+        const hold = await fake.hold();
+        if (hold.status !== "held") throw new Error("The stand-in didn't start");
+        const events: SessionEvent[] = [];
+        const options = sessionOptions(hold.folder, {
+          ...reply,
+          model: "any",
+          call: async () => LONG,
+          token: async () => ({ status: "ok", token: "made-up-token", secondsLeft: 7_200 }),
+          onEvent: (event) => events.push(event),
+        });
+        const session = await openSession(hold, options, reply.tools);
+        if (session === "not-ours") throw new Error("Not ours");
+        await session.sendAndWait({ prompt: reply.message }, 30_000);
+        expect(heard(events)).toEqual(heard(real.events));
+        expect(callsEnded(events)).toEqual(callsEnded(real.events));
+      } finally {
+        await fake.stop();
+      }
     },
     scaledTestTimeout(60_000),
   );

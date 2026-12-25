@@ -1,3 +1,5 @@
+import type { AssistantEngine } from "./assistant-engine.js";
+import type { CopilotUse } from "./copilot/begin.js";
 import type { CopilotRuntime } from "./copilot/runtime.js";
 import type { TokenSource } from "./copilot/token-source.js";
 import type { ModelList } from "./models.js";
@@ -19,6 +21,8 @@ export type CopilotHolderOptions = TokenSource & {
 export type CopilotHolder = {
   /** The models the person's subscription lists, read through the runtime. */
   models(): Promise<ModelList>;
+  /** Runs replies and drafts with `model`. */
+  engine(model: string): AssistantEngine;
   /** Removes what a crash left of earlier runs. Once: a later call waits for the same one. */
   sweep(): Promise<void>;
   /** Whether Copilot is the provider chosen now (`CopilotRuntime.chosen`). */
@@ -63,11 +67,23 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
     return stops === before ? loaded.hold() : { status: "stopped" };
   };
 
+  const use: CopilotUse = { hold, tokens: options };
+
   return {
     models: async () => {
       const { copilotModels } = await import("./copilot/copilot-models.js");
-      return copilotModels(hold, options);
+      return copilotModels(use);
     },
+    engine: (model) => ({
+      runReply: async (request) => {
+        const { copilotReply } = await import("./copilot/copilot-reply.js");
+        return copilotReply(use, model, request);
+      },
+      runDraft: async (request, { signal }) => {
+        const { copilotDraft } = await import("./copilot/copilot-draft.js");
+        return copilotDraft(use, model, request, signal);
+      },
+    }),
     sweep,
     chosen: (isChosen) =>
       void runtime?.then(

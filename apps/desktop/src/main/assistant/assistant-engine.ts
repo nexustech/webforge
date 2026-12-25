@@ -1,5 +1,4 @@
 import type { AssistantErrorCode, DraftRequest } from "../../shared/ipc/assistant.js";
-import type { EndpointResult } from "./assistant-providers.js";
 import { type ChatEndpoint, IDLE_MS, streamChatWithin } from "./chat-client.js";
 import { countCut } from "./cut-cost.js";
 import type { ReplyOutcome, ReplyRequest } from "./reply-rules.js";
@@ -10,11 +9,16 @@ import type { ReplyOutcome, ReplyRequest } from "./reply-rules.js";
  * target needs, and never how it works.
  */
 
-/** Where a reply or a draft goes, and with which model. */
-export type ReplyTarget = Extract<EndpointResult, { status: "ok" }>;
+/**
+ * Where a reply or a draft goes, and with which model: an endpoint that answers over HTTP, as
+ * OpenAI's API does, or an engine of the provider's own (Copilot's).
+ */
+export type ReplyTarget =
+  | { readonly status: "ok"; readonly endpoint: ChatEndpoint; readonly model: string }
+  | { readonly status: "ok"; readonly engine: AssistantEngine; readonly model: string };
 
 /** What a draft came to: the model's answer, not read yet, or why there's none. */
-type DraftAnswer =
+export type DraftAnswer =
   | { readonly status: "ok"; readonly text: string; readonly costUsd: number | null }
   | { readonly status: AssistantErrorCode };
 
@@ -39,11 +43,11 @@ export type AssistantEngine = {
  * network has no such limit (#2660): it has its endpoint's `firstChunkMs` to start, then the stall
  * rule, as a reply has; a long draft from a slow model can take many minutes, and Cancel ends it.
  */
-const DRAFT_TIMEOUT_MS = 120_000;
+export const DRAFT_TIMEOUT_MS = 120_000;
 
-/** The engine for `target`: every provider so far answers over HTTP, as OpenAI's API does. */
+/** The engine for `target`. */
 export const engineOf = (target: ReplyTarget, fetchFn: typeof fetch): AssistantEngine =>
-  httpEngine(target.endpoint, target.model, fetchFn);
+  "engine" in target ? target.engine : httpEngine(target.endpoint, target.model, fetchFn);
 
 /**
  * Replies and drafts from an OpenAI-compatible endpoint. The code of each is loaded when first
