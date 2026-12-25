@@ -2,11 +2,15 @@ import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
-import { createCredentialStore } from "../credential-store.js";
+import {
+  createCredentialStore,
+  mcpCredentialKey,
+  publishCredentialKey,
+} from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
-import { OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
+import { COPILOT_KEY, OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
 
 // No model is marked tested until 6.9b's trials, so nothing would be preselected: here the first
@@ -22,7 +26,10 @@ const tempDir = tempDirFactory("webforge-assistant-keys-");
  * Keys over `provider`, with OpenRouter's key kept, and the store, the network and the settings'
  * preselection recorded. `file` is the settings as read: a test changes it as a person would.
  */
-async function setUp(provider: AssistantFile["provider"]) {
+async function setUp(
+  provider: AssistantFile["provider"],
+  options: { readonly read?: () => Promise<AssistantFile> } = {},
+) {
   const file: { current: AssistantFile } = {
     current: { ...emptyFile(new Date(2026, 11, 15)), provider },
   };
@@ -36,9 +43,10 @@ async function setUp(provider: AssistantFile["provider"]) {
   const keys = createAssistantKeys({
     credentials,
     signIn,
+    gitHub: { offered: false, clientId: undefined },
     fetchFn,
     settings: {
-      read: async () => file.current,
+      read: options.read ?? (async () => file.current),
       preselect,
     },
     changed: vi.fn<() => Promise<AssistantStatus>>(),
@@ -108,8 +116,114 @@ describe("the assistant's keys (#2004)", () => {
     const { keys, credentials, remove, signIn } = await setUp({ kind: "openrouter" });
     await keys.forgetAll();
     expect(signIn.cancel).toHaveBeenCalledTimes(1);
-    expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual([
+      OPENROUTER_KEY,
+      SERVER_KEY,
+      COPILOT_KEY,
+    ]);
     expect(await credentials.get(OPENROUTER_KEY)).toBeNull();
+  });
+
+  it("lets a change of provider through when the store can't say whether a key is there", async () => {
+    const { keys, credentials, remove } = await setUp({ kind: "openrouter" });
+    vi.spyOn(credentials, "has").mockRejectedValue(new Error("locked by another program"));
+    // A file that can't be read holds no key to send to the server.
+    await expect(
+      keys.forgetKeysOf(
+        { kind: "openrouter" },
+        { kind: "server", baseUrl: "https://models.example/v1" },
+      ),
+    ).resolves.toBeUndefined();
+    expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("turning off with a key only a newer version knows (#2865)", () => {
+  const NEWER = "assistant/copilot-next";
+  const PUBLISHING = publishCredentialKey("project", "destination");
+  const AI_APP = mcpCredentialKey("claude");
+
+  it("deletes it with the rest, and nothing of publishing's or the AI apps'", async () => {
+    const { keys, credentials } = await setUp({ kind: "openrouter" });
+    for (const name of [NEWER, PUBLISHING, AI_APP]) await credentials.set(name, "made-up");
+    await keys.forgetAll();
+    expect(await credentials.names("")).toEqual([PUBLISHING, AI_APP]);
+  });
+
+  it("tries the others when that one can't be deleted, and reports it", async () => {
+    const { keys, credentials, remove } = await setUp({ kind: "openrouter" });
+    await credentials.set(NEWER, "made-up");
+    const failure = new Error("locked");
+    remove.mockImplementation(async (name) => {
+      if (name === NEWER) throw failure;
+    });
+    await expect(keys.forgetAll()).rejects.toBe(failure);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual([
+      OPENROUTER_KEY,
+      SERVER_KEY,
+      COPILOT_KEY,
+      NEWER,
+    ]);
+  });
+
+  it("still deletes those it knows when they can't be listed, and reports it: one may be left", async () => {
+    const { keys, credentials } = await setUp({ kind: "openrouter" });
+    const failure = new Error("locked by another program");
+    vi.spyOn(credentials, "names").mockRejectedValueOnce(failure);
+    await expect(keys.forgetAll()).rejects.toBe(failure);
+    expect(await credentials.names("")).toEqual([]);
+  });
+});
+
+describe("a sign-in, before the browser opens (#2865)", () => {
+  it.each([
+    { kind: "ollama", baseUrl: "http://localhost:11434/v1" },
+    { kind: "server", baseUrl: "https://models.example/v1" },
+    { kind: "copilot" },
+  ] as const)("is refused for a provider that has none: $kind", async (provider) => {
+    const { keys, signIn } = await setUp(provider);
+    expect(await keys.signIn("browser")).toEqual({ status: "failed" });
+    expect(await keys.signIn("code")).toEqual({ status: "failed" });
+    expect(signIn.start).not.toHaveBeenCalled();
+  });
+
+  /** Keys whose settings are read once `release` is called. */
+  async function reading() {
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+    const read = vi.fn(async () => {
+      await gate;
+      return emptyFile(new Date(2026, 11, 15));
+    });
+    const set = await setUp({ kind: "openrouter" }, { read });
+    const first = set.keys.signIn("browser");
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
+    return { ...set, first, release };
+  }
+
+  it("never opens one cancelled while the settings were read", async () => {
+    const { keys, signIn, first, release } = await reading();
+    await keys.cancelSignIn();
+    release();
+    expect(await first).toEqual({ status: "cancelled" });
+    expect(signIn.start).not.toHaveBeenCalled();
+  });
+
+  it("never opens one when the assistant was turned off meanwhile", async () => {
+    const { keys, signIn, first, release } = await reading();
+    await keys.forgetAll();
+    release();
+    expect(await first).toEqual({ status: "cancelled" });
+    expect(signIn.start).not.toHaveBeenCalled();
+  });
+
+  it("opens only the second of two", async () => {
+    const { keys, signIn, first, release } = await reading();
+    signIn.start.mockResolvedValue({ status: "refused" });
+    const second = keys.signIn("code");
+    release();
+    expect(await first).toEqual({ status: "cancelled" });
+    expect(await second).toEqual({ status: "refused" });
+    expect(signIn.start.mock.calls).toEqual([["code"]]);
   });
 });
 
@@ -143,11 +257,15 @@ describe("a key the store can't delete (#2533)", () => {
 
     await expect(keys.forgetAll()).rejects.toBe(failure);
     expect(signIn.cancel).toHaveBeenCalledTimes(1);
-    expect(remove.mock.calls.map(([name]) => name)).toEqual([OPENROUTER_KEY, SERVER_KEY]);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual([
+      OPENROUTER_KEY,
+      SERVER_KEY,
+      COPILOT_KEY,
+    ]);
     expect(await credentials.get(SERVER_KEY)).toBeNull();
   });
 
-  it("throws the first it couldn't delete, and logs the second by its code alone", async () => {
+  it("throws the first it couldn't delete, and logs the others by their codes alone", async () => {
     const lines = loggedLines();
     const { keys, remove } = await setUp({ kind: "openrouter" });
     const first = locked(OPENROUTER_KEY);
@@ -156,9 +274,8 @@ describe("a key the store can't delete (#2533)", () => {
     });
 
     await expect(keys.forgetAll()).rejects.toBe(first);
-    expect(lines).toEqual([
-      "Webforge could not delete one of the assistant's keys (code=Error EACCES)",
-    ]);
+    const other = "Webforge could not delete one of the assistant's keys (code=Error EACCES)";
+    expect(lines).toEqual([other, other]);
   });
 });
 

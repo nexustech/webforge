@@ -289,6 +289,10 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     },
     finishSignIn: async () => ({ status: "signed-in" }),
     cancelSignIn: async () => null,
+    // Copilot isn't offered yet (6.37d).
+    gitHubCode: async () => ({ status: "not-offered" }),
+    gitHubSignedIn: async () => ({ status: "not-offered" }),
+    gitHubSignOut: async () => ({ status: "not-offered" }),
     setKey: async () => ({ status: "signed-in" }),
     models: async () => ({ status: "ok", models: [...(options.models ?? [FAKE_MODEL])] }),
     siteConsent: async (session) =>

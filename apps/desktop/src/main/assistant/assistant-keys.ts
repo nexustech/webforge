@@ -2,12 +2,18 @@ import { runEachAsync, throwAfter } from "@webforge/errors";
 import { sameJson } from "@webforge/model";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { AssistantService } from "../assistant-ipc.js";
-import type { FileCredentialStore } from "../credential-store.js";
+import { ASSISTANT_KEYS, type FileCredentialStore } from "../credential-store.js";
 import { createTurns } from "../in-turn.js";
 import { logFailure, logFailures } from "../log.js";
 import { OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
 import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
+import {
+  createGitHubAccount,
+  type GitHubAccount,
+  type GitHubAccountOptions,
+} from "./github-account.js";
 import { preselected } from "./models.js";
+import { createOneAtATime } from "./one-at-a-time.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
 /**
@@ -26,6 +32,8 @@ export type AssistantKeysOptions = {
   /** Its `has` tells a key that's kept but can't be read, as in a locked keychain, from none. */
   readonly credentials: FileCredentialStore;
   readonly signIn: OpenRouterSignIn;
+  /** GitHub's sign-in (6.37b): whether Copilot is offered, and the app's Client ID. */
+  readonly gitHub: Pick<GitHubAccountOptions, "offered" | "clientId">;
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
   readonly settings: Pick<AssistantSettings, "read" | "preselect">;
@@ -36,9 +44,21 @@ export type AssistantKeysOptions = {
 /** The keys and the calls that keep them, with what the settings ask of them. */
 export type AssistantKeys = Pick<
   AssistantService,
-  "signIn" | "finishSignIn" | "cancelSignIn" | "setKey" | "models"
+  | "signIn"
+  | "finishSignIn"
+  | "cancelSignIn"
+  | "gitHubCode"
+  | "gitHubSignedIn"
+  | "gitHubSignOut"
+  | "setKey"
+  | "models"
 > &
-  KeysForSettings;
+  KeysForSettings & {
+    /** Ends a sign-in to GitHub under way: the window's page, which shows its code, has gone. */
+    endGitHubSignIn(): void;
+    /** The GitHub token to use now (`github-tokens.ts`). */
+    freshGitHubToken: GitHubAccount["fresh"];
+  };
 
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
@@ -49,6 +69,8 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
   let listed: readonly AssistantModel[] = [];
   /** The sign-in under way, whose answer keeps the key: a pasted code's ends it. */
   let signingIn: Promise<SignInResult> | null = null;
+  /** OpenRouter's sign-ins, from the moment each is asked for. */
+  const signIns = createOneAtATime();
   /** Keeping a key, changing the provider and turning off, one at a time (#2702). */
   const turn = createTurns();
   /**
@@ -96,6 +118,15 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     return { status };
   };
 
+  const gitHub = createGitHubAccount({
+    ...options.gitHub,
+    fetchFn: options.fetchFn,
+    credentials: options.credentials,
+    turn,
+    keepIf,
+    changed: options.changed,
+  });
+
   return {
     listed: () => listed,
     turn,
@@ -127,15 +158,34 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
     },
     forgetAll: async () => {
       turnedOff += 1;
+      signIns.end();
       options.signIn.cancel();
+      gitHub.end();
+      // One only a newer version knows goes too (#2865). If they can't be listed, those this one
+      // knows are tried all the same, and the caller hears that one may be left.
+      const unlisted: unknown[] = [];
+      const kept = await options.credentials.names(ASSISTANT_KEYS).catch((error: unknown) => {
+        unlisted.push(error);
+        return [];
+      });
       // Every key is tried, whatever the store does with one before it (#2533): the first failure
       // is the caller's, and the rest are logged.
-      const errors = await runEachAsync(PROVIDER_KEYS, (name) => options.credentials.delete(name));
+      const errors = await runEachAsync(new Set([...PROVIDER_KEYS, ...kept]), (name) =>
+        options.credentials.delete(name),
+      );
+      errors.push(...unlisted);
       throwAfter(errors, logFailures("Webforge could not delete one of the assistant's keys"));
     },
     signIn: (mode) => {
       const signing = (async (): Promise<SignInResult> => {
         const before = turnedOff;
+        const signal = signIns.begin();
+        // The one before it ends now, not once this one starts.
+        options.signIn.cancel();
+        const { provider } = await turn(() => options.settings.read());
+        if (!providerOf(provider).signsIn) return { status: "failed" };
+        // Cancelled, turned off or asked for again while the settings were read: no browser opens.
+        if (signal.aborted) return { status: "cancelled" };
         const outcome = await options.signIn.start(mode);
         if (outcome.status !== "signed-in") return { status: outcome.status };
         // OpenRouter's key isn't for an address: only turning off, meanwhile, keeps it from being kept.
@@ -155,8 +205,15 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
       return { status: outcome.status === "signed-in" ? "failed" : outcome.status };
     },
     cancelSignIn: async () => {
+      signIns.end();
       options.signIn.cancel();
+      gitHub.end();
     },
+    gitHubCode: gitHub.gitHubCode,
+    gitHubSignedIn: gitHub.gitHubSignedIn,
+    gitHubSignOut: gitHub.gitHubSignOut,
+    endGitHubSignIn: gitHub.end,
+    freshGitHubToken: gitHub.fresh,
     setKey: async (key) => {
       // What the key is for, as one turn sees it: no change of provider or turning off half done.
       const asked = await turn(async () => ({

@@ -84,6 +84,7 @@ async function assistant(
     credentials: {
       get: async (key) => keys.get(key) ?? null,
       has: async (key) => keys.has(key),
+      names: async (prefix) => [...keys.keys()].filter((key) => key.startsWith(prefix)),
       set: async (key, secret) => {
         keys.set(key, secret);
       },
@@ -91,6 +92,7 @@ async function assistant(
         keys.delete(key);
       },
     },
+    gitHub: { offered: false, clientId: undefined },
     signIn: {
       start: async () => ({ status: "signed-in", key: "sk-or-v1-test" }),
       finishWithCode: async () => ({ status: "refused" }),
