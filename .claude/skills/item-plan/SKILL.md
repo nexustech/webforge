@@ -47,7 +47,7 @@ Each of these got past an approval and was caught at the merge review:
 ## 5. Ask for the critique, and record the answer
 
 - Ask the coordinating session to critique the plan. Without one, ask a reviewer that hasn't seen your reasoning (a fresh subagent given the issue and the plan only).
-- Start once its points are answered. A session planning ahead (`CLAUDE.md`, _Working the plan_) writes no code yet: it waits until the coordinating session says the current item's finishing PR and this item's dependencies have merged, then reads its plan again against what merged (`CLAUDE.md`, _Read an older plan again_) and starts.
+- Start once its points are answered. A session planning ahead (`CLAUDE.md`, _Working the plan_) writes no code yet: it waits until the coordinating session says the finishing PR of the item before it in the stream, and this item's dependencies, have merged, then reads its plan again against what merged (`CLAUDE.md`, _Read an older plan again_) and starts.
 - **Post each approval or correction on the issue**, quoted: `**Plan approved** (the coordinating session, <date>): > …`. A message alone isn't somewhere a reviewer can find it (PR 2253).
 
 ## 6. When the plan changes the item
