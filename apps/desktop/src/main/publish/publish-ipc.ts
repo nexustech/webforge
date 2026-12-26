@@ -8,7 +8,7 @@ import {
   type FileTransferTrust,
   PRIVATE_KEY_MAX,
 } from "@webforge/model";
-import { PublishError } from "@webforge/publish/light";
+import { PublishError } from "@webforge/publish/error";
 import type {
   ConnectionResult,
   HostKeyResult,

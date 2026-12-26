@@ -263,9 +263,11 @@ export default {
           // #2803), for tests only.
           "^packages/pipeline/src/testing\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
-          // the main process needs at start-up, without the export's or FTP's and SFTP's tools,
-          // #892).
+          // the main process itself uses, without the export's or FTP's and SFTP's tools, #892).
           "^packages/(pipeline|publish)/src/light\\.ts$",
+          // Declared subpath export: @webforge/publish/error (`PublishError` alone, for main's
+          // start-up, which loads publish/light at its first use, #2884).
+          "^packages/publish/src/error\\.ts$",
           // Declared subpath export: @webforge/storage/zip-writer (writing a ZIP beside its
           // destination and moving it into place, which the export shares, without the store, #987).
           "^packages/storage/src/zip-writer.ts$",
