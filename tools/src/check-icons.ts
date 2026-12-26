@@ -155,7 +155,7 @@ export function catalogueKinds(catalogue: string): IconKind[] {
 }
 
 /** Every icon the editor's files under `root` draw, by its current name. */
-export async function iconUses(root: string): Promise<IconUse[]> {
+async function iconUses(root: string): Promise<IconUse[]> {
   const exported = await lucideExports();
   const drawn = checkFolders(
     FOLDERS.map((folder) => join(root, folder)),

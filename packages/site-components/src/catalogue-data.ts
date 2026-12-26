@@ -32,7 +32,6 @@ export {
 } from "./component-facts.js";
 // How the editor names a component, and one this version can't show (#2158).
 export {
-  componentIcon,
   componentLabel,
   givenItemName,
   itemInSentence,
