@@ -86,8 +86,11 @@ type ServerOptions = {
   readonly tls?: boolean;
   /** The reply to `AUTH TLS` of a host too busy to answer it: `421 Too many connections`. */
   readonly busy?: string;
-  /** How many bytes a millisecond it takes of a file sent to it: a slow connection (#2850). */
-  readonly bytesPerMs?: number;
+  /**
+   * Called with how many bytes of a file it has taken so far; it takes no more until the answer
+   * settles, so a test can hold a file part-way (#2850).
+   */
+  readonly onTaken?: (bytes: number) => Promise<void>;
 };
 
 function serve(session: Session, root: string, options: ServerOptions) {
@@ -177,15 +180,17 @@ function serve(session: Session, root: string, options: ServerOptions) {
       if (socket === undefined) return void reply("425 No data connection");
       reply("150 Sending");
       const file = createWriteStream(local(path));
-      const { bytesPerMs } = options;
-      if (bytesPerMs === undefined) socket.pipe(file);
+      const { onTaken } = options;
+      if (onTaken === undefined) socket.pipe(file);
       else {
-        const slowly = new Transform({
+        let taken = 0;
+        const held = new Transform({
           transform(chunk: Buffer, _encoding, done) {
-            setTimeout(() => done(null, chunk), chunk.byteLength / bytesPerMs);
+            taken += chunk.byteLength;
+            void onTaken(taken).then(() => done(null, chunk), done);
           },
         });
-        socket.pipe(slowly).pipe(file);
+        socket.pipe(held).pipe(file);
       }
       file.on("finish", () => reply("226 Stored"));
       file.on("error", () => {

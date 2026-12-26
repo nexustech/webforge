@@ -112,38 +112,62 @@ describe("an FTPS destination on a host without FTPS (4.3)", { timeout: 30_000 }
   });
 });
 
-describe("one large file sent slowly over FTP (#2850)", { timeout: 30_000 }, () => {
-  let slow: Awaited<ReturnType<typeof startFtpServer>>;
+describe("one large file sent over FTP (#2850)", { timeout: 30_000 }, () => {
+  let holding: Awaited<ReturnType<typeof startFtpServer>>;
+  /** What the server waits for once it has taken so many bytes of a file. */
+  let onTaken: (bytes: number) => Promise<void> = async () => undefined;
   beforeAll(async () => {
-    // 6 MB in about 3 seconds.
-    slow = await startFtpServer({
+    holding = await startFtpServer({
       user: "baker",
       password: "test-only-password",
-      bytesPerMs: 2_000,
+      onTaken: (bytes) => onTaken(bytes),
     });
   });
   afterAll(async () => {
-    await slow?.stop();
+    await holding?.stop();
   });
 
   it("tells that it's moving as its bytes go, and arrives whole", async () => {
-    const large = randomBytes(6_000_000);
-    const movedOn = vi.fn();
-    let before = 0;
-    let after = 0;
+    const MB = 1_000_000;
+    // More between the two holds than the connection's own buffers can take in (about 10 MB).
+    const large = randomBytes(32 * MB);
+    let told = 0;
+    let wake = () => {};
+    const movedOn = () => {
+      told += 1;
+      wake();
+    };
+    /** Settles once it has told of more than `count`; never, if it doesn't. */
+    const toldMoreThan = async (count: number) => {
+      while (told <= count) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+    };
+    // The server takes 1 MB, then no more until that has been told of, and the same at 24 MB. Given
+    // whole, every byte would count as sent at the first, and the second would never be told of.
+    let count = 0;
+    const holds = [1 * MB, 24 * MB];
+    onTaken = async (bytes) => {
+      const next = holds[0];
+      if (next === undefined || bytes < next) return;
+      holds.shift();
+      await toldMoreThan(count);
+      count = told;
+    };
+
     for await (const event of ftpPublisher(trusted).publish(
       { files: new Map([["large.pdf", large]]) },
-      { ...destination(secure), port: slow.port },
-      AbortSignal.timeout(30_000),
+      { ...destination(secure), port: holding.port },
+      AbortSignal.timeout(20_000),
       movedOn,
     )) {
-      if (event.type === "uploading") before = movedOn.mock.calls.length;
-      if (event.type === "published") after = movedOn.mock.calls.length;
+      if (event.type === "uploading") count = told;
     }
 
-    // It looks twice a second: given whole, all its bytes would count as sent at once.
-    expect(after - before).toBeGreaterThanOrEqual(4);
-    expect(readFileSync(join(slow.site, "large.pdf")).equals(large)).toBe(true);
+    expect(holds).toEqual([]);
+    expect(readFileSync(join(holding.site, "large.pdf")).equals(large)).toBe(true);
   });
 
   it("tells nothing while no more bytes go", () => {

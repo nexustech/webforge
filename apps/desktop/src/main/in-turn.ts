@@ -1,5 +1,5 @@
 /** What gives up a job still waiting its turn, and what it then answers. */
-export type GiveUp<R> = { readonly signal: AbortSignal; readonly answer: () => R };
+type GiveUp<R> = { readonly signal: AbortSignal; readonly answer: () => R };
 
 /** Runs a job after every job asked before it: see {@link createTurns}. */
 export type Turns = <R>(job: () => Promise<R>, giveUp?: GiveUp<R>) => Promise<R>;
