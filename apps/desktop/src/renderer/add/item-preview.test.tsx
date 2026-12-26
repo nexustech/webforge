@@ -10,7 +10,7 @@ import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
 import { sitePostsOf } from "../editor/site-posts.js";
 import { previewTheme, themePreviewOf } from "../editor/theme-preview.js";
 import { canvasImageResolver } from "../media/index.js";
-import { addBlog } from "../site/blog-actions.js";
+import { addBlog } from "../site/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { stubFrames } from "../testing/frames.test-helper.js";

@@ -1,7 +1,7 @@
 import type { PageEntry, SiteDoc } from "@webforge/model";
 import { siteCollectionsOf } from "@webforge/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addBlog, addPost } from "../site/blog-actions.js";
+import { addBlog, addPost } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { sitePosts, sitePostsOf } from "./site-posts.js";
 

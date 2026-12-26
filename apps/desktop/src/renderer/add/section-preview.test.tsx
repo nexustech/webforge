@@ -12,7 +12,7 @@ import { shownPostOf } from "../editor/shown-post.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
 import { sitePosts, sitePostsOf } from "../editor/site-posts.js";
 import { canvasImageResolver } from "../media/index.js";
-import { addBlog } from "../site/blog-actions.js";
+import { addBlog } from "../site/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";

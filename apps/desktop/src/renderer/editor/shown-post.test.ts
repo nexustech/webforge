@@ -1,6 +1,6 @@
 import type { PageEntry, SiteDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { addBlog } from "../site/blog-actions.js";
+import { addBlog } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { shownPostOf } from "./shown-post.js";
 

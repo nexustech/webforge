@@ -18,7 +18,7 @@ import { sitePostsOf } from "../editor/site-posts.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
-import { addBlog } from "../site/blog-actions.js";
+import { addBlog } from "../site/index.js";
 import { addPanelOptionsForTest } from "../testing/add-fixtures.js";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { AddPanel } from "./AddPanel.js";
