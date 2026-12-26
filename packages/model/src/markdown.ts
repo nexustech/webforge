@@ -102,6 +102,10 @@ type Run = Flanking & {
   readonly code: number;
   readonly at: number;
   readonly length: number;
+  /** The character after it; "" at the text's end. */
+  readonly after: string;
+  /** Whether it is a footnote's mark, by {@link isFootnotePair}: it stays text and opens nothing. */
+  footnote: boolean;
   /** The marks no pair has used, which stay text. */
   left: number;
   /** What it closes, innermost first, before its marks left over. */
@@ -118,14 +122,23 @@ const UNDERSCORE = 95;
 /** Punctuation and symbols, and the characters that hold code and links aside ({@link inlineMarkdown}). */
 const PUNCTUATION = /^[\p{P}\p{S}\uE000\uE001]$/u;
 
+/**
+ * What bold straight after a letter or digit may start with (#2825): what starts something, not
+ * what ends or separates. An opening bracket or quotation mark, by its Unicode kind, a straight
+ * one, a currency sign, an emoji or other symbol, `¡`, `¿`, `@` or `#` (full-width too), or code
+ * or a link held aside.
+ */
+const STARTS = /^[\p{Ps}\p{Pi}\p{Sc}\p{So}\p{Extended_Pictographic}"'＂＇¡¿@#＠＃\uE000\uE001]$/u;
+
 /** The whole character that ends before position `at`, an emoji's two halves as one; "" for none. */
 function characterBefore(text: string, at: number): string {
   const half = text.charCodeAt(at - 1);
   return text.slice(Math.max(0, half >= 0xdc00 && half <= 0xdfff ? at - 2 : at - 1), at);
 }
 
-/** The whole character at position `at`; "" at the text's end. */
+/** The whole character at position `at`, an escaped `"` as itself; "" at the text's end. */
 function characterAt(text: string, at: number): string {
+  if (text.startsWith("&quot;", at)) return '"';
   const code = text.codePointAt(at);
   return code === undefined ? "" : String.fromCodePoint(code);
 }
@@ -137,7 +150,7 @@ function characterAt(text: string, at: number): string {
  *   as written.
  * - Two or more `*` beside punctuation open and close against a letter too, so `**Hours:**Mon` is
  *   bold. That is for bold alone ({@link pairs}), so `Adults £10***, children £5*` stays as
- *   written.
+ *   written, and not for a footnote's marks ({@link isFootnotePair}).
  * The rule of 3 is for a run that could both open and close by CommonMark's own rules, whatever
  * these two make of it, and for what only the second lets a run do.
  */
@@ -179,6 +192,15 @@ const pairs = (opener: Run, closer: Run) =>
     opener.length % 3 === 0);
 
 /**
+ * Whether `opener` and `closer`, a pair, are a footnote's mark used twice and not bold (#2825):
+ * where the opener is one only by our looser rule, and what follows it doesn't start anything, as
+ * in `£10**, children £5**`, or follows both alike, as in `£10**(adults), £5**(children)`.
+ */
+const isFootnotePair = (opener: Run, closer: Run) =>
+  opener.opensLoosely &&
+  (!STARTS.test(opener.after) || (closer.opensLoosely && closer.after === opener.after));
+
+/**
  * The runs of marks in `text`, paired as CommonMark pairs them (#2508), in one pass: each that can
  * close looks back for the nearest that can open, two marks from each making bold and one italics,
  * and what is open between them stays text. So elements only nest, and none is around nothing. No
@@ -197,11 +219,21 @@ function pairRuns(text: string): Run[] {
       const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${closer.left > 1}`;
       const stop = searched.get(kind) ?? -1;
       let opener = closer.before;
-      while (opener !== undefined && opener.at > stop && !pairs(opener, closer)) {
+      while (
+        opener !== undefined &&
+        opener.at > stop &&
+        (opener.footnote || !pairs(opener, closer))
+      ) {
         opener = opener.before;
       }
       if (opener === undefined || opener.at <= stop) {
         searched.set(kind, closer.before?.at ?? -1);
+        return;
+      }
+      if (isFootnotePair(opener, closer)) {
+        // Both stay text, and neither is left to pair with a mark after them, which has its own.
+        opener.footnote = true;
+        closer.footnote = true;
         return;
       }
       // Every pair the two make at once: italics inside the bold, as the text editor writes them,
@@ -227,11 +259,14 @@ function pairRuns(text: string): Run[] {
     let end = at + 1;
     while (text.charCodeAt(end) === code) end += 1;
     const length = end - at;
+    const after = characterAt(text, end);
     const run: Run = {
       code,
       at,
       length,
-      ...flanking(code, length, characterBefore(text, at), characterAt(text, end)),
+      ...flanking(code, length, characterBefore(text, at), after),
+      after,
+      footnote: false,
       left: length,
       closers: [],
       openers: [],
@@ -239,7 +274,7 @@ function pairRuns(text: string): Run[] {
     };
     runs.push(run);
     if (run.closes) pair(run);
-    last = run.opens && run.left > 0 ? run : run.before;
+    last = run.opens && run.left > 0 && !run.footnote ? run : run.before;
     at = end;
   }
   return runs;
