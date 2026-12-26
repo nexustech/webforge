@@ -49,7 +49,7 @@ describe("the jobs a run needs", () => {
       name === "changes" ||
       ((rules.get(name)?.(run) ?? false) && needsOf(jobs.get(name)).every((n) => runs(n, run)));
     const outputs = [
-      ...["run", "e2e", "light", "full", "all-browsers", "storybook", "audit", "help"],
+      ...["run", "check", "e2e", "light", "full", "all-browsers", "storybook", "audit", "help"],
       ...["secrets", "scaffolds", "bench", "transfer"],
     ];
     for (let bits = 0; bits < 2 ** (outputs.length + 1); bits++) {
@@ -75,11 +75,13 @@ describe("the jobs a run needs", () => {
 });
 
 describe("CI passed", () => {
-  const pullRequest = decided(["run", "e2e", "help"]);
-  const light = decided(["run", "e2e", "help", "light"]);
+  const pullRequest = decided(["run", "check", "e2e", "help"]);
+  const light = decided(["run", "check", "e2e", "help", "light"]);
 
-  it("passes a run that went as decided: a pull request's, a light one, a docs-only one", () => {
-    for (const run of [pullRequest, light, decided([]), decided(["run"], false)]) {
+  const quick = decided(["check"]);
+
+  it("passes a run that went as decided: a pull request's, a light one, a docs-only one, a quick one", () => {
+    for (const run of [pullRequest, light, decided([]), decided(["run", "check"], false), quick]) {
       expect(wrong(asDecided(run), run)).toEqual([]);
     }
     expect(asDecided(light)).toMatchObject({ e2e: "skipped", package: "skipped", unit: "success" });
@@ -157,6 +159,21 @@ describe("the names the scripts look for in ci.yml", () => {
 
   it("has the release pull request run everything", () => {
     expect(ci).toContain('if [[ "$HEAD_REF" == release-please--* ]]; then everything true; fi');
+  });
+});
+
+describe("a quick run, from Run workflow", () => {
+  it("runs Check and the unit tests, and nothing else but what decides and what sums up", () => {
+    const quick = decided(["check"]);
+    const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(quick));
+    expect(needed).toEqual(["changes", "check", "unit"]);
+  });
+
+  it("never gives `CI passed`: a skipped check of that name could count too", () => {
+    expect(jobs.get("passed")).toContain(
+      `\n    name: \${{ inputs.only == 'quick' && 'Quick checks passed' || 'CI passed' }}\n`,
+    );
+    expect(jobs.get("passed")).toContain("\n    if: always()\n");
   });
 });
 

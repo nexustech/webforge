@@ -37,7 +37,7 @@ describe.skipIf(!hasJq && !(process.env.CI && process.platform === "linux"))(
     /** The step's outputs for a run of `event`, on a pull request that changes `files`. */
     function decide(
       event: string,
-      { files = ["packages/model/src/site.ts"], light = false, branch = "feat/a" } = {},
+      { files = ["packages/model/src/site.ts"], light = false, branch = "feat/a", only = "" } = {},
     ) {
       const gh = join(folder, "gh");
       writeFileSync(join(folder, "files"), files.map((file) => `modified\t${file}\n`).join(""));
@@ -57,6 +57,7 @@ describe.skipIf(!hasJq && !(process.env.CI && process.platform === "linux"))(
           REPO: "o/r",
           PR: "7",
           HEAD_REF: branch,
+          ONLY: only,
           LIGHT: String(light),
           GITHUB_OUTPUT: output,
         },
@@ -122,6 +123,11 @@ describe.skipIf(!hasJq && !(process.env.CI && process.platform === "linux"))(
         });
       },
     );
+
+    it("runs the quick checks alone when Run workflow asks for them", () => {
+      const { outputs } = decide("workflow_dispatch", { only: "quick" });
+      expect(outputs).toEqual({ run: "false", check: "true" });
+    });
 
     it("runs everything for the release pull request", () => {
       const branch = "release-please--branches--main--components--webforge";

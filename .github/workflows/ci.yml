@@ -22,6 +22,10 @@ name: CI
 #   "Run workflow" (`gh workflow run ci.yml --ref <branch>`) runs everything at once, and so does
 #   the release pull request once it's ready. When all of it passes, the commit gets the check
 #   "Full pass" (`full-pass`), which release.yml needs before it builds (docs/releasing.md).
+# - `gh workflow run ci.yml --ref <branch> -f only=quick` runs Check and Linux's unit tests alone
+#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 41. It
+#   gives neither "Full pass" nor "CI passed": its last job has another name, as `main` takes the
+#   check by its name on the commit, and a skipped one could count as passed.
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
 #   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
@@ -61,6 +65,12 @@ on:
     # `ready_for_review`: a draft that becomes ready gets its first run.
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      only:
+        description: "quick: Check and Linux's unit tests alone"
+        type: choice
+        options: [everything, quick]
+        default: everything
 
 permissions:
   contents: read
@@ -89,6 +99,8 @@ jobs:
       # Linux only: the merge queue's update of a pull request that was green, and why it is one.
       light: ${{ steps.decide.outputs.light }}
       light-why: ${{ steps.queue.outputs.why }}
+      # Check and the unit tests: with `run`, and alone in a quick run.
+      check: ${{ steps.decide.outputs.check }}
       run: ${{ steps.decide.outputs.run }}
       e2e: ${{ steps.decide.outputs.e2e }}
       all-browsers: ${{ steps.decide.outputs.all-browsers }}
@@ -153,6 +165,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
+          ONLY: ${{ inputs.only }}
           LIGHT: ${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}
         run: |
           set -euo pipefail
@@ -180,7 +193,7 @@ jobs:
           # Every job; $1: on every system and with the nightly-only ones, or as a pull request.
           everything() {
             echo "full=$1" >> "$GITHUB_OUTPUT"
-            for output in run e2e all-browsers storybook audit transfer help bench secrets scaffolds; do echo "$output=true" >> "$GITHUB_OUTPUT"; done
+            for output in run check e2e all-browsers storybook audit transfer help bench secrets scaffolds; do echo "$output=true" >> "$GITHUB_OUTPUT"; done
             legs "$1" true
             exit 0
           }
@@ -216,7 +229,14 @@ jobs:
               fi
               everything true
               ;;
-            *) everything true ;;
+            *)
+              if [ "$ONLY" = quick ]; then
+                echo "The quick checks alone: Check and Linux's unit tests."
+                { echo "run=false"; echo "check=true"; } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              everything true
+              ;;
           esac
           printf '%s\n' "$files"
           # Here-strings, not pipes: with pipefail, `printf | grep -q` can fail when grep stops early.
@@ -266,7 +286,7 @@ jobs:
           # docs-only, which runs nothing but the help check. A change elsewhere that breaks what
           # one writes, such as a new lint rule, is found nightly.
           scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run|heavy-run-lock|heavy-run-scan|check-quick-args))\.ts$)|^packages/site-components/src/((frame|typography|catalogue/[^/]+|stories/site-nodes)\.tsx|(component-def|component-test-kit\.test-helper)\.ts)$|^packages/i18n/src/en/components/[^/]+\.ts$|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|editing/edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
-          { echo "run=true"; echo "light=$LIGHT"; } >> "$GITHUB_OUTPUT"
+          { echo "run=true"; echo "check=true"; echo "light=$LIGHT"; } >> "$GITHUB_OUTPUT"
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
           if matches "$deps"; then audit=true; else audit=false; fi
@@ -417,7 +437,7 @@ jobs:
     # binary packages in the packaged-app job.
     name: Check
     needs: changes
-    if: needs.changes.outputs.run == 'true'
+    if: needs.changes.outputs.check == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -513,7 +533,7 @@ jobs:
     # none: vitest.config.ts), and its part of `pnpm test:compiled`. Vitest splits by test file.
     name: Unit tests (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
-    if: needs.changes.outputs.run == 'true'
+    if: needs.changes.outputs.check == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -1460,7 +1480,8 @@ jobs:
     # #2910), so a job skipped by mistake fails it too. A draft PR runs nothing, so it fails here: a draft can't merge,
     # and an earlier draft run never stands in for the run that starts when it's marked ready.
     # A job missing from `needs` could fail unseen: tools/src/ci-needs.test.ts checks it has them all.
-    name: CI passed
+    # A quick run's has another name, so it can't stand in for a pull request's.
+    name: ${{ inputs.only == 'quick' && 'Quick checks passed' || 'CI passed' }}
     needs:
       [
         changes,

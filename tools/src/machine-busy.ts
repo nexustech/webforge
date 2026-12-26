@@ -101,7 +101,7 @@ export function report(
           `  port ${port} of the heavy-run lock's didn't answer in time, as a heavy run's may ` +
           "not on a busy machine",
       ),
-      "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch>",
+      "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch> (-f only=quick: Check and the unit tests alone)",
     ].join("\n"),
     exitCode: 1,
   };

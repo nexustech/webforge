@@ -21,7 +21,8 @@ const on =
   (output: string) =>
   ({ outputs }: Decided): boolean =>
     outputs[output] === "true";
-const [run, e2e, light, full] = [on("run"), on("e2e"), on("light"), on("full")];
+const [run, check, e2e] = [on("run"), on("check"), on("e2e")];
+const [light, full] = [on("light"), on("full")];
 
 /** Whether a run needs each job "CI passed" waits for, by the job's id in ci.yml. */
 export const EXPECTED: Readonly<Record<string, (decided: Decided) => boolean>> = {
@@ -30,9 +31,10 @@ export const EXPECTED: Readonly<Record<string, (decided: Decided) => boolean>> =
   help: on("help"),
   secrets: on("secrets"),
   scaffolds: on("scaffolds"),
-  check: run,
-  unit: run,
-  coverage: run,
+  check,
+  unit: check,
+  // It merges what the unit tests' shards measured.
+  coverage: (decided) => run(decided) && check(decided),
   bench: on("bench"),
   "e2e-linux": e2e,
   "e2e-linux-export": e2e,

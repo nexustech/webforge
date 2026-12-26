@@ -2,8 +2,9 @@
 // (`tools/src/e2e-groups.ts`, #2133). It writes `e2e/app-durations.json`.
 //
 // It looks through ci.yml's latest completed runs of pull requests and of main's nightly checks,
-// newest first (macOS's, which pull requests don't run, from the nightly ones; #2910), for runs whose `app-N` parts on a system all passed and ran tests, until it has
-// {@link RUNS} on each system. It reads those parts' logs, where Playwright's `list` reporter
+// newest first (macOS's, which pull requests don't run, from the nightly ones; #2910), for runs
+// whose `app-N` parts on a system all passed and ran tests, until it has {@link RUNS} on each
+// system. It reads those parts' logs, where Playwright's `list` reporter
 // gives each test's time ("ok 8 [app] › app/preview.spec.ts:63:1 › … (4.6s)"; `✓` on Linux),
 // sums each spec's tests in each run, and keeps each spec's median over the runs. CI uploads no
 // JSON report, so the lines are read as they are, and a result line it can't read stops it,
@@ -31,8 +32,8 @@
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
-// What it costs: the two run lists (one call a hundred runs), one call for each run's jobs, eight at a
-// time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
+// What it costs: the two run lists (one call a hundred runs), one call for each run's jobs, eight
+// at a time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
 // 140 calls when most recent runs passed (135 on 22 Dec), and up to about 200 when it must look
 // through many runs with a failed part. It counts each against --max-calls (400), as
 // `lib/ci-runs.ts` says.
