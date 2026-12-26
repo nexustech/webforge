@@ -23,6 +23,7 @@ describe("the chrome's colours (R8)", () => {
       grid: "#f028f3",
       popover: "#ffffff",
       popoverForeground: "#26292b",
+      mutedForeground: "#575d65",
       borderStrong: "#acb1b7",
       focusWidth: "2px",
     });

@@ -7,6 +7,7 @@ import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
+import { saveVersion } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
 // Version History (F-SITE-4, 4.6): Save Version…, the version saved before a confirmed change to
@@ -53,11 +54,7 @@ const aboutPage = () =>
 
 test("a version saved before a page is deleted brings it back, as one undo step", async () => {
   // The person's own version, by its name.
-  await page.keyboard.press("ControlOrMeta+Alt+s");
-  const naming = page.getByRole("dialog", { name: "Save Version" });
-  await naming.getByLabel("Version name").fill("Before the change");
-  await naming.getByRole("button", { name: "Save Version" }).click();
-  await expect(naming).toHaveCount(0);
+  await saveVersion(page, "Before the change");
 
   // A page deleted once the person agrees: a version is saved first.
   await right().getByRole("tab", { name: "Site" }).click();
@@ -291,10 +288,7 @@ test("previews a version in the browser as it was, the site as it is untouched (
   });
   const opened = () =>
     app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
-  await page.keyboard.press("ControlOrMeta+Alt+s");
-  const naming = page.getByRole("dialog", { name: "Save Version" });
-  await naming.getByLabel("Version name").fill("With About");
-  await naming.getByRole("button", { name: "Save Version" }).click();
+  await saveVersion(page, "With About");
   await right().getByRole("tab", { name: "Site" }).click();
   await page
     .getByRole("list", { name: "Pages" })

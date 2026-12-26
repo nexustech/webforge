@@ -1,5 +1,5 @@
 import { ActionBar, createUsePuck, useGetPuck } from "@puckeditor/core";
-import { t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { Breakpoint } from "@webforge/model";
 import {
   HIDDEN_ATTRIBUTE,
@@ -28,7 +28,7 @@ import { CANVAS_HINT_CSS } from "./canvas-hint.js";
 import { canvasZoom } from "./canvas-zoom.js";
 import type { PuckApi } from "./engine-support.js";
 import { hasExamples } from "./examples.js";
-import { FRAME_TOOLTIP_CSS } from "./frame-tooltips.js";
+import { canvasOff, FRAME_TOOLTIP_CSS } from "./frame-tooltips.js";
 import {
   ACTION_BAR,
   ACTION_BAR_GROUP,
@@ -354,6 +354,10 @@ ${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR_GROUP}:first-of-type:not(:last-of-
   border-inline-end: var(--puck-border-width-hairline) solid
     var(--puck-actionbar-color-separator, var(--puck-color-border-inverse));
 }
+/* The format menu's own lists look off when they are, as Puck's buttons beside them do (#2801). */
+${RICH_TEXT_MENU} select:disabled {
+  opacity: var(--puck-actionbar-opacity-action-disabled, 0.54);
+}
 /*
  * A hovered element shows its name chip there too (SP-1): only the chip, which takes no clicks, so
  * the selected element's bar under it keeps them (Puck lets everything in its overlays take clicks).
@@ -379,6 +383,8 @@ export type ChromeTokens = {
   /** `--popover`, `--popover-foreground` and `--border-strong`: the controls' tooltips (#1011). */
   readonly popover: string;
   readonly popoverForeground: string;
+  /** `--muted-foreground`: why a control is off, in its tooltip (#2801). */
+  readonly mutedForeground: string;
   readonly borderStrong: string;
   /** `--focus-width`: the keyboard's focus outline, as the editor draws it (#1734). */
   readonly focusWidth: string;
@@ -391,6 +397,7 @@ const DEFAULT_TOKENS: ChromeTokens = {
   grid: "#f028f3",
   popover: "#ffffff",
   popoverForeground: "#26292b",
+  mutedForeground: "#575d65",
   borderStrong: "#acb1b7",
   focusWidth: "2px",
 };
@@ -405,6 +412,7 @@ export function chromeTokens(editor: Document): ChromeTokens {
     grid: read("--grid-outline", DEFAULT_TOKENS.grid),
     popover: read("--popover", DEFAULT_TOKENS.popover),
     popoverForeground: read("--popover-foreground", DEFAULT_TOKENS.popoverForeground),
+    mutedForeground: read("--muted-foreground", DEFAULT_TOKENS.mutedForeground),
     borderStrong: read("--border-strong", DEFAULT_TOKENS.borderStrong),
     focusWidth: read("--focus-width", DEFAULT_TOKENS.focusWidth),
   };
@@ -429,6 +437,7 @@ export function applyChromeStyles(document: Document, editor: Document): () => v
         `  --wf-primary: ${tokens.primary};\n` +
         `  --wf-primary-foreground: ${tokens.primaryForeground};\n` +
         `  --wf-tip-bg: ${tokens.popover};\n  --wf-tip-fg: ${tokens.popoverForeground};\n` +
+        `  --wf-tip-muted: ${tokens.mutedForeground};\n` +
         `  --wf-tip-border: ${tokens.borderStrong};\n  --wf-focus-width: ${tokens.focusWidth};\n}`,
     );
   };
@@ -634,14 +643,14 @@ function MoveActions() {
     <>
       <ActionBar.Action
         label={t("canvas.moveUp")}
-        disabled={!canMoveUp}
+        {...canvasOff(canMoveUp ? undefined : reason("editPanel.list.first"))}
         onClick={() => performOnSelected(getPuck(), "moveUp")}
       >
         <ArrowUpIcon size={16} />
       </ActionBar.Action>
       <ActionBar.Action
         label={t("canvas.moveDown")}
-        disabled={!canMoveDown}
+        {...canvasOff(canMoveDown ? undefined : reason("editPanel.list.last"))}
         onClick={() => performOnSelected(getPuck(), "moveDown")}
       >
         <ArrowDownIcon size={16} />

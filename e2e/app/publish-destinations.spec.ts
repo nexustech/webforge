@@ -6,9 +6,9 @@ import { ProjectStore } from "@webforge/storage";
 import { startSftpServer } from "@webforge/test-utils/sftp";
 import { UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
-import { expectGone } from "./gone.js";
 import { needsKeychain } from "./launch.js";
 import { answerQuestion } from "./questions.js";
+import { saveVersion } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
 // A made-up password: the test never touches a real credential.
@@ -309,12 +309,7 @@ test.describe(() => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Publish" })).toBeHidden();
 
-    await page.keyboard.press("ControlOrMeta+Alt+s");
-    const naming = page.getByRole("dialog", { name: "Save Version" });
-    await naming.getByLabel("Version name").fill("With About");
-    await naming.getByRole("button", { name: "Save Version" }).click();
-    // Once Windows CI kept it in the page past 5 s (#1463): this says what kept it, if it does again.
-    await expectGone(naming, "The Save Version dialog");
+    await saveVersion(page, "With About");
     await editor(page).right.getByRole("tab", { name: "Site" }).click();
     const pages = page.getByRole("list", { name: "Pages" });
     await pages.getByRole("button", { name: "Actions for “About”" }).click();

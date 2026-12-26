@@ -103,6 +103,7 @@ export function CommandBox({ siteName, searchHelp }: CommandBoxProps) {
         command.paletteLabel ?? command.fullLabel ?? command.label,
         ...(command.keywords ?? []),
       ]}
+      // biome-ignore lint/plugin/no-bare-disabled: its row shows the command's reason (`commandRowProps`); #2304 replaces it.
       disabled={command.enabled === false}
       {...commandRowProps(command)}
       onSelect={() => {

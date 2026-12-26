@@ -1,11 +1,8 @@
 import { afterEach, vi } from "vitest";
 import type { AssistantEvent } from "../../shared/ipc/assistant.js";
 import { MARKER } from "../log-capture.test-helper.js";
-import {
-  type Assistant,
-  type AssistantServiceOptions,
-  createAssistantService,
-} from "./assistant-service.js";
+import type { AssistantServiceOptions } from "./assistant-service.js";
+import { serviceWithCopilot } from "./service-with-copilot.test-helper.js";
 
 /**
  * GitHub's sign-in with a code, as its page describes it (6.37b): it hands out a code, answers each
@@ -177,25 +174,32 @@ export function gitHubService(
     /** Where the stand-in for Copilot's runtime is: `fakeRuntime`'s. */
     readonly copilotPath?: () => string;
   } = {},
+  /** What its replies are built with: without it, none may be asked for. */
+  replies: Partial<
+    Pick<AssistantServiceOptions, "projectOf" | "connectTools" | "saveVersionBefore">
+  > = {},
 ) {
   const events: AssistantEvent[] = [];
   const never = () => {
     throw new Error("Nothing of a reply is asked for here");
   };
-  const service: Assistant = createAssistantService({
-    dir,
-    credentials,
-    fetchFn: gitHub.fetchFn,
-    gitHub: { offered: true, clientId: CLIENT_ID, ...given },
-    ...(copilotPath === undefined ? {} : { copilotPath }),
-    signIn: { start: never, finishWithCode: never, cancel: () => undefined },
-    appName: "Webforge",
-    projectOf: () => undefined,
-    emit: (event) => events.push(event),
-    openExternal: never,
-    connectTools: never,
-    cancelQuestions: () => undefined,
-    saveVersionBefore: never,
-  });
-  return { service, events };
+  const made = serviceWithCopilot(
+    {
+      dir,
+      credentials,
+      fetchFn: gitHub.fetchFn,
+      gitHub: { offered: true, clientId: CLIENT_ID, ...given },
+      signIn: { start: never, finishWithCode: never, cancel: () => undefined },
+      appName: "Webforge",
+      projectOf: () => undefined,
+      emit: (event) => events.push(event),
+      openExternal: never,
+      connectTools: never,
+      cancelQuestions: () => undefined,
+      saveVersionBefore: never,
+      ...replies,
+    },
+    copilotPath,
+  );
+  return { ...made, events };
 }

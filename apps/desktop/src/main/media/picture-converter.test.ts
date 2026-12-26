@@ -98,7 +98,7 @@ describe("createPictureConverter (#2861)", () => {
 
   it("says why the page made nothing, and goes on in the same window", async () => {
     const { converter, windows, opened } = setUp();
-    for (const reason of ["unreadable", "not-converted"] as const) {
+    for (const reason of ["unreadable", "too-heavy", "not-converted"] as const) {
       const converted = converter.convert(PICTURE, PHOTO);
       const page = await opened();
       const job = await page.next();

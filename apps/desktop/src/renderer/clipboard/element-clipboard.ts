@@ -402,7 +402,9 @@ export async function pasteElements(
     result = { status: "failed", reason: "unknown" };
   }
   // Text typed meanwhile that the canvas holds back is recorded first, so it's known of.
-  await session.sendHeldText();
+  await session
+    .sendHeldText()
+    .catch((error: unknown) => reportFailure("clipboard.sendHeldText", error));
   const now = placeOf(session);
   const { pages, layout, sharedSections } = session.history.document.getState();
   const pasted = placeRead(session, result, notify, linked, level, stillThere(begun, now));

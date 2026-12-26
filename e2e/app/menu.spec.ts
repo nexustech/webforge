@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { editor } from "./editor.js";
+import { addBlankPage } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Menu editor (1.21, F-ED-17): the menu follows the pages until edited; items are added with a
@@ -21,9 +22,7 @@ const steps = () => editor(page).undoSteps;
 
 test("adds a button, reorders by keyboard and drag, and undoes it all", async () => {
   // A new page joins the menu while it follows the pages.
-  await page.getByRole("button", { name: "Add Page" }).click();
-  await page.getByRole("menuitem", { name: "Blank Page…" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
+  await addBlankPage(page);
   await expect(rows()).toHaveText(["My site", "New page"]);
 
   await menu().getByRole("button", { name: "Add to Menu" }).click();

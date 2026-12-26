@@ -1,5 +1,6 @@
 import { appChannels } from "../../shared/ipc/app.js";
 import type { CallsFeature } from "../app-feature.js";
+import { firstUse } from "../first-use.js";
 import { registerDomainAtFirstUse } from "../ipc.js";
 import type { ReportCalls } from "./report-problem.js";
 
@@ -26,7 +27,7 @@ export function reportFeature(deps: ReportDeps): CallsFeature {
           saveWindowCapture: appChannels.saveWindowCapture,
           discardWindowCapture: appChannels.discardWindowCapture,
         },
-        deps.calls,
+        firstUse(deps.calls),
       );
     },
   };

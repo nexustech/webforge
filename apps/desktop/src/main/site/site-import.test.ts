@@ -96,6 +96,38 @@ describe("importing a picture a site can't use (#2861)", () => {
     }
   });
 
+  it("makes one whose file comes out over 50 MB smaller, once", async () => {
+    // A lossless photo of 24 megapixels: a PNG of one can pass 50 MB.
+    const photo = webpOf(webpPicture(6000, 4000, { lossless: true }));
+    const heavy = { status: "failed", reason: "too-heavy" } as const;
+    const { site, converting } = await siteWith(async (_picture, { width, height }) =>
+      width === 6000 ? heavy : { status: "made", data: new Uint8Array(pngHeader(width, height)) },
+    );
+
+    const { signal } = new AbortController();
+
+    expect(await site.importFile("a", "a.webp", { data: photo }, { signal })).toMatchObject({
+      status: "stored",
+      media: { width: 4242, height: 2828 },
+      conversion: { why: { type: true, size: "large" } },
+    });
+    expect(converting).toHaveBeenCalledTimes(2);
+    // Cancel stops the second try too.
+    expect(converting).toHaveBeenLastCalledWith(
+      photo,
+      expect.objectContaining({ mimeType: "image/png", width: 4242, height: 2828 }),
+      signal,
+    );
+
+    // Too heavy at that size too: it says so, as adding it again can't help.
+    const { site: another, converting: tried } = await siteWith(async () => heavy);
+    expect(await another.importFile("b", "b.webp", { data: photo })).toEqual({
+      status: "rejected",
+      reason: "too-heavy",
+    });
+    expect(tried).toHaveBeenCalledTimes(2);
+  });
+
   it("takes nothing but what it asked for: never a second conversion, nor another size", async () => {
     for (const data of [TALL, pngHeader(10, 10), new Uint8Array([1, 2, 3])]) {
       const { site, converting } = await siteWith(async () => ({

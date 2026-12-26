@@ -8,13 +8,14 @@ export type GritProbes = readonly (readonly [readonly string[], boolean])[];
 /**
  * The probes a Biome grit plugin (`tools/biome/<name>.grit`) reports, by index (#2238, #1981):
  * linted in `folder` with only the plugin in its config, each probe in a function of its own after
- * `declarations`, which declare what the probes use.
+ * `declarations`, which declare what the probes use. `file` is `probe.tsx` for probes of JSX.
  */
 export function reportedProbes(
   plugin: string,
   probes: GritProbes,
   declarations: readonly string[],
   folder: string,
+  file: "probe.ts" | "probe.tsx" = "probe.ts",
 ): number[] {
   copyFileSync(plugin, join(folder, basename(plugin)));
   writeFileSync(
@@ -34,9 +35,9 @@ export function reportedProbes(
     lines.push("}");
     probeOfLine.push(undefined);
   }
-  writeFileSync(join(folder, "probe.ts"), `${lines.join("\n")}\n`);
+  writeFileSync(join(folder, file), `${lines.join("\n")}\n`);
   return (
-    pluginDiagnostics(["probe.ts"], folder)
+    pluginDiagnostics([file], folder)
       .map((diagnostic) => probeOfLine[diagnostic.line] ?? -1)
       // In the file's order: Biome's report orders a plugin's errors otherwise than its warnings.
       .sort((a, b) => a - b)

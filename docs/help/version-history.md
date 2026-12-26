@@ -4,7 +4,7 @@ id: version-history
 title: Version History
 summary: Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.
 related: [undo-and-history, saving-and-backups, publish, settings, what-you-get]
-updated: 2026-12-17
+updated: 2026-12-26
 ---
 
 # Version History
@@ -40,7 +40,7 @@ Versions you save yourself are always kept, until you delete them.
 
 Click **…** beside a version, or right-click the version:
 
-- **Preview:** opens the version in your browser, as it was. You can look but not change it, and the site you're editing doesn't change.
+- **Preview:** opens the version in your browser, as it was. You can look but not change it, and the site you're editing doesn't change. If something in the version stops the preview, such as an image that's too tall or damaged, {appName} names it: restore the version, then put it right.
 - **Restore…:** every page goes back to how it was then. {appName} asks first, and saves a version of the site as it is now before it restores. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it's **Restore**, and a message after it offers **Undo**. If it takes more than a second, a notice says _Restoring “name”…_ until it's done. The restore is one step you can [undo](undo-and-history.md).
 - **Republish…:** puts the version on your web host again, in place of what's there, without changing the site you're editing. See [Publishing an earlier version](#publishing-an-earlier-version).
 - **Open as New Site…:** saves the version as a separate site, with its own file, and opens it. Its publish destinations aren't copied.
@@ -70,7 +70,7 @@ Click **…** beside the version, then **Republish…**. Your [publish destinati
 
 On Netlify, a version published there before goes back as it was: Netlify keeps your earlier publishes, so {appName} asks it to put that one back, and nothing needs sending. If Netlify no longer has it, {appName} sends the version as usual.
 
-A version with anything [Site Check](site-check.md) says to fix before publishing, such as a script from another website, can't be republished. {appName} says how many things to fix: restore the version, fix them in Site Check, then publish.
+A version with anything [Site Check](site-check.md) says to fix before publishing, such as a script from another website, can't be republished. {appName} says how many things to fix: restore the version, fix them in Site Check, then publish. If an image or a page's name stops it, {appName} says which: restore the version, put it right, then publish your site.
 
 ## Space used
 

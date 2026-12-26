@@ -1,4 +1,12 @@
-import { CutText, cn, Input, type MenuPoint, menuPointOf, WithTooltip } from "@webforge/editor-ui";
+import {
+  CutText,
+  cn,
+  Input,
+  type MenuPoint,
+  menuPointOf,
+  tipWithReason,
+  WithTooltip,
+} from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
 import { ChevronRightIcon, Link2Icon, LockIcon, SparklesIcon, StickyNoteIcon } from "lucide-react";
@@ -108,21 +116,31 @@ function LayerRowView({
     >
       {hasChildren ? (
         // For the mouse: the row itself expands and collapses with →/←, and says
-        // which it is (aria-expanded), so the arrow isn't part of its name.
+        // which it is (aria-expanded), so the arrow isn't part of its name. While Layers is
+        // filtered it's off, says why (UR-11), and a press on it doesn't reach the row either.
         <WithTooltip
-          tooltip={t(row.expanded ? "layers.collapse" : "layers.expand", {
-            item: layerItem(layer),
-          })}
-          disableable
+          tooltip={tipWithReason(
+            t(row.expanded ? "layers.collapse" : "layers.expand", { item: layerItem(layer) }),
+            filtering ? reason("layers.arrow.filtering") : undefined,
+          )}
         >
           <button
             type="button"
             tabIndex={-1}
             aria-hidden
-            disabled={filtering}
-            className="flex size-4 shrink-0 items-center justify-center rounded-sm hover:bg-hover [&_svg]:size-3"
+            aria-disabled={filtering || undefined}
+            className="flex size-4 shrink-0 items-center justify-center rounded-sm hover:bg-hover aria-disabled:cursor-default aria-disabled:text-disabled aria-disabled:hover:bg-transparent [&_svg]:size-3"
+            onDoubleClick={(event) => {
+              if (filtering) event.stopPropagation();
+            }}
+            onKeyDown={(event) => {
+              if (filtering && (event.key === "Enter" || event.key === " ")) {
+                event.stopPropagation();
+              }
+            }}
             onClick={(event) => {
               event.stopPropagation();
+              if (filtering) return;
               events.setExpanded(layer.id, !row.expanded);
             }}
           >

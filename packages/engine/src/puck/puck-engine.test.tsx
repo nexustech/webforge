@@ -465,6 +465,9 @@ describe("createPuckEngine", () => {
       engine.onUserEdit((edit) => edits.push(edit));
       await selectA();
       expect(action("Move up")?.disabled).toBe(true);
+      // Its tooltip says why; the one that's on has nothing to say (#2801).
+      expect(action("Move up")?.getAttribute("data-wf-why")).toBe("Already first.");
+      expect(action("Move down")?.hasAttribute("data-wf-why")).toBe(false);
 
       await act(async () => action("Move down")?.click());
       await settle();
@@ -473,6 +476,7 @@ describe("createPuckEngine", () => {
       expect(edits[0]).toMatchObject({ kind: "move", nodeId: "a", selection: "a" });
       expect(headings()).toEqual(["Second", "First"]);
       expect(action("Move down")?.disabled).toBe(true);
+      expect(action("Move down")?.getAttribute("data-wf-why")).toBe("Already last.");
     });
 
     it("moves the actions to the bar of the element selected next", async () => {

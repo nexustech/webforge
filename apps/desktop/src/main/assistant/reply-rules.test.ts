@@ -4,7 +4,7 @@ import { ASK_TOOL } from "./assistant-question.js";
 import { SUGGEST_TOOL, SUGGESTED, SUGGESTED_WITHOUT_WORDS } from "./assistant-suggest.js";
 import type { ChatToolCall } from "./chat-client.js";
 import { REPLY_CAPS, type ReplyRequest, startReply } from "./reply-rules.js";
-import { toolLayer } from "./tool-layer.test-helper.js";
+import { replyRequest, toolLayer } from "./tool-layer.test-helper.js";
 
 /** A tool call as a model asks for it. */
 const call = (name: string, args: unknown = {}, id = `${name}-1`): ChatToolCall => ({
@@ -28,20 +28,13 @@ async function started(more: Partial<ReplyRequest> = {}) {
     }),
     [CHECK_TOOL]: () => ({ status: "done", data: { found: [] } }),
   });
-  const start = await startReply({
-    tools: client,
-    earlier: [],
-    message: "Make it shorter",
-    selection: {},
-    signal: new AbortController().signal,
-    stillOpen: () => true,
-    addCost: async () => false,
-    counted: async () => undefined,
-    onText: () => undefined,
-    onTool: () => undefined,
-    ask: async () => ({ answer: "Blue" }),
-    ...more,
-  });
+  const start = await startReply(
+    replyRequest(client, {
+      message: "Make it shorter",
+      ask: async () => ({ answer: "Blue" }),
+      ...more,
+    }),
+  );
   if (start.status !== "started") throw new Error("The reply didn't start.");
   /** The site's tools asked for so far, by name. */
   const asked = () => called.map(({ name }) => name);

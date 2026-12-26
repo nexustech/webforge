@@ -1,5 +1,5 @@
 export type { ImageConversion } from "./added-image.js";
-export { addedImage, looksLikeWebp } from "./added-image.js";
+export { addedImage, lighterSize, looksLikeWebp } from "./added-image.js";
 export type { BindableSetting, Bindings } from "./bindings.js";
 export {
   bindableSettingSchema,

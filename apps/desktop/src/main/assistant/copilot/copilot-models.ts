@@ -7,8 +7,8 @@ import {
 import { inTime } from "../../in-time.js";
 import { log } from "../../log.js";
 import { type ModelList, unpriced } from "../models.js";
-import type { CopilotRuntime } from "./runtime.js";
-import { errorOf, type TokenSource } from "./token-source.js";
+import { begin, type CopilotUse } from "./begin.js";
+import { errorOf } from "./token-source.js";
 
 /** How long GitHub's list may take. */
 const LIST_MS = 30_000;
@@ -41,30 +41,16 @@ function usable(listed: readonly unknown[]): AssistantModel[] {
  * parameter. A failure is looked into by asking GitHub, never by its message, which may hold what
  * the runtime last wrote.
  */
-export async function copilotModels(
-  hold: CopilotRuntime["hold"],
-  tokens: TokenSource,
-): Promise<ModelList> {
-  // Asked before the runtime is started, which signed out or offline would be for nothing.
-  const first = await tokens.token();
-  if (first.status !== "ok") return { status: errorOf(first.status) };
-  const held = await hold();
-  if (held.status === "stopped") return { status: "not-signed-in" };
-  if (held.status !== "held") return { status: "failed" };
+export async function copilotModels(copilot: CopilotUse): Promise<ModelList> {
+  const begun = await begin(copilot);
+  if (begun.status !== "held") return begun;
+  const { held, token } = begun;
   try {
-    // And again: a sign-out or a turn-off may have come as it started.
-    const now = await tokens.token();
-    if (now.status !== "ok") return { status: errorOf(now.status) };
-    try {
-      const { models } = await inTime(
-        LIST_MS,
-        held.client.rpc.models.list({ gitHubToken: now.token }),
-      );
-      return { status: "ok", models: usable(models).slice(0, MODELS_MAX) };
-    } catch {
-      log.error("Webforge could not list Copilot's models", { code: "copilot-models" });
-      return { status: errorOf(await tokens.refused(now.token, "other")) };
-    }
+    const { models } = await inTime(LIST_MS, held.client.rpc.models.list({ gitHubToken: token }));
+    return { status: "ok", models: usable(models).slice(0, MODELS_MAX) };
+  } catch {
+    log.error("Webforge could not list Copilot's models", { code: "copilot-models" });
+    return { status: errorOf(await copilot.tokens.refused(token, "other")) };
   } finally {
     held.release();
   }

@@ -166,6 +166,8 @@ export const templates = {
   "quickStart.blankTemplatePages": "Pages in a Blank site",
   "quickStart.blankPages": "A Blank site has Home, About and Contact pages.",
   "quickStart.homePage": "{title} (home page)",
+  // Why its box can't be unticked (#2801).
+  "quickStart.homePage.stays": "Every site needs its home page.",
   "quickStart.suggested": "More pages for {type}",
   "quickStart.noType": "Choose a business type on the first step to see pages suggested for it.",
   // Colours and details.

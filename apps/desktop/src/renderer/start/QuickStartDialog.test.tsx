@@ -188,6 +188,11 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     const home = check(t("quickStart.homePage", { title: "Home" }));
     expect(home?.checked).toBe(true);
     expect(home?.disabled).toBe(true);
+    // It says why, under it (UR-11, #2801); a page that can be left out says nothing.
+    expect(document.getElementById(home?.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      t("quickStart.homePage.stays"),
+    );
+    expect(check("Visit us")?.hasAttribute("aria-describedby")).toBe(false);
     await act(async () => check("Visit us")?.click());
     expect(check(t("recipe.food-private-hire"))?.checked).toBe(false);
     await act(async () => check(t("recipe.food-private-hire"))?.click());

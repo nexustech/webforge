@@ -71,7 +71,7 @@ export type BuildWarning = {
    * The Header or Footer the problem is in, which pages share, so the report says it once and not
    * for each page (#2791): of a picture gone from Media, or an item left out.
    */
-  readonly place?: "header" | "footer";
+  readonly place?: keyof RegionImages;
 };
 
 /** Collection `id` of `collections`, or the first one: what Latest posts lists (6.10b). */
@@ -184,8 +184,8 @@ export type PageRender = {
     readonly footer: readonly NodeDoc[];
   };
   /**
-   * `context`'s `image` for each region, which tells the region a picture gone from Media is in:
-   * `context`'s own is the content's.
+   * The Header's and Footer's own `image`, which says a picture gone from Media is there:
+   * `context`'s says it's on the page.
    */
   readonly imageIn: RegionImages;
   /** Filled as the page renders: broken links, missing images, forms with nowhere to send. */
@@ -217,25 +217,22 @@ export function pageRender(
     (detail) => warnings.push({ code: "broken-link", page: page.path, detail }),
     (id) => documentPaths.get(id),
   );
-  /** A picture's files, or a warning `where` it was if Media no longer has it: once each. */
-  const imageFor = (where: Pick<BuildWarning, "page" | "place">): RenderContext["image"] => {
-    const reported = new Set<string>();
-    return (id) => {
+  /** A picture's files, or a warning `where` it was if Media no longer has it: at each asking. */
+  const imageFor =
+    (where: Pick<BuildWarning, "page" | "place">): RenderContext["image"] =>
+    (id) => {
       const image = images.get(id);
       if (image !== undefined) return imageAt(image, prefix);
       // The logos' are the site's one `missing-logo` (HF-1) and `missing-logo-on-dark` (HH-2),
       // not a warning for a page or a region.
       const isLogo = id === site.logo || id === site.logoOnDark;
-      if (missing.has(id) && !isLogo && !reported.has(id)) {
-        reported.add(id);
+      if (missing.has(id) && !isLogo) {
         warnings.push({ code: "missing-image", ...where, detail: id });
       }
       return null;
     };
-  };
   const imageIn: RegionImages = {
     header: imageFor({ page: "", place: "header" }),
-    content: imageFor({ page: page.path }),
     footer: imageFor({ page: "", place: "footer" }),
   };
   const context: RenderContext = {
@@ -288,7 +285,7 @@ export function pageRender(
       }
       return href;
     },
-    image: imageIn.content,
+    image: imageFor({ page: page.path }),
     // An empty binding has no emptySetting here: the export leaves it out (1.17).
     setting: (key) => site.settings?.[key],
     // The Header's logo (HF-1), resolved through `image` as any other picture.

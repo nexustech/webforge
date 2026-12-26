@@ -12,6 +12,7 @@ import {
   sizeWindow,
   widenColumn,
 } from "./fits.js";
+import { hoverUntilShown } from "./hover.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { UNDO_STEP } from "./selectors.js";
 import { expect, test } from "./test.js";
@@ -586,4 +587,54 @@ test("remembers the option groups closed for a kind of element, after a restart 
     "aria-expanded",
     "false",
   );
+});
+
+test.describe("a select that's off and cut (#2049)", () => {
+  test.use({
+    siteFile: {
+      name: "Bakery",
+      build: (site) => {
+        // A Button with no hover effect: its Movement is off, on a choice too long for the column.
+        site.pages[site.homePageId]?.doc.content.push({
+          type: "Section",
+          props: {
+            id: "visit",
+            content: [
+              {
+                type: "Button",
+                props: {
+                  id: "find-us",
+                  label: "Find us",
+                  hover: "none",
+                  hoverEasing: "gentle",
+                  link: { kind: "url", href: "https://example.com" },
+                },
+              },
+            ],
+          },
+        });
+      },
+    },
+  });
+
+  test("shows its choice whole on pointing at it, and why it's off under it", async ({ app }) => {
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await openBothColumns(page);
+    await narrowestColumn(page, "right");
+    const left = editor(page).left;
+    await left.getByRole("tab", { name: "Layers", exact: true }).click();
+    await left.getByRole("treeitem", { name: /Button/ }).click();
+    await panel().getByRole("tab", { name: "Style", exact: true }).click();
+
+    const row = panel().locator('[data-field="hoverEasing"]');
+    const movement = row.getByRole("combobox");
+    await expect(movement).toBeDisabled();
+    // Cut: `Select` gives its trigger the text its tooltip shows only then.
+    await expect(movement).toHaveAttribute("data-tooltip-text", "Gentle stop");
+    // Natively disabled, it still gets the pointer: only a real browser shows that.
+    await hoverUntilShown(movement, page.getByRole("tooltip"), left);
+    // The choice alone: why it's off is said once, under it.
+    await expect(page.getByRole("tooltip")).toHaveText("Gentle stop");
+    await expect(row.locator('[data-slot="disabled-reason"]')).toBeVisible();
+  });
 });

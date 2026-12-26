@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { EditPanelField } from "./edit-panel-types.js";
@@ -26,6 +26,33 @@ const meta = {
 } satisfies Meta<typeof FieldStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** The right column at its narrowest, where a select is too narrow for a long choice. */
+const narrowest =
+  (height: "h-40" | "h-80"): Decorator =>
+  (Story) => (
+    <div className={`${height} w-48 bg-panel`}>
+      <Story />
+    </div>
+  );
+
+/** Points at the select named `label`, cut short, and waits for its tooltip to say `choice`. */
+async function showsWhole(canvasElement: HTMLElement, label: string, choice: string) {
+  const select = within(canvasElement).getByRole("combobox", { name: label });
+  // Measured as cut, once it's laid out: its tooltip says the choice whole.
+  await waitFor(() => expect(select).toHaveAttribute("data-tooltip-text", choice), {
+    timeout: 5000,
+  });
+  // Pointed at, as the other stories open a tooltip: a script's Tab isn't the keyboard's focus
+  // (`:focus-visible`) to the browser, so focus would open it on some runs and not others.
+  await userEvent.hover(select);
+  const tooltip = await within(canvasElement.ownerDocument.body).findByRole(
+    "tooltip",
+    {},
+    { timeout: 5000 },
+  );
+  await expect(tooltip).toHaveTextContent(choice);
+}
 
 /** The chosen option. */
 export const Default: Story = {};
@@ -55,13 +82,7 @@ export const Overridden: Story = {
  * shows whole in a tooltip, here opened by pointing at it (#1781).
  */
 export const CutShort: Story = {
-  decorators: [
-    (Story) => (
-      <div className="h-40 w-48 bg-panel">
-        <Story />
-      </div>
-    ),
-  ],
+  decorators: [narrowest("h-40")],
   args: {
     field: {
       name: "colors",
@@ -75,20 +96,30 @@ export const CutShort: Story = {
       ],
     },
   },
-  play: async ({ canvasElement }) => {
-    const select = within(canvasElement).getByRole("combobox", { name: "Colours" });
-    // Measured as cut, once it's laid out: its tooltip says the choice whole.
-    await waitFor(() => expect(select).toHaveAttribute("data-tooltip-text", "Page colours"), {
-      timeout: 5000,
-    });
-    // Pointed at, as the other stories open a tooltip: a script's Tab isn't the keyboard's focus
-    // (`:focus-visible`) to the browser, so focus would open it on some runs and not others.
-    await userEvent.hover(select);
-    const tooltip = await within(canvasElement.ownerDocument.body).findByRole(
-      "tooltip",
-      {},
-      { timeout: 5000 },
-    );
-    await expect(tooltip).toHaveTextContent("Page colours");
+  play: ({ canvasElement }) => showsWhole(canvasElement, "Colours", "Page colours"),
+};
+
+/**
+ * Off, and too narrow for its choice (#2049): pointing at it still shows the choice whole, and only
+ * that, as the line under it says why it's off.
+ */
+export const DisabledCutShort: Story = {
+  // Tall enough for the line under it.
+  decorators: [narrowest("h-80")],
+  args: {
+    field: {
+      name: "hoverEasing",
+      kind: "select",
+      label: "Movement",
+      group: "style",
+      value: "gentle",
+      options: [
+        { label: "Smooth", value: "smooth" },
+        { label: "Gentle stop", value: "gentle" },
+      ],
+      disabled: true,
+      disabledReason: reason("shell.disabled.layoutLocked"),
+    },
   },
+  play: ({ canvasElement }) => showsWhole(canvasElement, "Movement", "Gentle stop"),
 };

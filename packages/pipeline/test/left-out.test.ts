@@ -1,10 +1,17 @@
-import type { CollectionId, NodeDoc, SharedSectionId, SiteSnapshot } from "@webforge/model";
+import type {
+  CollectionId,
+  NodeDoc,
+  SharedSectionId,
+  SitePage,
+  SiteSnapshot,
+} from "@webforge/model";
 import { pageId, siteToSnapshot } from "@webforge/model";
 import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import { leftOutBy, siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BuildWarning } from "../src/export-context.js";
 import { itemHtml } from "../src/item-html.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import { createPipeline } from "../src/pipeline.js";
@@ -252,20 +259,20 @@ describe("a build's report (#2791)", () => {
   const reported = new Set(["item-left-out", "item-not-ready", "missing-image"]);
   const linesOf = (built: BuiltSite) =>
     built.report.warnings.filter(({ code }) => reported.has(code));
-  const pageOf = (path: string, more: Partial<SiteSnapshot["pages"][number]> = {}) => ({
+  const pageOf = (path: string, more: Partial<SitePage> = {}) => ({
     id: path,
     path,
     title: path,
     doc: { root: { props: {} }, content: [] },
     ...more,
   });
-  const siteOf = (pages: SiteSnapshot["pages"]): SiteSnapshot => ({
+  const siteOf = (pages: readonly SitePage[]): SiteSnapshot => ({
     ...sampleSite(),
     media: [],
     layout: { header: placing("header"), footer: placing("footer") },
     pages,
   });
-  const inPlace = (place: "header" | "footer") => [
+  const inPlace = (place: BuildWarning["place"]) => [
     { code: "item-left-out", page: "", place, detail: "" },
     { code: "item-not-ready", page: "", place, detail: "Price card" },
     { code: "missing-image", page: "", place, detail: "deleted" },

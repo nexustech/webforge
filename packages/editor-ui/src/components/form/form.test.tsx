@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { descriptionsOf } from "../../testing.js";
 import { Check, ErrorText, Field, TextInput } from "./form.js";
@@ -71,6 +72,38 @@ describe("TextInput (R10)", () => {
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveProperty("maxLength", 3);
     expect(screen.getByRole("textbox", { name: "Address" }).tagName).toBe("TEXTAREA");
   });
+
+  it("is off with why, under it in the hint's place (UR-11, #2801)", () => {
+    render(
+      <TextInput
+        label="Name"
+        hint="As people know it."
+        value="Rosa's"
+        onChange={() => {}}
+        disabledReason={reason("shell.disabled.layoutLocked")}
+      />,
+    );
+    const input = screen.getByRole("textbox", { name: "Name" });
+    expect(input).toHaveProperty("disabled", true);
+    expect(descriptionsOf(input)).toEqual([reason("shell.disabled.layoutLocked")]);
+  });
+
+  it("holds what's typed while it's read-only, keeping the focus and saying nothing (#2801)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const field = (readOnly: boolean) => (
+      <TextInput label="Note" value="Soon" onChange={onChange} readOnly={readOnly} />
+    );
+    const { rerender } = render(field(false));
+    const input = screen.getByRole("textbox", { name: "Note" });
+    await user.click(input);
+    rerender(field(true));
+    await user.keyboard("er");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    expect(input).toHaveProperty("disabled", false);
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
+  });
 });
 
 describe("Check (R10)", () => {
@@ -81,5 +114,27 @@ describe("Check (R10)", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "Include a sitemap" }));
     expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("is described by its hint, or off by why in the hint's place (UR-11, #2801)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const check = (off: boolean) => (
+      <Check
+        label="Home"
+        hint="Where people arrive."
+        checked
+        onChange={onChange}
+        disabledReason={off ? reason("quickStart.homePage.stays") : undefined}
+      />
+    );
+    const { rerender } = render(check(false));
+    const box = screen.getByRole("checkbox", { name: "Home" });
+    expect(descriptionsOf(box)).toEqual(["Where people arrive."]);
+
+    rerender(check(true));
+    expect(descriptionsOf(box)).toEqual(["Every site needs its home page."]);
+    await user.click(box);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

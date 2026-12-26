@@ -122,6 +122,7 @@ export const help = {
   "diagnostics.name.failure.not-file": "An image, where a file was needed",
   "diagnostics.name.failure.animated": "An animated image",
   "diagnostics.name.failure.unreadable": "An image that couldn't be read",
+  "diagnostics.name.failure.too-heavy": "An image over 50 MB once converted",
   "diagnostics.name.failure.not-converted": "An image that couldn't be converted",
   "diagnostics.name.tool.outline": "Looking at the site",
   "diagnostics.name.tool.pageTree": "Looking at a page",

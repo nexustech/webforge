@@ -102,7 +102,9 @@ export function QuestionCard({
             optional
             value={note}
             maxLength={NOTE_MAX_CHARS}
-            disabled={busy}
+            // Not off: what's typed goes with the answer being sent, so it holds still, keeping the
+            // focus, for that moment. The answers above say why they wait.
+            readOnly={busy}
             onChange={onNote}
           />
           <p className="m-0 text-muted-foreground">{t("assistant.question.orType")}</p>

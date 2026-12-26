@@ -1,0 +1,21 @@
+// #2801 (UR-11): a control that's off says why. Six outside forms went off without a word, as a
+// JSX `disabled` takes any boolean, so the renderer and the engine may not write one. What each
+// kind of control takes instead, with a reason from `reason(key)`:
+// - a `Button`, a menu item or a `ToggleGroupItem`: `unavailable`;
+// - a form's `Check` or `TextInput`, and a field: `disabledReason`;
+// - a native control in the editor: `aria-disabled`, its handlers doing nothing, in a `WithTooltip`
+//   whose tooltip is `tipWithReason(name, why)`;
+// - a control drawn in the canvas: `{...canvasOff(why)}`.
+// One that must stay says where its reason shows, on the line before:
+// `// biome-ignore lint/plugin/no-bare-disabled: <reason>`.
+// biome.json leaves out `renderer/fields/`, whose controls are off through `FieldAvailability`,
+// which comes with the reason the Edit panel shows (the field-kind scaffold writes `disabled` there
+// too), editor-ui, which draws the shared controls, and tests and stories.
+// Gets past it: `disabled` in a spread object (`{...{ disabled }}`, as the Layers eye menu's, which
+// has its reason), `createElement`'s props, and an element's own `disabled` set by a script.
+language js
+
+JsxAttribute() as $attribute where {
+  $attribute <: r"(?s)\s*disabled\b.*",
+  register_diagnostic(span=$attribute, message="A control that's off says why (UR-11). Use `unavailable` on a Button or a menu item, `disabledReason` on a Check, a TextInput or a field, `aria-disabled` with tipWithReason() on a native control, or canvasOff(why) in the canvas.")
+}

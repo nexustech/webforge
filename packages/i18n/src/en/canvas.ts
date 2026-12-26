@@ -73,6 +73,8 @@ export const canvas = {
   "canvas.width.readout": "{field}: {size}",
   // The rich-text toolbar's links (1.23, F-ED-3).
   "canvas.richText.link": "Link…",
+  // Why Link… and Rewrite… are off with only the caret in the text (#2801).
+  "canvas.richText.noText": "No text selected: select some words first.",
   "canvas.richText.removeLink": "Remove link",
   // The assistant's Rewrite menu (G25a, #873): it goes back to this label once one is chosen.
   "canvas.richText.rewrite": "Rewrite…",

@@ -149,6 +149,9 @@ export const DISABLED_REASON_KEYS = [
   "help.forElement.none",
   "shell.disabled.notOnPage",
   "site.media.adding.busy",
+  "quickStart.homePage.stays",
+  "layers.arrow.filtering",
+  "canvas.richText.noText",
 ] as const satisfies readonly (MessageKey | keyof typeof components)[];
 
 /**
@@ -183,6 +186,7 @@ export const REASONS_WITHOUT_ACTION = [
   "help.forElement.none",
   "editPanel.resetField.same",
   "editPanel.resetToLook.same",
+  "quickStart.homePage.stays",
 ] as const satisfies readonly (typeof DISABLED_REASON_KEYS)[number][];
 
 /**

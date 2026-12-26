@@ -40,10 +40,19 @@ export default defineConfig({
     // Menus and dialogs fade in; axe must not measure contrast halfway through a fade.
     reducedMotion: "reduce",
     trace: "retain-on-failure",
+    // A workaround for a fault in Chromium (#2897): without it, about 1 draw in 1,000 of the Theme
+    // panel's stories never finished, or never gave its screenshot. It turns off the background job
+    // that draws a page's far-off tiles. On Linux that job can be told to give way, and it seems to
+    // leave without waking the job that shows the frame, so the page waits for ever (that last step
+    // is inferred). It holds back all of the browser's lowest-priority work. See whether it's still
+    // needed when Playwright moves to a newer Chromium than 156. `background-drawing.spec.ts` checks
+    // that it works, as Chromium says nothing of a switch it doesn't know.
+    launchOptions: { args: ["--disable-best-effort-tasks"] },
   },
   projects: [
-    // The stories, and the check that the screenshot tolerance sees a missing panel (#281).
-    { name: "stories", testMatch: /(?:stories|tolerance)\.spec\.ts$/ },
+    // The stories, and the checks that the screenshot tolerance sees a missing panel (#281) and that
+    // the browser draws nothing in the background (#2897).
+    { name: "stories", testMatch: /(?:stories|tolerance|background-drawing)\.spec\.ts$/ },
     {
       name: "template-thumbnails",
       testMatch: /template-thumbnails\.spec\.ts$/,

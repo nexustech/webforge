@@ -77,6 +77,22 @@ const savePageResultSchema = z.discriminatedUnion("status", [
 export type SavePageResult = z.infer<typeof savePageResultSchema>;
 
 /**
+ * Outcome of previewing a version (4.6): opened, or why not, by the page or image that stopped its
+ * build where one did (#2882).
+ */
+const versionPreviewResultSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("opened") }),
+  z.strictObject({
+    status: z.literal("failed"),
+    reason: z.enum(["not-opened", ...NAMED_BUILD_FAILURES]),
+    ...whatToFixSchema.shape,
+  }),
+]);
+
+/** Outcome of previewing a version. */
+export type VersionPreviewResult = z.infer<typeof versionPreviewResultSchema>;
+
+/**
  * IPC channels of the `preview` domain (`preview:*`, 3.2). Each one's arguments are checked; each
  * that sends the site names the opening it is for (`sessionId`, #663), whose Media it builds with.
  */
@@ -119,7 +135,7 @@ export const previewChannels = {
   openVersion: {
     channel: "preview:version",
     request: z.tuple([sessionIdSchema, siteContentSchema, pagePathSchema]),
-    response: z.enum(["opened", "failed"]),
+    response: versionPreviewResultSchema,
   },
   /** The site changed: the browsers showing the preview get the change. Nothing while it's closed. */
   update: {

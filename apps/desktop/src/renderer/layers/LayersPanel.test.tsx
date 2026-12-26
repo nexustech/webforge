@@ -723,6 +723,34 @@ describe("LayersPanel (F-ED-12)", () => {
       expect(shown()).toHaveLength(5);
     });
 
+    it("says why a row's arrow is off while it's filtered, and does nothing on it (#2801)", async () => {
+      const { actions } = setUp(null);
+      expect(await tooltipOf(firstArrow())).toBe("Collapse Section");
+      await userEvent.unhover(firstArrow());
+
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter layers" }), "hours");
+      expect(firstArrow().getAttribute("aria-disabled")).toBe("true");
+      // Off the box, as Escape, which closes the tooltip below, clears the filter in it.
+      act(() => screen.getByRole("searchbox", { name: "Filter layers" }).blur());
+      expect(await tooltipOf(firstArrow())).toBe(
+        `Collapse Section ${reason("layers.arrow.filtering")}`,
+      );
+      // Neither to the row: it isn't selected or renamed.
+      await userEvent.click(firstArrow());
+      await userEvent.dblClick(firstArrow());
+      firstArrow().focus();
+      await userEvent.keyboard("{Enter} ");
+      expect(shown()).toEqual(["Section", "Hours Heading"]);
+      expect(actions.select).not.toHaveBeenCalled();
+      expect(actions.toggle).not.toHaveBeenCalled();
+      expect(screen.queryByRole("textbox", { name: /^Name/ })).toBeNull();
+      expect(document.activeElement).toBe(firstArrow());
+
+      await userEvent.clear(screen.getByRole("searchbox", { name: "Filter layers" }));
+      await userEvent.click(firstArrow());
+      expect(shown()).toEqual(["Section", "Section"]);
+    });
+
     it("marks the rows a dragged layer can't go to, before anything is dropped", () => {
       const { actions } = setUp();
       const rows = screen.getAllByRole("treeitem");

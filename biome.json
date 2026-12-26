@@ -299,6 +299,18 @@
     },
     {
       "includes": [
+        "apps/desktop/src/renderer/**/*.tsx",
+        "packages/engine/src/**/*.tsx",
+        "!apps/desktop/src/renderer/fields/**",
+        "!**/*.test.tsx",
+        "!**/*.test-helper.tsx",
+        "!**/*.stories.tsx",
+        "!apps/desktop/src/renderer/testing/**"
+      ],
+      "plugins": ["./tools/biome/no-bare-disabled.grit"]
+    },
+    {
+      "includes": [
         "apps/desktop/src/main/log.ts",
         "apps/desktop/src/renderer/log.ts",
         "**/*.test.ts",

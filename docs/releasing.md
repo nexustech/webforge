@@ -27,6 +27,14 @@ workflow is `.github/workflows/release.yml`; its header has the details.
    (`gh pr update-branch <number>`), as step 2's pull request usually leaves it. Then mark it ready
    (`gh pr ready <number>`), which starts the full run, and wait for "CI passed" on its latest
    commit.
+   - **It's a full pass** (#2910; the product owner, 26 Dec 2026): every job on Windows, macOS and
+     Linux, those that otherwise run only at night included, as other pull requests don't run
+     macOS's E2E. So it takes longer than theirs. The pull request can't merge without it.
+   - If a job fails, find out why first. For a flaky test, file its issue (or find its open one),
+     then choose "Re-run failed jobs": the full pass counts once they pass. The jobs that had
+     passed needn't run again.
+   - No full pass is given while the repository variable `FULL_CI_ENABLED` is off, as Windows and
+     macOS don't run.
    - Hold other merges until it's in. One that adds to the CHANGELOG still updates it once it's
      ready, and its CI starts again. Any other can leave it behind `main`, which it can't merge
      from: `gh pr update-branch <number>` brings it up to date, and starts its CI again.
@@ -36,7 +44,12 @@ workflow is `.github/workflows/release.yml`; its header has the details.
      request to start it.
 4. **Merge it** once its CI has passed. release-please tags the merge `v<version>` and
    makes a **draft** GitHub Release with the CHANGELOG entries.
-5. **The builds.** The same workflow run builds the Windows installer and the macOS DMG and zip
+5. **The builds.** The same workflow run first checks that the commit has had its full pass, on
+   itself or on the release pull request's last commit, when both hold the same files
+   (`tools/src/full-pass.ts`). Without one it stops at "Release to build", red, before any
+   installer is built, and its summary says what to do: `gh workflow run ci.yml --ref v<version>`,
+   then, once its "CI passed" is green, "Re-run failed jobs" on the release's run. Don't publish a
+   draft with no installers. With one, it builds the Windows installer and the macOS DMG and zip
    from the tag, and uploads them to the draft, with electron-updater's feed files: Stable's
    (`latest.yml`, `latest-mac.yml`) and Beta's (`beta.yml`, `beta-mac.yml`). The run's summary
    links to the draft. If a build fails, "Re-run failed jobs" builds it again and replaces what it

@@ -176,12 +176,19 @@ export type TextInputProps = Omit<FieldProps, "children" | "label"> & {
   /** Several lines, for a description or a postal address. */
   readonly multiline?: boolean;
   readonly placeholder?: string;
-  readonly disabled?: boolean;
+  /**
+   * What's typed in it stays as it is for a moment, while it's being sent: it keeps the focus and
+   * its look, and says nothing, unlike one that's off (`disabledReason`).
+   */
+  readonly readOnly?: boolean;
   /** Save stays off while it is empty (the form checks it). */
   readonly required?: boolean;
 };
 
-/** A labelled text field, on one line or several, with its hint and error. */
+/**
+ * A labelled text field, on one line or several, with its hint and error. It's off through
+ * `disabledReason`, never without one (UR-11, #2801).
+ */
 export function TextInput({
   value,
   onChange,
@@ -189,7 +196,7 @@ export function TextInput({
   type = "text",
   multiline = false,
   placeholder,
-  disabled,
+  readOnly,
   required,
   ...field
 }: TextInputProps) {
@@ -197,7 +204,8 @@ export function TextInput({
     value,
     ...(maxLength === undefined ? {} : { maxLength }),
     ...(placeholder === undefined ? {} : { placeholder }),
-    ...(disabled === undefined ? {} : { disabled }),
+    ...(readOnly === undefined ? {} : { readOnly }),
+    ...(field.disabledReason === undefined ? {} : { disabled: true }),
     ...(required === undefined ? {} : { required }),
   };
   return (
@@ -222,13 +230,16 @@ export function TextInput({
   );
 }
 
-/** A checkbox with its label to the right, and a line under it if it has a `hint`. */
+/**
+ * A checkbox with its label to the right, and a line under it: its `hint`, or, while it's off, why
+ * (UR-11). It's off through `disabledReason`, never without one (#2801).
+ */
 export function Check({
   label,
   hint,
   checked,
   onChange,
-  disabled,
+  disabledReason,
 }: {
   /** Already translated. */
   readonly label: string;
@@ -236,27 +247,29 @@ export function Check({
   readonly hint?: string;
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
-  readonly disabled?: boolean;
+  /** Why it can't be changed, while it can't: shown in the hint's place. */
+  readonly disabledReason?: DisabledReasonText | undefined;
 }) {
   const hintId = useId();
+  const lined = hint !== undefined || disabledReason !== undefined;
   const box = (
     <Checkbox
       label={label}
       checked={checked}
-      disabled={disabled}
-      aria-describedby={hint === undefined ? undefined : hintId}
+      disabled={disabledReason !== undefined}
+      aria-describedby={lined ? hintId : undefined}
       onChange={(event) => onChange(event.currentTarget.checked)}
     />
   );
-  return hint === undefined ? (
-    box
-  ) : (
+  return lined ? (
     <div className="grid gap-1">
       {box}
-      <p id={hintId} className="m-0 pl-6 text-2xs text-muted-foreground">
-        {hint}
-      </p>
+      <div className="pl-6">
+        <HelpLine id={hintId} help={hint} reason={disabledReason} />
+      </div>
     </div>
+  ) : (
+    box
   );
 }
 

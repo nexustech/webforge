@@ -24,7 +24,8 @@ So a guard can't be in one engine and missing from the other.
 
 - It runs as a program of its own, spoken to over its input and output. The SDK's default loads it into the app's own process; it isn't used, as a crash or a hang there would be main's.
 - It starts with the first need (a reply, a draft, the model list), never with the app, and stops five minutes after the last one, at sign-out, at a change of provider and at quit.
-- It gets a short environment that we write, so a person's own GitHub or Copilot settings on the computer are never read, and a folder of its own for the run, deleted after it. Its conversation is kept in memory, never on the disk.
+- It gets a short environment that we write, so a person's own GitHub or Copilot settings on the computer are never read, and a folder of its own for the run. Its conversation is kept in memory, never on the disk.
+- It writes the person's GitHub account name, plan and list of organisations into that folder (`copilot-user-cache.json`), and no token. So the folder is deleted as the runtime stops, before the app ends. One that a crash left is deleted at the app's next start, whether or not Copilot is used again, and at once when the person signs out or turns the assistant off.
 - It ships with the app for everyone, unmodified, outside the asar (the product owner, 24 Dec 2026).
 
 ### 3. Four layers keep the model to our tools and our text

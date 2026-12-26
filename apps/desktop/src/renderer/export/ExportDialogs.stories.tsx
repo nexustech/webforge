@@ -61,9 +61,10 @@ export const HeaderAndFooter: Story = {
     report: {
       ...REPORT,
       issues: [
-        t("export.report.missingImageInHeader"),
-        t("export.report.itemLeftOutInFooter"),
-        t("export.report.itemNotReadyInFooter", {
+        t("export.report.missingImageIn", { region: t("canvas.sharedRegion.header") }),
+        t("export.report.itemLeftOutIn", { region: t("canvas.sharedRegion.footer") }),
+        t("export.report.itemNotReadyIn", {
+          region: t("canvas.sharedRegion.footer"),
           name: "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops",
         }),
         t("export.report.itemNotReady", { page: "About us", name: "Price card" }),

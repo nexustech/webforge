@@ -57,7 +57,7 @@ export type CopilotRuntime = {
    * stops with no five minutes; chosen again before then, it's kept.
    */
   chosen(isChosen: boolean): void;
-  /** Stops it at once, whatever holds it. Never rejects. */
+  /** Stops it at once, whatever holds it, and waits for its folder to go. Never rejects. */
   stop(): Promise<void>;
 };
 
@@ -65,8 +65,8 @@ export type CopilotRuntimeOptions = {
   readonly userData: string;
   /** Where the runtime's program is. */
   readonly path: () => string;
-  /** The folders a crash left are gone: no run starts before. */
-  readonly swept: Promise<void>;
+  /** Asked as each run starts, and waited for: the folders left of earlier ones are being removed. */
+  readonly swept: () => Promise<void>;
 };
 
 /** One run of the program, from the moment it's asked for. */
@@ -110,7 +110,7 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
     const before = stops;
     let folder: RunFolder | undefined;
     try {
-      await options.swept;
+      await options.swept();
       folder = await makeRunFolder(options.userData);
       if (stops !== before) {
         await removeRunFolder(folder.path);
@@ -160,8 +160,8 @@ export function createCopilotRuntime(options: CopilotRuntimeOptions): CopilotRun
     if (current !== run) return;
     current = undefined;
     clearTimeout(run.idle);
-    if (run.program === undefined) return;
-    const ending = end(run.program);
+    // With no program yet, it was stopped while its folder was made: it removes that itself.
+    const ending = run.program === undefined ? run.started.then(() => undefined) : end(run.program);
     endings.add(ending);
     await ending;
     endings.delete(ending);

@@ -727,6 +727,20 @@ describe("copy and paste (1.25)", () => {
       expect(notify).toHaveBeenCalledExactlyOnceWith("Added “shop.jpg” to Media");
     });
 
+    it("pastes all the same when the canvas can't send its text, and logs why", async () => {
+      const session = withHeading();
+      select(session, "daily");
+      session.onSendHeldText(() => Promise.reject(new TypeError("Our bread")));
+      const failures = vi.fn(async () => null);
+      setFailureLog(failures);
+
+      expect(await pasteElements(session, media([photo]), vi.fn())).toBe(true);
+
+      expect(imagesIn(content(session))).toEqual([{ mediaId: photo.id }]);
+      expect(failures).toHaveBeenCalledExactlyOnceWith("clipboard.sendHeldText", "TypeError");
+      setFailureLog(undefined);
+    });
+
     it("leaves someone typing in the element they pasted into where they are", async () => {
       const session = withHeading();
       select(session, "daily");

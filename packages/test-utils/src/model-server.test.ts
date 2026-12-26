@@ -64,6 +64,26 @@ describe("the stand-in model", () => {
     expect((await ask(`${baseUrl}/else`)).status).toBe(404);
   });
 
+  it("answers through the Responses API in items, each whole as it's done", async () => {
+    server = await startModelServer({
+      listen,
+      items: [[{ thought: "Hm." }, { text: "Looking." }, { call: "page", input: { id: "a" } }]],
+    });
+    const events = async () =>
+      (await ask(`${server?.baseUrl}/responses`, {})).body
+        .split("\n\n")
+        .flatMap((event) => event.split("data: ").slice(1))
+        .map((data) => JSON.parse(data));
+    const first = await events();
+    expect(first.map(({ sequence_number }) => sequence_number)).toEqual([...first.keys()]);
+    expect(first.at(-1).response.output).toMatchObject([
+      { type: "reasoning", summary: [{ text: "Hm." }] },
+      { type: "message", content: [{ text: "Looking." }] },
+      { type: "function_call", call_id: "call-1-2", name: "page", arguments: '{"id":"a"}' },
+    ]);
+    expect((await events()).at(-1).response.output[0].content[0].text).toBe(MODEL_REPLY);
+  });
+
   it("gives a test's own answers in turn, then its usual one", async () => {
     const { baseUrl } = await start([
       { text: "Looking.", calls: [{ name: "outline" }, { name: "page", input: { id: "a" } }] },

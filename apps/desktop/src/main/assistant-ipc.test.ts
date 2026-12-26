@@ -6,9 +6,9 @@ import {
   type DraftRequest,
   MONTHLY_LIMIT_DEFAULT_USD,
 } from "../shared/ipc/assistant.js";
-import { type AssistantService, assistantCallsFeature } from "./assistant-ipc.js";
+import { type AssistantService, assistantCalls } from "./assistant-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { IPC_FAILED } from "./ipc.js";
+import { IPC_FAILED, registerDomain } from "./ipc.js";
 
 /** The assistant before it's turned on: off, signed out, nothing spent (ADR 0026 §2, §5). */
 const ASSISTANT_OFF: AssistantStatus = {
@@ -67,7 +67,7 @@ const DRAFT = "7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b";
  */
 function handlers(service: AssistantService) {
   const fake = fakeIpc();
-  assistantCallsFeature({ service }).register?.(fake.ipc, trustedSender);
+  registerDomain(fake.ipc, trustedSender, assistantChannels, assistantCalls(service));
   return fake;
 }
 

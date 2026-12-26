@@ -14,11 +14,17 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { z } from "zod";
 import { assistantClient } from "../../ai-apps/assistant-client.test-helper.js";
 import type { ChatTool } from "../chat-client.js";
-import { draftChat } from "../drafts.js";
+import { draftOpening } from "../drafts.js";
 import { openingOf, startReply } from "../reply-rules.js";
+import { replyRequest } from "../tool-layer.test-helper.js";
+import type { CopilotUse } from "./begin.js";
+import { copilotReply } from "./copilot-reply.js";
+import { fakeModel } from "./fake-model.test-helper.js";
+import { fakeRuntime } from "./fake-runtime.test-helper.js";
 import { type CopilotRuntime, createCopilotRuntime, type RuntimeHold } from "./runtime.js";
 import { runtimePath } from "./runtime-path.js";
 import { openSession, type SessionAsk, type SessionCall, sessionOptions } from "./session.js";
+import { madeUpTokens } from "./token-source.test-helper.js";
 
 /**
  * The guard on what Copilot's runtime sends (6.37c, ADR 0030, the fourth layer of `session.ts`):
@@ -29,7 +35,8 @@ import { openSession, type SessionAsk, type SessionCall, sessionOptions } from "
 
 /** In the path of the run's folder: it's in the request if any path of ours is. */
 const PLANTED = "PLANTED-FOLDER";
-const userData = join(tempDirForFile("webforge-copilot-guard-"), PLANTED);
+const tempDir = tempDirForFile("webforge-copilot-guard-");
+const userData = join(tempDir, PLANTED);
 const MESSAGE = "Make the header blue.";
 
 let runtime: CopilotRuntime;
@@ -39,25 +46,13 @@ let reply: Pick<SessionAsk, "system" | "message" | "tools">;
 let server: ModelServer | undefined;
 
 beforeAll(async () => {
-  runtime = createCopilotRuntime({ userData, path: runtimePath, swept: Promise.resolve() });
+  runtime = createCopilotRuntime({ userData, path: runtimePath, swept: async () => undefined });
   const hold = await runtime.hold();
   if (hold.status !== "held") throw new Error("The runtime didn't start");
   held = hold;
 
   const { client } = await assistantClient(async () => ({ status: "done", data: {} }));
-  const request = {
-    tools: client,
-    earlier: [],
-    message: MESSAGE,
-    selection: {},
-    signal: new AbortController().signal,
-    stillOpen: () => true,
-    addCost: async () => false,
-    counted: async () => undefined,
-    onText: vi.fn(),
-    onTool: vi.fn(),
-    ask: vi.fn(),
-  };
+  const request = replyRequest(client, { message: MESSAGE, ask: vi.fn() });
   const started = await startReply(request);
   if (started.status !== "started") throw new Error("The reply didn't start");
   const { system, message } = openingOf(request);
@@ -76,13 +71,15 @@ afterAll(async () => {
  * The assistant's own options, with only where the model is replaced: the stand-in for GitHub's
  * service and the token it takes.
  */
-const atStandIn = (options: CreateSessionOptions, baseUrl: string): CreateSessionOptions => ({
+const atStandIn = (
+  options: CreateSessionOptions,
+  baseUrl: string,
+  wireApi: "completions" | "responses" = "completions",
+): CreateSessionOptions => ({
   ...options,
   model: `standin/${STAND_IN_MODEL}`,
   inference: {
-    providers: [
-      { name: "standin", type: "openai", wireApi: "completions", baseUrl, apiKey: "made-up-key" },
-    ],
+    providers: [{ name: "standin", type: "openai", wireApi, baseUrl, apiKey: "made-up-key" }],
     models: [{ id: STAND_IN_MODEL, provider: "standin" }],
   },
   github: { telemetryEnabled: false, capi: { enabled: false } },
@@ -119,7 +116,7 @@ async function sent(
     model: "any",
     call: async (call) => {
       calls.push(call);
-      return { text: LONG, failed: false };
+      return LONG;
     },
     token: async () => ({ status: "not-signed-in" }),
     onEvent: (event) => events.push(event),
@@ -187,18 +184,19 @@ describe("what Copilot's runtime sends (6.37c)", () => {
   it(
     "is a draft's own two texts, with no tools",
     async () => {
-      const { messages } = draftChat(
-        { kind: "rewrite", how: "shorter", text: "We bake every day." },
-        "any",
-        new AbortController().signal,
-      );
-      const [system, message] = messages.map(({ content }) => content ?? "");
-      if (system === undefined || message === undefined) throw new Error("A draft has two texts");
+      const { system, message } = draftOpening({
+        kind: "rewrite",
+        how: "shorter",
+        text: "We bake every day.",
+      });
       const got = await sent({ system, message, tools: [] });
       if (got.status !== "sent") throw new Error("Not sent");
 
       expect(got.requests).toHaveLength(1);
-      expect(got.requests[0]?.body.messages).toEqual(messages);
+      expect(got.requests[0]?.body.messages).toEqual([
+        { role: "system", content: system },
+        { role: "user", content: message },
+      ]);
       expect(got.requests[0]?.body.tools ?? []).toEqual([]);
     },
     scaledTestTimeout(60_000),
@@ -230,6 +228,179 @@ describe("what Copilot's runtime sends (6.37c)", () => {
         tools: { ...options.tools, availableTools: ["custom:*", "builtin:*"] },
       }));
       expect(got).toEqual({ status: "not-ours", requests: [] });
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
+/** What the engine reads of a session's events: the stand-in runtime must say the same. */
+const heard = (events: readonly SessionEvent[]) =>
+  events.flatMap((event): unknown[] => {
+    switch (event.type) {
+      case "system.message":
+        return [[event.type, event.data.content]];
+      case "assistant.usage":
+        return [[event.type, event.data.finishReason]];
+      case "assistant.message":
+        return [
+          [
+            event.type,
+            event.data.content,
+            event.data.toolRequests?.map(({ toolCallId, name, arguments: input }) => [
+              ...[toolCallId, name, input],
+            ]),
+          ],
+        ];
+      case "tool.execution_start":
+        return [[event.type, event.data.toolCallId, event.data.toolName]];
+      case "assistant.turn_start":
+        return [event.type];
+      default:
+        return [];
+    }
+  });
+
+/** Each call's end, in any order: those of one model call end as they're answered. */
+const callsEnded = (events: readonly SessionEvent[]) =>
+  events
+    .flatMap((event) =>
+      event.type === "tool.execution_complete"
+        ? [`${event.data.toolCallId} ${event.data.success}`]
+        : [],
+    )
+    .sort();
+
+describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
+  /** What the model says, for the engine and both runtimes. */
+  const SCRIPT = [
+    { text: "Looking. ", calls: [{ name: "outline" }, { name: "madeUp" }, { name: "pageTree" }] },
+    { text: "All done." },
+  ] as const;
+
+  /** The runtime itself, with only where the model is replaced. */
+  const engineAt = (...at: [baseUrl: string, wireApi?: "responses"]): CopilotUse => ({
+    hold: async () => ({
+      ...{ status: "held", folder: held.folder, release: () => undefined },
+      client: {
+        createSession: (options: CreateSessionOptions) =>
+          held.client.createSession(atStandIn(options, ...at)),
+      } as unknown as RuntimeHold["client"],
+    }),
+    tokens: madeUpTokens,
+  });
+
+  it(
+    "takes an answer that comes in several messages for one, as over HTTP",
+    async () => {
+      const question = { topic: "Colour", question: "Which colour?", answers: ["Blue", "Red"] };
+      server = await startModelServer({
+        listen: listenOnUsablePort,
+        items: [
+          [
+            { thought: "What colour?" },
+            { text: "One thing. " },
+            { call: "askPerson", input: question },
+            { thought: "And the pages." },
+            { text: "Then the pages. " },
+            { call: "outline" },
+          ],
+          [{ text: "Blue. " }, { call: "suggestNext", input: { suggestions: ["Add a photo"] } }],
+        ],
+      });
+      const { baseUrl, requests } = server;
+      const asked: string[] = [];
+      const { client } = await assistantClient(async (request) => {
+        asked.push(request.name);
+        return { status: "done", data: {} };
+      });
+      const said: string[] = [];
+      const ask = vi.fn(async () => {
+        // Long enough for the runtime to have started every call.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return { answer: "Blue" };
+      });
+      const outcome = await copilotReply(
+        engineAt(baseUrl, "responses"),
+        "any",
+        replyRequest(client, { message: MESSAGE, ask, onText: (delta) => said.push(delta) }),
+      );
+      expect(outcome).toMatchObject({ status: "done", stop: "end" });
+      expect(said.join("")).toBe("One thing. Then the pages. Blue. ");
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(asked).toEqual([]);
+      expect(requests).toHaveLength(2);
+      expect(JSON.stringify(requests[1]?.body)).toContain("not-run");
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "runs a reply from its first word to its end",
+    async () => {
+      server = await startModelServer({ listen: listenOnUsablePort, answers: SCRIPT });
+      const { baseUrl, requests } = server;
+      const asked: string[] = [];
+      const { client } = await assistantClient(async (request) => {
+        asked.push(request.name);
+        return { status: "done", data: {} };
+      });
+      const said: string[] = [];
+      const states: string[] = [];
+      const outcome = await copilotReply(
+        engineAt(baseUrl),
+        "any",
+        replyRequest(client, {
+          message: MESSAGE,
+          onText: (delta) => said.push(delta),
+          onTool: ({ tool, state }) => states.push(`${tool} ${state}`),
+        }),
+      );
+      expect(outcome).toMatchObject({ status: "done", stop: "end", costUsd: null });
+      expect(said.join("")).toBe("Looking. All done.");
+      expect(asked).toEqual(["outline"]);
+      // In the order asked, whatever order the runtime started them in.
+      expect(states.filter((state) => state.endsWith("running"))).toEqual([
+        ...["outline running", "madeUp running", "pageTree running"],
+      ]);
+      expect(requests).toHaveLength(2);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "hears from the stand-in runtime what the real one says",
+    async () => {
+      const real = await sent(reply, SCRIPT);
+      if (real.status !== "sent") throw new Error("Not sent");
+
+      const model = await fakeModel((call) => SCRIPT[call - 1] ?? {});
+      const program = fakeRuntime(join(tempDir, "program"), { model: model.address });
+      const fake = createCopilotRuntime({
+        ...{
+          userData: join(tempDir, "user-data"),
+          path: program.path,
+          swept: async () => undefined,
+        },
+      });
+      try {
+        const hold = await fake.hold();
+        if (hold.status !== "held") throw new Error("The stand-in didn't start");
+        const events: SessionEvent[] = [];
+        const options = sessionOptions(hold.folder, {
+          ...reply,
+          model: "any",
+          call: async () => LONG,
+          token: madeUpTokens.token,
+          onEvent: (event) => events.push(event),
+        });
+        const session = await openSession(hold, options, reply.tools);
+        if (session === "not-ours") throw new Error("Not ours");
+        await session.sendAndWait({ prompt: reply.message }, scaledTestTimeout(30_000));
+        expect(heard(events)).toEqual(heard(real.events));
+        expect(callsEnded(events)).toEqual(callsEnded(real.events));
+      } finally {
+        await fake.stop();
+      }
     },
     scaledTestTimeout(60_000),
   );

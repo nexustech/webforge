@@ -121,6 +121,7 @@ ${placeOf(site)}`}
                 <button
                   type="button"
                   className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-panel text-left hover:border-border-strong focus-visible:focus-ring disabled:opacity-60"
+                  // biome-ignore lint/plugin/no-bare-disabled: the card itself says its file is missing, and what to do.
                   disabled={site.missing}
                   onClick={() => onOpen(site)}
                 >

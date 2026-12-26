@@ -254,6 +254,13 @@ export const publish = {
     "This version has 1 thing to fix before it's published: restore it, fix it in Site Check, then publish.",
   "publish.republish.mustFix.other":
     "This version has {count} things to fix before it's published: restore it, fix them in Site Check, then publish.",
+  // What in the version stops it (#2882), as its preview says it (versionHistory.previewFailed).
+  "publish.republish.failed.image-too-tall":
+    "This version can't be published: the image “{image}” is too tall. An image can be up to {max} pixels tall. Restore the version, crop the image in Media, or replace it with a shorter one, then publish your site.",
+  "publish.republish.failed.unreadable-image":
+    "This version can't be published: the image “{image}” is larger than 50 megapixels, or its file is damaged. Restore the version, replace the image in Media, then publish your site.",
+  "publish.republish.failed.reserved-name":
+    "This version can't be published: Windows keeps the name of the page “{page}”, or its folder's, for itself. Restore the version, rename the page in the Pages panel, then publish your site.",
   // Your site is live: where, what the live check found, and Open and Copy Link.
   "publish.live.title": "Your Site Is Live",
   "publish.live.at": "Visitors can see it at {url}.",

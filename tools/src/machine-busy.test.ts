@@ -50,7 +50,7 @@ describe("report", () => {
         "  check:quick in stream-a (since 14:02)",
         "  e2e in STREAM-C (this worktree)",
         "  bench in an unknown worktree",
-        "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch>",
+        "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch> (-f only=quick: Check and the unit tests alone)",
       ].join("\n"),
     );
     expect(text).not.toContain(MAIN);
@@ -68,7 +68,7 @@ describe("report", () => {
       text: [
         "1 heavy run is going on this machine:",
         "  check:quick in stream-a (since 14:02, claimed)",
-        "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch>",
+        "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch> (-f only=quick: Check and the unit tests alone)",
       ].join("\n"),
       exitCode: 1,
     });

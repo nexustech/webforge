@@ -86,6 +86,14 @@ export const versions = {
   // Preview: the version's site in the browser, as it was.
   "versionHistory.preview": "Preview",
   "versionHistory.previewFailed": "{appName} couldn't preview the version. Try again.",
+  // What in the version stops its preview (#2882): a version can't be changed, so it's restored
+  // first. Republishing one says the same, then to publish (publish.republish.failed).
+  "versionHistory.previewFailed.image-too-tall":
+    "This version can't be previewed: the image “{image}” is too tall. An image can be up to {max} pixels tall. Restore the version, then crop the image in Media, or replace it with a shorter one.",
+  "versionHistory.previewFailed.unreadable-image":
+    "This version can't be previewed: the image “{image}” is larger than 50 megapixels, or its file is damaged. Restore the version, then replace the image in Media.",
+  "versionHistory.previewFailed.reserved-name":
+    "This version can't be previewed: Windows keeps the name of the page “{page}”, or its folder's, for itself. Restore the version, then rename the page in the Pages panel.",
   "versionHistory.newSiteName": "{site} ({version})",
   "versionHistory.openFailed.gone":
     "That version is no longer in this site, so it can't be opened. Choose another one.",
