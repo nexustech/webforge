@@ -109,6 +109,9 @@ const readsOn = (foreground: Oklch, background: Oklch, needed: number) =>
  * 3. the text, and Surface as large text needs it, for a mid-grey Surface that a vivid colour can't
  *    be read on as small text: never the text alone, which can leave a button the page's own colour.
  *
+ * When none of them can be met, as with a colour more vivid than a screen shows, it is black or
+ * white, whichever is further from Surface: one of the two always has 4.5:1 on it.
+ *
  * After the first, the theme's contrast check warns, and nothing is blocked (#312).
  */
 function asBrand(color: Oklch, palette: Palette, needed: number): readonly [Oklch, Oklch] {
@@ -128,8 +131,12 @@ function asBrand(color: Oklch, palette: Palette, needed: number): readonly [Oklc
     const brand = withText(color) ?? nearestLightness(color, withText);
     if (brand !== undefined) return brand;
   }
-  // Never reached with a colour a screen can show: only with one more vivid than any.
-  return [{ ...color, l: 0 }, light];
+  const ends = [
+    [{ l: 0, c: 0, h: color.h }, light],
+    [{ l: 1, c: 0, h: color.h }, dark],
+  ] as const;
+  const onSurface = ([end]: (typeof ends)[number]) => contrastRatio(end, palette["base-100"]);
+  return onSurface(ends[0]) >= onSurface(ends[1]) ? ends[0] : ends[1];
 }
 
 /**

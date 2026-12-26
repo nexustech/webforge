@@ -85,16 +85,14 @@ const imageOf = fc.array(
 
 const BLUE_BRAND = hexToOklch("#1f6feb");
 
-/** Light with greys of these lightnesses as Surface, Second and Third surface. */
-const withSurfaces = (first: number, second: number, third: number): ThemeTokens => ({
+/** Light with these as Surface, Second and Third surface. */
+const withSurfaces = (first: Oklch, second: Oklch, third: Oklch): ThemeTokens => ({
   ...DEFAULT_THEME,
-  colors: {
-    ...DEFAULT_THEME.colors,
-    "base-100": { l: first, c: 0, h: 0 },
-    "base-200": { l: second, c: 0, h: 0 },
-    "base-300": { l: third, c: 0, h: 0 },
-  },
+  colors: { ...DEFAULT_THEME.colors, "base-100": first, "base-200": second, "base-300": third },
 });
+
+/** Light with all three surfaces `page`'s colour. */
+const flatPage = (page: Oklch) => withSurfaces(page, page, page);
 
 describe("brand colours from an image (PG-2, F-DS-7)", () => {
   it("takes the commonest colourful colour as Brand, and others of different hues as accents", () => {
@@ -159,15 +157,42 @@ describe("brand colours from an image (PG-2, F-DS-7)", () => {
 
   it("read on Surface when someone's own surfaces are too far apart to suit all three (#2893)", () => {
     // White, and a Third surface darker than mid grey: no colour has 4.5:1 on both.
-    const apart = withSurfaces(1, 0.98, 0.45);
+    const apart = withSurfaces(
+      { l: 1, c: 0, h: 0 },
+      { l: 0.98, c: 0, h: 0 },
+      { l: 0.45, c: 0, h: 0 },
+    );
     const hard = hardToRead(brandedWith(apart, BLUE_BRAND).colors);
     expect(hard).toContain("primary on base-300");
     expect(hard.filter((pair) => !pair.endsWith("base-300"))).toEqual([]);
   });
 
-  it("stand out from a mid-grey page where a vivid colour can't be read as text (#2893)", () => {
+  it("are black or white, never the page's own colour, when no shade of a colour will do (#2893)", () => {
+    // More vivid than a screen shows, on each grey and some strong colours: every shade is clipped.
+    const vivid = [0, 60, 120, 180, 240, 300].map((h) => ({ l: 0.5, c: 0.4, h }));
+    const pages = [
+      ...Array.from({ length: 21 }, (_, at): Oklch => ({ l: at / 20, c: 0, h: 0 })),
+      ...["#ff0000", "#00a050", "#0066ff"].map(hexToOklch),
+    ];
+    let ends = 0;
+    for (const page of pages) {
+      for (const color of vivid) {
+        const { colors } = brandedWith(flatPage(page), color);
+        expect(contrastRatio(colors.primary, page), hexOf(page)).toBeGreaterThanOrEqual(AA_LARGE);
+        expect(
+          contrastRatio(colors["primary-content"], colors.primary),
+          hexOf(page),
+        ).toBeGreaterThanOrEqual(AA_TEXT);
+        if (colors.primary.c === 0) ends += 1;
+      }
+    }
+    // Some of these do come to it.
+    expect(ends).toBeGreaterThan(0);
+  });
+
+  it("stand out from a flat mid-grey page where a vivid colour can't be read as text (#2893)", () => {
     for (const hex of ["#ff0000", "#0066ff", "#cc00cc"]) {
-      const { colors } = brandedWith(withSurfaces(0.55, 0.55, 0.55), hexToOklch(hex));
+      const { colors } = brandedWith(flatPage({ l: 0.55, c: 0, h: 0 }), hexToOklch(hex));
       const onPage = contrastRatio(colors.primary, colors["base-100"]);
       expect(onPage, hex).toBeLessThan(AA_TEXT);
       // Still as large text needs, so its button never has the page's own colour.
