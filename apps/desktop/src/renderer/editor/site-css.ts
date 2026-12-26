@@ -659,8 +659,8 @@ export function connectSiteCss(
     updateSoon();
   });
   // Nor is any page rendered again for what a component drew, unless a change to it is still to be
-  // collected: its classes are compiled at once, as the drawing waits for them. Main compiles one at a time, so those
-  // that come during one are compiled together after it, not each in turn.
+  // collected: its classes are compiled at once, as the drawing waits for them. Main compiles one
+  // at a time, so those that come during one are compiled together after it, not each in turn.
   const stopDrawn = drawn.classes.subscribe(() => {
     failures = 0;
     if (underWay === 0) update();

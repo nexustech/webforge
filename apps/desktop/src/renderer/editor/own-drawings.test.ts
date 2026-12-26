@@ -427,6 +427,66 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(shown("a")).toEqual({ html: '<p class="p-9">3</p>' });
   });
 
+  it("gives each element a second of its own to wait", async () => {
+    const { asks, shown } = setUp([of(card, "a"), of(badge, "b")], { noCss: true });
+    await asks[0]?.answer(drawn('<p class="p-8">a</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2);
+    await asks[1]?.answer(drawn('<p class="p-9">b</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2);
+    expect(shown("a")).toEqual({ html: '<p class="p-8">a</p>' });
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2 - 1);
+    expect(shown("b")).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shown("b")).toEqual({ html: '<p class="p-9">b</p>' });
+  });
+
+  it("asks for the CSS of a drawing already styled too, as what it's there for may go", async () => {
+    const { asks, shown, drawings } = setUp([of(card, "a")], { noCss: true });
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "btn"]));
+    await asks[0]?.answer(drawn('<p class="btn">Buy</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="btn">Buy</p>' });
+    expect(drawings.classes.getState()).toContain("btn");
+  });
+
+  it("never shows a drawing that waited for its CSS once it no longer holds, or its source changed", async () => {
+    const { asks, shown, setTitle, edit, spoil, drawings } = setUp(
+      [of(card, "a", { title: "1" })],
+      { noCss: true },
+    );
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn('<p class="p-8">spoiled</p>'));
+    spoil();
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    await asks[2]?.answer(drawn('<p class="p-8">2</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+
+    setTitle("a", "3");
+    await asks[3]?.answer(drawn('<p class="p-9">3</p>'));
+    edit((_, site) => {
+      site.components[card.id] = { ...card, source: `${card.source}\n` };
+    });
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+  });
+
+  it("never brings back what an Undo took away, once what's shown no longer holds", async () => {
+    const { asks, shown, setTitle, session, spoil } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    session.history.undo();
+    spoil();
+    await asks[1]?.answer(drawn("<p>2</p>"));
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    expect(asks[2]?.props).toEqual({ title: "1" });
+    await asks[2]?.answer(drawn("<p>one</p>"));
+    expect(shown("a")).toEqual({ html: "<p>one</p>" });
+  });
+
   it("never shows a drawing that waited for its CSS once its element, or the canvas, has gone", async () => {
     const { engine, asks, edit, stop, drawings } = setUp([of(card, "a"), of(badge, "b")], {
       noCss: true,

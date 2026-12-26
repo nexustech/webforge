@@ -63,6 +63,15 @@ type Wanted = {
   readonly key: string;
 };
 
+/** A drawing in an element's place, and the {@link Wanted.key} it was drawn from. */
+type Placed = { readonly drawing: OwnDrawing; readonly key: string };
+
+/** One that waits for its CSS: its component as it was drawn, and what ends the wait. */
+type Held = Placed & {
+  readonly component: StoredComponent;
+  readonly timer: ReturnType<typeof setTimeout>;
+};
+
 /**
  * What an answer without a drawing says of the component, or undefined where it says nothing of
  * it: Webforge couldn't draw just then, so what was shown stays, and it's worth asking again.
@@ -139,13 +148,13 @@ function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wan
  *   for each letter, and a slow component holds up its own elements only.
  * - **The last drawing stays until the next comes,** kept here and not in the canvas, which draws
  *   every element anew for another list of components.
- * - **A drawing with classes the canvas has no CSS for yet waits for it,** a second at the most, so
- *   it's never seen unstyled first; what was there stays meanwhile.
+ * - **A drawing with classes the canvas has no CSS for yet waits for it,** a second at the most for
+ *   each element, so it's never seen unstyled first; what was there stays meanwhile.
  * - **What was drawn is kept by its values,** so a duplicate, an undo and a page shown again have
  *   theirs at once. Why something can't be drawn is kept too: with these values, or, when it's the
  *   component's own doing, until its source changes.
- * - **None of it is kept once main says some no longer holds,** as another component broke the view
- *   it was drawn in: what's shown stays while it's asked for again.
+ * - **None of it is kept once main says some no longer holds,** nor shown if it still waits, as
+ *   another component broke the view it was drawn in: what's shown stays while it's asked for again.
  */
 export function createOwnDrawings({
   draw,
@@ -198,23 +207,25 @@ export function createOwnDrawings({
   };
 
   /** Adds what `drawing` is styled with to the classes the canvas's CSS is compiled for. */
-  const collect = (drawing: OwnDrawing, shown: Iterable<OwnDrawing>) => {
+  const collect = (drawing: OwnDrawing, others: readonly Placed[]) => {
     const have = new Set(classes.getState());
     const found = classesOf(drawing).filter((name) => !have.has(name));
     if (found.length === 0) return;
     for (const name of found) have.add(name);
     // A page left keeps its classes, so it's styled when it's shown again, up to a point.
     // The latest drawing's come first, so a page with too many still styles what's being edited.
-    const next = have.size > CLASSES_MAX ? new Set([drawing, ...shown].flatMap(classesOf)) : have;
+    const next =
+      have.size > CLASSES_MAX
+        ? new Set([drawing, ...others.map((each) => each.drawing)].flatMap(classesOf))
+        : have;
     classes.setState([...next].slice(0, CLASSES_MAX), true);
   };
 
   const connect: OwnDrawings["connect"] = (engine) => {
     /** What each element on the page shows now: its last drawing, or why it has none. */
-    const shown = new Map<string, OwnDrawing>();
+    const shown = new Map<string, Placed>();
     /** The drawings to show in their places once the canvas has the CSS they need. */
-    const held = new Map<string, OwnDrawing>();
-    let unstyled: ReturnType<typeof setTimeout> | undefined;
+    const held = new Map<string, Held>();
     /** Each element on the page, as it's wanted now. */
     let wanted = new Map<string, Wanted>();
     /** The elements still to be drawn, by component id: the one asked for longest ago first. */
@@ -228,39 +239,39 @@ export function createOwnDrawings({
     /** Whether what no longer held was asked for again already since the page changed. */
     let askedSpoiled = false;
 
-    const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId));
+    const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId)?.drawing);
 
-    /** Drops what waits in the place of `nodeId`. The next to wait has a second of its own. */
+    /** Drops what waits in the place of `nodeId`. The next to wait there has a second of its own. */
     const drop = (nodeId: string) => {
+      clearTimeout(held.get(nodeId)?.timer);
       held.delete(nodeId);
-      if (held.size > 0) return;
-      clearTimeout(unstyled);
-      unstyled = undefined;
     };
 
-    /** Shows `next` in the place of `nodeId`, once it's styled. Returns whether that's a change. */
-    const show = (nodeId: string, next: OwnDrawing): boolean => {
-      if (held.get(nodeId) === next) return false;
-      const same = shown.get(nodeId) === next;
+    /** Shows `next`, drawn from `one`, in its place once it's styled. Returns whether that's a change. */
+    const show = ({ nodeId, key, component }: Wanted, next: OwnDrawing): boolean => {
+      if (held.get(nodeId)?.drawing === next) return false;
+      const same = shown.get(nodeId)?.drawing === next;
+      // Styled already or not: what its CSS is there for now may go.
+      if (!same) collect(next, [...shown.values(), ...held.values()]);
       if (same || isStyled(next)) {
         drop(nodeId);
-        shown.set(nodeId, next);
+        shown.set(nodeId, { drawing: next, key });
         return !same;
       }
-      held.set(nodeId, next);
-      // From the first that waits: typing on mustn't put it off.
-      unstyled ??= setTimeout(() => showHeld(() => true), UNSTYLED_MS);
-      collect(next, [...shown.values(), ...held.values()]);
+      // From when one first waited here: typing on mustn't put it off.
+      const timer =
+        held.get(nodeId)?.timer ?? setTimeout(() => showHeld((id) => id === nodeId), UNSTYLED_MS);
+      held.set(nodeId, { drawing: next, key, component, timer });
       return false;
     };
 
-    /** Shows the drawings that wait, of those `ready` to be. */
-    const showHeld = (isReady: (drawing: OwnDrawing) => boolean) => {
+    /** Shows the drawings that wait, of those `isReady` says may be shown. */
+    const showHeld = (isReady: (nodeId: string, drawing: OwnDrawing) => boolean) => {
       let changed = false;
-      for (const [nodeId, next] of held) {
-        if (!isReady(next)) continue;
+      for (const [nodeId, { drawing: next, key }] of held) {
+        if (!isReady(nodeId, next)) continue;
         drop(nodeId);
-        shown.set(nodeId, next);
+        shown.set(nodeId, { drawing: next, key });
         changed = true;
       }
       if (changed) tell();
@@ -294,14 +305,15 @@ export function createOwnDrawings({
         else if (answer !== UNTRUSTED || trust === untrusted) {
           keep(one, answer);
           // The values have changed since: a drawing shows all the same until theirs comes, so
-          // what's being typed is followed, unless theirs is here already or the component is
-          // another now. Why the old ones couldn't be drawn says nothing of these.
+          // what's being typed is followed, unless theirs is here or shown already (an Undo) or the
+          // component is another now. Why the old ones couldn't be drawn says nothing of these.
           const now = wanted.get(nodeId);
           if (
             "html" in answer &&
             now?.component === one.component &&
             known(now) === undefined &&
-            show(nodeId, answer)
+            shown.get(nodeId)?.key !== now.key &&
+            show(one, answer)
           ) {
             tell();
           }
@@ -318,7 +330,7 @@ export function createOwnDrawings({
         const drawn = known(one);
         if (drawn === undefined) continue;
         waiting.get(one.component.id)?.delete(one.nodeId);
-        changed = show(one.nodeId, drawn) || changed;
+        changed = show(one, drawn) || changed;
       }
       if (changed) tell();
     };
@@ -349,8 +361,8 @@ export function createOwnDrawings({
       for (const nodeId of shown.keys()) {
         if (!wanted.has(nodeId)) gone = shown.delete(nodeId) || gone;
       }
-      for (const nodeId of held.keys()) {
-        if (!wanted.has(nodeId)) drop(nodeId);
+      for (const [nodeId, { component }] of held) {
+        if (wanted.get(nodeId)?.component !== component) drop(nodeId);
       }
       if (gone) tell();
       clearTimeout(again);
@@ -360,7 +372,7 @@ export function createOwnDrawings({
     };
 
     const stop = [
-      styled.subscribe(() => showHeld(isStyled)),
+      styled.subscribe(() => showHeld((_, next) => isStyled(next))),
       engine.onStyled(() => {
         ready = true;
         for (const id of waiting.keys()) void drawNext(id);
@@ -375,6 +387,7 @@ export function createOwnDrawings({
       }),
       onSpoiled(() => {
         byValues = newByValues();
+        for (const nodeId of held.keys()) drop(nodeId);
         // At once the first time: two that break each other's view would go on and on.
         if (askedSpoiled) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
         else askAll();
@@ -385,7 +398,7 @@ export function createOwnDrawings({
     return () => {
       stopped = true;
       clearTimeout(again);
-      clearTimeout(unstyled);
+      for (const nodeId of held.keys()) drop(nodeId);
       for (const each of stop) each();
     };
   };
