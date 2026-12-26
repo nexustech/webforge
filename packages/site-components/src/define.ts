@@ -429,7 +429,7 @@ function build<const F extends Fields, const Variant extends string = never>(
     }
   }
   for (const { draws, when, whenParent } of def.ownSurface ?? []) {
-    const drawn = `draws its own surface ("${draws}")`;
+    const drawn = `draws its own surface (${JSON.stringify(draws)})`;
     for (const by of Object.keys(when ?? {})) {
       if (!Object.hasOwn(fields, by)) fail(`${drawn} by "${by}", which isn't a field`);
     }

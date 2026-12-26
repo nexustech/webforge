@@ -39,6 +39,8 @@ const announcementBar = defineSection({
     // Thin: its own small padding inside, which Padding adds to.
     padding: { top: "none", bottom: "none" },
   },
+  // What its frame fills it with, as data, for the contrast of text on it (#2935).
+  ownSurface: [{ draws: { ground: "neutral" }, when: { colors: "page" } }],
   frame: (values) =>
     values.colors === "inverse" ? "bg-base-100" : "bg-neutral text-neutral-content",
   // A landmark of its own, so a screen reader can find it, or skip it.

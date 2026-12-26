@@ -84,6 +84,25 @@ describe("a colour field's warning and Site Check's (#2945)", () => {
     }
   });
 
+  it("are on the ground a section's layout draws, not always the page (#2935)", () => {
+    const banner = { variant: "banner" };
+    const cases = [
+      // The colour a dark banner draws its title in, and the band's own.
+      ["CallToAction", { ...banner, lookTitleColor: "neutral-content" }, 0],
+      ["CallToAction", { ...banner, lookTitleColor: "neutral" }, 1],
+      ["CallToAction", { ...banner, lookTitleColor: "neutral", lookBackground: "base-100" }, 0],
+      ["CallToAction", { ...banner, lookTitleColor: "base-content", colors: "inverse" }, 0],
+      ["AnnouncementBar", { lookColor: "base-content" }, 1],
+      ["Hero", { variant: "background", lookTitleColor: "neutral" }, 1],
+      ["Newsletter", { lookColor: "secondary" }, 1],
+    ] as const;
+    for (const [type, props, count] of cases) {
+      const { panel, checked } = said(type, props);
+      expect(checked, `${type} ${JSON.stringify(props)}`).toHaveLength(count);
+      expect(panel, `${type} ${JSON.stringify(props)}`).toEqual(checked);
+    }
+  });
+
   it("are on a gradient's harder end for text on it", () => {
     const { warnings, panel, checked } = said("TextSection", {
       lookSubtitleColor: "secondary",

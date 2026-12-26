@@ -1429,7 +1429,14 @@
         "columns": [],
         "links": [],
         "contentWidth": "full"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "base-200"
+          }
+        }
+      ]
     },
     "FooterColumn": {
       "label": "Footer column",
@@ -3664,6 +3671,30 @@
         "field": "title"
       },
       "subtitleField": "text",
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "neutral"
+          },
+          "when": {
+            "variant": "background",
+            "overlayColor": "neutral"
+          }
+        },
+        {
+          "draws": {
+            "ground": "base-100"
+          },
+          "when": {
+            "variant": "background"
+          }
+        },
+        {
+          "draws": {
+            "ground": "base-200"
+          }
+        }
+      ],
       "opensPage": true
     },
     "TextSection": {
@@ -4343,7 +4374,26 @@
         }
       ],
       "titleField": "title",
-      "subtitleField": "text"
+      "subtitleField": "text",
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "base-200"
+          },
+          "when": {
+            "variant": "split"
+          }
+        },
+        {
+          "draws": {
+            "ground": "neutral"
+          },
+          "when": {
+            "variant": "banner",
+            "colors": "page"
+          }
+        }
+      ]
     },
     "Faq": {
       "label": "FAQ",
@@ -6581,7 +6631,14 @@
       "collects": {
         "what": "signup",
         "addressField": "action"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "base-200"
+          }
+        }
+      ]
     },
     "Form": {
       "label": "Form",
@@ -9566,6 +9623,16 @@
       "pictureBehind": [
         {
           "field": "backgroundImage"
+        }
+      ],
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "neutral"
+          },
+          "when": {
+            "colors": "page"
+          }
         }
       ],
       "expires": {

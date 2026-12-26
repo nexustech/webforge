@@ -541,3 +541,74 @@ describe("contrast on what a card draws itself on (#1641)", () => {
     expect(found("inverse")).toEqual([]);
   });
 });
+
+describe("contrast on a ground a section's layout draws (#2935)", () => {
+  /** The fields the rule finds on `nodes`, in a theme whose every pair passes. */
+  const found = (...nodes: ReturnType<typeof testNode>[]) =>
+    findIn(contrastRule, testSite(nodes, { theme: themeWithLightAccent().passing }))
+      .filter(({ place }) => place.kind === "element")
+      .map(({ key }) => key.split("/").slice(1).join("/"));
+  const banner = (id: string, props: Record<string, unknown>) =>
+    testNode("CallToAction", id, { variant: "banner", ...props });
+
+  it("measures a banner's title on its dark band, not the page", () => {
+    expect(
+      found(
+        // The colour it draws in without one, and the band's own.
+        banner("light", { lookTitleColor: "neutral-content" }),
+        banner("dark", { lookTitleColor: "neutral" }),
+      ),
+    ).toEqual(["dark/lookTitleColor"]);
+  });
+
+  it("measures a Reversed banner, or one with a background of its own, on that", () => {
+    expect(
+      found(
+        // On the page's colour, as it was: light on light.
+        banner("filled", { lookTitleColor: "neutral-content", lookBackground: "base-100" }),
+        banner("filled dark", { lookTitleColor: "neutral", lookBackground: "base-100" }),
+        banner("reversed", { lookTitleColor: "base-content", colors: "inverse" }),
+        banner("reversed light", { lookTitleColor: "base-100", colors: "inverse" }),
+      ),
+    ).toEqual(["filled/lookTitleColor", "reversed light/lookTitleColor"]);
+  });
+
+  it("measures an Announcement bar's text on its band, and nothing over a Hero's picture", () => {
+    expect(
+      found(
+        testNode("AnnouncementBar", "bar", { lookColor: "base-content" }),
+        testNode("AnnouncementBar", "light bar", { lookColor: "neutral-content" }),
+        testNode("Hero", "waiting", { variant: "background", lookTitleColor: "neutral" }),
+        testNode("Hero", "pictured", {
+          variant: "background",
+          image: { mediaId: "loaves" },
+          lookTitleColor: "neutral",
+        }),
+      ),
+    ).toEqual(["bar/lookColor", "waiting/lookTitleColor"]);
+  });
+
+  it("measures text in a Footer column on the Footer's surface", () => {
+    const { passing } = themeWithLightAccent();
+    // The second surface as dark as text on the page: only what's on it can't be read.
+    const theme = {
+      ...passing,
+      colors: { ...passing.colors, "base-200": passing.colors["base-content"] },
+    };
+    const site = testSite([], { theme });
+    site.layout.footer = [
+      testNode("Footer", "footer", {
+        columns: [
+          testNode("FooterColumn", "column", {
+            content: [testNode("Text", "text", { lookColor: "base-content" })],
+          }),
+        ],
+      }),
+    ];
+    expect(
+      findIn(contrastRule, site).flatMap(({ place }) =>
+        place.kind === "element" ? [place.nodeId] : [],
+      ),
+    ).toEqual(["text"]);
+  });
+});

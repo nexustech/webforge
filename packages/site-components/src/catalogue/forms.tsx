@@ -284,6 +284,9 @@ const newsletter = defineSection({
     emailName: "email",
     contentWidth: "wide",
   },
+  // As data too, for the contrast of text on it (#2935). In a Footer column it has the same ground,
+  // the Footer's.
+  ownSurface: [{ draws: { ground: "base-200" } }],
   frame: () => "bg-base-200",
   // In a Footer column (5.39): its title, text and form one under another, without its frame.
   column: ({ id, values, context }) => (

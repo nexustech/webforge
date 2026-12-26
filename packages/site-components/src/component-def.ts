@@ -145,8 +145,8 @@ export type ComponentDef = {
   readonly collects?: Collects;
   /**
    * The surfaces it draws itself on, besides its Appearance's (#1641), by its fields: a card that
-   * takes the theme's colours in turn, or one in the other palette's. The colour field and Site
-   * Check measure text in it on them (`ownSurfaceOf`). None for a component that sits on its parent's.
+   * takes the theme's colours in turn, one in the other palette's, or a layout with a ground of its
+   * own (a Call to action's banner, #2935). The colour field and Site Check measure text in it on them (`ownSurfaceOf`). None for a component that sits on its parent's.
    */
   readonly ownSurface?: readonly OwnSurface[];
   /** It shows something from another site, a video or a map, which may set cookies (#1995). */

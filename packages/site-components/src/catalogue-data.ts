@@ -5,6 +5,7 @@
 // is stale.
 
 import {
+  COLOR_ROLES,
   type FieldData,
   fieldDataSchema,
   type SnapshotComponent,
@@ -157,7 +158,10 @@ export const catalogueComponentSchema = z.strictObject({
   ownSurface: z
     .array(
       z.strictObject({
-        draws: z.enum(["turns", "flipped"]),
+        draws: z.union([
+          z.enum(["turns", "flipped"]),
+          z.strictObject({ ground: z.enum(COLOR_ROLES) }),
+        ]),
         when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
         whenParent: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
       }),
