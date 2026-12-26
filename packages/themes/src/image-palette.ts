@@ -1,6 +1,6 @@
 import type { Oklch, ThemeTokens } from "@webforge/model";
 import { contrastRatio, type Lab, labDistance, rgbToOklch, toLab, toOklch } from "./colors.js";
-import { AA_LARGE, AA_TEXT } from "./contrast.js";
+import { AA_LARGE, AA_TEXT, drawnColor, nearestLightness, SURFACES } from "./contrast.js";
 
 /** One of an image's main colours, and how much of the image it covers (0–1). */
 export type ImageColour = { readonly color: Oklch; readonly share: number };
@@ -87,32 +87,49 @@ const hueGap = (a: number, b: number) => {
   return Math.min(gap, 360 - gap);
 };
 
-/** `color`, made light or dark enough in steps, keeping its hue, until `passes` says it does. */
-function adjusted(color: Oklch, darker: boolean, passes: (color: Oklch) => boolean): Oklch {
-  let next = color;
-  for (let step = 0; step < 100 && !passes(next); step += 1) {
-    const l = Math.min(1, Math.max(0, next.l + (darker ? -0.01 : 0.01)));
-    if (l === next.l) break;
-    next = { ...next, l };
-  }
-  return next;
-}
+/** A palette's colours: the page's, or reversed sections'. */
+type Palette = ThemeTokens["colors"];
+
+/** Whether `foreground` reads on `background`, as they are stored and as a screen draws them. */
+const readsOn = (foreground: Oklch, background: Oklch, needed: number) =>
+  contrastRatio(foreground, background) >= needed &&
+  contrastRatio(drawnColor(foreground), drawnColor(background)) >= needed;
 
 /**
- * `color` as a brand colour on `surface`, with its text: readable as `needed` contrast on the
- * surface (the main colour is text on it, outline buttons' labels; the accents are large
- * text), and its text, the lighter or darker of two in its own hue, readable on it (4.5:1).
+ * `color` as a brand colour of `palette`, with its text, the light or the dark of two in its own
+ * hue: as it is when it reads, or at the nearest lightness, darker or lighter, that does. Its hue
+ * and chroma are kept.
+ *
+ * It reads when it has `needed` contrast on the surfaces (the main colour is text on them, outline
+ * buttons' labels; the accents are large text) and its text has 4.5:1 on it, both at once: moved
+ * for one and then for the other, a colour stops reading on the surfaces (#2893). Tried in order:
+ *
+ * 1. all three surfaces and the text, which some lightness always meets on a built-in theme;
+ * 2. Surface and the text, for surfaces a person chose too far apart for any colour to suit all;
+ * 3. the text, and Surface as large text needs it, for a mid-grey Surface that a vivid colour can't
+ *    be read on as small text: never the text alone, which can leave a button the page's own colour.
+ *
+ * After the first, the theme's contrast check warns, and nothing is blocked (#312).
  */
-function asBrand(color: Oklch, surface: Oklch, needed: number): readonly [Oklch, Oklch] {
-  // On a light surface a colour reads by being darker; on a dark one, lighter.
-  const darker = surface.l > 0.5;
-  const onSurface = adjusted(color, darker, (each) => contrastRatio(each, surface) >= needed);
+function asBrand(color: Oklch, palette: Palette, needed: number): readonly [Oklch, Oklch] {
   const light: Oklch = { l: 0.98, c: Math.min(0.02, color.c), h: color.h };
   const dark: Oklch = { l: 0.22, c: Math.min(0.04, color.c), h: color.h };
-  const text = contrastRatio(light, onSurface) >= contrastRatio(dark, onSurface) ? light : dark;
-  // Away from its text until the text reads well on it.
-  const brand = adjusted(onSurface, text === light, (each) => contrastRatio(text, each) >= AA_TEXT);
-  return [brand, text];
+  const tries = [
+    [SURFACES, needed],
+    [["base-100"], needed],
+    [["base-100"], AA_LARGE],
+  ] as const;
+  for (const [surfaces, ratio] of tries) {
+    const withText = (shade: Oklch): readonly [Oklch, Oklch] | undefined => {
+      if (!surfaces.every((surface) => readsOn(shade, palette[surface], ratio))) return undefined;
+      const text = [light, dark].find((each) => readsOn(each, shade, AA_TEXT));
+      return text === undefined ? undefined : [shade, text];
+    };
+    const brand = withText(color) ?? nearestLightness(color, withText);
+    if (brand !== undefined) return brand;
+  }
+  // Never reached with a colour a screen can show: only with one more vivid than any.
+  return [{ ...color, l: 0 }, light];
 }
 
 /**
@@ -148,17 +165,17 @@ export function brandFromImage(
     const turn = turns[chosen.length - 1] ?? 180;
     chosen.push({ l: brand.l, c: Math.max(brand.c, GREY * 2), h: (brand.h + turn) % 360 });
   }
-  return fitted([chosen[0], chosen[1], chosen[2]] as const, theme.colors["base-100"]);
+  return fitted([chosen[0], chosen[1], chosen[2]] as const, theme.colors);
 }
 
-/** Brand, Accent and Second accent `colours`, each fitted to `surface` with its text (asBrand). */
+/** Brand, Accent and Second accent `colours`, each fitted to `palette` with its text (asBrand). */
 function fitted(
   colours: readonly [Oklch | undefined, Oklch | undefined, Oklch | undefined],
-  surface: Oklch,
+  palette: Palette,
 ): BrandProposal {
-  const [primary, primaryText] = asBrand(colours[0] as Oklch, surface, AA_TEXT);
-  const [secondary, secondaryText] = asBrand(colours[1] as Oklch, surface, AA_LARGE);
-  const [accent, accentText] = asBrand(colours[2] as Oklch, surface, AA_LARGE);
+  const [primary, primaryText] = asBrand(colours[0] as Oklch, palette, AA_TEXT);
+  const [secondary, secondaryText] = asBrand(colours[1] as Oklch, palette, AA_LARGE);
+  const [accent, accentText] = asBrand(colours[2] as Oklch, palette, AA_LARGE);
   return {
     primary,
     "primary-content": primaryText,
@@ -172,7 +189,7 @@ function fitted(
 /**
  * The brand colours of reversed sections for a `proposal` on `theme` (#462 review): each in the
  * proposal's hue and chroma at the lightness reversed sections have it (#200), then fitted to the
- * reversed surface with its text, as the page's are. Undefined for a theme without reversed colours
+ * reversed surfaces with its text, as the page's are. Undefined for a theme without reversed colours
  * of its own, which shows its page colours there.
  */
 export function reversedBrand(
@@ -186,7 +203,7 @@ export function reversedBrand(
     c: proposal[role].c,
     h: proposal[role].h,
   });
-  return fitted([at("primary"), at("secondary"), at("accent")], reversed["base-100"]);
+  return fitted([at("primary"), at("secondary"), at("accent")], reversed);
 }
 
 /**

@@ -1,4 +1,10 @@
-import { CURATED_THEMES, contrastRatio, themePreset } from "@webforge/themes";
+import {
+  CURATED_THEMES,
+  contrastIssues,
+  contrastRatio,
+  THEME_PRESETS,
+  themePreset,
+} from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import {
@@ -174,6 +180,31 @@ describe("the quick start's colours (QS-1)", () => {
       expect(quickStartRequest(answers({ colours }), "My site").themeTokens).toEqual(
         themeOf(answers({ colours })),
       );
+    }
+  });
+});
+
+describe("a new site's colours, whichever are chosen (#2893)", () => {
+  it("are never hard to read: a ready palette, a brand colour or a logo, on any theme", () => {
+    const logo = [
+      { color: { l: 0.9, c: 0.18, h: 100 }, share: 0.7 },
+      { color: { l: 0.55, c: 0.2, h: 260 }, share: 0.3 },
+    ];
+    for (const { preset: theme } of THEME_PRESETS) {
+      const choices: QuickStartAnswers["colours"][] = [
+        { kind: "theme" },
+        ...palettesFor(theme).map((preset) => ({ kind: "palette", preset }) as const),
+        ...["#1f6feb", "#e67e22", "#f1c40f", "#ffffff", "#000000", "#808080"].map(
+          (hex) => ({ kind: "colour", hex }) as const,
+        ),
+        { kind: "logo", colours: logo },
+      ];
+      for (const colours of choices) {
+        expect(
+          contrastIssues(themeOf(answers({ theme, colours }))),
+          `${theme} ${JSON.stringify(colours)}`,
+        ).toEqual([]);
+      }
     }
   });
 });

@@ -69,6 +69,10 @@ describe("the Theme tab's fields (5.57)", () => {
   it("warns of no colour on a new site, so marks no folded group (#2879)", () => {
     for (const theme of THEME_PRESETS) {
       expect(warnedColours(theme), theme.preset).toEqual([]);
+      // Begun with a brand colour in Start a Site (#2893).
+      const brand = brandFromImage([{ color: hexToOklch("#f1c40f"), share: 1 }], theme);
+      if (brand === undefined) throw new Error("no brand from the colour");
+      expect(warnedColours(brandedTheme(theme, brand)), theme.preset).toEqual([]);
     }
   });
 
