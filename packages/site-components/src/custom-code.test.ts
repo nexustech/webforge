@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeCustomCode } from "./custom-code.js";
+import { CUSTOM_CODE_ATTRIBUTES, CUSTOM_CODE_TAGS, sanitizeCustomCode } from "./custom-code.js";
 
 // Custom Code as the editor shows it (F-ED-15): known ways of running or loading something from
 // markup, each removed, while the markup people write shows.
@@ -120,5 +120,121 @@ describe("sanitizeCustomCode (2.11)", () => {
   it("keeps a same-document url(), quoted or with a colour after it (S22)", () => {
     const code = `<svg><rect fill="url('#g') red" clip-path="url( #c )" stroke="#333"></rect></svg>`;
     expect(sanitizeCustomCode(code)).toBe(code);
+  });
+
+  it("keeps a drawing's gradients, with what they're drawn with (#2833)", () => {
+    const code =
+      '<svg viewBox="0 0 90 30"><defs>' +
+      '<linearGradient id="l" x1="0" x2="1" gradientUnits="objectBoundingBox" spreadMethod="reflect">' +
+      '<stop offset="0" stop-color="red"></stop></linearGradient>' +
+      '<radialGradient id="r" cx=".5" fx=".2" fy=".3" fr=".1" gradientTransform="rotate(9)">' +
+      '<stop offset="1" stop-color="blue"></stop></radialGradient></defs>' +
+      '<g><rect fill="url(#l)"></rect><rect fill="url(#r)"></rect></g></svg>';
+
+    // Attributes come out in lower case: the browser's parser gives SVG's their capitals back.
+    const lowerCased = code.replace(
+      /viewBox|gradientUnits|spreadMethod|gradientTransform/g,
+      (name) => name.toLowerCase(),
+    );
+    expect(sanitizeCustomCode(code)).toBe(lowerCased);
+  });
+
+  // Its clip isn't kept, nor painted over it as a shape of its own.
+  it.each([
+    [
+      "as Adobe Illustrator writes it",
+      '<clipPath id="c">\n<use xlink:href="#d" style="overflow:visible;"/>\n</clipPath>',
+    ],
+    ["with a shape", '<clipPath id="c" clipPathUnits="userSpaceOnUse"><rect></rect></clipPath>'],
+  ])("shows a clipped drawing uncut, its clip %s (#2833)", (_name, clip) => {
+    const drawing =
+      '<g clip-path="url(#c)"><rect fill="red"></rect></g>' +
+      '<rect style="fill:url(#a);clip-path:url(#c)"></rect></svg>';
+    expect(sanitizeCustomCode(`<svg>${clip}${drawing}`)).toBe(`<svg>${drawing}`);
+  });
+
+  it("keeps a dashed line, and a drawing's text where and as it's set (#2892)", () => {
+    const code =
+      '<svg preserveaspectratio="none"><path d="M0 0h9" stroke-dasharray="2 1" ' +
+      'stroke-dashoffset="1" stroke-miterlimit="2"></path>' +
+      '<text dx="1" dy="2" text-anchor="middle" dominant-baseline="central" font-family="serif" ' +
+      'font-size="9" font-style="italic" font-weight="700" letter-spacing="1">Rosa</text></svg>';
+    expect(sanitizeCustomCode(code)).toBe(code);
+  });
+
+  it.each([
+    ["with other styles", "fill:url(#a);stroke:red", "fill:url(#a);stroke:red"],
+    ["in capitals, spaced and quoted", "FILL : URL( '#a' ) red", "FILL:URL( '#a' ) red"],
+    [
+      "on new lines",
+      "\n stroke: url(#a);\n clip-path: url(#c);\n",
+      "stroke:url(#a);clip-path:url(#c)",
+    ],
+    [
+      "beside a colour in brackets and a quoted font",
+      "fill:url(#a) rgb(1 2 3);font-family:'Open Sans, Arial'",
+      "fill:url(#a) rgb(1 2 3);font-family:'Open Sans, Arial'",
+    ],
+  ])("keeps a gradient or clip set in a style, %s (#2892)", (_name, style, expected) => {
+    expect(sanitizeCustomCode(`<svg><rect style="${style}"></rect></svg>`)).toBe(
+      `<svg><rect style="${expected}"></rect></svg>`,
+    );
+  });
+
+  it.each(["Dégradé_sans_nom_2", "De\u0301grade\u0301", "Безымянный_градиент", "渐变-1"])(
+    "keeps a gradient a drawing program named in its own language: %s (#2892)",
+    (id) => {
+      const code =
+        `<svg><linearGradient id="${id}"></linearGradient>` +
+        `<linearGradient id="b" href="#${id}"></linearGradient>` +
+        `<rect fill="url(#${id})"></rect><rect style="fill:url(#${id})"></rect></svg>`;
+      expect(sanitizeCustomCode(code)).toBe(code);
+    },
+  );
+
+  it("keeps a gradient's link to another in the same code (#2892)", () => {
+    const code =
+      '<svg><linearGradient id="a" href="#b"></linearGradient>' +
+      '<radialGradient id="c" xlink:href="#b"></radialGradient></svg>';
+    expect(sanitizeCustomCode(code)).toBe(code);
+  });
+});
+
+/** A value for each attribute that keeps only some; any other keeps "1". */
+const KEPT_VALUES: Readonly<Record<string, string>> = {
+  style: "color:red",
+  target: "_blank",
+  rel: "noopener noreferrer",
+  href: "#a",
+  "xlink:href": "#a",
+};
+
+// A name written as the parser never hands it over would match nothing, and say nothing (#2833).
+describe("Custom Code's lists hold only names that can match", () => {
+  it.each(CUSTOM_CODE_TAGS)("keeps <%s> inside an SVG, as it's listed", (tag) => {
+    expect(sanitizeCustomCode(`<svg><${tag}></${tag}></svg>`)).toMatch(
+      new RegExp(`^<svg><${tag}(?: />|>)`),
+    );
+  });
+
+  // SVG's own names have capitals, and mean nothing outside one.
+  it.each(CUSTOM_CODE_TAGS.filter((tag) => tag === tag.toLowerCase()))(
+    "keeps <%s> outside an SVG",
+    (tag) => {
+      expect(sanitizeCustomCode(`<${tag}></${tag}>`)).toMatch(new RegExp(`^<${tag}(?: />|>)`));
+    },
+  );
+
+  it.each(
+    Object.entries(CUSTOM_CODE_ATTRIBUTES).flatMap(([tag, names]) =>
+      names.map((name) => [name.replace("*", "label"), tag === "*" ? "svg" : tag] as const),
+    ),
+  )("keeps %s on <%s>", (name, tag) => {
+    const value = KEPT_VALUES[name] ?? "1";
+    // A link says how it opens in both or neither.
+    const others = name === "rel" ? ' target="_blank"' : "";
+    expect(
+      sanitizeCustomCode(`<svg><${tag}${others} ${name}="${value}"></${tag}></svg>`),
+    ).toContain(` ${name}="${value}"`);
   });
 });

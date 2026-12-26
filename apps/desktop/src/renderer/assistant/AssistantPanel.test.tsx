@@ -4,6 +4,7 @@ import type userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openedDialog } from "../shell/opened-dialog.test-helper.js";
 import { shown } from "../testing/assistant-panel.test-helper.js";
 import {
   earlierTurn,
@@ -160,7 +161,7 @@ describe("the assistant's panel (6.9c)", () => {
       status: serverStatus("ai.example.org"),
     });
     const enable = vi.spyOn(moved.api, "setEnabled");
-    const consent = within(await screen.findByRole("dialog", { name: "Turn On the Assistant?" }));
+    const consent = await openedDialog("Turn On the Assistant?");
     expect(consent.getByText(/server at ai.example.org/)).toBeDefined();
     await moved.user.click(consent.getByRole("button", { name: "Turn On" }));
     expect(enable).toHaveBeenCalledWith(true, FAKE_STATUS.consentVersion);
@@ -172,12 +173,8 @@ describe("the assistant's panel (6.9c)", () => {
     async function failed() {
       const { api, user } = shown({ status: serverStatus("ai.example.org") });
       const enable = vi.spyOn(api, "setEnabled").mockRejectedValueOnce(new Error("disk"));
-      await user.click(
-        within(await screen.findByRole("dialog", { name: "Turn On the Assistant?" })).getByRole(
-          "button",
-          { name: "Turn On" },
-        ),
-      );
+      const consent = await openedDialog("Turn On the Assistant?");
+      await user.click(consent.getByRole("button", { name: "Turn On" }));
       expect((await screen.findByRole("alert")).textContent).toBe(NOT_ON);
       // The question gave way to it, so the panel can be read and used.
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -189,7 +186,7 @@ describe("the assistant's panel (6.9c)", () => {
       const again = Promise.withResolvers<typeof FAKE_STATUS>();
       enable.mockReturnValueOnce(again.promise);
       await user.click(screen.getByRole("button", { name: "Turn On" }));
-      const consent = within(screen.getByRole("dialog", { name: "Turn On the Assistant?" }));
+      const consent = await openedDialog("Turn On the Assistant?");
       await user.click(consent.getByRole("button", { name: "Turn On" }));
       expect(screen.queryByText(NOT_ON)).toBeNull();
       await act(async () => again.reject(new Error("disk")));

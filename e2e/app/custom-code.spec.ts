@@ -38,3 +38,99 @@ test("adds Custom Code in Advanced mode, shows its HTML without scripts, keeps i
   await expect(custom).toBeVisible();
   await expect(item("Custom Code")).toHaveCount(0);
 });
+
+/** A drawing with a gradient by attribute, one in a style by way of another, and a clip, which isn't kept. */
+const DRAWING =
+  '<svg id="drawing" viewBox="0 0 90 30" width="90"><defs>' +
+  '<linearGradient id="a" gradientUnits="userSpaceOnUse" x2="30"><stop stop-color="red"/>' +
+  '<stop offset="1" stop-color="blue"/></linearGradient><radialGradient id="b" href="#a"/>' +
+  '<clipPath id="c" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>' +
+  '</defs><rect width="30" height="30" fill="url(#a)" clip-path="url(#c)"/>' +
+  '<rect x="30" width="30" height="30" style="fill:url(#b);stroke:url(#a);clip-path:url(#c)"/></svg>';
+
+test.describe(() => {
+  test.use({
+    siteFile: {
+      name: "Drawing",
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content.push({ type: "CustomCode", props: { id: "drawing-code", code: DRAWING } });
+      },
+    },
+  });
+
+  test("shows an SVG's gradients, which ask for nothing, and what it clips uncut (#2833, #2892)", async ({
+    page,
+  }) => {
+    const { canvas } = editor(page);
+    const drawing = canvas.locator("#drawing");
+    await expect(drawing).toBeVisible();
+
+    // What the browser made of the cleaned code: SVG's own elements, their attributes read.
+    const read = await drawing.evaluate((svg) => {
+      const byId = (id: string) => svg.querySelector(`#${id}`);
+      const [linear, radial] = [byId("a"), byId("b")];
+      return {
+        kinds: [linear, radial].map((element) => element?.constructor.name),
+        units: linear?.getAttribute("gradientUnits"),
+        clips: svg.querySelectorAll("clipPath, circle").length,
+        from: radial?.getAttribute("href"),
+        fills: [...svg.querySelectorAll(":scope > rect")].map((rect) => {
+          const { fill, stroke } = getComputedStyle(rect);
+          return [fill, stroke];
+        }),
+      };
+    });
+    expect(read).toEqual({
+      kinds: ["SVGLinearGradientElement", "SVGRadialGradientElement"],
+      units: "userSpaceOnUse",
+      clips: 0,
+      from: "#a",
+      fills: [
+        ['url("#a")', "none"],
+        ['url("#b")', 'url("#a")'],
+      ],
+    });
+
+    // What the canvas asks for from here, and the web addresses its content policy refuses.
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (request.frame() !== page.mainFrame()) requests.push(request.url());
+    });
+    const body = canvas.locator("body");
+    await body.evaluate(({ ownerDocument }) => {
+      ownerDocument.addEventListener("securitypolicyviolation", ({ blockedURI }) => {
+        ownerDocument.body.dataset.refused = `${ownerDocument.body.dataset.refused ?? ""}${blockedURI} `;
+      });
+    });
+    /** Puts `html` at the end of the canvas's page, and waits until it's drawn. */
+    const draw = (html: string) =>
+      body.evaluate(async (element, code) => {
+        const holder = element.ownerDocument.createElement("div");
+        holder.innerHTML = code;
+        element.append(holder);
+        for (const _ of [1, 2]) await new Promise((drawn) => requestAnimationFrame(drawn));
+      }, html);
+    const picture = (address: string) =>
+      draw(`<div style="height:20px;background-image:url(${address})"></div>`);
+
+    // Drawn afresh, then a picture of the app's own and one on the web: once those are told of,
+    // anything the drawing asked for would have been too.
+    await draw(await drawing.evaluate((svg) => svg.outerHTML));
+    await picture("after-the-drawing.png");
+    await picture("https://example.com/a.png");
+    await expect(body).toHaveAttribute("data-refused", "https://example.com/a.png ");
+    const controls = [
+      expect.stringMatching(/after-the-drawing\.png$/),
+      // Told of though it's refused.
+      "https://example.com/a.png",
+    ];
+    await expect.poll(() => requests).toEqual(controls);
+
+    // Where `url(#a)` does ask, for the page's own address, it's told of: the reason a style may
+    // have one only in what paints and clips.
+    await picture("#a");
+    await expect.poll(() => requests).toEqual([...controls, expect.any(String)]);
+  });
+});
