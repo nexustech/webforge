@@ -8,7 +8,6 @@
     "./plain-text": "./src/plain-text.ts",
     "./escape": "./src/escape.ts",
     "./emitter": "./src/emitter.ts",
-    "./recently-used": "./src/recently-used.ts",
     "./testing": "./src/testing.ts"
   },
   "devDependencies": {

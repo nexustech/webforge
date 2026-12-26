@@ -1,4 +1,4 @@
-import { createRecentlyUsed } from "@webforge/model/recently-used";
+import { createRecentlyUsed } from "@webforge/model";
 import type { RootOptions } from "react-dom/client";
 import {
   type ErrorDetails,
