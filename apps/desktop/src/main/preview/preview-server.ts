@@ -403,6 +403,9 @@ export function createPreviewServer(
   /** Takes a browser to the editor's page. */
   const move = (stream: ServerResponse, watcher: Watcher) => {
     watcher.owed = false;
+    // Told that the page isn't there, by one with no script, it's never seen anywhere else: the
+    // page it was on is the person's to go back to.
+    if (!files.has(shown.page)) shown.from.delete(watcher.tab);
     tell(stream, "show", { page: shown.page });
   };
 
@@ -741,10 +744,9 @@ export function createPreviewServer(
           owe(stream, watcher);
           continue;
         }
-        // Back at its own page, one that was owed a move hasn't been told what changed.
-        const behind = watcher.owed && watcher.page === page;
         move(stream, watcher);
-        if (behind) catchUp(stream, watcher);
+        // Back at its own page, one that was owed a move may not have been told what changed.
+        if (watcher.page === page) catchUp(stream, watcher);
       }
     },
     failed(message, openBefore, more = false) {

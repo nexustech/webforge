@@ -583,6 +583,47 @@ describe("a browser already open, and a page that isn't in the last build (#2881
     await expect.poll(() => home.told).toEqual([STAY, SHOW(HOME), missed]);
   });
 
+  it.each([
+    ["its own page", []],
+    ["another page, then its own", [ABOUT]],
+  ])(
+    "catches up when the editor goes on to %s before it has gone (it's hidden)",
+    async (_what, before) => {
+      const { finish, preview, home } = await movedToNew();
+      // Its page changes with the build, which it isn't told, as it's to go to the new one.
+      finish(ADDED);
+      await expect.poll(() => home.told).toEqual([STAY, SHOW(NEW)]);
+      for (const path of [...before, HOME]) preview.show(path);
+      await expect
+        .poll(() => home.told)
+        .toEqual([STAY, SHOW(NEW), ...before.map(SHOW), SHOW(HOME), RELOAD]);
+    },
+  );
+
+  it("can go back to its page by its address, once told the new one isn't in the preview", async () => {
+    const { asked, finish, edit, preview, port, home } = await movedToNew();
+    finish(changing(HOME, page("Two")));
+    await expect.poll(() => home.told).toEqual([STAY, SHOW(NEW)]);
+    home.stop();
+    const typed = await tabAt(preview, port, HOME, "open");
+    // The same for one whose page reloads as the move waits, with no build left to wait for.
+    preview.show("gone.html");
+    await edit("Three");
+    await asked(3);
+    preview.show(NEW);
+    await expect.poll(() => typed.told.at(-1)).toEqual(STAY);
+    typed.stop();
+    await watched(preview, 0);
+    finish(changing(ABOUT, page("Three")));
+    await expect.poll(async () => (await get(port, `${preview.base}${NEW}`)).status).toBe(404);
+    const taken = await tabAt(preview, port, HOME, "open");
+    await expect.poll(() => taken.told).toEqual([SHOW(NEW)]);
+    taken.stop();
+    const again = await tabAt(preview, port, HOME, "open");
+    preview.update(changing(HOME, page("Four")));
+    await expect.poll(() => again.told).toEqual([HOME_CHANGED]);
+  });
+
   it("stays where the person has gone since by a link, and takes the build's changes", async () => {
     const { finish, preview, port, home } = await movedToNew();
     home.stop();

@@ -145,6 +145,37 @@ test("a page just added is shown in the browser, already open or opened at it (#
   await expect(weddings).toHaveTitle(/^Weddings/);
 });
 
+test("a hidden browser is up to date once shown, a page added and the editor back home (#2881)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const site = await context.newPage();
+  const url = await previewAddress(app, page);
+  const connected = site.waitForResponse(/__webforge\/events/);
+  await openPreview(site, url);
+  await connected;
+  // Playwright's pages are never hidden: its script is told that this one is, as by the browser.
+  const setHidden = (hidden: boolean) =>
+    site.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await setHidden(true);
+  await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
+  await addBlankPage(page, "Catering");
+  const added = url.replace("index.html", "catering.html");
+  await expect.poll(async () => (await context.request.get(added)).status()).toBe(200);
+  await page.getByRole("combobox", { name: "Page shown" }).selectOption({ label: "Home" });
+  await expect(editor(page).canvas.locator("h1")).toHaveText("Welcome to our business");
+  const link = site.getByRole("link", { name: "Catering" });
+  await expect(link).toHaveCount(0);
+
+  await setHidden(false);
+  await expect(link.first()).toBeVisible({ timeout: 15_000 });
+  await expect(site).toHaveURL(/\/index\.html$/);
+});
+
 /**
  * Times each stylesheet swap in the page (Phase 3 exit, #622): from the preview's `css` event
  * reaching it to the new stylesheet's `load`, which fires once its rules apply. That is the page's
