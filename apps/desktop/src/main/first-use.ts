@@ -25,21 +25,19 @@ export type FirstUse<T> = {
 export function firstUse<T>(load: () => Promise<T>): FirstUse<T> {
   const once = onceUntilFailure(load);
   let made: { readonly part: T } | undefined;
-  /** The load under way, which is the queue: what waits on it goes on in the order it asked. */
+  /** The last load, which is the queue while it's under way: what waits on it goes on in the order it asked. */
   let loading: Promise<T> | undefined;
 
   const get = () => {
     const asked = once();
-    if (made === undefined && asked !== loading) {
+    if (asked !== loading) {
       loading = asked;
       // First in the queue, so nothing asked for from now on goes ahead of what waits.
       asked.then(
         (part) => {
           made = { part };
         },
-        () => {
-          if (loading === asked) loading = undefined;
-        },
+        () => undefined,
       );
     }
     return asked;

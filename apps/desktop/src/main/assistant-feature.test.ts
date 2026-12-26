@@ -30,7 +30,6 @@ vi.mock("./assistant/assistant-service.js", () => ({
     };
     return {
       ...given.service,
-      status: vi.fn(async () => undefined),
       send: vi.fn(async () => ({ status: "no-site" })),
       draft: vi.fn(async () => ({ status: "no-site" })),
     };

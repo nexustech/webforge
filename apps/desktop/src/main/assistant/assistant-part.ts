@@ -36,7 +36,7 @@ export type AssistantFeatureDeps = {
 };
 
 /** The assistant as `assistantFeature` holds it once it's loaded: its calls, and what ends them. */
-export type AssistantPart = Pick<Assistant, "endAll" | "endGitHubSignIn" | "copilotTokens"> & {
+export type AssistantPart = Pick<Assistant, "endAll" | "endGitHubSignIn"> & {
   readonly calls: AssistantService;
 };
 
@@ -87,6 +87,5 @@ export function assistantPart(
     calls: assistantCalls(service),
     endAll: service.endAll,
     endGitHubSignIn: service.endGitHubSignIn,
-    copilotTokens: service.copilotTokens,
   };
 }

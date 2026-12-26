@@ -27,7 +27,7 @@ import {
   keysLeftOf,
   monthOf,
 } from "./assistant-settings.js";
-import { consentedTokens, type TokenSource } from "./copilot/token-source.js";
+import { consentedTokens } from "./copilot/token-source.js";
 import type { CopilotHolder } from "./copilot-holder.js";
 import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
@@ -74,8 +74,6 @@ export type AssistantServiceOptions = Pick<
 export type Assistant = AssistantService &
   Pick<AssistantReplies, "endAll"> &
   Pick<AssistantKeys, "endGitHubSignIn" | "freshGitHubToken" | "gitHubTokenRefused"> & {
-    /** The person's GitHub tokens, for Copilot's holder, once the consent is read (6.37c). */
-    readonly copilotTokens: TokenSource;
     /** Each site's conversation, by its project id, in memory only (§6): the replies keep it. */
     readonly conversations: Map<string, ConversationTurn[]>;
     /**
@@ -97,7 +95,20 @@ const consentedTo = (file: AssistantFile, reach: ConsentReach) =>
 /** The assistant's service in main (see the top of this file). */
 export function createAssistantService(options: AssistantServiceOptions): Assistant {
   const { copilot } = options;
-  const providerOf = providersWith(options.gitHub.offered ? copilot : undefined);
+  // The person's GitHub tokens, for Copilot's runtime: given only once the consent is read (6.37c).
+  const tokens = consentedTokens(gitHubConsented, {
+    fresh: () => keys.freshGitHubToken(),
+    refused: (token, failure) => keys.gitHubTokenRefused(token, failure),
+  });
+  const providerOf = providersWith(
+    options.gitHub.offered
+      ? {
+          models: () => copilot.models(tokens),
+          engine: (model) => copilot.engine(model, tokens),
+          chosen: copilot.chosen,
+        }
+      : undefined,
+  );
   const settings = createAssistantSettings({
     dir: options.dir,
     now: options.now ?? (() => new Date()),
@@ -231,10 +242,6 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     endGitHubSignIn: keys.endGitHubSignIn,
     freshGitHubToken: keys.freshGitHubToken,
     gitHubTokenRefused: keys.gitHubTokenRefused,
-    copilotTokens: consentedTokens(gitHubConsented, {
-      fresh: keys.freshGitHubToken,
-      refused: keys.gitHubTokenRefused,
-    }),
     setKey: keys.setKey,
     models: keys.models,
     siteConsent: settings.siteConsent,

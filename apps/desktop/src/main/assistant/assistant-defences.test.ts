@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { ASSISTANT_CONSENT_VERSION, type AssistantEvent } from "../../shared/ipc/assistant.js";
 import { assistantClient } from "../ai-apps/assistant-client.test-helper.js";
+import { createCredentialStore } from "../credential-store.js";
+import { reversingCipher } from "../credential-store.test-helper.js";
 import { setLogSink } from "../log.js";
-import type { AssistantServiceOptions } from "./assistant-service.js";
 import { fakeModel } from "./copilot/fake-model.test-helper.js";
 import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
 import type { ModelRequest } from "./copilot/fake-runtime-process.test-helper.js";
@@ -56,7 +57,6 @@ async function assistant(
   const root = tempDir();
   const dir = join(root, "user-data");
   mkdirSync(dir);
-  const keys = new Map<string, string>();
   const asked: AiRequest[] = [];
   const events: AssistantEvent[] = [];
   const answer = (call: number, { messages }: ModelRequest) => {
@@ -70,17 +70,7 @@ async function assistant(
   const http = httpModel(answer);
   const { address, requests } = await fakeModel(answer);
   const sent = copilot ? requests : http.requests;
-  const credentials: AssistantServiceOptions["credentials"] = {
-    get: async (key) => keys.get(key) ?? null,
-    has: async (key) => keys.has(key),
-    names: async (prefix) => [...keys.keys()].filter((key) => key.startsWith(prefix)),
-    set: async (key, secret) => {
-      keys.set(key, secret);
-    },
-    delete: async (key) => {
-      keys.delete(key);
-    },
-  };
+  const credentials = createCredentialStore(join(root, "credentials.json"), reversingCipher());
   const { service, copilot: holder } = serviceWithCopilot(
     {
       dir,

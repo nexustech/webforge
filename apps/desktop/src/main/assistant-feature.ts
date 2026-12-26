@@ -14,10 +14,7 @@ export function assistantFeature(
   deps: AssistantFeatureDeps,
   load = () => import("./assistant/assistant-part.js"),
 ): AppFeature {
-  const copilot = createCopilotHolder({
-    userData: deps.userData,
-    tokens: () => assistant.loaded()?.copilotTokens,
-  });
+  const copilot = createCopilotHolder({ userData: deps.userData });
   const assistant = firstUse<AssistantPart>(async () =>
     (await load()).assistantPart(deps, copilot),
   );

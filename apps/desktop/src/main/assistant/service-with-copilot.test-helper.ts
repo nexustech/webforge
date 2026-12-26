@@ -12,8 +12,7 @@ export type ServiceWithCopilot = {
 };
 
 /**
- * The assistant's service with a holder of Copilot's runtime that has its tokens from it, as
- * `assistantFeature` joins them. `path` is where the runtime's stand-in is: `fakeRuntime`'s.
+ * The assistant's service with a holder of Copilot's runtime, as `assistantFeature` joins them. `path` is where the runtime's stand-in is: `fakeRuntime`'s.
  */
 export function serviceWithCopilot(
   options: Omit<AssistantServiceOptions, "copilot">,
@@ -22,8 +21,6 @@ export function serviceWithCopilot(
   const copilot = createCopilotHolder({
     userData: options.dir,
     ...(path === undefined ? {} : { path }),
-    tokens: () => service.copilotTokens,
   });
-  const service: Assistant = createAssistantService({ ...options, copilot });
-  return { service, copilot };
+  return { service: createAssistantService({ ...options, copilot }), copilot };
 }

@@ -7,11 +7,12 @@ import {
   assistantChannels,
   type DraftRequest,
 } from "../shared/ipc/assistant.js";
-import type { AssistantFeatureDeps } from "./assistant/assistant-part.js";
 import { fakeRuntime } from "./assistant/copilot/fake-runtime.test-helper.js";
 import { chooseCopilot, signInToCopilot } from "./assistant/copilot-service.test-helper.js";
 import { httpModel } from "./assistant/engines.test-helper.js";
 import { assistantFeature } from "./assistant-feature.js";
+import { createCredentialStore } from "./credential-store.js";
+import { reversingCipher } from "./credential-store.test-helper.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { loggedLines } from "./log-capture.test-helper.js";
 
@@ -22,6 +23,8 @@ const given = vi.hoisted(() => ({
   runtime: (): string => "",
   /** Held, so the removal of what a crash left is still going on. */
   sweeping: undefined as Promise<void> | undefined,
+  /** Told as a removal begins. */
+  sweepBegan: (): void => undefined,
 }));
 vi.mock("./assistant/assistant-providers.js", async (original) => ({
   ...(await original<typeof import("./assistant/assistant-providers.js")>()),
@@ -33,7 +36,9 @@ vi.mock("./assistant/copilot/run-folder.js", async (original) => {
   return {
     ...real,
     sweepRunFolders: async (userData: string) => {
-      await given.sweeping;
+      const held = given.sweeping;
+      given.sweepBegan();
+      await held;
       await real.sweepRunFolders(userData);
     },
   };
@@ -43,6 +48,7 @@ const tempDir = tempDirFactory("webforge-assistant-load-");
 const open: ReturnType<typeof assistantFeature>[] = [];
 afterEach(async () => {
   given.sweeping = undefined;
+  given.sweepBegan = () => undefined;
   await Promise.all(open.splice(0).map((feature) => feature.quit?.()));
 });
 
@@ -53,18 +59,7 @@ const REWRITE: DraftRequest = { kind: "rewrite", how: "shorter", text: "We bake 
 /** Webforge started again over the data of a run that turned the assistant on, for `provider`. */
 async function startedAgain(provider: "lmstudio" | "copilot") {
   const root = tempDir();
-  const keys = new Map<string, string>();
-  const credentials: AssistantFeatureDeps["credentials"] = {
-    get: async (key) => keys.get(key) ?? null,
-    has: async (key) => keys.has(key),
-    names: async (prefix) => [...keys.keys()].filter((key) => key.startsWith(prefix)),
-    set: async (key, secret) => {
-      keys.set(key, secret);
-    },
-    delete: async (key) => {
-      keys.delete(key);
-    },
-  };
+  const credentials = createCredentialStore(join(root, "credentials.json"), reversingCipher());
   const model = httpModel(() => ({ text: "We bake daily." }));
   const fetchFn = vi.fn<typeof fetch>(async (url, init) => {
     if (String(url).endsWith("/models")) return Response.json({ data: [{ id: "model-a" }] });
@@ -202,10 +197,12 @@ describe("the assistant's load (#2884)", () => {
   it("has Copilot's runtime wait for the start's own removal of what a crash left", async () => {
     const { feature, invoke, loaded, runtime } = await startedAgain("copilot");
     const { promise, resolve } = Promise.withResolvers<void>();
+    const began = Promise.withResolvers<void>();
     given.sweeping = promise;
+    given.sweepBegan = began.resolve;
     feature.started?.();
     // Only the start's removal is held: one of the service's own would be over at once.
-    await new Promise((done) => setTimeout(done, 20));
+    await began.promise;
     given.sweeping = undefined;
     const listing = invoke(assistantChannels.models);
     loaded();

@@ -14,23 +14,21 @@ import type { AssistantEngine } from "./reply-target.js";
  */
 
 export type CopilotHolderOptions = {
-  /**
-   * Where the person's tokens come from: the assistant's service, once it's loaded. Nothing's asked
-   * of the holder that needs one before then, and asking never loads it (#2884).
-   */
-  readonly tokens: () => TokenSource | undefined;
   /** The app's data, where each run has a folder. */
   readonly userData: string;
   /** Where the runtime's program is: its own place, without one. */
   readonly path?: () => string;
 };
 
-/** See the top of this file. */
+/**
+ * See the top of this file. What needs the person's tokens is given them by the assistant's service,
+ * the only one to ask for it: the holder is there before the service is (#2884).
+ */
 export type CopilotHolder = {
   /** The models the person's subscription lists, read through the runtime. */
-  models(): Promise<ModelList>;
+  models(tokens: TokenSource): Promise<ModelList>;
   /** Runs replies and drafts with `model`. */
-  engine(model: string): AssistantEngine;
+  engine(model: string, tokens: TokenSource): AssistantEngine;
   /**
    * Removes what a crash left of earlier runs, whichever provider is chosen, if any. Once: a later
    * call waits for the same one. Never rejects.
@@ -59,10 +57,6 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   let quitting = false;
   /** Whether another provider was chosen last. */
   let left = false;
-  const tokens: TokenSource = {
-    token: async () => options.tokens()?.token() ?? { status: "not-signed-in" },
-    refused: async (token, failure) => options.tokens()?.refused(token, failure) ?? "not-signed-in",
-  };
 
   const removeLeft = async () => {
     try {
@@ -112,14 +106,14 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   };
 
   /** The runtime for a list, a reply or a draft that begins now: it waits for a token first. */
-  const use = (): CopilotUse => {
+  const use = (tokens: TokenSource): CopilotUse => {
     const asked = stops;
     return { hold: () => hold(asked), tokens };
   };
 
   return {
-    models: async () => {
-      const copilot = use();
+    models: async (tokens) => {
+      const copilot = use(tokens);
       const { copilotModels } = await import("./copilot/copilot-models.js");
       // Another provider chosen while its token was fetched: nobody wants the list any more.
       return copilotModels({
@@ -127,14 +121,14 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
         hold: async () => (left ? { status: "stopped" } : copilot.hold()),
       });
     },
-    engine: (model) => ({
+    engine: (model, tokens) => ({
       runReply: async (request) => {
-        const copilot = use();
+        const copilot = use(tokens);
         const { copilotReply } = await import("./copilot/copilot-reply.js");
         return copilotReply(copilot, model, request);
       },
       runDraft: async (request, { signal }) => {
-        const copilot = use();
+        const copilot = use(tokens);
         const { copilotDraft } = await import("./copilot/copilot-draft.js");
         return copilotDraft(copilot, model, request, signal);
       },
