@@ -340,7 +340,13 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
 });
 
 describe("the Add panel's previews of shared sections, with the site's own posts (#2856)", () => {
-  const card = { type: HOURS, label: "News", category: "Shared", sharedSectionId: HOURS };
+  const card = {
+    type: HOURS,
+    label: "News",
+    category: "Shared",
+    icon: "star",
+    sharedSectionId: HOURS,
+  };
   /** The previews as the Add area makes them, of `session`'s site, whose shared section is `section`. */
   function ofSession(session: ReturnType<typeof sessionWith>, section: NodeDoc) {
     const { document } = session.history;
