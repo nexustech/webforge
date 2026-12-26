@@ -1,9 +1,16 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { connect, createServer, type Socket } from "node:net";
 import { constants } from "node:os";
 import { basename, resolve } from "node:path";
 import { isatty } from "node:tty";
+import {
+  heavyRunPlaces,
+  joinQueue,
+  QUEUE_POLL_MS,
+  type Queue,
+  type Waiter,
+} from "@webforge/tools/lib/heavy-run-places";
+import { type AskTimes, askPort, listenOn, portSchema } from "@webforge/tools/lib/heavy-run-port";
 import { type HeavyRun, scanMachine } from "@webforge/tools/lib/heavy-run-scan";
 import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
@@ -37,10 +44,16 @@ import { z } from "zod";
 // starts its run, leaving out its own: while the scan finds a heavy run, one not started through
 // the scripts or left going by a claimer that was killed, it lets go and waits for it.
 //
+// Who tries for the lock is settled first (#2906): a waiting run has a place in a queue
+// (`heavy-run-places.ts`), and claims only while no live run that asked before it is waiting, so the
+// machine goes to runs in the order they asked. The queue never decides who runs. That's the lock's
+// alone, so a fault in the queue can cost a run its turn but can't let two run at once. A worktree
+// from before the queue claims whenever the machine is free, as every run did then.
+//
 // A run can take a first step before it claims (#2722): the static checks, which fail fast and
-// hold no one up, so a typo never waits its turn only to fail. The run claims once that passes,
-// and skips the step then, unless the worktree changed while it waited (`worktreeState`): then it
-// runs in full, the step included.
+// hold no one up, so a typo never waits its turn only to fail. The run asks for the machine once
+// that passes (its place in the queue dates from then), and skips the step when it claims, unless
+// the worktree changed while it waited (`worktreeState`): then it runs in full, the step included.
 
 /**
  * The ports the lock may listen on, in order, on 127.0.0.1 (#2131): the first that can be listened
@@ -50,12 +63,6 @@ export const HEAVY_RUN_PORTS: readonly number[] = [28733, 28743, 28753, 28763, 2
 
 /** The first line a holder sends to whoever connects. */
 export const GREETING = "webforge-heavy-run 1";
-
-/**
- * What an asker sends once connected. A holder ignores it; a program that waits for its client to
- * speak first (a web server, say) then answers it, and is known for something else.
- */
-const QUESTION = "webforge-heavy-run?\n";
 
 /** Who holds the machine: the run, its worktree's folder name, its process and when it began. */
 export type Holder = {
@@ -141,13 +148,12 @@ export class StrangerOnPortError extends Error {
     super(
       `${found} On Windows, \`netsh int ipv4 show excludedportrange protocol=tcp\` lists the ` +
         "ports the system has reserved. Set WEBFORGE_HEAVY_RUN_PORT to a free port, the same one " +
-        "in every session on this machine.",
+        "in every session on this machine (and WEBFORGE_HEAVY_RUN_PLACES to a few more, " +
+        "comma-separated, for waiting runs to keep their order).",
     );
     this.strangers = strangers;
   }
 }
-
-const portSchema = z.coerce.number().int().min(1).max(65_535);
 
 /**
  * The lock's ports: {@link HEAVY_RUN_PORTS}, or only `WEBFORGE_HEAVY_RUN_PORT` when it's set (for
@@ -200,6 +206,15 @@ export function clock(date: Date): string {
 export type Waiting =
   /** Another run holds the lock. */
   | { readonly kind: "held"; readonly holder: Holder }
+  /**
+   * Runs that asked before this one are waiting too, in the order they'll go; and who holds the
+   * lock, unless nobody does or it's one of them, about to start.
+   */
+  | {
+      readonly kind: "behind";
+      readonly ahead: readonly Waiter[];
+      readonly holder: Holder | undefined;
+    }
   /** One of the lock's ports accepts connections but doesn't answer, not yet for a minute. */
   | { readonly kind: "unanswered"; readonly port: number }
   /** Not a wait: a port that never answered, with no heavy run going, is skipped from now on. */
@@ -215,12 +230,24 @@ function listed(items: readonly string[]): string {
   return items.length <= 1 ? last : `${items.slice(0, -1).join(", ")} and ${last}`;
 }
 
+/** "Waiting for e2e in stream-a, since 14:02." */
+function heldLine(holder: Holder): string {
+  return `Waiting for ${holder.run} in ${holder.worktree}, since ${clock(holder.started)}.`;
+}
+
 /** What a waiting run prints: whom it waits for. */
 export function waitingLine(waiting: Waiting): string {
   switch (waiting.kind) {
-    case "held": {
-      const { holder } = waiting;
-      return `Waiting for ${holder.run} in ${holder.worktree}, since ${clock(holder.started)}.`;
+    case "held":
+      return heldLine(waiting.holder);
+    case "behind": {
+      const { ahead, holder } = waiting;
+      const names = ahead.map((each) => `${each.run} in ${each.worktree} (${clock(each.since)})`);
+      return (
+        `${holder === undefined ? "Waiting its turn." : heldLine(holder)} ` +
+        `${ahead.length === 1 ? "1 run" : `${ahead.length} runs`} asked before this one: ` +
+        `${listed(names)}.`
+      );
     }
     case "unanswered":
       return (
@@ -254,6 +281,9 @@ function waitingKey(waiting: Waiting): string {
   switch (waiting.kind) {
     case "held":
       return `held ${waiting.holder.pid} ${waiting.holder.started.toISOString()}`;
+    // Not by the holder: a slow answer from one, or the moment between two, is no news.
+    case "behind":
+      return `behind ${waiting.ahead.map((each) => each.pid).join(" ")}`;
     case "unanswered":
     case "skipping":
       return `${waiting.kind} ${waiting.port}`;
@@ -277,9 +307,6 @@ const holderLine = z.object({
   checking: z.boolean().optional(),
 });
 
-/** The most a holder's answer can be; anything longer isn't one. */
-const MOST_ANSWER = 1024;
-
 /** What an answer (the bytes a connection got, all of them) says about the port. */
 export function parseAnswer(text: string): Holding {
   const lines = text.split("\n");
@@ -299,48 +326,14 @@ export function parseAnswer(text: string): Holding {
   }
 }
 
-/** How long {@link holderOf} waits: to connect, then for the answer. */
-export type AskTimes = { readonly connectMs?: number; readonly answerMs?: number };
-
 /**
  * Who holds the port: nobody (nothing listens), a heavy run (it greets and names itself within
  * `answerMs`, 2 seconds), something else (it answered otherwise), or unknown: no answer by the
  * time the connection timed out, was reset or closed, which a holder on a busy machine can give.
  */
-export function holderOf(port: number, times: AskTimes = {}): Promise<Holding> {
-  const { connectMs = 10_000, answerMs = 2_000 } = times;
-  return new Promise((done) => {
-    const socket = connect({ host: "127.0.0.1", port });
-    let text = "";
-    let finished = false;
-    const finish = (holding: Holding) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      // The asker closes first, so the holder's side of the port is left with nothing waiting.
-      socket.destroy();
-      done(holding);
-    };
-    // Bytes are an answer, a heavy run's or not; none is no answer yet, never something else's.
-    const settle = (why: string) =>
-      finish(text === "" ? { kind: "unknown", why } : parseAnswer(text));
-    let timer = setTimeout(() => settle("it didn't accept a connection in time"), connectMs);
-    socket.setEncoding("utf8");
-    socket.on("connect", () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => settle("it didn't answer in time"), answerMs);
-      socket.write(QUESTION);
-    });
-    socket.on("data", (chunk: string) => {
-      text += chunk;
-      if (text.split("\n").length >= 3 || text.length > MOST_ANSWER) finish(parseAnswer(text));
-    });
-    socket.on("close", () => settle("it closed the connection without answering"));
-    socket.on("error", (error: NodeJS.ErrnoException) => {
-      if (error.code === "ECONNREFUSED" && text === "") finish({ kind: "free" });
-      else settle(`the connection failed: ${error.code ?? error.message}`);
-    });
-  });
+export async function holderOf(port: number, times: AskTimes = {}): Promise<Holding> {
+  const asked = await askPort(port, times);
+  return asked.kind === "answered" ? parseAnswer(asked.text) : asked;
 }
 
 /** A port's holder, and whether it's still checking. */
@@ -408,45 +401,20 @@ export async function holderOfAny(
 type Listening = { readonly lock: Lock; readonly passed: () => void };
 
 /** Listens on the port as `holder`, or gives the error code that stopped it. */
-function listen(holder: Holder, port: number): Promise<Listening | string> {
+async function listen(holder: Holder, port: number): Promise<Listening | string> {
   let checking = true;
-  const answer = () =>
-    `${GREETING}\n${JSON.stringify({ ...holder, started: holder.started.toISOString(), checking })}\n`;
-  const sockets = new Set<Socket>();
-  const server = createServer((socket) => {
-    sockets.add(socket);
-    socket.on("close", () => sockets.delete(socket));
-    socket.on("error", () => {});
-    // The asker's question is read and ignored.
-    socket.resume();
-    // An asker that never closes is cut off, without leaving the port anything to wait out.
-    socket.setTimeout(5_000, () => socket.resetAndDestroy());
-    socket.write(answer());
-  });
-  return new Promise((done) => {
-    server.once("error", (error: NodeJS.ErrnoException) => done(error.code ?? error.message));
-    server.listen({ host: "127.0.0.1", port, exclusive: true }, () => {
-      server.removeAllListeners("error");
-      server.on("error", () => {});
-      let released: Promise<void> | undefined;
-      done({
-        lock: {
-          holder,
-          port,
-          release: () => {
-            released ??= new Promise((closed) => {
-              for (const socket of sockets) socket.resetAndDestroy();
-              server.close(() => closed());
-            });
-            return released;
-          },
-        },
-        passed: () => {
-          checking = false;
-        },
-      });
-    });
-  });
+  const listening = await listenOn(
+    port,
+    () =>
+      `${GREETING}\n${JSON.stringify({ ...holder, started: holder.started.toISOString(), checking })}\n`,
+  );
+  if (typeof listening === "string") return listening;
+  return {
+    lock: { holder, port, release: listening.release },
+    passed: () => {
+      checking = false;
+    },
+  };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -562,10 +530,14 @@ export type Scan = () => Promise<readonly HeavyRun[]>;
 /** How {@link waitAndClaim} waits. */
 export type WaitOptions = AskTimes & {
   readonly ports: readonly number[];
+  /** The queue's ports ({@link heavyRunPlaces}); none for a wait that keeps no order. */
+  readonly places: readonly number[];
   /** Told whom it waits for: at once, when that changes, and every `remindMs`. */
   readonly onWait: (waiting: Waiting) => void;
-  /** How often to try again (3 seconds). */
+  /** How often the first in the queue tries again (half a second). */
   readonly pollMs?: number;
+  /** How often one with others ahead of it in the queue asks again ({@link QUEUE_POLL_MS}). */
+  readonly queuePollMs?: number;
   /** How often to say again whom it waits for (3 minutes). */
   readonly remindMs?: number;
   /**
@@ -605,18 +577,51 @@ async function scanned(scan: Scan): Promise<Waiting | undefined> {
 }
 
 /**
- * Claims the machine, waiting for as long as another run holds it, a port doesn't answer, or the
+ * What a run with others ahead of it waits for: them, and the lock's holder, asked only to say so.
+ * One of them holding the lock is about to start, or let go again if the scan finds a run.
+ */
+async function behind(ahead: readonly Waiter[], options: WaitOptions): Promise<Waiting> {
+  const found = await holderOfAny(options.ports, options);
+  const holder = found.kind === "held" ? found.holder : undefined;
+  const isAhead = ahead.some((each) => each.pid === holder?.pid);
+  return { kind: "behind", ahead, holder: isAhead ? undefined : holder };
+}
+
+/**
+ * Claims the machine once it's `claimant`'s turn: it joins the queue, tries for the lock only while
+ * no live run that asked before it is waiting (#2906), and leaves the queue once it keeps the lock.
+ * It waits for as long as another run holds the machine, a port doesn't answer, or the
  * scan finds a run: it never gives up (a wait that times out would start a heavy run beside
  * another). A port that hasn't answered for `unknownGraceMs` is skipped from then on, if the scan
  * then finds no run (or there's no scan). Throws {@link StrangerOnPortError} when every port is
  * something else's.
  */
 export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Promise<Lock> {
+  const { run, worktree, pid } = claimant;
+  const queue = joinQueue(
+    { run, worktree: folderName(worktree), pid, since: new Date() },
+    {
+      ports: options.places,
+      connectMs: options.connectMs,
+      answerMs: options.answerMs,
+      ...(options.queuePollMs === undefined ? {} : { pollMs: options.queuePollMs }),
+    },
+  );
+  try {
+    return await claimInTurn(claimant, queue, options);
+  } finally {
+    await queue.leave();
+  }
+}
+
+/** {@link waitAndClaim}, in `queue`. */
+async function claimInTurn(claimant: Claimant, queue: Queue, options: WaitOptions): Promise<Lock> {
   const {
     ports,
     onWait,
     scan,
-    pollMs = 3_000,
+    pollMs = 500,
+    queuePollMs = QUEUE_POLL_MS,
     remindMs = 180_000,
     backOffMs = [500, 3_000],
     scanPollMs = 15_000,
@@ -643,6 +648,12 @@ export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Pr
   };
   const [least, most] = backOffMs;
   for (;;) {
+    const ahead = await queue.ahead();
+    if (ahead.length > 0) {
+      tell(await behind(ahead, options));
+      await sleep(queuePollMs);
+      continue;
+    }
     const result = await claim(claimant, ports, { ...options, silent, observe });
     if (result.kind === "stranger") throw new StrangerOnPortError(result.strangers);
     if (result.kind === "claimed") {
@@ -975,6 +986,7 @@ export async function runClaimed(run: ClaimedRun): Promise<number> {
     { run: run.run, worktree: run.worktree, pid: process.pid },
     {
       ports: heavyRunPorts(run.env),
+      places: heavyRunPlaces(run.env),
       onWait: (waiting) => run.log(waitingLine(waiting)),
       ...(run.pollMs === undefined ? {} : { pollMs: run.pollMs }),
       ...(scan === undefined ? {} : { scan }),

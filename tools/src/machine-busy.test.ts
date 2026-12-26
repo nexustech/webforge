@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   claim,
   type Holder,
@@ -17,6 +17,7 @@ import {
   runNode,
   serverFactory,
 } from "./lib/heavy-run-lock.test-helper.js";
+import { joinQueue, type Place, STUCK_PLACE_MS } from "./lib/heavy-run-places.js";
 import { claimedCommand, holderIn, report } from "./machine-busy.js";
 
 // The scan itself, and its recorded process trees, are tested in lib/heavy-run-scan.test.ts.
@@ -98,6 +99,52 @@ describe("report", () => {
       "  port 28733 of the heavy-run lock's didn't answer in time, as a heavy run's may not on a " +
         "busy machine",
     ]);
+  });
+
+  const waiting = (run: string, pid: number, idleMs = 0): Place => ({
+    run,
+    worktree: "stream-b",
+    pid,
+    since: new Date(2026, 11, 7, 14, pid),
+    idleMs,
+  });
+
+  it("lists the waiting runs after the rest, in order, without the holder's own place", () => {
+    const before = report([], STREAM_C, holder);
+    const { text, exitCode } = report(
+      [],
+      STREAM_C,
+      holder,
+      [],
+      [
+        waiting("check:quick", holder.pid),
+        waiting("e2e", 11),
+        waiting("visual", 12, STUCK_PLACE_MS + 1),
+      ],
+    );
+    expect(exitCode).toBe(1);
+    expect(text).toBe(
+      [
+        before.text,
+        "2 heavy runs are waiting, in the order they asked:",
+        "  1. e2e in stream-b (since 14:11, process 11)",
+        "  2. visual in stream-b (since 14:12, process 12, stuck for 2 minutes, so passed over)",
+      ].join("\n"),
+    );
+  });
+
+  it("is busy between two runs while a live one waits, and free when the only one is stuck", () => {
+    expect(report([], STREAM_C, undefined, [], [waiting("e2e", 11)])).toEqual({
+      text: [
+        "No heavy run is going on this machine, but one that's waiting is about to start.",
+        "1 heavy run is waiting:",
+        "  1. e2e in stream-b (since 14:11, process 11)",
+      ].join("\n"),
+      exitCode: 1,
+    });
+    const stuck = report([], STREAM_C, undefined, [], [waiting("e2e", 11, STUCK_PLACE_MS + 1)]);
+    expect(stuck.exitCode).toBe(0);
+    expect(stuck.text).toMatch(/^No heavy run is going on this machine\.\n1 heavy run is waiting/);
   });
 
   it("counts one run as one", () => {
@@ -249,6 +296,24 @@ describe("machine-busy.ts, run", () => {
       const { code, stdout } = await runNode([SCRIPT], { env: claimingEnv(port) });
       expect(code).toBe(1);
       expect(stdout).toMatch(/^ {2}bench in stream-z \(since \d\d:\d\d, claimed\)$/m);
+    },
+    SPAWNED,
+  );
+
+  it(
+    "is busy, exit 1, while a run waits, naming its process",
+    async () => {
+      const [port = 0, place = 0] = await freePorts(2);
+      const queue = joinQueue(
+        { run: "e2e", worktree: "stream-z", pid: 9, since: new Date() },
+        { ports: [place] },
+      );
+      onTestFinished(() => queue.leave());
+      await queue.ahead();
+      const env = claimingEnv(port, { WEBFORGE_HEAVY_RUN_PLACES: String(place) });
+      const { code, stdout } = await runNode([SCRIPT], { env });
+      expect(code).toBe(1);
+      expect(stdout).toMatch(/^ {2}1\. e2e in stream-z \(since \d\d:\d\d, process 9\)$/m);
     },
     SPAWNED,
   );

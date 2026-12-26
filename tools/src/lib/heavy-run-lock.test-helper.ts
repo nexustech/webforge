@@ -135,13 +135,15 @@ export function firstLine(child: ChildProcess): Promise<string> {
 /**
  * This process's environment on `port`, with `more`, and without what turns the claim off (CI, a
  * run inside a run). A claim in it doesn't scan the machine's processes
- * (`WEBFORGE_HEAVY_RUN_SCAN`), so it never waits for a real run on the machine. Names are
+ * (`WEBFORGE_HEAVY_RUN_SCAN`) and joins no queue unless `more` gives it places (#2906), so it never
+ * waits for a real run on the machine. Names are
  * compared ignoring case, as Windows does: a test run through npx has `NPM_EXECPATH`, which a
  * child would read for the `npm_execpath` given here.
  */
 export function claimingEnv(port: number, more: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const set: NodeJS.ProcessEnv = {
     WEBFORGE_HEAVY_RUN_PORT: String(port),
+    WEBFORGE_HEAVY_RUN_PLACES: "",
     WEBFORGE_HEAVY_RUN_SCAN: "0",
     ...more,
   };

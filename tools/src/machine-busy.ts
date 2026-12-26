@@ -2,8 +2,10 @@
 // run at a time on a shared machine_).
 //
 // Usage (the root "machine-busy" script):
-//   pnpm machine-busy      lists each heavy run and its worktree; exits 1 while one runs, 0 when
-//                          none, and 2 when it can't list the processes or all five of the lock's
+//   pnpm machine-busy      lists each heavy run and its worktree, then the runs waiting for the
+//                          machine, in the order they'll go, each with its process ID (to stop one
+//                          its session left behind); exits 1 while one runs or is about to (a live
+//                          run waits and none is going), 0 when none is, and 2 when it can't list the processes or all five of the lock's
 //                          ports are unusable (one that is gets a warning line)
 //   pnpm machine-busy --claim -- <command…>
 //                          claims the machine as a heavy script does (waiting its turn), runs the
@@ -22,6 +24,10 @@
 // port for a minute before it skips it (`heavy-run-lock.ts`), and a heavy script started meanwhile
 // claims the machine itself. `WEBFORGE_HEAVY_RUN_SCAN=0` turns the process scan off, for the tests.
 //
+// The waiting runs are the queue's (`tools/src/lib/heavy-run-places.ts`, #2906). One whose wait has
+// stopped moving is listed, and doesn't make the machine busy: the others pass it over. A run from a
+// worktree without the queue waits unlisted.
+//
 // This file has no relative imports so Node can run it directly with type stripping: it shares
 // code through `@webforge/tools/lib/…` (tools/README.md).
 
@@ -37,6 +43,12 @@ import {
   StrangerOnPortError,
   thisWorktree,
 } from "@webforge/tools/lib/heavy-run-lock";
+import {
+  heavyRunPlaces,
+  isStuck,
+  type Place,
+  waitingRuns,
+} from "@webforge/tools/lib/heavy-run-places";
 import { claimedRunName, type HeavyRun, scanMachine } from "@webforge/tools/lib/heavy-run-scan";
 import { messageOf } from "@webforge/tools/lib/run";
 
@@ -54,18 +66,36 @@ function line(run: string, where: string, notes: readonly string[]): string {
   return `  ${run} in ${where}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`;
 }
 
+/** The waiting runs' lines, in the order they'll go, or none. */
+function waitingLines(waiting: readonly Place[]): readonly string[] {
+  if (waiting.length === 0) return [];
+  const count = waiting.length === 1 ? "1 heavy run is" : `${waiting.length} heavy runs are`;
+  return [
+    `${count} waiting${waiting.length === 1 ? "" : ", in the order they asked"}:`,
+    ...waiting.map((each, index) => {
+      const idle = Math.floor(each.idleMs / 60_000);
+      const stuck = isStuck(each) ? [`stuck for ${idle} minutes, so passed over`] : [];
+      const notes = [`since ${clock(each.since)}`, `process ${each.pid}`, ...stuck];
+      return `  ${index + 1}. ${line(each.run, each.worktree, notes).trimStart()}`;
+    }),
+  ];
+}
+
 /**
  * What to print, and the exit code: 1 while a heavy run is going (the lock's holder, or one the
- * scan found), 0 when none is. The holder's run, if the scan found it too, is listed once, and a
- * port that didn't answer in time after the runs.
+ * scan found) or about to (none is, and one waiting is moving), 0 when none is. The holder's run, if the scan found it too, is listed once, and a
+ * port that didn't answer in time after the runs. The runs in the queue follow, but for the holder,
+ * which keeps its place there until it starts.
  */
 export function report(
   runs: readonly HeavyRun[],
   here: string,
   holder?: Holder,
   unanswered: readonly number[] = [],
+  queued: readonly Place[] = [],
 ): { readonly text: string; readonly exitCode: 0 | 1 } {
   const scanned = [...runs];
+  const waiting = queued.filter((each) => each.pid !== holder?.pid);
   const lines: string[] = [];
   if (holder !== undefined) {
     const index = scanned.findIndex((each) => isHolders(each, holder));
@@ -89,7 +119,11 @@ export function report(
     );
   }
   if (lines.length === 0) {
-    return { text: "No heavy run is going on this machine.", exitCode: 0 };
+    const starting = waiting.some((each) => !isStuck(each));
+    const none = starting
+      ? "No heavy run is going on this machine, but one that's waiting is about to start."
+      : "No heavy run is going on this machine.";
+    return { text: [none, ...waitingLines(waiting)].join("\n"), exitCode: starting ? 1 : 0 };
   }
   const count = lines.length === 1 ? "1 heavy run is" : `${lines.length} heavy runs are`;
   return {
@@ -102,6 +136,7 @@ export function report(
           "not on a busy machine",
       ),
       "Wait for it to finish, or run CI on your branch: gh workflow run ci.yml --ref <branch>",
+      ...waitingLines(waiting),
     ].join("\n"),
     exitCode: 1,
   };
@@ -174,7 +209,10 @@ if (import.meta.main) {
         }),
       );
     }
-    const ports = await holderOfAny(heavyRunPorts(process.env));
+    const [ports, queued] = await Promise.all([
+      holderOfAny(heavyRunPorts(process.env)),
+      waitingRuns(heavyRunPlaces(process.env)),
+    ]);
     if (ports.kind === "stranger") throw new StrangerOnPortError(ports.strangers);
     const runs =
       process.env.WEBFORGE_HEAVY_RUN_SCAN === "0"
@@ -183,7 +221,7 @@ if (import.meta.main) {
     const found = holderIn(ports, runs.length > 0);
     for (const warning of found.warnings) console.error(warning);
     const here = resolve(import.meta.dirname, "../..").replaceAll("\\", "/");
-    const { text, exitCode } = report(runs, here, found.holder, found.unanswered);
+    const { text, exitCode } = report(runs, here, found.holder, found.unanswered, queued);
     console.log(text);
     process.exit(exitCode);
   } catch (error) {
