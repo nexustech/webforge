@@ -6,7 +6,7 @@ import {
   SELECTED_OUTLINE,
 } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT } from "./budget.js";
-import { clickOnCanvas } from "./canvas-click.js";
+import { chooseZoom, clickOnCanvas, showDevice } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
@@ -173,4 +173,17 @@ test("places a canvas tooltip by the width it's drawn at, whichever showed befor
     const centred = Math.min(middle - width / 2, page - width - 4);
     expect(Math.abs(left - Math.max(4, centred))).toBeLessThan(1);
   }
+
+  // A page narrower on screen than the reason: it wraps inside the page.
+  await showDevice(page, "Mobile");
+  await chooseZoom(page, "50%");
+  await settled(action("Link…"), "Link…");
+  await hoverUntilShown(action("Link…"), frameTip(), editor(page).right);
+  await expect(frameTip()).toHaveText(/^Link….+/);
+  const edges = await frameTip().evaluate((tip) => {
+    const { left, right } = tip.getBoundingClientRect();
+    return { left, right: tip.ownerDocument.documentElement.clientWidth - right };
+  });
+  expect(edges.left).toBeGreaterThan(3);
+  expect(edges.right).toBeGreaterThan(3);
 });

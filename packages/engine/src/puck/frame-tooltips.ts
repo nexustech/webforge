@@ -33,7 +33,7 @@ const DELAY = 400;
 /** Within this long of one tooltip hiding, the next shows at once, as along the editor's toolbars. */
 const SKIP_DELAY = 300;
 
-/** The gap between a control and its tooltip. */
+/** The gap between a control and its tooltip, and between the tooltip and the page's edges. */
 const GAP = 4;
 
 /**
@@ -49,7 +49,7 @@ export const FRAME_TOOLTIP_CSS = `
   position: fixed;
   z-index: 2147483647;
   width: max-content;
-  max-width: calc(320px / var(--wf-zoom, 1));
+  max-width: min(calc(320px / var(--wf-zoom, 1)), calc(100% - ${2 * GAP}px));
   padding: calc(4px / var(--wf-zoom, 1)) calc(8px / var(--wf-zoom, 1));
   border: calc(1px / var(--wf-zoom, 1)) solid var(--wf-tip-border);
   border-radius: calc(4px / var(--wf-zoom, 1));
