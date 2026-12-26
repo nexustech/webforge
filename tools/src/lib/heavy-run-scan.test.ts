@@ -256,6 +256,35 @@ describe("heavyRuns, on a script that claims the machine", () => {
     expect(found(waiting)).toEqual([]);
   });
 
+  it.each([
+    ["npx pnpm e2e", "node C:\\node\\npm\\bin\\npx-cli.js pnpm e2e"],
+    ["pnpm exec pnpm e2e", "pnpm.exe exec pnpm e2e"],
+  ])("isn't a run while it waits in the queue, started as %s", (_, launcher) => {
+    const tree = [
+      launcher,
+      "C:\\Windows\\system32\\cmd.exe /d /s /c pnpm e2e",
+      "node C:\\pnpm\\pnpm.cjs e2e",
+      "C:\\Windows\\system32\\cmd.exe /d /s /c node tools/src/heavy-run.ts e2e",
+      "node tools/src/heavy-run.ts e2e",
+    ].map((command, index) => ({
+      pid: 100 + index,
+      ppid: 99 + index,
+      command,
+      started: new Date(2026, 11, 26, 9, index),
+    }));
+    const lookups = { isCheckout: () => false };
+    // Its launchers outnumber its claimers, so only the queue tells that it waits.
+    expect(heavyRuns(tree, lookups)).toHaveLength(1);
+    expect(heavyRuns(tree, { ...lookups, waiting: [{ pid: 104, run: "e2e" }] })).toEqual([]);
+    // Once it runs, it's the run it started.
+    const run = { pid: 105, ppid: 104, command: "pnpm run e2e:run", started: undefined };
+    expect(
+      heavyRuns([...tree, run], { ...lookups, waiting: [{ pid: 104, run: "e2e" }] }),
+    ).toMatchObject([{ run: "e2e" }]);
+    // Another's place says nothing of it.
+    expect(heavyRuns(tree, { ...lookups, waiting: [{ pid: 7, run: "e2e" }] })).toHaveLength(1);
+  });
+
   it("is a run once it starts one, dated from then", () => {
     const running = [
       ...waiting,
@@ -462,6 +491,9 @@ describe("scanMachine, leaving out the caller's own runs", () => {
     expect(ownProcesses(processes, 5)).toEqual(new Set([5, 4, 3, 2, 1]));
     expect(await scan(processes, 5)).toEqual([]);
     expect(await scan(processes)).toEqual([{ run: "check", worktree: STREAM_C }]);
+    // Nor does the started one's place in the queue hide the run that started it.
+    const waiting = [{ pid: 5, run: "e2e" }];
+    expect(heavyRuns(processes, { isCheckout, waiting })).toMatchObject([{ run: "check" }]);
   });
 
   it("doesn't follow a parent whose pid the system gave again into another worktree's run", async () => {

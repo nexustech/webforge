@@ -55,6 +55,7 @@ export function fakeGitHub() {
   let person: "away" | "approved" | "refused" = "away";
   let made = 0;
   let refreshToken: string | undefined;
+  let accessToken: string | undefined;
   let nextAskAt = 0;
   let endsAt = 0;
   /** Answers given in place of its own, the next first. */
@@ -64,7 +65,17 @@ export function fakeGitHub() {
   const pair = () => {
     made += 1;
     refreshToken = `${MARKER}-refresh-${made}`;
-    return pairAnswer(`${MARKER}-access-${made}`, refreshToken);
+    accessToken = `${MARKER}-access-${made}`;
+    return pairAnswer(accessToken, refreshToken);
+  };
+
+  /** The one question asked with a token: whether it's still taken (6.37c). */
+  const limits = (headers: Headers): Response | Promise<Response> => {
+    asked.push("limits");
+    const other = instead.shift();
+    if (other !== undefined) return other();
+    const taken = headers.get("authorization") === `Bearer ${accessToken}`;
+    return new Response(MARKER, { status: accessToken !== undefined && taken ? 200 : 401 });
   };
 
   const answer = (url: string, fields: URLSearchParams): Response | Promise<Response> => {
@@ -110,14 +121,17 @@ export function fakeGitHub() {
     const fields = new URLSearchParams(String(init?.body));
     if (init?.credentials !== "omit") broken.push("cookies let through");
     if (init?.redirect !== "error") broken.push("a redirect let through");
-    if (new Headers(init?.headers).get("accept") !== "application/json") broken.push("no accept");
+    const headers = new Headers(init?.headers);
+    if (headers.get("accept") !== "application/json") broken.push("no accept");
+    if (String(url) === "https://api.github.com/rate_limit") return limits(headers);
+    if (headers.has("authorization")) broken.push(`a token sent to ${url}`);
     for (const field of ["scope", "client_secret"]) if (fields.has(field)) broken.push(field);
     return answer(String(url), fields);
   });
 
   return {
     fetchFn: fetchFn as unknown as typeof fetch,
-    /** What was asked for, in order: `code`, `poll`, `refresh`. */
+    /** What was asked for, in order: `code`, `poll`, `refresh`, `limits`. */
     asked,
     approve: () => {
       person = "approved";
@@ -134,9 +148,14 @@ export function fakeGitHub() {
         nextAskAt = Date.now() + interval * 1000;
         return refusal("slow_down", to === undefined ? {} : { interval: to })();
       }),
-    /** The permission removed at GitHub: the kept refresh token is refused. */
+    /** The permission removed at GitHub: both kept tokens are refused. */
     revoke: () => {
       refreshToken = undefined;
+      accessToken = undefined;
+    },
+    /** The token to use ended early at GitHub: the refresh token still works. */
+    endAccess: () => {
+      accessToken = undefined;
     },
   };
 }
@@ -149,7 +168,19 @@ export function gitHubService(
   dir: string,
   credentials: AssistantServiceOptions["credentials"],
   gitHub: Pick<ReturnType<typeof fakeGitHub>, "fetchFn">,
-  given: { readonly offered?: boolean; readonly clientId?: string | undefined } = {},
+  {
+    copilotPath,
+    ...given
+  }: {
+    readonly offered?: boolean;
+    readonly clientId?: string | undefined;
+    /** Where the stand-in for Copilot's runtime is: `fakeRuntime`'s. */
+    readonly copilotPath?: () => string;
+  } = {},
+  /** What its replies are built with: without it, none may be asked for. */
+  replies: Partial<
+    Pick<AssistantServiceOptions, "projectOf" | "connectTools" | "saveVersionBefore">
+  > = {},
 ) {
   const events: AssistantEvent[] = [];
   const never = () => {
@@ -160,6 +191,7 @@ export function gitHubService(
     credentials,
     fetchFn: gitHub.fetchFn,
     gitHub: { offered: true, clientId: CLIENT_ID, ...given },
+    ...(copilotPath === undefined ? {} : { copilotPath }),
     signIn: { start: never, finishWithCode: never, cancel: () => undefined },
     appName: "Webforge",
     projectOf: () => undefined,
@@ -168,6 +200,7 @@ export function gitHubService(
     connectTools: never,
     cancelQuestions: () => undefined,
     saveVersionBefore: never,
+    ...replies,
   });
   return { service, events };
 }

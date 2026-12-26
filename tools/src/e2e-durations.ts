@@ -2,8 +2,9 @@
 // (`tools/src/e2e-groups.ts`, #2133). It writes `e2e/app-durations.json`.
 //
 // It looks through ci.yml's latest completed runs of pull requests and of main's nightly checks,
-// newest first, for runs whose `app-N` parts on a system all passed and ran tests, until it has
-// {@link RUNS} on each system. It reads those parts' logs, where Playwright's `list` reporter
+// newest first (macOS's, which pull requests don't run, from the nightly ones; #2910), for runs
+// whose `app-N` parts on a system all passed and ran tests, until it has {@link RUNS} on each
+// system. It reads those parts' logs, where Playwright's `list` reporter
 // gives each test's time ("ok 8 [app] › app/preview.spec.ts:63:1 › … (4.6s)"; `✓` on Linux),
 // sums each spec's tests in each run, and keeps each spec's median over the runs. CI uploads no
 // JSON report, so the lines are read as they are, and a result line it can't read stops it,
@@ -13,7 +14,8 @@
 // Run it again after adding, removing or splitting a spec, and when a look back finds the parts
 // of a run far apart (docs/commands.md); then commit the file. A new spec counts as the median
 // until then. It measures only the specs passed runs have, so a spec split in a pull request gets
-// its new files' times by hand in it, the old spec's split by its tests' times (#2739).
+// its new files' times by hand in it, the old spec's split by its tests' times (#2739). Those are
+// kept until a measured run has the spec: on macOS, the next night's.
 //
 // It also prints each app part's slowest run of those against Playwright's limit on its system
 // (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
@@ -31,8 +33,8 @@
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
-// What it costs: the run list (one call a hundred runs), one call for each run's jobs, eight at a
-// time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
+// What it costs: the two run lists (one call a hundred runs), one call for each run's jobs, eight
+// at a time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
 // 140 calls when most recent runs passed (135 on 22 Dec), and up to about 200 when it must look
 // through many runs with a failed part. It counts each against --max-calls (400), as
 // `lib/ci-runs.ts` says.
@@ -44,6 +46,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  appSpecs,
   DURATIONS_FILE,
   type Durations,
   durationsSchema,
@@ -76,6 +79,12 @@ const RUNS = 10;
 
 /** The most recent runs of ci.yml it looks through. */
 const RUNS_LOOKED_AT = 100;
+
+/**
+ * How many of the latest nightly runs it looks through for a system the {@link RUNS_LOOKED_AT} latest
+ * runs hold too few of, as macOS, whose parts run only at night and for a release (#2910).
+ */
+const NIGHTS_LOOKED_AT = 30;
 
 /** The GitHub API calls it may make, by default. */
 const MAX_CALLS = 400;
@@ -282,7 +291,7 @@ export function headroom(
   }
   for (const system of unknown) {
     lines.push(
-      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} runs.`,
+      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} runs and the nightly ones before them.`,
     );
   }
   return { lines, over, unknown: unknown.length };
@@ -296,6 +305,8 @@ export type MainOptions = {
   readonly write?: (durations: Durations) => void;
   /** The durations as they are, which a system with no run this time keeps. */
   readonly existing?: () => Durations | undefined;
+  /** The app's specs on disk: one no measured run has keeps the time it has. */
+  readonly specs?: () => readonly string[];
 };
 
 /** The repository's root. */
@@ -341,15 +352,20 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
 
   // The runs whose parts all passed, newest first, until each system has enough.
   // Pull requests' runs and the nightly runs of main: a run started by hand may be of any branch.
+  const finished = (run: Run) => run.conclusion === "success" || run.conclusion === "failure";
   const listed = (await listRuns(spent, { limit: RUNS_LOOKED_AT })).filter(
-    (run) =>
-      (run.conclusion === "success" || run.conclusion === "failure") &&
-      (run.event === "pull_request" || run.event === "schedule"),
+    (run) => finished(run) && (run.event === "pull_request" || run.event === "schedule"),
   );
   const taken = new Map<System, { run: Run; jobs: Job[] }[]>(SYSTEMS.map((each) => [each, []]));
-  const enough = () => SYSTEMS.every((system) => (taken.get(system)?.length ?? 0) >= wanted);
-  for (let at = 0; at < listed.length && !enough(); at += 8) {
-    const batch = listed.slice(at, at + 8);
+  const looked = new Set<number>();
+  /** Looks through `runs`, newest first, until each of `systems` has enough. */
+  const lookThrough = async (runs: readonly Run[], systems: readonly System[]) => {
+    const enough = () => systems.every((system) => (taken.get(system)?.length ?? 0) >= wanted);
+    for (let at = 0; at < runs.length && !enough(); at += 8) {
+      await look(runs.slice(at, at + 8));
+    }
+  };
+  const look = async (batch: readonly Run[]) => {
     wouldPass(spent, batch.length, budget, "Listing the next runs' jobs", ADVICE);
     // A run whose jobs GitHub won't list (a 502 after the retries) is passed over, and said.
     const jobs = await pooled(batch, 8, (run) =>
@@ -360,11 +376,26 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
       }),
     );
     batch.forEach((run, index) => {
+      looked.add(run.databaseId);
       for (const [system, parts] of passedParts(jobs[index] ?? [])) {
         const runs = taken.get(system) ?? [];
         if (runs.length < wanted) runs.push({ run, jobs: parts });
       }
     });
+  };
+  await lookThrough(
+    listed,
+    SYSTEMS.filter((system) => system !== "macos"),
+  );
+  // The nights before them, for a system they hold too few of: macOS, and Windows once most of the
+  // merge queue's runs leave it out (#2910).
+  const short = SYSTEMS.filter((system) => (taken.get(system)?.length ?? 0) < wanted);
+  if (short.length > 0) {
+    const nights = await listRuns(spent, { limit: NIGHTS_LOOKED_AT, event: "schedule" });
+    await lookThrough(
+      nights.filter((run) => finished(run) && !looked.has(run.databaseId)),
+      short,
+    );
   }
   const reads = [...taken].flatMap(([system, runs]) =>
     runs.flatMap(({ run, jobs }) => jobs.map((job) => ({ system, run, job }))),
@@ -379,6 +410,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   // system with no run left keeps the times it has (while Windows and macOS run only nightly, a
   // day's runs may have none of theirs), so the others are still measured.
   const before = (options.existing ?? readExisting)();
+  const onDisk = (options.specs ?? (() => appSpecs(join(ROOT, "e2e"))))();
   const seconds = {} as Record<System, Record<string, number>>;
   const measured = {} as Durations["measured"];
   const fresh: System[] = [];
@@ -415,10 +447,21 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     }
     if (perRun.length > 0) {
       const sorted = started.toSorted();
-      seconds[system] = medians(perRun);
+      const now = medians(perRun);
+      const kept = onDisk.flatMap((spec) => {
+        const time = before?.seconds[system][spec];
+        return time === undefined || spec in now ? [] : [[spec, time] as const];
+      });
+      seconds[system] = Object.fromEntries(
+        [...Object.entries(now), ...kept].toSorted(([a], [b]) => (a < b ? -1 : 1)),
+      );
       measured[system] = { runs: perRun.length, from: sorted[0] ?? "", to: sorted.at(-1) ?? "" };
       fresh.push(system);
-      print(`${system}: ${perRun.length} runs, ${Object.keys(seconds[system]).length} specs.`);
+      print(`${system}: ${perRun.length} runs, ${Object.keys(now).length} specs.`);
+      if (kept.length > 0) {
+        const names = kept.map(([spec]) => spec).join(", ");
+        print(`${system}: no measured run has ${names} yet: the time in the file is kept.`);
+      }
       continue;
     }
     const kept = before?.seconds[system];
@@ -430,7 +473,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     seconds[system] = kept;
     measured[system] = keptFrom;
     print(
-      `${system}: no run of the last ${RUNS_LOOKED_AT} had every app part pass; its times are kept, from ${keptFrom.from.slice(0, 10)} to ${keptFrom.to.slice(0, 10)}.`,
+      `${system}: no run of the last ${RUNS_LOOKED_AT}, nor of the nights before them, had every app part pass; its times are kept, from ${keptFrom.from.slice(0, 10)} to ${keptFrom.to.slice(0, 10)}.`,
     );
   }
   if (fresh.length === 0) {

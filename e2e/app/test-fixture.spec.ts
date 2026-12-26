@@ -2,7 +2,8 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { ProjectStore } from "@webforge/storage";
-import { isRunning, REMOVE_POLL_MS, userDataOf } from "./launch.js";
+import { isRunning } from "@webforge/test-utils";
+import { REMOVE_POLL_MS, userDataOf } from "./launch.js";
 import { expect, removeOnceGone, test, writeSite } from "./test.js";
 
 // The app's specs' fixture (#1978, test.ts) checks itself: after a test that fails, the app it

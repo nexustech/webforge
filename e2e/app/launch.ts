@@ -26,7 +26,7 @@ import {
 import { ProjectStore } from "@webforge/storage";
 import { answerWithin, outputTail, runningTest, sayingInError } from "../app-output.js";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_COVER, CANVAS_FRAME } from "./selectors.js";
 
 /** The desktop app's folder; its production build is in `out/`. */
 export const desktopDir = join(import.meta.dirname, "../../apps/desktop");
@@ -43,20 +43,6 @@ export function mainBuildScripts(): { file: string; code: string }[] {
   return readdirSync(root, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".js"))
     .map((file) => ({ file, code: readFileSync(join(root, file), "utf8") }));
-}
-
-/**
- * Whether process `pid` is still running. A missing id is not: `process.kill(0, 0)` would signal
- * the runner's own process group on POSIX, and say yes.
- */
-export function isRunning(pid: number | undefined): boolean {
-  if (pid === undefined || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** A fresh folder for the app's user data (preferences, credentials), so tests never share one. */
@@ -803,7 +789,7 @@ async function canvasShown(page: Page): Promise<void> {
           requestAnimationFrame(() => void document.fonts.ready.then(() => resolve())),
         ),
     );
-  await expect(page.locator(".editor__canvas-cover")).toHaveCount(0, {
+  await expect(page.locator(CANVAS_COVER)).toHaveCount(0, {
     timeout: CANVAS_START_TIMEOUT_MS,
   });
   await slowWhenAsked(page);
