@@ -121,60 +121,86 @@ export function eachLink(
   );
 }
 
-/** An element set to Don't publish, and where it's kept. */
-type HiddenElement = { readonly on: ElementPlace; readonly nodeId: string };
+/** An element, by its id, and where it's kept. */
+export type KeptElement = { readonly on: ElementPlace; readonly nodeId: string };
 
-/** Anchors, by whether visitors get them: the hidden ones by the outermost hidden element. */
-type Anchors = { readonly shown: Set<string>; readonly hidden: Map<string, HiddenElement> };
+/** Anchors: those in no element that is off the website, and each other with the outermost that is. */
+type Anchors = { readonly shown: Set<string>; readonly off: Map<string, KeptElement> };
+
+/** Whether an element, with everything in it, is off the website. */
+type IsOff = (node: NodeDoc) => boolean;
+
+const isHidden: IsOff = (node) => node.props.hidden === true;
 
 /**
- * Adds to `found` the anchors of `nodes` and everything in them (as `anchorsIn` finds them), each
- * hidden one with the outermost element hiding it, `hiddenBy`, or as `placeOf` says one is kept.
+ * Adds to `found` the anchors of `nodes` and everything in them (as `anchorsIn` finds them). One off
+ * the website goes with the outermost element that `isOff`, as `placeOf` says it's kept. Only what
+ * holds an anchor is asked, as few elements have one: `holders`, one array kept as the walk goes.
  */
 function addAnchors(
   nodes: readonly unknown[],
-  placeOf: (nodeId: string) => HiddenElement,
+  isOff: IsOff,
+  placeOf: (nodeId: string) => KeptElement,
   found: Anchors,
-  hiddenBy?: HiddenElement,
+  holders: object[] = [],
 ): void {
   for (const node of nodes) {
     if (typeof node !== "object" || node === null) continue;
     const props = (node as { props?: Record<string, unknown> }).props ?? {};
-    const hidden = hiddenBy ?? (props.hidden === true ? placeOf(String(props.id)) : undefined);
     const anchor = (props.advanced as { anchorId?: unknown } | undefined)?.anchorId;
+    holders.push(node);
     if (typeof anchor === "string" && anchor !== "") {
-      if (hidden === undefined) found.shown.add(anchor);
-      else if (!found.hidden.has(anchor)) found.hidden.set(anchor, hidden);
+      const off = holders.filter(isNodeDoc).find(isOff);
+      if (off === undefined) found.shown.add(anchor);
+      else if (!found.off.has(anchor)) found.off.set(anchor, placeOf(off.props.id));
     }
     for (const value of Object.values(props)) {
-      if (Array.isArray(value)) addAnchors(value, placeOf, found, hidden);
+      if (Array.isArray(value)) addAnchors(value, isOff, placeOf, found, holders);
     }
+    holders.pop();
   }
 }
 
 /**
- * What an anchor on a page of `site` is: `"shown"`, the element set to Don't publish that holds it,
+ * What an anchor on a page of `site` is: `"shown"`; the outermost element that `isOff` holding it;
  * or `undefined` when nothing on the page has it. The Header's and Footer's count as on every page,
  * a collection's design's on each of its items (#936), and copies of shared sections with the
- * anchors they have there. On a shown element and a hidden one, it's shown. Each page is read once.
+ * anchors they have there. On an element that's shown and one that's off, it's shown. Each page is
+ * read once.
  */
-function anchorFinder(
+export function anchorFinder(
   site: SiteDoc,
-): (pageId: PageId, anchor: string) => "shown" | HiddenElement | undefined {
-  const empty = (): Anchors => ({ shown: new Set(), hidden: new Map() });
-  const kept = (on: ElementPlace) => (nodeId: string) => ({ on, nodeId });
+  isOff: IsOff = isHidden,
+): (pageId: PageId, anchor: string) => "shown" | KeptElement | undefined {
+  const empty = (): Anchors => ({ shown: new Set(), off: new Map() });
+  const add = (nodes: readonly NodeDoc[], on: ElementPlace, found: Anchors) =>
+    addAnchors(nodes, isOff, (nodeId) => ({ on, nodeId }), found);
   const everywhere = empty();
-  addAnchors(site.layout.header, kept("header"), everywhere);
-  addAnchors(site.layout.footer, kept("footer"), everywhere);
+  add(site.layout.header, "header", everywhere);
+  add(site.layout.footer, "footer", everywhere);
   const byPage = new Map<PageId, Anchors>();
   const read = (pageId: PageId): Anchors => {
     const found = empty();
     const page = site.pages[pageId];
-    for (const node of page?.doc.content ?? []) addPageAnchors(site, pageId, node, found);
-    const collection = page === undefined ? undefined : collectionOf(site, page);
-    if (collection !== undefined) {
-      const { before, after } = collection.design;
-      addAnchors([...before, ...after], kept(collection.id), found);
+    for (const node of page?.doc.content ?? []) {
+      if (!isSharedCopy(node)) {
+        add([node], pageId, found);
+        continue;
+      }
+      const { id, sharedSectionId } = node.props;
+      // In a copy, ids start with the copy's: the shared section keeps the element by the rest. A
+      // copy set to Don't publish is the page's. Only that is asked of a copy itself, whose type is
+      // in no list of components.
+      const prefix = copiedNodeId(id, "");
+      const placeOf = (nodeId: string): KeptElement =>
+        isHidden(node) && isOff(node)
+          ? { on: pageId, nodeId: id }
+          : { on: sharedSectionId, nodeId: nodeId.slice(prefix.length) };
+      addAnchors(expandSharedCopies([node], site.sharedSections), isOff, placeOf, found);
+    }
+    const design = page === undefined ? undefined : collectionOf(site, page);
+    if (design !== undefined) {
+      add([...design.design.before, ...design.design.after], design.id, found);
     }
     byPage.set(pageId, found);
     return found;
@@ -182,24 +208,8 @@ function anchorFinder(
   return (pageId, anchor) => {
     const page = byPage.get(pageId) ?? read(pageId);
     if (page.shown.has(anchor) || everywhere.shown.has(anchor)) return "shown";
-    return page.hidden.get(anchor) ?? everywhere.hidden.get(anchor);
+    return page.off.get(anchor) ?? everywhere.off.get(anchor);
   };
-}
-
-/** Adds to `found` the anchors of `node`, at the top level of page `pageId`'s content. */
-function addPageAnchors(site: SiteDoc, pageId: PageId, node: NodeDoc, found: Anchors): void {
-  if (!isSharedCopy(node)) {
-    addAnchors([node], (nodeId) => ({ on: pageId, nodeId }), found);
-    return;
-  }
-  const { id, sharedSectionId, hidden } = node.props;
-  // In a copy, ids start with the copy's: the shared section keeps the element by the rest.
-  const prefix = copiedNodeId(id, "");
-  const placeOf = (nodeId: string): HiddenElement =>
-    hidden === true
-      ? { on: pageId, nodeId: id }
-      : { on: sharedSectionId, nodeId: nodeId.slice(prefix.length) };
-  addAnchors(expandSharedCopies([node], site.sharedSections), placeOf, found);
 }
 
 /**
@@ -248,7 +258,7 @@ export type UnpublishedLink = {
   readonly pageId: PageId;
   readonly anchor: string;
   /** The element to publish again: the outermost set to Don't publish that holds the anchor. */
-  readonly hidden: HiddenElement;
+  readonly hidden: KeptElement;
 };
 
 /**

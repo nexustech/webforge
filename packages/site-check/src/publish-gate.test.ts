@@ -99,7 +99,7 @@ describe("publishGate (ADR 0018 §4)", () => {
         testNode(own.type, "own", { content: held, advanced: { anchorId: "prices" }, ...more });
 
       expect(publishGate(linkingToPrices([item({ hidden: true })]), catalogue)).toBe(clear);
-      // Not hidden, it's gone from the website all the same: the link is a broken one.
+      // Not hidden, the website leaves it out all the same, so the link does stop one.
       expect(publishGate(linkingToPrices([item({})]), catalogue)).toBe(clear + 1);
     });
   });

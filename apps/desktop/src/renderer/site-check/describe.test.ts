@@ -1,7 +1,8 @@
 import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
 import type { MediaId, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import type { Finding } from "@webforge/site-check";
-import { siteLibrary } from "@webforge/site-components";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { describeDetail, describePlace } from "./describe.js";
@@ -182,6 +183,28 @@ const inAdvanced = (finding: Finding) => describeDetail(finding, site(), siteLib
 const inSimple = (finding: Finding) => describeDetail(finding, site(), siteLibrary, false);
 
 describe("describeDetail", () => {
+  it("says why the section a link goes to is left out of the website, and what to do (#2791)", () => {
+    const own = testComponent("pricecard0000000", { label: "Price card" });
+    const library = withStoredComponents(siteLibrary, [own]);
+    const goingTo = (type: string) => {
+      const doc = site();
+      doc.layout.footer = [testNode(type, "target")];
+      const finding: Finding = {
+        key: "k",
+        place: { kind: "menu", itemId: "home" },
+        values: { pageId: doc.homePageId, leftOutOn: "footer", leftOutId: "target" },
+      };
+      return describeDetail(finding, doc, library, false);
+    };
+
+    expect(goingTo(own.type)).toBe(
+      "Goes to “Price card”, which Webforge can't put in a website yet. Change or remove the link",
+    );
+    expect(goingTo("NoSuchComponent")).toBe(
+      "Goes to a section or element this version of Webforge can't show. Update Webforge, or change the link",
+    );
+  });
+
   it("names the section that isn't published, by its name in Layers if it has one (#2872)", () => {
     const doc = site();
     const hiddenIn = (props: object): SiteDoc => ({

@@ -7,6 +7,7 @@ import {
   brokenLinksRule,
   buttonLinksRule,
   draftLinksRule,
+  leftOutLinksRule,
   missingImagesRule,
   outdatedYearRule,
   pastAnnouncementRule,
@@ -58,6 +59,7 @@ export const SITE_CHECK_RULES: readonly CheckRule[] = [
   homePageRule,
   brokenLinksRule,
   draftLinksRule,
+  leftOutLinksRule,
   unpublishedLinksRule,
   buttonLinksRule,
   placeholdersRule,
@@ -123,7 +125,7 @@ export function runRule(rule: CheckRule, input: CheckInput): readonly Finding[] 
     PUBLISHED.set(site, published);
     site = published;
   }
-  return rule.check(site === input.site ? input : { ...input, site });
+  return rule.check(site === input.site ? input : { ...input, site, whole: input.site });
 }
 
 /**

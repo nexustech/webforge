@@ -12,7 +12,7 @@ const BLOG = collectionIdSchema.parse("blog");
  * fifth page a draft, never the home page, with a button on the page before it linking to it: so
  * the published copy the rules share is a copy (`publishedSite` gives a site without drafts back
  * as it is), and *Draft links* walks the site (#2324). Each page also has a section set to Don't
- * publish and a button linking to it (#2872).
+ * publish and an item a build leaves out (#2791), with a button linking to each (#2872).
  */
 export function withEveryRulesParts(site: SiteDoc): SiteDoc {
   const pages = site.pageOrder.length;
@@ -35,21 +35,20 @@ export function withEveryRulesParts(site: SiteDoc): SiteDoc {
     });
   });
   for (const id of site.pageOrder) {
-    const anchor = "coming-soon";
-    site.pages[id]?.doc.content.push(
-      {
-        type: "Section",
-        props: { id: `${id}-soon`, hidden: true, advanced: { anchorId: anchor }, content: [] },
-      },
-      {
-        type: "Button",
-        props: {
-          id: `to-${id}-soon`,
-          label: "Coming soon",
-          link: { kind: "page", pageId: id, anchor },
+    const targets = [
+      { type: "Section", anchor: "coming-soon", hidden: true },
+      { type: "NoSuchComponent", anchor: "from-later", hidden: false },
+    ];
+    for (const { type, anchor, hidden } of targets) {
+      const link = { kind: "page", pageId: id, anchor };
+      site.pages[id]?.doc.content.push(
+        {
+          type,
+          props: { id: `${id}-${anchor}`, hidden, advanced: { anchorId: anchor }, content: [] },
         },
-      },
-    );
+        { type: "Button", props: { id: `to-${id}-${anchor}`, label: "Coming soon", link } },
+      );
+    }
   }
   site.collections[BLOG] = {
     id: BLOG,

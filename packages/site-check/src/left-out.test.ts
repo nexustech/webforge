@@ -4,7 +4,13 @@ import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { withoutLeftOut } from "./left-out.js";
-import { brokenLinksRule, draftLinksRule, placeholdersRule } from "./rules/content.js";
+import {
+  brokenLinksRule,
+  draftLinksRule,
+  leftOutLinksRule,
+  placeholdersRule,
+  unpublishedLinksRule,
+} from "./rules/content.js";
 import { unusedCssRulesRule } from "./rules/css.js";
 import { notesRule } from "./rules/notes.js";
 import { emptyPagesRule } from "./rules/pages.js";
@@ -41,20 +47,71 @@ describe.each([
     expect(found(brokenLinksRule, inItem)).toEqual([]);
   });
 
-  it("leaves a link to it broken, as its anchor isn't on the page", () => {
-    const linked = (target: NodeDoc) => {
-      const site = testSite([target]);
+  describe("a link to it, or to something in it", () => {
+    const advanced = { anchorId: "prices" };
+    /** The home page linking to its own `prices`, with `target` on it. */
+    const linked = (target: NodeDoc, more: Partial<SiteDoc> = {}) => {
+      const site = testSite([target], more);
       site.pages[site.homePageId]?.doc.content.push(
         button("link", { pageId: site.homePageId, anchor: "prices" }),
       );
       return site;
     };
-    const advanced = { anchorId: "prices" };
+    const targetOf = (site: SiteDoc) =>
+      findIn(leftOutLinksRule, site, { catalogue }).map(({ values }) => values);
 
-    expect(found(brokenLinksRule, linked(testNode("Section", "s", { advanced })))).toEqual([]);
-    expect(found(brokenLinksRule, linked(item([], { advanced })))).toEqual([
-      expect.objectContaining({ kind: "element", nodeId: "link" }),
-    ]);
+    it("is listed as one to something that can't be in your website, not as a broken one", () => {
+      const site = linked(item([], { advanced }));
+      const inside = linked(item([testNode("Text", "in", { advanced })]));
+      const values = { pageId: site.homePageId, leftOutOn: site.homePageId, leftOutId: "item" };
+
+      expect(found(leftOutLinksRule, site)).toEqual([
+        expect.objectContaining({ kind: "element", nodeId: "link" }),
+      ]);
+      expect(targetOf(site)).toEqual([values]);
+      expect(targetOf(inside)).toEqual([
+        { pageId: inside.homePageId, leftOutOn: inside.homePageId, leftOutId: "item" },
+      ]);
+      expect(found(brokenLinksRule, site)).toEqual([]);
+    });
+
+    it("is listed for one kept in a shared section, by where that keeps it", () => {
+      const hours = "hours" as SharedSectionId;
+      const copy = testNode("SharedSectionCopy", "copy", { sharedSectionId: hours });
+      const section = testNode("Section", "s", { content: [item([], { advanced })] });
+      const site = linked(copy, { sharedSections: { [hours]: { id: hours, name: "H", section } } });
+
+      expect(targetOf(site)).toEqual([
+        { pageId: site.homePageId, leftOutOn: hours, leftOutId: "item" },
+      ]);
+    });
+
+    it("is neither where the target is published, or the link is in the item too", () => {
+      const published = linked(testNode("Section", "s", { advanced }));
+      const own = testSite([]);
+      const link = button("link", { pageId: own.homePageId, anchor: "prices" });
+      own.pages[own.homePageId]?.doc.content.push(item([link], { advanced }));
+
+      for (const site of [published, own]) {
+        expect(found(leftOutLinksRule, site)).toEqual([]);
+        expect(found(brokenLinksRule, site)).toEqual([]);
+      }
+    });
+
+    it("gives way to the rule for Don't publish, and to the one for draft pages", () => {
+      const hidden = linked(item([], { advanced, hidden: true }));
+      const toDraft = withDraft(testSite([button("link", { pageId: DRAFT, anchor: "prices" })]));
+      toDraft.pages[DRAFT]?.doc.content.push(item([], { advanced }));
+
+      for (const [site, rule] of [
+        [hidden, unpublishedLinksRule],
+        [toDraft, draftLinksRule],
+      ] as const) {
+        expect(found(rule, site)).toHaveLength(1);
+        expect(found(leftOutLinksRule, site)).toEqual([]);
+        expect(found(brokenLinksRule, site)).toEqual([]);
+      }
+    });
   });
 
   it("leaves a page with nothing else empty", () => {

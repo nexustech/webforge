@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n/components";
 import {
   altTextFor,
+  anchorFinder,
   eachElement,
   eachLink,
   exampleKey,
@@ -13,15 +14,22 @@ import {
   isExample,
   isSampleEmail,
   isSamplePhone,
+  type KeptElement,
   linkValueSchema,
   mayHoldSampleDetail,
   mediaItem,
   type NodeDoc,
+  type PageId,
   publishedSite,
   sampleDetailsIn,
   shortened,
 } from "@webforge/model";
-import { type Catalogue, kindIn, lastDayOf } from "@webforge/site-components/catalogue-data";
+import {
+  type Catalogue,
+  kindIn,
+  lastDayOf,
+  leftOutBy,
+} from "@webforge/site-components/catalogue-data";
 import {
   eachFieldValue,
   elementPlace,
@@ -30,36 +38,92 @@ import {
   type PlacedValue,
   plainText,
 } from "../fields.js";
-import type { CheckRule, Finding, FindingPlace } from "../types.js";
+import type { CheckInput, CheckRule, Finding, FindingPlace } from "../types.js";
+
+/** A link that goes nowhere on the website, from {@link linksToNothing}. */
+type DeadLink = ReturnType<typeof findBrokenLinks>[number];
+
+/** A link to an element a build leaves out, and that element: the outermost one left out. */
+type LeftOutLink = {
+  readonly link: DeadLink;
+  readonly target: KeptElement;
+  readonly pageId: PageId;
+};
+
+/**
+ * The published links of `input`'s site that go nowhere on the website: what they go to is gone, or
+ * it's an element a build leaves out (#2791), which is still in the site as the person has it
+ * (`whole`). Links in hidden elements aren't exported, so they don't count, nor do those on a draft
+ * page.
+ */
+function linksToNothing({ site, whole = site, catalogue }: CheckInput): {
+  readonly gone: readonly DeadLink[];
+  readonly leftOut: readonly LeftOutLink[];
+} {
+  const exported = exportedPlaces(publishedSite(site));
+  const dead = findBrokenLinks(site, { skipHidden: true }).filter((link) => exported(link.on));
+  if (whole === site || dead.length === 0) return { gone: dead, leftOut: [] };
+  const anchorAt = anchorFinder(whole, (node) => leftOutBy(catalogue, node) !== undefined);
+  const gone: DeadLink[] = [];
+  const leftOut: LeftOutLink[] = [];
+  for (const link of dead) {
+    // Only on a page the site given has: one to a draft page is `draftLinksRule`'s.
+    const target =
+      "pageId" in link && link.anchor !== undefined && site.pages[link.pageId] !== undefined
+        ? anchorAt(link.pageId, link.anchor)
+        : undefined;
+    if (typeof target === "object" && "pageId" in link) {
+      leftOut.push({ link, target, pageId: link.pageId });
+    } else gone.push(link);
+  }
+  return { gone, leftOut };
+}
+
+/** A dead link's finding: its place, and a key of that and what it goes to. */
+const deadLinkFinding = (link: DeadLink): Finding => ({
+  key: `${link.on}/${link.nodeId}/${
+    "mediaId" in link
+      ? link.mediaId
+      : "collectionId" in link
+        ? `list:${link.collectionId}`
+        : `${link.pageId}#${link.anchor ?? ""}`
+  }`,
+  place:
+    link.on === "menu"
+      ? { kind: "menu", itemId: link.nodeId }
+      : { kind: "element", on: link.on, nodeId: link.nodeId },
+});
 
 /**
  * Links to a page, a section, a document or a Blog's list (#940) that isn't there any more (F-ED-18): *Should fix*, and
- * *Must fix* to publish (X5). Links in hidden elements aren't exported, so they don't count, nor do
- * those on a draft page. A draft page is there: links to it are {@link draftLinksRule}'s.
+ * *Must fix* to publish (X5). A draft page is there: links to it are {@link draftLinksRule}'s; so is
+ * an element a build leaves out: {@link leftOutLinksRule}'s.
  */
 export const brokenLinksRule: CheckRule = {
   id: "brokenLinks",
   level: "should",
   strictOnPublish: true,
   drafts: true,
-  check: ({ site }) => {
-    const exported = exportedPlaces(publishedSite(site));
-    return findBrokenLinks(site, { skipHidden: true })
-      .filter((link) => exported(link.on))
-      .map((link) => ({
-        key: `${link.on}/${link.nodeId}/${
-          "mediaId" in link
-            ? link.mediaId
-            : "collectionId" in link
-              ? `list:${link.collectionId}`
-              : `${link.pageId}#${link.anchor ?? ""}`
-        }`,
-        place:
-          link.on === "menu"
-            ? { kind: "menu", itemId: link.nodeId }
-            : { kind: "element", on: link.on, nodeId: link.nodeId },
-      }));
-  },
+  check: (input) => linksToNothing(input).gone.map(deadLinkFinding),
+};
+
+/**
+ * Links to a section or element a build leaves out for want of a component to draw it with (#2791):
+ * it's in the site, and on the canvas, but not on the website. *Should fix*, and *Must fix* to
+ * publish, as a broken link is. On a draft page, the link is {@link draftLinksRule}'s.
+ */
+export const leftOutLinksRule: CheckRule = {
+  id: "leftOutLinks",
+  level: "should",
+  strictOnPublish: true,
+  check: (input) =>
+    // Without drafts or anything left out, as most sites are, no walk of its links for it.
+    (input.whole === undefined ? [] : linksToNothing(input).leftOut).map(
+      ({ link, target, pageId }) => ({
+        ...deadLinkFinding(link),
+        values: { pageId, leftOutOn: target.on, leftOutId: target.nodeId },
+      }),
+    ),
 };
 
 /**

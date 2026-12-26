@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult, SearchGuide } from "@webforge/site-check";
 import { SiteCheckPanel } from "./SiteCheckPanel.js";
 
@@ -83,6 +84,22 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
     detail: "Marked as an example until you check it",
   },
   phone: { place: "Button on “Home”" },
+};
+
+const LONG_NAME =
+  "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops";
+
+/** Links to sections the website doesn't have, as the panel words them. */
+const LINKS: Readonly<Record<string, { place: string; detail: string }>> = {
+  "to-own": {
+    place: "Button on “Home”",
+    detail: t("siteCheck.detail.notReadySection", { section: LONG_NAME }),
+  },
+  "to-newer": { place: "Menu item Prices", detail: t("siteCheck.detail.unknownSection") },
+  "to-hidden": {
+    place: "Text in the Footer",
+    detail: t("siteCheck.detail.unpublishedSection", { section: LONG_NAME }),
+  },
 };
 
 /** The rules with a *Fix* in these stories. */
@@ -193,5 +210,29 @@ export const Examples: Story = {
     },
     confirmFor: (rule, finding) =>
       rule === "sampleDetails" && finding.key !== "phone" ? noop : undefined,
+  },
+};
+
+/**
+ * Links to what isn't on the website (#2791, #2872): a section it can't have yet, one from a newer
+ * version, and one set to Don't publish, under the longest names. Fix selects the last.
+ */
+export const LinksToSectionsLeftOut: Story = {
+  args: {
+    ignored: 0,
+    report: {
+      mode: "publish",
+      results: [
+        {
+          rule: "leftOutLinks",
+          level: "must",
+          findings: [at("to-own"), at("to-newer")],
+          ignored: 0,
+        },
+        { rule: "unpublishedLinks", level: "should", findings: [at("to-hidden")], ignored: 0 },
+      ],
+    },
+    describe: ({ key }) => LINKS[key] ?? { place: key },
+    fixFor: (rule) => (rule === "unpublishedLinks" ? noop : undefined),
   },
 };

@@ -90,7 +90,8 @@ function counted<T>(value: T, count: { reads: number }, seen = new WeakMap<objec
 /**
  * What Site Check reads of a site of `pages` pages, as `runRule` gives it to each rule: the site
  * without what a build leaves out (#2791) and the published copy of it, each made once for all the
- * rules and counted on its own, then each rule on that copy or, for a rule of drafts, on the site.
+ * rules and counted on its own, then each rule on that copy or, for a rule of drafts, on the site,
+ * with the whole site beside it.
  * The copy itself is counted for each rule, its own pages map and page order too, which a count
  * through `runRule` would miss, as the copy is a plain object made from the site (`publishedSite`).
  * The test of *Draft links* below holds that `runRule` gives the rules of drafts the site.
@@ -98,20 +99,25 @@ function counted<T>(value: T, count: { reads: number }, seen = new WeakMap<objec
 function readsOf(pages: number) {
   const site = largeSite(pages);
   const preparing = { reads: 0 };
-  publishedSite(counted(site, preparing));
-  const published = publishedSite(site);
   const leavingOut = { reads: 0 };
   withoutLeftOut(counted(site, leavingOut), CATALOGUE);
+  const kept = withoutLeftOut(site, CATALOGUE);
+  publishedSite(counted(kept, preparing));
   const rules = new Map<string, number>();
   for (const rule of SITE_CHECK_RULES) {
     const count = { reads: 0 };
-    rule.check(everyRuleInput(counted(rule.drafts === true ? site : published, count), CATALOGUE));
+    const given = rule.leftOut === true ? site : kept;
+    const input = everyRuleInput(
+      counted(rule.drafts === true ? given : publishedSite(given), count),
+      CATALOGUE,
+    );
+    rule.check({ ...input, whole: counted(site, count) });
     rules.set(rule.id, count.reads);
   }
   // A page a rule reads at least once is a published one: the copy leaves the drafts out.
   return {
     nodes: nodes(site),
-    pages: published.pageOrder.length,
+    pages: publishedSite(site).pageOrder.length,
     preparing: preparing.reads,
     leavingOut: leavingOut.reads,
     rules,
