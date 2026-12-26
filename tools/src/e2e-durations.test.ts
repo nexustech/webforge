@@ -286,6 +286,7 @@ describe("main", () => {
       write: (durations) => {
         written = durations;
       },
+      specs: () => [],
     });
     const threeRuns = { runs: 3, from: "2026-12-01T02:35:00Z", to: "2026-12-03T02:35:00Z" };
     expect(written?.measured).toEqual({ linux: threeRuns, windows: threeRuns, macos: threeRuns });
@@ -436,7 +437,37 @@ describe("main", () => {
     expect(written?.measured.windows).toEqual(before.measured.windows);
     expect(written?.measured.linux.runs).toBe(3);
     expect(printed).toContain(
-      "windows: no run of the last 100 had every app part pass; its times are kept, from 2026-11-01 to 2026-11-01.",
+      "windows: no run of the last 100, nor of the nights before them, had every app part pass; its times are kept, from 2026-11-01 to 2026-11-01.",
+    );
+  });
+
+  it("keeps the time given by hand to a spec on disk that no measured run has yet (#2910)", async () => {
+    const { gh } = fakeGh(3, () => 10);
+    let written: Durations | undefined;
+    const printed: string[] = [];
+    await main(["--runs", "3"], {
+      gh,
+      print: (text) => printed.push(text),
+      write: (durations) => {
+        written = durations;
+      },
+      existing: () => ({
+        ...before,
+        seconds: {
+          linux: {},
+          windows: {},
+          macos: { "app/gone.spec.ts": 5, "app/new-half.spec.ts": 300, "app/s0.spec.ts": 99 },
+        },
+      }),
+      specs: () => ["app/new-half.spec.ts", "app/s0.spec.ts", "app/untimed.spec.ts"],
+    });
+    const macos = written?.seconds.macos ?? {};
+    // A measured time wins, and a spec that's gone is dropped.
+    expect(macos).toMatchObject({ "app/new-half.spec.ts": 300, "app/s0.spec.ts": 10 });
+    expect(Object.keys(macos)).toHaveLength(GROUPS.macos + 1);
+    expect(written?.seconds.linux).not.toHaveProperty("app/new-half.spec.ts");
+    expect(printed).toContain(
+      "macos: no measured run has app/new-half.spec.ts yet: the time in the file is kept.",
     );
   });
 

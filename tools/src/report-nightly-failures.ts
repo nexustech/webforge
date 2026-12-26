@@ -30,8 +30,14 @@ import { z } from "zod";
 /** The labels of an issue this files, as CLAUDE.md asks of a bug CI found. */
 export const LABELS = ["type/bug", "found-by/ci"] as const;
 
-/** The jobs whose failure only says another failed: `CI passed`, and this report itself. */
-const NOT_REPORTED = new Set(["CI passed", "Report nightly failures"]);
+/**
+ * The one required check. Its failure mostly says another job failed, so it's reported only when
+ * none did: a job was skipped by mistake, or a step of its own failed (#2910).
+ */
+const CI_PASSED = "CI passed";
+
+/** This report's own job, never reported. */
+const REPORT = "Report nightly failures";
 
 /**
  * The conclusions reported: a failed job, and one cancelled, which in a run that wasn't itself
@@ -82,11 +88,13 @@ export function runMarker(run: number): string {
   return `<!-- nightly-run id=${run} -->`;
 }
 
-/** The jobs to report: failed, timed out or cancelled, other than {@link NOT_REPORTED}. */
+/** The jobs to report: failed, timed out or cancelled, and {@link CI_PASSED} only when alone. */
 export function failedJobs(jobs: readonly Job[]): Job[] {
-  return jobs.filter(
-    (job) => job.conclusion !== null && REPORTED.has(job.conclusion) && !NOT_REPORTED.has(job.name),
+  const failed = jobs.filter(
+    (job) => job.conclusion !== null && REPORTED.has(job.conclusion) && job.name !== REPORT,
   );
+  const others = failed.filter((job) => job.name !== CI_PASSED);
+  return others.length > 0 ? others : failed;
 }
 
 /**

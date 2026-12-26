@@ -144,6 +144,28 @@ describe("the full run, when", () => {
     expect(answer({ commits: other, runs: cancelled }, push)).toEqual(full("holds more"));
   });
 
+  it.each(["cancelled", "in_progress"])(
+    "a job failed in an earlier update's run, which is %s",
+    (state) => {
+      const second = id(6);
+      const after = (jobs: Record<string, string>) =>
+        answer(
+          {
+            commits: { ...GREEN.commits, [second]: [TREE, UPDATE, MAIN] },
+            runs: { ...GREEN.runs, [UPDATE]: ["11", state, BOT] },
+            jobs: { ...GREEN.jobs, 11: jobs },
+          },
+          { before: UPDATE, head: second },
+        );
+      const app = "E2E (windows-latest, app-1)";
+      for (const ended of ["failure", "timed_out"]) {
+        expect(after({ [app]: ended, "CI passed": "failure" })).toEqual(full(`${app} failed in`));
+      }
+      // As in every cancelled run, "CI passed" fails though no job did.
+      expect(after({ [app]: "cancelled", "CI passed": "failure" })).toMatchObject({ light: true });
+    },
+  );
+
   it("more updates lie between than it looks back through", () => {
     const commits: Record<string, string[]> = {};
     const runs: Record<string, [string, string, string]> = {};

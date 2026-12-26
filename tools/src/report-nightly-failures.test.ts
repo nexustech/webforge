@@ -50,6 +50,14 @@ describe("failedJobs", () => {
   });
 });
 
+describe("a night that only CI passed turns red (#2910)", () => {
+  it("reports CI passed itself, as a job was skipped by mistake or its own step failed", () => {
+    const passed = job("CI passed", "failure");
+    const jobs = [job("Check", "success"), job("Benchmarks", "skipped"), passed];
+    expect(failedJobs([...jobs, job("Report nightly failures", "failure")])).toEqual([passed]);
+  });
+});
+
 describe("failedTests", () => {
   it("lists Playwright's failed tests, under its N failed line, with time stamps taken off", () => {
     const log = [
@@ -354,7 +362,7 @@ describe("reportNightlyFailures", () => {
   it("says so when no job failed", () => {
     const { gh } = fakeGh({
       "actions/runs/7": JSON.stringify(RUN),
-      "attempts/2/jobs": JSON.stringify(job("CI passed", "failure")),
+      "attempts/2/jobs": JSON.stringify(job("CI passed", "success")),
     });
     expect(reportNightlyFailures({ runId: 7, attempt: 2, dryRun: false }, gh)).toEqual([
       "No job failed in run 7, attempt 2.",

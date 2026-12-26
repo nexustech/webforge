@@ -14,7 +14,8 @@
 // Run it again after adding, removing or splitting a spec, and when a look back finds the parts
 // of a run far apart (docs/commands.md); then commit the file. A new spec counts as the median
 // until then. It measures only the specs passed runs have, so a spec split in a pull request gets
-// its new files' times by hand in it, the old spec's split by its tests' times (#2739).
+// its new files' times by hand in it, the old spec's split by its tests' times (#2739). Those are
+// kept until a measured run has the spec: on macOS, the next night's.
 //
 // It also prints each app part's slowest run of those against Playwright's limit on its system
 // (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
@@ -45,6 +46,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  appSpecs,
   DURATIONS_FILE,
   type Durations,
   durationsSchema,
@@ -303,6 +305,8 @@ export type MainOptions = {
   readonly write?: (durations: Durations) => void;
   /** The durations as they are, which a system with no run this time keeps. */
   readonly existing?: () => Durations | undefined;
+  /** The app's specs on disk: one no measured run has keeps the time it has. */
+  readonly specs?: () => readonly string[];
 };
 
 /** The repository's root. */
@@ -406,6 +410,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   // system with no run left keeps the times it has (while Windows and macOS run only nightly, a
   // day's runs may have none of theirs), so the others are still measured.
   const before = (options.existing ?? readExisting)();
+  const onDisk = (options.specs ?? (() => appSpecs(join(ROOT, "e2e"))))();
   const seconds = {} as Record<System, Record<string, number>>;
   const measured = {} as Durations["measured"];
   const fresh: System[] = [];
@@ -442,10 +447,21 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     }
     if (perRun.length > 0) {
       const sorted = started.toSorted();
-      seconds[system] = medians(perRun);
+      const now = medians(perRun);
+      const kept = onDisk.flatMap((spec) => {
+        const time = before?.seconds[system][spec];
+        return time === undefined || spec in now ? [] : [[spec, time] as const];
+      });
+      seconds[system] = Object.fromEntries(
+        [...Object.entries(now), ...kept].toSorted(([a], [b]) => (a < b ? -1 : 1)),
+      );
       measured[system] = { runs: perRun.length, from: sorted[0] ?? "", to: sorted.at(-1) ?? "" };
       fresh.push(system);
-      print(`${system}: ${perRun.length} runs, ${Object.keys(seconds[system]).length} specs.`);
+      print(`${system}: ${perRun.length} runs, ${Object.keys(now).length} specs.`);
+      if (kept.length > 0) {
+        const names = kept.map(([spec]) => spec).join(", ");
+        print(`${system}: no measured run has ${names} yet: the time in the file is kept.`);
+      }
       continue;
     }
     const kept = before?.seconds[system];
@@ -457,7 +473,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     seconds[system] = kept;
     measured[system] = keptFrom;
     print(
-      `${system}: no run of the last ${RUNS_LOOKED_AT} had every app part pass; its times are kept, from ${keptFrom.from.slice(0, 10)} to ${keptFrom.to.slice(0, 10)}.`,
+      `${system}: no run of the last ${RUNS_LOOKED_AT}, nor of the nights before them, had every app part pass; its times are kept, from ${keptFrom.from.slice(0, 10)} to ${keptFrom.to.slice(0, 10)}.`,
     );
   }
   if (fresh.length === 0) {

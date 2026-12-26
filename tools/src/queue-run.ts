@@ -17,7 +17,8 @@
 //    {@link WINDOWS_JOB} succeeded. Every full run with code in it has that job, and a light one
 //    skips it, so a light run never vouches for another.
 // 6. When the head before was itself one of the queue's updates (its run's actor is the bot, and 3
-//    and 4 hold for it), its first parent is asked instead, up to {@link MAX_UPDATES} back.
+//    and 4 hold for it), its first parent is asked instead, up to {@link MAX_UPDATES} back: unless
+//    a job of that run had failed before it was cancelled or finished.
 //
 // Usage:
 //   node tools/src/queue-run.ts            in ci.yml: reads HEAD, BEFORE, PR, SENDER and HEAD_REF,
@@ -133,19 +134,32 @@ function latestRun(commit: string, gh: Gh): Run | undefined {
     : { id, state, actor };
 }
 
-/** Whether run `id`'s {@link WINDOWS_JOB} ran and passed: skipped isn't passed. */
-function ranWindows(id: string, gh: Gh): boolean {
+/** Run `id`'s jobs as [name, conclusion]: each one's latest attempt, or `all` of them. */
+function jobsOf(id: string, gh: Gh, filter: "latest" | "all"): string[][] {
   const jobs = api(
     gh,
-    `actions/runs/${id}/jobs?per_page=100`,
+    `actions/runs/${id}/jobs?per_page=100&filter=${filter}`,
     ".jobs[] | [.name, .conclusion] | @tsv",
     "--paginate",
   );
-  return jobs.split("\n").some((line) => line.trimEnd() === `${WINDOWS_JOB}\tsuccess`);
+  return jobs.split("\n").map((line) => line.trimEnd().split("\t"));
 }
 
-/** The conclusions of a run that found something wrong. */
+/** Whether run `id`'s {@link WINDOWS_JOB} ran and passed: skipped isn't passed. */
+const ranWindows = (id: string, gh: Gh): boolean =>
+  jobsOf(id, gh, "latest").some(([name, ended]) => name === WINDOWS_JOB && ended === "success");
+
+/** The conclusions of a run, or a job, that found something wrong. */
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
+
+/**
+ * A job of run `id` that failed, in any attempt. "CI passed" isn't one: it fails in every cancelled
+ * run, as the jobs it waits for were cancelled.
+ */
+const failedJob = (id: string, gh: Gh): string | undefined =>
+  jobsOf(id, gh, "all").find(
+    ([name, ended = ""]) => name !== "CI passed" && FAILED.has(ended),
+  )?.[0];
 
 /** Whether `push`'s run can be light (see the file's header). It never throws. */
 export function decide(push: Push, io: Io): Decision {
@@ -177,6 +191,10 @@ export function decide(push: Push, io: Io): Decision {
       if (FAILED.has(run.state)) throw new Full(`${short(at)}'s run ${run.id} ended ${run.state}`);
       if (run.actor !== BOT) {
         throw new Full(`${short(at)}'s own run ${run.id} isn't a full pass (${run.state})`);
+      }
+      const failed = run.state === "success" ? undefined : failedJob(run.id, io.gh);
+      if (failed !== undefined) {
+        throw new Full(`${failed} failed in ${short(at)}'s run ${run.id} (${run.state})`);
       }
       at = updatedFrom(at, io);
     }

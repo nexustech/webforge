@@ -12,7 +12,8 @@ name: CI
 # - The merge queue's update of a pull request that was green before runs on Linux only (#2910):
 #   a "light" run. `tools/src/queue-run.ts` says when, and its answer is acted on only while the
 #   repository variable QUEUE_LINUX_ONLY is `true`; without it, `changes` prints the answer and the
-#   run is a full one. Delete the variable to put Windows back.
+#   run is a full one. Delete the variable to put Windows back. The green run it rests on has no
+#   age limit: what weeks of `main` change for a pull request on Windows shows at night.
 # - "CI passed" is the one required check on `main`, which also requires a branch to be up to
 #   date with `main`. PRs merge themselves with auto-merge once it passes; merge-queue.yml brings
 #   them up to date one at a time.
@@ -47,8 +48,8 @@ name: CI
 #   for Linux's export part, whose site it opens (#2860); and the static checks (lint, typecheck,
 #   boundaries, knip, UI strings, React Compiler) run on Linux only, as they read the same source
 #   on every OS.
-# - Unit tests run on Linux in every run, and on Windows and macOS only nightly and in "Run
-#   workflow" runs: they test the same code on every OS, and repeating them on pull requests cost
+# - Unit tests run on Linux in every run, and on Windows and macOS only nightly, for a release and
+#   in "Run workflow" runs: they test the same code on every OS, and repeating them on pull requests cost
 #   about 17 minutes a run (measured 28–31 Oct 2026, research/stack/09). The licence check of each
 #   OS's own binary packages runs in the packaged-app job, which installs them anyway.
 # - The Scaffolds job (#2366) writes every scaffold into its checkout and runs the quick check over
