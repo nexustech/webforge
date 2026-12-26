@@ -17,7 +17,7 @@ import {
   hoverClasses,
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
-import { Picture, pictureRatio, placedPicture } from "../picture.js";
+import { EMPTY_PICTURE_CLASSES, Picture, pictureRatio, placedPicture } from "../picture.js";
 import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
 import { responsiveClasses } from "../responsive-value-classes.js";
 import type { ResolvedImage } from "../schema.js";
@@ -233,10 +233,7 @@ const image = defineComponent({
     if (resolved === null) {
       const hint = context.emptyImage?.();
       return hint === undefined ? null : (
-        <div
-          className={`${frame} flex aspect-video items-center justify-center rounded-box border-2 border-base-300 border-dashed p-4 text-center text-sm`}
-          {...entrance}
-        >
+        <div className={`${frame} ${EMPTY_PICTURE_CLASSES}`} {...entrance}>
           {hint}
         </div>
       );

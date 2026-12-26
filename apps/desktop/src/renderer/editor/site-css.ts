@@ -10,6 +10,7 @@ import {
   type NodeDoc,
   type PageId,
   type SiteDoc,
+  unescapeHtml,
 } from "@webforge/model";
 import type { UsedSelectors } from "@webforge/site-check";
 import {
@@ -152,19 +153,8 @@ export function classesOfHtml(html: string): string[] {
   for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
     // React escapes `&`, `<`, `>` and quotes in attributes; Tailwind needs the raw class name
     // (`[&>*:first-child]:col-span-2`). The same rule as the export pipeline's classCandidates,
-    // which the renderer can't import: `&amp;` last, so `&amp;gt;` stays `&gt;`.
-    found.push(
-      ...(match[1] ?? "")
-        .split(/\s+/)
-        .map((name) =>
-          name
-            .replaceAll("&lt;", "<")
-            .replaceAll("&gt;", ">")
-            .replaceAll("&quot;", '"')
-            .replaceAll("&#x27;", "'")
-            .replaceAll("&amp;", "&"),
-        ),
-    );
+    // which the renderer can't import.
+    found.push(...(match[1] ?? "").split(/\s+/).map(unescapeHtml));
   }
   return found.filter((name) => name !== "");
 }

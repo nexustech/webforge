@@ -1,16 +1,16 @@
 import {
   escapeHtml,
   type FieldData,
-  imageValueSchema,
   rewriteRichTextLinks,
   TEXT_MARK_CLASSES,
+  unescapeHtml,
 } from "@webforge/model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { linkAttributes } from "./bindings.js";
 import type { ComponentDef } from "./component-def.js";
 import { placedValue } from "./drawn-values.js";
 import { HOLE_ATTRIBUTE, HOLE_TAGS } from "./own-html.js";
-import { Picture, pictureToDraw } from "./picture.js";
+import { EMPTY_PICTURE_CLASSES, Picture, pictureToDraw, placedImage } from "./picture.js";
 import { sanitizeRichText } from "./rich-text-html.js";
 import type { RenderContext } from "./schema.js";
 
@@ -39,14 +39,6 @@ const written = (attributes: readonly Attribute[]): string =>
 
 const attributeOf = (attributes: readonly Attribute[], wanted: string): string | undefined =>
   attributes.find(([name]) => name === wanted)?.[1];
-
-/** `value` of a cleaned attribute as it reads, for React, which escapes it again. */
-const unescaped = (value: string): string =>
-  value
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&amp;", "&");
 
 /** The attributes that name one or more ids. */
 const ID_LISTS: ReadonlySet<string> = new Set([
@@ -107,10 +99,6 @@ function valueIn(
   );
 }
 
-/** How an empty picture's hint looks, as an Image's does. */
-const HINT_CLASSES =
-  "flex aspect-video items-center justify-center rounded-box border-2 border-base-300 border-dashed p-4 text-center text-sm";
-
 /**
  * The classes {@link fillHoles} may put in an element of `def` with `values`, which no drawing has:
  * the canvas's styles are compiled for them with the page's own.
@@ -120,7 +108,7 @@ export function fillClasses(
   values: PlacedElement["values"],
 ): string[] {
   return Object.entries(def.fields).flatMap(([name, { kind }]) => {
-    if (kind === "media") return HINT_CLASSES.split(" ");
+    if (kind === "media") return EMPTY_PICTURE_CLASSES.split(" ");
     const html = kind === "richtext" ? (values[name] ?? def.defaults[name]) : undefined;
     return typeof html === "string" ? TEXT_MARK_CLASSES.filter((mark) => html.includes(mark)) : [];
   });
@@ -131,7 +119,7 @@ function emptyPicture({ emptyImage }: RenderContext): string {
   const hint = emptyImage?.();
   return hint === undefined || hint === null
     ? ""
-    : renderToStaticMarkup(<span className={HINT_CLASSES}>{hint}</span>);
+    : renderToStaticMarkup(<span className={EMPTY_PICTURE_CLASSES}>{hint}</span>);
 }
 
 /**
@@ -180,13 +168,13 @@ export function fillHoles(
       const others = attributes.filter(([each]) => !["href", "target", "rel"].includes(each));
       return tag([...link, ...others]);
     }
-    const picture = pictureToDraw(imageValueSchema.safeParse(value).data, context);
+    const picture = pictureToDraw(placedImage(value), context);
     if (picture === null) return emptyPicture(context);
     const eager = first;
     first = false;
     const read = (each: string) => {
       const found = attributeOf(attributes, each);
-      return found === undefined ? undefined : unescaped(found);
+      return found === undefined ? undefined : unescapeHtml(found);
     };
     const className = read("class");
     const id = read("id");
