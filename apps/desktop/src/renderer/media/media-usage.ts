@@ -19,8 +19,8 @@ import { kindIn } from "@webforge/site-components/catalogue-data";
  * The files `value` holds where its field is unknown, in an item of a component the list lacks
  * (#2158): at any depth, whatever else beside them, any value's Media id (a picture's or a file
  * link's) and rich text linking to files. The item is kept as it was, so none of its files may be
- * counted as unused and removed without a question. An element in it is read the same way, as one in
- * a list's items is met nowhere else (#2791): one in a slot is counted again as an element.
+ * counted as unused and removed without a question. Elements in it are read the same way, wherever
+ * it holds them: in a slot, or in a list's items (#2791).
  */
 function anyFileIn(value: unknown, into: Set<string>): void {
   if (typeof value === "string") {
@@ -46,8 +46,9 @@ function placedIn(nodes: readonly NodeDoc[], library: ComponentLibrary, into: Se
     const fields = def?.fields ?? {};
     for (const [name, value] of Object.entries(node.props)) {
       const kind = fields[name]?.kind;
-      if (def === undefined) anyFileIn(value, into);
-      if (kind === "media") {
+      if (def === undefined) {
+        anyFileIn(value, into);
+      } else if (kind === "media") {
         const placed = imageValueSchema.safeParse(value);
         if (placed.success) into.add(placed.data.mediaId);
       } else if (kind === "link") {

@@ -78,29 +78,17 @@ const WARNING_TEXTS = {
   "item-not-ready": "export.report.itemNotReady",
 } as const;
 
-/** What it says instead of one in the Header or Footer, which pages share (#2791). */
-const PLACED_TEXTS = {
-  header: {
-    "missing-image": "export.report.missingImageInHeader",
-    "item-left-out": "export.report.itemLeftOutInHeader",
-    "item-not-ready": "export.report.itemNotReadyInHeader",
-  },
-  footer: {
-    "missing-image": "export.report.missingImageInFooter",
-    "item-left-out": "export.report.itemLeftOutInFooter",
-    "item-not-ready": "export.report.itemNotReadyInFooter",
-  },
-} as const;
-
-type PlacedTexts = (typeof PLACED_TEXTS)[keyof typeof PLACED_TEXTS];
-type ExportWarning = Extract<ExportResult, { status: "exported" }>["warnings"][number];
-
-/** The text for a warning: its place's, where it has one of its own there. */
-function warningText({ code, place }: ExportWarning) {
-  const placed: Partial<Record<ExportWarning["code"], PlacedTexts[keyof PlacedTexts]>> =
-    place === undefined ? {} : PLACED_TEXTS[place];
-  return placed[code] ?? WARNING_TEXTS[code];
-}
+/** The texts of those that can be in the Header or Footer, which pages share (#2791). */
+const REGION_TEXTS: Partial<
+  Record<
+    keyof typeof WARNING_TEXTS,
+    `export.report.${"missingImage" | "itemLeftOut" | "itemNotReady"}In`
+  >
+> = {
+  "missing-image": "export.report.missingImageIn",
+  "item-left-out": "export.report.itemLeftOutIn",
+  "item-not-ready": "export.report.itemNotReadyIn",
+};
 
 /** The report of `result`, an export of `site` (07): each warning by the title of its page, or
  * as the Header's or Footer's. */
@@ -123,8 +111,9 @@ export function exportReport(
       size: formatFileSize(result.bytes),
     }),
     issues: result.warnings.map((warning) =>
-      t(warningText(warning), {
+      t((warning.place && REGION_TEXTS[warning.code]) ?? WARNING_TEXTS[warning.code], {
         page: titles.get(warning.page) ?? warning.page,
+        region: warning.place === undefined ? "" : t(`canvas.sharedRegion.${warning.place}`),
         // The line of custom.js's mistake, the name of a missing kept file, the name of a site's
         // own component left out; the other warnings' texts use none of them.
         line: warning.detail,

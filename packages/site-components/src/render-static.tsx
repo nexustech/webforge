@@ -1,6 +1,7 @@
 import {
   collectionPictures,
   imageValueSchema,
+  type LayoutDoc,
   linkValueSchema,
   type NodeDoc,
   nodesIn,
@@ -341,9 +342,9 @@ export function pageContexts(
   };
 }
 
-/** How each of a page's regions gets its pictures' files, where they differ ({@link renderPage}). */
+/** How the Header and Footer get their pictures' files, where not as the page ({@link renderPage}). */
 export type RegionImages = {
-  readonly [Region in "header" | "content" | "footer"]: RenderContext["image"];
+  readonly [Region in keyof LayoutDoc]: RenderContext["image"];
 };
 
 /**
@@ -351,7 +352,7 @@ export type RegionImages = {
  * (none where its Page Settings hide them), each with {@link renderNodesToHtml} and its context
  * from {@link pageContexts}. The one static renderer: the export builds every page with it, from
  * the same render functions the canvas draws with, so the two never differ. `images`, where given,
- * is each region's `image` in place of `context`'s, so the export knows which one asked.
+ * is the Header's and Footer's `image` in place of `context`'s, so the export knows which one asked.
  */
 export function renderPage(
   regions: {
@@ -364,15 +365,14 @@ export function renderPage(
   images?: RegionImages,
 ): RenderedPage {
   const contexts = pageContexts(regions, library, context);
-  const draw = (region: keyof RegionImages) =>
-    renderNodesToHtml(
-      regions[region],
-      library,
-      images === undefined ? contexts[region] : { ...contexts[region], image: images[region] },
-    );
+  const draw = (region: keyof LayoutDoc) =>
+    renderNodesToHtml(regions[region], library, {
+      ...contexts[region],
+      image: images?.[region] ?? context.image,
+    });
   return {
     header: draw("header"),
-    main: draw("content"),
+    main: renderNodesToHtml(regions.content, library, contexts.content),
     footer: draw("footer"),
     mainColumn: contexts.content.spareHeight !== undefined,
   };
