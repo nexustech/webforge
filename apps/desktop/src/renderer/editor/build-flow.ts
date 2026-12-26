@@ -1,8 +1,9 @@
 import { QUIET_ACTION_TOAST, toast } from "@webforge/editor-ui";
-import type { RefusalText } from "@webforge/i18n";
+import { type RefusalText, t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { blockingCount, type CheckMode, checkSite } from "@webforge/site-check";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import type { BuildProgress } from "../../shared/ipc/site.js";
 import { reportFailure } from "../log.js";
 
 /**
@@ -141,6 +142,23 @@ export async function runWithProgress<Progress, Result>(
   } finally {
     quiet = true;
     clearTimeout(timer);
+  }
+}
+
+/** Which one a stage is at, as the person counts them: main counts those done, from 0. */
+export const countedFromOne = ({ done, total }: { done: number; total: number }) => ({
+  done: Math.min(done + 1, total),
+  total,
+});
+
+/** What a build of the site has reached, under the toast's title: "Preparing image 3 of 12". */
+export function buildProgressText(progress: BuildProgress): string {
+  switch (progress.stage) {
+    case "images":
+    case "pages":
+      return t(`build.progress.${progress.stage}`, countedFromOne(progress));
+    default:
+      return t(`build.progress.${progress.stage}`);
   }
 }
 
