@@ -43,13 +43,14 @@ const preview = createPreviewBuilds(loadBundledResources, { pipeline });
 // Each job by its kind, with what it reads, its cancel and its progress its own (A14).
 const dispatch = createJobDispatch<ExportWorkerJobType>(
   {
-    export: (job, { readMedia, signal, onProgress }) =>
+    export: (job, { readMedia, signal, onProgress, movedOn }) =>
       runExport(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
         library: componentsFor(job.snapshot),
         onProgress,
+        movedOn,
       }),
     preview: (job, { readMedia, onProgress }) =>
       preview(job, { readMedia, library: componentsFor(job.snapshot), onProgress }),

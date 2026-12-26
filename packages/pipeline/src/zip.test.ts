@@ -63,8 +63,9 @@ describe("writeSiteZip", { timeout: 20_000 }, () => {
 
     await writeSiteZip(site("v1"), destination, undefined, () => seen.push(readdirSync(parent)));
 
-    // Its three files and the marker, then the closed ZIP: each time only the hidden one is there.
-    expect(seen).toHaveLength(5);
+    // Its three files and the marker, then the ZIP before it's closed and after: each time only the
+    // hidden one is there.
+    expect(seen).toHaveLength(6);
     for (const names of seen) {
       expect(names).toEqual([expect.stringMatching(/^\.my-site\.zip\.webforge-new-/)]);
     }
