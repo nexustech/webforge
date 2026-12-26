@@ -238,10 +238,22 @@ describe("the templates' styling (2.29, ST-8)", () => {
       const report = checkSite({ site, catalogue: CATALOGUE }, "export");
       for (const rule of ["contrast", "underlinedText", "altText", "missingImages"]) {
         const result = report.results.find((each) => each.rule === rule);
-        // The themes' own pairs are reported, not held to AA (2.13): only what the template wrote.
-        const found = result?.findings.filter((finding) => finding.place.kind !== "theme");
-        expect(found, `${template.id} ${rule}`).toEqual([]);
+        expect(result?.findings, `${template.id} ${rule}`).toEqual([]);
       }
+    }
+  });
+
+  it("start a Blank site with no colours to warn about, in Light and in Dark (#2879)", () => {
+    const blank = templates.find(({ template }) => template.id === BLANK_TEMPLATE_ID);
+    if (blank === undefined) throw new Error("no Blank template");
+    for (const name of ["light", "dark"]) {
+      const theme = THEME_PRESETS.find((each) => each.preset === name);
+      if (theme === undefined) throw new Error(`no ${name} theme`);
+      const site = siteFromTemplate(blank.template, blank.images, { name: "Rosa's", theme });
+      const contrast = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
+        ({ rule }) => rule === "contrast",
+      );
+      expect(contrast?.findings, name).toEqual([]);
     }
   });
 });

@@ -375,22 +375,34 @@ describe("presets (2.1)", () => {
     expect(themePreset("cupcake")).toBeUndefined();
   });
 
-  it("include one that passes every contrast check, its inverse sections too", () => {
-    const preset = themePreset("high-contrast-rounded");
-    expect(preset === undefined ? ["missing"] : contrastIssues(preset)).toEqual([]);
+  it("have no pair of colours that is hard to read, so no site starts with a warning (#2879)", () => {
+    // The colours a person chooses are warned about and never blocked (#312): these are ours.
+    for (const preset of THEME_PRESETS) expect(contrastIssues(preset), preset.preset).toEqual([]);
   });
 
-  it("report the pairs each one has below AA, without failing (#312)", async ({ annotate }) => {
-    // Contrast is a guideline the site owner may override (product owner, #312): the presets aim
-    // to pass, and the Theme panel warns about what doesn't, but nothing blocks on it.
+  it("have text on Brand that also reads on a hovered button (#2879)", () => {
+    // daisyUI mixes 7% black into a hovered button, in OKLab: that much less lightness and chroma.
+    const hovered = ({ l, c, h }: Oklch): Oklch => ({ l: l * 0.93, c: c * 0.93, h });
     for (const preset of THEME_PRESETS) {
-      const issues = contrastIssues(preset);
-      if (issues.length > 0) {
-        await annotate(
-          `${preset.preset}: ${issues.map((issue) => `${issue.palette} ${issue.foreground} on ${issue.background} ${issue.ratio}:1`).join("; ")}`,
-        );
+      for (const colors of [preset.colors, inverseColors(preset)]) {
+        expect(
+          contrastRatio(colors["primary-content"], hovered(colors.primary)),
+          preset.preset,
+        ).toBeGreaterThanOrEqual(AA_TEXT);
       }
     }
+  });
+
+  it("keep the dark colours' links apart from the text when underlined on hover only (#2879)", () => {
+    // Light's reversed sections and Dark's page: the same colours, whose Brand has least room here.
+    const failing = (name: string, palette: "colors" | "inverse") => {
+      const preset = themePreset(name);
+      if (preset === undefined) return ["missing"];
+      const theme = { ...preset, links: { ...preset.links, underline: "hover" } } as const;
+      return contrastIssues(theme, (pair) => pair.palette === palette);
+    };
+    expect(failing("light", "inverse")).toEqual([]);
+    expect(failing("dark", "colors")).toEqual([]);
   });
 });
 

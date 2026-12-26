@@ -13,6 +13,7 @@ import {
   inverseColors,
   ownColorIssues,
   readableShade,
+  THEME_PRESETS,
   THEME_SETTING_GROUPS,
   THEME_SETTINGS,
 } from "@webforge/themes";
@@ -54,9 +55,21 @@ function ownWay(): ThemeTokens {
   return theme;
 }
 
+/** The names of the colour fields `theme` has a warning on. */
+const warnedColours = (theme: ThemeTokens) =>
+  themeTabFields(theme, []).flatMap((field) =>
+    field.kind === "themeColor" && field.warnings.length > 0 ? [field.name] : [],
+  );
+
 describe("the Theme tab's fields (5.57)", () => {
   it("draws a built-in theme", () => {
     expect(themeTabFields(DEFAULT_THEME, [ownTheme])).toMatchSnapshot();
+  });
+
+  it("warns of no colour on a new site, so marks no folded group (#2879)", () => {
+    for (const theme of THEME_PRESETS) {
+      expect(warnedColours(theme), theme.preset).toEqual([]);
+    }
   });
 
   it("draws a theme made its own way", () => {
