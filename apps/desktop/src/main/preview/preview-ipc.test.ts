@@ -553,10 +553,10 @@ describe("createPreview (3.2)", () => {
       server.stop.mockImplementation(async () => {
         base = undefined;
       });
-      let listening: (port: number) => void = () => undefined;
+      let listening: (port: 5002) => void = () => undefined;
       server.listen.mockImplementationOnce(
         () =>
-          new Promise((resolve) => {
+          new Promise<5002>((resolve) => {
             listening = resolve;
           }),
       );

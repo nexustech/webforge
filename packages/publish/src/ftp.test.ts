@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ProgressInfo } from "basic-ftp";
+import type { Client } from "basic-ftp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type FtpDestination, ftpPublisher, tellTransfers } from "./ftp.js";
 import { startFtpServer, TEST_TLS } from "./ftp-server.test-helper.js";
@@ -147,7 +147,7 @@ describe("one large file sent slowly over FTP (#2850)", { timeout: 30_000 }, () 
   });
 
   it("tells nothing while no more bytes go", () => {
-    let report: ((info: ProgressInfo) => void) | undefined;
+    let report: Parameters<Client["trackProgress"]>[0];
     const movedOn = vi.fn();
     tellTransfers({ trackProgress: (handler) => (report = handler) }, movedOn);
     for (const bytesOverall of [0, 100, 100, 100, 250, 250]) {

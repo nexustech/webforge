@@ -206,7 +206,9 @@ describe("an export or a publish still waiting its turn (#2850)", () => {
     const { runner, workers, sent } = runnerOf();
     const running = runner.run(job, options());
     const waiting = runner.run(job, options());
-    const publishing = runner.publish({} as Parameters<typeof runner.publish>[0], options());
+    const publishing = runner.publish({} as Parameters<typeof runner.publish>[0], {
+      readMedia: options().readMedia,
+    });
     await sent();
 
     runner.close();
