@@ -161,17 +161,18 @@ export async function serverModels(
   if (!listed.ok) return { status: listed.error };
   return {
     status: "ok",
-    models: listed.value.map((model) => ({
-      id: model.id,
-      name: model.id,
-      maker: null,
-      tested: false,
-      zdr: false,
-      perReplyUsd: null,
-      pricey: false,
-    })),
+    models: listed.value.map(({ id }) => unpriced({ id, name: id, maker: null })),
   };
 }
+
+/** A model known by its names alone: not tested, with no price. */
+export const unpriced = (names: Pick<AssistantModel, "id" | "name" | "maker">): AssistantModel => ({
+  ...names,
+  tested: false,
+  zdr: false,
+  perReplyUsd: null,
+  pricey: false,
+});
 
 /** The model OpenRouter's list would preselect: its first tested one, if any. */
 export const preselected = (models: readonly AssistantModel[]) =>
