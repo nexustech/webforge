@@ -269,7 +269,12 @@ export type Lookups = {
   readonly isCheckout: IsCheckout;
   /** A process's working directory, where the system shows it. */
   readonly cwdOf?: (pid: number) => string | undefined;
+  /** The runs waiting in the queue for the machine (`heavy-run-places.ts`). */
+  readonly waiting?: readonly WaitingRun[];
 };
+
+/** A run that waits for the machine, and the process that does. */
+type WaitingRun = { readonly pid: number; readonly run: string };
 
 /** A process list's family tree: each process's parent, ancestors and descendants. */
 function familyOf(processes: readonly Process[]) {
@@ -341,6 +346,13 @@ function runsWithPids(
   for (const claimer of processes.filter((each) => isClaimer(each.command))) {
     const launcher = ancestors(claimer.pid).find((pid) => runs.has(pid));
     if (launcher !== undefined) runs.delete(launcher);
+  }
+  // A run started through one launcher more (`npx pnpm e2e`, `pnpm exec pnpm e2e`) still has one
+  // left. The queue names the processes that are waiting, and each launcher of the same run above
+  // one is waiting too: counted as going, it would stop the first in the queue, which it waits for
+  // itself (#2906). Another run above it, whose tests started it, is still a run.
+  for (const { pid, run } of lookups.waiting ?? []) {
+    for (const each of ancestors(pid)) if (runs.get(each) === run) runs.delete(each);
   }
 
   const checkouts = new Map<string, string | undefined>();
@@ -663,6 +675,11 @@ export type ScanOptions = {
    * scans before it starts mustn't wait for that `pnpm e2e`.
    */
   readonly self?: number;
+  /**
+   * The runs waiting in the queue, whose launchers aren't runs. Asked once the processes are
+   * listed, so one that joined meanwhile is known.
+   */
+  readonly waiting?: () => Promise<readonly WaitingRun[]>;
   readonly exec?: Exec;
   readonly execSync?: ExecSync;
   readonly readLink?: (path: string) => string;
@@ -678,6 +695,7 @@ export async function scanMachine(options: ScanOptions): Promise<HeavyRun[]> {
   const {
     platform,
     self,
+    waiting,
     exec = systemExec,
     execSync = systemExecSync,
     readLink = readlinkSync,
@@ -691,6 +709,7 @@ export async function scanMachine(options: ScanOptions): Promise<HeavyRun[]> {
   const found = runsWithPids(processes, {
     isCheckout,
     cwdOf: (pid) => workingDirectory(platform, pid, execSync, readLink),
+    waiting: (await waiting?.()) ?? [],
   });
   const own = self === undefined ? new Set<number>() : ownProcesses(processes, self);
   const ours = found.filter((each) => own.has(each.pid)).map((each) => each.run);
