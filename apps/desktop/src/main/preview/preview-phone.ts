@@ -13,7 +13,7 @@ export type AddressWatch = {
    * Checks for `host`, in place of any check before, and stops `server`'s phone listener once
    * it's gone.
    */
-  watch(host: string, server: Pick<PreviewServer, "stop"> | undefined): void;
+  watch(host: string, server: Pick<PreviewServer, "stop">): void;
   /** Checks no more: the phone's listener stopped, or the preview did. */
   stop(): void;
 };
@@ -35,7 +35,7 @@ export function createAddressWatch(
         // The window is told before the listener closes, as for the idle stop.
         stop();
         deps.phoneStopped();
-        void server?.stop("network");
+        void server.stop("network");
       }, ADDRESS_CHECK_MS);
     },
     stop,

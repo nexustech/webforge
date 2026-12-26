@@ -3,6 +3,7 @@ import { netlifyChannels } from "../../shared/ipc/netlify.js";
 import { previewChannels } from "../../shared/ipc/preview.js";
 import { publishChannels } from "../../shared/ipc/publish.js";
 import { siteChannels } from "../../shared/ipc/site.js";
+import { SITE_PICTURE } from "../../shared/site-picture.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import type { ProjectSession } from "../project-session.js";
 import { siteContent } from "./site-content.test-helper.js";
@@ -41,7 +42,7 @@ describe("picturesWith (#1561, #2129)", () => {
     const render = vi.fn(async (..._args: unknown[]) => ({
       drawn: { data: jpeg, cut: false },
     }));
-    const drawPage = vi.fn(async () => ({ data: jpeg, cut: false }));
+    const drawPage = vi.fn(async (..._args: unknown[]) => ({ data: jpeg, cut: false }));
     const given = new AbortController();
     const site = siteContent("Now");
 
@@ -55,6 +56,11 @@ describe("picturesWith (#1561, #2129)", () => {
       signal: given.signal,
       forPicture: true,
     });
+    // Drawn with the drawing's own signal, which also aborts when its time is over (#2577).
+    const drawing = new AbortController().signal;
+    const draw = render.mock.calls[0]?.[3] as (url: string, signal: AbortSignal) => unknown;
+    await draw("http://x/", drawing);
+    expect(drawPage).toHaveBeenCalledWith("http://x/", SITE_PICTURE.width, "thumbnail", drawing);
   });
 });
 

@@ -16,6 +16,8 @@ type Running = {
   readonly server: PreviewServer;
   readonly builder: PreviewBuilder;
   readonly sessionId: string;
+  /** Aborted as it stops: a build of its own for a page or a version ends with it (#2849). */
+  readonly stopped: AbortSignal;
   shown: boolean;
 };
 
@@ -44,12 +46,17 @@ export type Opening = {
    * replaces a later one.
    */
   take(sessionId: string, site: SiteContent): Promise<void>;
-  /** Starts `sessionId`'s preview listening on `scope`, shown from now on; its port and base. */
+  /**
+   * Starts `sessionId`'s preview listening on `scope`, shown from now on; its server, port and
+   * base, or none when it was stopped meanwhile, or that listener was: nothing opens there (#2577).
+   */
   listen(
     sessionId: string,
     scope: PreviewScope,
     host?: string,
-  ): Promise<{ readonly port: number; readonly base: string }>;
+  ): Promise<
+    { readonly server: PreviewServer; readonly port: number; readonly base: string } | undefined
+  >;
 };
 
 /** None running yet. */
@@ -58,6 +65,8 @@ export function createOpening(
   hooks: OpeningHooks,
 ): Opening {
   let running: Running | undefined;
+  /** Aborts the running preview's `stopped`. */
+  let stopRunning = new AbortController();
   /** The latest site taken: its job, and its images, which a problem names as Media does (#2859). */
   let latest: { readonly job: PreviewJob; readonly media: SiteContent["media"] } | undefined;
   /** The one last asked to be built. */
@@ -96,6 +105,7 @@ export function createOpening(
     since = undefined;
     behind = undefined;
     if (stopping === undefined) return;
+    stopRunning.abort();
     stopping.builder.close();
     await stopping.server.close();
   };
@@ -141,7 +151,8 @@ export function createOpening(
       return coming();
     });
     server.onPhoneStopped(hooks.phoneStopped);
-    running = { server, builder, sessionId, shown: false };
+    stopRunning = new AbortController();
+    running = { server, builder, sessionId, stopped: stopRunning.signal, shown: false };
     return running;
   };
 
@@ -173,8 +184,10 @@ export function createOpening(
       started.shown = true;
       const { server } = started;
       const port = await server.listen(scope, host);
+      const base = scope === "network" ? server.phoneBase() : server.base;
+      if (started.stopped.aborted || base === undefined) return undefined;
       build();
-      return { port, base: (scope === "network" ? server.phoneBase() : undefined) ?? server.base };
+      return { server, port, base };
     },
   };
 }

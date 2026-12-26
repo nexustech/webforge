@@ -332,15 +332,15 @@ function frozen<T>(value: T): T {
 }
 
 /**
- * Format 5's migration keeps its own copy of what it gives every site (`FORMAT_5_DEFAULTS` in
- * migrations.ts): this default may change from now on, that copy never.
- *
  * The tokens a new site starts with: the "light" preset, whose colours are daisyUI's light
  * theme's, so a site looks as it did when its theme was daisyUI's own, and its dark sections
  * daisyUI's dark theme's. A few are adjusted so every pair of colours the components use passes
  * WCAG AA (#312): the light secondary and accent are darker (the accent with light text), and in
- * the dark colours primary is a little darker and secondary a little lighter with dark text. Each
- * keeps its hue and chroma. Frozen: copy it to change it ({@link copyTheme}).
+ * the dark colours primary is lighter and less vivid (#2879) and secondary a little lighter, both
+ * with dark text. Each keeps its hue, and all but that primary their chroma.
+ *
+ * A site keeps its own copy of its theme, so a change here reaches new sites only. Frozen: copy it
+ * to change it ({@link copyTheme}).
  */
 export const DEFAULT_THEME: ThemeTokens = frozen({
   preset: "light",
@@ -372,8 +372,10 @@ export const DEFAULT_THEME: ThemeTokens = frozen({
     "base-200": { l: 0.2326, c: 0.014, h: 253.1 },
     "base-300": { l: 0.2115, c: 0.012, h: 254.09 },
     "base-content": { l: 0.97807, c: 0.029, h: 256.847 },
-    primary: { l: 0.555, c: 0.233, h: 277.117 },
-    "primary-content": { l: 0.96, c: 0.018, h: 272.314 },
+    // Light enough to read on all three surfaces (4.5:1), and dark enough to stand apart from the
+    // text (3:1), as links underlined on hover only must. Its text also reads on a hovered button.
+    primary: { l: 0.655, c: 0.18, h: 277.117 },
+    "primary-content": { l: 0.18, c: 0.02, h: 272.314 },
     secondary: { l: 0.67, c: 0.241, h: 354.308 },
     "secondary-content": { l: 0.25, c: 0.028, h: 342.258 },
     accent: { l: 0.77, c: 0.152, h: 181.912 },

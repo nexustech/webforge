@@ -1,5 +1,5 @@
 import { FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { netlifyClient, netlifyPublisher, netlifySiteAccess } from "./netlify.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 
@@ -100,6 +100,18 @@ describe("netlifyPublisher.publish", () => {
     expect(
       netlify.requests.filter((r) => r.path.startsWith("/deploys/") && r.method === "GET"),
     ).toHaveLength(4);
+  });
+
+  it("tells that it's moving at each answer while Netlify processes the deploy (#2850)", async () => {
+    const { netlify, publisher, siteId } = await setUp();
+    await collect(publisher.publish(build(site), { siteId }, signal()));
+    netlify.processing(3);
+    const movedOn = vi.fn();
+
+    // The same site again: nothing to send, only the wait.
+    await collect(publisher.publish(build(site), { siteId }, signal(), movedOn));
+
+    expect(movedOn).toHaveBeenCalledTimes(4);
   });
 
   it("fails when Netlify cannot process the deploy", async () => {

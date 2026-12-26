@@ -4,6 +4,7 @@ import type { ConnectionOptions } from "node:tls";
 import { Client, FTPError } from "basic-ftp";
 import { fileTransferError } from "./file-transfer-errors.js";
 import type { PublishedSite } from "./manifest.js";
+import { inPieces } from "./pieces.js";
 import {
   type BuildOutput,
   PublishError,
@@ -106,6 +107,30 @@ async function connect(
   return client;
 }
 
+/** How much of a file goes to the connection at once, so what it has taken can be told (#2850). */
+const PIECE_BYTES = 64 * 1024;
+
+/**
+ * The most that's read of a file on the host: its manifest and its `.htaccess` are all there is to
+ * read, and the manifest of a site of 100,000 files is about 15 MB. A host that never stops sending
+ * one would fill the memory.
+ */
+const MAX_READ_BYTES = 32 * 1024 * 1024;
+
+/**
+ * Calls `movedOn` as `client` sends bytes. It reports twice a second while a transfer lasts, also
+ * when nothing moves: only more bytes than before count (#2850). What the host sends doesn't, or
+ * one that trickles its manifest would hold the publish for ever.
+ */
+export function tellTransfers(client: Pick<Client, "trackProgress">, movedOn: () => void): void {
+  let seen = 0;
+  client.trackProgress(({ type, bytesOverall }) => {
+    if (bytesOverall <= seen) return;
+    seen = bytesOverall;
+    if (type === "upload") movedOn();
+  });
+}
+
 /** The destination's folder over `client`, by absolute paths: `ensureDir` moves the cwd. */
 function remoteFolder(client: Client, root: string): RemoteFolder {
   const at = (path: string) => posix.join(root, path);
@@ -114,8 +139,14 @@ function remoteFolder(client: Client, root: string): RemoteFolder {
   return {
     async read(path) {
       const chunks: Buffer[] = [];
+      let size = 0;
       const sink = new Writable({
         write(chunk: Buffer, _encoding, done) {
+          size += chunk.byteLength;
+          if (size > MAX_READ_BYTES) {
+            done(new PublishError("failed", "The host's file is too large to read"));
+            return;
+          }
           chunks.push(chunk);
           done();
         },
@@ -136,7 +167,7 @@ function remoteFolder(client: Client, root: string): RemoteFolder {
         await client.ensureDir(folder);
         made.add(folder);
       }
-      await client.uploadFrom(Readable.from([Buffer.from(data)]), upload);
+      await client.uploadFrom(Readable.from(inPieces(data, PIECE_BYTES)), upload);
       try {
         await client.rename(upload, target);
       } catch (error) {
@@ -178,7 +209,7 @@ export function ftpPublisher(options: FtpOptions): Publisher<FtpDestination> {
       }
     },
 
-    async *publish(build: BuildOutput, dest, signal) {
+    async *publish(build: BuildOutput, dest, signal, movedOn) {
       let client: Client | undefined;
       const close = () => client?.close();
       signal.addEventListener("abort", close, { once: true });
@@ -186,14 +217,17 @@ export function ftpPublisher(options: FtpOptions): Publisher<FtpDestination> {
         const signedIn = await connect(dest, options, (connecting) => {
           client = connecting;
         });
-        yield* publishToFolder(remoteFolder(signedIn, dest.folder), build, signal, {
+        if (movedOn !== undefined) tellTransfers(signedIn, movedOn);
+        const publishing = {
           site: dest.site,
           url: dest.url ?? "",
           ...(dest.replaceOtherSite === undefined
             ? {}
             : { replaceOtherSite: dest.replaceOtherSite }),
           ...(dest.redirectRules === true ? { redirectRules: true } : {}),
-        });
+        };
+        const folder = remoteFolder(signedIn, dest.folder);
+        yield* publishToFolder(folder, build, signal, publishing, movedOn);
       } catch (error) {
         throw fileTransferError(error, signal, ftpErrorCode);
       } finally {

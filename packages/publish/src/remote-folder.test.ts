@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { manifestOf, type PublishedSite } from "./manifest.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import {
@@ -109,6 +109,28 @@ describe("publishToFolder", () => {
     expect(text(host.stored.get("someone-else.txt"))).toBe("theirs");
     expect(events.at(-1)).toMatchObject({ uploaded: 1, unchanged: 1, removed: 2 });
     expect(Object.keys(host.manifest().files)).toEqual(["index.html", "assets/css/site.css"]);
+  });
+
+  it("tells that it's moving after each file removed (#2850)", async () => {
+    const host = memoryFolder();
+    await run(host.folder, site);
+    host.log.length = 0;
+    const movedOn = vi.fn(() => host.log.push("moved on"));
+
+    const output = build({ "index.html": "home" });
+    const { signal } = new AbortController();
+    for await (const _ of publishToFolder(host.folder, output, signal, publishing(), movedOn)) {
+      // Each event, until it's published.
+    }
+
+    expect(host.log.filter((entry) => !entry.includes(MANIFEST_FILE))).toEqual([
+      "remove about.html",
+      "moved on",
+      "remove assets/images/shop.webp",
+      "moved on",
+      "remove assets/css/site.css",
+      "moved on",
+    ]);
   });
 
   it("reports each upload, then that it is published", async () => {

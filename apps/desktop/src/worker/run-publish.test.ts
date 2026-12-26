@@ -73,7 +73,8 @@ function fakePublisher(error?: PublishError) {
   const sent: { files?: ReadonlyMap<string, Uint8Array>; htaccess?: string | undefined } = {};
   const publisher: DestinationPublisher = {
     test: async () => ({ ok: true }),
-    async *publish(build) {
+    async *publish(build, _target, _signal, options) {
+      options?.movedOn?.();
       sent.files = build.files;
       sent.htaccess = build.htaccess;
       yield { type: "preparing" };
@@ -110,13 +111,17 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
     async () => {
       const { sent, make } = fakePublisher();
       const stages: string[] = [];
+      const movedOn = vi.fn();
       const publishing = await job(site());
 
       const outcome = await runPublish(publishing, loadResources, {
         ...channel(make),
         onProgress: (progress) => stages.push(progress.stage),
+        movedOn,
       });
 
+      // The publisher tells of its files' bytes through it (#2850).
+      expect(movedOn).toHaveBeenCalledOnce();
       expect(outcome).toMatchObject({
         type: "published",
         url: "https://rosas.example/",

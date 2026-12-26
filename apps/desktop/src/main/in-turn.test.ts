@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTurns } from "./in-turn.js";
 
 describe("jobs that take turns", () => {
@@ -32,6 +32,43 @@ describe("jobs that take turns", () => {
     const next = turn(async () => "next");
     await expect(failed).rejects.toBe(failure);
     expect(await next).toBe("next");
+  });
+
+  it("answers at once for a job given up on before its turn, which never runs (#2850)", async () => {
+    const turn = createTurns();
+    const { promise: gate, resolve: open } = Promise.withResolvers<void>();
+    const given = new AbortController();
+    const giveUp = { signal: given.signal, answer: () => "given up" };
+    const waiting = vi.fn(async () => "ran");
+    const running = turn(async () => {
+      await gate;
+      return "ran";
+    }, giveUp);
+    const dropped = turn(waiting, giveUp);
+    const next = turn(async () => "next");
+    await Promise.resolve();
+
+    given.abort();
+    expect(await dropped).toBe("given up");
+    // Given up on already: no turn taken.
+    expect(await turn(waiting, giveUp)).toBe("given up");
+
+    // The one under way ends by itself, and the turns go on.
+    open();
+    expect(await running).toBe("ran");
+    expect(await next).toBe("next");
+    expect(waiting).not.toHaveBeenCalled();
+  });
+
+  it("gives a job's failure to its caller when it could have been given up on", async () => {
+    const turn = createTurns();
+    const failure = new Error("could not write");
+    const giveUp = { signal: new AbortController().signal, answer: () => "given up" };
+    const failed = turn(async (): Promise<string> => {
+      throw failure;
+    }, giveUp);
+    await expect(failed).rejects.toBe(failure);
+    expect(await turn(async () => "next", giveUp)).toBe("next");
   });
 
   it("keeps each set's turns to itself", async () => {
