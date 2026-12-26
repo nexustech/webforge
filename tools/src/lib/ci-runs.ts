@@ -268,7 +268,8 @@ export function failedTests(log: string): string[] {
       playwright = true;
       continue;
     }
-    const listed = /^\s+(\[[^\]]+\] › .+?)\s*$/.exec(line);
+    // Playwright draws a line after a title, up to the window's width.
+    const listed = /^\s+(\[[^\]]+\] › .+?)(?:\s+─+)?\s*$/.exec(line);
     if (playwright && listed?.[1] !== undefined) {
       tests.push(listed[1]);
       continue;

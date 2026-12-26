@@ -192,10 +192,12 @@ describe("a redraw", () => {
     expect(did("/cancel")).toEqual([]);
   });
 
-  it("says so when nothing changed", async () => {
-    const { io, lines } = world();
+  it("says so when nothing changed, and nothing of the jobs a redraw leaves out", async () => {
+    const { io, lines } = world({ jobs: [...PASSED, { name: "Check", conclusion: "skipped" }] });
     await redraw(io, {});
     expect(lines.at(-1)).toBe("Every screenshot matches the one committed: nothing to commit.");
+    expect(lines).toContain("  Storybook (axe and screenshots, 1/3): success");
+    expect(lines).not.toContain("  Check: skipped");
   });
 
   it("picks up a run already started, whatever has been edited since, and says so", async () => {

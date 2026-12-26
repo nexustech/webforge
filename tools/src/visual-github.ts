@@ -269,7 +269,8 @@ async function wait(
     const jobs = await readJobs(io, id);
     for (const job of jobs) {
       const state = job.conclusion ?? job.status.replaceAll("_", " ");
-      if (seen.get(job.name) !== state) io.log(`  ${job.name}: ${state}`);
+      // The jobs a redraw leaves out would only hide the shards.
+      if (state !== "skipped" && seen.get(job.name) !== state) io.log(`  ${job.name}: ${state}`);
       seen.set(job.name, state);
     }
     const moved = movedOnSoFar(io, on.branch, on.commit);

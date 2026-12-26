@@ -147,7 +147,7 @@ describe("failedTests", () => {
       "2026-12-08T20:54:04.7336190Z     Error: expect(locator).toHaveText(expected) failed",
       "2026-12-08T20:54:04.7357660Z   2 failed",
       "2026-12-08T20:54:04.7358660Z     [app] › app/type-to-edit.spec.ts:99:1 › types ? into selected text ",
-      "2026-12-08T20:54:04.7359640Z     [app] › app/type-to-edit.spec.ts:139:1 › starts editing ",
+      "2026-12-08T20:54:04.7359640Z     [app] › app/type-to-edit.spec.ts:139:1 › starts editing ─────────",
       "2026-12-08T20:54:04.7360870Z   115 passed (17.5m)",
       "2026-12-08T20:54:04.7360870Z     [app] › app/not-listed.spec.ts:1:1 › after the list",
     ].join("\n");
