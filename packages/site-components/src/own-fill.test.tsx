@@ -186,6 +186,15 @@ describe("the ids in a component's drawing (#2163)", () => {
     expect(filled(SHADED, {}, {}, "one")).toBe(html?.replaceAll("two-", "one-"));
   });
 
+  it.each(['"><script>x()</script>', ");background:url(https://x.example/a.png", "a b&quot;'"])(
+    "take nothing but plain characters from an element's id in a hostile file: %s",
+    (id) => {
+      const html = filled(SHADED, {}, {}, id) ?? "";
+      const plain = id.replace(/[^\w-]/g, "_");
+      expect(html).toBe(filled(SHADED, {}, {}, "one")?.replaceAll("one-", `${plain}-`));
+    },
+  );
+
   it("are the element's own on a picture too", () => {
     expect(
       filled('<img id="p" data-wf-field="photo"><p aria-describedby="p">x</p>', { photo }),

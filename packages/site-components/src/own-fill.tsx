@@ -67,9 +67,13 @@ const URL_REFERENCE = /(url\(\s*(?:&quot;|')?#)([^)'&\s]+)/gi;
  * Gives a drawing's ids, `own`, and what refers to them, the element's own id in front, as two
  * copies of a component have the same: a label would name the other's text, and a shape take the
  * other's gradient. A reference to an id elsewhere on the page stays as it is.
+ *
+ * A site's file can give an element any text as its id, and this is written into the page after the
+ * cleaning, in a `url()` too: only letters, digits, `-` and `_` of it are.
  */
 function withOwnIds(own: ReadonlySet<string>, elementId: string) {
-  const made = (id: string) => (own.has(id) ? `${elementId}-${id}` : id);
+  const prefix = elementId.replace(/[^\w-]/g, "_");
+  const made = (id: string) => (own.has(id) ? `${prefix}-${id}` : id);
   return ([name, value]: Attribute): Attribute => {
     if (value === undefined) return [name, value];
     if (name === "id") return [name, made(value)];
