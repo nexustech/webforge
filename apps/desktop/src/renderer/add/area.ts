@@ -81,6 +81,7 @@ export const addPanelArea: Area<EditorContext> = {
         preferences,
         commands,
         preview: sectionPreviews,
+        postsNow: sitePostsOf(session),
       });
     };
     const stopLock = followLayoutLock(preferences, (next) => {
