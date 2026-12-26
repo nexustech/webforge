@@ -1,6 +1,6 @@
 // Security review S22 (docs/reviews/2026-10-30-security-review.md), restored by #659.
 import { describe, expect, it } from "vitest";
-import { sanitizeCustomCode } from "./custom-code.js";
+import { isWhole, sanitizeCustomCode } from "./custom-code.js";
 
 // Security audit: SVG presentation attributes must not carry web addresses in url().
 describe("security review customcode-3: sanitizeCustomCode: url() in SVG attributes", () => {
@@ -251,5 +251,29 @@ describe("a clip can't be clipped by another (#2833)", () => {
     sanitizeCustomCode('<svg><clipPath id="a"><use href="#b">');
     const code = '<svg><rect clip-path="url(#a)"></rect><clipPath id="a"></clipPath></svg>';
     expect(sanitizeCustomCode(code)).toBe(code);
+  });
+});
+
+describe("isWhole: what is between two of a style's `;` (#2892)", () => {
+  it.each(["fill:url(#a)", "fill:rgb(1 calc(2 + 3) 4)", "content:')'", 'content:"[{/*"', ""])(
+    "a whole declaration: %j",
+    (part) => {
+      expect(isWhole(part)).toBe(true);
+    },
+  );
+
+  it.each([
+    ["a bracket not closed", "fill:url(#a"],
+    ["one closed that wasn't opened", "x:)("],
+    ["one closed twice", "x:(a))"],
+    ["a square one opened", "x:[a"],
+    ["a square one closed", "x:a]"],
+    ["a curly one opened", "--x:{a"],
+    ["a curly one closed", "x:a}"],
+    ["a quote not closed", "x:'a"],
+    ["a quote closed on another line", 'x:"\n"'],
+    ["a comment", "x:/*a"],
+  ])("not %s: %j", (_name, part) => {
+    expect(isWhole(part)).toBe(false);
   });
 });

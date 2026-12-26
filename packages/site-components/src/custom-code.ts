@@ -78,9 +78,10 @@ const SAME_DOCUMENT_PAINT = new RegExp(
 /**
  * Whether `part`, from between two of a style's `;`, is a whole declaration: no comment or block
  * in it, and its quotes and brackets closed. If not, that `;` was inside one of them, and a
- * browser reads the style some other way.
+ * browser reads the style some other way. Exported for its tests: the parser of styles drops most of
+ * these too, so a missing check here wouldn't show in what comes out.
  */
-const isWhole = (part: string): boolean => {
+export const isWhole = (part: string): boolean => {
   // CSS ends a quoted text at a new line, so one that goes on past it isn't closed.
   const unquoted = part.replace(/"[^"\n\r\f]*"|'[^'\n\r\f]*'/g, "");
   if (/\/\*|["'[\]{}]/.test(unquoted)) return false;
