@@ -11,6 +11,7 @@ import type { AddItem } from "../editor/add-item.js";
 import { disposers } from "../editor/disposers.js";
 import { currentPage } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
+import type { SitePosts } from "../editor/site-posts.js";
 import type { CommandId } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
@@ -90,6 +91,8 @@ export type AddPanelOptions = {
   readonly commands: CommandRegistry;
   /** A section's larger preview, shown on hover or focus (UX-10). */
   readonly preview: (item: AddItem) => ReactNode;
+  /** The site's posts, as `preview` draws a shared Latest posts with them (#2856). */
+  readonly postsNow: SitePosts;
 };
 
 /**
@@ -99,7 +102,7 @@ export type AddPanelOptions = {
 export function registerAddPanel(
   panels: PanelRegistry,
   session: AddSession,
-  { flush, dragSource, sharedActions, preferences, commands, preview }: AddPanelOptions,
+  { flush, dragSource, sharedActions, preferences, commands, preview, postsNow }: AddPanelOptions,
 ): AddPanelRegistration {
   const { history, ui } = session;
   /** The site's components as the panel lists them, made again when the list is another (#2158). */
@@ -154,13 +157,15 @@ export function registerAddPanel(
   /** Simple or Advanced mode (F-ED-11): what's offered in Advanced mode only is left out in Simple. */
   const level = () => preferences.getState().preferences.editorLevel;
   // Both tabs' items, rebuilt only when the site's components, the shared sections, the favourites
-  // or the mode change; or the Site Settings, which decide whether a shared section has a preview (one
-  // holding only Social links has none without a profile, #2837).
+  // or the mode change; or what decides whether a shared section has a preview: the Site Settings
+  // (one holding only Social links has none without a profile, #2837), and whether there's a Blog (a
+  // Latest posts without a title has none until then, #2856).
   let listed:
     | {
         readonly components: ReturnType<typeof listItems>;
         readonly shared: SharedSectionsDoc;
         readonly settings: SiteDoc["settings"];
+        readonly hasBlog: boolean;
         readonly prefs: AddPreferences;
         readonly level: EditorLevel;
         readonly sections: readonly AddItem[];
@@ -172,10 +177,12 @@ export function registerAddPanel(
     const current = prefs();
     const mode = level();
     const components = listItems();
+    const hasBlog = postsNow() !== undefined;
     if (
       listed?.components !== components ||
       listed.shared !== shared ||
       listed.settings !== settings ||
+      listed.hasBlog !== hasBlog ||
       listed.prefs !== current ||
       listed.level !== mode
     ) {
@@ -189,6 +196,7 @@ export function registerAddPanel(
         components,
         shared,
         settings,
+        hasBlog,
         prefs: current,
         level: mode,
         sections: withFavourites(forLevel(all, mode), favourites, recent),

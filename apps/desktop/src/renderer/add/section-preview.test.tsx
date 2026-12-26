@@ -8,9 +8,13 @@ import {
 } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { shownPostOf } from "../editor/shown-post.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
+import { sitePosts, sitePostsOf } from "../editor/site-posts.js";
 import { canvasImageResolver } from "../media/index.js";
+import { addBlog } from "../site/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
 import { createSectionPreviews, itemFit, textOf } from "./section-preview.js";
 import { HOURS, SHOP_HASH, setUp, shopPhoto, theme } from "./section-preview.test-helper.js";
@@ -27,6 +31,10 @@ async function shown(node: ReturnType<ReturnType<typeof createSectionPreviews>>)
   // Theme Studio's are in a box of their size (#626): the drawing's host is inside it.
   return [...container.querySelectorAll("div")].find((each) => each.shadowRoot)?.shadowRoot ?? null;
 }
+
+/** Waits until a change to the site has settled, and what follows it is drawn. */
+const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, SITE_CSS_DEBOUNCE_MS + 20)));
 
 describe("createSectionPreviews (UX-10)", () => {
   it("draws a section with its defaults and the CSS its classes need, in a shadow root", async () => {
@@ -248,10 +256,17 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
     const { compileCss } = setUp();
     const listeners = new Set<() => void>();
     let site = {
+      ...starterSite(),
       settings: { ...settings, contact: { ...settings.contact, ...contact } },
       media: shopPhoto(),
     };
-    const own = ownItemContexts(() => site, canvasSettingsContext, canvasImageResolver);
+    const own = ownItemContexts({
+      siteNow: () => site,
+      bindingsOf: canvasSettingsContext,
+      imagesOf: canvasImageResolver,
+      postsNow: sitePosts(() => site),
+      postNow: () => undefined,
+    });
     const previews = createSectionPreviews({
       library: () => siteLibrary,
       theme: () => theme,
@@ -270,8 +285,6 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
       });
     return { previews, compileCss, setMedia };
   }
-  const settle = () =>
-    act(() => new Promise<void>((resolve) => setTimeout(resolve, SITE_CSS_DEBOUNCE_MS + 20)));
   /** A Section holding only an Image, which has the shop's picture. */
   const photo: NodeDoc = {
     type: "Section",
@@ -323,6 +336,85 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
     previews(shared);
     await settle();
     expect(compileCss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the Add panel's previews of shared sections, with the site's own posts (#2856)", () => {
+  const card = { type: HOURS, label: "News", category: "Shared", sharedSectionId: HOURS };
+  /** The previews as the Add area makes them, of `session`'s site, whose shared section is `section`. */
+  function ofSession(session: ReturnType<typeof sessionWith>, section: NodeDoc) {
+    const { document } = session.history;
+    const own = ownItemContexts({
+      siteNow: () => document.getState(),
+      bindingsOf: canvasSettingsContext,
+      imagesOf: canvasImageResolver,
+      postsNow: sitePostsOf(session),
+      postNow: () => undefined,
+    });
+    return createSectionPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      sharedSection: () => section,
+      sharedContext: () => own().own.bare,
+      compileCss: setUp().compileCss,
+      subscribe: (listener) => document.subscribe(listener),
+    });
+  }
+  const latest = (title: string): NodeDoc => ({ type: "LatestPosts", props: { id: "l", title } });
+  const wordsOf = (root: ShadowRoot | null) => root?.querySelector(".wf-preview")?.textContent;
+
+  it("draws the site's posts under its title, and without one", async () => {
+    const session = sessionWith();
+    addBlog(session);
+    for (const title of ["News", ""]) {
+      const words = wordsOf(await shown(ofSession(session, latest(title))(card)));
+      expect(words).toContain(title);
+      expect(words).toContain("Our first post");
+      cleanup();
+    }
+  });
+
+  it("has a card without a title only while the site has a Blog", () => {
+    const session = sessionWith();
+    const previews = ofSession(session, latest(""));
+    expect(previews(card)).toBeNull();
+    addBlog(session);
+    expect(previews(card)).not.toBeNull();
+    session.history.undo();
+    expect(previews(card)).toBeNull();
+  });
+
+  it("follows a post's title once it has settled", async () => {
+    const session = sessionWith();
+    const postId = addBlog(session);
+    const root = await shown(ofSession(session, latest(""))(card));
+    act(() =>
+      editPage(session, postId, (post) => {
+        post.title = "Spring menu";
+      }),
+    );
+    await settle();
+    expect(wordsOf(root)).toContain("Spring menu");
+  });
+
+  it("is the same with a post shown: a card stands for the section on any page (#2904)", async () => {
+    const session = sessionWith();
+    addBlog(session);
+    expect(shownPostOf(session)()).toBeDefined();
+    const tags: NodeDoc = {
+      type: "Section",
+      props: {
+        id: "s",
+        content: [
+          {
+            type: "Heading",
+            props: { id: "h", text: "A title", bindings: { text: "item.title" } },
+          },
+          { type: "ShareButtons", props: { id: "b" } },
+        ],
+      },
+    };
+    expect(wordsOf(await shown(ofSession(session, tags)(card)))).toBe("A title");
   });
 });
 

@@ -4,7 +4,7 @@ import { registriesForTest } from "./fixtures.js";
 /**
  * What the Add panel is registered with (1.25), as the window gives it, for a test or a story
  * (#2011): nothing to flush, Rename and Delete that do nothing, the command palette and default
- * preferences of {@link registriesForTest}, and no larger previews. `options` replaces any of them;
+ * preferences of {@link registriesForTest}, no larger previews and no Blog. `options` replaces any of them;
  * none imports Vitest.
  */
 export function addPanelOptionsForTest(options: Partial<AddPanelOptions> = {}): AddPanelOptions {
@@ -15,6 +15,7 @@ export function addPanelOptionsForTest(options: Partial<AddPanelOptions> = {}): 
     preferences,
     commands,
     preview: () => null,
+    postsNow: () => undefined,
     ...options,
   };
 }

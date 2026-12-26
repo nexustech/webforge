@@ -6,6 +6,8 @@ import { itemCssThrough } from "../editor/editing/ItemCssView.js";
 import { whenClosed } from "../editor/first-tips.js";
 import { createOwnThemes } from "../editor/own-themes.js";
 import { provide } from "../editor/services.js";
+import { shownPostOf } from "../editor/shown-post.js";
+import { sitePostsOf } from "../editor/site-posts.js";
 import { themePreviewOf } from "../editor/theme-preview.js";
 import { OwnThemes, SiteWide, TipPlaces } from "../editor/window-services.js";
 import { canvasImageResolver } from "../media/index.js";
@@ -48,15 +50,18 @@ export const themePanelArea: Area<WindowContext> = {
       // A colour being dragged shows on the sample page at once (5.30).
       themePreview: themePreviewOf(session),
     };
-    // Style This draws the person's own item with the canvas's Site Settings (#1772) and pictures
-    // (#2837): a new context once either changes, which draws the preview shown again.
+    // Style This draws the person's own item with the canvas's Site Settings (#1772), pictures
+    // (#2837), posts (#2856) and post shown (#2904): a new context once one changes, which draws the
+    // preview shown again.
     const itemPreviews = createItemPreviews(
       previewSource,
-      ownItemContexts(
-        () => session.history.document.getState(),
-        canvasSettingsContext,
-        canvasImageResolver,
-      ),
+      ownItemContexts({
+        siteNow: () => session.history.document.getState(),
+        bindingsOf: canvasSettingsContext,
+        imagesOf: canvasImageResolver,
+        postsNow: sitePostsOf(session),
+        postNow: shownPostOf(session),
+      }),
     );
     // Theme Studio draws each kind and its sample page with sample details (#1450): a Social links'
     // profiles, a post's tags. The site's own were never drawn there.
