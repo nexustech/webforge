@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Client } from "basic-ftp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { type FtpDestination, ftpPublisher, tellTransfers } from "./ftp.js";
 import { startFtpServer, TEST_TLS } from "./ftp-server.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
+import { MANIFEST_FILE } from "./remote-folder.js";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const build = (files: Record<string, string>): BuildOutput => ({
@@ -75,6 +76,19 @@ describe("ftpPublisher (0.3)", { timeout: 30_000 }, () => {
 
     expect(events.at(-1)).toMatchObject({ type: "published", uploaded: 1 });
     expect(onHost("index.html")).toBe("<p>Plain</p>");
+  });
+
+  it("fails when the host's manifest is too large to be one, sending nothing (#2850)", async () => {
+    writeFileSync(join(server.site, MANIFEST_FILE), Buffer.alloc(33 * 1024 * 1024));
+    try {
+      await expect(publish({ "too-late.html": "<p>Late</p>" })).rejects.toMatchObject({
+        code: "failed",
+        message: "The host's file is too large to read",
+      });
+      expect(existsSync(join(server.site, "too-late.html"))).toBe(false);
+    } finally {
+      rmSync(join(server.site, MANIFEST_FILE));
+    }
   });
 
   it.skipIf(TEST_TLS === undefined)(
@@ -177,6 +191,11 @@ describe("one large file sent over FTP (#2850)", { timeout: 30_000 }, () => {
     for (const bytesOverall of [0, 100, 100, 100, 250, 250]) {
       report?.({ name: "large.pdf", type: "upload", bytes: 0, bytesOverall });
     }
+    expect(movedOn).toHaveBeenCalledTimes(2);
+
+    // Nor for what the host sends, however much: it could go on for ever.
+    report?.({ name: MANIFEST_FILE, type: "download", bytes: 0, bytesOverall: 900 });
+    report?.({ name: "large.pdf", type: "upload", bytes: 0, bytesOverall: 900 });
     expect(movedOn).toHaveBeenCalledTimes(2);
   });
 });

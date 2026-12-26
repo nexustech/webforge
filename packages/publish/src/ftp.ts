@@ -111,15 +111,23 @@ async function connect(
 const PIECE_BYTES = 64 * 1024;
 
 /**
- * Calls `movedOn` as `client` sends or reads bytes. It reports twice a second while a transfer
- * lasts, also when nothing moves: only more bytes than before count (#2850).
+ * The most that's read of a file on the host: its manifest and its `.htaccess` are all there is to
+ * read, and the manifest of a site of 100,000 files is about 15 MB. A host that never stops sending
+ * one would fill the memory.
+ */
+const MAX_READ_BYTES = 32 * 1024 * 1024;
+
+/**
+ * Calls `movedOn` as `client` sends bytes. It reports twice a second while a transfer lasts, also
+ * when nothing moves: only more bytes than before count (#2850). What the host sends doesn't, or
+ * one that trickles its manifest would hold the publish for ever.
  */
 export function tellTransfers(client: Pick<Client, "trackProgress">, movedOn: () => void): void {
   let seen = 0;
-  client.trackProgress(({ bytesOverall }) => {
+  client.trackProgress(({ type, bytesOverall }) => {
     if (bytesOverall <= seen) return;
     seen = bytesOverall;
-    movedOn();
+    if (type === "upload") movedOn();
   });
 }
 
@@ -131,8 +139,14 @@ function remoteFolder(client: Client, root: string): RemoteFolder {
   return {
     async read(path) {
       const chunks: Buffer[] = [];
+      let size = 0;
       const sink = new Writable({
         write(chunk: Buffer, _encoding, done) {
+          size += chunk.byteLength;
+          if (size > MAX_READ_BYTES) {
+            done(new PublishError("failed", "The host's file is too large to read"));
+            return;
+          }
           chunks.push(chunk);
           done();
         },

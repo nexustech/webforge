@@ -73,6 +73,14 @@ describe("createWorkerChannel (A14)", () => {
     });
   });
 
+  it("cancels a job whose signal was aborted before it was sent, once the worker has it", async () => {
+    const { channel, latest } = channelOf();
+    const stopped = channel.run(thumbnail, { ...options, signal: AbortSignal.abort() });
+    expect(latest().sent.map(({ message }) => message)).toEqual(["job", "cancel"]);
+    latest().answer({ id: latest().jobs[0]?.id, type: "thumbnail-failed" });
+    expect(await stopped).toMatchObject({ ok: true });
+  });
+
   it("gives each job's reads and progress to that job alone", async () => {
     const { channel, latest } = channelOf();
     const photo = { data: new Uint8Array([0xff]), mime: "image/png" };

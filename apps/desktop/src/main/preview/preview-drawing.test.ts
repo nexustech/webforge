@@ -43,7 +43,7 @@ function drawingOf(overrides: Partial<PreviewDeps> = {}) {
     },
     stop,
   };
-  return { drawing: createDrawing(fake.deps, hooks), state, stop, ...fake };
+  return { drawing: createDrawing(fake.deps, hooks), hooks, state, stop, ...fake };
 }
 
 describe("createDrawing (5.22, #2511)", () => {
@@ -221,6 +221,72 @@ describe("createDrawing (5.22, #2511)", () => {
     expect(second?.server.showCapture).toHaveBeenCalledExactlyOnceWith(BUILT);
     expect(first?.showCapture).toHaveBeenCalledTimes(2);
     nextDrawn("next");
+    expect(await next).toEqual({ drawn: "next" });
+  });
+
+  const never = new Promise<never>(() => undefined);
+  it.each<{
+    what: string;
+    stick: (made: ReturnType<typeof drawingOf>) => void;
+    drawn: Awaited<ReturnType<ReturnType<typeof drawingOf>["drawing"]["render"]>>;
+  }>([
+    {
+      what: "the one before stops",
+      stick: ({ hooks }) => vi.spyOn(hooks, "stop").mockReturnValueOnce(never),
+      drawn: {},
+    },
+    {
+      what: "its preview starts",
+      stick: ({ hooks }) => vi.spyOn(hooks, "start").mockReturnValueOnce(never),
+      drawn: {},
+    },
+    {
+      what: "its server starts listening",
+      stick: ({ hooks }) => {
+        const { start } = hooks;
+        vi.spyOn(hooks, "start").mockImplementationOnce(async (sessionId) => {
+          const started = await start(sessionId);
+          vi.spyOn(started.server, "listen").mockReturnValueOnce(never);
+          return started;
+        });
+      },
+      drawn: {},
+    },
+    {
+      what: "its own preview closes, once drawn",
+      stick: ({ hooks, stop }) =>
+        vi
+          .spyOn(hooks, "stop")
+          .mockResolvedValueOnce(undefined)
+          .mockImplementationOnce(async () => {
+            await stop();
+            return never;
+          }),
+      drawn: { drawn: "drawn" },
+    },
+  ])("waits three minutes at most while $what, and draws the next (#2849)", async (stuck) => {
+    vi.useFakeTimers();
+    const made = drawingOf();
+    // Each build is done as soon as it's asked for.
+    made.builder.request.mockImplementation(() => {
+      queueMicrotask(() => made.finish(BUILT));
+      return undefined;
+    });
+    stuck.stick(made);
+    const ended = vi.fn();
+    const first = made.drawing.render(
+      SITE_A,
+      siteContent("Stuck"),
+      "index.html",
+      async () => "drawn",
+    );
+    const next = made.drawing.render(SITE_A, siteContent("Next"), "index.html", async () => "next");
+    void first.then(ended);
+    await vi.advanceTimersByTimeAsync(3 * MINUTE - 1);
+    expect(ended).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await first).toEqual(stuck.drawn);
     expect(await next).toEqual({ drawn: "next" });
   });
 

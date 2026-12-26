@@ -126,18 +126,26 @@ export function createDrawing(
       log.error("Webforge took too long to draw a page");
       late.abort();
     });
+    const givenUp = signal === undefined ? late.signal : AbortSignal.any([late.signal, signal]);
+    /** Stops `started` if it was started for this drawing, and shown to nobody since (#1561). */
+    const putAway = async (started: Shown) => {
+      // It stops being the running one at once: only its closing is waited for, within the time.
+      if (hooks.running() === started && !started.shown) await unlessStopped(hooks.stop(), givenUp);
+    };
     try {
-      if (hooks.running()?.sessionId !== sessionId) await hooks.stop();
-      const started = await hooks.start(sessionId);
+      if (hooks.running()?.sessionId !== sessionId) await unlessStopped(hooks.stop(), givenUp);
+      // Given up on while the one before stopped: nothing started.
+      if (givenUp.aborted) return {};
+      const starting = hooks.start(sessionId);
+      const started = await unlessStopped(starting, givenUp);
+      if (started === undefined) {
+        // Given up on while it started (#2129): put away if it does.
+        void starting.then(putAway).catch(() => undefined);
+        return {};
+      }
       const { server } = started;
-      const ended = AbortSignal.any([
-        late.signal,
-        started.stopped,
-        ...(signal === undefined ? [] : [signal]),
-      ]);
+      const ended = AbortSignal.any([givenUp, started.stopped]);
       try {
-        // Given up on while the preview started (#2129): nothing built.
-        if (ended.aborted) return {};
         const built = await buildOnce(
           deps,
           sessionId,
@@ -148,6 +156,7 @@ export function createDrawing(
               { pictureOnly: { page: page.slice(0, -".html".length) } }
             : { building: time.stop },
         );
+        if (!forPicture) time.restart();
         if (built?.type !== "previewed") {
           if (built === undefined) return {};
           log.error("Webforge could not build a page to draw", { detail: built.detail });
@@ -155,10 +164,10 @@ export function createDrawing(
         }
         // The site closed, or another opened, while it built: its server has stopped.
         if (hooks.running()?.server !== server || ended.aborted) return {};
-        if (!forPicture) time.restart();
         server.showCapture(built);
         try {
-          const port = await server.listen("local");
+          const port = await unlessStopped(server.listen("local"), ended);
+          if (port === undefined) return {};
           const url = pageUrl("127.0.0.1", port, `${server.base}${CAPTURE_PATH}`, page);
           const drawn = await unlessStopped(draw(url, ended), ended);
           return drawn === undefined ? {} : { drawn };
@@ -166,8 +175,7 @@ export function createDrawing(
           server.showCapture(undefined);
         }
       } finally {
-        // Started for this drawing, and shown to nobody since: stopped again (#1561).
-        if (hooks.running() === started && !started.shown) await hooks.stop();
+        await putAway(started);
       }
     } catch (error) {
       logFailure("Webforge could not draw a page", error);
