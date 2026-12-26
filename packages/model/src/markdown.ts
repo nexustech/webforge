@@ -102,6 +102,10 @@ type Run = Flanking & {
   readonly code: number;
   readonly at: number;
   readonly length: number;
+  /** The character after it; "" at the text's end. */
+  readonly after: string;
+  /** Whether it is a footnote's mark, by {@link isFootnotePair}: it stays text and opens nothing. */
+  footnote: boolean;
   /** The marks no pair has used, which stay text. */
   left: number;
   /** What it closes, innermost first, before its marks left over. */
@@ -119,12 +123,12 @@ const UNDERSCORE = 95;
 const PUNCTUATION = /^[\p{P}\p{S}\uE000\uE001]$/u;
 
 /**
- * What a run of two or more `*` straight after a letter or digit may open before (#2825): what
- * starts something, not what ends or separates. An opening bracket or quotation mark, by its
- * Unicode kind, a straight one, a currency sign, an emoji, `¡`, `¿`, `@` or `#` (full-width too),
- * or code or a link held aside.
+ * What bold straight after a letter or digit may start with (#2825): what starts something, not
+ * what ends or separates. An opening bracket or quotation mark, by its Unicode kind, a straight
+ * one, a currency sign, an emoji or other symbol, `¡`, `¿`, `@` or `#` (full-width too), or code
+ * or a link held aside.
  */
-const STARTS = /^[\p{Ps}\p{Pi}\p{Sc}\p{So}"'¡¿@#＠＃\uE000\uE001]$/u;
+const STARTS = /^[\p{Ps}\p{Pi}\p{Sc}\p{So}\p{Extended_Pictographic}"'＂＇¡¿@#＠＃\uE000\uE001]$/u;
 
 /** The whole character that ends before position `at`, an emoji's two halves as one; "" for none. */
 function characterBefore(text: string, at: number): string {
@@ -144,10 +148,9 @@ function characterAt(text: string, at: number): string {
  * the text's ends): CommonMark's rules, but for two that keep what owners write as they mean it.
  * - One `*` beside an unaccented letter or digit is no italics from outside it, so `2*3*4` stays
  *   as written.
- * - Two or more `*` after punctuation close against a letter too, so `**Hours:**Mon` is bold, and
- *   open after one before what starts something ({@link STARTS}), as in `now**(sale)**`: never
- *   before a comma or full stop, so `Adults £10**, children £5**` stays as written. That is for
- *   bold alone ({@link pairs}), so `Adults £10***, children £5*` does too.
+ * - Two or more `*` beside punctuation open and close against a letter too, so `**Hours:**Mon` is
+ *   bold. That is for bold alone ({@link pairs}), so `Adults £10***, children £5*` stays as
+ *   written, and not for a footnote's marks ({@link isFootnotePair}).
  * The rule of 3 is for a run that could both open and close by CommonMark's own rules, whatever
  * these two make of it, and for what only the second lets a run do.
  */
@@ -159,7 +162,7 @@ function flanking(code: number, length: number, before: string, after: string): 
   const [punctuationBefore, punctuationAfter] = [PUNCTUATION.test(before), PUNCTUATION.test(after)];
   const left = !edgeAfter && (!punctuationAfter || edgeBefore || punctuationBefore);
   const right = !edgeBefore && (!punctuationBefore || edgeAfter || punctuationAfter);
-  const loosely = { opensLoosely: false, closesLoosely: false };
+  const loosely = { opensLoosely: !left, closesLoosely: !right };
   if (code === UNDERSCORE) {
     const opens = left && (!right || punctuationBefore);
     const closes = right && (!left || punctuationAfter);
@@ -169,26 +172,33 @@ function flanking(code: number, length: number, before: string, after: string): 
   if (length === 1) {
     return { opens: left && !isLetter(before), closes: right && !isLetter(after), ...rules };
   }
-  const opensLoosely = !left && STARTS.test(after);
-  const closesLoosely = !right && !edgeBefore && !isMark(before);
-  const [opens, closes] = [left || opensLoosely, right || closesLoosely];
-  return { ...rules, opens, closes, opensLoosely, closesLoosely };
+  return {
+    opens: left || (!edgeAfter && !isMark(after)),
+    closes: right || (!edgeBefore && !isMark(before)),
+    ...rules,
+  };
 }
 
 /**
  * Whether `opener` and `closer` are a pair, by CommonMark's rule of 3: where it holds for either,
  * lengths that add up to a multiple of 3 don't pair, unless each is a multiple itself. And one
- * that opens or closes loosely pairs only while both have the two marks bold takes. Two that could
- * each only open loosely are a footnote's mark twice, as in `£10**(adults), £5**(children)`, and
- * don't pair.
+ * that opens or closes loosely pairs only while both have the two marks bold takes.
  */
 const pairs = (opener: Run, closer: Run) =>
   opener.code === closer.code &&
-  !(opener.opensLoosely && closer.opensLoosely) &&
   (!(opener.opensLoosely || closer.closesLoosely) || (opener.left > 1 && closer.left > 1)) &&
   (!(opener.opensByThree || closer.closesByThree) ||
     (opener.length + closer.length) % 3 !== 0 ||
     opener.length % 3 === 0);
+
+/**
+ * Whether `opener` and `closer`, a pair, are a footnote's mark used twice and not bold (#2825):
+ * where the opener is one only by our looser rule, and what follows it doesn't start anything, as
+ * in `£10**, children £5**`, or follows both alike, as in `£10**(adults), £5**(children)`.
+ */
+const isFootnotePair = (opener: Run, closer: Run) =>
+  opener.opensLoosely &&
+  (!STARTS.test(opener.after) || (closer.opensLoosely && closer.after === opener.after));
 
 /**
  * The runs of marks in `text`, paired as CommonMark pairs them (#2508), in one pass: each that can
@@ -204,16 +214,26 @@ function pairRuns(text: string): Run[] {
   // keeps the pass linear (#974). A kind is all that decides whether a pair can be made.
   const searched = new Map<string, number>();
   const pair = (closer: Run) => {
-    const { code, length, closesByThree, closesLoosely, opensLoosely } = closer;
+    const { code, length, closesByThree, closesLoosely } = closer;
     while (closer.left > 0) {
-      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${opensLoosely} ${closer.left > 1}`;
+      const kind = `${code} ${length % 3} ${closesByThree} ${closesLoosely} ${closer.left > 1}`;
       const stop = searched.get(kind) ?? -1;
       let opener = closer.before;
-      while (opener !== undefined && opener.at > stop && !pairs(opener, closer)) {
+      while (
+        opener !== undefined &&
+        opener.at > stop &&
+        (opener.footnote || !pairs(opener, closer))
+      ) {
         opener = opener.before;
       }
       if (opener === undefined || opener.at <= stop) {
         searched.set(kind, closer.before?.at ?? -1);
+        return;
+      }
+      if (isFootnotePair(opener, closer)) {
+        // Both stay text, and neither is left to pair with a mark after them, which has its own.
+        opener.footnote = true;
+        closer.footnote = true;
         return;
       }
       // Every pair the two make at once: italics inside the bold, as the text editor writes them,
@@ -239,11 +259,14 @@ function pairRuns(text: string): Run[] {
     let end = at + 1;
     while (text.charCodeAt(end) === code) end += 1;
     const length = end - at;
+    const after = characterAt(text, end);
     const run: Run = {
       code,
       at,
       length,
-      ...flanking(code, length, characterBefore(text, at), characterAt(text, end)),
+      ...flanking(code, length, characterBefore(text, at), after),
+      after,
+      footnote: false,
       left: length,
       closers: [],
       openers: [],
@@ -251,7 +274,7 @@ function pairRuns(text: string): Run[] {
     };
     runs.push(run);
     if (run.closes) pair(run);
-    last = run.opens && run.left > 0 ? run : run.before;
+    last = run.opens && run.left > 0 && !run.footnote ? run : run.before;
     at = end;
   }
   return runs;

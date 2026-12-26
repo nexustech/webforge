@@ -107,7 +107,8 @@ describe("Markdown that never closes (#974)", () => {
       `${"**a".repeat(KB_200 / 6)}${"*** b".repeat(KB_200 / 10)}`,
       "*a_".repeat(KB_200 / 3),
       "(*(**(_".repeat(KB_200 / 7),
-      // Runs that could each only open by the looser rule for `**`, so none pairs (#2825).
+      // Footnote marks, each pair of which stays text (#2825).
+      "a**,".repeat(KB_200 / 4),
       "a**(".repeat(KB_200 / 4),
       `${"a**(".repeat(KB_200 / 8)}${"a***(".repeat(KB_200 / 10)}`,
       `# a${" ".repeat(KB_200)}b`,
@@ -321,7 +322,7 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
     ]);
   });
 
-  it("keeps a footnote mark used twice as text: `**` doesn't open before what ends or separates (#2825)", () => {
+  it("keeps a footnote mark used twice as text, before what ends or separates (#2825)", () => {
     const asWritten = [
       "Adults £10**, children £5**",
       "Haircut £20**, colour £40**.",
@@ -351,7 +352,7 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
     expect(asWritten.filter(looksLikeMarkdown)).toEqual([]);
   });
 
-  it("opens `**` after a letter before what starts something (#2825)", () => {
+  it("keeps bold straight after a letter that starts with what starts something (#2825)", () => {
     const rows = [
       ["Open**(weekdays)**", "Open<strong>(weekdays)</strong>"],
       ["看**《红楼梦》**吧", "看<strong>《红楼梦》</strong>吧"],
@@ -359,7 +360,10 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
       ['Our**"best"**bread', "Our<strong>&quot;best&quot;</strong>bread"],
       ["Our**'best'**bread", "Our<strong>'best'</strong>bread"],
       ["now**£5**each", "now<strong>£5</strong>each"],
+      ["店**＂重点＂**吧", "店<strong>＂重点＂</strong>吧"],
+      ["店**＇重点＇**吧", "店<strong>＇重点＇</strong>吧"],
       ["now**🎉Sale**", "now<strong>🎉Sale</strong>"],
+      ["now**‼️Sale**", "now<strong>‼️Sale</strong>"],
       ["hoy**¡Oferta!**", "hoy<strong>¡Oferta!</strong>"],
       ["hoy**¿Listo?**", "hoy<strong>¿Listo?</strong>"],
       ["关注**@rosas**吧", "关注<strong>@rosas</strong>吧"],
@@ -373,22 +377,20 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
     expect(rows.filter(([text]) => !looksLikeMarkdown(text))).toEqual([]);
   });
 
-  it("pairs no two `**` that could each only open so: a footnote mark twice (#2825)", () => {
+  it("keeps a footnote mark used twice before the same character as text (#2825)", () => {
     const asWritten = [
       "Adults £10**(weekdays), children £5**(weekends)",
       "Adults 10**€, children 5**€",
       "„Adults £10**“, „children £5**“",
       "'Adults £10**', 'children £5**'",
-      // Bold lost with them, where a bracket follows it with no space: as CommonMark has it.
-      "推荐**《红楼梦》作者**（曹雪芹）",
+      // Bold between two of the same bracket with no spaces, lost with them.
+      "Open**(weekdays) only**(ask)",
     ];
     expectEach(asWritten.map((text) => [text, text]));
     expect(asWritten.filter(looksLikeMarkdown)).toEqual([]);
     const quoted = '"Adults £10**", "children £5**"';
     expect(inlineMarkdown(quoted)).toBe(quoted.replaceAll('"', "&quot;"));
     expect(looksLikeMarkdown(quoted)).toBe(false);
-    // One that finds none so doesn't stop a later one that isn't alike from finding the first.
-    expectEach([["a**(_b**(c_ d**", "a<strong>(<em>b**(c</em> d</strong>"]]);
     // A known limit: with a bracket after the first alone, it reads as `now**£5**each` does.
     expectEach([
       [
@@ -396,6 +398,63 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
         "Adults £10<strong>(weekdays), children £5</strong>",
       ],
     ]);
+  });
+
+  it("leaves what is around a footnote's marks as it was (#2825)", () => {
+    expectEach([
+      // Neither of the two pairs with a mark after them.
+      ["Call**+44 20**now,**free**today", "Call**+44 20**now,<strong>free</strong>today"],
+      ["电话**+86 10**咨询，**免费**", "电话**+86 10**咨询，<strong>免费</strong>"],
+      [
+        "新品**【限定】蛋糕**【上架】，送**礼品**一份",
+        "新品**【限定】蛋糕**【上架】，送<strong>礼品</strong>一份",
+      ],
+      // Italics around one of them still close.
+      ["£10**, _children £5**, weekends_", "£10**, <em>children £5**, weekends</em>"],
+      // Bold before a different bracket is bold, and spreads no further.
+      ["推荐**《红楼梦》作者**（曹雪芹）", "推荐<strong>《红楼梦》作者</strong>（曹雪芹）"],
+      [
+        "now**£5**(was £7), only**today**",
+        "now<strong>£5</strong>(was £7), only<strong>today</strong>",
+      ],
+    ]);
+  });
+
+  it("keeps each phrase meant as bold, and only those, in a paragraph of several (#2825)", () => {
+    // What someone means is known here, as each paragraph is built from its bold phrases.
+    const phrases = [
+      ...["£5", "100元", "free", "免费", "@rosas", "🎉Sale", "‼️Sale", "Sale!", "+44 20"],
+      ...["(sale)", "“重点”", "《红楼梦》作者", "【限定】蛋糕"],
+    ];
+    const after = [" now", "吧", "，送", "(was £7)", "（限时）", ", only", ". Then "];
+    /** `text`'s phrases between `[` and `]`: bold, and as `**` writes it. */
+    const wrong = (text: string) => {
+      const written = text.replace(/[[\]]/g, "**");
+      const html = text.replaceAll("[", "<strong>").replaceAll("]", "</strong>");
+      return inlineMarkdown(written) === html ? [] : [written];
+    };
+    /** `phrase` after `before`: bold, but as written where no `**` may open (`Call**+44 20**`). */
+    const bold = (before: string, phrase: string) =>
+      phrase.startsWith("+") && /[\p{L}\p{N}]$/u.test(before)
+        ? `${before}**${phrase}**`
+        : `${before}[${phrase}]`;
+    const footnotes = ["**, ", "**; ", "**. ", "**，", "**/", "**(a), "].map(
+      (mark) => `Adults £10${mark}children £5${mark}`,
+    );
+    const failed = ["", "Now", "Now ", "店"].flatMap((lead) =>
+      phrases.flatMap((first) =>
+        after.flatMap((between) => [
+          ...phrases.flatMap((second) =>
+            after.flatMap((end) => wrong(bold(bold(lead, first) + between, second) + end)),
+          ),
+          ...footnotes.flatMap((footnote) => [
+            ...wrong(`${bold(footnote + lead, first)}${between}`),
+            ...wrong(`${bold(lead, first)}${between} ${footnote}`),
+          ]),
+        ]),
+      ),
+    );
+    expect(failed).toEqual([]);
   });
 
   it("writes bold in bold and italics in italics once, however many marks there are", () => {
