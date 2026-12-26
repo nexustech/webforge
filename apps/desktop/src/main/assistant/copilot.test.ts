@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
@@ -7,6 +7,7 @@ import { reversingCipher } from "../credential-store.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
 import type { Assistant } from "./assistant-service.js";
+import { ACCOUNT_FILE } from "./copilot/fake-runtime-process.test-helper.js";
 import { COPILOT_TOKEN, copilotService } from "./copilot-service.test-helper.js";
 import { noNetwork } from "./fake-github.test-helper.js";
 
@@ -213,12 +214,61 @@ describe("the end of Copilot's runtime (6.37c)", () => {
     expect(runtime.starts()).toEqual([]);
   });
 
-  it("leaves what a crash left for the next start's sweep", async () => {
+  it("has removed who was signed in by the time a quit goes on", async () => {
     const { service, dir } = await setUp();
-    const left = join(dir, "copilot-runs", "left");
-    mkdirSync(left, { recursive: true });
+    await service.models();
+    const [run = ""] = readdirSync(join(dir, "copilot-runs"));
+    expect(existsSync(accountIn(dir, run))).toBe(true);
+    await service.copilot.stop();
+    // Not waited for here: Webforge ends as the stop does (`app-lifecycle.ts`).
+    expect(readdirSync(join(dir, "copilot-runs"))).toEqual([]);
+  });
+});
+
+/** Where the runtime of the run `name` writes who is signed in. */
+const accountIn = (dir: string, name: string) =>
+  join(dir, "copilot-runs", name, "cache", "copilot", ACCOUNT_FILE);
+
+/** Leaves a run's folder in the app's data, as a crash does, with who was signed in. */
+function crashLeft(dir: string): string {
+  const file = accountIn(dir, "left");
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, JSON.stringify({ login: "made-up-person" }));
+  return file;
+}
+
+describe("what a crash left of Copilot's runtime (6.37c)", () => {
+  it.each<[string, Parameters<typeof setUp>[0], (service: Assistant) => unknown]>([
+    ["Copilot still chosen", {}, () => undefined],
+    ["the person signed out", { signedIn: false }, () => undefined],
+    ["Copilot not offered", { offered: false }, () => undefined],
+    [
+      "another provider chosen",
+      {},
+      (service) => service.update({ provider: { kind: "openrouter" } }),
+    ],
+    ["the assistant turned off", { signedIn: false, consent: false }, () => undefined],
+  ])("goes at Webforge's next start with %s, starting nothing", async (_what, given, before) => {
+    const { service, runtime, dir } = await setUp(given);
+    await before(service);
+    crashLeft(dir);
     await service.copilot.sweep();
-    expect(existsSync(left)).toBe(false);
+    expect(readdirSync(join(dir, "copilot-runs"))).toEqual([]);
+    expect(runtime.starts()).toEqual([]);
+  });
+
+  it.each<[string, (service: Assistant) => unknown]>([
+    ["a sign-out", (service) => service.gitHubSignOut()],
+    ["a turn-off", (service) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION)],
+  ])("goes at once with %s, though the start's own removal has been", async (_what, ending) => {
+    const { service, dir } = await setUp();
+    await service.copilot.sweep();
+    // As one Windows held at the start: still there after it.
+    crashLeft(dir);
+    await service.models();
+    expect(readdirSync(join(dir, "copilot-runs"))).toHaveLength(2);
+    await ending(service);
+    await expect.poll(() => readdirSync(join(dir, "copilot-runs"))).toEqual([]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { logFailure } from "../log.js";
 import type { CopilotUse } from "./copilot/begin.js";
 import type { CopilotRuntime } from "./copilot/runtime.js";
 import type { TokenSource } from "./copilot/token-source.js";
@@ -7,7 +8,8 @@ import type { AssistantEngine } from "./reply-target.js";
 /**
  * What the assistant holds of Copilot's runtime (6.37c, ADR 0030). Main's start-up loads this and
  * no more (#892): the runtime's code, and GitHub's SDK with it, loads at the first need, so a
- * sign-out, a turn-off, a change of provider and quitting load neither.
+ * sign-out, a turn-off, a change of provider and quitting load neither. What removes the folders
+ * left is small, and loads once the window is open.
  */
 
 export type CopilotHolderOptions = TokenSource & {
@@ -23,15 +25,24 @@ export type CopilotHolder = {
   models(): Promise<ModelList>;
   /** Runs replies and drafts with `model`. */
   engine(model: string): AssistantEngine;
-  /** Removes what a crash left of earlier runs. Once: a later call waits for the same one. */
+  /**
+   * Removes what a crash left of earlier runs, whichever provider is chosen, if any. Once: a later
+   * call waits for the same one. Never rejects.
+   */
   sweep(): Promise<void>;
   /** Whether Copilot is the provider chosen now (`CopilotRuntime.chosen`). */
   chosen(isChosen: boolean): void;
-  /** Stops the runtime at once, if one was started. Never rejects. */
+  /** Stops the runtime at once, if one was started, and waits for its folder to go. Never rejects. */
   stop(): Promise<void>;
+  /**
+   * Its sign-in has gone: stops the runtime, then removes every run's folder, one a crash or a
+   * failed removal left included. No run starts before that's done. Never rejects.
+   */
+  clear(): Promise<void>;
 };
 
 export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolder {
+  /** The last removal of the folders left: every run waits for it. */
   let swept: Promise<void> | undefined;
   let runtime: Promise<CopilotRuntime> | undefined;
   /** How many times it was stopped: whatever began before one is given no hold after it. */
@@ -39,11 +50,25 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   /** Whether another provider was chosen last. */
   let left = false;
 
+  const removeLeft = async () => {
+    try {
+      const { sweepRunFolders } = await import("./copilot/run-folder.js");
+      await sweepRunFolders(options.userData);
+    } catch (error) {
+      logFailure("Webforge could not remove the folders left of Copilot's", error);
+    }
+  };
   const sweep = () => {
-    swept ??= import("./copilot/run-folder.js").then(({ sweepRunFolders }) =>
-      sweepRunFolders(options.userData),
-    );
+    swept ??= removeLeft();
     return swept;
+  };
+
+  const stopRuntime = async () => {
+    stops += 1;
+    await runtime?.then(
+      (loaded) => loaded.stop(),
+      () => undefined,
+    );
   };
 
   const load = async () => {
@@ -54,7 +79,7 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
     const loaded = createCopilotRuntime({
       userData: options.userData,
       path: options.path ?? runtimePath,
-      swept: sweep(),
+      swept: sweep,
     });
     // It may have changed before there was a runtime to tell.
     loaded.chosen(!left);
@@ -109,8 +134,16 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
       );
     },
     stop: async () => {
-      stops += 1;
-      await (await runtime?.catch(() => undefined))?.stop();
+      await stopRuntime();
+      // A removal under way finishes too: quitting waits for this.
+      await swept;
+    },
+    clear: () => {
+      const before = swept;
+      const stopped = stopRuntime();
+      // In place at once, so a run asked for from now on waits for it.
+      swept = Promise.all([before, stopped]).then(removeLeft);
+      return swept;
     },
   };
 }

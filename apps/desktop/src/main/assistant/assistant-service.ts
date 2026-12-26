@@ -127,8 +127,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   const keys = createAssistantKeys({
     credentials: options.credentials,
     signIn: options.signIn,
-    // Its sign-in gone, Copilot's runtime stops at once.
-    gitHub: { ...options.gitHub, signedOut: () => void copilot.stop() },
+    // Its sign-in gone, Copilot's runtime stops at once, and what it wrote of the person goes.
+    gitHub: { ...options.gitHub, signedOut: () => void copilot.clear() },
     fetchFn: options.fetchFn,
     settings,
     providerOf,

@@ -46,7 +46,7 @@ let reply: Pick<SessionAsk, "system" | "message" | "tools">;
 let server: ModelServer | undefined;
 
 beforeAll(async () => {
-  runtime = createCopilotRuntime({ userData, path: runtimePath, swept: Promise.resolve() });
+  runtime = createCopilotRuntime({ userData, path: runtimePath, swept: async () => undefined });
   const hold = await runtime.hold();
   if (hold.status !== "held") throw new Error("The runtime didn't start");
   held = hold;
@@ -329,7 +329,11 @@ describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
       const model = await fakeModel((call) => SCRIPT[call - 1] ?? {});
       const program = fakeRuntime(join(tempDir, "program"), { model: model.address });
       const fake = createCopilotRuntime({
-        ...{ userData: join(tempDir, "user-data"), path: program.path, swept: Promise.resolve() },
+        ...{
+          userData: join(tempDir, "user-data"),
+          path: program.path,
+          swept: async () => undefined,
+        },
       });
       try {
         const hold = await fake.hold();

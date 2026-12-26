@@ -1,7 +1,7 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
 import { madeUpTokens } from "./copilot/token-source.test-helper.js";
 import { type CopilotHolder, createCopilotHolder } from "./copilot-holder.js";
@@ -10,9 +10,28 @@ import { replyRequest, toolLayer } from "./tool-layer.test-helper.js";
 // What the service's own tests can't show (6.37c): its token source refuses once it's signed out,
 // so here the token comes all the same, as it may when Webforge quits.
 
+/** What became of the runs' folders, in order, and how long a removal of those left takes. */
+const folders = vi.hoisted(() => ({ order: [] as string[], removalMs: 0 }));
+vi.mock("./copilot/run-folder.js", async (original) => {
+  const real = await original<typeof import("./copilot/run-folder.js")>();
+  return {
+    ...real,
+    makeRunFolder: (userData: string) => {
+      folders.order.push("made");
+      return real.makeRunFolder(userData);
+    },
+    sweepRunFolders: async (userData: string) => {
+      await new Promise((resolve) => setTimeout(resolve, folders.removalMs));
+      await real.sweepRunFolders(userData);
+      folders.order.push("left ones removed");
+    },
+  };
+});
+
 const tempDir = tempDirFactory("webforge-copilot-holder-");
 const open: CopilotHolder[] = [];
 afterEach(async () => {
+  folders.removalMs = 0;
   await Promise.all(open.splice(0).map((holder) => holder.stop()));
 });
 
@@ -54,5 +73,28 @@ describe("Copilot's holder (6.37c)", () => {
     resolve(await madeUpTokens.token());
     expect((await answer).status).not.toMatch(/^(ok|done)$/);
     expect(runtime.starts()).toEqual([]);
+  });
+
+  it("starts the next run only once a sign-out has removed every folder, and keeps its own", async () => {
+    const dir = tempDir();
+    const userData = join(dir, "user-data");
+    const left = join(userData, "copilot-runs", "left");
+    const runtime = fakeRuntime(join(dir, "program"));
+    const holder = createCopilotHolder({ ...madeUpTokens, userData, path: runtime.path });
+    open.push(holder);
+    await holder.models();
+    mkdirSync(left);
+    folders.order.length = 0;
+    folders.removalMs = 300;
+    // Signed in again before the removal is over.
+    const cleared = holder.clear();
+    const list = await holder.models();
+    expect(list.status).toBe("ok");
+    await cleared;
+    expect(folders.order).toEqual(["left ones removed", "made"]);
+    expect(existsSync(left)).toBe(false);
+    expect(readdirSync(join(userData, "copilot-runs"))).toHaveLength(1);
+    expect(runtime.starts()).toHaveLength(2);
+    expect(runtime.running()).toHaveLength(1);
   });
 });

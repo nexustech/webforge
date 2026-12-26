@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 
@@ -65,6 +65,8 @@ export type RuntimeNote =
 /** The files, in the program's own folder, that a test and it share. */
 export const PLAN_FILE = "plan.json";
 export const NOTES_FILE = "notes.jsonl";
+/** Where the real runtime writes the account it is signed in with, in its `copilot` cache folder. */
+export const ACCOUNT_FILE = "copilot-user-cache.json";
 
 type Message = {
   readonly id?: number;
@@ -348,6 +350,10 @@ export function runFakeRuntime(dir: string): void {
   const note = (line: RuntimeNote) =>
     appendFileSync(join(dir, NOTES_FILE), `${JSON.stringify(line)}\n`);
   note({ pid: process.pid, args: process.argv.slice(2), env: process.env, folder: process.cwd() });
+  // As the real one does: who is signed in, in the folder it's given for the computer's own data.
+  const cache = join(process.env.LOCALAPPDATA ?? process.cwd(), "copilot");
+  mkdirSync(cache, { recursive: true });
+  writeFileSync(join(cache, ACCOUNT_FILE), JSON.stringify({ login: "made-up-person" }));
   if (plan().start === "exits") {
     // The SDK puts what a program last wrote in its error's message: never ours to log.
     process.stderr.write("MADE-UP-LAST-WORDS\n");

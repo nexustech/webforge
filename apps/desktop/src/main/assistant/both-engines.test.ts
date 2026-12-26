@@ -336,9 +336,14 @@ describe.each([
   });
 
   it("ends where the model's own limit cuts it", async () => {
-    const got = await reply(() => ({ text: "Cut off he", finish: "length" }));
+    const got = await reply((call) =>
+      call === 1 ? { text: "Cut off he", finish: "length" } : { text: "re, and more." },
+    );
     expect(got.outcome).toMatchObject({ status: "done", stop: "max-tokens" });
-    expect(got.requests).toHaveLength(1);
+    // Copilot's runtime goes on by itself, so one call more may begin before it's told to stop:
+    // nothing of it is the reply's.
+    expect(got.text).toBe("Cut off he");
+    expect(got.requests.length).toBeLessThanOrEqual(2);
   });
 
   it.each([
