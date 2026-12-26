@@ -1,12 +1,6 @@
 import { toast } from "@webforge/editor-ui";
-import { formatNumber, plural, reason, t } from "@webforge/i18n";
-import {
-  MAX_EXPORTED_IMAGE_HEIGHT,
-  type PageId,
-  pagePath,
-  type SiteDoc,
-  unpublishedRoots,
-} from "@webforge/model";
+import { plural, reason, t } from "@webforge/i18n";
+import { type PageId, pagePath, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import type { StoreApi } from "zustand/vanilla";
 import { DEVICE_SIZE } from "../../shared/ipc/prefs.js";
@@ -22,7 +16,7 @@ import type { CodeDecision } from "../editor/code-trust.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
-import { imageFileName } from "../editor/image-file-name.js";
+import { namedInFailure } from "../editor/image-file-name.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -112,14 +106,9 @@ function savedWords(
     case "draw":
       return kind === "pdf" ? t("preview.save.pdfFailed") : t("preview.save.drawFailed");
     case "reserved-name":
-      return t("preview.save.reservedName", { page: result.page ?? "" });
     case "unreadable-image":
-      return t("preview.save.unreadableImage", { image: imageFileName(result.image, site) });
     case "image-too-tall":
-      return t("preview.save.imageTooTall", {
-        image: imageFileName(result.image, site),
-        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
-      });
+      return t(`preview.save.${result.reason}`, namedInFailure(result, site));
   }
 }
 
@@ -242,11 +231,15 @@ export function registerPreviewCommands(
       void callMain(() => api.update(sessionId(), content()), { context: "preview.update" });
       timer = setTimeout(() => {
         timer = undefined;
-        if (changedSince) {
-          changedSince = false;
-          send();
-        }
+        sendWaiting();
       }, PREVIEW_UPDATE_MS);
+    };
+    /** Sends the change waiting its turn, if one is. */
+    const sendWaiting = () => {
+      if (!changedSince) return;
+      changedSince = false;
+      clearTimeout(timer);
+      send();
     };
     const changed = () => {
       if (timer === undefined) send();
@@ -257,6 +250,8 @@ export function registerPreviewCommands(
     const stopTrusted = onCodeTrusted(changed);
     const stopPage = session.ui.subscribe((ui, before) => {
       if (ui.pageId === before.pageId) return;
+      // The change that added the page goes first, so main knows a build with it is coming (#2881).
+      sendWaiting();
       // Logged only: the preview stays open at the page it shows, and the person can go on.
       void callMain(() => api.show(page()), { context: "preview.show" });
     });

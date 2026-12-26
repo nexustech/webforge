@@ -41,22 +41,27 @@ describe("createOpening (3.2, #2511)", () => {
   });
 
   it("builds the latest site taken, once, and nothing it has built already", async () => {
-    const { opening, built } = openingOf();
-    await opening.take(siteContent("First"));
+    const { opening, built, watch } = openingOf();
     // Nothing running yet: nothing to build with.
-    opening.build();
+    await opening.take(SITE_A, siteContent("First"));
     expect(built()).toEqual([]);
 
     await opening.start(SITE_A);
-    await opening.take(siteContent("Second"));
-    opening.build();
-    opening.build();
+    // Nothing shows it: kept until something does.
+    await opening.take(SITE_A, siteContent("Second"));
+    expect(built()).toEqual([]);
+    watch();
+    watch();
     expect(built()).toEqual(["Second"]);
+    // Shown: built as it's taken, unless it's another opening's.
+    await opening.take(SITE_A, siteContent("Third"));
+    await opening.take(SITE_B, siteContent("Another"));
+    expect(built()).toEqual(["Second", "Third"]);
     // Stopped: the site taken is forgotten.
     await opening.stop();
     await opening.start(SITE_A);
-    opening.build();
-    expect(built()).toEqual(["Second"]);
+    watch();
+    expect(built()).toEqual(["Second", "Third"]);
   });
 
   it("never lets a site whose fonts take longer replace one taken after it", async () => {
@@ -74,11 +79,11 @@ describe("createOpening (3.2, #2511)", () => {
       { stopping: () => undefined, phoneStopped: () => undefined },
     );
     await opening.start(SITE_A);
-    const slow = opening.take(siteContent("Slow"));
-    await opening.take(siteContent("Fast"));
+    const slow = opening.take(SITE_A, siteContent("Slow"));
+    await opening.take(SITE_A, siteContent("Fast"));
     first?.();
     await slow;
-    opening.build();
+    fake.watch();
     expect(fake.built()).toEqual(["Fast"]);
   });
 

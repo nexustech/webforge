@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiAppsFeatureDeps } from "./ai-apps/ai-apps-feature.js";
 import { type AiFeaturesDeps, aiFeatures } from "./ai-features.js";
-import type { AssistantFeatureDeps } from "./assistant-feature.js";
+import type { AssistantFeatureDeps } from "./assistant/assistant-part.js";
 
 const made = vi.hoisted(() => ({
   aiApps: undefined as AiAppsFeatureDeps | undefined,

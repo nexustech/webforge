@@ -36,6 +36,7 @@ import { PanelsMenu } from "./shell/PanelsMenu.js";
 import { PanelRegistryProvider } from "./shell/panel-context.js";
 import { createPanelRegistry } from "./shell/panels.js";
 import { createPreferencesStore, usePreferences } from "./shell/preferences-store.js";
+import { RetrySessionContext } from "./shell/RetryingBoundary.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
 import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
@@ -222,37 +223,39 @@ export function App({
                     }
                   />
                   <main className="min-h-0 flex-1">
-                    <ShellLayout
-                      layout={panelLayout}
-                      onLayoutChange={rememberLayout}
-                      editorLevel={editorLevel}
-                      controls={use(PanelControls)}
-                      center={
-                        <div className="flex h-full flex-col">
-                          <CanvasToolbarHost
-                            session={session}
-                            view={use(CanvasView)}
-                            preferences={preferences}
-                          />
-                          <div className="min-h-0 flex-1">
-                            <Editor
+                    <RetrySessionContext value={session}>
+                      <ShellLayout
+                        layout={panelLayout}
+                        onLayoutChange={rememberLayout}
+                        editorLevel={editorLevel}
+                        controls={use(PanelControls)}
+                        center={
+                          <div className="flex h-full flex-col">
+                            <CanvasToolbarHost
                               session={session}
-                              api={api}
-                              areas={EDITOR_AREAS}
-                              {...(createEngine === undefined ? {} : { createEngine })}
+                              view={use(CanvasView)}
                               preferences={preferences}
-                              breadcrumbsEnd={
-                                <SelectedElementToolbar
-                                  session={session}
-                                  preferences={preferences}
-                                />
-                              }
-                              services={services}
                             />
+                            <div className="min-h-0 flex-1">
+                              <Editor
+                                session={session}
+                                api={api}
+                                areas={EDITOR_AREAS}
+                                {...(createEngine === undefined ? {} : { createEngine })}
+                                preferences={preferences}
+                                breadcrumbsEnd={
+                                  <SelectedElementToolbar
+                                    session={session}
+                                    preferences={preferences}
+                                  />
+                                }
+                                services={services}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      }
-                    />
+                        }
+                      />
+                    </RetrySessionContext>
                   </main>
                 </div>
                 {/* While another site opens, from File › Open or the like, a second does nothing:

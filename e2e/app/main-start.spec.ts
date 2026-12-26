@@ -33,8 +33,9 @@ import { reactDevelopmentFiles } from "./react-build.js";
  * dropped JSDoc): 1,156,398 bytes on `main` once #1991's walker merged (#2201), with 2% to spare.
  * 1.168 MB once Netlify's calls and the zip of Claude Desktop's extension load at their first use
  * (#2884): 1,141,635 bytes, and about 3,170 for PRs 2898 and 2900, again with 2% to spare.
+ * 1.108 MB once the assistant's service does too (#2884): 1,086,012 bytes, with 2% to spare.
  */
-const BUDGET_BYTES = 1_167_700;
+const BUDGET_BYTES = 1_107_700;
 
 /** Packages only the export worker, a publish, the MCP server or Site Check needs. */
 const NOT_AT_START = [
@@ -77,6 +78,11 @@ const AT_FIRST_USE = [
   "src/main/preview/preview-live-reload.ts",
   "src/main/media/media-import.ts",
   "src/main/diagnostics/report-problem.ts",
+  // The assistant's service, OpenRouter's sign-in and what they ask of a model's server.
+  "src/main/assistant/assistant-part.ts",
+  "src/main/assistant/assistant-providers.ts",
+  "src/main/assistant/assistant-service.ts",
+  "src/main/assistant/openrouter-sign-in.ts",
   "src/main/assistant/assistant-loop.ts",
   "src/main/assistant/drafts.ts",
   "src/main/ai-apps/mcp-server.ts",

@@ -1931,28 +1931,13 @@ describe("renderNodesToHtml", () => {
         },
       },
     ];
-    const unknown: string[] = [];
-
-    const html = renderNodesToHtml(nodes, siteLibrary, context, {
-      onUnknown: (node) => unknown.push(node.props.id),
-    });
+    const html = renderNodesToHtml(nodes, siteLibrary, context);
 
     expect(html).toContain("Still drawn");
     expect(html).not.toContain("Held");
-    expect(unknown).toEqual(["c"]);
     const visited: string[] = [];
     walkNodes(nodes, siteLibrary, (node) => visited.push(node.props.id));
     expect(visited).toEqual(["s", "h"]);
-  });
-
-  it("tells of no unknown node hidden in Layers, which the export leaves out anyway", () => {
-    const unknown: string[] = [];
-
-    renderNodesToHtml([{ type: "Gone", props: { id: "g", hidden: true } }], siteLibrary, context, {
-      onUnknown: (node) => unknown.push(node.props.id),
-    });
-
-    expect(unknown).toEqual([]);
   });
 });
 

@@ -1,10 +1,10 @@
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
 import { sourcesMatching } from "@webforge/test-utils/sources";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
 import {
@@ -86,6 +86,32 @@ describe("sftpPublisher (0.3)", { timeout: 30_000 }, () => {
     await expect(readSftpHostKey("127.0.0.1", server.port)).resolves.toBe(
       hostKeyFingerprint(server.hostPublicKey),
     );
+  });
+
+  it("tells that it's moving as one large file goes, which arrives whole (#2850)", async () => {
+    // Not a whole number of pieces, and an empty file beside it.
+    const large = randomBytes(1_000_000);
+    const movedOn = vi.fn();
+    let before = 0;
+    for await (const event of sftpPublisher(options).publish(
+      {
+        files: new Map<string, Uint8Array>([
+          ["large.pdf", large],
+          ["empty.txt", new Uint8Array()],
+        ]),
+      },
+      destination(),
+      AbortSignal.timeout(30_000),
+      movedOn,
+    )) {
+      if (event.type === "uploading" && event.path === "large.pdf") {
+        before = movedOn.mock.calls.length;
+      }
+    }
+
+    expect(movedOn.mock.calls.length - before).toBeGreaterThanOrEqual(4);
+    expect(readFileSync(join(server.site, "large.pdf")).equals(large)).toBe(true);
+    expect(readFileSync(join(server.site, "empty.txt"))).toHaveLength(0);
   });
 
   it("refuses a host whose key isn't the trusted one, before the password is sent", async () => {

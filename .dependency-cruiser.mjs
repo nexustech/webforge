@@ -386,6 +386,10 @@ export default {
           // Declared subpath export: @webforge/model/emitter (one kind of event and its listeners,
           // with no imports), for the engine's canvas events and the editor's registries (#1973).
           "^packages/model/src/emitter\\.ts$",
+          // Declared subpath export: @webforge/model/recently-used (values kept up to a size, with no
+          // imports), for the error reporter, which the start screen loads before anything else and
+          // without the whole model (#2841).
+          "^packages/model/src/recently-used\\.ts$",
         ],
       },
     },
@@ -410,16 +414,16 @@ export default {
         "The catalogue as data, the rich-text cleaning it offers, what a field may hold " +
         "(field-values, #667), which fields are hidden (hidden-fields, #670) and which pictures are " +
         "behind the content (picture-behind, #670) and which fields colour text " +
-        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982), what a component collects (collects, #1643), what else it declares (component-facts, #1995), how the editor names a component (component-label, #2158), what a slot holds once (held-once, 5.39) a site's own component as data (stored-data, C1) and as it's defined (defined-descriptor, #2803), and the values one is drawn with (drawn-values, 6.23), what a slot of a place allows (placed-slots, ADR 0005), " +
+        "(text-colour-fields, CT-13) how many main headings one writes (main-heading, #982), what a component collects (collects, #1643), what else it declares (component-facts, #1995), how the editor names a component (component-label, #2158), what a slot holds once (held-once, 5.39), what a build leaves out (left-out, #2791), a site's own component as data (stored-data, C1) and as it's defined (defined-descriptor, #2803), and the values one is drawn with (drawn-values, 6.23), what a slot of a place allows (placed-slots, ADR 0005), " +
         "load without " +
         "React or the components (4.8).",
       from: {
-        path: "^packages/site-components/src/(catalogue-data|component-label|defined-descriptor|drawn-values|rich-text-html|document-path|field-values|held-once|hidden-fields|main-heading|collects|component-facts|picture-behind|placed-slots|stored-data|text-colour-fields)\\.ts$",
+        path: "^packages/site-components/src/(catalogue-data|component-label|defined-descriptor|drawn-values|rich-text-html|document-path|field-values|held-once|hidden-fields|left-out|main-heading|collects|component-facts|picture-behind|placed-slots|stored-data|text-colour-fields)\\.ts$",
       },
       to: {
         path: [REACT, "^packages/site-components/src/"],
         pathNot:
-          "^packages/site-components/src/(catalogue-data\\.(ts|json)|component-label\\.ts|defined-descriptor\\.ts|drawn-values\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|picture-behind\\.ts|placed-slots\\.ts|stored-data\\.ts|text-colour-fields\\.ts)$",
+          "^packages/site-components/src/(catalogue-data\\.(ts|json)|component-label\\.ts|defined-descriptor\\.ts|drawn-values\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|left-out\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|picture-behind\\.ts|placed-slots\\.ts|stored-data\\.ts|text-colour-fields\\.ts)$",
       },
     },
     {

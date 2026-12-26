@@ -154,6 +154,22 @@ describe("writeSiteFolder", { timeout: 15_000 }, () => {
     expect(readdirSync(parent)).toEqual(["my-site"]);
   });
 
+  it("tells that it's moving before what a cancel left is taken away (#2850)", async () => {
+    const parent = tempDir();
+    const cancelled = AbortSignal.abort();
+    const beside: number[] = [];
+
+    await expect(
+      writeSiteFolder(site("v1"), join(parent, "my-site"), cancelled, () =>
+        beside.push(readdirSync(parent).length),
+      ),
+    ).rejects.toMatchObject({ code: "cancelled" });
+
+    // Its temporary folder still there, then gone.
+    expect(beside).toEqual([1]);
+    expect(readdirSync(parent)).toEqual([]);
+  });
+
   it("refuses a file whose path leads outside the folder, writing nothing (R16)", async () => {
     const parent = tempDir();
     const destination = join(parent, "my-site");

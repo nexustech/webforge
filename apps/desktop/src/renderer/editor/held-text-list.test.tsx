@@ -171,7 +171,7 @@ async function restore(session: EditorSession, version: SiteDoc): Promise<void> 
   } satisfies VersionsApi;
   const actions = createVersionActions({
     versions,
-    preview: { openVersion: vi.fn(async () => "opened" as const) },
+    preview: { openVersion: vi.fn(async () => ({ status: "opened" as const })) },
     sessionId: () => "5d1c6e2a-3b4f-4c5d-8e9f-0a1b2c3d4e5f",
     session,
     list: {

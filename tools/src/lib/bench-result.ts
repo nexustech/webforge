@@ -10,6 +10,8 @@ import { z } from "zod";
  */
 export const benchResultSchema = z.looseObject({
   latency: z.looseObject({
+    /** The fastest sample, which the gate judges (ADR 0022 decision 3, #2798). */
+    min: z.number().nonnegative(),
     p50: z.number().nonnegative().optional(),
     mean: z.number().nonnegative(),
   }),

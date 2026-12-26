@@ -12,6 +12,9 @@ import {
 /** A step of drawing a page that a fake window can hang at, as one once did on Windows (#1508). */
 type HangAt = "open" | "load" | "ready" | "print" | "picture";
 
+/** A drawing nobody gives up on. */
+const GOING = new AbortController().signal;
+
 /** Never settles. */
 const never = () => new Promise<never>(() => undefined);
 
@@ -77,7 +80,12 @@ describe("createPageCapture (5.22)", () => {
     const { window, asked, params } = windowOf(3200);
     const create = vi.fn(() => window as unknown as CaptureWindow);
 
-    const drawn = await createPageCapture(create)("http://127.0.0.1:5001/x/index.html", 375, "png");
+    const drawn = await createPageCapture(create)(
+      "http://127.0.0.1:5001/x/index.html",
+      375,
+      "png",
+      GOING,
+    );
 
     // Its window loads from the page's own origin only.
     expect(create).toHaveBeenCalledWith(375, WINDOW_HEIGHT, "http://127.0.0.1:5001");
@@ -112,6 +120,7 @@ describe("createPageCapture (5.22)", () => {
       "http://x/",
       1280,
       "png",
+      GOING,
     );
     expect(drawn.cut).toBe(true);
     expect(params.get("Page.captureScreenshot")).toMatchObject({
@@ -122,7 +131,12 @@ describe("createPageCapture (5.22)", () => {
   it("draws a version's picture as the top of the page, a JPEG at the saved width (#1561)", async () => {
     const tall = windowOf(3200);
     const create = vi.fn(() => tall.window as unknown as CaptureWindow);
-    const drawn = await createPageCapture(create)("http://x/", SITE_PICTURE.width, "thumbnail");
+    const drawn = await createPageCapture(create)(
+      "http://x/",
+      SITE_PICTURE.width,
+      "thumbnail",
+      GOING,
+    );
     expect(drawn.cut).toBe(false);
     // Laid out in a view as tall as the picture, as a browser that size shows it (#2129): a short
     // page's Footer at the picture's foot, not under its edge.
@@ -152,6 +166,7 @@ describe("createPageCapture (5.22)", () => {
       "http://x/",
       SITE_PICTURE.width,
       "thumbnail",
+      GOING,
     );
     expect(short.params.get("Page.captureScreenshot")).toMatchObject({ clip: { height: 500 } });
   });
@@ -162,6 +177,7 @@ describe("createPageCapture (5.22)", () => {
       "http://x/",
       768,
       "pdf",
+      GOING,
     );
     expect(Buffer.from(drawn.data).toString()).toBe("%PDF-1.7");
     expect(window.webContents.printToPDF).toHaveBeenCalledWith({
@@ -175,7 +191,12 @@ describe("createPageCapture (5.22)", () => {
     const failing = windowOf(100);
     failing.window.webContents.loadURL.mockRejectedValueOnce(new Error("ERR_CONNECTION_REFUSED"));
     await expect(
-      createPageCapture(() => failing.window as unknown as CaptureWindow)("http://x/", 375, "png"),
+      createPageCapture(() => failing.window as unknown as CaptureWindow)(
+        "http://x/",
+        375,
+        "png",
+        GOING,
+      ),
     ).rejects.toThrow("ERR_CONNECTION_REFUSED");
     expect(failing.window.destroy).toHaveBeenCalledOnce();
 
@@ -196,7 +217,7 @@ describe("createPageCapture (5.22)", () => {
       const fine = windowOf(100);
       const windows = [hanging.window, fine.window];
       const create = vi.fn(() => windows.shift() as unknown as CaptureWindow);
-      const drawn = await createPageCapture(create, 10)("http://x/", 375, kind);
+      const drawn = await createPageCapture(create, 10)("http://x/", 375, kind, GOING);
       expect(drawn.data.length, step).toBeGreaterThan(0);
       expect(create, step).toHaveBeenCalledTimes(2);
       expect(hanging.window.destroy, step).toHaveBeenCalledOnce();
@@ -210,12 +231,72 @@ describe("createPageCapture (5.22)", () => {
         "http://x/",
         375,
         kind,
+        GOING,
       );
       await expect(failing, step).rejects.toBeInstanceOf(CaptureTimeout);
       await expect(failing, step).rejects.toMatchObject({ step, code: `timeout-${step}` });
       expect(first.window.destroy, step).toHaveBeenCalledOnce();
       expect(second.window.destroy, step).toHaveBeenCalledOnce();
     }
+  });
+});
+
+describe("a page's drawing given up on (#2577)", () => {
+  it("closes its window at once, whatever step it's at, and opens no other", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const [step, kind] of [
+        ["open", "pdf"],
+        ["load", "pdf"],
+        ["ready", "png"],
+        ["print", "pdf"],
+        ["picture", "png"],
+      ] as const) {
+        const { window } = windowOf(100, { hang: step });
+        const create = vi.fn(() => window as unknown as CaptureWindow);
+        const given = new AbortController();
+        const ended = vi.fn();
+        void createPageCapture(create)("http://x/", 375, kind, given.signal).catch(ended);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(window.destroy, step).not.toHaveBeenCalled();
+
+        given.abort();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(window.destroy, step).toHaveBeenCalledOnce();
+        expect(ended, step).toHaveBeenCalledOnce();
+        // Nor once the step's own time is up, twice over.
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(create, step).toHaveBeenCalledOnce();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("isn't tried again when its step ran out of time just before", async () => {
+    vi.useFakeTimers();
+    try {
+      const { window } = windowOf(100, { hang: "load" });
+      const given = new AbortController();
+      // Given up on as its window closes, its step's time over.
+      window.destroy.mockImplementation(() => given.abort());
+      const create = vi.fn(() => window as unknown as CaptureWindow);
+      const ended = vi.fn();
+      void createPageCapture(create)("http://x/", 375, "png", given.signal).catch(ended);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(ended).toHaveBeenCalledOnce();
+      expect(create).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("opens no window when it was given up on before", async () => {
+    const create = vi.fn(() => windowOf(100).window as unknown as CaptureWindow);
+    await expect(
+      createPageCapture(create)("http://x/", 375, "png", AbortSignal.abort()),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(create).not.toHaveBeenCalled();
   });
 });
 

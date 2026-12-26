@@ -8,7 +8,7 @@ import { selectText } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
-import { openPreview, previewAddress } from "./sites.js";
+import { addBlankPage, openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Preview (3.2, F-PV-1): the title bar's Preview opens the site in the default browser (stubbed:
@@ -120,6 +120,72 @@ test("a browser waiting for the first build goes where the editor went meanwhile
   await showPageNotFound(page);
   await loading;
   await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
+});
+
+test("a page just added is shown in the browser, already open or opened at it (#2881)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const site = await context.newPage();
+  await openPreview(site, await previewAddress(app, page));
+  await expect(site.locator("h1")).toHaveText("Welcome to our business");
+  await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
+  await addBlankPage(page, "Catering");
+  await expect(site).toHaveTitle(/^Catering/, { timeout: 15_000 });
+  await expect(site).toHaveURL(/\/catering\.html$/);
+
+  // With no browser open, Preview pressed straight after a page is added. Where its build ends
+  // before the page is asked for, this passes without the wait: the server's own tests
+  // (preview-builds.test.ts) prove that, and this checks the whole way through.
+  await site.close();
+  await addBlankPage(page, "Weddings");
+  const weddings = await context.newPage();
+  await openPreview(weddings, await previewAddress(app, page));
+  await expect(weddings).toHaveTitle(/^Weddings/);
+});
+
+test("a hidden browser is up to date once shown, a page added and the editor back home (#2881)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const site = await context.newPage();
+  // The pages this one is told to go to, heard beside its script.
+  await site.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, { told });
+    window.EventSource = class extends EventSource {
+      constructor(address: string | URL) {
+        super(address);
+        this.addEventListener("show", (event) => told.push(JSON.parse(event.data).page));
+      }
+    };
+  });
+  const lastTold = () => site.evaluate(() => (window as unknown as { told: string[] }).told.at(-1));
+  const url = await previewAddress(app, page);
+  const connected = site.waitForResponse(/__webforge\/events/);
+  await openPreview(site, url);
+  await connected;
+  // Playwright's pages are never hidden: its script is told that this one is, as by the browser.
+  const setHidden = (hidden: boolean) =>
+    site.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await setHidden(true);
+  await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
+  await addBlankPage(page, "Catering");
+  // Once a build has the page.
+  await expect.poll(lastTold, { timeout: 15_000 }).toBe("catering.html");
+  await page.getByRole("combobox", { name: "Page shown" }).selectOption({ index: 0 });
+  await expect.poll(lastTold, { timeout: 15_000 }).toBe("index.html");
+  const link = site.getByRole("link", { name: "Catering" });
+  await expect(link).toHaveCount(0);
+
+  await setHidden(false);
+  await expect(link.first()).toBeVisible({ timeout: 15_000 });
+  await expect(site).toHaveURL(/\/index\.html$/);
 });
 
 /**

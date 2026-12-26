@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { isRunning } from "@webforge/test-utils";
-import { crashReportFiles } from "../app-output.js";
+import { crashReportLines } from "../app-output.js";
 import { closeEditorWindow, hiddenWindows } from "./hidden-windows.js";
 import type { WebforgeApp } from "./launch.js";
 import { networkUse } from "./net-log.js";
@@ -58,7 +58,7 @@ test("draws a component with an element's values, in a hidden window of its own"
   expect(policy).toContain("default-src 'none'");
   expect(policy).toContain("sandbox allow-scripts");
   expect(policy).not.toContain("unsafe");
-  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
 });
 
 /** Tries every way out known of, given a TCP and a UDP port something listens on. */
@@ -306,7 +306,7 @@ test("one that hangs or fills the memory is failing once it did so alone: its pr
   // The editor's own page never noticed, and no report is written of a component's fault. Linux
   // may write a dump of a view that main ends (#2161).
   await expect(page.getByRole("banner")).toBeVisible();
-  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
   const dumps = await crashDumps(app);
   info.annotations.push({ type: "Crash dumps of views main ended", description: `${dumps}` });
   if (process.platform !== "linux") expect(dumps).toBe(0);
@@ -435,7 +435,7 @@ test("a fault of its own values, or a view that crashed, costs only the draw it 
     expect(await drawOwn(page, CARD, { title }), title).toMatchObject({ status: "drawn" });
     await expect.poll(() => isRunning(crashed.pid)).toBe(false);
   }
-  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
   // It may hold what was being drawn, and stays here, as any crash's does (ADR 0028).
   info.annotations.push({ type: "Crash dumps", description: `${await crashDumps(app)}` });
 });

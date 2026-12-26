@@ -31,12 +31,14 @@ export function withCodeWords(
  * section since deleted. A *Tip*: the CSS still works, and a script of the site's own may add the
  * class later, so a class or id its code names (Custom Code, `custom.js`) counts as used. Checked
  * only with the classes and ids the pages have (`usedSelectors`), which take rendering to know.
- * Each finding names a selector, once.
+ * Each finding names a selector, once. Read with what the export leaves out too (`leftOut`), as the
+ * Stylesheet panel reads it, so the two agree.
  */
 export const unusedCssRulesRule: CheckRule = {
   id: "unusedCssRules",
   level: "tip",
   onlyWhenFound: true,
+  leftOut: true,
   check: ({ site, usedSelectors, catalogue }) => {
     if (usedSelectors === undefined || site.code.css.trim() === "") return [];
     const used = withCodeWords(site, usedSelectors, catalogue);

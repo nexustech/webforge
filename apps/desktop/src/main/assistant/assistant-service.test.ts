@@ -12,7 +12,7 @@ import {
 import type { JsonStoreFiles } from "../json-store.js";
 import type { ToolClient } from "./assistant-calls.js";
 import { COPILOT_KEY, OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
-import { createAssistantService } from "./assistant-service.js";
+import { serviceWithCopilot } from "./service-with-copilot.test-helper.js";
 
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 /** The site's next opening. */
@@ -132,7 +132,7 @@ function setUp(
   let project = options.project;
   let opening = SESSION;
   const connections = { open: 0 };
-  const service = createAssistantService({
+  const { service } = serviceWithCopilot({
     dir,
     ...(options.files === undefined ? {} : { files: options.files }),
     credentials: {

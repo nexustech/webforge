@@ -78,6 +78,7 @@ export function catalogueFileOf(library: ComponentLibrary): unknown {
       showsBusiness,
       listsPrices,
       opensPage,
+      stored,
     } = def;
     const has = group.filter((name) => Object.hasOwn(fields, name));
     const appearance =
@@ -132,6 +133,7 @@ export function catalogueFileOf(library: ComponentLibrary): unknown {
         showsBusiness,
         listsPrices,
         opensPage,
+        stored: stored === undefined ? undefined : true,
       },
     ];
   });

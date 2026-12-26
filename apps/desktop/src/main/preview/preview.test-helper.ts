@@ -3,7 +3,7 @@ import { vi } from "vitest";
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewBuilder } from "./preview-builder.js";
 import type { PreviewDeps } from "./preview-deps.js";
-import type { PreviewBuild, PreviewServer } from "./preview-server.js";
+import type { OpenBrowsers, PreviewBuild, PreviewServer } from "./preview-server.js";
 
 /** The opening of the site the window was loaded for, and the one a hand-off opens (#663). */
 export const SITE_A = "11111111-1111-4111-8111-111111111111";
@@ -20,20 +20,21 @@ export function fakePreviewServer() {
   let watching = 0;
   const server = {
     base: BASE,
-    phoneBase: () => PHONE_BASE,
+    phoneBase: (): string | undefined => PHONE_BASE,
     onPhoneStopped: (listener: () => void) => phoneStoppedListeners.push(listener),
     listen: vi.fn(async (scope: "local" | "network", _host?: string) =>
       scope === "local" ? 5001 : 5002,
     ),
     stop: vi.fn(async (_scope: "local" | "network") => undefined),
-    building: vi.fn(() => undefined),
+    openNow: (): OpenBrowsers => ({ streams: new Set(), tabs: 0 }),
     update: vi.fn((_build: PreviewBuild, _more?: boolean) => undefined),
     showVersion: vi.fn((_build: PreviewBuild) => undefined),
     showCapture: vi.fn((_build: PreviewBuild | undefined) => undefined),
     show: vi.fn((_page: string) => undefined),
     watching: () => watching,
     onWatch: (listener: () => boolean) => watchers.push(listener),
-    failed: vi.fn((_message?: string) => undefined),
+    failed: vi.fn((_message?: string, _openBefore?: OpenBrowsers, _more?: boolean) => undefined),
+    notComing: vi.fn(() => undefined),
     close: vi.fn(async () => undefined),
   } satisfies PreviewServer;
   return {

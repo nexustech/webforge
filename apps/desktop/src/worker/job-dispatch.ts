@@ -8,6 +8,7 @@ import {
 } from "../shared/export-worker-protocol.js";
 import type { JobProgress } from "../shared/worker-channel-protocol.js";
 import { type FromWorker, toWorkerSchema } from "../shared/worker-channel-protocol.js";
+import { atMostOnceASecond } from "./once-a-second.js";
 
 /** What a job's handler gets besides the job: the site's bytes, its cancel, its progress. */
 export type JobContext = {
@@ -15,8 +16,13 @@ export type JobContext = {
   readonly readMedia: (hash: string) => Promise<StoredMedia | undefined>;
   /** Aborted when the main process cancels this job, and only this one. */
   readonly signal: AbortSignal;
-  /** Tells the main process how far the job has come (an export, 3.1). */
+  /** Tells the main process how far the job has come (an export, 3.1; a preview's build, #2842). */
   readonly onProgress: (progress: JobProgress) => void;
+  /**
+   * Tells the main process that the job is still moving, with nothing new to show (#2850). Call it
+   * as often as it moves: it's told at most once a second.
+   */
+  readonly movedOn: () => void;
 };
 
 /**
@@ -66,6 +72,7 @@ export function createJobDispatch<T extends WorkerJobType>(
         }),
       signal: cancelled.signal,
       onProgress: (progress) => post({ message: "progress", id, progress }),
+      movedOn: atMostOnceASecond(() => post({ message: "moving", id })),
     };
     try {
       post({ message: "outcome", id, outcome: await handle(job.data, context) });

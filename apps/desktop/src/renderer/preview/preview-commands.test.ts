@@ -69,7 +69,7 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
     })),
     phone: vi.fn<PreviewApi["phone"]>(async () => phone),
     stopPhone: vi.fn<PreviewApi["stopPhone"]>(async () => null),
-    openVersion: vi.fn<PreviewApi["openVersion"]>(async () => "opened"),
+    openVersion: vi.fn<PreviewApi["openVersion"]>(async () => ({ status: "opened" })),
     onPhoneStopped: (listener: () => void) => {
       phoneStoppedListeners.add(listener);
       return () => phoneStoppedListeners.delete(listener);
@@ -198,7 +198,7 @@ describe("registerPreviewCommands: the site's code (#649)", () => {
       show: vi.fn<PreviewApi["show"]>(async () => null),
       phone: vi.fn<PreviewApi["phone"]>(async () => ({ status: "offline" })),
       stopPhone: vi.fn<PreviewApi["stopPhone"]>(async () => null),
-      openVersion: vi.fn<PreviewApi["openVersion"]>(async () => "opened"),
+      openVersion: vi.fn<PreviewApi["openVersion"]>(async () => ({ status: "opened" })),
       savePage: vi.fn<PreviewApi["savePage"]>(async () => ({ status: "canceled" })),
       onPhoneStopped: () => () => undefined,
       onSitePicture: () => () => undefined,
@@ -558,6 +558,27 @@ describe("registerPreviewCommands (3.2)", () => {
     session.select(null);
 
     expect(api.show.mock.calls).toEqual([["services/about.html"]]);
+  });
+
+  it("sends an edit still waiting its turn before the page it goes to (#2881)", async () => {
+    const { session, registry, api, edit, about } = setUp();
+    await runSettled(registry, COMMAND_IDS.preview);
+    edit("One");
+    edit("Two");
+    expect(api.update).toHaveBeenCalledOnce();
+
+    session.showPage(about);
+    expect(api.update.mock.calls.at(-1)?.[1].snapshot.name).toBe("Two");
+    expect(api.update.mock.invocationCallOrder.at(-1)).toBeLessThan(
+      api.show.mock.invocationCallOrder[0] ?? 0,
+    );
+    // Sent once, and the next edit still waits its turn after it.
+    edit("Three");
+    expect(api.update).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(PREVIEW_UPDATE_MS);
+    expect(api.update).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(PREVIEW_UPDATE_MS * 2);
+    expect(api.update).toHaveBeenCalledTimes(3);
   });
 
   it("shows the phone's address, or why there is none", async () => {

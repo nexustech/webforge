@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import { previewChannels } from "../../shared/ipc/preview.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
+import { fakeWorker } from "../fake-worker.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
-import { siteContent as site } from "../site/site-content.test-helper.js";
+import { siteContent as site, withPicture } from "../site/site-content.test-helper.js";
 import { BASE, fakePreview, PHONE_BASE, SITE_A, SITE_B } from "./preview.test-helper.js";
+import { createPreviewBuilder } from "./preview-builder.js";
 import {
   createPreview,
   type PageSaves,
@@ -32,20 +34,8 @@ function previewOf(overrides: Partial<PreviewDeps> = {}) {
   return { preview: createPreview(fake.deps), ...fake };
 }
 
-/** `content` with one image, as the renderer sends it. */
-const withPicture = (content: ReturnType<typeof site>): ReturnType<typeof site> => ({
-  ...content,
-  media: [
-    {
-      id: "menu",
-      name: "menu",
-      fileName: "Menu 2026.png",
-      mimeType: "image/png",
-      hash: "a".repeat(64),
-      alt: "",
-    },
-  ],
-});
+/** A version that did not open, for no reason the person can put right. */
+const NOT_OPENED = { status: "failed", reason: "not-opened" };
 
 describe("createPreview (3.2)", () => {
   it("builds with the Media of the opening it was started for (#663)", async () => {
@@ -129,7 +119,7 @@ describe("createPreview (3.2)", () => {
     const build: PreviewOutcome = { type: "previewed", full: true, changed: [], removed: [] };
     finish(build);
 
-    expect(await opening).toBe("opened");
+    expect(await opening).toEqual({ status: "opened" });
     // The live preview's builder, and the version's, which closes once it has built.
     expect(deps.startBuilder).toHaveBeenCalledTimes(2);
     expect(builder.close).toHaveBeenCalledOnce();
@@ -210,12 +200,14 @@ describe("createPreview (3.2)", () => {
     expect(draw).not.toHaveBeenCalled();
   });
 
-  it("gives up on a page that takes too long to build, closing its builder, and draws the next (5.22)", async () => {
+  it("gives up on a picture that takes too long to build, closing its builder, and draws the next (5.22)", async () => {
     const { preview, builder, finish } = previewOf({ renderMs: 200 });
     const draw = vi.fn(async () => "drawn");
 
     // Its build never answers: its builder closes, and the preview it started stops.
-    expect(await preview.render(SITE_A, site("Now"), "index.html", draw)).toEqual({});
+    expect(
+      await preview.render(SITE_A, site("Now"), "index.html", draw, { forPicture: true }),
+    ).toEqual({});
     expect(builder.close).toHaveBeenCalledTimes(2);
     expect(draw).not.toHaveBeenCalled();
 
@@ -226,13 +218,67 @@ describe("createPreview (3.2)", () => {
     expect(await next).toEqual({ drawn: "drawn" });
   });
 
+  it("names the page or image that stopped a version being previewed (#2882)", async () => {
+    const { preview, builder, finish } = previewOf();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const problems = [
+      { code: "image-too-tall", image: "menu" },
+      { code: "unreadable-image", image: "menu" },
+      { code: "reserved-name", page: "Contact us" },
+    ] as const;
+    for (const [at, problem] of problems.entries()) {
+      const opening = preview.openVersion(
+        SITE_A,
+        withPicture(site("Before"), "Menu 2026.png"),
+        "index.html",
+      );
+      await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(at + 1));
+      finish({ type: "preview-failed", detail: problem.code, problem });
+      const { code: reason, ...toFix } = problem;
+      expect(await opening).toEqual({ status: "failed", reason, ...toFix });
+    }
+    expect(JSON.stringify(error.mock.calls)).not.toContain("Contact us");
+    error.mockRestore();
+  });
+
+  it("closes a version's builder when the site closes, not once it has built (#2577)", async () => {
+    const { preview, builder, finish } = previewOf();
+    const opening = preview.openVersion(SITE_A, site("Before"), "index.html");
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    await preview.close();
+
+    // Answered at once, its build unanswered: the version's builder closed, and the preview's.
+    expect(await opening).toEqual(NOT_OPENED);
+    expect(builder.close).toHaveBeenCalledTimes(2);
+    finish({ type: "previewed", full: true, changed: [], removed: [] });
+  });
+
+  it("gives up on a version whose build never answers (#2577)", async () => {
+    vi.useFakeTimers();
+    const silent = fakeWorker();
+    const { preview, deps } = previewOf({
+      startBuilder: (onBuilt, readMedia) => {
+        return createPreviewBuilder(() => silent.worker, {
+          onBuilt,
+          readMedia,
+        });
+      },
+    });
+    const opening = preview.openVersion(SITE_A, site("Before"), "index.html");
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    expect(await opening).toEqual(NOT_OPENED);
+    expect(silent.worker.kill).toHaveBeenCalled();
+    expect(deps.openInBrowser).not.toHaveBeenCalled();
+  });
+
   it("previews no version whose build failed, nor one for another opening", async () => {
     const { preview, deps, server, builder, finish, opened } = previewOf();
     const opening = preview.openVersion(SITE_A, site("Before"), "index.html");
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     finish({ type: "preview-failed", detail: "missing-font" });
 
-    expect(await opening).toBe("failed");
+    expect(await opening).toEqual(NOT_OPENED);
     expect(server.showVersion).not.toHaveBeenCalled();
 
     // Closed while it built: its stopped server isn't started again.
@@ -240,11 +286,11 @@ describe("createPreview (3.2)", () => {
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
     await preview.close();
     finish({ type: "previewed", full: true, changed: [], removed: [] });
-    expect(await closing).toBe("failed");
+    expect(await closing).toEqual(NOT_OPENED);
     expect(server.showVersion).not.toHaveBeenCalled();
 
     opened.sessionId = SITE_B;
-    expect(await preview.openVersion(SITE_A, site("Before"), "index.html")).toBe("failed");
+    expect(await preview.openVersion(SITE_A, site("Before"), "index.html")).toEqual(NOT_OPENED);
     expect(deps.openInBrowser).not.toHaveBeenCalled();
   });
 
@@ -323,7 +369,7 @@ describe("createPreview (3.2)", () => {
   it("names what stopped a build, as Media does, in the words the page shows (#2859)", async () => {
     const { preview, server, finish } = previewOf();
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await preview.open(SITE_A, withPicture(site("One")), "index.html");
+    await preview.open(SITE_A, withPicture(site("One"), "Menu 2026.png"), "index.html");
 
     finish({
       type: "preview-failed",
@@ -341,16 +387,10 @@ describe("createPreview (3.2)", () => {
       problem: { code: "reserved-name", page: "Contact us" },
     });
 
-    expect(server.failed.mock.calls).toEqual([
-      [
-        "The preview can't be shown: the image “Menu 2026.png” is too tall. An image can be up to 16,383 pixels tall. In Webforge, crop it in Media, or replace it with a shorter one, then reload this page.",
-      ],
-      [
-        "The preview can't be shown: the image “An image” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
-      ],
-      [
-        "The preview can't be shown: Windows keeps the name of the page “Contact us”, or its folder's, for itself. In Webforge, rename it in the Pages panel, then reload this page.",
-      ],
+    expect(server.failed.mock.calls.map(([message]) => message)).toEqual([
+      "The preview can't be shown: the image “Menu 2026.png” is too tall. An image can be up to 16,383 pixels tall. In Webforge, crop it in Media, or replace it with a shorter one, then reload this page.",
+      "The preview can't be shown: the image “An image” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
+      "The preview can't be shown: Windows keeps the name of the page “Contact us”, or its folder's, for itself. In Webforge, rename it in the Pages panel, then reload this page.",
     ]);
     // Only the codes are logged.
     expect(JSON.stringify(error.mock.calls)).not.toMatch(/Menu 2026|Contact us/);
@@ -359,7 +399,7 @@ describe("createPreview (3.2)", () => {
 
   it("builds a site changed since instead of telling a failure it may have fixed (#2859)", async () => {
     const { preview, server, built, finish } = previewOf();
-    await preview.open(SITE_A, withPicture(site("One")), "index.html");
+    await preview.open(SITE_A, withPicture(site("One"), "Menu 2026.png"), "index.html");
     // Nobody watching yet, so it isn't built at once.
     await preview.update(SITE_A, site("Without it"));
     expect(built()).toEqual(["One"]);
@@ -498,6 +538,42 @@ describe("createPreview (3.2)", () => {
     expect(deps.phoneStopped).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["the site closes", (preview: Preview) => preview.close()],
+    ["Stop Phone Preview is chosen", (preview: Preview) => preview.stopPhone()],
+  ])(
+    "gives no address, and keeps no check, when %s while it starts (#2577)",
+    async (_when, stop) => {
+      vi.useFakeTimers();
+      let connected = true;
+      const { preview, server, deps } = previewOf({ hasAddress: () => connected });
+      let base: string | undefined = PHONE_BASE;
+      vi.spyOn(server, "phoneBase").mockImplementation(() => base);
+      server.stop.mockImplementation(async () => {
+        base = undefined;
+      });
+      let listening: (port: 5002) => void = () => undefined;
+      server.listen.mockImplementationOnce(
+        () =>
+          new Promise<5002>((resolve) => {
+            listening = resolve;
+          }),
+      );
+
+      const phone = preview.phone(SITE_A, site("Bakery"), "index.html");
+      await vi.waitFor(() => expect(server.listen).toHaveBeenCalledOnce());
+      listening(5002);
+      // As its listener starts, before the check does.
+      await stop(preview);
+
+      expect(await phone).toEqual({ status: "offline" });
+      connected = false;
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(deps.phoneStopped).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
   it("stops the server and the builder when closed; the next open starts afresh", async () => {
     const { preview, deps, server, builder, built } = previewOf();
     await preview.open(SITE_A, site("One"), "index.html");
@@ -618,6 +694,8 @@ describe("previewFeature (3.2)", () => {
 
 describe("savePage (5.22)", () => {
   const PAGE = { page: "index.html", name: "Home", width: 375, kind: "png" } as const;
+  /** The drawing's own signal, which its capture is given (#2577). */
+  const DRAWING = new AbortController().signal;
   /** Saves over `preview`, whose drawing gives `drawn`, to `chosen`. */
   function saving(chosen: string | undefined, write: PageSaves["write"] = async () => undefined) {
     const drawn = { data: new Uint8Array([1, 2, 3]), cut: false };
@@ -625,7 +703,7 @@ describe("savePage (5.22)", () => {
     const drew: [string, string][] = [];
     const render: Preview["render"] = async (sessionId, _site, page, draw) => {
       drew.push([sessionId, page]);
-      return { drawn: await draw("http://x/") };
+      return { drawn: await draw("http://x/", DRAWING) };
     };
     const saves: PageSaves = {
       chooseFile: vi.fn(async () => chosen),
@@ -653,7 +731,7 @@ describe("savePage (5.22)", () => {
       cut: false,
     });
     expect(drew).toEqual([[SITE_A, "index.html"]]);
-    expect(saves.capture).toHaveBeenCalledWith("http://x/", 375, "png");
+    expect(saves.capture).toHaveBeenCalledWith("http://x/", 375, "png", DRAWING);
     expect(saves.write).toHaveBeenCalledWith("/Users/sam/Desktop/Home.png", drawn.data);
   });
 
