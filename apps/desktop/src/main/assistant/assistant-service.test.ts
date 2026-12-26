@@ -698,7 +698,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     const old = setUp({ project: PROJECT, dir: first.dir });
     await old.service.signIn("browser");
     const unpriced = await old.service.endpoint();
-    expect(unpriced.status === "ok" && unpriced.endpoint).not.toHaveProperty("pricesUsd");
+    expect("endpoint" in unpriced && unpriced.endpoint).not.toHaveProperty("pricesUsd");
     await old.service.models();
     expect(await old.service.endpoint()).toMatchObject(priced);
   });
@@ -719,7 +719,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     const chosen = await service.update({ modelId: "anthropic/claude-model" });
     expect(chosen.model).toMatchObject({ name: "anthropic/claude-model", maker: null });
     const found = await service.endpoint();
-    expect(found.status === "ok" && found.endpoint).not.toHaveProperty("pricesUsd");
+    expect("endpoint" in found && found.endpoint).not.toHaveProperty("pricesUsd");
   });
 
   it("lets the old provider's list go on a change: no details, prices or ZDR from it (#2532)", async () => {
@@ -730,7 +730,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     const chosen = await service.update({ modelId: "anthropic/claude-model" });
     expect(chosen.model).toMatchObject({ name: "anthropic/claude-model", maker: null });
     const found = await service.endpoint();
-    expect(found.status === "ok" && found.endpoint).not.toHaveProperty("pricesUsd");
+    expect("endpoint" in found && found.endpoint).not.toHaveProperty("pricesUsd");
 
     // Back on OpenRouter before its list is read again: no list says the model keeps nothing, so
     // turning off models that may keep requests leaves none chosen (AIA-7).

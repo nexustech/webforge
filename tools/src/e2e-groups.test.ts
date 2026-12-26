@@ -183,7 +183,9 @@ describe("ci.yml", () => {
   const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
 
   it("runs each system's app tests in GROUPS parts, named app-1 to app-n", () => {
-    expect(ci).toContain(`part: [app-1, app-2, app-3]\n        app-groups: [${GROUPS.linux}]`);
+    expect(ci).toContain(
+      `part: [app-1, app-2, app-3, app-4]\n        app-groups: [${GROUPS.linux}]`,
+    );
     // Windows' and macOS's legs come from the `changes` job's `legs` (#2215).
     expect(ci).toContain(`local win_groups=${GROUPS.windows} mac_groups=${GROUPS.macos} `);
   });

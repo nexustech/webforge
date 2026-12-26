@@ -1,0 +1,1319 @@
+{
+  "outline": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageTree": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "page"
+              },
+              "pageId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "pageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "layout"
+              },
+              "part": {
+                "type": "string",
+                "enum": [
+                  "header",
+                  "footer"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "part"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "shared"
+              },
+              "sharedSectionId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "required": [
+      "location"
+    ],
+    "additionalProperties": false
+  },
+  "fields": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "page"
+              },
+              "pageId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "pageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "layout"
+              },
+              "part": {
+                "type": "string",
+                "enum": [
+                  "header",
+                  "footer"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "part"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "shared"
+              },
+              "sharedSectionId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "nodeId": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      },
+      "styles": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "location",
+      "nodeId"
+    ],
+    "additionalProperties": false
+  },
+  "icons": {
+    "type": "object",
+    "properties": {
+      "search": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 40}"
+      }
+    },
+    "additionalProperties": false
+  },
+  "styleFields": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "valueSchemas": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "settings": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "components": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 64}"
+      },
+      "place": {
+        "type": "string",
+        "enum": [
+          "section",
+          "element",
+          "child"
+        ]
+      },
+      "styles": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "media": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "theme": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "themeSettings": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "themeChoices": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "checkThemeTokens": {
+    "type": "object",
+    "properties": {
+      "tokens": {
+        "type": "object",
+        "additionalProperties": {},
+        "description": "The tokens to change. Groups (fonts, radius, typeScale and each text style in it, looks…) are merged at every depth: what a group leaves out stays as it is.\n\n{propertyNames: {\"type\":\"string\"}}"
+      }
+    },
+    "required": [
+      "tokens"
+    ],
+    "additionalProperties": false
+  },
+  "addNode": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "page"
+              },
+              "pageId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "pageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "layout"
+              },
+              "part": {
+                "type": "string",
+                "enum": [
+                  "header",
+                  "footer"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "part"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "shared"
+              },
+              "sharedSectionId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "type": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 64}"
+      },
+      "values": {
+        "default": {},
+        "type": "object",
+        "additionalProperties": {},
+        "description": "{propertyNames: {\"type\":\"string\"}}"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "{minLength: 1, maxLength: 64}"
+        },
+        "description": "{maxItems: 50}"
+      },
+      "parentId": {
+        "default": null,
+        "anyOf": [
+          {
+            "type": "string",
+            "description": "{minLength: 1, maxLength: 200}"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "slot": {
+        "default": null,
+        "anyOf": [
+          {
+            "type": "string",
+            "description": "{minLength: 1, maxLength: 64}"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "index": {
+        "type": "integer",
+        "description": "{minimum: 0, maximum: 9007199254740991}"
+      }
+    },
+    "required": [
+      "location",
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "updateFields": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "page"
+              },
+              "pageId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "pageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "layout"
+              },
+              "part": {
+                "type": "string",
+                "enum": [
+                  "header",
+                  "footer"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "part"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "shared"
+              },
+              "sharedSectionId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "nodeId": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      },
+      "values": {
+        "type": "object",
+        "additionalProperties": {},
+        "description": "{propertyNames: {\"type\":\"string\"}}"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "{minLength: 1, maxLength: 64}"
+        },
+        "description": "{maxItems: 50}"
+      }
+    },
+    "required": [
+      "location",
+      "nodeId",
+      "values"
+    ],
+    "additionalProperties": false
+  },
+  "editText": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "page"
+              },
+              "pageId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "pageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "layout"
+              },
+              "part": {
+                "type": "string",
+                "enum": [
+                  "header",
+                  "footer"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "part"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "shared"
+              },
+              "sharedSectionId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "nodeId": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      },
+      "field": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 64}"
+      },
+      "text": {
+        "type": "string",
+        "description": "{maxLength: 20000}"
+      },
+      "example": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "location",
+      "nodeId",
+      "field",
+      "text"
+    ],
+    "additionalProperties": false
+  },
+  "moveNode": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "page"
+              },
+              "pageId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "pageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "layout"
+              },
+              "part": {
+                "type": "string",
+                "enum": [
+                  "header",
+                  "footer"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "part"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "shared"
+              },
+              "sharedSectionId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "nodeId": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      },
+      "parentId": {
+        "default": null,
+        "anyOf": [
+          {
+            "type": "string",
+            "description": "{minLength: 1, maxLength: 200}"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "slot": {
+        "default": null,
+        "anyOf": [
+          {
+            "type": "string",
+            "description": "{minLength: 1, maxLength: 64}"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "index": {
+        "type": "integer",
+        "description": "{minimum: 0, maximum: 9007199254740991}"
+      }
+    },
+    "required": [
+      "location",
+      "nodeId",
+      "index"
+    ],
+    "additionalProperties": false
+  },
+  "removeNode": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "page"
+              },
+              "pageId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "pageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "layout"
+              },
+              "part": {
+                "type": "string",
+                "enum": [
+                  "header",
+                  "footer"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "part"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "shared"
+              },
+              "sharedSectionId": {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              }
+            },
+            "required": [
+              "kind",
+              "sharedSectionId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "nodeId": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      }
+    },
+    "required": [
+      "location",
+      "nodeId"
+    ],
+    "additionalProperties": false
+  },
+  "addPage": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "additionalProperties": false
+  },
+  "removePage": {
+    "type": "object",
+    "properties": {
+      "pageId": {
+        "type": "string",
+        "description": "A page's id, as the outline gives it.\n\n{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+      }
+    },
+    "required": [
+      "pageId"
+    ],
+    "additionalProperties": false
+  },
+  "renamePage": {
+    "type": "object",
+    "properties": {
+      "pageId": {
+        "type": "string",
+        "description": "A page's id, as the outline gives it.\n\n{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+      },
+      "title": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      },
+      "keepOldAddress": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "pageId",
+      "title"
+    ],
+    "additionalProperties": false
+  },
+  "movePage": {
+    "type": "object",
+    "properties": {
+      "pageId": {
+        "type": "string",
+        "description": "A page's id, as the outline gives it.\n\n{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+      },
+      "direction": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down"
+        ]
+      },
+      "steps": {
+        "default": 1,
+        "type": "integer",
+        "description": "{minimum: 1, maximum: 200}"
+      }
+    },
+    "required": [
+      "pageId",
+      "direction"
+    ],
+    "additionalProperties": false
+  },
+  "updatePageSettings": {
+    "type": "object",
+    "properties": {
+      "pageId": {
+        "type": "string",
+        "description": "A page's id, as the outline gives it.\n\n{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+      },
+      "title": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 200}"
+      },
+      "description": {
+        "type": "string",
+        "description": "{maxLength: 300}"
+      },
+      "hideFromNavigation": {
+        "type": "boolean"
+      },
+      "hideFromSearch": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "pageId"
+    ],
+    "additionalProperties": false
+  },
+  "updateSettings": {
+    "type": "object",
+    "properties": {
+      "general": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "{minLength: 1, maxLength: 100}"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{maxLength: 300}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "type": "string",
+            "description": "{pattern: \"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$\"}"
+          },
+          "businessType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "food",
+                  "beauty",
+                  "trades",
+                  "services",
+                  "creative",
+                  "shop",
+                  "personal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "businessKind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FoodEstablishment",
+                  "CafeOrCoffeeShop",
+                  "Restaurant",
+                  "Bakery",
+                  "BarOrPub",
+                  "HealthAndBeautyBusiness",
+                  "HairSalon",
+                  "BeautySalon",
+                  "NailSalon",
+                  "DaySpa",
+                  "HomeAndConstructionBusiness",
+                  "Plumber",
+                  "Electrician",
+                  "GeneralContractor",
+                  "HousePainter",
+                  "Locksmith",
+                  "RoofingContractor",
+                  "AutoRepair",
+                  "ProfessionalService",
+                  "AccountingService",
+                  "LegalService",
+                  "FinancialService",
+                  "LocalBusiness",
+                  "Store",
+                  "ClothingStore",
+                  "BookStore",
+                  "Florist",
+                  "GiftShop",
+                  "HomeGoodsStore"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "logoOnDark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{pattern: \"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$\"}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "styleBrief": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{minLength: 1, maxLength: 2000}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "address": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{pattern: \"^https:\\\\/\\\\/[^/?#@]+\\\\/?$\"}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "contact": {
+        "type": "object",
+        "properties": {
+          "businessName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{maxLength: 200}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{pattern: \"^(?:[A-Za-z0-9_'+\\\\-]+\\\\.)*[A-Za-z0-9_'+\\\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\\\-]*\\\\.)+[A-Za-z]{2,}$\", format: \"email\"}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{pattern: \"^\\\\+?[0-9(][0-9 ()-]{2,30}$\"}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{maxLength: 500}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openingHours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  },
+                  "description": "{minItems: 1}"
+                },
+                "opens": {
+                  "type": "string",
+                  "description": "{pattern: \"^(?:[01]\\\\d|2[0-3]):[0-5]\\\\d$\"}"
+                },
+                "closes": {
+                  "type": "string",
+                  "description": "{pattern: \"^(?:[01]\\\\d|2[0-3]):[0-5]\\\\d$\"}"
+                }
+              },
+              "required": [
+                "days",
+                "opens",
+                "closes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "openingHoursNote": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{maxLength: 300}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceRange": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{maxLength: 30}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "geo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "{minimum: -90, maximum: 90}"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "{minimum: -180, maximum: 180}"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "social": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "network": {
+                  "type": "string",
+                  "enum": [
+                    "facebook",
+                    "instagram",
+                    "x",
+                    "linkedin",
+                    "youtube",
+                    "tiktok",
+                    "github",
+                    "custom"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "{format: \"uri\"}"
+                }
+              },
+              "required": [
+                "network",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "xHandle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "{pattern: \"^@?[A-Za-z0-9_]{1,15}$\"}"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "search": {
+        "type": "object",
+        "properties": {
+          "allowIndexing": {
+            "type": "boolean"
+          },
+          "includeSitemap": {
+            "type": "boolean"
+          },
+          "readableByAi": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "setThemeTokens": {
+    "type": "object",
+    "properties": {
+      "tokens": {
+        "type": "object",
+        "additionalProperties": {},
+        "description": "The tokens to change. Groups (fonts, radius, typeScale and each text style in it, looks…) are merged at every depth: what a group leaves out stays as it is.\n\n{propertyNames: {\"type\":\"string\"}}"
+      }
+    },
+    "required": [
+      "tokens"
+    ],
+    "additionalProperties": false
+  },
+  "switchTheme": {
+    "type": "object",
+    "properties": {
+      "theme": {
+        "type": "string",
+        "enum": [
+          "light",
+          "dark",
+          "high-contrast-rounded",
+          "bistro",
+          "atelier",
+          "workshop",
+          "clarity",
+          "meridian",
+          "darkroom",
+          "market",
+          "gazette",
+          "harbour",
+          "linen",
+          "studio",
+          "playground"
+        ]
+      },
+      "pairing": {
+        "type": "string",
+        "enum": [
+          "simple",
+          "classic",
+          "modern",
+          "friendly",
+          "elegant",
+          "editorial",
+          "bold",
+          "warm",
+          "crisp",
+          "bookish",
+          "technical",
+          "playful",
+          "handmade",
+          "strong",
+          "luxury"
+        ]
+      }
+    },
+    "required": [
+      "theme"
+    ],
+    "additionalProperties": false
+  },
+  "plan": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "{minLength: 1, maxLength: 80}"
+      },
+      "commands": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "addNode",
+                "updateFields",
+                "editText",
+                "moveNode",
+                "removeNode",
+                "addPage",
+                "removePage",
+                "renamePage",
+                "movePage",
+                "updatePageSettings",
+                "updateSettings",
+                "setThemeTokens",
+                "switchTheme"
+              ]
+            },
+            "input": {}
+          },
+          "required": [
+            "name",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        "description": "{minItems: 1, maxItems: 200}"
+      }
+    },
+    "required": [
+      "title",
+      "commands"
+    ],
+    "additionalProperties": false
+  },
+  "runSiteCheck": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "askPerson": {
+    "type": "object",
+    "properties": {
+      "topic": {
+        "type": "string",
+        "description": "What it's about, in a few words, such as 'colours' or 'tone of the text'.\n\n{maxLength: 60}"
+      },
+      "question": {
+        "type": "string",
+        "description": "{maxLength: 500}"
+      },
+      "answers": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "{maxLength: 200}"
+        },
+        "description": "Up to four answers to choose from, the one you recommend first.\n\n{minItems: 1, maxItems: 4}"
+      }
+    },
+    "required": [
+      "topic",
+      "question",
+      "answers"
+    ],
+    "additionalProperties": false
+  },
+  "suggestNext": {
+    "type": "object",
+    "properties": {
+      "suggestions": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "{maxLength: 80}"
+        },
+        "description": "Two or three requests of up to 80 characters each.\n\n{minItems: 2, maxItems: 3}"
+      }
+    },
+    "required": [
+      "suggestions"
+    ],
+    "additionalProperties": false
+  }
+}

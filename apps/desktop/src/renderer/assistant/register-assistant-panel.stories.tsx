@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { takingClicks } from "@webforge/editor-ui/stories";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { configure, expect, getConfig, screen, waitFor, within } from "storybook/test";
 import {
   createFakeAssistant,
   earlierTurn,
@@ -17,7 +17,23 @@ import { registerAssistantPanel } from "./register-assistant-panel.js";
 
 // The assistant's panel (6.9c, UX-28) on 6.9a's stand-in for main: what it shows off, on a site not
 // asked yet, and with a reply that changed the site.
-const meta = { title: "Panels/Assistant" } satisfies Meta;
+
+/**
+ * Time enough for the panel to be drawn and a whole reply to be written, on a busy machine: about
+ * 2 s on an idle one.
+ */
+const WRITTEN = 30_000;
+
+const meta = {
+  title: "Panels/Assistant",
+  // Every wait below, the ones that say nothing too: a second, their default, was too short for a
+  // reply on a busy machine (#2912).
+  beforeEach: () => {
+    const { asyncUtilTimeout } = getConfig();
+    configure({ asyncUtilTimeout: WRITTEN });
+    return () => configure({ asyncUtilTimeout });
+  },
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -357,9 +373,6 @@ const LONG_REPLY = [
     "These Changes, below, puts the page back as it was before this reply.",
 ].join("\n\n");
 
-/** Time enough for the whole reply to be written, under CI's load: about 2 s on this machine. */
-const WRITTEN = 30_000;
-
 /** The panel at 960 × 600, its reply long and written slowly enough to watch. */
 const following = story({ delayMs: 20 }, undefined, { text: LONG_REPLY }, SMALLEST + FRAME);
 
@@ -370,9 +383,8 @@ const following = story({ delayMs: 20 }, undefined, { text: LONG_REPLY }, SMALLE
 async function sentAndRunning(context: PlayContext) {
   const shown = await sentFromBox(context, "Say we open on Saturdays");
   const { conversation } = shown;
-  await waitFor(
-    () => expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 40),
-    { timeout: WRITTEN },
+  await waitFor(() =>
+    expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 40),
   );
   return shown;
 }
@@ -383,9 +395,7 @@ async function sentAndRunning(context: PlayContext) {
  */
 async function grown(conversation: HTMLElement) {
   const before = conversation.scrollHeight;
-  await waitFor(() => expect(conversation.scrollHeight).toBeGreaterThan(before), {
-    timeout: WRITTEN,
-  });
+  await waitFor(() => expect(conversation.scrollHeight).toBeGreaterThan(before));
 }
 
 /**
@@ -410,7 +420,7 @@ export const ReplyFollowed: Story = {
     await expect(box.value).toBe("Thanks");
     await expect(box).toHaveFocus();
     // Its review card, the action's result, last: still at the end, and the panel never scrolled.
-    await canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
+    await canvas.findByRole("button", { name: "Keep" });
     await waitFor(() => expect(atFoot(conversation)).toBe(true));
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
     await expect(box.value).toBe("Thanks");
@@ -428,7 +438,7 @@ export const ReplyScrolledUp: Story = {
     scrolledTo(conversation, 0);
     await grown(conversation);
     await expect(conversation.scrollTop).toBe(0);
-    await context.canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
+    await context.canvas.findByRole("button", { name: "Keep" });
     await expect(conversation.scrollTop).toBe(0);
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
   },
@@ -453,7 +463,7 @@ export const ConversationShownAgain: Story = {
     await expect(conversation.scrollHeight).toBeGreaterThan(conversation.clientHeight + 100);
     await expect(atFoot(conversation)).toBe(true);
     await sentFromBox(context, "And on Sundays, from 9am");
-    await canvas.findByRole("button", { name: "Keep" }, { timeout: WRITTEN });
+    await canvas.findByRole("button", { name: "Keep" });
     await waitFor(() => expect(atFoot(conversation)).toBe(true));
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
   },

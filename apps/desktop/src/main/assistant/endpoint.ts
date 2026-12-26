@@ -1,5 +1,5 @@
 import type { CredentialStore } from "../credential-store.js";
-import { type EndpointResult, type KeptProvider, providerOf } from "./assistant-providers.js";
+import type { EndpointResult, KeptProvider, ProviderOf } from "./assistant-providers.js";
 
 /**
  * Where the assistant's model calls go, and with what (ADR 0026 §2): one place for the address,
@@ -26,6 +26,7 @@ export type EndpointSettings = {
  * `not-signed-in` without OpenRouter's key, `no-model` with no model chosen.
  */
 export async function endpointFor(
+  providerOf: ProviderOf,
   settings: EndpointSettings,
   credentials: Pick<CredentialStore, "get">,
   title: string,

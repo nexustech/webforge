@@ -7,6 +7,8 @@
 export const CANVAS_AREA = ".editor__canvas";
 /** The canvas's frame, which holds the page being edited. */
 export const CANVAS_FRAME = `${CANVAS_AREA} iframe`;
+/** What covers the canvas until it shows the site styled (`CanvasCover`). */
+export const CANVAS_COVER = `${CANVAS_AREA}-cover`;
 /** A step of the Undo History panel. */
 export const UNDO_STEP = ".undo-history__step";
 /** The left panels' region: Add, Pages, Layers, Media… */
