@@ -188,6 +188,26 @@ describe("createWorkerChannel (A14)", () => {
       progress: { stage: "writing" as const },
     });
 
+    it("starts an idle limit again when a job says it's moving, telling nobody (#2850)", async () => {
+      vi.useFakeTimers();
+      const { channel, latest } = channelOf();
+      const ended = vi.fn();
+      const onProgress = vi.fn();
+
+      void channel.run(thumbnail, { ...idle, onProgress }).then(ended);
+      const id = latest().jobs[0]?.id ?? -1;
+      for (let at = 0; at < 5; at++) {
+        await vi.advanceTimersByTimeAsync(900);
+        latest().send({ message: "moving", id });
+      }
+      await vi.advanceTimersByTimeAsync(999);
+      expect(ended).not.toHaveBeenCalled();
+      expect(onProgress).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: "timeout" });
+    });
+
     it("starts an idle limit again at each progress and each read, then ends a silent job (#2842)", async () => {
       vi.useFakeTimers();
       const { channel, latest } = channelOf();

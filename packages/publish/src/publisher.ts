@@ -94,8 +94,15 @@ export interface Publisher<D> {
   /**
    * Uploads what changed, assets first and `index.html` last (08), then removes files the site
    * no longer has. Throws {@link PublishError}; cancelling leaves the previous site usable.
+   * `movedOn` is called as a file's bytes go and as each old file is removed, however often that
+   * is: one large file sent slowly hasn't stopped (#2850).
    */
-  publish(build: BuildOutput, dest: D, signal: AbortSignal): AsyncIterable<PublishEvent>;
+  publish(
+    build: BuildOutput,
+    dest: D,
+    signal: AbortSignal,
+    movedOn?: () => void,
+  ): AsyncIterable<PublishEvent>;
   /**
    * Checks that `published` is the version the destination serves, where the host can say so
    * itself (Netlify, through its API). Without it, the live address is asked for the home page

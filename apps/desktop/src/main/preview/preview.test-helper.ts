@@ -20,7 +20,7 @@ export function fakePreviewServer() {
   let watching = 0;
   const server = {
     base: BASE,
-    phoneBase: () => PHONE_BASE,
+    phoneBase: (): string | undefined => PHONE_BASE,
     onPhoneStopped: (listener: () => void) => phoneStoppedListeners.push(listener),
     listen: vi.fn(async (scope: "local" | "network", _host?: string) =>
       scope === "local" ? 5001 : 5002,

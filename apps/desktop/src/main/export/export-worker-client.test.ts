@@ -137,15 +137,23 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
     expect(workers).toHaveLength(1);
   });
 
-  it("stops a publish at its limit over the whole job, though it's moving, until #2850", async () => {
+  it("lets a publish that keeps moving go on past an hour, and stops one silent for ten minutes (#2850)", async () => {
     vi.useFakeTimers();
-    const { runner, latest } = runnerOf({ idleMs: 60_000, publishTimeoutMs: 1_000 });
-    const publishing = runner.publish(publishJob, { readMedia: async () => undefined });
-    await vi.advanceTimersByTimeAsync(900);
-    const progress = { stage: "uploading", done: 1, total: 3 };
-    latest().send({ message: "progress", id: latest().lastJob(), progress });
-    await vi.advanceTimersByTimeAsync(100);
+    const { runner, latest } = runnerOf();
+    const onProgress = vi.fn();
+    const ended = vi.fn();
+    const publishing = runner.publish(publishJob, { ...options(), onProgress });
+    void publishing.then(ended);
+    // One large file, over 81 minutes.
+    for (let at = 0; at < 9; at++) {
+      await vi.advanceTimersByTimeAsync(9 * 60_000);
+      latest().send({ message: "moving", id: latest().lastJob() });
+    }
+    expect(ended).not.toHaveBeenCalled();
+    // Nothing new to show for it.
+    expect(onProgress).not.toHaveBeenCalled();
 
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
     await expect(publishing).resolves.toEqual({
       type: "failed",
       code: "failed",
@@ -160,6 +168,57 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
     latest().reply({ type: "exported" });
 
     await expect(publishing).resolves.toMatchObject({ type: "failed", code: "failed" });
+  });
+});
+
+describe("an export or a publish still waiting its turn (#2850)", () => {
+  it("ends at once when cancelled, unheard of by the worker, and the others carry on", async () => {
+    const { runner, latest, sent } = runnerOf();
+    const cancel = new AbortController();
+    const ahead = runner.run(job, options());
+    const waiting = runner.run(job, options({ signal: cancel.signal }));
+    const behind = runner.run(job, options());
+    await sent();
+
+    cancel.abort();
+    // The one ahead is still going.
+    await expect(waiting).resolves.toEqual({ type: "cancelled" });
+
+    latest().reply(exported);
+    await expect(ahead).resolves.toEqual(exported);
+    await sent(2);
+    latest().reply(exported);
+    await expect(behind).resolves.toEqual(exported);
+    expect(latest().worker.posted).toEqual([sentJob(0), sentJob(1)]);
+  });
+
+  it("starts nothing for one cancelled already, and doesn't count it as waiting", async () => {
+    const { runner, workers } = runnerOf();
+
+    const outcome = runner.run(job, options({ signal: AbortSignal.abort() }));
+
+    await runner.whenIdle();
+    await expect(outcome).resolves.toEqual({ type: "cancelled" });
+    expect(workers).toHaveLength(0);
+  });
+
+  it("ends as the one under way does when the site closes, starting no new worker", async () => {
+    const { runner, workers, sent } = runnerOf();
+    const running = runner.run(job, options());
+    const waiting = runner.run(job, options());
+    const publishing = runner.publish({} as Parameters<typeof runner.publish>[0], {
+      readMedia: options().readMedia,
+    });
+    await sent();
+
+    runner.close();
+
+    const closed = { type: "failed", code: "build-failed", detail: "closed" };
+    await expect(running).resolves.toEqual(closed);
+    await expect(waiting).resolves.toEqual(closed);
+    await expect(publishing).resolves.toEqual({ ...closed, code: "failed" });
+    await runner.whenIdle();
+    expect(workers).toHaveLength(1);
   });
 });
 
@@ -405,12 +464,5 @@ describe("createExportRunner", () => {
 
     await expect(outcome).resolves.toEqual({ type: "cancelled" });
     expect(latest().worker.posted).toEqual([sentJob(0), { message: "cancel", id: 0 }]);
-
-    // Cancelled before it started: the worker is told with the job.
-    const late = runnerOf();
-    void late.runner.run(job, options({ signal: controller.signal }));
-    await vi.waitFor(() =>
-      expect(late.latest().worker.posted).toEqual([sentJob(0), { message: "cancel", id: 0 }]),
-    );
   });
 });

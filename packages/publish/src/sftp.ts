@@ -5,6 +5,7 @@ import { posix } from "node:path";
 import ssh2, { type Client, type SFTPWrapper } from "ssh2";
 import { fileTransferError } from "./file-transfer-errors.js";
 import type { PublishedSite } from "./manifest.js";
+import { inPieces } from "./pieces.js";
 import {
   type BuildOutput,
   PublishError,
@@ -212,8 +213,39 @@ function call<T = void>(
   });
 }
 
-/** The destination's folder over `sftp`. */
-function remoteFolder(sftp: SFTPWrapper, root: string): RemoteFolder {
+/** How much of a file is written at once, each piece answered by the host (#2850). */
+const PIECE_BYTES = 256 * 1024;
+
+/**
+ * Writes `data` to a new file at `path`, as `sftp.writeFile` does, calling `movedOn` after each
+ * piece the host takes.
+ */
+async function writeInPieces(
+  sftp: SFTPWrapper,
+  path: string,
+  data: Uint8Array,
+  movedOn: (() => void) | undefined,
+): Promise<void> {
+  // The mode `writeFile` asks for: the host's own rules (its umask) take from it.
+  const handle = await call<Buffer>((done) => sftp.open(path, "w", 0o666, done));
+  try {
+    let position = 0;
+    for (const piece of inPieces(data, PIECE_BYTES)) {
+      const bytes = Buffer.from(piece.buffer, piece.byteOffset, piece.byteLength);
+      await call((done) => sftp.write(handle, bytes, 0, bytes.byteLength, position, done));
+      position += bytes.byteLength;
+      movedOn?.();
+    }
+  } catch (error) {
+    // What stopped the write is the failure to tell, whether or not the file then closes.
+    sftp.close(handle, () => undefined);
+    throw error;
+  }
+  await call((done) => sftp.close(handle, done));
+}
+
+/** The destination's folder over `sftp`; `movedOn` is called as its writes go (#2850). */
+function remoteFolder(sftp: SFTPWrapper, root: string, movedOn?: () => void): RemoteFolder {
   const at = (path: string) => posix.join(root, path);
   const exists = (path: string) =>
     call<unknown>((done) => sftp.stat(path, done)).then(
@@ -251,7 +283,7 @@ function remoteFolder(sftp: SFTPWrapper, root: string): RemoteFolder {
       const target = at(path);
       const upload = at(uploadPathFor(path));
       await makeFolders(posix.dirname(target));
-      await call((done) => sftp.writeFile(upload, Buffer.from(data), done));
+      await writeInPieces(sftp, upload, data, movedOn);
       try {
         // OpenSSH's posix-rename replaces the file in one step.
         await call((done) => sftp.ext_openssh_rename(upload, target, done));
@@ -314,7 +346,7 @@ export function sftpPublisher(options: SftpOptions): Publisher<SftpDestination> 
       }
     },
 
-    async *publish(build: BuildOutput, dest, signal) {
+    async *publish(build: BuildOutput, dest, signal, movedOn) {
       let client: Client | undefined;
       const close = () => client?.end();
       signal.addEventListener("abort", close, { once: true });
@@ -322,14 +354,16 @@ export function sftpPublisher(options: SftpOptions): Publisher<SftpDestination> 
         const { sftp } = await connect(dest, options, (connecting) => {
           client = connecting;
         });
-        yield* publishToFolder(remoteFolder(sftp, dest.folder), build, signal, {
+        const publishing = {
           site: dest.site,
           url: dest.url ?? "",
           ...(dest.replaceOtherSite === undefined
             ? {}
             : { replaceOtherSite: dest.replaceOtherSite }),
           ...(dest.redirectRules === true ? { redirectRules: true } : {}),
-        });
+        };
+        const folder = remoteFolder(sftp, dest.folder, movedOn);
+        yield* publishToFolder(folder, build, signal, publishing, movedOn);
       } catch (error) {
         throw fileTransferError(error, signal, sftpErrorCode);
       } finally {

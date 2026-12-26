@@ -70,8 +70,6 @@ describe("runExport", () => {
     async () => {
       const destination = join(tempDir(), "site");
       const stages: string[] = [];
-      // No time passes, so the writing is told once however busy this machine is.
-      vi.spyOn(performance, "now").mockReturnValue(0);
 
       await runExport(await job(sampleSite(), destination), loadResources, {
         ...channel(),
@@ -88,12 +86,9 @@ describe("runExport", () => {
   // Both without its photo and by one pipeline: only the writing matters here.
   const pipeline = createPipeline();
   it.each(["folder", "zip"] as const)(
-    "tells the writing of a %s again while it goes on, so it isn't taken for stuck (#2842)",
+    "tells that it's moving as a %s is written, and the stage once (#2842, #2850)",
     async (format) => {
-      const written: string[] = [];
-      let now = 0;
-      // A slow drive: two seconds go by at each look at the clock.
-      vi.spyOn(performance, "now").mockImplementation(() => (now += 2_000));
+      const told: string[] = [];
 
       const outcome = await runExport(
         { ...(await job({ ...sampleSite(), media: [] }, join(tempDir(), "site"))), format },
@@ -101,14 +96,15 @@ describe("runExport", () => {
         {
           ...channel(),
           pipeline,
-          onProgress: ({ stage }) => {
-            if (stage === "writing") written.push(stage);
-          },
+          onProgress: ({ stage }) => told.push(stage),
+          movedOn: () => told.push("moved on"),
         },
       );
 
       const files = outcome.type === "exported" ? outcome.files : Number.POSITIVE_INFINITY;
-      expect(written.length).toBeGreaterThan(files);
+      const writing = told.slice(told.indexOf("writing") + 1);
+      expect(writing.length).toBeGreaterThan(files);
+      expect(new Set(writing)).toEqual(new Set(["moved on"]));
     },
     scaledTestTimeout(60_000),
   );

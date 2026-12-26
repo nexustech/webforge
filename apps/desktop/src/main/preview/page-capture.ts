@@ -28,8 +28,16 @@ export type CaptureWindow = {
 /** A page drawn: its bytes, and whether a picture of it had to stop short of its end. */
 type Capture = { readonly data: Uint8Array; readonly cut: boolean };
 
-/** Draws the page at `url`, `width` CSS pixels wide, as `kind`. */
-export type PageCapture = (url: string, width: number, kind: DrawKind) => Promise<Capture>;
+/**
+ * Draws the page at `url`, `width` CSS pixels wide, as `kind`. An aborted `signal` gives it up: its
+ * window closes, and it opens no other.
+ */
+export type PageCapture = (
+  url: string,
+  width: number,
+  kind: DrawKind,
+  signal: AbortSignal,
+) => Promise<Capture>;
 
 /** How tall the window is while the page loads: what's "in view" to it. */
 export const WINDOW_HEIGHT = 900;
@@ -42,8 +50,9 @@ const MAX_PDF_PAGE_HEIGHT = 200 * 96;
 
 /**
  * How long each step of drawing a page has (#1508): opening its window, loading the page, waiting
- * for its pictures and fonts, and printing or taking the picture. Well under the 3 minutes the
- * whole save has (`RENDER_MS`), so a step that hangs is tried again once, in a fresh window.
+ * for its pictures and fonts, and printing or taking the picture. Well under the 3 minutes drawing
+ * has once the site is built (`RENDER_MS`), so a step that hangs is tried again once, in a fresh
+ * window.
  */
 const STEP_MS = 20_000;
 
@@ -92,7 +101,8 @@ const screenshot = z.object({ data: z.string().min(1) });
  * {@link STEP_MS}: one that runs out (a PDF's print once hung on Windows, #1508) is tried again
  * from the start in a fresh window, and if that runs out too, the save fails with a
  * {@link CaptureTimeout} naming the step. The window goes once it's drawn, or fails, or takes too
- * long.
+ * long, or is given up on: that one isn't tried again, as the next drawing may have started, and
+ * its window loads from another address (#2577).
  */
 export function createPageCapture(
   /** A window `width` by `height`, which loads nothing but from `origin`, the page's own. */
@@ -100,16 +110,25 @@ export function createPageCapture(
   stepMs = STEP_MS,
 ): PageCapture {
   /** Draws the page once, in a window of its own, each step within {@link STEP_MS}. */
-  const drawOnce = async (url: string, width: number, kind: DrawKind): Promise<Capture> => {
+  const drawOnce: PageCapture = async (url, width, kind, signal) => {
+    signal.throwIfAborted();
     // A site's or a version's picture is laid out in a window as tall as the picture, as a browser
     // that size shows the page: a short page's Footer at its foot, not under the picture's edge
     // (#2129). Other kinds load in a taller one.
     const viewHeight = kind === "thumbnail" ? SITE_PICTURE.height : WINDOW_HEIGHT;
     const window = createWindow(width, viewHeight, new URL(url).origin);
     const { webContents } = window;
-    /** Runs `step`, failing with a {@link CaptureTimeout} once it has taken `stepMs`. */
+    const { promise: givenUp, reject: giveUp } = Promise.withResolvers<never>();
+    // Given up on between two steps: the next one hears of it.
+    givenUp.catch(() => undefined);
+    const stop = () => giveUp(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    /**
+     * Runs `step`, failing with a {@link CaptureTimeout} once it has taken `stepMs`, or at once when
+     * the drawing is given up on.
+     */
     const within = <T>(step: CaptureStep, work: () => Promise<T>): Promise<T> =>
-      inTime(stepMs, work(), () => new CaptureTimeout(step));
+      inTime(stepMs, Promise.race([givenUp, work()]), () => new CaptureTimeout(step));
     const send = (method: string, params?: object) =>
       webContents.debugger.sendCommand(method, params);
     try {
@@ -184,6 +203,7 @@ export function createPageCapture(
       );
       return { data: new Uint8Array(Buffer.from(data, "base64")), cut: drawn < height };
     } finally {
+      signal.removeEventListener("abort", stop);
       if (!window.isDestroyed()) {
         try {
           webContents.debugger.detach();
@@ -194,14 +214,14 @@ export function createPageCapture(
       }
     }
   };
-  return async (url, width, kind) => {
+  return async (url, width, kind, signal) => {
     try {
-      return await drawOnce(url, width, kind);
+      return await drawOnce(url, width, kind, signal);
     } catch (error) {
-      if (!(error instanceof CaptureTimeout)) throw error;
+      if (!(error instanceof CaptureTimeout) || signal.aborted) throw error;
       // Once more, from the start, in a fresh window: the step's name in the log, nothing else.
       log.warn("Webforge is drawing a page again: a step took too long", { code: error.code });
-      return drawOnce(url, width, kind);
+      return drawOnce(url, width, kind, signal);
     }
   };
 }

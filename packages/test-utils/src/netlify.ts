@@ -234,7 +234,10 @@ export function fakeNetlify({
       const deploy = deploys.get(decodeURIComponent(upload[1] ?? ""));
       if (deploy === undefined) return json(404, {});
       const filePath = `/${(upload[2] ?? "").split("/").map(decodeURIComponent).join("/")}`;
-      const data = init?.body as Uint8Array;
+      // Bytes or a stream of them, as `fetch` takes either.
+      const data = new Uint8Array(await new Response(init?.body).arrayBuffer());
+      // Always sent with its length, never in chunks without one (#2850).
+      if (headers.get("Content-Length") !== String(data.byteLength)) return json(411, {});
       const digest = sha1(data);
       if (deploy.files[filePath] !== digest) return json(422, { message: "digest mismatch" });
       blobs.set(digest, data);

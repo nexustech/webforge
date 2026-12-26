@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type FtpDestination, ftpPublisher } from "./ftp.js";
+import type { Client } from "basic-ftp";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { type FtpDestination, ftpPublisher, tellTransfers } from "./ftp.js";
 import { startFtpServer, TEST_TLS } from "./ftp-server.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
@@ -107,6 +109,51 @@ describe("an FTPS destination on a host without FTPS (4.3)", { timeout: 30_000 }
       code: "no-encryption",
     });
     expect(await ftpPublisher(trusted).test({ ...dest, protocol: "ftp" })).toEqual({ ok: true });
+  });
+});
+
+describe("one large file sent slowly over FTP (#2850)", { timeout: 30_000 }, () => {
+  let slow: Awaited<ReturnType<typeof startFtpServer>>;
+  beforeAll(async () => {
+    // 6 MB in about 3 seconds.
+    slow = await startFtpServer({
+      user: "baker",
+      password: "test-only-password",
+      bytesPerMs: 2_000,
+    });
+  });
+  afterAll(async () => {
+    await slow?.stop();
+  });
+
+  it("tells that it's moving as its bytes go, and arrives whole", async () => {
+    const large = randomBytes(6_000_000);
+    const movedOn = vi.fn();
+    let before = 0;
+    let after = 0;
+    for await (const event of ftpPublisher(trusted).publish(
+      { files: new Map([["large.pdf", large]]) },
+      { ...destination(secure), port: slow.port },
+      AbortSignal.timeout(30_000),
+      movedOn,
+    )) {
+      if (event.type === "uploading") before = movedOn.mock.calls.length;
+      if (event.type === "published") after = movedOn.mock.calls.length;
+    }
+
+    // It looks twice a second: given whole, all its bytes would count as sent at once.
+    expect(after - before).toBeGreaterThanOrEqual(4);
+    expect(readFileSync(join(slow.site, "large.pdf")).equals(large)).toBe(true);
+  });
+
+  it("tells nothing while no more bytes go", () => {
+    let report: Parameters<Client["trackProgress"]>[0];
+    const movedOn = vi.fn();
+    tellTransfers({ trackProgress: (handler) => (report = handler) }, movedOn);
+    for (const bytesOverall of [0, 100, 100, 100, 250, 250]) {
+      report?.({ name: "large.pdf", type: "upload", bytes: 0, bytesOverall });
+    }
+    expect(movedOn).toHaveBeenCalledTimes(2);
   });
 });
 
