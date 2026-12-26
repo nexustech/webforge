@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findBrokenLinks } from "./broken-links.js";
+import { findBrokenLinks, findUnpublishedLinks } from "./broken-links.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, MediaId, PageId, SharedSectionId } from "./ids.js";
 import { SHARED_COPY_TYPE } from "./shared-sections.js";
@@ -258,5 +258,113 @@ describe("findBrokenLinks (F-ED-18)", () => {
     expect(findBrokenLinks(doc, { skipHidden: true }).map((link) => link.nodeId)).toEqual([
       "shown",
     ]);
+  });
+});
+
+describe("findUnpublishedLinks (#2872)", () => {
+  const HOURS = "hours" as SharedSectionId;
+  const toTimes = { kind: "page", pageId: ABOUT, anchor: "times" };
+  const anchored = (id: string, more: object = {}, anchorId = "times") =>
+    testNode("Section", id, { advanced: { anchorId }, content: [], ...more });
+  /** A site whose home page has `home`, and whose About page has `about`. */
+  const withAbout = (about: NodeDoc[], home: NodeDoc[] = [button("link", toTimes)]): SiteDoc => {
+    const doc = site(home);
+    const page = doc.pages[ABOUT];
+    if (page !== undefined) {
+      doc.pages[ABOUT] = { ...page, doc: { ...page.doc, content: about } };
+    }
+    return doc;
+  };
+  const hiddenOf = (doc: SiteDoc) => findUnpublishedLinks(doc).map((link) => link.hidden);
+
+  it("finds a link to a section set to Don't publish, which isn't a broken one", () => {
+    const doc = withAbout([anchored("times", { hidden: true })]);
+
+    expect(findUnpublishedLinks(doc)).toEqual([
+      {
+        on: doc.homePageId,
+        nodeId: "link",
+        at: "buttonLink#0",
+        pageId: ABOUT,
+        anchor: "times",
+        hidden: { on: ABOUT, nodeId: "times" },
+      },
+    ]);
+    expect(findBrokenLinks(doc)).toEqual([]);
+  });
+
+  it("finds none to a section that is published, nor to one that's gone", () => {
+    expect(findUnpublishedLinks(withAbout([anchored("times")]))).toEqual([]);
+    expect(findUnpublishedLinks(withAbout([]))).toEqual([]);
+    // A published element has the anchor too, so the link works.
+    const both = [anchored("off", { hidden: true }), anchored("on")];
+    expect(findUnpublishedLinks(withAbout(both))).toEqual([]);
+  });
+
+  it("names the outermost element set to Don't publish, for one inside it", () => {
+    const inner = anchored("inner", { hidden: true });
+    const outer = anchored("outer", { hidden: true, content: [inner] }, "outer");
+
+    expect(hiddenOf(withAbout([outer]))).toEqual([{ on: ABOUT, nodeId: "outer" }]);
+  });
+
+  it("leaves out a link that is itself in something hidden, or a hidden menu item's", () => {
+    const about = [anchored("times", { hidden: true })];
+    const inHidden = anchored("s", { hidden: true, content: [button("link", toTimes)] }, "s");
+    const doc = withAbout(about, [inHidden]);
+    const item = (id: string, hidden: boolean) =>
+      ({ id, kind: "section", label: id, link: toTimes, hidden }) as never;
+    const group = {
+      id: "g",
+      kind: "group",
+      label: "More",
+      hidden: true,
+      children: [item("c", false)],
+    };
+    doc.menu = { follows: "custom", items: [item("on", false), item("off", true), group as never] };
+
+    expect(findUnpublishedLinks(doc).map(({ on, nodeId }) => [on, nodeId])).toEqual([
+      ["menu", "on"],
+    ]);
+  });
+
+  it("tells two links alike in one element apart, by where each is", () => {
+    const html = `<p><a href="webforge:page/${ABOUT}#times">A</a> <a href="webforge:page/${ABOUT}#times">B</a></p>`;
+    const doc = withAbout(
+      [anchored("times", { hidden: true })],
+      [testNode("Text", "t", { text: html, items: [{ link: toTimes }] })],
+    );
+
+    expect(findUnpublishedLinks(doc).map((link) => link.at)).toEqual([
+      "text#0",
+      "text#1",
+      "items#0",
+    ]);
+  });
+
+  it("goes by the page linked to, for a shared section hidden on one page only", () => {
+    const copy = (id: string, more: object = {}) =>
+      testNode(SHARED_COPY_TYPE, id, { sharedSectionId: HOURS, ...more });
+    const shared = (doc: SiteDoc, section = anchored("s")): SiteDoc => ({
+      ...doc,
+      sharedSections: { [HOURS]: { id: HOURS, name: "Hours", section } },
+    });
+    const toHome = (doc: SiteDoc) => ({ ...toTimes, pageId: doc.homePageId });
+    const base = withAbout([]);
+    const links = [copy("shown"), button("link", toTimes), button("home", toHome(base))];
+
+    expect(findUnpublishedLinks(shared(withAbout([copy("off", { hidden: true })], links)))).toEqual(
+      [expect.objectContaining({ nodeId: "link", hidden: { on: ABOUT, nodeId: "off" } })],
+    );
+    // Hidden in the shared section itself: kept there, by its own id.
+    const inside = anchored("s", { content: [anchored("in", { hidden: true })] }, "s");
+    expect(hiddenOf(shared(withAbout([copy("c")]), inside))).toEqual([{ on: HOURS, nodeId: "in" }]);
+  });
+
+  it("counts the Footer's sections as on every page", () => {
+    const doc = withAbout([]);
+    doc.layout.footer = [anchored("foot", { hidden: true })];
+
+    expect(hiddenOf(doc)).toEqual([{ on: "footer", nodeId: "foot" }]);
   });
 });

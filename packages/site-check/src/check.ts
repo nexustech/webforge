@@ -7,11 +7,13 @@ import {
   brokenLinksRule,
   buttonLinksRule,
   draftLinksRule,
+  leftOutLinksRule,
   missingImagesRule,
   outdatedYearRule,
   pastAnnouncementRule,
   placeholdersRule,
   sampleDetailsRule,
+  unpublishedLinksRule,
 } from "./rules/content.js";
 import { unusedCssRulesRule } from "./rules/css.js";
 import { externalResourcesRule } from "./rules/external.js";
@@ -57,6 +59,8 @@ export const SITE_CHECK_RULES: readonly CheckRule[] = [
   homePageRule,
   brokenLinksRule,
   draftLinksRule,
+  leftOutLinksRule,
+  unpublishedLinksRule,
   buttonLinksRule,
   placeholdersRule,
   sampleDetailsRule,

@@ -151,7 +151,7 @@ export function registerSiteCheckPanel(
           )}
           describe={(finding) => ({
             place: describePlace(finding, site, session.library),
-            detail: describeDetail(finding, site, advanced),
+            detail: describeDetail(finding, site, session.library, advanced),
           })}
           fixFor={(rule, finding) => fixFor(rule, finding, actions)}
           confirmFor={(rule, finding) => confirmFor(rule, finding, actions)}

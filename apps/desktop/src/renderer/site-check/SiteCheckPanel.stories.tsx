@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult, SearchGuide } from "@webforge/site-check";
+import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { SiteCheckPanel } from "./SiteCheckPanel.js";
 
 const at = (key: string): Finding => ({ key, place: { kind: "address" } });
@@ -83,6 +85,19 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
     detail: "Marked as an example until you check it",
   },
   phone: { place: "Button on “Home”" },
+};
+
+/** Links to sections the website doesn't have, as the panel words them. */
+const LINKS: Readonly<Record<string, { place: string; detail: string }>> = {
+  "to-own": {
+    place: "Button on “Home”",
+    detail: t("siteCheck.detail.notReadySection", { section: LONGEST_COMPONENT_NAME }),
+  },
+  "to-newer": { place: "Menu item Prices", detail: t("siteCheck.detail.unknownSection") },
+  "to-hidden": {
+    place: "Text in the Footer",
+    detail: t("siteCheck.detail.unpublishedSection", { section: LONGEST_COMPONENT_NAME }),
+  },
 };
 
 /** The rules with a *Fix* in these stories. */
@@ -193,5 +208,46 @@ export const Examples: Story = {
     },
     confirmFor: (rule, finding) =>
       rule === "sampleDetails" && finding.key !== "phone" ? noop : undefined,
+  },
+};
+
+/** The words {@link LINKS} has for a finding's place. */
+const describeLink = ({ key }: Finding) => LINKS[key] ?? { place: key };
+
+/**
+ * Links to what a website can't have yet (#2791): one of the site's own sections, under the longest
+ * name it can have, and one from a newer version.
+ */
+export const LinksToSectionsLeftOut: Story = {
+  args: {
+    ignored: 0,
+    report: {
+      mode: "publish",
+      results: [
+        {
+          rule: "leftOutLinks",
+          level: "must",
+          findings: [at("to-own"), at("to-newer")],
+          ignored: 0,
+        },
+      ],
+    },
+    describe: describeLink,
+    fixFor: () => undefined,
+  },
+};
+
+/** A link to a section set to Don't publish (#2872), under the longest name, which Fix selects. */
+export const LinksToSectionsNotPublished: Story = {
+  args: {
+    ignored: 0,
+    report: {
+      mode: "publish",
+      results: [
+        { rule: "unpublishedLinks", level: "should", findings: [at("to-hidden")], ignored: 0 },
+      ],
+    },
+    describe: describeLink,
+    fixFor: () => noop,
   },
 };

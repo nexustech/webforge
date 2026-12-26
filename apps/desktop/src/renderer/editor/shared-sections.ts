@@ -8,6 +8,7 @@ import {
   isSharedCopy,
   type NodeDoc,
   newId,
+  nodeIdInShared,
   type PageDoc,
   type PageId,
   pageAnchors,
@@ -59,7 +60,7 @@ export function copySelection(
   const copy = copyHolding(site.pages[pageId]?.doc.content ?? [], nodeId);
   const shared = copy === undefined ? undefined : sharedSection(site, copy.props.sharedSectionId);
   if (copy === undefined || shared === undefined) return undefined;
-  const id = nodeId.slice(copiedNodeId(copy.props.id, "").length);
+  const id = nodeIdInShared(copy.props.id, nodeId);
   const node = findNode([shared.section], (candidate) => candidate.props.id === id);
   return node === undefined ? undefined : { copy, shared, node };
 }
