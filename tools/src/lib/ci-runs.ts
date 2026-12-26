@@ -174,13 +174,15 @@ export async function checkReserve(gh: GhAsync, budget: number): Promise<void> {
 
 /**
  * The completed runs of ci.yml, newest first, up to `limit` (at most {@link RUN_LIMIT}), created
- * in `created` when given (`<since>..<until>`, as `gh run list --created` takes it).
+ * in `created` when given (`<since>..<until>`, as `gh run list --created` takes it), and started by
+ * `event` when given.
  */
 export async function listRuns(
   spent: Counted,
-  options: { readonly limit: number; readonly created?: string },
+  options: { readonly limit: number; readonly created?: string; readonly event?: string },
 ): Promise<Run[]> {
   const created = options.created === undefined ? [] : ["--created", options.created];
+  const event = options.event === undefined ? [] : ["--event", options.event];
   return z
     .array(runSchema)
     .parse(
@@ -192,6 +194,7 @@ export async function listRuns(
               "--limit",
               String(options.limit),
               ...created,
+              ...event,
               "--json",
               "databaseId,conclusion,createdAt,event",
             ],
