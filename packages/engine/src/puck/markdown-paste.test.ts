@@ -68,6 +68,14 @@ describe("pasting Markdown (6.10b, BS9-4)", () => {
     expect(paste("**Open *daily***")).toBe("<p><strong>Open <em>daily</em></strong></p>");
   });
 
+  it("keeps a price list's footnote stars, alone or with Markdown under it (#2825)", () => {
+    const prices = "Adults £10**, children £5**";
+    expect(paste(prices)).toBe("(as before)");
+    expect(paste(`${prices}\n\n- Under 5s free`)).toBe(
+      `<p>${prices}</p><ul><li><p>Under 5s free</p></li></ul>`,
+    );
+  });
+
   it("leaves plain sentences and formatted text to the editor's own paste", () => {
     expect(paste("Just a sentence.")).toBe("(as before)");
     expect(paste("**bold**", "<p><b>bold</b></p>")).toBe("(as before)");

@@ -180,6 +180,136 @@ describe("the GitHub token to use (6.37b)", () => {
   });
 });
 
+describe("a token GitHub refuses with time left (6.37c)", () => {
+  const used = `${MARKER}-access-1`;
+
+  it("is replaced on the model's 401, for the next message, and nothing else is asked", async () => {
+    const { service, gitHub } = await signedIn(WHOLE);
+    gitHub.endAccess();
+    expect(await service.gitHubTokenRefused(used, "unauthorized")).toBe("provider-error");
+    expect(gitHub.asked).toEqual(["refresh"]);
+    expect(await service.freshGitHubToken()).toEqual(token(2, 480));
+  });
+
+  it("is asked about first after any other failure, and kept while GitHub still takes it", async () => {
+    const { service, gitHub, kept } = await signedIn(WHOLE);
+    const before = await kept();
+    // Copilot down with a good token: three messages, and the pair is never replaced.
+    for (const _message of [1, 2, 3]) {
+      expect(await service.gitHubTokenRefused(used, "other")).toBe("provider-error");
+    }
+    expect(gitHub.asked).toEqual(["limits", "limits", "limits"]);
+    expect(await kept()).toBe(before);
+  });
+
+  it.each([
+    ["a 403", () => new Response("", { status: 403 }), "provider-error"],
+    ["GitHub in trouble", () => new Response("", { status: 503 }), "provider-error"],
+    ["no network", noNetwork, "offline"],
+  ])("changes nothing on %s", async (_what, reply, answer) => {
+    const { service, gitHub, kept } = await signedIn(WHOLE);
+    const before = await kept();
+    gitHub.once(reply);
+    expect(await service.gitHubTokenRefused(used, "other")).toBe(answer);
+    expect(gitHub.asked).toEqual(["limits"]);
+    expect(await kept()).toBe(before);
+  });
+
+  it("is replaced when GitHub says it's refused", async () => {
+    const { service, gitHub } = await signedIn(WHOLE);
+    gitHub.endAccess();
+    expect(await service.gitHubTokenRefused(used, "other")).toBe("provider-error");
+    expect(gitHub.asked).toEqual(["limits", "refresh"]);
+    expect(await service.freshGitHubToken()).toEqual(token(2, 480));
+  });
+
+  it("takes the sign-in with it once the permission is removed at GitHub", async () => {
+    const { service, gitHub, kept } = await signedIn(WHOLE);
+    gitHub.revoke();
+    expect(await service.gitHubTokenRefused(used, "unauthorized")).toBe("not-signed-in");
+    expect(await kept()).toBeNull();
+    expect(await service.gitHubTokenRefused(used, "unauthorized")).toBe("not-signed-in");
+    expect(gitHub.asked).toEqual(["refresh"]);
+  });
+
+  it("keeps the sign-in when the refresh finds no network", async () => {
+    const { service, gitHub, kept } = await signedIn(WHOLE);
+    const before = await kept();
+    gitHub.once(noNetwork);
+    expect(await service.gitHubTokenRefused(used, "unauthorized")).toBe("offline");
+    expect(await kept()).toBe(before);
+  });
+
+  it("replaces a pair once: the new token refused too is for the person to sign in again", async () => {
+    const set = await signedIn(WHOLE);
+    const { service, gitHub, kept } = set;
+    await service.gitHubTokenRefused(used, "unauthorized");
+    const second = `${MARKER}-access-2`;
+    const before = await kept();
+    gitHub.asked.length = 0;
+    expect(await service.gitHubTokenRefused(second, "unauthorized")).toBe("unauthorized");
+    expect(gitHub.asked).toEqual([]);
+    expect(await kept()).toBe(before);
+
+    // An ordinary refresh starts afresh, and so does a new sign-in.
+    vi.setSystemTime(Date.now() + WHOLE - MINUTE);
+    expect(await service.freshGitHubToken()).toEqual(token(3, 480));
+    expect(await service.gitHubTokenRefused(`${MARKER}-access-3`, "unauthorized")).toBe(
+      "provider-error",
+    );
+    await signIn(set, gitHub);
+    expect(await service.gitHubTokenRefused(`${MARKER}-access-5`, "unauthorized")).toBe(
+      "provider-error",
+    );
+  });
+
+  it("asks nothing for a token that isn't the kept one, as a draft beside the reply replaced it", async () => {
+    const { service, gitHub } = await signedIn(WHOLE);
+    gitHub.endAccess();
+    const [first, second] = await Promise.all([
+      service.gitHubTokenRefused(used, "unauthorized"),
+      service.gitHubTokenRefused(used, "unauthorized"),
+    ]);
+    expect([first, second]).toEqual(["provider-error", "provider-error"]);
+    expect(gitHub.asked).toEqual(["refresh"]);
+  });
+
+  it("isn't replaced beside a refresh under way: one waits for the other", async () => {
+    const { service, gitHub } = await signedIn(MINUTE);
+    const [fresh, refused] = await Promise.all([
+      service.freshGitHubToken(),
+      service.gitHubTokenRefused(used, "unauthorized"),
+    ]);
+    expect(fresh).toEqual(token(2, 480));
+    expect(refused).toBe("provider-error");
+    expect(gitHub.asked).toEqual(["refresh"]);
+  });
+
+  it("mends itself after the app stopped between GitHub's answer and the keeping", async () => {
+    const before = await signedIn(WHOLE);
+    const { gitHub, dir } = before;
+    const set = vi
+      .spyOn(before.credentials, "set")
+      .mockImplementation(() => new Promise(() => undefined));
+    void before.service.gitHubTokenRefused(used, "unauthorized");
+    await vi.waitFor(() => expect(set).toHaveBeenCalled());
+
+    // The old pair has hours left by its own times, so it's given out, and refused.
+    const after = serviceIn(dir, gitHub);
+    expect(await after.service.freshGitHubToken()).toMatchObject({ status: "ok", token: used });
+    expect(await after.service.gitHubTokenRefused(used, "unauthorized")).toBe("not-signed-in");
+    await signIn(after, gitHub);
+    expect(await after.service.freshGitHubToken()).toMatchObject({ status: "ok" });
+  });
+
+  it("isn't looked into where Copilot isn't offered", async () => {
+    const gitHub = fakeGitHub();
+    const { service } = serviceIn(tempDir(), gitHub, { offered: false });
+    expect(await service.gitHubTokenRefused(used, "unauthorized")).toBe("not-signed-in");
+    expect(gitHub.asked).toEqual([]);
+  });
+});
+
 describe("a refresh under way as the pair goes (6.37b)", () => {
   /** A refresh whose answer GitHub holds until `release`. */
   async function held(reply?: Parameters<Fake["once"]>[0]) {
