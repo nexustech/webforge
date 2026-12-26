@@ -649,9 +649,21 @@ describe("a browser already open, and a page that isn't in the last build (#2881
     await expect.poll(() => reloaded.told).toEqual([STAY, SHOW(NEW)]);
     // It has been taken there, so the page it was on is one the person chooses from now on.
     reloaded.stop();
+    (await tabAt(preview, port, NEW, "open")).stop();
     const chosen = await tabAt(preview, port, HOME, "open");
     preview.update(changing(HOME, page("Four")));
     await expect.poll(() => chosen.told).toEqual([HOME_CHANGED]);
+  });
+
+  it("still goes there when the build ends just as its page reloads", async () => {
+    const { finish, preview, port, home } = await movedToNew();
+    // Its page is asked for again, and the build ends before its old stream is seen to close.
+    const { body } = await get(port, `${preview.base}${HOME}`);
+    finish(ADDED);
+    await expect.poll(() => home.told).toEqual([STAY, SHOW(NEW)]);
+    home.stop();
+    const reloaded = await connected(preview, port, { path: HOME, html: body, tab: "open" });
+    await expect.poll(() => reloaded.told).toEqual([SHOW(NEW)]);
   });
 
   it("goes there once a build works, after one that failed or a site that couldn't be read", async () => {

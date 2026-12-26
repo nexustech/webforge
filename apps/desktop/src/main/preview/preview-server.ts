@@ -239,9 +239,10 @@ type Watcher = {
 };
 
 /**
- * The editor's move to a page. While it waits for a build (#2881), `from` has the page each browser
- * tab it's owed to was on, so one whose page reloads meanwhile (a reload kept while it was hidden)
- * is still taken.
+ * The editor's move to a page. Once it has waited for a build (#2881), `from` has the page each
+ * browser tab it was owed to was on, until the tab is seen anywhere else: one whose page reloads
+ * meanwhile (a reload kept while it was hidden) is still taken, even if the build ended before its
+ * new stream was open.
  */
 type Move = { readonly page: string; readonly from: Map<string, string> };
 
@@ -400,7 +401,6 @@ export function createPreviewServer(
   /** Takes a browser to the editor's page. */
   const move = (stream: ServerResponse, watcher: Watcher) => {
     watcher.owed = false;
-    shown.from.delete(watcher.tab);
     tell(stream, "show", { page: shown.page });
   };
 
@@ -506,8 +506,8 @@ export function createPreviewServer(
     const missedShow =
       back === undefined &&
       ((asked !== undefined && asked !== shown) || shown.from.get(tab) === page);
-    // Wherever it is now is where it's been taken, or where the person chose to be.
-    shown.from.delete(tab);
+    // Anywhere else is where it's been taken, or where the person chose to be.
+    if (!missedShow) shown.from.delete(tab);
     if (missedShow && shown.page !== page) {
       if (files.has(shown.page) || !coming) move(response, watcher);
       else owe(response, watcher);
