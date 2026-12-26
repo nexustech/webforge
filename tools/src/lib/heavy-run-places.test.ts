@@ -5,6 +5,7 @@ import {
   claim,
   clock,
   type Lock,
+  machineScan,
   runClaimed,
   type Waiting,
   waitAndClaim,
@@ -30,6 +31,7 @@ import {
   type Waiter,
   waitingRuns,
 } from "./heavy-run-places.js";
+import type { AskTimes } from "./heavy-run-port.js";
 
 // The queue for the heavy-run lock (#2906), all on ports of the tests' own. Each waits for what it
 // checks to happen, with no time of its own to beat (#2626): only the test's timeout ends it.
@@ -53,9 +55,11 @@ describe("joinQueue", () => {
   afterEach(async () => {
     for (const queue of queues.splice(0)) await queue.leave();
   });
+  /** For a test with a port that's silent, whose answer it needn't wait 2 seconds for. */
+  const SHORT: AskTimes = { answerMs: 200 };
   /** A queue whose clock the test moves, and which asks each time. */
-  function join_(me: Waiter, ports: readonly number[], clockAt = { ms: 0 }) {
-    const queue = joinQueue(me, { ports, pollMs: 0, answerMs: 200, now: () => clockAt.ms });
+  function join_(me: Waiter, ports: readonly number[], clockAt = { ms: 0 }, times: AskTimes = {}) {
+    const queue = joinQueue(me, { ...times, ports, pollMs: 0, now: () => clockAt.ms });
     queues.push(queue);
     return queue;
   }
@@ -119,7 +123,7 @@ describe("joinQueue", () => {
     const [port = 0, other = 0] = await freePorts(2);
     const clockAt = { ms: 0 };
     const answering = await server(other, said({ ...waiter("check", 1), idleMs: 0 }));
-    const queue = join_(waiter("e2e", 5), [port, other], clockAt);
+    const queue = join_(waiter("e2e", 5), [port, other], clockAt, SHORT);
     expect(await queue.ahead()).toHaveLength(1);
     await new Promise((done) => answering.close(done));
     await server(other, undefined);
@@ -133,7 +137,9 @@ describe("joinQueue", () => {
     const [port = 0, silent = 0, web = 0] = await freePorts(3);
     await server(silent, undefined);
     await server(web, "HTTP/1.1 400 Bad Request\r\n\r\n", "asked");
-    expect(await join_(waiter("e2e", 5), [silent, web, port]).ahead()).toEqual([]);
+    expect(await join_(waiter("e2e", 5), [silent, web, port], undefined, SHORT).ahead()).toEqual(
+      [],
+    );
     // It took the one port it could.
     expect(await waitingRuns([port])).toHaveLength(1);
   });
@@ -360,6 +366,88 @@ describe("waitAndClaim, in the order runs asked", () => {
       expect(lock.port).toBe(port);
     },
   );
+
+  it("isn't held up by a run behind it, however that one was started", LONG, async () => {
+    const [port = 0, ...places] = await freePorts(3);
+    const env = {
+      WEBFORGE_HEAVY_RUN_PORT: String(port),
+      WEBFORGE_HEAVY_RUN_PLACES: places.join(","),
+    };
+    // The second run's processes, `pnpm exec pnpm e2e`: one launcher more than its two claimers.
+    const list = [
+      "100 1 01:00 pnpm exec pnpm e2e",
+      "101 100 01:00 sh /usr/bin/pnpm e2e",
+      "102 101 01:00 node /usr/lib/pnpm.cjs e2e",
+      "103 102 01:00 sh -c node tools/src/heavy-run.ts e2e",
+      "104 103 01:00 node tools/src/heavy-run.ts e2e",
+    ].join("\n");
+    let scans = 0;
+    const scan = machineScan(env, "linux", {
+      exec: async (command) => {
+        if (command === "ps") scans++;
+        return command === "ps" ? list : "";
+      },
+    });
+    if (scan === undefined) throw new Error("no scan");
+    const holder = await held(port);
+    const told: string[] = [];
+    const inTurn = (run: string, pid: number) =>
+      waitAndClaim(
+        { run, worktree: "tree", pid },
+        {
+          ports: [port],
+          places,
+          pollMs: 20,
+          queuePollMs: 20,
+          scanPollMs: 20,
+          scan,
+          onWait: ({ kind }) => told.push(`${run} ${kind}`),
+        },
+      );
+    const first = inTurn("check", 50);
+    await expect.poll(() => told, POLL).toContain("check held");
+    const second = inTurn("e2e", 104);
+    await expect.poll(() => told, POLL).toContain("e2e behind");
+    await holder.release();
+    const lock = await first;
+    expect(scans).toBe(1);
+    expect(told).not.toContain("check running");
+    await lock.release();
+    locks.push(await second);
+  });
+
+  it("knows a port of the lock's that never answers before its turn comes", LONG, async () => {
+    const [silent = 0, port = 0, place = 0, other = 0] = await freePorts(4);
+    await server(silent, undefined);
+    const first = joinQueue(
+      { ...waiter("check", 1, 77), since: new Date(Date.now() - 60_000) },
+      { ports: [place] },
+    );
+    onTestFinished(() => first.leave());
+    await first.ahead();
+    const grace = 1_000;
+    const told: { readonly kind: string; readonly at: number }[] = [];
+    const mine = waitAndClaim(
+      { run: "e2e", worktree: "tree", pid: 5 },
+      {
+        ports: [silent, port],
+        places: [place, other],
+        answerMs: 50,
+        pollMs: 20,
+        queuePollMs: 20,
+        remindMs: 0,
+        unknownGraceMs: grace,
+        onWait: ({ kind }) => told.push({ kind, at: Date.now() }),
+      },
+    );
+    const waited = () => (told.at(-1)?.at ?? 0) - (told[0]?.at ?? 0);
+    await expect.poll(waited, POLL).toBeGreaterThan(grace);
+    await first.leave();
+    locks.push(await mine);
+    // It skips the port at its first try, never waiting out the grace again.
+    expect(told.map((each) => each.kind)).not.toContain("unanswered");
+    expect(told.at(-1)?.kind).toBe("skipping");
+  });
 
   it("takes no place while its static checks run, nor when they fail", LONG, async () => {
     const port = await freePort();

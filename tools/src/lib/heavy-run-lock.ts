@@ -9,6 +9,7 @@ import {
   QUEUE_POLL_MS,
   type Queue,
   type Waiter,
+  waitingRuns,
 } from "@webforge/tools/lib/heavy-run-places";
 import {
   type AskTimes,
@@ -20,7 +21,7 @@ import {
   readAnswer,
   runLine,
 } from "@webforge/tools/lib/heavy-run-port";
-import { type HeavyRun, scanMachine } from "@webforge/tools/lib/heavy-run-scan";
+import { type HeavyRun, type ScanOptions, scanMachine } from "@webforge/tools/lib/heavy-run-scan";
 import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
@@ -284,21 +285,14 @@ export function waitingLine(waiting: Waiting): string {
   }
 }
 
-/**
- * {@link waitingKey} for a wait behind others. Not by the lock's holder: a slow answer from one, or
- * the moment between two, is no news.
- */
-function behindKey(ahead: readonly Waiter[]): string {
-  return `behind ${ahead.map((each) => each.pid).join(" ")}`;
-}
-
 /** What a wait is told again only when it changes, or as a reminder. */
 function waitingKey(waiting: Waiting): string {
   switch (waiting.kind) {
     case "held":
       return `held ${waiting.holder.pid} ${waiting.holder.started.toISOString()}`;
+    // Not by the holder: a slow answer from one, or the moment between two, is no news.
     case "behind":
-      return behindKey(waiting.ahead);
+      return `behind ${waiting.ahead.map((each) => each.pid).join(" ")}`;
     case "unanswered":
     case "skipping":
       return `${waiting.kind} ${waiting.port}`;
@@ -568,12 +562,18 @@ async function scanned(scan: Scan): Promise<Waiting | undefined> {
 }
 
 /**
- * What a run with others ahead of it waits for: them, and the lock's holder, asked only to say so.
- * One of them holding the lock is about to start, or let go again if the scan finds a run.
+ * What a run with others ahead of it waits for: them, and the lock's holder. One of them holding
+ * the lock is about to start, or let go again if the scan finds a run. What each port says goes to
+ * `observe`, so one that never answers is known by the time it's this run's turn.
  */
-async function behind(ahead: readonly Waiter[], options: WaitOptions): Promise<Waiting> {
-  const found = await holderOfAny(options.ports, options);
-  const holder = found.kind === "held" ? found.holder : undefined;
+async function behind(
+  ahead: readonly Waiter[],
+  options: WaitOptions,
+  observe: (port: number, holding: Holding) => void,
+): Promise<Waiting> {
+  const said = await ask(options.ports, options);
+  for (const { port, holding } of said) observe(port, holding);
+  const holder = runningHolder(said)?.holder;
   const isAhead = ahead.some((each) => each.pid === holder?.pid);
   return { kind: "behind", ahead, holder: isAhead ? undefined : holder };
 }
@@ -625,20 +625,18 @@ async function claimInTurn(claimant: Claimant, queue: Queue, options: WaitOption
     }
   };
   let told: { readonly key: string; readonly at: number } | undefined;
-  const isNews = (key: string) =>
-    told === undefined || told.key !== key || Date.now() - told.at >= remindMs;
   const tell = (waiting: Waiting) => {
     const key = waitingKey(waiting);
-    if (!isNews(key)) return;
-    onWait(waiting);
-    told = { key, at: Date.now() };
+    if (told === undefined || told.key !== key || Date.now() - told.at >= remindMs) {
+      onWait(waiting);
+      told = { key, at: Date.now() };
+    }
   };
   const [least, most] = backOffMs;
   for (;;) {
     const ahead = await queue.ahead();
     if (ahead.length > 0) {
-      // The lock's holder is asked only when it will be named.
-      if (isNews(behindKey(ahead))) tell(await behind(ahead, options));
+      tell(await behind(ahead, options, observe));
       await sleep(queuePollMs);
       continue;
     }
@@ -806,12 +804,18 @@ function runChild(
 
 /**
  * The process scan a claim waits on: the machine's heavy runs other than this process's own (it
- * and its ancestors), or none when `WEBFORGE_HEAVY_RUN_SCAN` is "0", for the tests' processes,
- * which mustn't wait for the machine's real runs.
+ * and its ancestors) and those waiting in the queue, or none when `WEBFORGE_HEAVY_RUN_SCAN` is
+ * "0", for the tests' processes, which mustn't wait for the machine's real runs.
  */
-export function machineScan(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): Scan | undefined {
+export function machineScan(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+  reading: Pick<ScanOptions, "exec"> = {},
+): Scan | undefined {
   if (env.WEBFORGE_HEAVY_RUN_SCAN === "0") return undefined;
-  return () => scanMachine({ platform, self: process.pid });
+  const places = heavyRunPlaces(env);
+  const waiting = () => waitingRuns(places);
+  return () => scanMachine({ platform, self: process.pid, waiting, ...reading });
 }
 
 /** How a {@link worktreeState} that couldn't be read begins. */

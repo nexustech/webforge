@@ -5,8 +5,9 @@
 //   pnpm machine-busy      lists each heavy run and its worktree, then the runs waiting for the
 //                          machine, in the order they'll go, each with its process ID (to stop one
 //                          its session left behind); exits 1 while one runs or is about to (a live
-//                          run waits and none is going), 0 when none is, and 2 when it can't list the processes or all five of the lock's
-//                          ports are unusable (one that is gets a warning line)
+//                          run waits and none is going), 0 when none is, and 2 when it can't list
+//                          the processes or all five of the lock's ports are unusable (one that is
+//                          gets a warning line)
 //   pnpm machine-busy --claim -- <command…>
 //                          claims the machine as a heavy script does (waiting its turn), runs the
 //                          command, and exits with its code: for a heavy command that isn't a script
@@ -221,7 +222,10 @@ if (import.meta.main) {
     const runs =
       process.env.WEBFORGE_HEAVY_RUN_SCAN === "0"
         ? []
-        : await scanMachine({ platform: process.platform });
+        : await scanMachine({
+            platform: process.platform,
+            waiting: async () => queued,
+          });
     const found = holderIn(ports, runs.length > 0);
     for (const warning of found.warnings) console.error(warning);
     const here = resolve(import.meta.dirname, "../..").replaceAll("\\", "/");
