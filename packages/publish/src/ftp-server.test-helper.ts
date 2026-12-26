@@ -14,6 +14,7 @@ import {
 import { type AddressInfo, createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
+import { Transform } from "node:stream";
 import { TLSSocket } from "node:tls";
 
 /**
@@ -85,6 +86,8 @@ type ServerOptions = {
   readonly tls?: boolean;
   /** The reply to `AUTH TLS` of a host too busy to answer it: `421 Too many connections`. */
   readonly busy?: string;
+  /** How many bytes a millisecond it takes of a file sent to it: a slow connection (#2850). */
+  readonly bytesPerMs?: number;
 };
 
 function serve(session: Session, root: string, options: ServerOptions) {
@@ -174,7 +177,16 @@ function serve(session: Session, root: string, options: ServerOptions) {
       if (socket === undefined) return void reply("425 No data connection");
       reply("150 Sending");
       const file = createWriteStream(local(path));
-      socket.pipe(file);
+      const { bytesPerMs } = options;
+      if (bytesPerMs === undefined) socket.pipe(file);
+      else {
+        const slowly = new Transform({
+          transform(chunk: Buffer, _encoding, done) {
+            setTimeout(() => done(null, chunk), chunk.byteLength / bytesPerMs);
+          },
+        });
+        socket.pipe(slowly).pipe(file);
+      }
       file.on("finish", () => reply("226 Stored"));
       file.on("error", () => {
         socket.destroy();

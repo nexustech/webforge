@@ -22,6 +22,8 @@ export type PublishRunOptions = {
    * {@link verifyPublished}'s.
    */
   readonly verify?: (url: string, build: BuildOutput, signal: AbortSignal) => Promise<Verification>;
+  /** Called as the publisher gets further between its events ({@link Publisher.publish}, #2850). */
+  readonly movedOn?: (() => void) | undefined;
 };
 
 /**
@@ -40,7 +42,7 @@ export async function* publishSite<D>(
   signal: AbortSignal,
   options: PublishRunOptions = {},
 ): AsyncIterable<PublishRunEvent> {
-  for await (const event of publisher.publish(build, dest, signal)) {
+  for await (const event of publisher.publish(build, dest, signal, options.movedOn)) {
     yield event;
     if (event.type !== "published") continue;
     yield { type: "verifying", url: event.url };
