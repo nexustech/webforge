@@ -10,7 +10,10 @@ import { createComponentView, type MemoryReading } from "./component-view.js";
 import { electronViews } from "./view-window.js";
 
 /** What {@link drawingInViews} is made with. */
-export type DrawingInViewsDeps = Pick<ComponentDrawingDeps, "trust" | "compiler" | "mayStart"> & {
+export type DrawingInViewsDeps = Pick<
+  ComponentDrawingDeps,
+  "trust" | "compiler" | "mayStart" | "onSpoiled"
+> & {
   readonly electron: Pick<AppElectron, "app" | "BrowserWindow" | "session">;
   /** The view's page script, as it's built. */
   readonly pageScript: string;

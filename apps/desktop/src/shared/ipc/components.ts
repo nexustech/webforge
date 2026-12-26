@@ -1,7 +1,8 @@
 import { COMPONENT_SOURCE_MAX, componentDescriptorSchema } from "@webforge/model";
 import { z } from "zod";
 import { VIEW_ANSWER_MAX, VIEW_FAILURES } from "../component-view-protocol.js";
-import type { ApiOf } from "../ipc-api.js";
+import type { DomainApi } from "../ipc-api.js";
+import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema, siteFailure } from "./project.js";
 
 /** What a draw needs of one of the site's own components: nothing that says which it is. */
@@ -60,5 +61,17 @@ export const componentsChannels = {
   },
 } as const;
 
+/** Messages the main process sends to the renderer in the `components` domain. */
+export const componentsEvents = {
+  /** Some of what was drawn before no longer holds: another component broke the view it was drawn in. */
+  spoiled: { channel: "components:spoiled", args: z.tuple([]) },
+} as const satisfies Record<string, IpcEvent>;
+
 /** `window.webforge.components`: draws the site's own components (6.23). One method for each of its calls (#1987). */
-export type ComponentsApi = ApiOf<typeof componentsChannels>;
+export type ComponentsApi = DomainApi<
+  typeof componentsChannels,
+  {
+    /** Calls `listener` each time some of what was drawn no longer holds. Returns a stop function. */
+    readonly onSpoiled: (listener: () => void) => () => void;
+  }
+>;

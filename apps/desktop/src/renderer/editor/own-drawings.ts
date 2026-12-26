@@ -1,5 +1,4 @@
 import type { CanvasEngine } from "@webforge/engine";
-import type { ReadonlyStore } from "@webforge/history";
 import {
   createRecentlyUsed,
   eachNode,
@@ -20,13 +19,16 @@ import { reportFailure } from "../log.js";
 
 import type { EditorSession } from "./editor-session.js";
 import { canvasLayout } from "./shared-layout.js";
-import { classesOfHtml } from "./site-css.js";
+import { classesOfHtml, cssCandidates, type DrawnClasses } from "./site-css.js";
 
 /** The most kept of what was drawn, in characters with the values it's kept by, for a page shown again. */
 const KEPT_MAX = 20_000_000;
 
 /** How long until a draw that found the compiler or the view not started is asked for once more. */
 export const DRAW_AGAIN_MS = 60_000;
+
+/** The longest a drawing waits for the CSS it needs, which may never come: a compile can fail. */
+export const UNSTYLED_MS = 1000;
 
 /**
  * The most class names the canvas's CSS is compiled for, those of drawings no longer shown among
@@ -42,12 +44,12 @@ type OwnDrawingsOptions = {
   readonly sessionId: () => string;
   /** Calls `listener` each time main trusts more of the site's code. Returns how to stop. */
   readonly onTrusted: (listener: () => void) => () => void;
+  /** Calls `listener` each time some of what main drew no longer holds. Returns how to stop. */
+  readonly onSpoiled: ComponentsApi["onSpoiled"];
 };
 
 /** What the site's own components drew for the canvas; see {@link createOwnDrawings}. */
-export type OwnDrawings = {
-  /** The classes in what's drawn, for the canvas's CSS. */
-  readonly classes: ReadonlyStore<readonly string[]>;
+export type OwnDrawings = DrawnClasses & {
   /** Draws for `engine` until the returned call. */
   connect(engine: Pick<CanvasEngine, "setDrawings" | "onStyled">): () => void;
 };
@@ -59,6 +61,15 @@ type Wanted = {
   readonly props: Readonly<Record<string, unknown>>;
   /** Names what it's drawn from: two elements with the same are drawn alike. */
   readonly key: string;
+};
+
+/** A drawing in an element's place, and the {@link Wanted.key} it was drawn from. */
+type Placed = { readonly drawing: OwnDrawing; readonly key: string };
+
+/** One that waits for its CSS: its component as it was drawn, and what ends the wait. */
+type Held = Placed & {
+  readonly component: StoredComponent;
+  readonly timer: ReturnType<typeof setTimeout>;
 };
 
 /**
@@ -137,17 +148,23 @@ function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wan
  *   for each letter, and a slow component holds up its own elements only.
  * - **The last drawing stays until the next comes,** kept here and not in the canvas, which draws
  *   every element anew for another list of components.
+ * - **A drawing with classes the canvas has no CSS for yet waits for it,** a second at the most for
+ *   each element, so it's never seen unstyled first; what was there stays meanwhile.
  * - **What was drawn is kept by its values,** so a duplicate, an undo and a page shown again have
  *   theirs at once. Why something can't be drawn is kept too: with these values, or, when it's the
  *   component's own doing, until its source changes.
+ * - **None of it is kept once main says some no longer holds,** nor shown if it still waits, as
+ *   another component broke the view it was drawn in: what's shown stays while it's asked for again.
  */
 export function createOwnDrawings({
   draw,
   session,
   sessionId,
   onTrusted,
+  onSpoiled,
 }: OwnDrawingsOptions): OwnDrawings {
   const classes = createStore<readonly string[]>(() => []);
+  const styled = createStore<ReadonlySet<string>>(() => new Set());
 
   /** A number for each version of a component, which the document keeps while it's unchanged. */
   const names = new WeakMap<StoredComponent, number>();
@@ -161,10 +178,12 @@ export function createOwnDrawings({
   };
 
   /** What was drawn, or can't be with these values, by {@link Wanted.key}. */
-  const byValues = createRecentlyUsed<{ readonly drawing: OwnDrawing; readonly size: number }>(
-    KEPT_MAX,
-    ({ size }) => size,
-  );
+  const newByValues = () =>
+    createRecentlyUsed<{ readonly drawing: OwnDrawing; readonly size: number }>(
+      KEPT_MAX,
+      ({ size }) => size,
+    );
+  let byValues = newByValues();
   /** The versions of components that can't be drawn whatever their values, and why. */
   const byComponent = new WeakMap<StoredComponent, OwnDrawing>();
   let untrusted = new WeakSet<StoredComponent>();
@@ -181,21 +200,32 @@ export function createOwnDrawings({
     else byComponent.set(component, drawing);
   };
 
+  /** Whether the canvas has the CSS `drawing` needs, as far as a compile takes its classes. */
+  const isStyled = (drawing: OwnDrawing): boolean => {
+    const has = styled.getState();
+    return cssCandidates(classesOf(drawing)).every((name) => has.has(name));
+  };
+
   /** Adds what `drawing` is styled with to the classes the canvas's CSS is compiled for. */
-  const collect = (drawing: OwnDrawing, shown: Iterable<OwnDrawing>) => {
+  const collect = (drawing: OwnDrawing, others: readonly Placed[]) => {
     const have = new Set(classes.getState());
     const found = classesOf(drawing).filter((name) => !have.has(name));
     if (found.length === 0) return;
     for (const name of found) have.add(name);
     // A page left keeps its classes, so it's styled when it's shown again, up to a point.
     // The latest drawing's come first, so a page with too many still styles what's being edited.
-    const next = have.size > CLASSES_MAX ? new Set([drawing, ...shown].flatMap(classesOf)) : have;
+    const next =
+      have.size > CLASSES_MAX
+        ? new Set([drawing, ...others.map((each) => each.drawing)].flatMap(classesOf))
+        : have;
     classes.setState([...next].slice(0, CLASSES_MAX), true);
   };
 
   const connect: OwnDrawings["connect"] = (engine) => {
     /** What each element on the page shows now: its last drawing, or why it has none. */
-    const shown = new Map<string, OwnDrawing>();
+    const shown = new Map<string, Placed>();
+    /** The drawings to show in their places once the canvas has the CSS they need. */
+    const held = new Map<string, Held>();
     /** Each element on the page, as it's wanted now. */
     let wanted = new Map<string, Wanted>();
     /** The elements still to be drawn, by component id: the one asked for longest ago first. */
@@ -206,15 +236,45 @@ export function createOwnDrawings({
     let stopped = false;
     /** Asks once more for what couldn't be drawn just then: one time until the page changes. */
     let again: ReturnType<typeof setTimeout> | undefined;
+    /** Whether what no longer held was asked for again already since the page changed. */
+    let askedSpoiled = false;
 
-    const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId));
+    const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId)?.drawing);
 
-    /** Shows `next` in the place of `nodeId`. Returns whether that's a change. */
-    const show = (nodeId: string, next: OwnDrawing): boolean => {
-      if (shown.get(nodeId) === next) return false;
-      shown.set(nodeId, next);
-      collect(next, shown.values());
-      return true;
+    /** Drops what waits in the place of `nodeId`. The next to wait there has a second of its own. */
+    const drop = (nodeId: string) => {
+      clearTimeout(held.get(nodeId)?.timer);
+      held.delete(nodeId);
+    };
+
+    /** Shows `next`, drawn from `one`, in its place once it's styled. Returns whether that's a change. */
+    const show = ({ nodeId, key, component }: Wanted, next: OwnDrawing): boolean => {
+      if (held.get(nodeId)?.drawing === next) return false;
+      const same = shown.get(nodeId)?.drawing === next;
+      // Styled already or not: what its CSS is there for now may go.
+      if (!same) collect(next, [...shown.values(), ...held.values()]);
+      if (same || isStyled(next)) {
+        drop(nodeId);
+        shown.set(nodeId, { drawing: next, key });
+        return !same;
+      }
+      // From when one first waited here: typing on mustn't put it off.
+      const timer =
+        held.get(nodeId)?.timer ?? setTimeout(() => showHeld((id) => id === nodeId), UNSTYLED_MS);
+      held.set(nodeId, { drawing: next, key, component, timer });
+      return false;
+    };
+
+    /** Shows the drawings that wait, of those `isReady` says may be shown. */
+    const showHeld = (isReady: (nodeId: string, drawing: OwnDrawing) => boolean) => {
+      let changed = false;
+      for (const [nodeId, { drawing: next, key }] of held) {
+        if (!isReady(nodeId, next)) continue;
+        drop(nodeId);
+        shown.set(nodeId, { drawing: next, key });
+        changed = true;
+      }
+      if (changed) tell();
     };
 
     const ask = async (one: Wanted): Promise<OwnDrawing | undefined> => {
@@ -245,14 +305,15 @@ export function createOwnDrawings({
         else if (answer !== UNTRUSTED || trust === untrusted) {
           keep(one, answer);
           // The values have changed since: a drawing shows all the same until theirs comes, so
-          // what's being typed is followed, unless theirs is here already or the component is
-          // another now. Why the old ones couldn't be drawn says nothing of these.
+          // what's being typed is followed, unless theirs is here or shown already (an Undo) or the
+          // component is another now. Why the old ones couldn't be drawn says nothing of these.
           const now = wanted.get(nodeId);
           if (
             "html" in answer &&
             now?.component === one.component &&
             known(now) === undefined &&
-            show(nodeId, answer)
+            shown.get(nodeId)?.key !== now.key &&
+            show(one, answer)
           ) {
             tell();
           }
@@ -269,7 +330,7 @@ export function createOwnDrawings({
         const drawn = known(one);
         if (drawn === undefined) continue;
         waiting.get(one.component.id)?.delete(one.nodeId);
-        changed = show(one.nodeId, drawn) || changed;
+        changed = show(one, drawn) || changed;
       }
       if (changed) tell();
     };
@@ -300,13 +361,18 @@ export function createOwnDrawings({
       for (const nodeId of shown.keys()) {
         if (!wanted.has(nodeId)) gone = shown.delete(nodeId) || gone;
       }
+      for (const [nodeId, { component }] of held) {
+        if (wanted.get(nodeId)?.component !== component) drop(nodeId);
+      }
       if (gone) tell();
       clearTimeout(again);
       again = undefined;
+      askedSpoiled = false;
       askAll();
     };
 
     const stop = [
+      styled.subscribe(() => showHeld((_, next) => isStyled(next))),
       engine.onStyled(() => {
         ready = true;
         for (const id of waiting.keys()) void drawNext(id);
@@ -319,22 +385,39 @@ export function createOwnDrawings({
         untrusted = new WeakSet();
         askAll();
       }),
+      onSpoiled(() => {
+        byValues = newByValues();
+        for (const nodeId of held.keys()) drop(nodeId);
+        // At once the first time: two that break each other's view would go on and on.
+        if (askedSpoiled) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
+        else askAll();
+        askedSpoiled = true;
+      }),
     ];
     update();
     return () => {
       stopped = true;
       clearTimeout(again);
+      for (const nodeId of held.keys()) drop(nodeId);
       for (const each of stop) each();
     };
   };
 
-  return { classes, connect };
+  return { classes, styledWith: (names) => styled.setState(names, true), connect };
 }
 
+/** Each drawing's classes, found once: it's asked about as it comes, and at each compile it waits for. */
+const classesFound = new WeakMap<OwnDrawing, readonly string[]>();
+
 /** The classes in `drawing` as it's shown, and none for one that isn't. */
-function classesOf(drawing: OwnDrawing): string[] {
+function classesOf(drawing: OwnDrawing): readonly string[] {
+  const known = classesFound.get(drawing);
+  if (known !== undefined) return known;
   const shown = cleanedDrawing(drawing);
-  return "html" in shown ? [...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)] : [];
+  const found =
+    "html" in shown ? [...new Set([...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)])] : [];
+  classesFound.set(drawing, found);
+  return found;
 }
 
 /** Whether page `pageId` shows the same of `before` and `after`, as far as drawings go. */
