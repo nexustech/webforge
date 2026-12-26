@@ -128,8 +128,16 @@ describe("Copilot's runtime (6.37c)", () => {
     vi.mocked(copilot.stop).mockReturnValueOnce(new Promise(() => undefined));
     await feature.closing?.();
     expect(copilot.stop).toHaveBeenCalledTimes(1);
-    await feature.quit?.();
+    // Then waited for: the run's folder, which says who is signed in, goes before Webforge does.
+    const { promise: folderGone, resolve } = Promise.withResolvers<void>();
+    vi.mocked(copilot.stop).mockReturnValueOnce(folderGone);
+    const quit = vi.fn();
+    const quitting = Promise.resolve(feature.quit?.()).then(quit);
+    await new Promise((done) => setImmediate(done));
     expect(copilot.stop).toHaveBeenCalledTimes(2);
+    expect(quit).not.toHaveBeenCalled();
+    resolve();
+    await quitting;
   });
 });
 

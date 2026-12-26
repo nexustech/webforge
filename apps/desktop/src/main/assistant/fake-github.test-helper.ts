@@ -177,6 +177,10 @@ export function gitHubService(
     /** Where the stand-in for Copilot's runtime is: `fakeRuntime`'s. */
     readonly copilotPath?: () => string;
   } = {},
+  /** What its replies are built with: without it, none may be asked for. */
+  replies: Partial<
+    Pick<AssistantServiceOptions, "projectOf" | "connectTools" | "saveVersionBefore">
+  > = {},
 ) {
   const events: AssistantEvent[] = [];
   const never = () => {
@@ -196,6 +200,7 @@ export function gitHubService(
     connectTools: never,
     cancelQuestions: () => undefined,
     saveVersionBefore: never,
+    ...replies,
   });
   return { service, events };
 }
