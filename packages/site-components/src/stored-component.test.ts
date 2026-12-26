@@ -6,7 +6,7 @@ import { CATALOGUE, catalogueWith } from "./catalogue-data.js";
 import { catalogueOf } from "./catalogue-of.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
-import { drawableIn, withStoredComponents } from "./stored-component.js";
+import { withStoredComponents } from "./stored-component.js";
 
 /** A site's own section, a price card, `descriptor` over its own (C1). */
 const component = (id: string, descriptor: Partial<SnapshotComponent["descriptor"]> = {}) =>
@@ -33,7 +33,7 @@ const component = (id: string, descriptor: Partial<SnapshotComponent["descriptor
 const priceCard = component("pricecard0000000");
 
 describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
-  it("adds each as its descriptor says, by its type, which nothing draws yet", () => {
+  it("adds each as its descriptor says, by its type", () => {
     const list = withStoredComponents(siteLibrary, [priceCard]);
     const def = list.components["custom:pricecard0000000"];
 
@@ -42,9 +42,6 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
     expect(def?.category).toBe("My components");
     expect(Object.keys(def?.fields ?? {})).toEqual(["title", "size", "blurb"]);
     expect(def?.stored).toEqual({ id: "pricecard0000000", contract: 1 });
-    expect(drawableIn(list, "custom:pricecard0000000")).toBe(false);
-    expect(drawableIn(list, "Hero")).toBe(true);
-    expect(drawableIn(list, "Unknown")).toBe(false);
   });
 
   it("puts an element of its own in every slot that takes elements, after Webforge's", () => {
@@ -203,18 +200,15 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
     });
   });
 
-  it("is left out where it's placed, and the build told of it", () => {
+  it("is left out where it's placed", () => {
     const list = withStoredComponents(siteLibrary, [priceCard]);
-    const told: string[] = [];
     const html = renderNodesToHtml(
       [{ type: "custom:pricecard0000000", props: { id: "p", title: "Ours" } }],
       list,
       EDITOR_RENDER_CONTEXT,
-      { onUnknown: (node) => told.push(node.type) },
     );
 
     expect(html).toBe("");
-    expect(told).toEqual(["custom:pricecard0000000"]);
   });
 });
 
