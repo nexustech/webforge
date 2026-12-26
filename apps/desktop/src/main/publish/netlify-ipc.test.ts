@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { PublishError } from "@webforge/publish/error";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { netlifyChannels } from "../../shared/ipc/netlify.js";
 import type { ResponseOf } from "../../shared/ipc-api.js";
 import { createCredentialStore } from "../credential-store.js";
@@ -12,8 +13,9 @@ import { IPC_FAILED } from "../ipc.js";
 import type { SiteStore } from "../site/site-store.js";
 import { netlifyApiFor, OTHER, ROSAS } from "./netlify.test-helper.js";
 import { createNetlifySignIns } from "./netlify-auth.js";
-import { netlifyFeature } from "./netlify-ipc.js";
-import { createPublishSecrets } from "./publish-secrets.js";
+import { netlifyCalls } from "./netlify-calls.js";
+import { type NetlifyCalls, netlifyFeature } from "./netlify-ipc.js";
+import { createPublishSecrets, type PublishSecrets } from "./publish-secrets.js";
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const OPERATION = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
@@ -44,8 +46,9 @@ function handlers({
   const credentials = join(dir, "credentials.json");
   const secrets = createPublishSecrets(createCredentialStore(credentials, reversingCipher()));
   const opened: string[] = [];
+  const clientId = setUp ? "client" : undefined;
   const signIns = createNetlifySignIns({
-    clientId: setUp ? "client" : undefined,
+    clientId,
     fetch: netlifyApiFor(TOKEN),
     openExternal: async (url) => {
       opened.push(url);
@@ -53,7 +56,7 @@ function handlers({
   });
   const site: Pick<SiteStore, "withStore"> = { withStore: async (_kind, work) => work(store) };
   const fake = fakeIpc();
-  netlifyFeature({
+  const calls = netlifyCalls({
     signIns,
     site: () => site,
     secrets,
@@ -66,7 +69,8 @@ function handlers({
           },
         }),
     accessTimeoutMs: 50,
-  }).register?.(fake.ipc, trustedSender);
+  });
+  netlifyFeature({ clientId, calls: async () => calls }).register?.(fake.ipc, trustedSender);
   // Calls typed by the contract; invokeRaw sends the requests it refuses, as they are (#1981).
   const { invoke, invokeRaw } = fake;
   return { store, credentials, secrets, invoke, invokeRaw, opened, asked };
@@ -83,6 +87,49 @@ function handleOf(
 }
 
 const rosas = { id: ROSAS, name: "rosas-bakery", url: "https://rosas-bakery.netlify.app" };
+
+describe("netlifyFeature's load (#2884)", () => {
+  /** The feature with calls the test lets arrive, and a sign-in that waits until it's cancelled. */
+  function setUp() {
+    const arriving = Promise.withResolvers<NetlifyCalls>();
+    const load = vi.fn(() => arriving.promise);
+    const signIns = createNetlifySignIns({
+      clientId: "client",
+      openExternal: async () => undefined,
+    });
+    const calls = netlifyCalls({
+      signIns: {
+        ...signIns,
+        signIn: (signal) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener("abort", () => reject(new PublishError("cancelled", "")));
+          }),
+      },
+      site: () => {
+        throw new Error("No site is asked for");
+      },
+      secrets: {} as PublishSecrets,
+    });
+    const fake = fakeIpc();
+    netlifyFeature({ clientId: "client", calls: load }).register?.(fake.ipc, trustedSender);
+    return { ...fake, load, arrives: () => arriving.resolve(calls) };
+  }
+
+  it("answers whether it can sign in without loading the rest", async () => {
+    const { invoke, load } = setUp();
+    expect(await invoke(netlifyChannels.status)).toEqual({ canSignIn: true });
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("cancels a sign-in that was still loading when Cancel came", async () => {
+    const { invoke, arrives } = setUp();
+    const signingIn = invoke(netlifyChannels.signIn, OPERATION);
+    const cancelled = invoke(netlifyChannels.cancelSignIn, OPERATION);
+    arrives();
+    await cancelled;
+    expect(await signingIn).toEqual({ status: "failed", reason: "cancelled" });
+  });
+});
 
 describe("netlifyFeature (4.2, ADR 0006 decision 4)", () => {
   it("signs in in the browser, lists the sites, and saves the destination for its site (S32)", async () => {

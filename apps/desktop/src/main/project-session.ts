@@ -44,6 +44,7 @@ import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
 import { type SessionStoreOptions, type SessionStores, sessionStores } from "./session-stores.js";
+import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
 import { samePath, withProjectExtension } from "./site/site-paths.js";
 import { type SiteStore, storeFailure } from "./site/site-store.js";
@@ -69,6 +70,8 @@ export type ProjectSessionOptions = SessionStoreOptions & {
    * in tests too, or the inline writer of `storage-writer.test-helper.ts` (`sessionForTest`).
    */
   readonly writer: StorageWriter;
+  /** Makes added pictures a site can't use as they are into ones it can (#2861). */
+  readonly pictures: Pictures;
   /**
    * How long a closing site's clean-up may run before the writer is stopped:
    * {@link CLEAN_UP_WAIT_MS}, unless a test gives it longer (#2244), so it checks the clean-up's
@@ -96,6 +99,7 @@ export class ProjectSession {
   readonly #gate: StoreGate;
   readonly #stores: SessionStores;
   readonly #writer: StorageWriter;
+  readonly #pictures: Pictures;
   readonly #cleanUpWaitMs: number;
   readonly #takeDailyVersion: ReturnType<typeof dailyVersionCheck> | undefined;
   /** The import the storage writer is writing to the open site's file now, holding the gate. */
@@ -113,6 +117,7 @@ export class ProjectSession {
     this.#gate = options.gate ?? createStoreGate();
     this.#stores = sessionStores(options);
     this.#writer = options.writer;
+    this.#pictures = options.pictures;
     this.#cleanUpWaitMs = options.cleanUpWaitMs ?? CLEAN_UP_WAIT_MS;
     this.#takeDailyVersion =
       options.dailyVersion === undefined ? undefined : dailyVersionCheck(options.dailyVersion.kept);
@@ -207,6 +212,7 @@ export class ProjectSession {
             : Promise.resolve(writerOutcome(type, undefined)),
         discard: (prepared) => writer.discard(prepared),
       },
+      pictures: this.#pictures,
       writerTurn: (work, none) =>
         this.#writerGate(
           sessionId,

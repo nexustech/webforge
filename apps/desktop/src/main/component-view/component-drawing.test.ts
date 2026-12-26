@@ -156,6 +156,19 @@ describe("createComponentDrawing (6.23)", () => {
     expect(views).toHaveLength(0);
   });
 
+  it.each(["timeout", "memory"] as const)(
+    "says a first compile that ran out of %s is worth asking again, and draws once it passes",
+    async (reason) => {
+      const compile = vi
+        .fn<ComponentDrawingDeps["compiler"]["compile"]>()
+        .mockResolvedValueOnce({ type: "component-failed", reason, again: true })
+        .mockImplementation(async (code) => ({ type: "component-compiled", code }));
+      const { drawing } = setUp({ compiler: { compile } });
+      expect(await drawing.draw(SITE, card, {})).toEqual(failed("stopped"));
+      expect((await drawing.draw(SITE, card, {})).status).toBe("drawn");
+    },
+  );
+
   it("answers closed when the site closes as its component compiles", async () => {
     let stopped: () => void = () => undefined;
     const compile = () =>

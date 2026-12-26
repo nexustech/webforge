@@ -194,6 +194,13 @@ export const INVERSE_THEME = "wf_inverse";
 export const HIDDEN_ATTRIBUTE = "data-webforge-hidden";
 
 /**
+ * The class of the element that holds what one of the site's own components drew (C4). The canvas's
+ * CSS keeps the drawing inside it, and leaves its section out of the alternating ones, as the
+ * exported page leaves out the section until C5 (#2163).
+ */
+export const OWN_DRAWING_CLASS = "wf-own";
+
+/**
  * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
  * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).
  */

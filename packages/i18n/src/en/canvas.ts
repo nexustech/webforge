@@ -191,12 +191,17 @@ export const canvas = {
   // One of the site's own components (named by the person) with nothing to show on the canvas: not
   // drawn yet (C1, #2159), then why it can't be (C4, #2162).
   "canvas.notReady": "“{name}” isn’t ready to show yet.",
-  "canvas.own.untrusted": "“{name}” has code you haven’t confirmed, so it isn’t shown.",
+  // In the words of the prompt's button, Keep the Code (`site.code.trust.keep`).
+  "canvas.own.untrusted": "You haven’t chosen to keep the code in “{name}”, so it isn’t shown.",
   "canvas.own.values":
     "“{name}” can’t be shown with what’s in it now. Change it in the Edit panel.",
   "canvas.own.code":
     "“{name}” can’t be shown, because something is wrong in its code. You can delete it, or ask whoever made it to fix it.",
-  "canvas.own.empty": "“{name}” has nothing to show. Change it in the Edit panel.",
+  "canvas.own.empty":
+    "“{name}” has nothing to show. Change it in the Edit panel, or ask whoever made it to fix it.",
+  // With no fields, so nothing to change in the Edit panel.
+  "canvas.own.emptyFixed":
+    "“{name}” has nothing to show. You can delete it, or ask whoever made it to fix it.",
   "editPanel.cantShow":
     "This version of {appName} can’t show this item, so there’s nothing in it to edit. It’s kept in your site, as it was: to edit it, open the site in the version it came from.",
   // A Hero that opens its page leads to the Header's Background, set for every page (HH-1).

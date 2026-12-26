@@ -1,14 +1,9 @@
 import { isAbsolute } from "node:path";
-import {
-  type ChooseProgress,
-  type MediaWanted,
-  mediaChannels,
-  mediaInternalChannels,
-} from "../../shared/ipc/media.js";
+import { type MediaWanted, mediaChannels, mediaInternalChannels } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
+import type { ImportsUnderWay } from "../imports-under-way.js";
 import { registerDomain } from "../ipc.js";
-import { createOperations } from "../operations.js";
 import type { ProjectSession } from "../project-session.js";
 import { recordUsage } from "../usage/usage.js";
 import { staleFailure, withSite } from "../with-site.js";
@@ -38,12 +33,14 @@ export type MediaDialogs = {
   chooseMediaFiles(wanted: MediaWanted): Promise<readonly string[] | undefined>;
 };
 
+/** An import asked for by an id already under way: nothing is added. */
+const refused = (): MediaImportResult => ({ status: "canceled" });
+
 /** What Media's calls work with (#2003). */
 export type MediaCallsDeps = {
   readonly session: Pick<ProjectSession, "staleReason" | "forSession">;
   readonly dialogs: MediaDialogs;
-  /** Tells the editor's window how far a `choose` has come (#2748). */
-  readonly sendProgress: (operationId: string, progress: ChooseProgress) => void;
+  readonly imports: ImportsUnderWay;
 };
 
 /**
@@ -54,9 +51,7 @@ export type MediaCallsDeps = {
 export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
   return {
     register(ipc, isTrustedSender) {
-      const { session, dialogs } = deps;
-      // The chooser's imports under way, by operation (A14, #2748): a cancel stops its own.
-      const operations = createOperations();
+      const { session, dialogs, imports } = deps;
       // `media` is registered in two pieces: these calls here, and `prepareThumbnails` with the
       // media feature (media-feature.ts), which keeps the thumbnails' work.
       // Into the site the renderer was loaded for only (R6), checked again as each file is stored.
@@ -66,15 +61,17 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
         {
           import: mediaChannels.import,
           choose: mediaChannels.choose,
-          cancelChoose: mediaChannels.cancelChoose,
+          cancelImport: mediaChannels.cancelImport,
         },
         {
           import: withSite(
             session,
-            async (sessionId, files) => {
-              const { importMediaFiles } = await mediaImporter();
-              return counted(importMediaFiles(session.forSession(sessionId), files));
-            },
+            (sessionId, operationId, files) =>
+              // The window counts a drop itself, as it sends it in several requests.
+              imports.run(operationId, refused, async ({ signal }) => {
+                const { importMediaFiles } = await mediaImporter();
+                return counted(importMediaFiles(session.forSession(sessionId), files, { signal }));
+              }),
             (reason) => counted(staleFailure(reason)),
           ),
           // No dialog without the site to import into.
@@ -82,56 +79,45 @@ export function mediaCallsFeature(deps: MediaCallsDeps): CallsFeature {
           choose: withSite(
             session,
             (sessionId, operationId, wanted) =>
-              operations.run(
-                operationId,
-                (): MediaImportResult => ({ status: "canceled" }),
-                async (signal) => {
-                  const paths = await dialogs.chooseMediaFiles(wanted);
-                  if (paths === undefined || paths.length === 0) {
-                    return { status: "canceled" };
-                  }
-                  const { importFilesAt } = await mediaImporter();
-                  // The dialog may have stayed open while a hand-off opened another site: stored
-                  // only if not (R6), as each file is stored.
-                  return counted(
-                    // One wanted, one imported, whatever the dialog gave: a file the caller
-                    // wouldn't use is never read, or kept in the site's file (#2752).
-                    importFilesAt(
-                      session.forSession(sessionId),
-                      wanted.files === "one" ? paths.slice(0, 1) : paths,
-                      {
-                        signal,
-                        ...(wanted.kind === "any" ? {} : { kind: wanted.kind }),
-                        // Told from 0 at once, so the window can show the files being added, and
-                        // stop them.
-                        onProgress: (done, total) =>
-                          deps.sendProgress(operationId, { done, total }),
-                      },
-                    ),
-                  );
-                },
-              ),
+              imports.run(operationId, refused, async (options) => {
+                const paths = await dialogs.chooseMediaFiles(wanted);
+                if (paths === undefined || paths.length === 0) return refused();
+                const { importFilesAt } = await mediaImporter();
+                // The dialog may have stayed open while a hand-off opened another site: stored
+                // only if not (R6), as each file is stored.
+                return counted(
+                  // One wanted, one imported, whatever the dialog gave: a file the caller
+                  // wouldn't use is never read, or kept in the site's file (#2752).
+                  importFilesAt(
+                    session.forSession(sessionId),
+                    wanted.files === "one" ? paths.slice(0, 1) : paths,
+                    { ...options, ...(wanted.kind === "any" ? {} : { kind: wanted.kind }) },
+                  ),
+                );
+              }),
             staleFailure,
           ),
-          cancelChoose: (operationId) => {
-            operations.cancel(operationId);
+          cancelImport: (operationId) => {
+            imports.cancel(operationId);
           },
         },
       );
       // Dropped files by the paths the preload found for them (R13b): read in the storage writer,
       // their bytes never cross IPC. Only absolute paths, as the operating system gives them.
       registerDomain(ipc, isTrustedSender, mediaInternalChannels, {
-        importPaths: async (sessionId, paths) => {
+        importPaths: async (sessionId, operationId, paths) => {
           if (!paths.every((path) => isAbsolute(path))) {
             throw new Error("A dropped file's path must be absolute");
           }
-          const { importFilesAt } = await mediaImporter();
-          const reason = session.staleReason(sessionId);
-          return counted(
-            reason === undefined
-              ? importFilesAt(session.forSession(sessionId), paths)
-              : { status: "failed", reason },
-          );
+          return imports.run(operationId, refused, async ({ signal }) => {
+            const { importFilesAt } = await mediaImporter();
+            const reason = session.staleReason(sessionId);
+            return counted(
+              reason === undefined
+                ? importFilesAt(session.forSession(sessionId), paths, { signal })
+                : { status: "failed", reason },
+            );
+          });
         },
       });
     },

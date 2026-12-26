@@ -4,6 +4,7 @@ import type { ClipboardApi } from "../../shared/ipc/clipboard.js";
 import { disposers } from "../editor/disposers.js";
 import { countRefusal, selectionCount } from "../editor/selection.js";
 import type { SharedPlace } from "../editor/shared-confirmations.js";
+import type { Notify, PasteSource } from "../media/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { type ClipboardSession, copySelected, pasteElements } from "./element-clipboard.js";
@@ -11,11 +12,11 @@ import { type ClipboardSession, copySelected, pasteElements } from "./element-cl
 /** What registering the clipboard's commands takes besides the registry and the session. */
 export type ClipboardCommandsDeps = {
   /** The system clipboard, through main. */
-  readonly clipboard: Pick<ClipboardApi, "write" | "read">;
+  readonly clipboard: Pick<ClipboardApi, "write"> & PasteSource;
   /** Records the canvas's pending edits first. */
   readonly beforeAction: () => void;
   /** Says what a command did, or why it did nothing. */
-  readonly notify: (message: string) => void;
+  readonly notify: Notify;
   /** Asks before Cut removes an element from the shared Header or Footer (D7). */
   readonly confirmSharedCut: (item: string, place: SharedPlace) => Promise<boolean>;
   /** Simple or Advanced mode (F-ED-11): a paste in Simple mode leaves out Custom Code (#649). */

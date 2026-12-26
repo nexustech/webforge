@@ -213,7 +213,7 @@ describe("exportReport", () => {
     ]);
   });
 
-  it("names a site's own component left out as not ready yet, by the name it was given (C1)", () => {
+  it("names a site's own component left out, by the name it was given (C1)", () => {
     const report = exportReport(
       {
         ...exported,
@@ -224,7 +224,7 @@ describe("exportReport", () => {
     );
 
     expect(report.issues).toEqual([
-      "On “Home”, “Price card” isn’t ready to show yet, so it was left out.",
+      "On “Home”, “Price card” was left out: Webforge can’t put it in a website yet.",
     ]);
   });
 

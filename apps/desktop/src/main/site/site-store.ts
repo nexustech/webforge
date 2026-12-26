@@ -3,6 +3,7 @@ import type { StaleReason } from "../../shared/ipc/project.js";
 import { logFailure } from "../log.js";
 import type { StorageWriter, WriterAsk } from "../storage-writer.js";
 import type { GateKind } from "../store-gate.js";
+import type { Pictures } from "./pictures.js";
 
 /**
  * The open site as one opening of it reaches its store (A13): {@link ProjectSession.site}. Each
@@ -29,6 +30,8 @@ export type SiteStore = {
    * goes no further: `prepare` alone, which needs no gate. Only {@link writerTurn} stores one.
    */
   readonly writer: { readonly ask: WriterAsk<"prepare"> } & Pick<StorageWriter, "discard">;
+  /** Makes a picture the site can't use as it is into one it can (#2861); writes nothing. */
+  readonly pictures: Pictures;
   /**
    * Runs `work` with the open site's file and the writer's writes on the gate's exclusive side, as
    * the storage writer's turn: a close that can wait no longer stops the writer first (R13b).

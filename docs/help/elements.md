@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Elements
@@ -165,6 +165,17 @@ A site made or changed in a newer version of {appName} can hold a section or an 
 
 It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one; publishing leaves it out without a message.
 
-## A section or element made for your site that isn't ready yet
+## A section or element made for your site
 
-A site can hold sections and elements made for it alone, kept in its file with a name of their own. Until {appName} can show one, the page has a box in its place with its name, saying it isn't ready to show yet. You can select it, move it, delete it and change what the Edit panel shows for it, and undo that. Like [an item that can't be shown](#an-item-that-cant-be-shown), it's left out when you preview, export or publish your website, and an export's list of things **worth a look** names it and its page.
+A site can hold sections and elements made for it alone, kept in its file with a name of their own. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other.
+
+When {appName} can't show one, a box in its place gives its name and says why:
+
+- **It isn't ready to show yet.** {appName} is still drawing it, or couldn't just then. It tries again after a minute, and as you change the page.
+- **You haven't chosen to keep its code.** The site came from somewhere else, so {appName} doesn't run the code in it.
+- **It can't be shown with what's in it now.** Change it in the Edit panel, or undo your last change.
+- **Something is wrong in its code.** Delete it, or ask whoever made it to fix it.
+- **It was made for a newer version of {appName}.** It shows again in that version.
+- **It has nothing to show.** Fill in its fields in the Edit panel. An image it takes from another website doesn't show either: ask whoever made it to put the image in it.
+
+{appName} can't put these in a website yet. Like [an item that can't be shown](#an-item-that-cant-be-shown), each is left out when you preview, export or publish your website, and an export's list of things **worth a look** names it and its page.

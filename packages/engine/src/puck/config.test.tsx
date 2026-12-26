@@ -272,7 +272,7 @@ describe("toPuckConfig", () => {
 
     expect(shown(undefined)).toBe(notice("“Price card” isn’t ready to show yet."));
     expect(shown({ problem: "untrusted" })).toBe(
-      notice("“Price card” has code you haven’t confirmed, so it isn’t shown."),
+      notice("You haven’t chosen to keep the code in “Price card”, so it isn’t shown."),
     );
     expect(shown({ problem: "values" })).toBe(
       notice("“Price card” can’t be shown with what’s in it now. Change it in the Edit panel."),
@@ -286,7 +286,9 @@ describe("toPuckConfig", () => {
       notice("This version of Webforge can’t show this item."),
     );
     expect(shown({ html: "<script>x()</script>" })).toBe(
-      notice("“Price card” has nothing to show. Change it in the Edit panel."),
+      notice(
+        "“Price card” has nothing to show. Change it in the Edit panel, or ask whoever made it to fix it.",
+      ),
     );
     // Drawn, with what any element's root has: its Advanced class, and the canvas's marks.
     const classes = "wf-own relative isolate flow-root";
@@ -299,6 +301,27 @@ describe("toPuckConfig", () => {
       "title",
       "examples",
     ]);
+  });
+
+  it("doesn't send anyone to the Edit panel for a site's own component with no fields (C4)", () => {
+    let drawing: OwnDrawing = { problem: "values" };
+    const own = toPuckConfig(
+      withStoredComponents(library, [
+        testComponent("banner0000000000", { label: "Banner", fields: {}, defaults: {} }),
+      ]),
+      undefined,
+      fixedRenderContext(() => ({ ...EDITOR_RENDER_CONTEXT, drawing: () => drawing })),
+    );
+    const Banner = (own.components["custom:banner0000000000"] as ComponentConfig).render as (
+      props: Record<string, unknown>,
+    ) => ReactNode;
+    expect(renderToStaticMarkup(<Banner id="b" />)).toContain(
+      "“Banner” can’t be shown, because something is wrong in its code. You can delete it,",
+    );
+    drawing = { html: '<img src="https://example.com/cake.jpg">' };
+    expect(renderToStaticMarkup(<Banner id="b" />)).toContain(
+      "“Banner” has nothing to show. You can delete it, or ask whoever made it to fix it.",
+    );
   });
 
   it("drops into a slot of wrapping rows both ways, as into a grid (#1372)", () => {

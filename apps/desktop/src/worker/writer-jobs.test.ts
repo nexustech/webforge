@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { testSite } from "@webforge/model/testing";
+import { existsSync, mkdirSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { pngHeader, testSite, webpExtended, webpOf, webpPicture } from "@webforge/model/testing";
 import { ProjectStore, VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
+import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { createWriterJobs, type WriterHandlers, writerHandlers } from "./writer-jobs.js";
 
 // The storage writer's two steps (R13b): preparing reads, checks and hashes a file without
@@ -221,6 +222,65 @@ describe("createWriterJobs", () => {
         reason: "not-text",
       });
     }
+  });
+
+  it("gives a picture a site can't use back to be converted, and refuses what can't be (#2861)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
+    const prepare = (data: Uint8Array, kind?: "image" | "file") =>
+      jobs.prepare(1, "banner.webp", { data }, kind);
+    const webp = webpOf(webpPicture(800, 600));
+
+    expect(await prepare(webp)).toEqual({
+      status: "convert",
+      data: webp,
+      to: {
+        mimeType: "image/jpeg",
+        width: 800,
+        height: 600,
+        orientation: 1,
+        why: { type: true },
+      },
+    });
+    expect(await prepare(webp, "image")).toMatchObject({ status: "convert" });
+    // Where only a document will do, nothing is converted for it first.
+    expect(await prepare(webp, "file")).toEqual({ status: "rejected", reason: "not-file" });
+    expect(await prepare(pngHeader(640, 20_000))).toMatchObject({
+      status: "convert",
+      to: { mimeType: "image/png", width: 524, height: 16_375 },
+    });
+    expect(await prepare(pngHeader(20_000, 10_001))).toEqual({
+      status: "rejected",
+      reason: "too-large",
+    });
+    expect(await prepare(webpOf(webpExtended(80, 60, 0x02)))).toEqual({
+      status: "rejected",
+      reason: "animated",
+    });
+    expect(await prepare(webpOf())).toEqual({ status: "rejected", reason: "unreadable" });
+  });
+
+  it("says a file over the size limit is of the other kind, when it is (#2861)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
+    const large = (name: string, start: Uint8Array) => {
+      const path = join(tempDir(), name);
+      writeFileSync(path, start);
+      truncateSync(path, MAX_MEDIA_BYTES + 1);
+      return { path };
+    };
+    const photo = large("shop.jpg", heroPhoto());
+    const prices = large("prices.pdf", new TextEncoder().encode("%PDF-1.7"));
+    const reasonFor = async (source: { path: string }, kind?: "image" | "file") => {
+      const answer = await jobs.prepare(1, basename(source.path), source, kind);
+      return answer.status === "rejected" ? answer.reason : answer.status;
+    };
+
+    expect(await reasonFor(prices, "image")).toBe("not-image");
+    expect(await reasonFor(photo, "file")).toBe("not-file");
+    // Of the kind wanted, or where either can go, made smaller it would do.
+    expect(await reasonFor(photo, "image")).toBe("too-large");
+    expect(await reasonFor(prices, "file")).toBe("too-large");
+    expect(await reasonFor(photo)).toBe("too-large");
+    expect(await reasonFor(prices)).toBe("too-large");
   });
 
   it("skips a folder, and a file that is gone", async () => {

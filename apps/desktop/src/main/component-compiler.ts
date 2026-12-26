@@ -17,7 +17,12 @@ export const COMPONENT_COMPILER = "Webforge component compiler";
  */
 type CompileFailure = "timeout" | "memory" | "start" | "worker";
 
-type Failed = { readonly type: "component-failed"; readonly reason: CompileFailure };
+type Failed = {
+  readonly type: "component-failed";
+  readonly reason: CompileFailure;
+  /** It ran out of time or memory for the first time: it's tried once more when next asked for. */
+  readonly again?: true;
+};
 
 /** A component's compiled module, why it's refused, or why there's no answer. */
 type ComponentResult = CompileComponentOutcome | Failed;
@@ -152,8 +157,11 @@ export function createComponentCompiler(
     // The reason and no more: never the source, nor what it's called (standards §4).
     log.warn("Webforge could not compile a site's own component", { reason: result.reason });
     if (result.reason === "timeout" || result.reason === "memory") {
-      if (asker.failedOnce.has(key)) asker.kept.set(key, result);
-      else asker.failedOnce.add(key);
+      if (!asker.failedOnce.has(key)) {
+        asker.failedOnce.add(key);
+        return { ...result, again: true } as const;
+      }
+      asker.kept.set(key, result);
     }
     return result;
   };

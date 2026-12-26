@@ -19,8 +19,8 @@ const nothingImported = (): MediaImportResult => ({ status: "imported", items: [
 /** `window.webforge.media`: its calls, and what main sends it. */
 export const mediaApi = (call: CallEntry, listen: Listen, pathOf: PathOfFile): MediaApi => ({
   ...callsOf(call, mediaChannels),
-  onChooseProgress: (listener) => listen(mediaEvents.chooseProgress, listener),
-  async importFiles(sessionId, files) {
+  onImportProgress: (listener) => listen(mediaEvents.importProgress, listener),
+  async importFiles(sessionId, operationId, files) {
     // The paths stay here and in the main process: the renderer only learns which files had none.
     const paths = files.map((file) => {
       try {
@@ -34,7 +34,7 @@ export const mediaApi = (call: CallEntry, listen: Listen, pathOf: PathOfFile): M
     const result =
       found.length === 0
         ? nothingImported()
-        : await call(mediaInternalChannels.importPaths, sessionId, found);
+        : await call(mediaInternalChannels.importPaths, sessionId, operationId, found);
     return { result, withoutPath };
   },
 });
