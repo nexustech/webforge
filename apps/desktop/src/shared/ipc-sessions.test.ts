@@ -169,6 +169,7 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "publish:readHostKey": "a server's key, nothing of the site",
   "publish:chooseKeyFile": "a key file the person chooses, nothing of the site",
   "publish:cancel": "cancels whichever publish is under way",
+  "preview:cancel-save-page": "cancels saving a page by its operation, nothing of the site",
   "publish:open-live": "opens where a publish went live, by its operation, nothing of the site",
   "netlify:status": "whether this build can offer Netlify's sign-in",
   "netlify:sign-in": "a Netlify sign-in, held in main, nothing of the site",

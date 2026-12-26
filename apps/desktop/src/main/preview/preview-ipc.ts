@@ -5,6 +5,7 @@ import {
   PREVIEW_OPEN_WAIT_MS,
   type PreviewPage,
   previewChannels,
+  type SavePageProgress,
   type SavePageResult,
   type VersionPreviewResult,
 } from "../../shared/ipc/preview.js";
@@ -13,6 +14,7 @@ import type { AppFeature } from "../app-feature.js";
 import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
+import { createOperations } from "../operations.js";
 import { recordUsage } from "../usage/usage.js";
 import type { CaptureKind, PageCapture } from "./page-capture.js";
 import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
@@ -67,7 +69,8 @@ export type Preview = {
    * it names what to fix (#2859); one drawing at a time. A `signal`
    * aborted gives it up: before its turn, nothing is built; while it builds, its builder closes;
    * while it's drawn, the signal `draw` was given aborts, as it does when its time is over.
-   * `forPicture` builds the page alone, its images as Media keeps them (#2129, the pipeline's
+   * `onProgress` is told each step of the build, for a person waiting on it (#2909). `forPicture`
+   * builds the page alone, its images as Media keeps them (#2129, the pipeline's
    * `PictureOnly`): for a site's or a version's picture, never a page saved as a picture or a PDF.
    */
   render<T>(
@@ -235,6 +238,12 @@ export type PageSaves = {
   readonly write: (path: string, data: Uint8Array) => Promise<void>;
 };
 
+/** One page being saved (#2909): what cancels it, and who is told how far it has come. */
+type PageSaving = {
+  readonly signal: AbortSignal;
+  readonly onProgress: (progress: SavePageProgress) => void;
+};
+
 /** Why a file couldn't be written, as the person is told it. */
 function writeFailure(error: unknown): "not-allowed" | "disk-full" | "write" {
   const code = error instanceof Error && "code" in error ? String(error.code) : undefined;
@@ -247,8 +256,10 @@ function writeFailure(error: unknown): "not-allowed" | "disk-full" | "write" {
 
 /**
  * Saves a page as a picture or a PDF (5.22): asks where first, so a cancel draws and writes
- * nothing; then draws the site as it is now and writes the file there. Failures are logged by
- * code, never with the page or the path.
+ * nothing; then draws the site as it is now and writes the file there, telling `onProgress` how far
+ * it has come from the moment the file is chosen (#2909). Aborted by `signal` before the file is
+ * written, it ends at once, `canceled`, and writes nothing. Failures are logged by code, never with
+ * the page or the path.
  */
 export async function savePage(
   preview: Pick<Preview, "render">,
@@ -261,12 +272,23 @@ export async function savePage(
     readonly width: number;
     readonly kind: CaptureKind;
   },
+  { signal, onProgress }: PageSaving,
 ): Promise<SavePageResult> {
   const path = await saves.chooseFile(page.name, page.kind);
   if (path === undefined) return { status: "canceled" };
-  const { drawn, problem } = await preview.render(sessionId, site, page.page, (url, signal) =>
-    saves.capture(url, page.width, page.kind, signal),
+  onProgress({ stage: "starting" });
+  const { drawn, problem } = await preview.render(
+    sessionId,
+    site,
+    page.page,
+    (url, drawing) => {
+      onProgress({ stage: "drawing" });
+      return saves.capture(url, page.width, page.kind, drawing);
+    },
+    { signal, onProgress },
   );
+  // Cancelled, even as the drawing finished: nothing is written, and nothing went wrong.
+  if (signal.aborted) return { status: "canceled" };
   if (problem !== undefined) return failedRunResult(problem);
   if (drawn === undefined) return { status: "failed", reason: "draw" };
   try {
@@ -286,6 +308,8 @@ export const writePageFile = (path: string, data: Uint8Array) => writeFile(path,
 export type PreviewFeatureDeps = {
   readonly preview: Preview;
   readonly saves: PageSaves;
+  /** Tells the window how far saving a page has come, by its operation (#2909). */
+  readonly sendSaveProgress: (operationId: string, progress: SavePageProgress) => void;
 };
 
 /**
@@ -293,9 +317,10 @@ export type PreviewFeatureDeps = {
  * and worker stopped when the site closes, replaced by a hand-off or as Webforge quits.
  */
 export function previewFeature(deps: PreviewFeatureDeps): AppFeature {
+  const saving = createOperations();
   return {
     register(ipc, isTrustedSender) {
-      const { preview, saves } = deps;
+      const { preview, saves, sendSaveProgress } = deps;
       registerDomain(ipc, isTrustedSender, previewChannels, {
         open: (sessionId, site, page) =>
           timedPreview("computer", site, () => preview.open(sessionId, site, page)),
@@ -315,7 +340,19 @@ export function previewFeature(deps: PreviewFeatureDeps): AppFeature {
         stopPhone: async () => {
           await preview.stopPhone();
         },
-        savePage: (sessionId, site, page) => savePage(preview, saves, sessionId, site, page),
+        savePage: (sessionId, site, page, operationId) =>
+          saving.run<SavePageResult>(
+            operationId,
+            () => ({ status: "canceled" }),
+            (signal) =>
+              savePage(preview, saves, sessionId, site, page, {
+                signal,
+                onProgress: (progress) => sendSaveProgress(operationId, progress),
+              }),
+          ),
+        cancelSavePage: (operationId) => {
+          saving.cancel(operationId);
+        },
       });
     },
     site: {

@@ -1,4 +1,5 @@
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
+import { type BuildProgress, buildProgressSchema } from "../../shared/ipc/site.js";
 import { BUILD_IDLE_MS, createWorkerChannel, type ReadMedia } from "../worker-channel.js";
 import type { WorkerProcess } from "../worker-process.js";
 
@@ -8,6 +9,8 @@ export type PreviewBuilderOptions = {
   readonly readMedia: ReadMedia;
   /** Told each build's validated outcome, in the order they finish. */
   readonly onBuilt: (outcome: PreviewOutcome) => void;
+  /** Told each step of a build whose job asks for them (`everyStep`, #2909). */
+  readonly onProgress?: ((progress: BuildProgress) => void) | undefined;
   /** How long a build may go without progress. */
   readonly idleMs?: number;
 };
@@ -48,14 +51,26 @@ export function createPreviewBuilder(
     const job = waiting;
     waiting = undefined;
     building = true;
-    void channel.run(job, { idleMs, readMedia: options.readMedia }).then((result) => {
-      building = false;
-      if (closed) return;
-      options.onBuilt(
-        result.ok ? result.outcome : { type: "preview-failed", detail: result.reason },
-      );
-      next();
-    });
+    const { readMedia, onProgress } = options;
+    void channel
+      .run(job, {
+        idleMs,
+        readMedia,
+        // A build's own stages: the worker sends nothing else for a preview.
+        onProgress: (progress) => {
+          if (job.everyStep !== true) return;
+          const own = buildProgressSchema.safeParse(progress);
+          if (own.success) onProgress?.(own.data);
+        },
+      })
+      .then((result) => {
+        building = false;
+        if (closed) return;
+        options.onBuilt(
+          result.ok ? result.outcome : { type: "preview-failed", detail: result.reason },
+        );
+        next();
+      });
   };
 
   return {

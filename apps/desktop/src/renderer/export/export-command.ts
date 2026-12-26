@@ -10,7 +10,7 @@ import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
 import type { ExportChoices, ExportProgress, ExportRequest } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
-import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
+import { buildProgressText, gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure } from "../editor/image-file-name.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -48,14 +48,10 @@ export function exportFailure(
 /** What an export has reached, under the toast's "Exporting…"; images and pages count from 1. */
 export function progressText(progress: ExportProgress): string {
   switch (progress.stage) {
-    case "images":
-    case "pages":
-      return t(`export.progress.${progress.stage}`, {
-        done: Math.min(progress.done + 1, progress.total),
-        total: progress.total,
-      });
+    case "writing":
+      return t("export.progress.writing");
     default:
-      return t(`export.progress.${progress.stage}`);
+      return buildProgressText(progress);
   }
 }
 

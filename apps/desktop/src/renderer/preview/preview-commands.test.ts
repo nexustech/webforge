@@ -1,9 +1,15 @@
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { newId } from "@webforge/model";
 import { testImage } from "@webforge/model/testing";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { PhoneAddress, PreviewApi } from "../../shared/ipc/preview.js";
+import type {
+  PhoneAddress,
+  PreviewApi,
+  SavePageProgress,
+  SavePageResult,
+} from "../../shared/ipc/preview.js";
 import type { TrustApi } from "../../shared/ipc/trust.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { type CodeDecision, createCodeTrust } from "../editor/code-trust.js";
@@ -17,7 +23,12 @@ import type { PhoneState } from "./PhonePreviewDialog.js";
 import { PREVIEW_UPDATE_MS, previewPageOf, registerPreviewCommands } from "./preview-commands.js";
 
 // What the person is told: an error, or a page saved.
-const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+const toast = vi.hoisted(() => ({
+  error: vi.fn(),
+  success: vi.fn(),
+  loading: vi.fn(),
+  dismiss: vi.fn(),
+}));
 vi.mock("@webforge/editor-ui", async (original) => ({
   ...(await original<typeof import("@webforge/editor-ui")>()),
   toast,
@@ -26,12 +37,16 @@ vi.mock("@webforge/editor-ui", async (original) => ({
 beforeEach(() => {
   vi.useFakeTimers();
   setFailureLog(async () => null);
-  toast.error.mockClear();
-  toast.success.mockClear();
+  for (const told of Object.values(toast)) told.mockClear();
 });
 afterEach(() => {
   vi.useRealTimers();
 });
+
+type SaveListener = Parameters<PreviewApi["onSavePageProgress"]>[0];
+
+/** A message of its own: no notice was up for it to take the place of. */
+const NOT_A_NOTICE = { description: null };
 
 /** The starter site with an About page in a Services folder. */
 function siteWithAbout() {
@@ -56,6 +71,11 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
   const phoneStopped = () => {
     for (const listener of phoneStoppedListeners) listener();
   };
+  const saveListeners = new Set<SaveListener>();
+  /** Main telling how far save `operationId` has come. */
+  const saveReached = (operationId: string, progress: SavePageProgress) => {
+    for (const listener of saveListeners) listener(operationId, progress);
+  };
   const api = {
     open: vi.fn<PreviewApi["open"]>(async () => "opened"),
     nextOpened: vi.fn<PreviewApi["nextOpened"]>(async () => null),
@@ -75,6 +95,11 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
       return () => phoneStoppedListeners.delete(listener);
     },
     onSitePicture: () => () => undefined,
+    cancelSavePage: vi.fn<PreviewApi["cancelSavePage"]>(async () => null),
+    onSavePageProgress: (listener: SaveListener) => {
+      saveListeners.add(listener);
+      return () => saveListeners.delete(listener);
+    },
   };
   const phoneState = createStore<PhoneState>(() => ({ status: "closed" }));
   // How many listen to the phone's dialog: the commands do, until they're removed (#2581).
@@ -121,6 +146,8 @@ function setUp(phone: PhoneAddress = { status: "ready", url: "http://192.168.1.2
     phoneStopped,
     phoneStoppedListeners,
     listening,
+    saveReached,
+    saveListeners,
   };
 }
 
@@ -202,6 +229,8 @@ describe("registerPreviewCommands: the site's code (#649)", () => {
       savePage: vi.fn<PreviewApi["savePage"]>(async () => ({ status: "canceled" })),
       onPhoneStopped: () => () => undefined,
       onSitePicture: () => () => undefined,
+      cancelSavePage: vi.fn<PreviewApi["cancelSavePage"]>(async () => null),
+      onSavePageProgress: () => () => undefined,
     };
     const remove = registerPreviewCommands(registry, {
       session,
@@ -346,7 +375,9 @@ describe("registerPreviewCommands (3.2)", () => {
       toast.error.mockClear();
       api.savePage.mockResolvedValueOnce({ status: "failed", ...result });
       await runSettled(registry, COMMAND_IDS.savePagePdf);
-      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith(words));
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(words, NOT_A_NOTICE),
+      );
     }
   });
 
@@ -365,7 +396,10 @@ describe("registerPreviewCommands (3.2)", () => {
     await runSettled(registry, COMMAND_IDS.savePageImage);
 
     await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("“Full menu.png”")),
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining("“Full menu.png”"),
+        NOT_A_NOTICE,
+      ),
     );
   });
 
@@ -422,7 +456,9 @@ describe("registerPreviewCommands (3.2)", () => {
       api.savePage.mockResolvedValueOnce({ status: "failed", reason });
       await runSettled(registry, COMMAND_IDS.savePagePdf);
       // Said once (#2596).
-      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith(words));
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(words, NOT_A_NOTICE),
+      );
     }
 
     // A picture that couldn't be drawn says so.
@@ -432,6 +468,7 @@ describe("registerPreviewCommands (3.2)", () => {
     await vi.waitFor(() =>
       expect(toast.error).toHaveBeenCalledExactlyOnceWith(
         "Webforge couldn't draw the page. Try again in a moment.",
+        NOT_A_NOTICE,
       ),
     );
 
@@ -452,6 +489,7 @@ describe("registerPreviewCommands (3.2)", () => {
     await vi.waitFor(() => expect(logged).toEqual(["preview.savePage"]));
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       "Webforge couldn't draw the page. Try again in a moment.",
+      NOT_A_NOTICE,
     );
     expect(toast.success).not.toHaveBeenCalled();
     // Both saves are on again.
@@ -787,4 +825,144 @@ describe("Preview on Phone's late answers (#2581)", () => {
     expect(registry.get(COMMAND_IDS.stopPhonePreview)).toBeUndefined();
     expect(registry.get(COMMAND_IDS.showPhonePreview)).toBeUndefined();
   });
+});
+
+describe("saving a page, followed and cancelled (#2909)", () => {
+  /** Save Page as PDF run, and main's side of it: how far it has come, and its answer. */
+  async function saving() {
+    const made = setUp();
+    const { promise, resolve, reject } = Promise.withResolvers<SavePageResult>();
+    made.api.savePage.mockReturnValueOnce(promise);
+    await runSettled(made.registry, COMMAND_IDS.savePagePdf);
+    const operationId = made.api.savePage.mock.calls[0]?.[3] ?? "";
+    /** Lets promises answer, and `ms` go by. */
+    const wait = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+    return {
+      ...made,
+      operationId,
+      wait,
+      reached: async (progress: SavePageProgress) => {
+        made.saveReached(operationId, progress);
+        await wait();
+      },
+      answer: async (result: SavePageResult) => {
+        resolve(result);
+        await wait();
+      },
+      fail: async () => {
+        reject(new Error("gone"));
+        await wait();
+      },
+      /** The notice as it was last put up. */
+      notice: () => {
+        const [title, options] = toast.loading.mock.lastCall ?? [];
+        return { title, ...options };
+      },
+      /** Whether both saves can be chosen. */
+      bothOn: () =>
+        [COMMAND_IDS.savePageImage, COMMAND_IDS.savePagePdf].every(
+          (id) => made.registry.get(id)?.enabled !== false,
+        ),
+    };
+  }
+
+  it("shows no notice over the dialog; then, after a second, how far the save has come", async () => {
+    const { reached, wait, notice, saveReached } = await saving();
+    await wait(60_000);
+    // Another save's progress isn't this one's.
+    saveReached("99999999-9999-4999-8999-999999999999", { stage: "drawing" });
+    await wait(LOADING_DELAY_MS);
+    expect(toast.loading).not.toHaveBeenCalled();
+
+    await reached({ stage: "starting" });
+    await wait(LOADING_DELAY_MS - 1);
+    expect(toast.loading).not.toHaveBeenCalled();
+    await wait(1);
+    expect(notice()).toMatchObject({
+      title: "Saving the page…",
+      description: "Getting ready",
+      action: { label: "Cancel" },
+    });
+    await reached({ stage: "images", done: 11, total: 60 });
+    expect(notice().description).toBe("Preparing image 12 of 60");
+    await reached({ stage: "drawing" });
+    expect(notice().description).toBe("Drawing the page");
+  });
+
+  it("puts the outcome in the notice's place, with no Cancel left on it", async () => {
+    const saved = await saving();
+    await saved.reached({ stage: "starting" });
+    await saved.wait(LOADING_DELAY_MS);
+    const { id } = saved.notice();
+    expect(id).toBeDefined();
+    await saved.answer({ status: "saved", fileName: "About.pdf", cut: false });
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Saved “About.pdf”", {
+      id,
+      action: null,
+      description: "The page as Preview shows it, 375 pixels wide.",
+    });
+    expect(saved.saveListeners.size).toBe(0);
+
+    const failed = await saving();
+    await failed.reached({ stage: "starting" });
+    await failed.wait(LOADING_DELAY_MS);
+    await failed.answer({ status: "failed", reason: "not-allowed" });
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      "Webforge isn't allowed to save there. Choose another folder.",
+      { id: failed.notice().id, action: null, description: null },
+    );
+  });
+
+  it("cancels its own save, says it's stopping, then goes, with nothing else said", async () => {
+    const { api, reached, answer, wait, notice, operationId, bothOn } = await saving();
+    await reached({ stage: "drawing" });
+    await wait(LOADING_DELAY_MS);
+    const { id, action } = notice();
+    action.onClick({ preventDefault: () => undefined });
+    expect(api.cancelSavePage).toHaveBeenCalledExactlyOnceWith(operationId);
+    expect(notice()).toMatchObject({ title: "Cancelling…", id, description: null, action: null });
+    expect(bothOn()).toBe(false);
+
+    await answer({ status: "canceled" });
+    expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith(id);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(bothOn()).toBe(true);
+  });
+
+  it.each([
+    [
+      "saved",
+      { status: "saved", fileName: "About.pdf", cut: false },
+      { success: ["Saved “About.pdf”"], error: [] },
+    ],
+    [
+      "failed",
+      { status: "failed", reason: "draw" },
+      {
+        success: [],
+        error: ["Webforge couldn't make the PDF. Try again, or save the page as an image."],
+      },
+    ],
+    ["cancelled", { status: "canceled" }, { success: [], error: [] }],
+    [
+      "a call that throws",
+      undefined,
+      { success: [], error: ["Webforge couldn't draw the page. Try again in a moment."] },
+    ],
+  ] as const)(
+    "over within a second (%s), says its own words once and shows no notice, then or later",
+    async (_ending, result, said) => {
+      const { reached, answer, fail, wait, bothOn } = await saving();
+      await reached({ stage: "starting" });
+      await wait(LOADING_DELAY_MS / 2);
+      if (result === undefined) await fail();
+      else await answer(result);
+      const titles = (told: typeof toast.error) => told.mock.calls.map(([title]) => title);
+      expect({ success: titles(toast.success), error: titles(toast.error) }).toEqual(said);
+      await wait(2 * LOADING_DELAY_MS);
+      expect(toast.loading).not.toHaveBeenCalled();
+      expect(bothOn()).toBe(true);
+    },
+  );
 });

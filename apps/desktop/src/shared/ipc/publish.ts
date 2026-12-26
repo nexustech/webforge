@@ -15,6 +15,7 @@ import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { whatToFixSchema } from "../what-to-fix.js";
 import { STALE_REASONS, sessionIdSchema, siteFailure } from "./project.js";
+import { buildProgressSchema } from "./site.js";
 
 /**
  * Why a connection test failed: the publisher's codes (`PUBLISH_ERROR_CODES`), each worded by the
@@ -86,17 +87,18 @@ const keyFileResultSchema = z.discriminatedUnion("status", [
 export type KeyFileResult = z.infer<typeof keyFileResultSchema>;
 
 /**
- * How far a publish has come (4.5): the build's stages as an export's, then comparing with what
+ * How far a publish has come (4.5): its build, then comparing with what
  * the host has (`preparing`), each file sent (`uploading`, which one of how many), and the live
  * site's check (`verifying`).
  */
 export const publishProgressSchema = z.discriminatedUnion("stage", [
+  buildProgressSchema,
   z.strictObject({
-    stage: z.enum(["images", "pages", "uploading"]),
+    stage: z.literal("uploading"),
     done: z.int().nonnegative(),
     total: z.int().nonnegative(),
   }),
-  z.strictObject({ stage: z.enum(["styles", "fonts", "preparing", "verifying"]) }),
+  z.strictObject({ stage: z.enum(["preparing", "verifying"]) }),
 ]);
 
 /** How far a publish has come. */

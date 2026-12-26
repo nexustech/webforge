@@ -165,16 +165,25 @@ const exportResultSchema = z.discriminatedUnion("status", [
 export type ExportResult = z.infer<typeof exportResultSchema>;
 
 /**
- * How far an export has come (3.1): the stage it has started, and for images and pages which one
- * (from 0) of how many. `writing` is the folder being written.
+ * How far a build of the site has come (3.1), whatever it's for: the stage it has started, and for
+ * images and pages which one (from 0) of how many.
  */
-export const exportProgressSchema = z.discriminatedUnion("stage", [
+export const buildProgressSchema = z.discriminatedUnion("stage", [
   z.strictObject({
     stage: z.enum(["images", "pages"]),
     done: z.int().nonnegative(),
     total: z.int().nonnegative(),
   }),
-  z.strictObject({ stage: z.enum(["styles", "fonts", "writing"]) }),
+  z.strictObject({ stage: z.enum(["styles", "fonts"]) }),
+]);
+
+/** How far a build of the site has come. */
+export type BuildProgress = z.infer<typeof buildProgressSchema>;
+
+/** How far an export has come (3.1): its build, then the folder or ZIP being written (`writing`). */
+export const exportProgressSchema = z.discriminatedUnion("stage", [
+  buildProgressSchema,
+  z.strictObject({ stage: z.literal("writing") }),
 ]);
 
 /** How far an export has come. */
