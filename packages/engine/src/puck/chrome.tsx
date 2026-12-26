@@ -346,6 +346,10 @@ ${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR_GROUP}:first-of-type:not(:last-of-
   border-inline-end: var(--puck-border-width-hairline) solid
     var(--puck-actionbar-color-separator, var(--puck-color-border-inverse));
 }
+/* The format menu's own lists look off when they are, as Puck's buttons beside them do (#2801). */
+${RICH_TEXT_MENU} select:disabled {
+  opacity: var(--puck-actionbar-opacity-action-disabled, 0.54);
+}
 /*
  * A hovered element shows its name chip there too (SP-1): only the chip, which takes no clicks, so
  * the selected element's bar under it keeps them (Puck lets everything in its overlays take clicks).

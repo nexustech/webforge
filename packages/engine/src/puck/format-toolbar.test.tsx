@@ -4,6 +4,7 @@ import { reason } from "@webforge/i18n";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { applyChromeStyles } from "./chrome.js";
 import { TIP_ATTRIBUTE, WHY_ATTRIBUTE } from "./frame-tooltips.js";
 import { createFormatToolbar } from "./rich-text.js";
 
@@ -97,6 +98,24 @@ describe("the format toolbar's controls for selected text (#2801)", () => {
     await draw(editor);
     expect(link()?.disabled).toBe(false);
     expect(whyOf(link())).toBeNull();
+  });
+
+  it("draws Rewrite… as off only while it is, as Puck draws its own buttons", async () => {
+    const stop = applyChromeStyles(document, document);
+    try {
+      const editor = editorWith("<p>Opening times</p>");
+      editor.commands.setTextSelection(3);
+      await draw(editor);
+      const opacity = () => {
+        const control = rewrite();
+        return control === null ? null : getComputedStyle(control).opacity;
+      };
+      expect(opacity()).toBe("0.54");
+      await act(async () => editor.commands.setTextSelection({ from: 1, to: 8 }));
+      expect(opacity()).not.toBe("0.54");
+    } finally {
+      stop();
+    }
   });
 
   it("follows the caret into a link and out of it", async () => {
