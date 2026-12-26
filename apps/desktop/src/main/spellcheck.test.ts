@@ -1,4 +1,5 @@
-import type { BrowserWindow, ContextMenuParams, MenuItemConstructorOptions } from "electron";
+import { EventEmitter } from "node:events";
+import type { App, BrowserWindow, ContextMenuParams, MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { appChannels } from "../shared/ipc/app.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
@@ -10,6 +11,7 @@ import {
   spellCheckAvailable,
   spellCheckFeature,
   spellCheckLanguageFor,
+  stopDictionaryDownloads,
 } from "./spellcheck.js";
 
 const EDIT_FLAGS = {
@@ -138,15 +140,10 @@ describe("spell check languages", () => {
     const session = {
       availableSpellCheckerLanguages: windows,
       setSpellCheckerLanguages: vi.fn(),
-      setSpellCheckerDictionaryDownloadURL: vi.fn(),
     };
     spellCheckFeature({ session, platform: "win32", systemLanguages: [] }).register?.(
       fake.ipc,
       trustedSender,
-    );
-    // Dictionaries are never downloaded: the system's own checkers only.
-    expect(session.setSpellCheckerDictionaryDownloadURL).toHaveBeenCalledWith(
-      "http://127.0.0.1:9/",
     );
 
     await expect(fake.invoke(appChannels.setSpellCheckLanguage, "fr")).resolves.toBeNull();
@@ -159,6 +156,35 @@ describe("spell check languages", () => {
     );
 
     expect(session.setSpellCheckerLanguages.mock.calls).toEqual([[["fr-FR"]]]);
+  });
+});
+
+describe("stopDictionaryDownloads (#2888)", () => {
+  /** What each session `platform`'s app makes is told, as it's made. */
+  function made(platform: NodeJS.Platform) {
+    const app = new EventEmitter();
+    stopDictionaryDownloads(app as unknown as App, platform);
+    return ["the editor's", "a hidden view's"].map(() => {
+      const session = {
+        setSpellCheckerDictionaryDownloadURL: vi.fn(),
+        setSpellCheckerLanguages: vi.fn(),
+      };
+      app.emit("session-created", session);
+      return {
+        address: session.setSpellCheckerDictionaryDownloadURL.mock.calls,
+        languages: session.setSpellCheckerLanguages.mock.calls,
+      };
+    });
+  }
+
+  it("gives every session an address nothing listens on, and leaves Windows its languages", () => {
+    const told = { address: [["http://127.0.0.1:9/"]], languages: [] };
+    expect(made("win32")).toEqual([told, told]);
+  });
+
+  it("gives Linux, which has no spell check, no language to ask a dictionary for", () => {
+    const told = { address: [["http://127.0.0.1:9/"]], languages: [[[]]] };
+    expect(made("linux")).toEqual([told, told]);
   });
 });
 

@@ -75,7 +75,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const primaryInstance = claimInstance(app);
   // Local crash reports first, so even a failing start-up leaves one (F-SITE-7).
   const crashReports = parts.startCrashReports(primaryInstance);
-  prepareRenderers(app, protocol, appUrl);
+  prepareRenderers(app, protocol, appUrl, process.platform);
 
   // The editor's window: never the Help window, nor one no one sees (#1561).
   const lifecycle = new AppLifecycle(() => editorWindows(BrowserWindow, helpWindows));

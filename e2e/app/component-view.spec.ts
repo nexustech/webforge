@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { crashReportFiles } from "../app-output.js";
 import { closeEditorWindow, hiddenWindows } from "./hidden-windows.js";
 import { isRunning, type WebforgeApp } from "./launch.js";
+import { networkUse } from "./net-log.js";
 import { drawOwn, ownComponent, trustSources } from "./own-components.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -247,68 +248,6 @@ test("a hostile component reaches nothing: no network, no storage, no page, noth
     udp.close();
   }
 });
-
-type NetLogEvent = {
-  readonly type: number;
-  readonly phase: number;
-  readonly source: { readonly id: number; readonly type: number };
-  readonly params?: { readonly address?: string; readonly source_dependency?: { id: number } };
-};
-
-/**
- * What a net log says was looked up, connected to or sent: each event's type and what it was for,
- * with what its source did first, and what that was opened by, so a failure names who it was.
- */
-function networkUse(log: string): string[] {
-  const { constants, events } = JSON.parse(log) as {
-    constants: { logEventTypes: Record<string, number>; logSourceType: Record<string, number> };
-    events: NetLogEvent[];
-  };
-  const byId = (ids: Record<string, number>) =>
-    new Map(Object.entries(ids).map(([name, id]) => [id, name]));
-  const names = byId(constants.logEventTypes);
-  const sources = byId(constants.logSourceType);
-  expect(events.length).toBeGreaterThan(0);
-  // The log is of the whole app's network. Chromium looks for the computer's proxy (WPAD) when it
-  // likes, and tries first whether there's IPv6: a UDP socket connected to this address, which
-  // sends nothing. One opened since the log began that sent anything, or a component's own names,
-  // would still be listed.
-  const tried = new Set(
-    events
-      .filter(({ params }) => params?.address === "[2001:4860:4860::8888]:443")
-      .map(({ source }) => source.id),
-  );
-  // And Chromium may still be using a socket of its own from before the log began, such as the one it
-  // fetches a spelling dictionary with. Every socket's first event is that it's alive (phase 1), so
-  // one without it isn't the component's, which is first drawn once the log has begun. Were the event
-  // renamed, every socket would count as older, and nothing sent would ever be listed.
-  expect(constants.logEventTypes).toHaveProperty("SOCKET_ALIVE");
-  const opened = new Set(
-    events
-      .filter(({ type, phase }) => names.get(type) === "SOCKET_ALIVE" && phase === 1)
-      .map(({ source }) => source.id),
-  );
-  const describeEvent = ({ type, params }: NetLogEvent) =>
-    `${names.get(type) ?? type} ${JSON.stringify(params ?? {}).slice(0, 300)}`;
-  const from = (id: number, seen: readonly number[] = []): string => {
-    const own = events.filter(({ source }) => source.id === id);
-    const first = own.slice(0, 5).map(describeEvent).join("; ");
-    const by = own.find(({ params }) => params?.source_dependency)?.params?.source_dependency?.id;
-    const line = `${sources.get(own[0]?.source.type ?? -1) ?? "source"} ${id}: ${first}`;
-    if (by === undefined || seen.includes(by) || seen.length > 4) return line;
-    return `${line} <- ${from(by, [...seen, id])}`;
-  };
-  return events.flatMap((event) => {
-    const { type, source, params } = event;
-    const name = names.get(type) ?? "";
-    if (name === "UDP_BYTES_SENT" && !opened.has(source.id)) return [];
-    if (name === "UDP_CONNECT" && tried.has(source.id)) return [];
-    const connects = /^(TCP_CONNECT_ATTEMPT|UDP_CONNECT|UDP_BYTES_SENT)$/.test(name);
-    const looksUp =
-      /HOST_RESOLVER|DNS_TRANSACTION/.test(name) && JSON.stringify(params ?? {}).includes("leak");
-    return connects || looksUp ? [`${describeEvent(event)}, from ${from(source.id)}`] : [];
-  });
-}
 
 /** Every view's process while `work` is under way, and what it came to. */
 async function viewsDuring<R>(app: WebforgeApp, work: Promise<R>): Promise<[R, Set<number>]> {

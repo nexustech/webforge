@@ -13,6 +13,7 @@ import { logFailure } from "./log.js";
 import type { PreferencesStore } from "./preferences.js";
 import { hardenSession, hardenWebContents } from "./security.js";
 import type { SiteFonts } from "./site/site-fonts.js";
+import { stopDictionaryDownloads } from "./spellcheck.js";
 import { windowBackground } from "./window-options.js";
 
 /**
@@ -73,11 +74,15 @@ export function helpWindowsFor(
   });
 }
 
-/** Before "ready": every renderer sandboxed and kept on the app's own page, and the app's schemes. */
+/**
+ * Before "ready": every renderer sandboxed and kept on the app's own page, the app's schemes, and
+ * no session downloading a spelling dictionary.
+ */
 export function prepareRenderers(
   app: Pick<App, "enableSandbox" | "on">,
   protocol: Pick<Protocol, "registerSchemesAsPrivileged">,
   appUrl: string,
+  platform: NodeJS.Platform,
 ): void {
   // Sandbox every renderer, including any created later by dependencies.
   app.enableSandbox();
@@ -99,6 +104,7 @@ export function prepareRenderers(
   app.on("web-contents-created", (_event, contents) => {
     hardenWebContents(contents, appUrl);
   });
+  stopDictionaryDownloads(app, platform);
 }
 
 /** What {@link prepareSession} sets up, once Electron is ready. */
