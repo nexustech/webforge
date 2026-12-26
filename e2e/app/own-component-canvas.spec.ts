@@ -7,8 +7,9 @@ import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, showDevice } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
 import { editor } from "./editor.js";
+import { watchHiddenWindows } from "./hidden-windows.js";
 import { storedOwn, trustSources } from "./own-components.js";
-import { CANVAS_AREA } from "./selectors.js";
+import { CANVAS_AREA, CANVAS_COVER } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
@@ -73,9 +74,6 @@ const test = fixture.extend({
     await use({ ...launch, args: [...(launch.args ?? []), sitePath] });
   },
 });
-
-/** What covers the canvas until it shows the site styled (`CanvasCover`). */
-const COVER = `${CANVAS_AREA}-cover`;
 
 /** `inner`'s box, which must be inside `outer`'s, to a pixel's rounding. */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -209,42 +207,31 @@ test("keeps what it draws inside its place on the page", async ({ page, relaunch
   }).toPass();
 });
 
-test.describe("Components that never finish drawing", () => {
+fixture.describe("Components that never finish drawing", () => {
   const HANGING = ["one", "two", "three"].map((name, index) =>
     storedOwn(`hangs${index}`.padEnd(16, "0"), `Hangs ${name}`, "for (;;) {}"),
   );
-  const hanging = test.extend({
-    launch: async ({ launch, folder }, use) => {
-      const sitePath = join(folder, "Hanging.wforge");
-      writeSite(sitePath, {
-        name: "Hanging",
-        build: (site) => {
-          contentOf(site).unshift({
-            type: "Section",
-            props: {
-              id: "ours",
-              content: [{ type: "Heading", props: { id: "heading", text: "Open today" } }],
-            },
-          });
-          for (const component of HANGING) {
-            site.components[component.id] = component;
-            contentOf(site).push(own(component, `on-${component.id}`, ""));
-          }
-        },
-      });
-      await use({ ...launch, args: [sitePath] });
+  fixture.use({
+    siteFile: {
+      name: "Hanging",
+      build: (site) => {
+        contentOf(site).unshift({
+          type: "Section",
+          props: {
+            id: "ours",
+            content: [{ type: "Heading", props: { id: "heading", text: "Open today" } }],
+          },
+        });
+        for (const component of HANGING) {
+          site.components[component.id] = component;
+          contentOf(site).push(own(component, `on-${component.id}`, ""));
+        }
+      },
     },
   });
 
-  /** Notes, as the app starts, when its first hidden view is made and when its canvas shows. */
-  const watchStart = async (app: ElectronApplication) => {
-    await app.evaluate(({ app: own }) => {
-      own.on("web-contents-created", (_event, contents) => {
-        contents.on("did-start-navigation", ({ url }) => {
-          if (url.startsWith("webforge-component:")) process.env.FIRST_VIEW ??= `${Date.now()}`;
-        });
-      });
-    });
+  /** Notes, as the app starts, when its canvas shows. */
+  const watchCover = async (app: ElectronApplication) => {
     const page = await app.firstWindow();
     await page.evaluate(
       ([area, cover]) => {
@@ -255,22 +242,28 @@ test.describe("Components that never finish drawing", () => {
         };
         look();
       },
-      [CANVAS_AREA, COVER] as const,
+      [CANVAS_AREA, CANVAS_COVER] as const,
     );
   };
 
-  hanging(
+  fixture(
     "hold up neither the site's opening nor its editing (S42)",
     async ({ page, relaunch }) => {
       // Each is given 3 s beside the others, then 10 s alone.
-      hanging.slow();
+      fixture.slow();
       await expect(editor(page).canvas.getByText("keep the code in “Hangs one”")).toBeVisible();
       await trustSources(
         page,
         HANGING.map(({ source }) => source),
       );
 
-      const { app, page: again } = await relaunch({ afterStart: watchStart });
+      let views: Awaited<ReturnType<typeof watchHiddenWindows>> | undefined;
+      const { page: again } = await relaunch({
+        afterStart: async (app) => {
+          views = await watchHiddenWindows(app, "webforge-component:");
+          await watchCover(app);
+        },
+      });
       const { canvas, right } = editor(again);
       const heading = canvas.getByRole("heading", { name: "Open today" });
       await expect(heading).toBeVisible();
@@ -280,7 +273,7 @@ test.describe("Components that never finish drawing", () => {
       for (const notice of waiting) await expect(notice).toBeVisible();
 
       // The first is being drawn. The canvas showed the site before there was a view to draw it in.
-      const firstView = () => app.evaluate(() => Number(process.env.FIRST_VIEW ?? 0));
+      const firstView = async () => (await views?.())?.[0]?.at ?? 0;
       await expect.poll(firstView).toBeGreaterThan(0);
       const shown = Number(await again.locator("html").getAttribute("data-canvas-shown"));
       expect(shown).toBeGreaterThan(0);

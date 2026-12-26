@@ -241,11 +241,11 @@ export function createOwnDrawings({
     /** Shows `next` in the place of `nodeId`, once it's styled. Returns whether that's a change. */
     const show = (nodeId: string, next: OwnDrawing): boolean => {
       if (held.get(nodeId) === next) return false;
-      if (shown.get(nodeId) === next || isStyled(next)) {
+      const same = shown.get(nodeId) === next;
+      if (same || isStyled(next)) {
         drop(nodeId);
-        if (shown.get(nodeId) === next) return false;
         shown.set(nodeId, next);
-        return true;
+        return !same;
       }
       held.set(nodeId, next);
       // From the first that waits: typing on mustn't put it off.
@@ -393,10 +393,18 @@ export function createOwnDrawings({
   return { classes, styledWith: (names) => styled.setState(names, true), connect };
 }
 
+/** Each drawing's classes, found once: it's asked about as it comes, and at each compile it waits for. */
+const classesFound = new WeakMap<OwnDrawing, readonly string[]>();
+
 /** The classes in `drawing` as it's shown, and none for one that isn't. */
-function classesOf(drawing: OwnDrawing): string[] {
+function classesOf(drawing: OwnDrawing): readonly string[] {
+  const known = classesFound.get(drawing);
+  if (known !== undefined) return known;
   const shown = cleanedDrawing(drawing);
-  return "html" in shown ? [...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)] : [];
+  const found =
+    "html" in shown ? [...new Set([...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)])] : [];
+  classesFound.set(drawing, found);
+  return found;
 }
 
 /** Whether page `pageId` shows the same of `before` and `after`, as far as drawings go. */
