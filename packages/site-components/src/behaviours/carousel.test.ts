@@ -19,8 +19,13 @@ const slide = (n: number): NodeDoc => ({
   props: { id: `slide-${n}`, text: `Slide ${n}`, name: "" },
 });
 
-/** A page of its own with a Carousel of `count` slides, and `carousel.js` run on it. */
-function page(props: Record<string, unknown> = {}, count = 3, reducedMotion = false) {
+/** A page of its own with a Carousel of `count` slides, with `attributes` set on it, and `carousel.js` run. */
+function page(
+  props: Record<string, unknown> = {},
+  count = 3,
+  reducedMotion = false,
+  attributes: Readonly<Record<string, string>> = {},
+) {
   const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
@@ -45,6 +50,9 @@ function page(props: Record<string, unknown> = {}, count = 3, reducedMotion = fa
   });
   const track = document.querySelector<HTMLElement>("[data-wf-carousel-track]");
   if (track === null) throw new Error("No track");
+  for (const [name, value] of Object.entries(attributes)) {
+    document.querySelector("[data-wf-carousel]")?.setAttribute(name, value);
+  }
   const scrolled = vi.fn();
   track.scrollTo = scrolled as typeof track.scrollTo;
   runBehaviour("carousel", window, { setInterval, clearInterval });
@@ -373,6 +381,65 @@ describe("the carousel behaviour (2.10)", () => {
     expect(root.dataset.current).toBe("0");
     button("previous").click();
     expect(root.dataset.current).toBe("2");
+  });
+
+  describe("the strip's end (#1646)", () => {
+    /** Lays `slides` out `step` px apart (16 px of it a gap) in a strip `width` px wide. */
+    const layOut = (track: HTMLElement, step: number, width: number) => {
+      const slides = [...track.children];
+      slides.forEach((slide, index) => {
+        Object.defineProperty(slide, "offsetLeft", { value: index * step });
+        Object.defineProperty(slide, "offsetWidth", { value: step - 16 });
+      });
+      Object.defineProperty(track, "clientWidth", { value: width });
+      Object.defineProperty(track, "scrollWidth", { value: slides.length * step - 16 });
+    };
+
+    it("shows the last logo whole: four in view are a little wider than the strip", () => {
+      const { root, track, window, button, status, scrolled } = page({ variant: "logos" }, 10);
+      // A quarter of 1,152 px each and a 16 px gap, as measured on an exported page.
+      layOut(track, 304, 1_152);
+
+      button("previous").click();
+      expect(status()?.textContent).toBe("7 to 10 of 10");
+      // Not logo 7's own place (1,824), which cuts 48 px off logo 10.
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 1_872 });
+
+      // Swiped to the end, it's at that last page, so the next press of Previous leaves it.
+      track.dispatchEvent(new window.Event("pointerdown"));
+      track.scrollLeft = 1_872;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(root.dataset.current).toBe("6");
+      button("previous").click();
+      expect(root.dataset.current).toBe("2");
+    });
+
+    it("moves by one slide when asked, with several in view and the next peeking in", () => {
+      const { root, track, button, status, scrolled } = page({ variant: "logos" }, 20, false, {
+        "data-wf-carousel-step": "item",
+      });
+      layOut(track, 269, 1_152);
+
+      button("next").click();
+      expect(root.dataset.current).toBe("1");
+      expect(status()?.textContent).toBe("2 to 5 of 20");
+      button("previous").click();
+      button("previous").click();
+      // Every picture can be reached: the last four, at the strip's end.
+      expect(status()?.textContent).toBe("17 to 20 of 20");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 4_212 });
+    });
+
+    it("reaches the end of a strip that scrolls by less than a slide", () => {
+      const { track, button, status, scrolled } = page({}, 2);
+      // Two slides that each take 60% of the strip: slide 2 can't start it, but can be shown whole.
+      layOut(track, 616, 1_000);
+
+      button("next").click();
+      expect(status()?.textContent).toBe("2 of 2");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 216 });
+    });
   });
 
   describe("playing automatically", () => {

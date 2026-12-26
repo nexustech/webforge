@@ -31,15 +31,22 @@ describe("the carousel's frame (#1646)", () => {
     expect(root?.className).toBe("site-carousel group/carousel space-y-3");
     expect(root?.hasAttribute("data-layout")).toBe(false);
     expect(root?.hasAttribute("data-interval")).toBe(false);
+    expect(root?.hasAttribute("data-wf-carousel-step")).toBe(false);
     expect(document.querySelector("[data-wf-carousel-play]")).toBeNull();
   });
 
-  it("has the pause button first, and the interval, when it moves by itself", () => {
-    const { document } = frame({ autoplayMs: 5_000, className: "mt-6", layout: "quotes" });
+  it("has the pause button first when it moves by itself, and what the script reads", () => {
+    const { document } = frame({
+      autoplayMs: 5_000,
+      className: "mt-6",
+      layout: "quotes",
+      step: "item",
+    });
     const root = document.querySelector("[data-wf-carousel]");
 
     expect(root?.getAttribute("data-interval")).toBe("5000");
     expect(root?.getAttribute("data-layout")).toBe("quotes");
+    expect(root?.getAttribute("data-wf-carousel-step")).toBe("item");
     expect(root?.className).toBe("site-carousel group/carousel space-y-3 mt-6");
     expect(document.querySelector("button")?.hasAttribute("data-wf-carousel-play")).toBe(true);
   });

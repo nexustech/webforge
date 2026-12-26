@@ -25,6 +25,7 @@ export function CarouselFrame({
   className = "",
   layout,
   autoplayMs,
+  step,
   children,
 }: {
   /** What screen readers call it. Never empty: a nameless region is no landmark (axe). */
@@ -36,6 +37,11 @@ export function CarouselFrame({
   readonly layout?: string;
   /** How long each slide shows before it moves on by itself, in ms; without it, it never does. */
   readonly autoplayMs?: number | undefined;
+  /**
+   * `item` for buttons that move by one slide with several in view (a row of pictures); without
+   * it they move by what's in view.
+   */
+  readonly step?: "item";
   readonly children: ReactNode;
 }) {
   return (
@@ -54,6 +60,7 @@ export function CarouselFrame({
         total: "{total}",
       })}
       data-interval={autoplayMs}
+      data-wf-carousel-step={step}
     >
       {/* Shown by the script, which makes them work; the rotation button comes first (APG). */}
       <div className="flex items-center justify-end gap-1" data-wf-carousel-controls="" hidden>

@@ -3,7 +3,8 @@
 // go round from the last slide to the first), moves with the arrow keys while the focus is in the
 // carousel, names each slide "2 of 5" for screen readers and says which one shows after a move.
 // Where several slides show at once (logos), the buttons move by what's in view, the last page
-// full rather than one logo alone, and say which slides show ("5 to 8 of 10").
+// full rather than one logo alone, and say which slides show ("5 to 8 of 10"); one marked
+// `data-wf-carousel-step="item"` moves by one slide instead.
 // One set to play automatically moves on every few seconds, with a button to stop it that comes
 // first (WCAG 2.2.2); it pauses while the pointer or the focus is in it, and never plays when the
 // visitor prefers reduced motion.
@@ -46,11 +47,11 @@
      * place the strip can stop, everything to the end.
      */
     const showing = (/** @type {number} */ index, /** @type {boolean} */ atEnd) => {
-      const count = inView();
-      if (count === 1) return position(index);
+      const to = atEnd ? total : Math.min(index + inView(), total);
+      if (to === index + 1) return position(index);
       return (root.dataset.slidesOf ?? "{from} to {to} of {total}")
         .replace("{from}", String(index + 1))
-        .replace("{to}", String(atEnd ? total : Math.min(index + count, total)))
+        .replace("{to}", String(to))
         .replace("{total}", String(total));
     };
     slides.forEach((slide, index) => {
@@ -65,19 +66,38 @@
       controls.hidden = false;
     }
 
+    /** How far the strip can scroll. */
+    const furthest = () => track.scrollWidth - track.clientWidth;
     /**
-     * The last slide a move can start at: the last whose place the strip can scroll to, so the
-     * last page is full (several logos at once). Every slide when the strip can't tell (no layout).
+     * The last slide a move can go to: where the last page is full (several logos at once), and
+     * never the first of a strip that scrolls at all, or its end couldn't be reached.
      */
-    const lastStart = () => {
-      const first = slides[0];
-      if (first === undefined) return 0;
-      const furthest = track.scrollWidth - track.clientWidth;
-      let last = 0;
-      slides.forEach((slide, index) => {
-        if (slide.offsetLeft - first.offsetLeft <= furthest + 1) last = index;
-      });
-      return furthest <= 0 && track.scrollWidth === 0 ? total - 1 : last;
+    const lastStart = () => Math.max(total - inView(), furthest() > 1 ? 1 : 0);
+    /**
+     * Where the strip scrolls to show slide `index`: its own place, and for the last a move can go
+     * to, the strip's end. Several slides in view rarely fit it exactly, so the last one would
+     * otherwise be cut off (#1646). Its own place when the strip can't tell (no layout).
+     */
+    const place = (/** @type {number} */ index) => {
+      const end = furthest();
+      if (end > 0 && index >= lastStart()) return end;
+      return (slides[index]?.offsetLeft ?? 0) - (slides[0]?.offsetLeft ?? 0);
+    };
+    /** Whether the buttons move by one slide, however many are in view, not by what's in view. */
+    const oneByOne = root.dataset.wfCarouselStep === "item";
+    /**
+     * The slides a move can stop at, first to last: every one, or a page of what's in view apart,
+     * counted from the current slide, the last page full.
+     */
+    const stops = () => {
+      const last = lastStart();
+      const step = oneByOne ? 1 : inView();
+      const found = [0];
+      for (let at = Math.min(current, last) % step; at < last; at += step) {
+        if (at > 0) found.push(at);
+      }
+      if (last > 0) found.push(last);
+      return found;
     };
 
     let current = 0;
@@ -92,40 +112,35 @@
     let heading = null;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let arriving;
-    /**
-     * Moves `pages` pages of what's in view on (back if negative): the last page full, and round
-     * past either end. `announce` says what shows if asked.
-     */
-    const move = (/** @type {number} */ pages, /** @type {boolean} */ announce) => {
-      const count = inView();
-      const last = lastStart();
-      let target = current + pages * count;
-      if (target > last) target = current >= last ? 0 : last;
-      if (target < 0) target = current <= 0 ? last : 0;
-      current = target;
+    /** Goes to slide `index`, one of the `stops`. `announce` says what shows if asked. */
+    const goTo = (/** @type {number} */ index, /** @type {boolean} */ announce) => {
+      current = index;
       // A scroll before this move may still be about to say where it rested: this move decides.
       clearTimeout(resting);
-      const first = slides[0];
-      const slide = slides[current];
-      if (first !== undefined && slide !== undefined) {
-        // The strip's CSS sets how: smoothly, or at once for a visitor who prefers less motion.
-        const left = slide.offsetLeft - first.offsetLeft;
-        // Already there (logos that all fit, say), it doesn't scroll, so nothing would arrive.
-        heading = Math.abs(left - track.scrollLeft) > 1 ? left : null;
-        clearTimeout(arriving);
-        if (heading !== null) {
-          arriving = setTimeout(() => {
-            heading = null;
-            const start = (slides[current]?.offsetLeft ?? 0) - first.offsetLeft;
-            if (Math.abs(track.scrollLeft - start) > 1) track.scrollTo({ left: start });
-          }, ARRIVE);
-        }
-        track.scrollTo({ left });
+      // The strip's CSS sets how: smoothly, or at once for a visitor who prefers less motion.
+      const left = place(current);
+      // Already there (logos that all fit, say), it doesn't scroll, so nothing would arrive.
+      heading = Math.abs(left - track.scrollLeft) > 1 ? left : null;
+      clearTimeout(arriving);
+      if (heading !== null) {
+        arriving = setTimeout(() => {
+          heading = null;
+          const start = place(current);
+          if (Math.abs(track.scrollLeft - start) > 1) track.scrollTo({ left: start });
+        }, ARRIVE);
       }
+      track.scrollTo({ left });
       root.dataset.current = String(current);
       if (announce && status !== null) {
-        status.textContent = showing(current, current === last);
+        status.textContent = showing(current, current === lastStart());
       }
+    };
+    /** Goes `by` stops on (back if negative), and round past either end. */
+    const move = (/** @type {1 | -1} */ by, /** @type {boolean} */ announce) => {
+      const list = stops();
+      // The stop it's at, or past: a resize can leave it between two.
+      const at = list.filter((stop) => stop <= current).length - 1;
+      goTo(list[(at + by + list.length) % list.length] ?? 0, announce);
     };
     // A swipe or a scroll by hand moves the current slide too: the one nearest the start, once the
     // strip has come to rest. Not while it moves: a smooth scroll the buttons started may still be
@@ -137,8 +152,6 @@
       () => {
         clearTimeout(resting);
         resting = setTimeout(() => {
-          const first = slides[0];
-          if (first === undefined) return;
           const left = track.scrollLeft;
           if (heading !== null) {
             // Arrived, the current slide is the move's already.
@@ -146,11 +159,9 @@
             return;
           }
           let nearest = 0;
-          slides.forEach((slide, index) => {
-            const offset = slide.offsetLeft - first.offsetLeft;
-            const best = (slides[nearest]?.offsetLeft ?? 0) - first.offsetLeft;
-            if (Math.abs(offset - left) < Math.abs(best - left)) nearest = index;
-          });
+          for (let index = 1; index <= lastStart(); index += 1) {
+            if (Math.abs(place(index) - left) < Math.abs(place(nearest) - left)) nearest = index;
+          }
           current = nearest;
           root.dataset.current = String(current);
         }, REST);
