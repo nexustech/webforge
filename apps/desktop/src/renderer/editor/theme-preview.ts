@@ -1,5 +1,6 @@
 import type { ThemeTokens } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { perSession } from "./per-session.js";
 
 /**
  * A theme being chosen in a colour picker, before it is a change (5.30, OL-18): the canvas and
@@ -25,18 +26,9 @@ export type ThemePreviewStore = StoreApi<{ readonly preview: ThemePreview }>;
  */
 export const CHOSEN_PREVIEW_MS = 5_000;
 
-/** Each session's store, made when first asked for. */
-const stores = new WeakMap<object, ThemePreviewStore>();
-
-/** The theme preview of `session` (by its history, which a session has one of). */
-export function themePreviewOf(session: { readonly history: object }): ThemePreviewStore {
-  let store = stores.get(session.history);
-  if (store === undefined) {
-    store = createStore(() => ({ preview: undefined as ThemePreview }));
-    stores.set(session.history, store);
-  }
-  return store;
-}
+/** The theme preview of `session`, made when first asked for. */
+export const themePreviewOf: (session: { readonly history: object }) => ThemePreviewStore =
+  perSession(() => createStore(() => ({ preview: undefined as ThemePreview })));
 
 /** Each session's latest preview waiting for the next frame, with that frame's request. */
 const waiting = new WeakMap<ThemePreviewStore, { theme: ThemeTokens; readonly frame: number }>();

@@ -2,7 +2,8 @@ import { CANVAS_HINT_ATTRIBUTE, type CanvasEngine } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { siteTextFor } from "@webforge/i18n/site-text";
 import { type BindableSetting, type SiteDoc, settingValues, siteLabelsOf } from "@webforge/model";
-import type { SiteBindings } from "@webforge/site-components";
+import type { RenderContext, SiteBindings } from "@webforge/site-components";
+import type { ShownPost } from "../editor/shown-post.js";
 
 type Unsubscribe = () => void;
 
@@ -53,6 +54,25 @@ export function canvasSettingsContext(settings: SiteDoc["settings"]): SiteBindin
       hint(
         t(`site.binding.elementHint.${missing}`, { section: t("site.settings.section.contact") }),
       ),
+  };
+}
+
+/**
+ * What the canvas draws a Blog's design with from the post shown (6.10a, 6.17b): its fields, a hint
+ * where one is empty, saying where to fill it in, and its address on the web. *Style this ‹kind›…*
+ * draws the person's item with them too (#2904). Nothing on a page that isn't a post.
+ */
+export function shownPostContext(
+  post: ShownPost | undefined,
+): Pick<RenderContext, "item" | "emptyItem" | "pageAddress"> {
+  if (post === undefined) return {};
+  const { values, labels, address } = post;
+  const own = <Value,>(from: Readonly<Record<string, Value>>, field: string) =>
+    Object.hasOwn(from, field) ? from[field] : undefined;
+  return {
+    ...(address === undefined ? {} : { pageAddress: address }),
+    item: (field) => own(values, field),
+    emptyItem: (field) => hint(t("blog.empty", { field: own(labels, field) ?? field })),
   };
 }
 

@@ -2,6 +2,7 @@ import type { CanvasEngine } from "@webforge/engine";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { provide } from "../editor/services.js";
 import { sharedSection } from "../editor/shared-sections.js";
+import { sitePostsOf } from "../editor/site-posts.js";
 import {
   SectionPreviews,
   SharedSectionNamingRequest,
@@ -27,11 +28,14 @@ export const addPanelArea: Area<EditorContext> = {
   // session, so the drawings they keep outlive the panel registering again with each engine.
   provides: [
     provide(SectionPreviews, ({ api, session }) => {
-      const own = ownItemContexts(
-        () => session.history.document.getState(),
-        canvasSettingsContext,
-        canvasImageResolver,
-      );
+      const own = ownItemContexts({
+        siteNow: () => session.history.document.getState(),
+        bindingsOf: canvasSettingsContext,
+        imagesOf: canvasImageResolver,
+        postsNow: sitePostsOf(session),
+        // Not the post shown (#2904): a card stands for the section on any page.
+        postNow: () => undefined,
+      });
       return createSectionPreviews({
         // The site's components when a preview is drawn (#2158).
         library: () => session.library,
@@ -77,6 +81,7 @@ export const addPanelArea: Area<EditorContext> = {
         preferences,
         commands,
         preview: sectionPreviews,
+        postsNow: sitePostsOf(session),
       });
     };
     const stopLock = followLayoutLock(preferences, (next) => {
