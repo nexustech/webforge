@@ -6,7 +6,7 @@ import {
   SELECTED_OUTLINE,
 } from "@webforge/engine/puck-dom";
 import { OPEN_WAIT } from "./budget.js";
-import { chooseZoom, clickOnCanvas, showDevice } from "./canvas-click.js";
+import { chooseZoom, clickOnCanvas, settledFit, showDevice } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
@@ -176,6 +176,7 @@ test("places a canvas tooltip by the width it's drawn at, whichever showed befor
 
   // A page narrower on screen than the reason: it wraps inside the page.
   await showDevice(page, "Mobile");
+  await settledFit(page);
   await chooseZoom(page, "50%");
   await settled(action("Link…"), "Link…");
   await hoverUntilShown(action("Link…"), frameTip(), editor(page).right);
