@@ -396,7 +396,7 @@ A Copy button that says Copied once pressed is a `CopyButton` (#2692): the calle
 - **_Anywhere_** is for an icon that means the same in every program (a tick, a bin, search). Any other names its files, so using it again means reading its meaning first.
 - **A section's or element's icon** is its definition's `icon` (`docs/components.md`), and no other kind's, nor a preset's. It may be one the editor has only when it stands for the same thing, and the row names the kind: a Button in the Menu panel and on the page.
 - **Showing a kind,** ask for `componentIcon(components, type)`, beside `componentLabel`, and draw it with `LucideIcon`, both from `@webforge/site-components`. A site's own component (ADR 0028) has `puzzle` (`storedDataOf`), as its file names no icon, and one this version doesn't have has `square-dashed`.
-- **What the check can't see:** a second meaning in a file its row already lists, and the icons Puck draws itself (its bar's Duplicate is `copy`, so ours is too). A review looks for those.
+- **What the check can't see:** a second meaning in a file its row already lists, an icon drawn by name (`<LucideIcon name="eye" />`) or through `import * as`, and the icons Puck draws itself (its bar's Duplicate is `copy`, so ours is too). A review looks for those.
 
 | Icon                          | Its one meaning                                           | Where                                                                                                                | The kind that has it too |
 | ----------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------ |

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
-import { CloudUploadIcon, DownloadIcon, EyeIcon, FolderOpenIcon, Undo2Icon } from "lucide-react";
+import { CloudUploadIcon, DownloadIcon, FolderOpenIcon, PlayIcon, Undo2Icon } from "lucide-react";
 import { Button } from "./button.js";
 
 const NOTHING_CHANGED = reason("editPanel.group.reset.nothing");
@@ -95,7 +95,7 @@ export const Disabled: Story = {
       </div>
       <div className="flex items-center gap-1 bg-titlebar p-1">
         <Button variant="ghost" unavailable={NOTHING_CHANGED}>
-          <EyeIcon className="text-info" />
+          <PlayIcon className="text-info" />
           Preview
         </Button>
         <Button size="icon" variant="ghost" aria-label="Undo" unavailable={NOTHING_CHANGED}>
@@ -115,7 +115,7 @@ export const TitleBarActions: Story = {
         Open
       </Button>
       <Button variant="ghost">
-        <EyeIcon className="text-info" />
+        <PlayIcon className="text-info" />
         Preview
       </Button>
       <Button variant="ghost">
