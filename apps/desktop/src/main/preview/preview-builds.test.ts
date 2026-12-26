@@ -324,6 +324,25 @@ describe("what was open when a build that fails was asked for (#2881)", () => {
     await expect.poll(() => before.told).toEqual([STOPPED]);
   });
 
+  it("keeps a tab that was open before the build that failed, after an earlier failure", async () => {
+    const { asked, finish, edit, built } = opened();
+    const { preview, port } = await built();
+    const first = await tabAt(preview, port, HOME, "first");
+    await edit("Two", true);
+    await asked(2);
+    await edit("Three");
+    finish(TOO_TALL);
+    await asked(3);
+    const open = await tabAt(preview, port, HOME, "open");
+    await edit("Four", true);
+    finish(changing(HOME, page("Three")));
+    await asked(4);
+    finish(TOO_TALL);
+    // It was given the good build before this one was asked for, so it's kept as the first tab is.
+    await expect.poll(() => open.told).toEqual([HOME_CHANGED, STOPPED]);
+    await expect.poll(() => first.told).toEqual([HOME_CHANGED, STOPPED]);
+  });
+
   it("asks for the latest build as a page is asked for, so its tab counts as opened since", async () => {
     const { asked, finish, edit, built } = opened();
     const { preview, port } = await built();
@@ -454,6 +473,20 @@ describe("a page asked for that isn't in the last build (#2881)", () => {
     const third = slowEdit("Four");
     await third.fail();
     await watched(preview, 1);
+    finish(ADDED);
+    expect(await answer).toMatchObject(IS_NEW);
+  });
+
+  it("goes on waiting past a build that hasn't got it while a newer site is being read", async () => {
+    const { asked, finish, press, slowEdit, built } = opened();
+    const { preview, port } = await built();
+    await press("Two");
+    await asked(2);
+    const { answer } = await heldPage(preview, port, NEW);
+    const slow = slowEdit("Three");
+    finish(changing(HOME, page("Two")));
+    await slow.read();
+    await asked(3);
     finish(ADDED);
     expect(await answer).toMatchObject(IS_NEW);
   });

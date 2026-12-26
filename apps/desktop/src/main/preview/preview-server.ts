@@ -606,9 +606,9 @@ export function createPreviewServer(
     // A problem is looked at before the browser's own copy of the page can be called current (a
     // 304). What an open page shows, its images and styles, is served all the same.
     const servable = () => built && (problem === undefined || !html);
-    // A page that isn't there may be in the build that's coming (#2881). Anything else is a 404 at
-    // once: only a page is where the person is waiting.
-    if (servable() && (files.has(wanted) || !html || !coming)) {
+    // A page that isn't there may be in the build that's coming (#2881). Anything else isn't waited
+    // for once the site is built, so it's a 404 at once.
+    if (servable() && (files.has(wanted) || !coming)) {
       serve();
       return;
     }
