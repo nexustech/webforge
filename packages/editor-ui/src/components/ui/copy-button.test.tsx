@@ -51,7 +51,7 @@ describe("CopyButton (#2692)", () => {
     const { rerender } = render(<CopyButton copied={false} label="Copy" copiedLabel="Copied" />);
     expect(screen.getByRole("button").querySelector("svg")).toBeNull();
     rerender(<CopyButton icon copied={false} label="Copy" copiedLabel="Copied" />);
-    expect(screen.getByRole("button").querySelector("svg.lucide-clipboard-copy")).not.toBeNull();
+    expect(screen.getByRole("button").querySelector("svg.lucide-copy")).not.toBeNull();
     rerender(<CopyButton icon copied label="Copy" copiedLabel="Copied" />);
     expect(screen.getByRole("button").querySelector("svg.lucide-check")).not.toBeNull();
   });

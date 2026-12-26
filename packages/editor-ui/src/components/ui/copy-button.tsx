@@ -1,4 +1,4 @@
-import { CheckIcon, ClipboardCopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { Button, type ButtonProps } from "./button.js";
 import { RoomFor } from "./room-for.js";
 
@@ -10,7 +10,7 @@ export type CopyButtonProps = Omit<ButtonProps, "children" | "asChild"> & {
   readonly label: string;
   /** What it says once it has copied ("Copied"). */
   readonly copiedLabel: string;
-  /** A clipboard at rest (the two sheets are Duplicate, #1753), a tick once copied: only where a Copy button has had one. */
+  /** A copy icon at rest, a tick once copied: only where a Copy button has had one. */
   readonly icon?: boolean;
 };
 
@@ -28,7 +28,7 @@ export function CopyButton({
   "aria-label": name,
   ...props
 }: CopyButtonProps) {
-  const Icon = copied ? CheckIcon : ClipboardCopyIcon;
+  const Icon = copied ? CheckIcon : CopyIcon;
   return (
     <Button {...props} aria-label={copied ? undefined : name}>
       {icon ? <Icon aria-hidden /> : null}
