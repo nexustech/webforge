@@ -75,7 +75,14 @@ function page({ reduced = false, observer = true, loading = false, html = FADING
 }
 
 /** An animation on the page, still running: on `target`, or on the element `moving` is given. */
-type Running = { playState: string; endTime: number; target?: Element };
+type Running = {
+  playState: string;
+  endTime: number;
+  target?: Element;
+  /** For a transition, what puts it at its end, and what it changes (its opacity unless said). */
+  finish?: () => void;
+  property?: string;
+};
 
 /** An animation that ends, still running, as `getAnimations` gives it. */
 const finite = (target?: Element): Running => ({
@@ -95,8 +102,9 @@ function moving(element: Element, animations: Running[]): Running[] & { reads: n
     configurable: true,
     value: () => {
       list.reads += 1;
-      return list.map(({ playState, endTime, target = element }) => ({
+      return list.map(({ playState, endTime, target = element, finish, property = "opacity" }) => ({
         playState,
+        ...(finish === undefined ? {} : { transitionProperty: property, finish }),
         effect: { target, getComputedTiming: () => ({ endTime }) },
       }));
     },
@@ -238,7 +246,7 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     expect(done()).toEqual(["top", "middle"]);
   });
 
-  it("is done after 2 s at most, whatever still moves or never ends", () => {
+  it("is done after 2.5 s at most, whatever still moves or never ends", () => {
     vi.useFakeTimers();
     try {
       const { watchers, done, document } = page();
@@ -246,12 +254,80 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
       const middle = document.getElementById("middle");
       if (watcher === undefined || middle === null) throw new Error("not set up");
       watcher.callback([{ target: middle, isIntersecting: true }]);
-      moving(middle, [finite()]);
+      const finish = vi.fn();
+      const finishOwn = vi.fn();
+      moving(middle, [
+        finite(),
+        { ...finite(), finish },
+        { ...finite(), property: "width", finish: finishOwn },
+      ]);
 
-      vi.advanceTimersByTime(1999);
+      vi.advanceTimersByTime(2499);
       expect(done()).toEqual(["top"]);
+      expect(finish).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(done()).toEqual(["top", "middle"]);
+      // A transition stuck part-way is put at its end, or it would stay hidden (#2153); one of the
+      // owner's own, a bar that fills, runs on.
+      expect(finish).toHaveBeenCalledOnce();
+      expect(finishOwn).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("neither waits for an entrance inside it nor cuts it short (#2153)", () => {
+    vi.useFakeTimers();
+    try {
+      const { window, watchers, done, document } = page();
+      const [watcher] = watchers;
+      const middle = document.getElementById("middle");
+      if (watcher === undefined || middle === null) throw new Error("not set up");
+      const inner = document.createElement("div");
+      inner.setAttribute("data-wf-entrance", "fade");
+      middle.append(inner);
+      watcher.callback([{ target: middle, isIntersecting: true }]);
+      const finish = vi.fn();
+      const finishInner = vi.fn();
+      const list = moving(middle, [
+        { ...finite(), finish },
+        { ...finite(inner), finish: finishInner },
+      ]);
+
+      // Both stuck: its limit ends its own only.
+      vi.advanceTimersByTime(2500);
+      expect(done()).toEqual(["top", "middle"]);
+      expect(finish).toHaveBeenCalledOnce();
+      expect(finishInner).not.toHaveBeenCalled();
+
+      // Its own over, it is done, whatever the one inside still does.
+      middle.removeAttribute("data-wf-done");
+      watcher.callback([{ target: middle, isIntersecting: true }]);
+      list.shift();
+      middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+      expect(done()).toEqual(["top", "middle"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends no later transition once it's done, a card's hover say", () => {
+    vi.useFakeTimers();
+    try {
+      const { window, watchers, done, document } = page();
+      const [watcher] = watchers;
+      const middle = document.getElementById("middle");
+      if (watcher === undefined || middle === null) throw new Error("not set up");
+      watcher.callback([{ target: middle, isIntersecting: true }]);
+      const list = moving(middle, []);
+      middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+      expect(done()).toEqual(["top", "middle"]);
+
+      const finish = vi.fn();
+      list.push({ ...finite(), finish });
+      vi.advanceTimersByTime(2500);
+
+      expect(finish).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -263,6 +339,21 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     window.dispatchEvent(new window.Event("beforeprint"));
 
     expect(shown()).toEqual(["top", "middle", "bottom"]);
+  });
+
+  it("prints what is part-way in as it ends, not faint (#2153)", () => {
+    const { window, watchers, done, document } = page();
+    const [watcher] = watchers;
+    const middle = document.getElementById("middle");
+    if (watcher === undefined || middle === null) throw new Error("not set up");
+    watcher.callback([{ target: middle, isIntersecting: true }]);
+    const finish = vi.fn();
+    moving(middle, [{ ...finite(), finish }]);
+
+    window.dispatchEvent(new window.Event("beforeprint"));
+
+    expect(finish).toHaveBeenCalledOnce();
+    expect(done()).toEqual(["top", "middle", "bottom"]);
   });
 
   it("measures what is in view only once the stylesheet has loaded (#382 CI, WebKit)", () => {

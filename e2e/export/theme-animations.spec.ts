@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ended, SPRINGY, slowed } from "./exported-site.js";
 import { ANIMATED_SITE } from "./sites/animated.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -85,6 +86,22 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     section
       .locator(item)
       .evaluateAll((items) => items.map((each) => getComputedStyle(each).opacity));
+  /** Scrolls to `section`, and gives each item's delay as its section starts to move in. */
+  const delaysAsItShows = async (section: Locator, item: string) => {
+    await section.evaluate((element, items) => {
+      const seen = new MutationObserver(() => {
+        if (!element.hasAttribute("data-wf-shown")) return;
+        seen.disconnect();
+        (element as HTMLElement & { delays?: string[] }).delays = [
+          ...element.querySelectorAll(items),
+        ].map((each) => getComputedStyle(each).transitionDelay);
+      });
+      seen.observe(element, { attributes: true });
+    }, item);
+    await section.scrollIntoViewIfNeeded();
+    await expect(section).toHaveAttribute("data-wf-shown", "");
+    return section.evaluate((element) => (element as HTMLElement & { delays?: string[] }).delays);
+  };
 
   test("brings a section's cards in one after another, 500 ms apart at most, then leaves them be", async ({
     page,
@@ -95,23 +112,16 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
     // Waiting with its section: hidden until it shows.
     expect(await opacities(section, ".wf-card")).toEqual(Array(7).fill("0"));
-    // Each card's delay as its section starts to move in.
-    await section.evaluate((element) => {
-      const seen = new MutationObserver(() => {
-        if (!element.hasAttribute("data-wf-shown")) return;
-        seen.disconnect();
-        (element as HTMLElement & { delays?: string[] }).delays = [
-          ...element.querySelectorAll(".wf-card"),
-        ].map((card) => getComputedStyle(card).transitionDelay);
-      });
-      seen.observe(element, { attributes: true });
-    });
 
-    await section.scrollIntoViewIfNeeded();
-    await expect(section).toHaveAttribute("data-wf-shown", "");
-    expect(
-      await section.evaluate((element) => (element as HTMLElement & { delays?: string[] }).delays),
-    ).toEqual(["0s", "0.1s", "0.2s", "0.3s", "0.4s", "0.5s", "0.5s"]);
+    expect(await delaysAsItShows(section, ".wf-card")).toEqual([
+      "0s",
+      "0.1s",
+      "0.2s",
+      "0.3s",
+      "0.4s",
+      "0.5s",
+      "0.5s",
+    ]);
     // Done once the last card is in: every card shows, and a hover keeps its own timing.
     await expect(section).toHaveAttribute("data-wf-done", "");
     expect(await opacities(section, ".wf-card")).toEqual(Array(7).fill("1"));
@@ -122,7 +132,26 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     ).toEqual(Array(7).fill("0s"));
   });
 
-  test("brings Pricing's plans in the same way, as they always looked", async ({ page }) => {
+  test("fades a card's shadow in when hovered, once it has moved in (#2572)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSite(page, ANIMATED_SITE, "index.html");
+    const section = features(page);
+    await section.scrollIntoViewIfNeeded();
+    await expect(section).toHaveAttribute("data-wf-done", "");
+    const card = section.locator(".wf-card").first();
+    await slowed(card);
+
+    await card.hover();
+
+    const after = await ended(card, ["box-shadow", "transition-timing-function"]);
+    expect(after.transitions).toEqual(["box-shadow"]);
+    expect(after.style["box-shadow"]).not.toBe("none");
+    expect(after.style["transition-timing-function"]).toBe(SPRINGY);
+  });
+
+  test("brings Pricing's plans in the same way, after their section's Long delay (#2153)", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await openSite(page, ANIMATED_SITE, "index.html");
     const pricing = pageSection(page, "Prices");
@@ -131,7 +160,7 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     // Not a card: no card look of the theme's.
     await expect(pricing.locator(".site-pricing-plan.wf-card")).toHaveCount(0);
 
-    await pricing.scrollIntoViewIfNeeded();
+    expect(await delaysAsItShows(pricing, ".site-pricing-plan")).toEqual(["0.6s", "0.7s", "0.8s"]);
     await expect(pricing).toHaveAttribute("data-wf-done", "");
     expect(await opacities(pricing, ".site-pricing-plan")).toEqual(["1", "1", "1"]);
   });
@@ -157,6 +186,79 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     });
 
     expect(waiting).toEqual(["1", "0"]);
+  });
+
+  test("gives a section inside a delayed one its own delay, none of the outer's (#2153)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSite(page, ANIMATED_SITE, "index.html");
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    // Both moving in, inside a copy of Pricing, whose classes give it the Long delay.
+    const delays = await pageSection(page, "Prices").evaluate((pricing) => {
+      const outer = pricing.cloneNode(false) as HTMLElement;
+      outer.innerHTML =
+        '<div class="wf-card"></div>' +
+        '<section data-wf-entrance="slideUp" data-wf-shown><div class="wf-card"></div></section>';
+      outer.toggleAttribute("data-wf-shown", true);
+      document.body.append(outer);
+      return [...outer.querySelectorAll(".wf-card")].map(
+        (card) => getComputedStyle(card).transitionDelay,
+      );
+    });
+
+    expect(delays).toEqual(["0.6s", "0s"]);
+  });
+
+  test("shows every card after 2.5 s where no transition ends (#2153)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSite(page, ANIMATED_SITE, "index.html");
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    // While it moves in, nothing gets anywhere: what a page drawing no frames looks like.
+    await page.addStyleTag({
+      content:
+        "[data-wf-entrance][data-wf-shown]:not([data-wf-done]) * { transition-duration: 600s !important; }",
+    });
+    // Cards with a hover's transition of their own after, and plans with none.
+    const both = [
+      [features(page), ".wf-card", 6],
+      [pageSection(page, "Prices"), ".site-pricing-plan", 2],
+    ] as const;
+    for (const [section, item, last] of both) {
+      await section.scrollIntoViewIfNeeded();
+      await expect(section).toHaveAttribute("data-wf-shown", "");
+      expect(Number((await opacities(section, item))[last])).toBeLessThan(0.1);
+    }
+    for (const [section, item, last] of both) {
+      await expect(section).toHaveAttribute("data-wf-done", "");
+      expect(await opacities(section, item)).toEqual(Array(last + 1).fill("1"));
+    }
+  });
+
+  test("prints a section part-way in, and its cards, as they end (#2153)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSite(page, ANIMATED_SITE, "index.html");
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    // So it is still moving in when printed, however slow the run.
+    await page.addStyleTag({
+      content:
+        "[data-wf-entrance][data-wf-shown]:not([data-wf-done]), [data-wf-entrance][data-wf-shown]:not([data-wf-done]) * { transition-duration: 600s !important; }",
+    });
+    const pricing = pageSection(page, "Prices");
+    await pricing.scrollIntoViewIfNeeded();
+    await expect(pricing).toHaveAttribute("data-wf-shown", "");
+
+    const printed = await pricing.evaluate((section) => {
+      const drawn = () =>
+        [section, ...section.querySelectorAll(".site-pricing-plan")].map(
+          (each) => getComputedStyle(each).opacity,
+        );
+      const before = drawn();
+      window.dispatchEvent(new Event("beforeprint"));
+      return { before: before.map((opacity) => Number(opacity) < 0.1), after: drawn() };
+    });
+
+    expect(printed).toEqual({ before: Array(4).fill(true), after: Array(4).fill("1") });
   });
 
   test("hides no card in a section in view as the page opens", async ({ page }) => {

@@ -76,7 +76,7 @@ const icon = defineComponent({
             // Its Appearance styles the drawing, not the row that aligns it (2.22b).
             {...{ [LOOK_TARGET]: "" }}
             name={values.icon}
-            className={`${colour === "" ? size : `${size} ${colour}`}${hoverClasses(values)}`}
+            className={`${colour === "" ? size : `${size} ${colour}`}${hoverClasses(values, "picture")}`}
             label={values.label}
           />
         )}

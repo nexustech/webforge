@@ -57,7 +57,7 @@ const buyButton = defineComponent({
     const link = httpsAddress(values.link);
     const picture = pictureToDraw(values.image, context);
     const hint = link === undefined ? context.elementHint?.("paymentLink") : undefined;
-    const button = `${BUTTON_CLASSES.primary}${hoverClasses(values)}`;
+    const button = `${BUTTON_CLASSES.primary}${hoverClasses(values, "button")}`;
     // What the link is for, after its text ("Buy now"): the price, and the image's alt text.
     const priceId = `${id}-price`;
     const imageId = `${id}-image`;
