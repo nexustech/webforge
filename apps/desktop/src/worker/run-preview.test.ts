@@ -118,15 +118,15 @@ describe("createPreviewBuilds (3.2)", () => {
   );
 
   it(
-    "tells that the build is moving, at most once a second (#2842)",
+    "tells that the build is moving, at most once a second, unless asked for every step (#2842)",
     async () => {
       // Without its photo and by one pipeline: a stage tells of itself whatever it has to do.
       const each = await job({ ...sampleSite(), media: [] });
       const pipeline = createPipeline();
-      const stagesOf = async (now: () => number) => {
+      const stagesOf = async (now: () => number, built: PreviewJob = each) => {
         vi.spyOn(performance, "now").mockImplementation(now);
         const stages: string[] = [];
-        await createPreviewBuilds(loadResources, { pipeline })(each, {
+        await createPreviewBuilds(loadResources, { pipeline })(built, {
           ...reads,
           onProgress: ({ stage }) => stages.push(stage),
         });
@@ -137,6 +137,10 @@ describe("createPreviewBuilds (3.2)", () => {
       const slow = await stagesOf(() => (clock += 2_000));
       expect([...new Set(slow)]).toEqual(["images", "pages", "styles", "fonts"]);
       expect(await stagesOf(() => 0)).toEqual(["images"]);
+      // A person is shown a saved page's build: every step, however quickly it comes (#2909).
+      const every = await stagesOf(() => 0, { ...each, everyStep: true });
+      expect([...new Set(every)]).toEqual(["images", "pages", "styles", "fonts"]);
+      expect(every.filter((stage) => stage === "pages").length).toBeGreaterThan(1);
     },
     scaledTestTimeout(60_000),
   );

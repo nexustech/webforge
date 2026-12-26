@@ -65,6 +65,8 @@ describe("createDrawing (5.22, #2511)", () => {
     expect(builder.request.mock.calls[1]?.[0]).not.toHaveProperty("pictureOnly");
     finish(BUILT);
     await saved;
+    // Nobody is shown either's steps, so neither asks for every one (#2909).
+    for (const [job] of builder.request.mock.calls) expect(job).not.toHaveProperty("everyStep");
   });
 
   it("gives the problem that stopped its build, and nothing for a failure that names none (#2859)", async () => {

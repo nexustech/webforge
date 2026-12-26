@@ -88,3 +88,40 @@ test("writes nothing when the save dialog is cancelled", async ({ app, page, fol
   await expect(page.getByText(/^Saved /)).toHaveCount(0);
   expect(readdirSync(folder)).toEqual([]);
 });
+
+test("says how far a save has come, and Cancel stops it with no file; the next one is saved", async ({
+  app,
+  page,
+  folder,
+}) => {
+  // The PDF's print never answers, until the test lets it (#2909).
+  await app.evaluate(({ app: electronApp }) => {
+    const held = globalThis as { holdPrints?: boolean };
+    held.holdPrints = true;
+    electronApp.on("web-contents-created", (_event, contents) => {
+      const print = contents.printToPDF.bind(contents);
+      contents.printToPDF = (options) =>
+        held.holdPrints === true ? new Promise(() => undefined) : print(options);
+    });
+  });
+  const pdf = join(folder, "Home.pdf");
+  await stubFileDialogs(app, pdf);
+  await chooseFromMenu(app, page, "File", "Save Page as PDF");
+
+  const notice = page.getByRole("listitem").filter({ hasText: /Saving the page…|Cancelling…/ });
+  await expect(notice).toContainText("Drawing the page");
+  await notice.getByRole("button", { name: "Cancel" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByText(/couldn't (draw the page|make the PDF)/)).toHaveCount(0);
+  expect(readdirSync(folder)).toEqual([]);
+
+  // Straight away, with no preview open in the browser: a new server, at another address, which
+  // nothing of the save before may keep the page from (#2577).
+  await app.evaluate(() => {
+    (globalThis as { holdPrints?: boolean }).holdPrints = false;
+  });
+  await chooseFromMenu(app, page, "File", "Save Page as PDF");
+  await savedOrFailed(app, page, "Home.pdf");
+  expect(readFileSync(pdf).subarray(0, 5).toString()).toBe("%PDF-");
+  await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+});

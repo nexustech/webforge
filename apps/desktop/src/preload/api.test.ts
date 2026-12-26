@@ -400,6 +400,21 @@ describe("createWebforgeApi app events", () => {
     expect(listeners.has("site:export-progress")).toBe(false);
   });
 
+  it("passes on a saved page's progress with its operation, and cancels it (#2909)", async () => {
+    const { api, invoke, listeners } = withEvents();
+    const listener = vi.fn();
+    const stop = api.preview.onSavePageProgress(listener);
+
+    listeners.get("preview:save-page-progress")?.(OPERATION, { stage: "drawing" });
+    listeners.get("preview:save-page-progress")?.(OPERATION, { stage: "writing" });
+    await api.preview.cancelSavePage(OPERATION);
+
+    expect(listener.mock.calls).toEqual([[OPERATION, { stage: "drawing" }]]);
+    expect(invoke).toHaveBeenCalledWith("preview:cancel-save-page", OPERATION);
+    stop();
+    expect(listeners.has("preview:save-page-progress")).toBe(false);
+  });
+
   it("passes on a choose's progress with its operation, ignoring malformed messages, and cancels it (#2748)", async () => {
     const { api, invoke, listeners } = withEvents();
     const listener = vi.fn();
