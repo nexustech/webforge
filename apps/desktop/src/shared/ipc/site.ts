@@ -101,6 +101,7 @@ export type ExportFailure = (typeof EXPORT_FAILURES)[number];
  * `custom-script`: the site's `custom.js` has a mistake; `detail` is its line (3.9).
  * `item-left-out`: a section or element of a component the site's list lacks wasn't drawn (#2158).
  * `item-not-ready`: one of the site's own components isn't drawn yet (C1); `detail` is its name.
+ * `place`: the Header or Footer it's in, said once for the pages that show it, `page` then "" (#2791).
  */
 export const exportWarningSchema = z.strictObject({
   code: z.enum([
@@ -119,6 +120,7 @@ export const exportWarningSchema = z.strictObject({
   ]),
   page: z.string().max(1024),
   detail: z.string().max(2048),
+  place: z.enum(["header", "footer"]).optional(),
 });
 
 /**

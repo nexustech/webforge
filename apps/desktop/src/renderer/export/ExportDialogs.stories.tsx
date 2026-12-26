@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { ExportDialogs } from "./ExportDialogs.js";
 import { createExportDialogs, type ExportReport } from "./export-dialogs.js";
@@ -49,4 +50,24 @@ export const Folder: Story = { args: { report: REPORT } };
 /** A ZIP file: Show ZIP File, then Done. */
 export const Zip: Story = {
   args: { report: { ...REPORT, format: "zip", name: "rosas-bakery.zip", issues: [], toFix: 0 } },
+};
+
+/**
+ * What the Header and Footer lack, said once for the site and not for each page (#2791), with one
+ * of the site's own components under the longest name it can have.
+ */
+export const HeaderAndFooter: Story = {
+  args: {
+    report: {
+      ...REPORT,
+      issues: [
+        t("export.report.missingImageInHeader"),
+        t("export.report.itemLeftOutInFooter"),
+        t("export.report.itemNotReadyInFooter", {
+          name: "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops",
+        }),
+        t("export.report.itemNotReady", { page: "About us", name: "Price card" }),
+      ],
+    },
+  },
 };

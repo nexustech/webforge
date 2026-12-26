@@ -1236,8 +1236,9 @@ describe("buildSite: checks (X5)", () => {
     const built = await buildSite(site, siteLibrary, resources);
 
     const missing = built.report.warnings.filter((warning) => warning.code === "missing-image");
-    // The Header first, then the Gallery; the other page has its own.
+    // The Header's once for both pages (#2791), then the Gallery's; the other page has its own.
     expect(missing).toEqual([
+      { code: "missing-image", page: "", place: "header", detail: "gone-1" },
       { code: "missing-image", page: "index", detail: "gone-1" },
       { code: "missing-image", page: "index", detail: "gone-2" },
       { code: "missing-image", page: "about", detail: "gone-1" },

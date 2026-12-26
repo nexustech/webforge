@@ -44,6 +44,9 @@ export const exportSite = {
   "export.report.issues": "Worth a look",
   "export.report.brokenLink": "On “{page}”, a link goes to a page or file that isn't there.",
   "export.report.missingImage": "On “{page}”, an image deleted from Media was left out.",
+  // The Header's and Footer's, said once however many pages show them (#2791).
+  "export.report.missingImageInHeader": "In the Header, an image deleted from Media was left out.",
+  "export.report.missingImageInFooter": "In the Footer, an image deleted from Media was left out.",
   "export.report.formUnset":
     "On “{page}”, a form has nowhere to send its messages. Choose a form service in Site Settings, or give the Newsletter its form address.",
   "export.report.missingIcon":
@@ -61,10 +64,18 @@ export const exportSite = {
   // A section or element of a component the site's list lacks, as from a newer version (#2158).
   "export.report.itemLeftOut":
     "On “{page}”, an item this version of {appName} can’t show was left out.",
+  "export.report.itemLeftOutInHeader":
+    "In the Header, an item this version of {appName} can’t show was left out.",
+  "export.report.itemLeftOutInFooter":
+    "In the Footer, an item this version of {appName} can’t show was left out.",
   // One of the site's own components, named by the person, which only the canvas shows until C5
   // (#2163).
   "export.report.itemNotReady":
     "On “{page}”, “{name}” was left out: {appName} can’t put it in a website yet.",
+  "export.report.itemNotReadyInHeader":
+    "In the Header, “{name}” was left out: {appName} can’t put it in a website yet.",
+  "export.report.itemNotReadyInFooter":
+    "In the Footer, “{name}” was left out: {appName} can’t put it in a website yet.",
   "export.report.notMinified":
     "“{page}” wasn't made smaller: its Custom Code isn't valid HTML. It was saved as it is.",
   "export.report.more.one": "And {count} more.",
