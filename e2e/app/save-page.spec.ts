@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { mainLogPath } from "../app-output.js";
+import { timeForRun } from "./budget.js";
 import { editor } from "./editor.js";
 import { userDataOf, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -94,6 +95,8 @@ test("says how far a save has come, and Cancel stops it with no file; the next o
   page,
   folder,
 }) => {
+  // Two saves, each of which starts the preview's worker and builds the site first.
+  test.slow();
   // The PDF's print never answers, until the test lets it (#2909).
   await app.evaluate(({ app: electronApp }) => {
     const held = globalThis as { holdPrints?: boolean };
@@ -109,7 +112,7 @@ test("says how far a save has come, and Cancel stops it with no file; the next o
   await chooseFromMenu(app, page, "File", "Save Page as PDF");
 
   const notice = page.getByRole("listitem").filter({ hasText: /Saving the page…|Cancelling…/ });
-  await expect(notice).toContainText("Drawing the page");
+  await expect(notice).toContainText("Drawing the page", { timeout: timeForRun(30_000) });
   await notice.getByRole("button", { name: "Cancel" }).click();
   await expect(notice).toHaveCount(0);
   await expect(page.getByText(/couldn't (draw the page|make the PDF)/)).toHaveCount(0);
