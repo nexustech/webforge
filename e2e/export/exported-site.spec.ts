@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { priceList } from "@webforge/test-utils";
-import { ended } from "./exported-site.js";
+import { ended, SPRINGY, slowed } from "./exported-site.js";
 import { FIXTURE_SITE } from "./sites/fixture.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -618,7 +618,6 @@ test.describe("exported site from disk", () => {
             }),
         ),
       );
-    const SPRINGY = "cubic-bezier(0.34, 1.56, 0.64, 1)";
     /** daisyUI's own fade of a button's colours. */
     const FADE = "cubic-bezier(0, 0, 0.2, 1)";
 
@@ -670,11 +669,7 @@ test.describe("exported site from disk", () => {
     test("ends its lift where it should with no frame drawn (#2537)", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page, "index.html");
-      // A lift too slow to end in the test's time, as one is in a page drawing no frames, so its
-      // transition is still running when read, in every browser, however long the hover takes.
-      await button(page).evaluate((element) => {
-        (element as HTMLElement).style.transitionDuration = "600s";
-      });
+      await slowed(button(page));
 
       await button(page).hover();
 
@@ -688,8 +683,8 @@ test.describe("exported site from disk", () => {
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page, "index.html");
-      // Beside it, the same button without its hover: what daisyUI alone animates.
       await button(page).evaluate((element) => {
+        // Beside it, the same button without its hover: what daisyUI alone animates.
         const plain = element.cloneNode(true) as HTMLElement;
         plain.id = "plain";
         plain.textContent = "Plain";
@@ -697,14 +692,9 @@ test.describe("exported site from disk", () => {
           .filter((name) => !/^(motion-|hover:)/.test(name))
           .join(" ");
         element.after(plain);
-      });
-      // Drawn with no stylesheet, as a slow one leaves the page, then with it.
-      await button(page).evaluate((element) => {
+        // Both drawn with no stylesheet, as a slow one leaves the page, then with it.
         const sheets = [...document.styleSheets];
-        const drawn = () =>
-          [element, element.nextElementSibling as Element].map(
-            (each) => getComputedStyle(each).color,
-          );
+        const drawn = () => [element, plain].map((each) => getComputedStyle(each).color);
         for (const sheet of sheets) sheet.disabled = true;
         drawn();
         for (const sheet of sheets) sheet.disabled = false;
@@ -721,11 +711,7 @@ test.describe("exported site from disk", () => {
     test("shows its focus ring at once (#2572)", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page, "index.html");
-      const ring = () =>
-        button(page).evaluate((element) => {
-          const style = getComputedStyle(element);
-          return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`;
-        });
+      const ring = () => ended(button(page), ["outline-style", "outline-width", "outline-offset"]);
       const before = await ring();
 
       // By script, as a key doesn't move focus to a link in WebKit unless the visitor asks for it.
@@ -736,11 +722,10 @@ test.describe("exported site from disk", () => {
       expect(await button(page).evaluate((element) => element.matches(":focus-visible"))).toBe(
         true,
       );
-      expect(await ring()).not.toBe(before);
-      expect(await ring()).toMatch(/^solid 2px/);
-      expect(
-        Object.keys(await running(button(page))).filter((name) => /outline/.test(name)),
-      ).toEqual([]);
+      const after = await ring();
+      expect(after.style).not.toEqual(before.style);
+      expect(after.style).toMatchObject({ "outline-style": "solid", "outline-width": "2px" });
+      expect(after.transitions.filter((name) => /outline/.test(name))).toEqual([]);
     });
 
     test("neither moves nor transitions for a visitor who prefers reduced motion", async ({

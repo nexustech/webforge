@@ -138,14 +138,16 @@ const ENTRANCE_START: Readonly<Record<Moving, string>> = {
 };
 /**
  * Each delay, only while it moves in (`wf-entering`: shown, and not yet done, see `animate.js`), so
- * later changes to it (the canvas restyling it, a class of its own) don't wait. Said again as
+ * later changes to it (the canvas restyling it, a class of its own) don't wait. Kept as
  * `--wf-entrance-delay`, which a Lively theme's cards add to their own (#2153, `theme-css.ts`).
  */
 const DELAY_CLASS: Readonly<Record<Delay, string>> = {
   none: "",
-  short: " motion-safe:wf-entering:delay-150 motion-safe:wf-entering:[--wf-entrance-delay:150ms]",
-  medium: " motion-safe:wf-entering:delay-300 motion-safe:wf-entering:[--wf-entrance-delay:300ms]",
-  long: " motion-safe:wf-entering:delay-600 motion-safe:wf-entering:[--wf-entrance-delay:600ms]",
+  short:
+    " motion-safe:wf-entering:[--wf-entrance-delay:150ms] motion-safe:wf-entering:delay-(--wf-entrance-delay)",
+  medium:
+    " motion-safe:wf-entering:[--wf-entrance-delay:300ms] motion-safe:wf-entering:delay-(--wf-entrance-delay)",
+  long: " motion-safe:wf-entering:[--wf-entrance-delay:600ms] motion-safe:wf-entering:delay-(--wf-entrance-delay)",
 };
 
 /** The entrance's transition, only while it moves in, so a hover's (2.28) is the only one after. */
@@ -385,17 +387,22 @@ export function hoverOn(values: HoverValues, device: Breakpoint): Hover {
   return isHover(hover) ? hover : "none";
 }
 
-/** The transition of `effect` on `kind`, on `device`. */
+/** The transition of `effect` on `kind`, on `device`, with its speed and easing. */
 function transitionOn(
   values: HoverValues,
   kind: HoverKind,
   device: Breakpoint,
   effect: Timed,
 ): string {
-  if (kind === "button") return BUTTON_TRANSITION_CLASS[effect];
+  const speed = SPEEDS.find((each) => each === on(values.hoverSpeed, device)) ?? "fast";
+  const easing = EASINGS.find((each) => each === on(values.hoverEasing, device)) ?? "smooth";
+  if (kind === "button") {
+    return `${BUTTON_TRANSITION_CLASS[effect]}${BUTTON_SPEED_CLASS[speed]}${BUTTON_EASING_CLASS[easing]}`;
+  }
   // A card section's colour when hovered is the section's, not its cards'.
   const coloured = kind === "picture" && colorClass("bg", on(values.lookHoverColor, device)) !== "";
-  return (coloured ? COLOURED_TRANSITION_CLASS : TRANSITION_CLASS)[effect];
+  const changes = coloured ? COLOURED_TRANSITION_CLASS : TRANSITION_CLASS;
+  return `${changes[effect]}${SPEED_CLASS[speed]}${EASING_CLASS[easing]}`;
 }
 
 /**
@@ -412,13 +419,7 @@ export function hoverClassesOn(
   effect: Hover,
 ): string {
   if (!takesTime(effect)) return HOVER_CLASS[effect];
-  const speed = SPEEDS.find((each) => each === on(values.hoverSpeed, device)) ?? "fast";
-  const easing = EASINGS.find((each) => each === on(values.hoverEasing, device)) ?? "smooth";
-  const timing =
-    kind === "button"
-      ? `${BUTTON_SPEED_CLASS[speed]}${BUTTON_EASING_CLASS[easing]}`
-      : `${SPEED_CLASS[speed]}${EASING_CLASS[easing]}`;
-  return `${transitionOn(values, kind, device, effect)}${timing} motion-reduce:transition-none ${HOVER_CLASS[effect]}`;
+  return `${transitionOn(values, kind, device, effect)} motion-reduce:transition-none ${HOVER_CLASS[effect]}`;
 }
 
 /**

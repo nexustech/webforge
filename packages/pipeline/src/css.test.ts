@@ -173,7 +173,10 @@ describe("buildSiteCss", () => {
     );
     // Its delay only while it moves in: shown, not yet done.
     expect(motionSafe).toMatch(
-      /\.motion-safe\\:wf-entering\\:delay-600\[data-wf-shown\]:not\(\[data-wf-done\]\) \{\s*transition-delay: 600ms;/,
+      /\.motion-safe\\:wf-entering\\:\\\[--wf-entrance-delay\\:600ms\\\]\[data-wf-shown\]:not\(\[data-wf-done\]\) \{\s*--wf-entrance-delay: 600ms;/,
+    );
+    expect(motionSafe).toMatch(
+      /\.motion-safe\\:wf-entering\\:delay-\\\(--wf-entrance-delay\\\)\[data-wf-shown\]:not\(\[data-wf-done\]\) \{\s*transition-delay: var\(--wf-entrance-delay\);/,
     );
     // Its transition too (2.28), so after it a hover's is the element's only one.
     expect(motionSafe).toMatch(

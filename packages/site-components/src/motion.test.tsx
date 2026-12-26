@@ -31,7 +31,7 @@ describe("entrance animations (2.12, F-DS-5)", () => {
         // No fading out when the page is marked: it moves only on the way in.
         "motion-safe:wf-waiting:transition-none",
         // Only while it moves in.
-        "motion-safe:wf-entering:delay-300",
+        "motion-safe:wf-entering:delay-(--wf-entrance-delay)",
         "motion-safe:wf-entering:[--wf-entrance-delay:300ms]",
       ]),
     );

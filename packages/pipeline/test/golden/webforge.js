@@ -10,7 +10,8 @@
 // as it scrolls into view, once, as soon as any of it shows: then even the last line of a page
 // comes in at the bottom. Once it has moved in, it gets data-wf-done, which ends its delay, so
 // later changes to it don't wait: once nothing inside it is still moving in either (a Lively
-// theme's cards come in one after another, 5.45), never waiting on what moves for good (a marquee).
+// theme's cards come in one after another, 5.45), never waiting on what moves for good (a marquee)
+// or on an entrance inside it, which is done by itself.
 // Two and a half seconds at most, in case no transition ends: what still moves then is put where it
 // was going, or it would stay hidden.
 //
@@ -29,30 +30,26 @@
     /** Shows `target`, moving it in if `moving`, else at once (in view as the page loads, printed). */
     const show = (/** @type {Element} */ target, /** @type {boolean} */ moving) => {
       /**
-       * What still moves it, or something in it, in: each animation that ends, running. Read
+       * What still moves it, or something in it, in: each animation that ends, running, but none of
+       * an entrance inside it. Undefined where the browser can't say. Read
        * from the page's animations, not getAnimations({ subtree: true }) on it, which a browser that
        * ignores the option would answer with its own alone, ending it before its cards.
        */
       const moves = () =>
-        document.getAnimations().filter((each) => {
+        document.getAnimations?.().filter((each) => {
           const effect = /** @type {KeyframeEffect | null} */ (each.effect);
           return (
             each.playState === "running" &&
             effect?.target instanceof Element &&
-            target.contains(effect.target) &&
+            effect.target.closest("[data-wf-entrance]") === target &&
             effect.getComputedTiming().endTime !== Number.POSITIVE_INFINITY
           );
         });
       /** On each transition's end in it, until it's done. */
       const ended = (/** @type {Event} */ event) => {
+        const moving = moves();
         // Without getAnimations, only its own transition's end counts, as before 5.45.
-        if (
-          typeof document.getAnimations === "function"
-            ? moves().length === 0
-            : event.target === target
-        ) {
-          done();
-        }
+        if (moving ? moving.length === 0 : event.target === target) done();
       };
       const done = () => {
         // A card's hover later ends a transition in it too: no need to look at the page's then.
@@ -64,19 +61,9 @@
         // In case no transition ends (the browser skipped it, or draws no frames): its longest delay
         // and run, and more: a section's 600 ms, its last card's 500 and their 700 (#2153).
         setTimeout(() => {
-          if (
-            !target.hasAttribute("data-wf-done") &&
-            typeof document.getAnimations === "function"
-          ) {
-            // Done alone doesn't end a transition where no other replaces it (a plan of Pricing's).
-            // Never one of an entrance inside it, which may have just started and has its own limit.
-            for (const each of moves()) {
-              const moved = /** @type {KeyframeEffect} */ (each.effect).target;
-              if ("transitionProperty" in each && moved?.closest("[data-wf-entrance]") === target) {
-                each.finish();
-              }
-            }
-          }
+          // Done alone doesn't end a transition where no other replaces it (a plan of Pricing's).
+          const stuck = target.hasAttribute("data-wf-done") ? [] : (moves() ?? []);
+          for (const each of stuck) if ("transitionProperty" in each) each.finish();
           done();
         }, 2500);
       } else {

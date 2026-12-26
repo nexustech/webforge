@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { ended } from "./exported-site.js";
+import { ended, SPRINGY, slowed } from "./exported-site.js";
 import { ANIMATED_SITE } from "./sites/animated.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -139,17 +139,14 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     await section.scrollIntoViewIfNeeded();
     await expect(section).toHaveAttribute("data-wf-done", "");
     const card = section.locator(".wf-card").first();
-    await card.evaluate((element) => {
-      // Too slow to end in the test's time, so it still runs when read (#2537).
-      (element as HTMLElement).style.transitionDuration = "600s";
-    });
+    await slowed(card);
 
     await card.hover();
 
     const after = await ended(card, ["box-shadow", "transition-timing-function"]);
     expect(after.transitions).toEqual(["box-shadow"]);
     expect(after.style["box-shadow"]).not.toBe("none");
-    expect(after.style["transition-timing-function"]).toBe("cubic-bezier(0.34, 1.56, 0.64, 1)");
+    expect(after.style["transition-timing-function"]).toBe(SPRINGY);
   });
 
   test("brings Pricing's plans in the same way, after their section's Long delay (#2153)", async ({
@@ -223,13 +220,16 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
         "[data-wf-entrance][data-wf-shown]:not([data-wf-done]) * { transition-duration: 600s !important; }",
     });
     // Cards with a hover's transition of their own after, and plans with none.
-    for (const [section, item, last] of [
+    const both = [
       [features(page), ".wf-card", 6],
       [pageSection(page, "Prices"), ".site-pricing-plan", 2],
-    ] as const) {
+    ] as const;
+    for (const [section, item, last] of both) {
       await section.scrollIntoViewIfNeeded();
       await expect(section).toHaveAttribute("data-wf-shown", "");
       expect(Number((await opacities(section, item))[last])).toBeLessThan(0.1);
+    }
+    for (const [section, item, last] of both) {
       await expect(section).toHaveAttribute("data-wf-done", "");
       expect(await opacities(section, item)).toEqual(Array(last + 1).fill("1"));
     }

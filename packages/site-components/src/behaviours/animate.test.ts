@@ -268,30 +268,36 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     }
   });
 
-  it("leaves an entrance inside it to its own limit, not cut short by the section's (#2153)", () => {
+  it("neither waits for an entrance inside it nor cuts it short (#2153)", () => {
     vi.useFakeTimers();
     try {
-      const { watchers, done, document } = page();
+      const { window, watchers, done, document } = page();
       const [watcher] = watchers;
       const middle = document.getElementById("middle");
       if (watcher === undefined || middle === null) throw new Error("not set up");
-      const card = document.createElement("div");
       const inner = document.createElement("div");
       inner.setAttribute("data-wf-entrance", "fade");
-      middle.append(card, inner);
+      middle.append(inner);
       watcher.callback([{ target: middle, isIntersecting: true }]);
-      const finishCard = vi.fn();
+      const finish = vi.fn();
       const finishInner = vi.fn();
-      moving(middle, [
-        { ...finite(card), finish: finishCard },
+      const list = moving(middle, [
+        { ...finite(), finish },
         { ...finite(inner), finish: finishInner },
       ]);
 
+      // Both stuck: its limit ends its own only.
       vi.advanceTimersByTime(2500);
-
       expect(done()).toEqual(["top", "middle"]);
-      expect(finishCard).toHaveBeenCalledOnce();
+      expect(finish).toHaveBeenCalledOnce();
       expect(finishInner).not.toHaveBeenCalled();
+
+      // Its own over, it is done, whatever the one inside still does.
+      middle.removeAttribute("data-wf-done");
+      watcher.callback([{ target: middle, isIntersecting: true }]);
+      list.shift();
+      middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+      expect(done()).toEqual(["top", "middle"]);
     } finally {
       vi.useRealTimers();
     }
