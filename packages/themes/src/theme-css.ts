@@ -112,6 +112,14 @@ const INSET_SHADOW_SCALE: Readonly<
 };
 
 /**
+ * daisyUI's own `transition` of its buttons, as its `.btn` has it; the pipeline's CSS test holds
+ * the two equal, so an upgrade that changes it is noticed.
+ */
+const BUTTON_FADE = ["color", "background-color", "border-color", "box-shadow", "transform"]
+  .map((property) => `${property} 0.2s cubic-bezier(0, 0, 0.2, 1)`)
+  .join(", ");
+
+/**
  * The Shadow hover effect's shadow (2.12), which a person chooses for an element: the theme's
  * large shadow, or Tailwind's own where the theme has none, so the effect never disappears.
  */
@@ -601,6 +609,12 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "  --wf-link-hover-decoration: underline;",
     `  --wf-link-color: ${linkColor};`,
     `  --wf-hover-shadow: ${HOVER_SHADOW[tokens.shadow]};`,
+    // What a button with a timed hover (2.28) transitions: daisyUI's own fade of its colours, which
+    // a transition of the hover's alone would replace, then the hover's at its speed and easing,
+    // Fast and Smooth unless its classes say otherwise (#2572).
+    `  --wf-button-fade: ${BUTTON_FADE};`,
+    "  --wf-hover-speed: 150ms;",
+    "  --wf-hover-easing: cubic-bezier(0.4, 0, 0.2, 1);",
     `  --wf-button-radius: ${BUTTON_RADIUS[tokens.buttons.shape]};`,
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
     ...roleShades(tokens.colors),

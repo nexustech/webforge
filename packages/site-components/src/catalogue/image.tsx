@@ -270,7 +270,7 @@ const image = defineComponent({
     const name = alt.trim() !== "" ? alt : caption;
     return (
       <figure
-        className={`${frame}${hoverClasses(values)}`}
+        className={`${frame}${hoverClasses(values, "picture")}`}
         {...entrance}
         {...(enlarge ? { [ENLARGE_ATTRIBUTE]: "" } : {})}
       >

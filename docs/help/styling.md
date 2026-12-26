@@ -49,6 +49,8 @@ A section's **Colours** option is _Page colours_ or _Reversed_. Reversed swaps t
 - **Speed:** _Fast_, _Medium_ or _Slow_.
 - **Movement:** _Smooth_, _Gentle stop_ or _Springy_.
 
+**Speed** and **Movement** time the effect itself. A button's colours always change with a quick fade of their own.
+
 Sections of cards (Features, Testimonials, Team and Pricing) have **Cards when hovered**. Nothing moves for visitors whose device asks for less motion.
 
 ## Entrance animation

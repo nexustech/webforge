@@ -67,7 +67,7 @@ const team = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <TeamItems layout={values.variant} hover={hoverClasses(values)}>
+        <TeamItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <Items className={GRID_CLASS[values.variant]} />
         </TeamItems>
       </div>

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { priceList } from "@webforge/test-utils";
 import { ended } from "./exported-site.js";
 import { FIXTURE_SITE } from "./sites/fixture.js";
@@ -590,14 +590,44 @@ test.describe("exported site from disk", () => {
     /** The fixture's Button that lifts with a shadow when hovered, slowly and springily. */
     const button = (page: Page) =>
       page.getByRole("main").getByRole("link", { name: "Order online" });
+    /** Each property its transitions list, with its time and easing: of two alike, the later. */
+    const timings = (target: Locator) =>
+      target.evaluate((element) => {
+        const style = getComputedStyle(element);
+        // An easing has commas of its own, inside its brackets.
+        const list = (value: string) => value.split(/,\s*(?![^(]*\))/);
+        const durations = list(style.transitionDuration);
+        const easings = list(style.transitionTimingFunction);
+        return Object.fromEntries(
+          list(style.transitionProperty).map((property, index) => [
+            property,
+            `${durations[index % durations.length]} ${easings[index % easings.length]}`,
+          ]),
+        );
+      });
+    /** What is transitioning on `target` now: each property, its time and easing. */
+    const running = (target: Locator) =>
+      target.evaluate((element) =>
+        Object.fromEntries(
+          element
+            .getAnimations()
+            .filter((animation) => animation instanceof CSSTransition)
+            .map((transition) => {
+              const timing = transition.effect?.getTiming();
+              return [transition.transitionProperty, `${timing?.duration} ${timing?.easing}`];
+            }),
+        ),
+      );
+    const SPRINGY = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+    /** daisyUI's own fade of a button's colours. */
+    const FADE = "cubic-bezier(0, 0, 0.2, 1)";
+
     /** How it looks now, part-way through a transition included. */
     const looks = (page: Page) =>
       button(page).evaluate((element) => {
         const style = getComputedStyle(element);
         return {
           transitions: style.transitionProperty,
-          duration: style.transitionDuration,
-          easing: style.transitionTimingFunction,
           translate: style.translate,
           shadow: style.boxShadow,
         };
@@ -611,8 +641,16 @@ test.describe("exported site from disk", () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await open(page, "index.html");
       const before = await looks(page);
-      expect(before.duration).toBe("0.5s");
-      expect(before.easing).toBe("cubic-bezier(0.34, 1.56, 0.64, 1)");
+      // Only what the hover changes takes its speed and movement; the button's colours keep
+      // daisyUI's own fade (#2572).
+      expect(await timings(button(page))).toEqual({
+        color: `0.2s ${FADE}`,
+        "background-color": `0.2s ${FADE}`,
+        "border-color": `0.2s ${FADE}`,
+        transform: `0.2s ${FADE}`,
+        translate: `0.5s ${SPRINGY}`,
+        "box-shadow": `0.5s ${SPRINGY}`,
+      });
       expect(before.translate).toBe("none");
       // Not hovered, nothing lifts it: no animation, and no transition of where it is.
       const still = await ended(button(page), ["translate"]);
@@ -643,6 +681,66 @@ test.describe("exported site from disk", () => {
       const after = await ended(button(page), ["translate"]);
       expect(after.transitions).toContain("translate");
       expect(after.style.translate).toBe(LIFTED);
+    });
+
+    test("fades only what a plain button does when its stylesheet comes late (#2572)", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open(page, "index.html");
+      // Beside it, the same button without its hover: what daisyUI alone animates.
+      await button(page).evaluate((element) => {
+        const plain = element.cloneNode(true) as HTMLElement;
+        plain.id = "plain";
+        plain.textContent = "Plain";
+        plain.className = [...element.classList]
+          .filter((name) => !/^(motion-|hover:)/.test(name))
+          .join(" ");
+        element.after(plain);
+      });
+      // Drawn with no stylesheet, as a slow one leaves the page, then with it.
+      await button(page).evaluate((element) => {
+        const sheets = [...document.styleSheets];
+        const drawn = () =>
+          [element, element.nextElementSibling as Element].map(
+            (each) => getComputedStyle(each).color,
+          );
+        for (const sheet of sheets) sheet.disabled = true;
+        drawn();
+        for (const sheet of sheets) sheet.disabled = false;
+        drawn();
+      });
+
+      const plain = await running(page.locator("#plain"));
+      const hovers = await running(button(page));
+      expect(Object.keys(plain)).toContain("background-color");
+      // The same properties; its shadow alone, which the hover changes, at the hover's speed.
+      expect(hovers).toEqual({ ...plain, "box-shadow": `500 ${SPRINGY}` });
+    });
+
+    test("shows its focus ring at once (#2572)", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open(page, "index.html");
+      const ring = () =>
+        button(page).evaluate((element) => {
+          const style = getComputedStyle(element);
+          return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`;
+        });
+      const before = await ring();
+
+      // By script, as a key doesn't move focus to a link in WebKit unless the visitor asks for it.
+      await button(page).evaluate((element) =>
+        (element as HTMLElement).focus({ focusVisible: true } as FocusOptions),
+      );
+
+      expect(await button(page).evaluate((element) => element.matches(":focus-visible"))).toBe(
+        true,
+      );
+      expect(await ring()).not.toBe(before);
+      expect(await ring()).toMatch(/^solid 2px/);
+      expect(
+        Object.keys(await running(button(page))).filter((name) => /outline/.test(name)),
+      ).toEqual([]);
     });
 
     test("neither moves nor transitions for a visitor who prefers reduced motion", async ({

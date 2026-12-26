@@ -250,12 +250,12 @@ describe("hover effects (2.12, F-DS-5)", () => {
       "darken",
       "underline",
     ]);
-    expect(hoverClasses({ hover: "lift" })).toContain("motion-safe:hover:-translate-y-1");
-    expect(hoverClasses({ hover: "grow" })).toContain("motion-safe:hover:scale-105");
-    expect(hoverClasses({ hover: "shadow" })).toContain("hover:shadow-(--wf-hover-shadow)");
-    expect(hoverClasses({ hover: "none" })).toBe("");
-    expect(hoverClasses({})).toBe("");
-    expect(hoverClasses({ hover: "spin" })).toBe("");
+    expect(hoverClasses({ hover: "lift" }, "card")).toContain("motion-safe:hover:-translate-y-1");
+    expect(hoverClasses({ hover: "grow" }, "card")).toContain("motion-safe:hover:scale-105");
+    expect(hoverClasses({ hover: "shadow" }, "card")).toContain("hover:shadow-(--wf-hover-shadow)");
+    expect(hoverClasses({ hover: "none" }, "card")).toBe("");
+    expect(hoverClasses({}, "card")).toBe("");
+    expect(hoverClasses({ hover: "spin" }, "card")).toBe("");
 
     expect(html("Button", { link: "about", label: "Book", hover: "lift" })).toContain(
       "motion-safe:hover:-translate-y-1",
@@ -263,10 +263,10 @@ describe("hover effects (2.12, F-DS-5)", () => {
   });
 
   it("darkens or underlines, without moving, in the Appearance group's hover row (2.22, ST-2)", () => {
-    expect(hoverClasses({ hover: "darken" })).toBe(
-      " motion-safe:transition-all motion-reduce:transition-none hover:brightness-90",
+    expect(hoverClasses({ hover: "darken" }, "card")).toBe(
+      " motion-safe:transition-[filter] motion-reduce:transition-none hover:brightness-90",
     );
-    expect(hoverClasses({ hover: "underline" })).toBe(" hover:underline");
+    expect(hoverClasses({ hover: "underline" }, "card")).toBe(" hover:underline");
     expect(HOVER_FIELDS.hover.optionGroup.id).toBe("appearance");
     expect(HOVER_FIELDS.hover.label).toBe("When hovered");
     expect(html("Icon", { icon: "star", hover: "darken" })).toContain("hover:brightness-90");
@@ -289,50 +289,62 @@ describe("hover effects (2.12, F-DS-5)", () => {
 
 describe("hover transitions and transforms (2.28, ST-7)", () => {
   it("tilts, or lifts with a shadow, in one transition only where motion is welcome", () => {
-    expect(hoverClasses({ hover: "tilt" })).toBe(
-      " motion-safe:transition-all motion-reduce:transition-none motion-safe:hover:rotate-2",
+    expect(hoverClasses({ hover: "tilt" }, "card")).toBe(
+      " motion-safe:transition-[rotate] motion-reduce:transition-none motion-safe:hover:rotate-2",
     );
-    expect(hoverClasses({ hover: "liftShadow" })).toBe(
-      " motion-safe:transition-all motion-reduce:transition-none motion-safe:hover:-translate-y-1 hover:shadow-(--wf-hover-shadow)!",
+    expect(hoverClasses({ hover: "liftShadow" }, "card")).toBe(
+      " motion-safe:transition-[translate,box-shadow] motion-reduce:transition-none motion-safe:hover:-translate-y-1 hover:shadow-(--wf-hover-shadow)!",
     );
     // Whatever the effect, the transition and every move wait for motion-safe; with less motion,
     // no transition at all, a component's own neither.
     for (const hover of HOVER_FIELDS.hover.options.map((option) => option.value)) {
-      const classes = hoverClasses({ hover, hoverSpeed: "slow", hoverEasing: "springy" });
-      for (const name of classes.trim().split(" ").filter(Boolean)) {
-        if (name === "motion-reduce:transition-none") continue;
-        if (/transition|duration|ease|translate|scale|rotate/.test(name)) {
-          expect(name.startsWith("motion-safe:"), `${hover}: ${name}`).toBe(true);
+      for (const kind of ["button", "picture", "card"] as const) {
+        const classes = hoverClasses({ hover, hoverSpeed: "slow", hoverEasing: "springy" }, kind);
+        for (const name of classes.trim().split(" ").filter(Boolean)) {
+          if (name === "motion-reduce:transition-none") continue;
+          if (/transition|duration|ease|easing|speed|translate|scale|rotate/.test(name)) {
+            expect(name.startsWith("motion-safe:"), `${hover}: ${name}`).toBe(true);
+          }
         }
+        expect(
+          classes.match(/motion-safe:\[?transition[-:]/g)?.length ?? 0,
+          `${hover} on a ${kind}`,
+        ).toBeLessThanOrEqual(1);
       }
-      expect(classes.match(/motion-safe:transition-/g)?.length ?? 0, hover).toBeLessThanOrEqual(1);
     }
   });
 
   it("times the hover with its speed and movement, as theme tokens; the first of each adds none", () => {
-    expect(hoverClasses({ hover: "lift", hoverSpeed: "slow", hoverEasing: "springy" })).toBe(
-      " motion-safe:transition-all motion-safe:duration-500 motion-safe:ease-spring motion-reduce:transition-none motion-safe:hover:-translate-y-1",
+    expect(
+      hoverClasses({ hover: "lift", hoverSpeed: "slow", hoverEasing: "springy" }, "card"),
+    ).toBe(
+      " motion-safe:transition-[translate] motion-safe:duration-500 motion-safe:ease-spring motion-reduce:transition-none motion-safe:hover:-translate-y-1",
     );
-    expect(hoverClasses({ hover: "grow", hoverSpeed: "medium", hoverEasing: "gentle" })).toContain(
-      "motion-safe:duration-300 motion-safe:ease-out",
-    );
-    expect(hoverClasses({ hover: "lift", hoverSpeed: "fast", hoverEasing: "smooth" })).toBe(
-      hoverClasses({ hover: "lift" }),
+    expect(
+      hoverClasses({ hover: "grow", hoverSpeed: "medium", hoverEasing: "gentle" }, "card"),
+    ).toContain("motion-safe:duration-300 motion-safe:ease-out");
+    expect(hoverClasses({ hover: "lift", hoverSpeed: "fast", hoverEasing: "smooth" }, "card")).toBe(
+      hoverClasses({ hover: "lift" }, "card"),
     );
     // Underline is at once: no transition to time.
-    expect(hoverClasses({ hover: "underline", hoverSpeed: "slow" })).toBe(" hover:underline");
+    expect(hoverClasses({ hover: "underline", hoverSpeed: "slow" }, "card")).toBe(
+      " hover:underline",
+    );
   });
 
   it("is set per device, each device's classes across its own widths (F-ED-4)", () => {
-    const classes = hoverClasses({
-      hover: { $responsive: { desktop: "lift", mobile: "none" } },
-      hoverSpeed: { $responsive: { desktop: "slow", tablet: "fast" } },
-    });
+    const classes = hoverClasses(
+      {
+        hover: { $responsive: { desktop: "lift", mobile: "none" } },
+        hoverSpeed: { $responsive: { desktop: "slow", tablet: "fast" } },
+      },
+      "card",
+    );
     expect(classes.trim().split(" ")).toEqual([
-      "md:max-lg:motion-safe:transition-all",
+      "md:max-lg:motion-safe:transition-[translate]",
       "md:max-lg:motion-reduce:transition-none",
       "md:max-lg:motion-safe:hover:-translate-y-1",
-      "lg:motion-safe:transition-all",
+      "lg:motion-safe:transition-[translate]",
       "lg:motion-safe:duration-500",
       "lg:motion-reduce:transition-none",
       "lg:motion-safe:hover:-translate-y-1",
@@ -386,10 +398,87 @@ describe("hover transitions and transforms (2.28, ST-7)", () => {
       hoverSpeed: "slow",
     });
     // Mobile: no effect, so it darkens, with its speed; Desktop and Tablet lift.
-    expect(button).toContain("max-md:motion-safe:transition-all max-md:motion-safe:duration-500");
+    expect(button).toContain("max-md:motion-safe:[transition:var(--wf-button-fade),filter_");
+    expect(button).toContain("max-md:motion-safe:[--wf-hover-speed:500ms]");
     expect(button).toContain("max-md:hover:brightness-90");
     expect(button).not.toMatch(/[ "]md:hover:brightness-90/);
     expect(button).toContain("md:motion-safe:hover:-translate-y-1");
+  });
+
+  it("transitions only what the effect changes, never everything (#2572)", () => {
+    const changes = {
+      lift: ["translate"],
+      grow: ["scale"],
+      tilt: ["rotate"],
+      liftShadow: ["translate", "box-shadow"],
+      shadow: ["box-shadow"],
+      darken: ["filter"],
+    };
+    for (const [hover, properties] of Object.entries(changes)) {
+      for (const kind of ["picture", "card"] as const) {
+        expect(hoverClasses({ hover }, kind), `${hover} on a ${kind}`).toContain(
+          ` motion-safe:transition-[${properties.join(",")}] `,
+        );
+      }
+      // A button keeps daisyUI's fade of its colours, at that fade's own speed.
+      const timed = properties.map(
+        (property) => `${property}_var(--wf-hover-speed)_var(--wf-hover-easing)`,
+      );
+      expect(hoverClasses({ hover }, "button"), hover).toContain(
+        ` motion-safe:[transition:${["var(--wf-button-fade)", ...timed].join(",")}] `,
+      );
+    }
+  });
+
+  it("times a button's hover apart from its fade, in properties of its own (#2572)", () => {
+    expect(hoverClasses({ hover: "lift" }, "button")).not.toMatch(/--wf-hover-(speed|easing):/);
+    const slow = hoverClasses(
+      { hover: "lift", hoverSpeed: "slow", hoverEasing: "springy" },
+      "button",
+    );
+    expect(slow).toContain(
+      " motion-safe:[--wf-hover-speed:500ms] motion-safe:[--wf-hover-easing:var(--ease-spring)] ",
+    );
+    // Tailwind's own would time the fade too.
+    expect(slow).not.toMatch(/duration-|ease-spring /);
+    for (const type of ["Button", "BuyButton"]) {
+      const drawn = html(type, {
+        label: "Book",
+        link: type === "Button" ? "about" : "https://example.com/pay",
+        hover: "lift",
+      });
+      expect(drawn, type).toContain("[transition:var(--wf-button-fade),translate_");
+    }
+  });
+
+  it("fades a picture's colour when hovered with its effect, never a card's (#2572)", () => {
+    const both = { hover: "lift", lookHoverColor: "primary" };
+    expect(html("Icon", { icon: "star", ...both })).toContain(
+      "motion-safe:transition-[translate,background-color]",
+    );
+    // An effect alone changes no colour.
+    expect(html("Icon", { icon: "star", hover: "lift" })).not.toContain("background-color");
+    // On the devices where it has both only.
+    expect(
+      hoverClasses(
+        {
+          hover: "lift",
+          lookHoverColor: { $responsive: { desktop: "primary", mobile: "default" } },
+        },
+        "picture",
+      ),
+    ).toMatch(
+      /max-md:motion-safe:transition-\[translate\].* md:motion-safe:transition-\[translate,background-color\]/,
+    );
+    // The section's own colour, not its cards'.
+    const cards = html("Features", {
+      ...both,
+      items: [
+        { type: "Feature", props: { id: "a", icon: "star", title: "Fast", text: "<p>Quick</p>" } },
+      ],
+    });
+    expect(cards).toContain("motion-safe:transition-[translate]");
+    expect(cards).not.toContain("background-color");
   });
 
   it("moves an entrance in with its own transition, then leaves only the hover's", () => {

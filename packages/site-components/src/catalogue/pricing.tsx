@@ -72,7 +72,7 @@ const pricing = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <PricingItems layout={values.variant} hover={hoverClasses(values)}>
+        <PricingItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <Items className={GRID_CLASS[values.variant]} />
         </PricingItems>
       </div>

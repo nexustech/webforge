@@ -8,6 +8,7 @@ import {
 } from "@webforge/model";
 import { APPEARANCE_GROUP, perDevice } from "./appearance.js";
 import type { BehaviourName } from "./behaviours/index.js";
+import { colorClass } from "./color-class.js";
 import { onAnyDevice } from "./hidden-fields.js";
 import { DEVICES } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
@@ -217,7 +218,9 @@ const HOVER_FIELD = {
 const isHover = (value: unknown): value is Hover => HOVERS.some((each) => each === value);
 
 /** An effect that changes over time, so its speed and easing count: all but None and Underline. */
-const takesTime = (value: unknown) => value !== "none" && value !== "underline" && isHover(value);
+type Timed = Exclude<Hover, "none" | "underline">;
+const takesTime = (value: unknown): value is Timed =>
+  value !== "none" && value !== "underline" && isHover(value);
 
 /** Why the speed and easing can't be set: the effect is instant on every device. */
 const instant = (values: Readonly<Record<string, unknown>>) =>
@@ -226,8 +229,8 @@ const instant = (values: Readonly<Record<string, unknown>>) =>
     : componentReason("field.hoverTiming.unavailable");
 
 /**
- * The hover's speed and easing (2.28, ST-7), beside its effect: one transition, the effect's, timed
- * by theme tokens (Tailwind's durations and easings, and the theme's `--ease-spring`).
+ * The hover's speed and easing (2.28, ST-7), beside its effect: they time what the effect
+ * changes, by theme tokens (Tailwind's durations and easings, and the theme's `--ease-spring`).
  */
 const TIMING_FIELDS = {
   hoverSpeed: {
@@ -289,18 +292,75 @@ const HOVER_CLASS: Readonly<Record<Hover, string>> = {
 };
 
 /**
+ * What a hover is on: a daisyUI button, which fades its colours by itself; a picture (the Image,
+ * the Icon), whose colour when hovered is its own; or a section's card, given the section's values.
+ */
+type HoverKind = "button" | "picture" | "card";
+
+/**
+ * Each effect's transition: of what the effect changes and nothing else (#2572), or a late
+ * stylesheet, a focus ring and a change of theme would all animate at the hover's speed. Written
+ * out whole, never assembled, as Storybook finds the classes by reading this file.
+ */
+const TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
+  lift: "motion-safe:transition-[translate]",
+  grow: "motion-safe:transition-[scale]",
+  tilt: "motion-safe:transition-[rotate]",
+  liftShadow: "motion-safe:transition-[translate,box-shadow]",
+  shadow: "motion-safe:transition-[box-shadow]",
+  darken: "motion-safe:transition-[filter]",
+};
+/** The same on a picture with a colour when hovered (`lookHoverColor`), which fades with it. */
+const COLOURED_TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
+  lift: "motion-safe:transition-[translate,background-color]",
+  grow: "motion-safe:transition-[scale,background-color]",
+  tilt: "motion-safe:transition-[rotate,background-color]",
+  liftShadow: "motion-safe:transition-[translate,box-shadow,background-color]",
+  shadow: "motion-safe:transition-[box-shadow,background-color]",
+  darken: "motion-safe:transition-[filter,background-color]",
+};
+/**
+ * The same on a button, after daisyUI's own fade of its colours (`--wf-button-fade`), which keeps
+ * its own speed. The fade has `box-shadow` too: of two in one list, the later wins, the hover's.
+ */
+const BUTTON_TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
+  lift: "motion-safe:[transition:var(--wf-button-fade),translate_var(--wf-hover-speed)_var(--wf-hover-easing)]",
+  grow: "motion-safe:[transition:var(--wf-button-fade),scale_var(--wf-hover-speed)_var(--wf-hover-easing)]",
+  tilt: "motion-safe:[transition:var(--wf-button-fade),rotate_var(--wf-hover-speed)_var(--wf-hover-easing)]",
+  liftShadow:
+    "motion-safe:[transition:var(--wf-button-fade),translate_var(--wf-hover-speed)_var(--wf-hover-easing),box-shadow_var(--wf-hover-speed)_var(--wf-hover-easing)]",
+  shadow:
+    "motion-safe:[transition:var(--wf-button-fade),box-shadow_var(--wf-hover-speed)_var(--wf-hover-easing)]",
+  darken:
+    "motion-safe:[transition:var(--wf-button-fade),filter_var(--wf-hover-speed)_var(--wf-hover-easing)]",
+};
+
+type SpeedClasses = Readonly<Record<(typeof SPEEDS)[number], string>>;
+type EasingClasses = Readonly<Record<(typeof EASINGS)[number], string>>;
+/**
  * Each speed's and easing's classes; the first of each adds none, so a hover set before 2.28 draws
  * as it did. Like the transition they time, only under `motion-safe`.
  */
-const SPEED_CLASS: Readonly<Record<(typeof SPEEDS)[number], string>> = {
+const SPEED_CLASS: SpeedClasses = {
   fast: "",
   medium: " motion-safe:duration-300",
   slow: " motion-safe:duration-500",
 };
-const EASING_CLASS: Readonly<Record<(typeof EASINGS)[number], string>> = {
+const EASING_CLASS: EasingClasses = {
   smooth: "",
   gentle: " motion-safe:ease-out",
   springy: " motion-safe:ease-spring",
+};
+/** A button's, whose fade keeps its own: the first of each is the theme's (`theme-css.ts`). */
+const BUTTON_SPEED_CLASS: SpeedClasses = {
+  fast: "",
+  medium: " motion-safe:[--wf-hover-speed:300ms]",
+  slow: " motion-safe:[--wf-hover-speed:500ms]",
+};
+const BUTTON_EASING_CLASS: EasingClasses = {
+  smooth: "",
+  gentle: " motion-safe:[--wf-hover-easing:var(--ease-out)]",
+  springy: " motion-safe:[--wf-hover-easing:var(--ease-spring)]",
 };
 
 /** The hover row's values among a component's, as its render or the document has them. */
@@ -308,6 +368,7 @@ type HoverValues = {
   readonly hover?: unknown;
   readonly hoverSpeed?: unknown;
   readonly hoverEasing?: unknown;
+  readonly lookHoverColor?: unknown;
   readonly [field: string]: unknown;
 };
 
@@ -323,26 +384,52 @@ export function hoverOn(values: HoverValues, device: Breakpoint): Hover {
   return isHover(hover) ? hover : "none";
 }
 
-/**
- * The hover row's classes on `device`, as if `effect` were its effect there: the effect, and for
- * one that takes time a single transition with its speed and easing. Visitors who prefer less
- * motion see the effect at once, and nothing moves for them: not even the transition a component
- * has of its own (daisyUI's buttons fade their colours).
- */
-export function hoverClassesOn(values: HoverValues, device: Breakpoint, effect: Hover): string {
-  if (!takesTime(effect)) return HOVER_CLASS[effect];
-  const speed = SPEEDS.find((each) => each === on(values.hoverSpeed, device)) ?? "fast";
-  const easing = EASINGS.find((each) => each === on(values.hoverEasing, device)) ?? "smooth";
-  return `motion-safe:transition-all${SPEED_CLASS[speed]}${EASING_CLASS[easing]} motion-reduce:transition-none ${HOVER_CLASS[effect]}`;
+/** The transition of `effect` on `kind`, on `device`. */
+function transitionOn(
+  values: HoverValues,
+  kind: HoverKind,
+  device: Breakpoint,
+  effect: Timed,
+): string {
+  if (kind === "button") return BUTTON_TRANSITION_CLASS[effect];
+  // A card section's colour when hovered is the section's, not its cards'.
+  const coloured = kind === "picture" && colorClass("bg", on(values.lookHoverColor, device)) !== "";
+  return (coloured ? COLOURED_TRANSITION_CLASS : TRANSITION_CLASS)[effect];
 }
 
 /**
- * The hover row's classes, with a space before them to append to others, or "" for none: each
- * device's only across its own widths where the row is set per device (F-ED-4).
+ * The hover row's classes on `device` for a `kind` of element, as if `effect` were its effect
+ * there: the effect, and for one that takes time a single transition of what it changes, with its
+ * speed and easing. Visitors who prefer less
+ * motion see the effect at once, and nothing moves for them: not even the transition a component
+ * has of its own (daisyUI's buttons fade their colours).
  */
-export function hoverClasses(values: HoverValues): string {
+export function hoverClassesOn(
+  values: HoverValues,
+  kind: HoverKind,
+  device: Breakpoint,
+  effect: Hover,
+): string {
+  if (!takesTime(effect)) return HOVER_CLASS[effect];
+  const speed = SPEEDS.find((each) => each === on(values.hoverSpeed, device)) ?? "fast";
+  const easing = EASINGS.find((each) => each === on(values.hoverEasing, device)) ?? "smooth";
+  const timing =
+    kind === "button"
+      ? `${BUTTON_SPEED_CLASS[speed]}${BUTTON_EASING_CLASS[easing]}`
+      : `${SPEED_CLASS[speed]}${EASING_CLASS[easing]}`;
+  return `${transitionOn(values, kind, device, effect)}${timing} motion-reduce:transition-none ${HOVER_CLASS[effect]}`;
+}
+
+/**
+ * The hover row's classes for a `kind` of element, with a space before them to append to others, or
+ * "" for none: each device's only across its own widths where the row is set per device (F-ED-4).
+ */
+export function hoverClasses(values: HoverValues, kind: HoverKind): string {
   const byDevice = Object.fromEntries(
-    DEVICES.map((device) => [device, hoverClassesOn(values, device, hoverOn(values, device))]),
+    DEVICES.map((device) => [
+      device,
+      hoverClassesOn(values, kind, device, hoverOn(values, device)),
+    ]),
   );
   const drawn = perDevice({ $responsive: byDevice }, (value) =>
     typeof value === "string" ? value : "",
