@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { MediaId } from "@webforge/model";
 import { blackPng } from "@webforge/test-utils";
 import { chooseFromMenu } from "./menus.js";
+import { answerQuestion } from "./questions.js";
 import {
   beginExport,
   exportFromEditor,
@@ -99,6 +100,50 @@ test("names an image too tall to publish wherever it stops the site, until it's 
     await expect(site.locator("h1")).toHaveText("Our menu", { timeout: 1_000 });
   }).toPass({ timeout: 60_000 });
   expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
+});
+
+test("names an image too tall in a version, which restored and cropped can be previewed (#2882)", async ({
+  app,
+  page,
+  context,
+}) => {
+  test.slow();
+  await page.keyboard.press("ControlOrMeta+Alt+s");
+  const naming = page.getByRole("dialog", { name: "Save Version" });
+  await naming.getByLabel("Version name").fill("Before the crop");
+  await naming.getByRole("button", { name: "Save Version" }).click();
+  await expect(naming).toBeHidden();
+  const crop = async () => {
+    await page.getByRole("tab", { name: "Media" }).click();
+    const panel = page.getByRole("region", { name: "Media" });
+    await panel.getByRole("button", { name: "Full menu.png" }).click();
+    await panel.getByRole("radio", { name: "Square" }).click();
+  };
+  // Cropped in the site, which changes nothing in the version.
+  await crop();
+  await page.getByRole("tab", { name: "Version History" }).click();
+  const more = page.getByRole("button", { name: "More for “Before the crop”" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Preview" }).click();
+  await expect(
+    page.getByText(
+      "This version can't be previewed: the image “Full menu.png” is too tall. An image can be up to 16,383 pixels tall. Restore the version, then crop the image in Media, or replace it with a shorter one.",
+    ),
+  ).toBeVisible({ timeout: 60_000 });
+
+  // As it says.
+  await more.click();
+  await page.getByRole("menuitem", { name: "Restore…" }).click();
+  await answerQuestion(
+    page.getByRole("alertdialog"),
+    "Restore Version",
+    "The question to restore the version",
+  );
+  await expect(page.getByText("Restored “Before the crop”.")).toBeVisible({ timeout: 30_000 });
+  await crop();
+  const site = await context.newPage();
+  await openPreview(site, await previewAddress(app, page));
+  await expect(site.locator("h1")).toHaveText("Our menu", { timeout: 60_000 });
 });
 
 test("keeps a page already open while the image is too tall, then follows the editor again", async ({

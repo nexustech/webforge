@@ -136,3 +136,15 @@ export async function closeSite(app: ElectronApplication, page: Page): Promise<v
     "File › Close Site shows the start screen, asking nothing",
   ).toBeVisible({ timeout: timeForRun(CLOSE_SITE_MS) });
 }
+
+/**
+ * Adds a blank page from the Site tab, which must be showing, and goes to it: named `name`, or as
+ * the dialog names it.
+ */
+export async function addBlankPage(page: Page, name?: string): Promise<void> {
+  await page.getByRole("button", { name: "Add Page" }).click();
+  await page.getByRole("menuitem", { name: "Blank Page…" }).click();
+  const dialog = page.getByRole("dialog");
+  if (name !== undefined) await dialog.getByRole("textbox", { name: "Page name" }).fill(name);
+  await dialog.getByRole("button", { name: "Add Page" }).click();
+}

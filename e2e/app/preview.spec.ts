@@ -8,7 +8,7 @@ import { selectText } from "./caret.js";
 import { chooseColour } from "./colour-picker.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
-import { openPreview, previewAddress } from "./sites.js";
+import { addBlankPage, openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Preview (3.2, F-PV-1): the title bar's Preview opens the site in the default browser (stubbed:
@@ -120,6 +120,29 @@ test("a browser waiting for the first build goes where the editor went meanwhile
   await showPageNotFound(page);
   await loading;
   await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
+});
+
+test("a page just added is shown in the browser, already open or opened at it (#2881)", async ({
+  app,
+  page,
+  context,
+}) => {
+  const site = await context.newPage();
+  await openPreview(site, await previewAddress(app, page));
+  await expect(site.locator("h1")).toHaveText("Welcome to our business");
+  await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
+  await addBlankPage(page, "Catering");
+  await expect(site).toHaveTitle(/^Catering/, { timeout: 15_000 });
+  await expect(site).toHaveURL(/\/catering\.html$/);
+
+  // With no browser open, Preview pressed straight after a page is added. Where its build ends
+  // before the page is asked for, this passes without the wait: the server's own tests
+  // (preview-builds.test.ts) prove that, and this checks the whole way through.
+  await site.close();
+  await addBlankPage(page, "Weddings");
+  const weddings = await context.newPage();
+  await openPreview(weddings, await previewAddress(app, page));
+  await expect(weddings).toHaveTitle(/^Weddings/);
 });
 
 /**
