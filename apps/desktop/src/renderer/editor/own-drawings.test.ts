@@ -408,6 +408,25 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(shown("a")).toEqual({ problem: "values" });
   });
 
+  it("gives a drawing a second of its own to wait, once those before it no longer do", async () => {
+    const { session, asks, shown, setTitle, drawings } = setUp([of(card, "a", { title: "1" })], {
+      noCss: true,
+    });
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2);
+    // Undone, so nothing waits any more.
+    session.history.undo();
+    setTitle("a", "3");
+    await asks[2]?.answer(drawn('<p class="p-9">3</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS - 1);
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shown("a")).toEqual({ html: '<p class="p-9">3</p>' });
+  });
+
   it("never shows a drawing that waited for its CSS once its element, or the canvas, has gone", async () => {
     const { engine, asks, edit, stop, drawings } = setUp([of(card, "a"), of(badge, "b")], {
       noCss: true,

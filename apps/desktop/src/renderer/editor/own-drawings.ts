@@ -230,12 +230,20 @@ export function createOwnDrawings({
 
     const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId));
 
+    /** Drops what waits in the place of `nodeId`. The next to wait has a second of its own. */
+    const drop = (nodeId: string) => {
+      held.delete(nodeId);
+      if (held.size > 0) return;
+      clearTimeout(unstyled);
+      unstyled = undefined;
+    };
+
     /** Shows `next` in the place of `nodeId`, once it's styled. Returns whether that's a change. */
     const show = (nodeId: string, next: OwnDrawing): boolean => {
       if (held.get(nodeId) === next) return false;
-      held.delete(nodeId);
-      if (shown.get(nodeId) === next) return false;
-      if (isStyled(next)) {
+      if (shown.get(nodeId) === next || isStyled(next)) {
+        drop(nodeId);
+        if (shown.get(nodeId) === next) return false;
         shown.set(nodeId, next);
         return true;
       }
@@ -251,13 +259,9 @@ export function createOwnDrawings({
       let changed = false;
       for (const [nodeId, next] of held) {
         if (!isReady(next)) continue;
-        held.delete(nodeId);
+        drop(nodeId);
         shown.set(nodeId, next);
         changed = true;
-      }
-      if (held.size === 0) {
-        clearTimeout(unstyled);
-        unstyled = undefined;
       }
       if (changed) tell();
     };
@@ -346,7 +350,7 @@ export function createOwnDrawings({
         if (!wanted.has(nodeId)) gone = shown.delete(nodeId) || gone;
       }
       for (const nodeId of held.keys()) {
-        if (!wanted.has(nodeId)) held.delete(nodeId);
+        if (!wanted.has(nodeId)) drop(nodeId);
       }
       if (gone) tell();
       clearTimeout(again);

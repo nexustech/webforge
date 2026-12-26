@@ -448,7 +448,8 @@ export type DrawnClasses = {
  * left the side with no padding or margin for several frames.
  *
  * `drawn` holds the classes in what the site's own components drew (C4), which their code alone
- * knows: a new one compiles at once, and is told of the CSS shown, as its drawing waits for it.
+ * knows: a new one compiles at once, or as the compile under way ends. It's told of the CSS shown,
+ * as a drawing waits for its own.
  */
 export function connectSiteCss(
   engine: CanvasEngine,
@@ -474,6 +475,9 @@ export function connectSiteCss(
   /** How many compiles have been sent, and which of them the canvas shows (0: none yet). */
   let sent = 0;
   let shown = 0;
+  /** How many compiles haven't ended, and whether one more is to follow for what was drawn since. */
+  let underWay = 0;
+  let drawnSince = false;
   let stopped = false;
   /** The failed compiles in a row since the last change, styles shown or Try again (#2595). */
   let failures = 0;
@@ -548,6 +552,7 @@ export function connectSiteCss(
     // and its timer mustn't outlive the canvas.
     if (timer !== null) clearTimeout(timer);
     timer = null;
+    drawnSince = false;
     const site = session.history.document.getState();
     let candidates: string[];
     try {
@@ -597,7 +602,12 @@ export function connectSiteCss(
     };
     sent += 1;
     const order = sent;
-    compile({
+    underWay += 1;
+    const ended = () => {
+      underWay -= 1;
+      if (underWay === 0 && drawnSince && !stopped) update();
+    };
+    const compiling = compile({
       theme: site.theme,
       candidates,
       ...(used.length === 0 ? {} : { variables: used }),
@@ -626,6 +636,7 @@ export function connectSiteCss(
         failed(false);
       },
     );
+    void compiling.finally(ended);
   };
 
   /** A change starts the tries afresh: the one it sends is the first. */
@@ -648,10 +659,12 @@ export function connectSiteCss(
     updateSoon();
   });
   // Nor is any page rendered again for what a component drew: its classes are compiled with those
-  // collected already, at once: the drawing waits for them.
+  // collected already, at once: the drawing waits for them. Main compiles one at a time, so those
+  // that come during one are compiled together after it, not each in turn.
   const stopDrawn = drawn.classes.subscribe(() => {
     failures = 0;
-    update();
+    if (underWay === 0) update();
+    else drawnSince = true;
   });
   // Try again: the same request is sent at once, from the first try.
   const disconnect = status.connect(() => {

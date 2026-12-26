@@ -1049,6 +1049,31 @@ describe("the classes in what the site's own components drew (C4)", () => {
     expect(compile.mock.lastCall?.[0].candidates).toContain("own-two");
   });
 
+  it("that come during a compile are compiled together once it ends, however it does", async () => {
+    const { compile, reply, drawn, stop } = setup((n) =>
+      n === 1 ? failed(false) : { status: "compiled", css: `.css${n}{}`, bodyClass: "" },
+    );
+    await reply(0);
+    const compiles = compile.mock.calls.length;
+    expect(compiles).toBe(1);
+    for (const count of [1, 2, 3, 4]) {
+      drawn.setState(["own-1", "own-2", "own-3", "own-4"].slice(0, count), true);
+    }
+    expect(compile).toHaveBeenCalledTimes(compiles + 1);
+    await reply(compiles);
+    expect(compile).toHaveBeenCalledTimes(compiles + 2);
+    expect(compile.mock.lastCall?.[0].candidates).toContain("own-4");
+    await reply(compiles + 1);
+    expect(compile).toHaveBeenCalledTimes(compiles + 2);
+
+    // Nor for a canvas that went meanwhile.
+    drawn.setState(["own-5"], true);
+    drawn.setState(["own-6"], true);
+    stop();
+    await reply(compiles + 2);
+    expect(compile).toHaveBeenCalledTimes(compiles + 3);
+  });
+
   it("are left out when too long for a compile, which would refuse them all", () => {
     const { compile, drawn, edit } = setup();
     const long = (name: string) => `bg-[${name.repeat(80)}]`;
