@@ -1,6 +1,7 @@
 import { netlifyChannels } from "../../shared/ipc/netlify.js";
 import type { ImplOf } from "../../shared/ipc-api.js";
 import type { AppFeature } from "../app-feature.js";
+import { firstUse } from "../first-use.js";
 import { registerDomain, registerDomainAtFirstUse } from "../ipc.js";
 
 const { status, ...callsAtFirstUse } = netlifyChannels;
@@ -33,7 +34,7 @@ export function netlifyFeature({ clientId, calls }: NetlifyDeps): AppFeature {
         { status },
         { status: () => ({ canSignIn: canSignInWith(clientId) }) },
       );
-      registerDomainAtFirstUse(ipc, isTrustedSender, callsAtFirstUse, calls);
+      registerDomainAtFirstUse(ipc, isTrustedSender, callsAtFirstUse, firstUse(calls));
     },
   };
 }

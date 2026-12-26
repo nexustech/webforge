@@ -73,7 +73,7 @@ export function bothEngines(dir: string) {
   const copilot = createCopilotHolder({
     userData,
     path: runtime.path,
-    ...madeUpTokens,
+    tokens: () => madeUpTokens,
   });
   const throughCopilot: OpenEngine = async (answer) => {
     const { address, requests } = await fakeModel(answer);

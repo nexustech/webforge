@@ -58,13 +58,15 @@ describe("Copilot's holder (6.37c)", () => {
     const { promise: token, resolve } =
       Promise.withResolvers<Awaited<ReturnType<typeof madeUpTokens.token>>>();
     const holder = createCopilotHolder({
-      ...madeUpTokens,
       userData,
       path: runtime.path,
-      token: () => {
-        asked.resolve();
-        return token;
-      },
+      tokens: () => ({
+        ...madeUpTokens,
+        token: () => {
+          asked.resolve();
+          return token;
+        },
+      }),
     });
     open.push(holder);
     const answer = ask(holder);
@@ -97,12 +99,16 @@ describe("Copilot's holder (6.37c)", () => {
     const { promise: fetched, resolve } = Promise.withResolvers<void>();
     const asked = vi.fn();
     const holder = createCopilotHolder({
-      ...{ ...madeUpTokens, userData: join(dir, "user-data"), path: runtime.path },
-      token: async () => {
-        asked();
-        await fetched;
-        return madeUpTokens.token();
-      },
+      userData: join(dir, "user-data"),
+      path: runtime.path,
+      tokens: () => ({
+        ...madeUpTokens,
+        token: async () => {
+          asked();
+          await fetched;
+          return madeUpTokens.token();
+        },
+      }),
     });
     open.push(holder);
     folders.order.length = 0;
@@ -119,12 +125,42 @@ describe("Copilot's holder (6.37c)", () => {
     expect(asked).toHaveBeenCalledTimes(3);
   });
 
+  it("starts nothing for a list asked for as Webforge quits", async () => {
+    const dir = tempDir();
+    const runtime = fakeRuntime(join(dir, "program"));
+    const holder = createCopilotHolder({
+      userData: join(dir, "user-data"),
+      path: runtime.path,
+      tokens: () => madeUpTokens,
+    });
+    await holder.stop();
+    expect((await holder.models()).status).not.toBe("ok");
+    expect(runtime.starts()).toEqual([]);
+  });
+
+  it("answers as signed out while there's no service to have a token from", async () => {
+    const dir = tempDir();
+    const runtime = fakeRuntime(join(dir, "program"));
+    const holder = createCopilotHolder({
+      userData: join(dir, "user-data"),
+      path: runtime.path,
+      tokens: () => undefined,
+    });
+    open.push(holder);
+    expect(await holder.models()).toEqual({ status: "not-signed-in" });
+    expect(runtime.starts()).toEqual([]);
+  });
+
   it("starts the next run only once a sign-out has removed every folder, and keeps its own", async () => {
     const dir = tempDir();
     const userData = join(dir, "user-data");
     const left = join(userData, "copilot-runs", "left");
     const runtime = fakeRuntime(join(dir, "program"));
-    const holder = createCopilotHolder({ ...madeUpTokens, userData, path: runtime.path });
+    const holder = createCopilotHolder({
+      userData,
+      path: runtime.path,
+      tokens: () => madeUpTokens,
+    });
     open.push(holder);
     await holder.models();
     mkdirSync(left);
