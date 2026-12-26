@@ -9,6 +9,7 @@ const held = vi.hoisted(() => ({
   clipboard: "",
   opened: [] as string[],
   exits: 0,
+  handled: [] as string[],
   views: [] as unknown[],
   press: (_id: string): void => undefined,
   closed: (): void => undefined,
@@ -17,6 +18,7 @@ const held = vi.hoisted(() => ({
 vi.mock("electron", () => ({
   app: {
     setPath: vi.fn(),
+    on: (event: string) => void held.handled.push(event),
     whenReady: async () => undefined,
     exit: () => {
       held.exits += 1;
@@ -70,7 +72,7 @@ const recorded = { status: "recorded", record: RECORD } as unknown as CheckOutco
 beforeEach(() => {
   Object.assign(process, { resourcesPath: "resources" });
   place = mkdtempSync(join(tmpdir(), "check-program-"));
-  Object.assign(held, { clipboard: "", opened: [], exits: 0, views: [] });
+  Object.assign(held, { clipboard: "", opened: [], exits: 0, handled: [], views: [] });
   held.run.mockReset();
 });
 afterEach(() => {
@@ -150,10 +152,15 @@ it("stops the check when the window closes, takes the code away and quits", asyn
   const { signal, showCode } = await options;
   showCode("MADE-UPCD");
   held.press("copy");
+  // Electron quits by itself with the last window unless this is handled, and nothing is cleaned up.
+  expect(held.handled).toContain("window-all-closed");
+  const left = join(place, "check-data", "run", "cache");
+  mkdirSync(left, { recursive: true });
   vi.useFakeTimers();
   held.closed();
   expect(signal.aborted).toBe(true);
   await vi.advanceTimersByTimeAsync(3_000);
   expect(held.clipboard).toBe("");
   expect(held.exits).toBe(1);
+  expect(existsSync(join(place, "check-data", "run"))).toBe(false);
 });

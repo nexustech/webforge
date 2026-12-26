@@ -232,6 +232,8 @@ async function check(
   }
   answers["a token lasts, in minutes"] = String(Math.round(pair.accessLasts / 60_000));
 
+  // Closing the window cleans up at once: nothing may be written or started after it.
+  if (signal.aborted) return { status: "stopped" };
   const run = join(options.data, "run");
   rmSync(run, { recursive: true, force: true });
   mkdirSync(run, { recursive: true });
@@ -377,6 +379,10 @@ async function check(
     madeUp?.close();
   };
   signal.addEventListener("abort", stop, { once: true });
+  if (signal.aborted) {
+    stop();
+    return { status: "stopped" };
+  }
   const sessions: Record<string, string | number | boolean>[] = [];
   let listed = 0;
   try {

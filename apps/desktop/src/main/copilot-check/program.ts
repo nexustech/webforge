@@ -53,6 +53,25 @@ export async function startCheck(): Promise<void> {
   const forgetCode = async () => {
     if (code !== "" && (await clipboard.readText()) === code) clipboard.clear();
   };
+  const run = join(data, "run");
+  /** Ends the program once the code is off the clipboard and the runtime's folder is gone. */
+  const leave = async () => {
+    await forgetCode().catch(() => undefined);
+    // Windows holds the folder until the Copilot program has ended, which takes it a moment.
+    for (let tries = 0; tries < 40; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        rmSync(run, { recursive: true, force: true });
+        break;
+      } catch {
+        // Still held: again in a moment, and at the next start.
+      }
+    }
+    app.exit(0);
+  };
+  // Left to itself, Electron quits with the last window, before `leave` has cleaned up.
+  app.on("window-all-closed", () => undefined);
+  rmSync(run, { recursive: true, force: true, maxRetries: 5 });
   const { window, show } = await openWindow((id) => {
     if (id === "copy" && code !== "") {
       clipboard.writeText(code);
@@ -73,16 +92,7 @@ export async function startCheck(): Promise<void> {
   });
   window.on("closed", () => {
     stopping.abort();
-    void forgetCode();
-    // Long enough for the Copilot program to be ended, which quitting does too.
-    setTimeout(() => {
-      try {
-        rmSync(join(data, "run"), { recursive: true, force: true });
-      } catch {
-        // Windows still holds a file: the session that made this deletes the folder.
-      }
-      app.exit(0);
-    }, 1_500);
+    void leave();
   });
 
   const clientId = rehearsal === undefined ? clientIdIn(place) : "made-up-client";

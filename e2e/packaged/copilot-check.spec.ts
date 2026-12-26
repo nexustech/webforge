@@ -60,6 +60,16 @@ async function windowOf(page: Page) {
   };
 }
 
+/** Whether a file the program left holds the made-up account's name, a token or the code. */
+const leftAnything = () =>
+  readdirSync(data, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .some((entry) =>
+      /made-up-(person|access|refresh)|MADE-UPCD/.test(
+        readFileSync(join(entry.parentPath, entry.name), "latin1"),
+      ),
+    );
+
 async function open(env: Record<string, string>) {
   const port = 41_000 + Math.floor(Math.random() * 20_000);
   const child = spawn(executable, [`--remote-debugging-port=${port}`], {
@@ -136,6 +146,7 @@ test("signs in, checks, shows the record and saves it", async () => {
   await exited;
   expect(runtimes()).toBe("0");
   expect(existsSync(join(data, "run"))).toBe(false);
+  expect(leftAnything()).toBe(false);
 });
 
 test("closing the window part-way ends everything and saves nothing", async () => {
@@ -152,4 +163,5 @@ test("closing the window part-way ends everything and saves nothing", async () =
   await expect.poll(runtimes, { timeout: 10_000 }).toBe("0");
   expect(existsSync(record)).toBe(false);
   expect(existsSync(join(data, "run"))).toBe(false);
+  expect(leftAnything()).toBe(false);
 });
