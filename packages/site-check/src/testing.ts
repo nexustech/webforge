@@ -11,8 +11,8 @@ const BLOG = collectionIdSchema.parse("blog");
  * and of the site's own CSS read more as the site grows, as the pages' rules do. And it makes every
  * fifth page a draft, never the home page, with a button on the page before it linking to it: so
  * the published copy the rules share is a copy (`publishedSite` gives a site without drafts back
- * as it is), and *Draft links* walks the site (#2324). Each page also has a section set to Don't
- * publish and an item a build leaves out (#2791), with a button linking to each (#2872).
+ * as it is), and *Draft links* walks the site (#2324). The rules of links to what isn't on the website
+ * need {@link withLinksOffTheWebsite} too.
  */
 export function withEveryRulesParts(site: SiteDoc): SiteDoc {
   const pages = site.pageOrder.length;
@@ -34,22 +34,6 @@ export function withEveryRulesParts(site: SiteDoc): SiteDoc {
       props: { id: `to-draft-${position}`, label: "Soon", link: { kind: "page", pageId: id } },
     });
   });
-  for (const id of site.pageOrder) {
-    const targets = [
-      { type: "Section", anchor: "coming-soon", hidden: true },
-      { type: "NoSuchComponent", anchor: "from-later", hidden: false },
-    ];
-    for (const { type, anchor, hidden } of targets) {
-      const link = { kind: "page", pageId: id, anchor };
-      site.pages[id]?.doc.content.push(
-        {
-          type,
-          props: { id: `${id}-${anchor}`, hidden, advanced: { anchorId: anchor }, content: [] },
-        },
-        { type: "Button", props: { id: `to-${id}-${anchor}`, label: "Coming soon", link } },
-      );
-    }
-  }
   site.collections[BLOG] = {
     id: BLOG,
     preset: "blog",
@@ -81,6 +65,32 @@ export function withEveryRulesParts(site: SiteDoc): SiteDoc {
     rules.push(`.post-${n} { color: red; }`);
   }
   site.code.css = rules.join("\n");
+  return site;
+}
+
+/**
+ * `site`, changed, with a section set to Don't publish and an item a build leaves out (#2791) on each
+ * page, and a button linking to each (#2872). Apart from the parts above, as they give every rule of
+ * links more to do: the benchmarks time only the two rules they are for with them, so the others
+ * stay timed on the same site from one version to the next.
+ */
+export function withLinksOffTheWebsite(site: SiteDoc): SiteDoc {
+  for (const id of site.pageOrder) {
+    const targets = [
+      { type: "Section", anchor: "coming-soon", hidden: true },
+      { type: "NoSuchComponent", anchor: "from-later", hidden: false },
+    ];
+    for (const { type, anchor, hidden } of targets) {
+      const link = { kind: "page", pageId: id, anchor };
+      site.pages[id]?.doc.content.push(
+        {
+          type,
+          props: { id: `${id}-${anchor}`, hidden, advanced: { anchorId: anchor }, content: [] },
+        },
+        { type: "Button", props: { id: `to-${id}-${anchor}`, label: "Coming soon", link } },
+      );
+    }
+  }
   return site;
 }
 

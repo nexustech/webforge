@@ -2,10 +2,11 @@ import {
   type CollectionId,
   copiedNodeId,
   isExample,
-  type NodeDoc,
   type PageId,
+  SHARED_COPY_TYPE,
   type SharedSectionId,
 } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
@@ -131,12 +132,9 @@ describe("Fixes that open Page Settings (#1443)", () => {
 
 describe("A link to a section that isn't published (#2872)", () => {
   const HOURS = "hours" as SharedSectionId;
-  const section = (id: string, more: object = {}): NodeDoc => ({
-    type: "Section",
-    props: { id, content: [], ...more },
-  });
-  const copyOf = (id: string, more: object = {}): NodeDoc =>
-    ({ type: "SharedSectionCopy", props: { id, sharedSectionId: HOURS, ...more } }) as NodeDoc;
+  const section = (id: string, more: object = {}) =>
+    testNode("Section", id, { content: [], ...more });
+  const copyOf = (id: string) => testNode(SHARED_COPY_TYPE, id, { sharedSectionId: HOURS });
 
   it.each([
     ["on a page", "other", "own", "own"],

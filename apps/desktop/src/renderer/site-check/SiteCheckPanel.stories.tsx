@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult, SearchGuide } from "@webforge/site-check";
+import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { SiteCheckPanel } from "./SiteCheckPanel.js";
 
 const at = (key: string): Finding => ({ key, place: { kind: "address" } });
@@ -86,19 +87,16 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
   phone: { place: "Button on “Home”" },
 };
 
-const LONG_NAME =
-  "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops";
-
 /** Links to sections the website doesn't have, as the panel words them. */
 const LINKS: Readonly<Record<string, { place: string; detail: string }>> = {
   "to-own": {
     place: "Button on “Home”",
-    detail: t("siteCheck.detail.notReadySection", { section: LONG_NAME }),
+    detail: t("siteCheck.detail.notReadySection", { section: LONGEST_COMPONENT_NAME }),
   },
   "to-newer": { place: "Menu item Prices", detail: t("siteCheck.detail.unknownSection") },
   "to-hidden": {
     place: "Text in the Footer",
-    detail: t("siteCheck.detail.unpublishedSection", { section: LONG_NAME }),
+    detail: t("siteCheck.detail.unpublishedSection", { section: LONGEST_COMPONENT_NAME }),
   },
 };
 

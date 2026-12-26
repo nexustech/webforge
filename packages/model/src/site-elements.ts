@@ -58,7 +58,7 @@ type Visit = (node: NodeDoc, on: ElementPlace, ancestors: readonly NodeDoc[]) =>
  * elements holding each, outermost first: one array, `ancestors`, kept as the walk goes, so no
  * element costs an array of its own (#670). It holds what it says only during the call.
  */
-function walk(
+export function walk(
   nodes: readonly NodeDoc[],
   on: ElementPlace,
   visit: Visit,

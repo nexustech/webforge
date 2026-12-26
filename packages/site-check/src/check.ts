@@ -125,7 +125,7 @@ export function runRule(rule: CheckRule, input: CheckInput): readonly Finding[] 
     PUBLISHED.set(site, published);
     site = published;
   }
-  return rule.check(site === input.site ? input : { ...input, site, whole: input.site });
+  return rule.check(site === input.site ? input : { ...input, site });
 }
 
 /**

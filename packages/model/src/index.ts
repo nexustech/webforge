@@ -33,7 +33,6 @@ export {
   eachLink,
   findBrokenLinks,
   findUnpublishedLinks,
-  type KeptElement,
 } from "./broken-links.js";
 export type { CopiedElements } from "./clipboard.js";
 export {
@@ -391,6 +390,7 @@ export {
   isSharedCopy,
   isSharedSectionIn,
   newSharedCopy,
+  nodeIdInShared,
   pageAnchors,
   SHARED_COPY_TYPE,
   SHARED_SECTION_NAME_MAX,

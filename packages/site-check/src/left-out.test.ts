@@ -86,6 +86,28 @@ describe.each([
       ]);
     });
 
+    it("is one to something not published where the copy holding it is set to Don't publish", () => {
+      const hours = "hours" as SharedSectionId;
+      const copy = testNode("SharedSectionCopy", "copy", { sharedSectionId: hours, hidden: true });
+      const section = testNode("Section", "s", { content: [item([], { advanced })] });
+      const site = linked(copy, { sharedSections: { [hours]: { id: hours, name: "H", section } } });
+
+      expect(findIn(unpublishedLinksRule, site, { catalogue }).map(({ values }) => values)).toEqual(
+        [{ pageId: site.homePageId, hiddenOn: site.homePageId, hiddenId: "copy" }],
+      );
+      expect(found(leftOutLinksRule, site)).toEqual([]);
+      expect(found(brokenLinksRule, site)).toEqual([]);
+    });
+
+    it("is one to something not published where that has the same anchor", () => {
+      const hidden = testNode("Section", "off", { hidden: true, advanced, content: [] });
+      const site = linked(hidden);
+      site.layout.footer = [item([], { advanced })];
+
+      expect(found(unpublishedLinksRule, site)).toHaveLength(1);
+      expect(found(leftOutLinksRule, site)).toEqual([]);
+    });
+
     it("is neither where the target is published, or the link is in the item too", () => {
       const published = linked(testNode("Section", "s", { advanced }));
       const own = testSite([]);

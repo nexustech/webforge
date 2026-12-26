@@ -14,12 +14,10 @@ import {
   isExample,
   isSampleEmail,
   isSamplePhone,
-  type KeptElement,
   linkValueSchema,
   mayHoldSampleDetail,
   mediaItem,
   type NodeDoc,
-  type PageId,
   publishedSite,
   sampleDetailsIn,
   shortened,
@@ -38,46 +36,15 @@ import {
   type PlacedValue,
   plainText,
 } from "../fields.js";
+import { withoutLeftOut } from "../left-out.js";
 import type { CheckInput, CheckRule, Finding, FindingPlace } from "../types.js";
 
-/** A link that goes nowhere on the website, from {@link linksToNothing}. */
+/** A link that goes nowhere on the website. */
 type DeadLink = ReturnType<typeof findBrokenLinks>[number];
 
-/** A link to an element a build leaves out, and that element: the outermost one left out. */
-type LeftOutLink = {
-  readonly link: DeadLink;
-  readonly target: KeptElement;
-  readonly pageId: PageId;
-};
-
-/**
- * The published links of `input`'s site that go nowhere on the website: what they go to is gone, or
- * it's an element a build leaves out (#2791), which is still in the site as the person has it
- * (`whole`). Links in hidden elements aren't exported, so they don't count, nor do those on a draft
- * page.
- */
-function linksToNothing({ site, whole = site, catalogue }: CheckInput): {
-  readonly gone: readonly DeadLink[];
-  readonly leftOut: readonly LeftOutLink[];
-} {
-  const exported = exportedPlaces(publishedSite(site));
-  const dead = findBrokenLinks(site, { skipHidden: true }).filter((link) => exported(link.on));
-  if (whole === site || dead.length === 0) return { gone: dead, leftOut: [] };
-  const anchorAt = anchorFinder(whole, (node) => leftOutBy(catalogue, node) !== undefined);
-  const gone: DeadLink[] = [];
-  const leftOut: LeftOutLink[] = [];
-  for (const link of dead) {
-    // Only on a page the site given has: one to a draft page is `draftLinksRule`'s.
-    const target =
-      "pageId" in link && link.anchor !== undefined && site.pages[link.pageId] !== undefined
-        ? anchorAt(link.pageId, link.anchor)
-        : undefined;
-    if (typeof target === "object" && "pageId" in link) {
-      leftOut.push({ link, target, pageId: link.pageId });
-    } else gone.push(link);
-  }
-  return { gone, leftOut };
-}
+/** Where a link is, for the panel to jump to it: a menu item, or its element. */
+const linkPlace = ({ on, nodeId }: Pick<DeadLink, "on" | "nodeId">): FindingPlace =>
+  on === "menu" ? { kind: "menu", itemId: nodeId } : { kind: "element", on, nodeId };
 
 /** A dead link's finding: its place, and a key of that and what it goes to. */
 const deadLinkFinding = (link: DeadLink): Finding => ({
@@ -88,11 +55,25 @@ const deadLinkFinding = (link: DeadLink): Finding => ({
         ? `list:${link.collectionId}`
         : `${link.pageId}#${link.anchor ?? ""}`
   }`,
-  place:
-    link.on === "menu"
-      ? { kind: "menu", itemId: link.nodeId }
-      : { kind: "element", on: link.on, nodeId: link.nodeId },
+  place: linkPlace(link),
 });
+
+/** What an anchor in the person's own `site` is, knowing which elements a build leaves out (#2791). */
+const anchorsIn = ({ site, catalogue }: CheckInput) =>
+  anchorFinder(site, (node) => leftOutBy(catalogue, node) !== undefined);
+
+/**
+ * The published links of the person's own site that go nowhere on the website, each to an element a
+ * build leaves out with that (`leftOut`). Links in hidden elements aren't exported, so they don't
+ * count, nor do those on a draft page.
+ */
+function deadLinks(input: CheckInput): DeadLink[] {
+  const kept = withoutLeftOut(input.site, input.catalogue);
+  const exported = exportedPlaces(publishedSite(kept));
+  return findBrokenLinks(kept, { skipHidden: true }, anchorsIn(input)).filter((link) =>
+    exported(link.on),
+  );
+}
 
 /**
  * Links to a page, a section, a document or a Blog's list (#940) that isn't there any more (F-ED-18): *Should fix*, and
@@ -104,7 +85,11 @@ export const brokenLinksRule: CheckRule = {
   level: "should",
   strictOnPublish: true,
   drafts: true,
-  check: (input) => linksToNothing(input).gone.map(deadLinkFinding),
+  leftOut: true,
+  check: (input) =>
+    deadLinks(input)
+      .filter((link) => !("leftOut" in link))
+      .map(deadLinkFinding),
 };
 
 /**
@@ -116,14 +101,21 @@ export const leftOutLinksRule: CheckRule = {
   id: "leftOutLinks",
   level: "should",
   strictOnPublish: true,
-  check: (input) =>
-    // Without drafts or anything left out, as most sites are, no walk of its links for it.
-    (input.whole === undefined ? [] : linksToNothing(input).leftOut).map(
-      ({ link, target, pageId }) => ({
-        ...deadLinkFinding(link),
-        values: { pageId, leftOutOn: target.on, leftOutId: target.nodeId },
-      }),
-    ),
+  drafts: true,
+  leftOut: true,
+  // With nothing left out, as in most sites, no walk of its links for it.
+  check: (input) => {
+    const { site, catalogue } = input;
+    if (withoutLeftOut(site, catalogue) === site) return [];
+    return deadLinks(input).flatMap((link) => {
+      if (!("leftOut" in link) || link.leftOut === undefined) return [];
+      const { pageId, leftOut } = link;
+      const page = site.pages[pageId];
+      if (page === undefined || isDraftPage(site, page)) return [];
+      const values = { pageId, leftOutOn: leftOut.on, leftOutId: leftOut.nodeId };
+      return [{ ...deadLinkFinding(link), values }];
+    });
+  },
 };
 
 /**
@@ -195,13 +187,16 @@ export const draftLinksRule: CheckRule = {
 export const unpublishedLinksRule: CheckRule = {
   id: "unpublishedLinks",
   level: "should",
-  check: ({ site }) => {
-    const exported = exportedPlaces(site);
-    return findUnpublishedLinks(site)
+  drafts: true,
+  leftOut: true,
+  check: (input) => {
+    const published = publishedSite(withoutLeftOut(input.site, input.catalogue));
+    const exported = exportedPlaces(published);
+    return findUnpublishedLinks(published, anchorsIn(input))
       .filter((link) => exported(link.on))
       .map(({ on, nodeId, at, pageId, anchor, hidden }) => ({
         key: `${on}/${nodeId}/${at}/${pageId}#${anchor}`,
-        place: on === "menu" ? { kind: "menu", itemId: nodeId } : { kind: "element", on, nodeId },
+        place: linkPlace({ on, nodeId }),
         values: { pageId, hiddenOn: hidden.on, hiddenId: hidden.nodeId },
       }));
   },

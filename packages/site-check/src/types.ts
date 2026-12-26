@@ -63,11 +63,6 @@ export type Finding = {
 /** What every rule reads: the site, and the components it is built from as data. */
 export type CheckInput = {
   readonly site: SiteDoc;
-  /**
-   * The site with what a build leaves out of it (#2791), its draft pages too, for a rule about links
-   * to that. Given to every rule by {@link runRule}, never by a check's caller.
-   */
-  readonly whole?: SiteDoc;
   readonly catalogue: Catalogue;
   /**
    * Whether the owner has confirmed the addresses Settings' Custom Code allows (#649, S1). The

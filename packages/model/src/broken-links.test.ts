@@ -264,10 +264,8 @@ describe("findBrokenLinks (F-ED-18)", () => {
 describe("findUnpublishedLinks (#2872)", () => {
   const HOURS = "hours" as SharedSectionId;
   const toTimes = { kind: "page", pageId: ABOUT, anchor: "times" };
-  const anchored = (id: string, more: object = {}, anchorId = "times"): NodeDoc => ({
-    type: "Section",
-    props: { id, advanced: { anchorId }, content: [], ...more },
-  });
+  const anchored = (id: string, more: object = {}, anchorId = "times") =>
+    testNode("Section", id, { advanced: { anchorId }, content: [], ...more });
   /** A site whose home page has `home`, and whose About page has `about`. */
   const withAbout = (about: NodeDoc[], home: NodeDoc[] = [button("link", toTimes)]): SiteDoc => {
     const doc = site(home);
@@ -286,7 +284,7 @@ describe("findUnpublishedLinks (#2872)", () => {
       {
         on: doc.homePageId,
         nodeId: "link",
-        at: "buttonLink",
+        at: "buttonLink#0",
         pageId: ABOUT,
         anchor: "times",
         hidden: { on: ABOUT, nodeId: "times" },
@@ -340,7 +338,7 @@ describe("findUnpublishedLinks (#2872)", () => {
     expect(findUnpublishedLinks(doc).map((link) => link.at)).toEqual([
       "text#0",
       "text#1",
-      "items.0.link",
+      "items#0",
     ]);
   });
 

@@ -654,7 +654,7 @@ describe("links to sections that aren't published (#2872)", () => {
 
     expect(findIn(unpublishedLinksRule, site)).toEqual([
       {
-        key: `${site.homePageId}/link/link/winter#soups`,
+        key: `${site.homePageId}/link/link#0/winter#soups`,
         place: { kind: "element", on: site.homePageId, nodeId: "link" },
         values: { pageId: "winter", hiddenOn: "winter", hiddenId: "soups" },
       },
