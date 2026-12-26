@@ -32,17 +32,18 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
    - It runs when a PR changes what the benchmarks measure (the `changes` job's `bench` output), and "CI passed" needs it.
    - The base is `main` as the PR would merge into it: the merge commit's first parent, checked out as a worktree. Each side is installed once.
    - Then three rounds run: base, head, three times over (two until #2798).
-   - `tools/src/compare-bench.ts` fails a benchmark only when the head is **more than 20% slower in every round, and at its best** (each side's best round). A difference under 0.1 ms never counts. So one lucky-fast base run, or a drift between runs minutes apart, can't fail CI alone (coordinator's review, 7 Nov 2026).
+   - `tools/src/compare-bench.ts` fails a benchmark only when the head is **more than 20% slower in every round, and at its best** (each side's best round). So one lucky-fast base run, or a drift between runs minutes apart, can't fail CI alone (coordinator's review, 7 Nov 2026). A difference under 0.05 ms never counts. (It was 0.1 ms while the median was judged. #2791 then brought many of Site Check's rules to 0.1 to 0.2 ms, where that let one get up to twice as slow. The five same-code jobs under _Consequences_ ran with 0.05 ms, and none failed.)
    - **What it compares is each run's fastest sample, not its median (#2798).** From 23 to 26 Dec 2026 the median failed six of Site Check's rules on four PRs whose code didn't reach them.
      - **Why:** a rule under about 1 ms is measured for some 15 ms, and its speed isn't steady over that time. Timed for 1.25 s in twelve processes (run 51935061502), the same code ran in stretches of up to 600 ms about a sixth slower, with no garbage collection to explain them, and V8 settled some rules at speeds over a quarter apart from one process to the next. The median shows whichever speed most of its 30 samples met.
      - **Why three rounds:** `outdatedYear` once ran slowly in both rounds from its first sample to its last. No reading of those two rounds passes it; another process does. Timing each rule for longer was tried on those figures and didn't help: it narrowed the spread on one runner and widened it on the other.
      - **What it changed,** on the logs of 40 jobs whose head and base ran at the same speed (887 comparisons of a rule over 0.25 ms). The last three columns multiply the head's recorded times. The jobs had two rounds, so the third is drawn from the same job's four figures for that rule:
 
-       | Judged by                    | False failures | ×1.3 slower is caught | ×1.5  | ×2    |
-       | ---------------------------- | -------------- | --------------------- | ----- | ----- |
-       | Median, two rounds (before)  | 6              | 76.4%                 | 96.7% | 98.6% |
-       | Fastest sample, two rounds   | 1              | 79.3%                 | 99.4% | 99.9% |
-       | Fastest sample, three rounds | 0.2 expected   | 75.7%                 | 99.0% | 99.8% |
+       | Judged by                               | False failures | ×1.3 slower is caught | ×1.5  | ×2    |
+       | --------------------------------------- | -------------- | --------------------- | ----- | ----- |
+       | Median, two rounds (before)             | 6              | 76.4%                 | 96.7% | 98.6% |
+       | Fastest sample, two rounds              | 1              | 79.3%                 | 99.4% | 99.9% |
+       | Fastest sample, three rounds            | 0.2 expected   | 75.7%                 | 99.0% | 99.8% |
+       | The same, with a floor of 0.05 ms (now) | 0.2 expected   | 92.8%                 | 99.2% | 99.8% |
      - **What the fastest sample can't see** is work that only some of a benchmark's runs do, as SQLite's now and then in `autosave-commit`. So the table shows the medians too, and one over its limit in every round, while its fastest sample isn't, puts a warning on the run's page. It doesn't fail the job.
      - A result without its fastest sample fails the job, naming the file.
    - `bench/thresholds.json` gives a benchmark more room, with the spread that needed it.

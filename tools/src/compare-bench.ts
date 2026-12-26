@@ -29,8 +29,8 @@ import { z } from "zod";
 /** How much slower a benchmark may be, and the slowdown in milliseconds under which it never counts. */
 export type Threshold = { readonly regression: number; readonly noiseMs: number };
 
-/** The default: more than 20% slower (standards §5), and by at least 0.1 ms. */
-export const DEFAULT_THRESHOLD: Threshold = { regression: 0.2, noiseMs: 0.1 };
+/** The default: more than 20% slower (standards §5), and by at least 0.05 ms. */
+export const DEFAULT_THRESHOLD: Threshold = { regression: 0.2, noiseMs: 0.05 };
 
 const thresholdsSchema = z.record(
   z.string(),

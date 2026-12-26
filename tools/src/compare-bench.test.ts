@@ -28,8 +28,10 @@ describe("slower", () => {
   it("counts more than 20% slower, and by at least the noise floor", () => {
     expect(slower(12.1, 10, DEFAULT_THRESHOLD)).toBe(true);
     expect(slower(12, 10, DEFAULT_THRESHOLD)).toBe(false);
-    // Twice as slow, but by a twentieth of a millisecond: noise.
-    expect(slower(0.1, 0.05, DEFAULT_THRESHOLD)).toBe(false);
+    // Twice as slow, but by a fortieth of a millisecond: noise.
+    expect(slower(0.05, 0.025, DEFAULT_THRESHOLD)).toBe(false);
+    // A rule at 0.2 ms made half as slow again counts (#2798).
+    expect(slower(0.3, 0.2, DEFAULT_THRESHOLD)).toBe(true);
   });
 });
 
