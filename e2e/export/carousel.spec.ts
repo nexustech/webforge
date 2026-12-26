@@ -140,9 +140,6 @@ test("shows dots above the slides on the first screen, however tall the picture"
 });
 
 test.describe("the order of Tab", () => {
-  // WebKit on Windows and macOS leaves buttons out of Tab, as a setting of the system's.
-  test.skip(({ browserName }) => browserName === "webkit", "WebKit's Tab leaves buttons out");
-
   for (const [name, order] of [
     ["index", ["Previous slide", "Slide 1 of 5", "Slide 5 of 5", "Next slide", "Slides"]],
     ["under", ["Previous slide", "Next slide", "Slides", "Slide 1 of 5", "Slide 5 of 5"]],
