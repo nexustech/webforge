@@ -213,9 +213,12 @@ export const Examples: Story = {
   },
 };
 
+/** The words {@link LINKS} has for a finding's place. */
+const describeLink = ({ key }: Finding) => LINKS[key] ?? { place: key };
+
 /**
- * Links to what isn't on the website (#2791, #2872): a section it can't have yet, one from a newer
- * version, and one set to Don't publish, under the longest names. Fix selects the last.
+ * Links to what a website can't have yet (#2791): one of the site's own sections, under the longest
+ * name it can have, and one from a newer version.
  */
 export const LinksToSectionsLeftOut: Story = {
   args: {
@@ -229,10 +232,24 @@ export const LinksToSectionsLeftOut: Story = {
           findings: [at("to-own"), at("to-newer")],
           ignored: 0,
         },
+      ],
+    },
+    describe: describeLink,
+    fixFor: () => undefined,
+  },
+};
+
+/** A link to a section set to Don't publish (#2872), under the longest name, which Fix selects. */
+export const LinksToSectionsNotPublished: Story = {
+  args: {
+    ignored: 0,
+    report: {
+      mode: "publish",
+      results: [
         { rule: "unpublishedLinks", level: "should", findings: [at("to-hidden")], ignored: 0 },
       ],
     },
-    describe: ({ key }) => LINKS[key] ?? { place: key },
-    fixFor: (rule) => (rule === "unpublishedLinks" ? noop : undefined),
+    describe: describeLink,
+    fixFor: () => noop,
   },
 };
