@@ -412,6 +412,14 @@ function listPxClasses(
   return classes;
 }
 
+/** What the site's own components drew (C4), as far as the canvas's CSS goes. */
+export type DrawnClasses = {
+  /** The classes in what they drew. */
+  readonly classes: ReadonlyStore<readonly string[]>;
+  /** Told of the classes the CSS on the canvas has now: a drawing with others waits for them. */
+  styledWith(classes: ReadonlySet<string>): void;
+};
+
 /**
  * Keeps the canvas styled with the site's own CSS (1.12), compiled by the export pipeline in a
  * utility process. It recompiles only when the set of classes the site uses or its theme changes,
@@ -440,14 +448,15 @@ function listPxClasses(
  * left the side with no padding or margin for several frames.
  *
  * `drawn` holds the classes in what the site's own components drew (C4), which their code alone
- * knows: a new one compiles again as a change to the document does.
+ * knows: a new one compiles at once, or as the compile under way ends. It's told of the CSS shown,
+ * as a drawing waits for its own.
  */
 export function connectSiteCss(
   engine: CanvasEngine,
   session: EditorSession,
   compile: CompileCanvasCss,
   status: SiteCssStatus,
-  drawn: ReadonlyStore<readonly string[]>,
+  drawn: DrawnClasses,
 ): Unsubscribe {
   /**
    * What was last sent to compile: the theme (any token change makes a new one), the classes and
@@ -466,6 +475,9 @@ export function connectSiteCss(
   /** How many compiles have been sent, and which of them the canvas shows (0: none yet). */
   let sent = 0;
   let shown = 0;
+  /** How many compiles haven't ended, and whether one more is to follow for what was drawn since. */
+  let underWay = 0;
+  let drawnSince = false;
   let stopped = false;
   /** The failed compiles in a row since the last change, styles shown or Try again (#2595). */
   let failures = 0;
@@ -540,13 +552,14 @@ export function connectSiteCss(
     // and its timer mustn't outlive the canvas.
     if (timer !== null) clearTimeout(timer);
     timer = null;
+    drawnSince = false;
     const site = session.history.document.getState();
     let candidates: string[];
     try {
       const found = collected
         ? siteClasses(site, session)
         : shownClasses(site, session, session.ui.getState().pageId);
-      candidates = cssCandidates([...found, ...drawn.getState()]);
+      candidates = cssCandidates([...found, ...drawn.classes.getState()]);
     } catch {
       // A render that throws: the canvas keeps the styles it has.
       return;
@@ -589,7 +602,12 @@ export function connectSiteCss(
     };
     sent += 1;
     const order = sent;
-    compile({
+    underWay += 1;
+    const ended = () => {
+      underWay -= 1;
+      if (underWay === 0 && drawnSince && !stopped) update();
+    };
+    const compiling = compile({
       theme: site.theme,
       candidates,
       ...(used.length === 0 ? {} : { variables: used }),
@@ -604,6 +622,7 @@ export function connectSiteCss(
           status.failed.setState(false, true);
           engine.setSiteCss(result.css, result.bodyClass);
           compiled = new Set(candidates);
+          drawn.styledWith(compiled);
           showUncompiled();
           // The chosen colour is in the site's CSS now: the preview over it can go.
           if (previews.getState().preview?.chosen === true && key.theme !== previewFrom) {
@@ -617,6 +636,7 @@ export function connectSiteCss(
         failed(false);
       },
     );
+    void compiling.finally(ended);
   };
 
   /** A change starts the tries afresh: the one it sends is the first. */
@@ -626,6 +646,8 @@ export function connectSiteCss(
     timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
   };
 
+  // This canvas has none of it yet, whatever another had.
+  drawn.styledWith(compiled);
   update();
   // Another page shown shows its px sides at once too.
   const stopPage = session.ui.subscribe((state, previous) => {
@@ -636,9 +658,14 @@ export function connectSiteCss(
     showUncompiled();
     updateSoon();
   });
-  // Nor is any page rendered again for what a component drew: its classes are compiled with those
-  // collected already.
-  const stopDrawn = drawn.subscribe(updateSoon);
+  // Nor is any page rendered again for what a component drew, unless a change to it is still to be
+  // collected: its classes are compiled at once, as the drawing waits for them. Main compiles one
+  // at a time, so those that come during one are compiled together after it, not each in turn.
+  const stopDrawn = drawn.classes.subscribe(() => {
+    failures = 0;
+    if (underWay === 0) update();
+    else drawnSince = true;
+  });
   // Try again: the same request is sent at once, from the first try.
   const disconnect = status.connect(() => {
     failures = 0;

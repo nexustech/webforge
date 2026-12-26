@@ -27,8 +27,10 @@ function setUp(page?: Page, mayStart: () => boolean = () => true) {
   const draws: string[] = [];
   let open = 0;
   let most = 0;
+  const onSpoiled = vi.fn();
   const shared = createSharedView({
     mayStart,
+    onSpoiled,
     makeView: () => {
       const held = new Set<string>();
       const number = views.length + 1;
@@ -67,7 +69,7 @@ function setUp(page?: Page, mayStart: () => boolean = () => true) {
     const answer = await draw(name, title);
     return answer.status === "drawn" ? "drawn" : answer.reason;
   };
-  return { shared, views, draws, draw, said, most: () => most };
+  return { shared, views, draws, draw, said, onSpoiled, most: () => most };
 }
 
 beforeEach(() => {
@@ -193,7 +195,7 @@ describe("createSharedView (6.23)", () => {
     ["is too large", { status: "failed", reason: "too-large" }],
     ["says another thing of itself", wrong],
   ])("marks neither when x breaks the page they share and y %s", async (_, outcome) => {
-    const { said, draw, draws, shared } = setUp(({ name }, held) =>
+    const { said, draw, draws, shared, onSpoiled } = setUp(({ name }, held) =>
       name === "y" && held.has("x") ? outcome : drawn(name),
     );
     const before = await draw("x");
@@ -201,6 +203,7 @@ describe("createSharedView (6.23)", () => {
     // y's own answer alone is the one that counts, and x's drawing beside it no longer does.
     expect(await said("y")).toBe("drawn");
     expect(before.holds()).toBe(false);
+    expect(onSpoiled).toHaveBeenCalledOnce();
     expect(["x", "y"].map(shared.marked)).toEqual([false, false]);
     // They no longer share, so y isn't broken again.
     expect([await said("x"), await said("y"), await said("y")]).toEqual([
@@ -219,13 +222,14 @@ describe("createSharedView (6.23)", () => {
   });
 
   it("finds one that fills the memory after its draw, in ordinary use", async () => {
-    const { said, draw, views, shared } = setUp();
+    const { said, draw, views, shared, onSpoiled } = setUp();
     const kept = [await draw("x"), await draw("y"), await draw("z")];
     views[0]?.lose("memory");
     expect(["x", "y", "z"].map(shared.marked)).toEqual([false, false, false]);
     expect(kept.map(({ holds }) => holds())).toEqual([false, false, false]);
 
     await said("z", 2);
+    expect(onSpoiled).toHaveBeenCalled();
     await said("y", 2);
     await said("x", 2);
     expect(views).toHaveLength(4);
@@ -261,11 +265,14 @@ describe("createSharedView (6.23)", () => {
   });
 
   it("believes a component that fails alone too, and goes on sharing", async () => {
-    const { said, draw, draws, shared } = setUp(({ name }) => (name === "x" ? threw : drawn(name)));
+    const { said, draw, draws, shared, onSpoiled } = setUp(({ name }) =>
+      name === "x" ? threw : drawn(name),
+    );
     const before = await draw("y");
     expect(await said("x", "a")).toBe("threw");
     // The first view was right about x, so what it drew still holds.
     expect(before.holds()).toBe(true);
+    expect(onSpoiled).not.toHaveBeenCalled();
     // Typing: its answers are now its own, until another component is drawn.
     await said("x", "ab");
     await said("y", 2);

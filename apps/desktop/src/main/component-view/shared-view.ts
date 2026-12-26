@@ -42,6 +42,8 @@ export type SharedViewDeps = {
   readonly makeView: () => ComponentView;
   /** Whether a view may start: the editor's window is open, and Webforge isn't quitting. */
   readonly mayStart: () => boolean;
+  /** Called once some of what was drawn no longer {@link SharedAnswer.holds}, as main hears of it. */
+  readonly onSpoiled: () => void;
 };
 
 /** A component to draw, and what it must say of itself. */
@@ -70,6 +72,8 @@ export type SharedView = {
 type Shared = {
   readonly view: ComponentView;
   readonly modules: Set<string>;
+  /** It has drawn something, which may turn out wrong. */
+  drew: boolean;
   /** One of its answers turned out wrong. */
   doubted: boolean;
 };
@@ -133,6 +137,12 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
     sharing = true;
   };
 
+  /** Says that what `view` drew, if anything, no longer holds. */
+  const spoil = (view: Shared) => {
+    if (view.drew) deps.onSpoiled();
+    view.drew = false;
+  };
+
   const endView = () => {
     shared?.view.end();
     shared = undefined;
@@ -143,6 +153,7 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
     const end = shared?.view.ended();
     if (shared === undefined || end === undefined) return;
     const [only, ...others] = shared.modules;
+    spoil(shared);
     shared = undefined;
     log.warn("The view that draws a site's own components was ended at rest", { reason: end });
     if (others.length > 0) sharing &&= end === "main-memory";
@@ -151,7 +162,7 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
 
   /** Draws in `shared` as it is, or in a new view, and says what's wrong with the answer. */
   const drawIn = async ({ descriptor, ...job }: SharedDraw, ms: number) => {
-    shared ??= { view: deps.makeView(), modules: new Set(), doubted: false };
+    shared ??= { view: deps.makeView(), modules: new Set(), drew: false, doubted: false };
     const used = shared;
     used.modules.add(job.module);
     const outcome = await used.view.draw(job, ms);
@@ -165,6 +176,8 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
       });
     }
     if (end !== undefined && shared === used) shared = undefined;
+    if (end !== undefined && end !== "ended") spoil(used);
+    used.drew ||= fault === undefined;
     const holds = () => {
       const why = used.view.ended();
       return !used.doubted && (why === undefined || why === "ended");
@@ -221,6 +234,7 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
     if (mine !== run) return second.answer;
     // Another answer alone: something else in the first view had broken it.
     first.used.doubted = second.fault !== first.fault;
+    if (first.used.doubted) spoil(first.used);
     // Not for main's own growth, which no component is known to have a part in.
     sharing = second.fault !== undefined || first.end === "main-memory";
     return second.answer;

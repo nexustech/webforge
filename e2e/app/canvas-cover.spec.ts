@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { APP_START_TIMEOUT_MS, CANVAS_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { answerInMain } from "./main-answers.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_COVER, CANVAS_FRAME } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { stepsSince } from "./steps.js";
 import { expect, test } from "./test.js";
@@ -29,7 +29,7 @@ type Watch = { readonly sampled: number; readonly unstyled: number };
  * Watches every frame of each page the editor's window loads: one with the canvas's site content
  * shown, neither styled nor covered, counts as unstyled.
  */
-function watchCanvas(frameSelector: string) {
+function watchCanvas([frameSelector, coverSelector]: readonly [string, string]) {
   if (window.top !== window) return;
   const watch = { sampled: 0, unstyled: 0 };
   Object.assign(window, { canvasWatch: watch });
@@ -39,7 +39,7 @@ function watchCanvas(frameSelector: string) {
     if (body !== undefined && body !== null && (body.textContent ?? "").trim() !== "") {
       watch.sampled += 1;
       const styled = frame?.contentDocument?.querySelector("style[data-webforge-site-css]");
-      const covered = document.querySelector(".editor__canvas-cover") !== null;
+      const covered = document.querySelector(coverSelector) !== null;
       if ((styled === null || styled === undefined) && !covered) watch.unstyled += 1;
     }
     requestAnimationFrame(sample);
@@ -61,7 +61,7 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
   });
   await stubFileDialogs(app, join(dir, "Rosa's Bakery.wforge"));
   // For the window as it starts over with the new site, and each time it loads again.
-  await app.context().addInitScript(watchCanvas, CANVAS_FRAME);
+  await app.context().addInitScript(watchCanvas, [CANVAS_FRAME, CANVAS_COVER] as const);
   // As a cold, busy machine's first compile is held (#1013: 2 s and more), so the page's markup is
   // drawn well before its styles come.
   await answerInMain(app, "canvas:compile-css", { holdMs: 2_000 });
@@ -83,11 +83,11 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
   // Held over a second (LOADING_DELAY_MS, #1745), the cover says why the canvas is empty (#1167). The site can take longer than
   // Playwright's 5 s to open on a busy runner (Windows CI, PR 1331): the CSS is held 2 s from then,
   // so the cover still comes.
-  await expect(page.locator(".editor__canvas-cover"))
+  await expect(page.locator(CANVAS_COVER))
     .toHaveText("Opening your site…", { timeout: CANVAS_START_TIMEOUT_MS })
     .catch(withSteps);
   await waitForCanvas(page).catch(withSteps);
-  await expect(page.locator(".editor__canvas-cover")).toHaveCount(0);
+  await expect(page.locator(CANVAS_COVER)).toHaveCount(0);
   const created = await watched(page);
   expect(created.sampled).toBeGreaterThan(0);
   expect(created.unstyled).toBe(0);
@@ -95,7 +95,7 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
   // Opened again: the window loads the site afresh.
   await page.reload();
   await waitForCanvas(page);
-  await expect(page.locator(".editor__canvas-cover")).toHaveCount(0);
+  await expect(page.locator(CANVAS_COVER)).toHaveCount(0);
   const reopened = await watched(page);
   expect(reopened.sampled).toBeGreaterThan(0);
   expect(reopened.unstyled).toBe(0);

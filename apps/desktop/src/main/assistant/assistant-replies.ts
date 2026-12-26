@@ -9,7 +9,7 @@ import type {
 import type { AssistantService } from "../assistant-ipc.js";
 import { logFailure } from "../log.js";
 import { recordUsage } from "../usage/usage.js";
-import { engineOf, type ReplyTarget } from "./assistant-engine.js";
+import { engineOf } from "./assistant-engine.js";
 import type {
   AssistantHeld,
   AssistantHeldOptions,
@@ -20,6 +20,7 @@ import type { EndpointResult } from "./assistant-providers.js";
 import { createSafetyVersions, type SafetyOptions } from "./assistant-safety.js";
 import { type AssistantSettings, monthOf } from "./assistant-settings.js";
 import type { ReplyOutcome, Selection } from "./reply-rules.js";
+import type { ReplyTarget } from "./reply-target.js";
 
 /**
  * The assistant's replies (6.9b, #2004): each site's conversation, kept in memory only, the reply
