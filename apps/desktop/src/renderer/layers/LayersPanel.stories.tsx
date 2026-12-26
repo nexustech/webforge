@@ -11,14 +11,15 @@ import { LayersPanel, type LayersPanelActions, type LayersPanelProps } from "./L
 /** The icon of the component named `kind`: the element's, where a section has the same name (Text). */
 function iconOf(kind: string): string {
   const named = Object.entries(siteLibrary.components).filter(([, def]) => def.label === kind);
-  const [type = ""] = named.find(([, def]) => def.place !== "section") ?? named[0] ?? [];
+  const [type] = named.find(([, def]) => def.place !== "section") ?? named[0] ?? [];
+  if (type === undefined) throw new Error(`No component is called "${kind}": give its icon.`);
   return componentIcon(siteLibrary.components, type);
 }
 
 const layer = (id: string, kind: string, extra: Partial<Layer> = {}): Layer => ({
   id,
   kind,
-  icon: iconOf(kind),
+  icon: extra.icon ?? iconOf(kind),
   name: undefined,
   hidden: false,
   children: [],
@@ -174,7 +175,7 @@ export const Marks: Story = {
       }),
       layer("gallery", "Gallery", {
         animated: true,
-        children: [layer("p1", "Gallery image"), layer("p2", "Gallery image", { hidden: true })],
+        children: [layer("p1", "Image", { icon: "file-image", hidden: true })],
       }),
       layer("own", "Opening times strip", { icon: "puzzle" }),
       layer("newer", t("canvas.cantShow.name"), { icon: "square-dashed" }),
