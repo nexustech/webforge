@@ -1,0 +1,31 @@
+import type { NodeDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
+import { describe, expect, it } from "vitest";
+import { siteLibrary } from "./catalogue/index.js";
+import { catalogueWith } from "./catalogue-data.js";
+import { catalogueOf } from "./catalogue-of.js";
+import { leftOutBy } from "./left-out.js";
+import { withStoredComponents } from "./stored-component.js";
+
+const own = testComponent("pricecard0000000");
+const library = withStoredComponents(siteLibrary, [own]);
+const of = (type: string): NodeDoc => testNode(type, "n");
+
+describe("leftOutBy (#2791)", () => {
+  it("says why a build leaves an element out, and nothing for one it draws", () => {
+    expect(leftOutBy(library.components, of("Hero"))).toBeUndefined();
+    expect(leftOutBy(library.components, of(own.type))).toBe("not-ready");
+    expect(leftOutBy(library.components, of("NoSuchComponent"))).toBe("unknown");
+    // A type every object has a property of is one the list lacks too.
+    expect(leftOutBy(library.components, of("constructor"))).toBe("unknown");
+  });
+
+  it("says the same by the editor's list, its catalogue and main's, for every component", () => {
+    const types = [...Object.keys(library.components), "NoSuchComponent"];
+    const by = (kinds: Parameters<typeof leftOutBy>[0]) =>
+      types.map((type) => [type, leftOutBy(kinds, of(type))]);
+
+    expect(by(catalogueOf(library))).toEqual(by(library.components));
+    expect(by(catalogueWith([own]))).toEqual(by(library.components));
+  });
+});

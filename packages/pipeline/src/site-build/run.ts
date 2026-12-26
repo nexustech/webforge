@@ -12,6 +12,7 @@ import { documentStage } from "./document-stage.js";
 import { extrasStage } from "./extras-stage.js";
 import { fontStage } from "./font-stage.js";
 import { imageStage, windowWideStage } from "./image-stage.js";
+import { withoutLeftOut } from "./left-out.js";
 import { pageFiles } from "./page-files.js";
 import { renderStage } from "./render-stage.js";
 import { styleStage } from "./style-stage.js";
@@ -80,11 +81,13 @@ export async function* buildEvents(
   // The site's own code that may run (#649, S1 and S6): a preview runs none of it unless its caller
   // says, as the editor doesn't, so a site file can't run a script in the person's browser unasked.
   const runsCode = run.runsCode ?? (preview ? RUNS_NO_CODE : RUNS_ALL_CODE);
+  // Without what it can't draw, before anything reads the site (#2791).
+  const { site: drawable, warningsOf } = withoutLeftOut(parsed.data, library);
   // The thank-you page a form service sends visitors to (3.7), made if the site has none.
   const onNetlify = run.host === "netlify";
   // And the Blog's own pages, its list and each tag's (6.10b), written from its published posts.
   const { site, thanksPage } = withThanksPage(
-    withBlogPages(withRunnableCode(parsed.data, runsCode), library),
+    withBlogPages(withRunnableCode(drawable, runsCode), library),
     library,
     onNetlify,
   );
@@ -166,6 +169,7 @@ export async function* buildEvents(
     pageCache,
     preview,
     pages,
+    warningsOf,
   });
   // The pictures the pages show across the window in one more width (#2812), but in a preview.
   yield* windowWideStage(state, site, rendered, images, resources);

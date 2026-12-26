@@ -4,6 +4,7 @@ import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { largePage } from "@webforge/test-utils";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runRule, SITE_CHECK_RULES } from "./check.js";
+import { withoutLeftOut } from "./left-out.js";
 import { draftLinksRule } from "./rules/content.js";
 import { everyRuleInput, withEveryRulesParts } from "./testing.js";
 import type { CheckRule } from "./types.js";
@@ -87,18 +88,20 @@ function counted<T>(value: T, count: { reads: number }, seen = new WeakMap<objec
 }
 
 /**
- * What Site Check reads of a site of `pages` pages, as `runRule` gives it to each rule: the
- * published copy it makes once for all the rules, counted on its own, then each rule on that copy
- * or, for a rule of drafts, on the site. The copy itself is counted for each rule, its own pages
- * map and page order too, which a count through `runRule` would miss, as the copy is a plain
- * object made from the site (`publishedSite`). The test of *Draft links* below holds that
- * `runRule` gives the rules of drafts the site.
+ * What Site Check reads of a site of `pages` pages, as `runRule` gives it to each rule: the site
+ * without what a build leaves out (#2791) and the published copy of it, each made once for all the
+ * rules and counted on its own, then each rule on that copy or, for a rule of drafts, on the site.
+ * The copy itself is counted for each rule, its own pages map and page order too, which a count
+ * through `runRule` would miss, as the copy is a plain object made from the site (`publishedSite`).
+ * The test of *Draft links* below holds that `runRule` gives the rules of drafts the site.
  */
 function readsOf(pages: number) {
   const site = largeSite(pages);
   const preparing = { reads: 0 };
   publishedSite(counted(site, preparing));
   const published = publishedSite(site);
+  const leavingOut = { reads: 0 };
+  withoutLeftOut(counted(site, leavingOut), CATALOGUE);
   const rules = new Map<string, number>();
   for (const rule of SITE_CHECK_RULES) {
     const count = { reads: 0 };
@@ -110,6 +113,7 @@ function readsOf(pages: number) {
     nodes: nodes(site),
     pages: published.pageOrder.length,
     preparing: preparing.reads,
+    leavingOut: leavingOut.reads,
     rules,
   };
 }
@@ -133,6 +137,10 @@ describe("what Site Check reads of a site (ADR 0016, #2324)", () => {
 
   it("prepares the published copy in one walk of the site", () => {
     expectOneWalk("publishedSite", (reads) => reads.preparing);
+  });
+
+  it("takes out what a build leaves out in one walk of the site", () => {
+    expectOneWalk("withoutLeftOut", (reads) => reads.leavingOut);
   });
 
   it.each(SITE_CHECK_RULES.map((rule): [string, CheckRule] => [rule.id, rule]))(
