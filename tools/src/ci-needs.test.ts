@@ -9,10 +9,9 @@ const jobs = ciJobs(
 
 describe("what ci.yml's jobs wait for (#2860)", () => {
   it('has "CI passed" wait for every job, so none can fail unseen', () => {
-    // `report-nightly` runs after it, on what it found.
-    const others = [...jobs.keys()].filter(
-      (name) => name !== "passed" && name !== "report-nightly",
-    );
+    // `full-pass` and `report-nightly` run after it, on what it found.
+    const after = ["passed", "full-pass", "report-nightly"];
+    const others = [...jobs.keys()].filter((name) => !after.includes(name));
     // The jobs were read, whatever the file's layout: a reader that finds none proves nothing.
     expect(others).toEqual(
       expect.arrayContaining(["changes", "unit", "e2e-linux", "e2e-linux-export", "perf"]),

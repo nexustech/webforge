@@ -169,7 +169,7 @@ describe("headroom", () => {
       time("macos", 2, 5, 1302, 3),
     ]);
     expect(over).toBe(0);
-    expect(lines).toContain("  linux: 2 runs of 3 parts, against 26 minutes:");
+    expect(lines).toContain("  linux: 2 runs of 4 parts, against 26 minutes:");
     expect(lines).toContain("    app-1: 600 s in run 1, 38.5%");
     expect(lines).toContain("  macos: 3 runs of 5 parts, against 30 minutes:");
     expect(lines).toContain("    app-2: 1302 s in run 3, 72.3%");
@@ -180,7 +180,7 @@ describe("headroom", () => {
       each.system === "windows" && each.part === 1 ? { ...each, seconds: 1200 } : each,
     );
     // 1170.7 s is 75.04% of 26 minutes: printed and compared as 75.0%, so not over.
-    parts.push(time("linux", 2, 3, 1170.7, 2));
+    parts.push(time("linux", 2, GROUPS.linux, 1170.7, 2));
     const { lines, over } = headroom(parts);
     expect(over).toBe(1);
     expect(lines).toContain("    app-1: 1200 s in run 1, 76.9%, over");
@@ -211,7 +211,7 @@ describe("headroom", () => {
       "  macos: no measured run has its 5 parts, so its headroom is unknown; 1 run with other groups left out.",
     );
     expect(lines.at(-1)).toBe(
-      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs.",
+      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs and the nightly ones before them.",
     );
   });
 });
@@ -232,6 +232,8 @@ describe("main", () => {
       const joined = args.join(" ");
       calls.push(joined);
       if (joined.startsWith("api rate_limit")) return "5000\n1796261837\n";
+      // The runs below hold every system: no other night has more.
+      if (joined.includes("--event schedule")) return "[]";
       if (joined.startsWith("run list")) {
         return JSON.stringify([
           // Started by hand, on any branch: never read.
@@ -292,6 +294,7 @@ describe("main", () => {
       "app/s0.spec.ts": 20,
       "app/s1.spec.ts": 20,
       "app/s2.spec.ts": 20,
+      "app/s3.spec.ts": 20,
     });
     expect(Object.keys(written?.seconds.macos ?? {})).toHaveLength(GROUPS.macos);
     expect(calls.some((call) => call.includes("runs/99/"))).toBe(false);
@@ -336,8 +339,46 @@ describe("main", () => {
       }),
     ).rejects.toThrow("A system's headroom is unknown");
     expect(printed).toContain(
-      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs.",
+      "Warning: macos's headroom is unknown: no passing run of its 5 parts in the last 100 runs and the nightly ones before them.",
     );
+  });
+
+  it("reads macOS's times from the nightly runs, which the latest runs hold few of (#2910)", async () => {
+    // As CI is now: pull requests have no macOS parts, and one night is among the latest runs.
+    const latest = fakeGh(3, () => 10);
+    const calls: string[] = [];
+    const gh: GhAsync = async (args) => {
+      const joined = args.join(" ");
+      calls.push(joined);
+      if (joined.includes("--event schedule")) {
+        return JSON.stringify(
+          [100, 201, 202, 203].map((id) => ({
+            databaseId: id,
+            conclusion: id === 201 ? "cancelled" : "success",
+            createdAt: "2026-11-20T02:35:00Z",
+            event: "schedule",
+          })),
+        );
+      }
+      const run = /runs\/(\d+)\/jobs/.exec(joined)?.[1];
+      const out = await latest.gh(args);
+      if (run !== "101" && run !== "102") return out;
+      const { jobs } = JSON.parse(out) as { jobs: Job[] };
+      const own = jobs.filter((job) => !job.name.includes("macos"));
+      return JSON.stringify({ total: own.length, jobs: own });
+    };
+    let written: Durations | undefined;
+    await main(["--runs", "3"], {
+      gh,
+      print: () => undefined,
+      write: (durations) => {
+        written = durations;
+      },
+    });
+    expect(written?.measured.macos.runs).toBe(3);
+    expect(written?.measured.windows.runs).toBe(3);
+    expect(calls.filter((call) => call.includes("runs/100/jobs"))).toHaveLength(1);
+    expect(calls.some((call) => call.includes("runs/201/jobs"))).toBe(false);
   });
 
   it("with --check, passes when every part is within 75%", async () => {

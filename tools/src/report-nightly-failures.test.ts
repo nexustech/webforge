@@ -12,6 +12,7 @@ import {
   jobLog,
   jobMarker,
   LABELS,
+  mergesSince,
   parseArgs,
   type Run,
   reportNightlyFailures,
@@ -88,6 +89,7 @@ describe("runComment", () => {
       run: RUN,
       job: job("E2E (macos-latest, app-2)", "failure", 9),
       tests: ["[app] › app/a.spec.ts:1:1 › uses `code`"],
+      merged: undefined,
     });
     expect(body.startsWith(runMarker(7))).toBe(true);
     expect(body).toContain("`E2E (macos-latest, app-2)` failed in the nightly run on `main`");
@@ -106,6 +108,7 @@ describe("runComment", () => {
       run: RUN,
       job: job("Performance (macos-latest)", "cancelled"),
       tests: [],
+      merged: undefined,
     });
     expect(body).toContain("`Performance (macos-latest)` ended cancelled");
     expect(body).toContain("Its log names no failed test");
@@ -113,10 +116,78 @@ describe("runComment", () => {
 
   it("lists at most 20 tests, and says how many more", () => {
     const tests = Array.from({ length: 23 }, (_, index) => `test ${index}`);
-    const body = runComment({ runId: 7, attempt: 1, run: RUN, job: job("J", "failure"), tests });
+    const body = runComment({
+      runId: 7,
+      attempt: 1,
+      run: RUN,
+      job: job("J", "failure"),
+      tests,
+      merged: undefined,
+    });
     expect(body).toContain("- `test 19`");
     expect(body).not.toContain("- `test 20`");
     expect(body).toContain("- and 3 more");
+  });
+});
+
+describe("what was merged since the job last passed (#2910)", () => {
+  const MAC = "E2E (macos-latest, app-2)";
+  const night = (id: number) => ({
+    id,
+    head_sha: String(id).repeat(40),
+    created_at: `2026-12-0${id}T02:31:00Z`,
+  });
+  const said = (merged: ReturnType<ReturnType<typeof mergesSince>> | "unread") =>
+    runComment({ runId: 7, attempt: 1, run: RUN, job: job(MAC, "failure"), tests: [], merged });
+
+  /** The nights 7 (this one), 6, 5 and 4: the job ran only the audit, failed, then passed. */
+  function fakeGh(titles: readonly string[], total = titles.length) {
+    const calls: string[] = [];
+    const jobs: Record<string, Job[]> = {
+      6: [job("Dependency audit", "success")],
+      5: [job(MAC, "failure"), job("Check", "success")],
+      4: [job(MAC, "success"), job("Check", "success")],
+    };
+    const gh: Gh = ([, path = ""]) => {
+      calls.push(path);
+      if (path.includes("event=schedule"))
+        return [7, 6, 5, 4].map((n) => JSON.stringify(night(n))).join("\n");
+      const run = /runs\/(\d)\/jobs/.exec(path)?.[1];
+      if (run !== undefined)
+        return (jobs[run] ?? []).map((each) => JSON.stringify(each)).join("\n");
+      return JSON.stringify({ total, titles });
+    };
+    return { gh, calls };
+  }
+
+  it("looks past a night that ran only the audit, and one it failed in", () => {
+    const { gh, calls } = fakeGh(["fix(a): one (#1)", "feat(b): two for @someone (#2)"]);
+    const since = mergesSince(7, RUN, gh);
+    const body = said(since(MAC));
+    expect(calls.at(-1)).toContain(`compare/${"4".repeat(40)}...${RUN.head_sha}`);
+    expect(body).toContain(
+      "Merged since it last passed, on the night of 4 Dec 2026 (444444444): 2.\n- fix(a): one (#1)\n- feat(b): two for @\u200bsomeone (#2)",
+    );
+    // Another job has its own last pass, and no night's jobs are read twice.
+    since("Check");
+    expect(calls.at(-1)).toContain(`compare/${"5".repeat(40)}...`);
+    expect(calls.filter((call) => call.includes("runs/5/jobs"))).toHaveLength(1);
+  });
+
+  it("lists the newest 50, and says how many came before", () => {
+    const titles = Array.from({ length: 60 }, (_, at) => `chore: ${at}`);
+    const body = said(mergesSince(7, RUN, fakeGh(titles).gh)(MAC));
+    expect(body).toContain("- chore: 59");
+    expect(body).not.toContain("- chore: 9\n");
+    expect(body).toContain("- and 10 before them");
+  });
+
+  it("says when nothing was merged, no night had it pass, or GitHub couldn't be read", () => {
+    expect(said(mergesSince(7, RUN, fakeGh([]).gh)(MAC))).toContain("Nothing has been merged");
+    const none = mergesSince(7, RUN, fakeGh([]).gh)("E2E (ubuntu-latest, app-4)");
+    expect(none).toBeUndefined();
+    expect(said(none)).toContain("It passed in none of the last 14 nightly runs");
+    expect(said("unread")).toContain("GitHub couldn't be read");
   });
 });
 

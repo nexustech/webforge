@@ -2,7 +2,7 @@
 // (`tools/src/e2e-groups.ts`, #2133). It writes `e2e/app-durations.json`.
 //
 // It looks through ci.yml's latest completed runs of pull requests and of main's nightly checks,
-// newest first, for runs whose `app-N` parts on a system all passed and ran tests, until it has
+// newest first (macOS's, which pull requests don't run, from the nightly ones; #2910), for runs whose `app-N` parts on a system all passed and ran tests, until it has
 // {@link RUNS} on each system. It reads those parts' logs, where Playwright's `list` reporter
 // gives each test's time ("ok 8 [app] › app/preview.spec.ts:63:1 › … (4.6s)"; `✓` on Linux),
 // sums each spec's tests in each run, and keeps each spec's median over the runs. CI uploads no
@@ -31,7 +31,7 @@
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
-// What it costs: the run list (one call a hundred runs), one call for each run's jobs, eight at a
+// What it costs: the two run lists (one call a hundred runs), one call for each run's jobs, eight at a
 // time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
 // 140 calls when most recent runs passed (135 on 22 Dec), and up to about 200 when it must look
 // through many runs with a failed part. It counts each against --max-calls (400), as
@@ -76,6 +76,12 @@ const RUNS = 10;
 
 /** The most recent runs of ci.yml it looks through. */
 const RUNS_LOOKED_AT = 100;
+
+/**
+ * How many of the latest nightly runs it looks through, for macOS, whose parts run only at night and
+ * for a release (#2910): the {@link RUNS_LOOKED_AT} latest runs hold three or four.
+ */
+const NIGHTS_LOOKED_AT = 30;
 
 /** The GitHub API calls it may make, by default. */
 const MAX_CALLS = 400;
@@ -282,7 +288,7 @@ export function headroom(
   }
   for (const system of unknown) {
     lines.push(
-      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} runs.`,
+      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} ${system === "macos" ? "runs and the nightly ones before them" : "runs"}.`,
     );
   }
   return { lines, over, unknown: unknown.length };
@@ -347,9 +353,15 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
       (run.event === "pull_request" || run.event === "schedule"),
   );
   const taken = new Map<System, { run: Run; jobs: Job[] }[]>(SYSTEMS.map((each) => [each, []]));
-  const enough = () => SYSTEMS.every((system) => (taken.get(system)?.length ?? 0) >= wanted);
-  for (let at = 0; at < listed.length && !enough(); at += 8) {
-    const batch = listed.slice(at, at + 8);
+  const looked = new Set<number>();
+  /** Looks through `runs`, newest first, until each of `systems` has enough. */
+  const lookThrough = async (runs: readonly Run[], systems: readonly System[]) => {
+    const enough = () => systems.every((system) => (taken.get(system)?.length ?? 0) >= wanted);
+    for (let at = 0; at < runs.length && !enough(); at += 8) {
+      await look(runs.slice(at, at + 8));
+    }
+  };
+  const look = async (batch: readonly Run[]) => {
     wouldPass(spent, batch.length, budget, "Listing the next runs' jobs", ADVICE);
     // A run whose jobs GitHub won't list (a 502 after the retries) is passed over, and said.
     const jobs = await pooled(batch, 8, (run) =>
@@ -360,11 +372,27 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
       }),
     );
     batch.forEach((run, index) => {
+      looked.add(run.databaseId);
       for (const [system, parts] of passedParts(jobs[index] ?? [])) {
         const runs = taken.get(system) ?? [];
         if (runs.length < wanted) runs.push({ run, jobs: parts });
       }
     });
+  };
+  await lookThrough(
+    listed,
+    SYSTEMS.filter((system) => system !== "macos"),
+  );
+  if ((taken.get("macos")?.length ?? 0) < wanted) {
+    const nights = await listRuns(spent, { limit: NIGHTS_LOOKED_AT, event: "schedule" });
+    await lookThrough(
+      nights.filter(
+        (run) =>
+          (run.conclusion === "success" || run.conclusion === "failure") &&
+          !looked.has(run.databaseId),
+      ),
+      ["macos"],
+    );
   }
   const reads = [...taken].flatMap(([system, runs]) =>
     runs.flatMap(({ run, jobs }) => jobs.map((job) => ({ system, run, job }))),

@@ -1,12 +1,14 @@
 // Reports each job that failed in the nightly CI run on `main`, so a failure reaches someone
-// (#2215). Pull requests run macOS only where a change can behave differently there, so a fault
+// (#2215). Pull requests don't run macOS's E2E (#2910), so a fault
 // that only macOS shows is first seen at night; and nothing read the nightly run before: on
 // 7 Dec 2026 a Windows failure went unseen until the coordinator looked (#2216).
 //
 // For each failed job, an open issue labelled `found-by/ci` that names the job in a hidden marker
 // gets a comment saying which run, which commit and which tests failed; with none, one is opened,
 // labelled `type/bug` and `found-by/ci`, as CLAUDE.md asks of a bug CI found. A job that fails
-// night after night gathers its runs on one issue. A re-run of the same nightly run edits its
+// night after night gathers its runs on one issue. A comment also lists the commits merged since the
+// last nightly run in which that job passed, as a day's merges share the blame (#2910): not since
+// the last green night, as a night that ran only the audit is green, and one can fail elsewhere. A re-run of the same nightly run edits its
 // comment rather than adding another, found by the run's own marker.
 //
 // Usage: node tools/src/report-nightly-failures.ts --run <id> [--attempt <n>] [--dry-run]
@@ -22,6 +24,7 @@
 import { parseArgs as parseNodeArgs } from "node:util";
 import { logArgs, logLineText } from "@webforge/tools/lib/ci-runs";
 import { commitSha, type Gh, gh as realGh } from "@webforge/tools/lib/gh";
+import { plainTitle } from "@webforge/tools/lib/titles";
 import { z } from "zod";
 
 /** The labels of an issue this files, as CLAUDE.md asks of a bug CI found. */
@@ -39,6 +42,12 @@ const REPORTED = new Set(["failure", "timed_out", "cancelled"]);
 
 /** The most failed tests a comment lists. */
 const MAX_TESTS = 20;
+
+/** The most merges a comment lists. */
+const MAX_MERGES = 50;
+
+/** How many earlier nights are read for one in which a job passed. */
+const NIGHTS = 14;
 
 /** A job of the run, as `gh api …/attempts/<n>/jobs` gives it ({@link JOB_JQ}). */
 const jobSchema = z.object({
@@ -115,6 +124,88 @@ function day(at: string): string {
   });
 }
 
+/** A nightly run on `main`, as {@link NIGHTS_JQ} gives it. */
+const nightSchema = z.object({
+  id: z.number().int().positive(),
+  head_sha: commitSha,
+  created_at: z.string(),
+});
+type Night = z.infer<typeof nightSchema>;
+
+const NIGHTS_JQ = ".workflow_runs[] | {id, head_sha, created_at}";
+
+/** What was merged since `job` last passed at night: `undefined` when no pass was found. */
+export type Merged =
+  | { readonly since: Night; readonly total: number; readonly titles: readonly string[] }
+  | undefined;
+
+const comparedSchema = z.object({
+  total: z.number().int().nonnegative(),
+  titles: z.array(z.string()),
+});
+
+/**
+ * Finds what was merged since each job last passed in one of the {@link NIGHTS} nightly runs before
+ * `run`, reading each night's jobs once.
+ */
+export function mergesSince(runId: number, run: Run, gh: Gh): (job: string) => Merged {
+  let nights: Night[] | undefined;
+  const passedIn = new Map<number, ReadonlySet<string>>();
+  return (job) => {
+    nights ??= ghLines(nightSchema, gh, [
+      "api",
+      `${REPO}/actions/workflows/ci.yml/runs?event=schedule&branch=main&per_page=${NIGHTS + 1}&created=${encodeURIComponent(`<=${run.created_at}`)}`,
+      ...["--jq", NIGHTS_JQ],
+    ])
+      .filter((night) => night.id !== runId)
+      .slice(0, NIGHTS);
+    const since = nights.find((night) => {
+      let passed = passedIn.get(night.id);
+      if (passed === undefined) {
+        const jobs = ghLines(jobSchema, gh, [
+          ...["api", `${REPO}/actions/runs/${night.id}/jobs?per_page=100`, "--paginate"],
+          ...["--jq", JOB_JQ],
+        ]);
+        passed = new Set(jobs.filter((each) => each.conclusion === "success").map((j) => j.name));
+        passedIn.set(night.id, passed);
+      }
+      return passed.has(job);
+    });
+    if (since === undefined) return undefined;
+    const compared = comparedSchema.parse(
+      JSON.parse(
+        gh([
+          ...["api", `${REPO}/compare/${since.head_sha}...${run.head_sha}`, "--jq"],
+          '{total: .total_commits, titles: [.commits[].commit.message | split("\n")[0]]}',
+        ]),
+      ),
+    );
+    return { since, ...compared };
+  };
+}
+
+/** The comment's lines on what was merged since the job last passed. */
+function mergedLines(merged: Merged | "unread"): string[] {
+  if (merged === "unread") {
+    return ["", "GitHub couldn't be read for what was merged since it last passed."];
+  }
+  if (merged === undefined) {
+    return [
+      "",
+      `It passed in none of the last ${NIGHTS} nightly runs, so any merge may be behind it.`,
+    ];
+  }
+  const { since, total, titles } = merged;
+  const from = `the night of ${day(since.created_at)} (${since.head_sha.slice(0, 9)})`;
+  if (total === 0) return ["", `Nothing has been merged since it last passed, on ${from}.`];
+  // GitHub gives them oldest first: the newest are kept.
+  const shown = titles.slice(-MAX_MERGES);
+  const lines = ["", `Merged since it last passed, on ${from}: ${total}.`];
+  for (const title of shown) lines.push(`- ${plainTitle(title)}`);
+  if (total > shown.length) lines.push(`- and ${total - shown.length} before them`);
+  return lines;
+}
+
 /** The comment for `job`'s failure in `run`, attempt `attempt`, with the tests its log named. */
 export function runComment(input: {
   readonly runId: number;
@@ -122,8 +213,10 @@ export function runComment(input: {
   readonly run: Run;
   readonly job: Job;
   readonly tests: readonly string[];
+  /** What was merged since the job last passed, or that GitHub couldn't say. */
+  readonly merged: Merged | "unread";
 }): string {
-  const { runId, attempt, run, job, tests } = input;
+  const { runId, attempt, run, job, tests, merged } = input;
   const how = job.conclusion === "failure" ? "failed" : `ended ${job.conclusion ?? ""}`.trim();
   const lines = [
     runMarker(runId),
@@ -136,6 +229,7 @@ export function runComment(input: {
   } else {
     lines.push("", "Its log names no failed test: read the job's log for what stopped it.");
   }
+  lines.push(...mergedLines(merged));
   return lines.join("\n");
 }
 
@@ -279,10 +373,19 @@ export function reportNightlyFailures(
       return undefined;
     }
   };
+  const since = mergesSince(runId, run, gh);
+  /** What was merged since `job` last passed: a failed read is said in the comment, no more. */
+  const mergedFor = (job: Job): Merged | "unread" => {
+    try {
+      return since(job.name);
+    } catch {
+      return "unread";
+    }
+  };
   /** Comments on, edits or opens `job`'s issue. */
   const report = (job: Job): void => {
     const tests = failedTests(jobLog(job.id, gh));
-    const body = runComment({ runId, attempt, run, job, tests });
+    const body = runComment({ runId, attempt, run, job, tests, merged: mergedFor(job) });
     const action = actionFor({ job, runId, body, issues, commentsOf });
     if (action.kind === "comment") {
       act(`comment on #${action.issue} that ${job.name} failed`, [

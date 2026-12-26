@@ -1,0 +1,170 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { type Decided, EXPECTED, readNeeds, wrong } from "./ci-passed.js";
+import { FULL_PASS } from "./full-pass.js";
+import { ciJobs, needsOf } from "./lib/ci-jobs.test-helper.js";
+import { WINDOWS_JOB } from "./queue-run.js";
+
+const read = (path: string) =>
+  readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8");
+const ci = read(".github/workflows/ci.yml");
+const jobs = ciJobs(ci);
+
+const decided = (on: readonly string[], fullCi = true): Decided => ({
+  outputs: Object.fromEntries(on.map((name) => [name, "true"])),
+  fullCi,
+});
+
+/** Each job's result in a run that went as `run` decided. */
+const asDecided = (run: Decided) =>
+  Object.fromEntries(
+    Object.entries(EXPECTED).map(([name, needed]) => [name, needed(run) ? "success" : "skipped"]),
+  );
+
+/** A job's `if`: comparisons with a string joined by &&, all this reads. */
+function ifOf(name: string): (run: Decided) => boolean {
+  const text = /\n {4}if: (.+)\n/.exec(jobs.get(name) ?? "")?.[1];
+  if (text === undefined) throw new Error(`${name} has no if`);
+  const terms = text.split(" && ").map((term) => {
+    const found = /^(vars\.FULL_CI_ENABLED|needs\.changes\.outputs\.([\w-]+)) (==|!=) 'true'$/.exec(
+      term,
+    );
+    if (found === null) throw new Error(`Can't read ${name}'s "${term}"`);
+    const [, , output, sign] = found;
+    return (run: Decided) => {
+      const value = output === undefined ? run.fullCi : run.outputs[output] === "true";
+      return value === (sign === "==");
+    };
+  });
+  return (run) => terms.every((term) => term(run));
+}
+
+describe("the jobs a run needs", () => {
+  it("are those each job's own `if` in ci.yml runs, whatever `changes` decides", () => {
+    const names = Object.keys(EXPECTED).filter((name) => name !== "changes");
+    const rules = new Map(names.map((name) => [name, ifOf(name)]));
+    /** Whether ci.yml runs a job: its `if`, and every job it waits for having run. */
+    const runs = (name: string, run: Decided): boolean =>
+      name === "changes" ||
+      ((rules.get(name)?.(run) ?? false) && needsOf(jobs.get(name)).every((n) => runs(n, run)));
+    const outputs = [
+      ...["run", "e2e", "light", "full", "all-browsers", "storybook", "audit", "help"],
+      ...["secrets", "scaffolds", "bench", "transfer"],
+    ];
+    for (let bits = 0; bits < 2 ** (outputs.length + 1); bits++) {
+      const run = decided(
+        outputs.filter((_, at) => (bits >> at) & 1),
+        ((bits >> outputs.length) & 1) === 1,
+      );
+      const differ = names.filter((name) => EXPECTED[name]?.(run) !== runs(name, run));
+      if (differ.length > 0) expect({ run, differ }).toEqual({ run, differ: [] });
+    }
+  });
+
+  it("are read from outputs `changes` has", () => {
+    const changes = jobs.get("changes") ?? "";
+    for (const [, name] of ci.matchAll(/needs\.changes\.outputs\.([\w-]+)/g)) {
+      expect(changes).toContain(`\n      ${name}: \${{ steps.`);
+    }
+  });
+
+  it("are the ones `CI passed` waits for", () => {
+    expect(needsOf(jobs.get("passed")).toSorted()).toEqual(Object.keys(EXPECTED).toSorted());
+  });
+});
+
+describe("CI passed", () => {
+  const pullRequest = decided(["run", "e2e", "help"]);
+  const light = decided(["run", "e2e", "help", "light"]);
+
+  it("passes a run that went as decided: a pull request's, a light one, a docs-only one", () => {
+    for (const run of [pullRequest, light, decided([]), decided(["run"], false)]) {
+      expect(wrong(asDecided(run), run)).toEqual([]);
+    }
+    expect(asDecided(light)).toMatchObject({ e2e: "skipped", package: "skipped", unit: "success" });
+  });
+
+  it.each(["failure", "cancelled", "skipped"])("fails when a job it needs is %s", (result) => {
+    expect(wrong({ ...asDecided(pullRequest), e2e: result }, pullRequest)).toEqual([
+      `e2e: ${result}, and this run needs it`,
+    ]);
+  });
+
+  it("fails when a job it needs is missing, or is one it doesn't know", () => {
+    const { unit: _, ...without } = asDecided(pullRequest);
+    expect(wrong(without, pullRequest)).toEqual(["unit: missing, and this run needs it"]);
+    expect(wrong({ ...asDecided(pullRequest), extra: "success" }, pullRequest)).toEqual([
+      "extra: ci-passed.ts doesn't know this job",
+    ]);
+  });
+
+  it("fails when `changes` failed, which leaves every other job skipped", () => {
+    const nothing = decided([]);
+    expect(wrong({ ...asDecided(nothing), changes: "failure" }, nothing)).toEqual([
+      "changes: failure, and this run needs it",
+    ]);
+  });
+
+  it("fails when a job left out ran and failed", () => {
+    expect(wrong({ ...asDecided(light), e2e: "failure" }, light)).toEqual([
+      "e2e: failure, though this run leaves it out",
+    ]);
+  });
+
+  it("reads what GitHub gives", () => {
+    const json = JSON.stringify({
+      changes: { result: "success", outputs: { run: "true", light: "false" } },
+      unit: { result: "skipped", outputs: {} },
+      odd: {},
+    });
+    expect(readNeeds(json)).toEqual({
+      results: { changes: "success", unit: "skipped", odd: "missing" },
+      outputs: { run: "true", light: "false" },
+    });
+    expect(() => readNeeds("null")).toThrow("NEEDS");
+  });
+});
+
+describe("the names the scripts look for in ci.yml", () => {
+  it("has the full pass after CI passed, in a full run alone", () => {
+    const job = jobs.get("full-pass") ?? "";
+    expect(job).toContain(`\n    name: ${FULL_PASS}\n`);
+    expect(needsOf(job)).toEqual(["changes", "passed"]);
+    for (const needed of [
+      "needs.passed.result == 'success'",
+      "needs.changes.outputs.full == 'true'",
+      "needs.changes.outputs.run == 'true'",
+      "vars.FULL_CI_ENABLED == 'true'",
+    ]) {
+      expect(job).toContain(needed);
+    }
+  });
+
+  it("has Windows' packaged app, the mark of a pull request's full run", () => {
+    expect(WINDOWS_JOB).toBe("Packaged app (windows-latest)");
+    expect(jobs.get("package")).toContain(`\n    name: Packaged app (\${{ matrix.os }})\n`);
+  });
+
+  it("acts on the queue's answer only while QUEUE_LINUX_ONLY is true, from main's script", () => {
+    const changes = jobs.get("changes") ?? "";
+    expect(changes).toContain(
+      `LIGHT: \${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}`,
+    );
+    expect(changes).toContain("github.event.sender.login == 'github-actions[bot]'");
+    expect(changes).toMatch(/id: queue-main[\s\S]+?ref: main\n[\s\S]+?id: queue\n/);
+  });
+
+  it("has the release pull request run everything", () => {
+    expect(ci).toContain('if [[ "$HEAD_REF" == release-please--* ]]; then everything true; fi');
+  });
+});
+
+describe("release.yml", () => {
+  it("asks for the full pass before it makes or builds a release", () => {
+    const prepare = ciJobs(read(".github/workflows/release.yml")).get("prepare") ?? "";
+    const asks = prepare.indexOf('node tools/src/full-pass.ts "$(git rev-parse HEAD)" "$TAG"');
+    expect(asks).toBeGreaterThan(-1);
+    expect(asks).toBeLessThan(prepare.indexOf("Find or make the draft release"));
+  });
+});
