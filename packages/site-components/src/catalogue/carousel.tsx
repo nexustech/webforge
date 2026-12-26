@@ -4,7 +4,7 @@ import {
   CAROUSEL_CHANGES,
   CAROUSEL_DOTS,
   CAROUSEL_SLIDE_CLASSES,
-  CarouselFrame,
+  carouselFrame,
 } from "../carousel-frame.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -93,22 +93,21 @@ const carousel = defineComponent({
   behaviours: ["carousel"],
   render: ({ values, slots, context }) => {
     const Slides = slots.slides;
-    return (
-      <CarouselFrame
-        // Named even with its name left empty: a nameless region is no landmark (axe).
-        label={values.label.trim() === "" ? t("starter.carouselLabel") : values.label}
-        siteText={context.siteText}
-        className={marginClasses(values.margin).trim()}
-        layout={values.variant}
-        dots={values.dots}
-        change={values.variant === "logos" ? "slide" : values.change}
-        autoplayMs={values.autoplay ? Number(values.interval) * 1000 : undefined}
-      >
+    return carouselFrame({
+      // Named even with its name left empty: a nameless region is no landmark (axe).
+      label: values.label.trim() === "" ? t("starter.carouselLabel") : values.label,
+      siteText: context.siteText,
+      className: marginClasses(values.margin).trim(),
+      layout: values.variant,
+      dots: values.dots,
+      change: values.variant === "logos" ? "slide" : values.change,
+      autoplayMs: values.autoplay ? Number(values.interval) * 1000 : undefined,
+      children: (
         <CarouselLayoutContext value={values.variant}>
           <Slides />
         </CarouselLayoutContext>
-      </CarouselFrame>
-    );
+      ),
+    });
   },
 });
 

@@ -1,23 +1,25 @@
-import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CAROUSEL_SLIDE_CLASSES, CarouselFrame } from "./carousel-frame.js";
+import { CAROUSEL_SLIDE_CLASSES, carouselFrame } from "./carousel-frame.js";
 import { openWindow, runBehaviour } from "./component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 
 // The carousel's frame around another component's children (#1646), as the export writes it.
 
 /** A page with the frame around three quotes, each in a slide of its own. */
-function frame(props: Partial<ComponentProps<typeof CarouselFrame>> = {}) {
+function frame(props: Partial<Parameters<typeof carouselFrame>[0]> = {}) {
   const window = openWindow({ width: 1024, height: 768 });
   window.document.body.innerHTML = renderToStaticMarkup(
-    <CarouselFrame label="Our customers" siteText={EDITOR_RENDER_CONTEXT.siteText} {...props}>
-      {["One", "Two", "Three"].map((quote) => (
+    carouselFrame({
+      label: "Our customers",
+      siteText: EDITOR_RENDER_CONTEXT.siteText,
+      children: ["One", "Two", "Three"].map((quote) => (
         <div key={quote} className={CAROUSEL_SLIDE_CLASSES}>
           <figure>{quote}</figure>
         </div>
-      ))}
-    </CarouselFrame>,
+      )),
+      ...props,
+    }),
   );
   return window;
 }

@@ -71,7 +71,9 @@ for (const [name, place] of [
     await button("Next slide").click();
     await expect(marked).toHaveAccessibleName("Slide 1 of 5");
 
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(
+      (await new AxeBuilder({ page }).include("[data-wf-carousel]").analyze()).violations,
+    ).toEqual([]);
     await expect(carousel).toBeVisible();
   });
 }

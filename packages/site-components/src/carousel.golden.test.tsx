@@ -34,6 +34,13 @@ const PROPS: Readonly<Record<string, Record<string, unknown>>> = {
     interval: "5",
     margin: { top: "l", bottom: "s" },
   },
+  // Both go on its root element, which a component drawn there would hide from them (#1646).
+  "with an Appearance and Advanced options": {
+    label: "Our bakery",
+    lookBackground: "primary",
+    lookShadow: "small",
+    advanced: { className: "my-own", anchorId: "gallery", attributes: { title: "Cakes" } },
+  },
 };
 
 it("draws a Carousel as it did before its frame was shared", async () => {

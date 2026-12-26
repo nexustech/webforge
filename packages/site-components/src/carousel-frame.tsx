@@ -66,8 +66,11 @@ function Dots({ siteText }: { readonly siteText: SiteText }) {
  * (#1646): a named region, the buttons' row, the strip that swipes and scrolls by itself without
  * the script, and the line that says which slide shows. A component that draws it names the
  * behaviour in its `behaviours`.
+ *
+ * Called, not drawn as `<CarouselFrame>`: a component's Appearance and Advanced options go on its
+ * output's root element, and are dropped when the root is another component.
  */
-export function CarouselFrame({
+export function carouselFrame({
   label,
   siteText,
   className = "",
