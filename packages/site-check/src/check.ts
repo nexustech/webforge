@@ -1,4 +1,5 @@
 import { publishedSite, type SiteDoc } from "@webforge/model";
+import { withoutLeftOut } from "./left-out.js";
 import { blogFeedRule, postPictureRule, postSummaryRule } from "./rules/blog.js";
 import { buyButtonHttpsRule, buyButtonLinksRule } from "./rules/commerce.js";
 import {
@@ -108,16 +109,17 @@ const PUBLISHED = new WeakMap<SiteDoc, SiteDoc>();
 
 /**
  * What `rule` finds in `input`'s site: the site as it is published, without its draft pages (G37,
- * #864), unless the rule is for links to them ({@link CheckRule.drafts}). Every check runs its
+ * #864), unless the rule is for links to them ({@link CheckRule.drafts}), and without what a build
+ * leaves out (#2791), unless it's for that too ({@link CheckRule.leftOut}). Every check runs its
  * rules through this.
  */
 export function runRule(rule: CheckRule, input: CheckInput): readonly Finding[] {
-  if (rule.drafts === true) return rule.check(input);
-  let site = PUBLISHED.get(input.site);
-  if (site === undefined) {
-    site = publishedSite(input.site);
+  let site = input.site;
+  if (rule.drafts !== true) {
+    site = PUBLISHED.get(input.site) ?? publishedSite(input.site);
     PUBLISHED.set(input.site, site);
   }
+  if (rule.leftOut !== true) site = withoutLeftOut(site, input.catalogue);
   return rule.check(site === input.site ? input : { ...input, site });
 }
 

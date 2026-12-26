@@ -1,6 +1,6 @@
-import type { SiteDoc } from "@webforge/model";
-import { testNode, testSite } from "@webforge/model/testing";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { type NodeDoc, pageId, type SiteDoc } from "@webforge/model";
+import { testComponent, testNode, testSite } from "@webforge/model/testing";
+import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { blockingCount, checkSite } from "./check.js";
 import { publishGate } from "./publish-gate.js";
@@ -49,5 +49,40 @@ describe("publishGate (ADR 0018 §4)", () => {
     expect(publishGate(site, { ...CATALOGUE, OwnWidget: own }) - publishGate(site, CATALOGUE)).toBe(
       1,
     );
+  });
+
+  describe("an item the export leaves out (#2791)", () => {
+    const own = testComponent("pricecard0000000", { place: "section" });
+    const catalogue = catalogueWith([own]);
+    /** What a section would stop a publish for: in it, and as its own text and link. */
+    const held: NodeDoc[] = [
+      testNode("Form", "form", { label: "Contact" }),
+      testNode("BuyButton", "buy", { label: "Buy" }),
+      testNode("Button", "dead", { label: "Go", link: { kind: "page", pageId: pageId("gone") } }),
+      testNode("Text", "sample", { text: "<p>Lorem ipsum dolor sit amet</p>" }),
+      testNode("CustomCode", "code", {
+        code: '<script src="https://cdn.example.com/a.js"></script>',
+      }),
+    ];
+    const gateOf = (nodes: readonly NodeDoc[]) =>
+      publishGate(addressed(testSite(nodes)), catalogue);
+    const clear = gateOf([]);
+
+    it("counts each of those in a section that is exported", () => {
+      expect(gateOf([testNode("Section", "s", { content: held })])).toBe(clear + held.length);
+    });
+
+    it.each([
+      ["a component this version lacks", "NoSuchComponent"],
+      ["one of the site's own components", own.type],
+    ])("stops no publish for what's in it: %s", (_kind, type) => {
+      const text = "Lorem ipsum dolor sit amet";
+      const link = { kind: "page", pageId: pageId("gone") };
+
+      expect(gateOf([testNode(type, "s", { content: held, text, link })])).toBe(clear);
+      // In a slot of a section that is exported too.
+      const inside = testNode(type, "in", { content: held, text, link });
+      expect(gateOf([testNode("Section", "s", { content: [inside] })])).toBe(clear);
+    });
   });
 });

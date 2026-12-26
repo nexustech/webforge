@@ -9,6 +9,7 @@ import {
 import { pagePrefix, pageRender, renderSiteOf } from "./export-context.js";
 import { formatHtml } from "./html.js";
 import { plannedImage, withoutWindowWide } from "./images.js";
+import { withoutLeftOut } from "./site-build/left-out.js";
 import { withThanksPage } from "./thanks-page.js";
 
 /** A page's regions, as `renderPage` draws them. */
@@ -46,8 +47,8 @@ function locate(
  * the export's own context (`pageRender`), so links, the menu, bindings, looks and Custom Code are
  * the export's. Images are named and sized from their size in Media (`sizes`, by Media id; see
  * `plannedImage`), as nothing is encoded here. `""` for an item the export leaves out: hidden in
- * Layers, itself or inside something that is, or in a Header or Footer the page hides; `undefined`
- * when the page or the item isn't there.
+ * Layers or of a component it can't draw, itself or inside something that is, or in a Header or
+ * Footer the page hides; `undefined` when the page or the item isn't there.
  */
 export function itemHtml(
   snapshot: SiteSnapshot,
@@ -56,7 +57,7 @@ export function itemHtml(
   pageId: string,
   nodeId: string,
 ): string | undefined {
-  const { site, thanksPage } = withThanksPage(snapshot, library);
+  const { site, thanksPage } = withThanksPage(withoutLeftOut(snapshot, library).site, library);
   const page = site.pages.find((each) => each.id === pageId);
   if (page === undefined) return undefined;
   // Where the item is, as the site keeps it: in a Header or Footer the page hides, or hidden
@@ -64,7 +65,13 @@ export function itemHtml(
   const header = locate(site.layout.header, nodeId);
   const footer = locate(site.layout.footer, nodeId);
   const where = header ?? locate(page.doc.content, nodeId) ?? footer;
-  if (where === undefined) return undefined;
+  if (where === undefined) {
+    // Not there, or in an item the export leaves out for want of a component to draw it with.
+    const whole = snapshot.pages.find((each) => each.id === pageId)?.doc.content ?? [];
+    const { layout } = snapshot;
+    const kept = findNode([...layout.header, ...whole, ...layout.footer], nodeId);
+    return kept === undefined ? undefined : "";
+  }
   const leftOut =
     where.hidden ||
     (header !== undefined && page.hideHeader === true) ||

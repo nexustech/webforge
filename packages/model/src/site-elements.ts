@@ -238,9 +238,26 @@ export function mapSiteElements(
   }
   const everywhere = (node: NodeDoc) =>
     isSharedCopy(node) && gone.has(node.props.sharedSectionId) ? undefined : change(node);
-  let changed = sharedChanged;
+  return withElementLists(
+    site,
+    sharedChanged ? (sharedSections as SiteDoc["sharedSections"]) : site.sharedSections,
+    (nodes) => mapNodes(nodes, everywhere),
+  );
+}
+
+/**
+ * `site` with `sharedSections`, and each list of elements outside them, the Header's, the Footer's,
+ * each page's and each design's, as `change` makes it, which gives a list back itself when nothing
+ * in it changes. `site` itself when nothing does.
+ */
+export function withElementLists(
+  site: SiteDoc,
+  sharedSections: SiteDoc["sharedSections"],
+  change: (nodes: readonly NodeDoc[]) => readonly NodeDoc[],
+): SiteDoc {
+  let changed = sharedSections !== site.sharedSections;
   const list = (nodes: readonly NodeDoc[]): NodeDoc[] => {
-    const mapped = mapNodes(nodes, everywhere);
+    const mapped = change(nodes);
     if (mapped !== nodes) changed = true;
     return mapped as NodeDoc[];
   };
@@ -256,9 +273,7 @@ export function mapSiteElements(
         ];
       }),
     ) as SiteDoc["pages"],
-    sharedSections: sharedChanged
-      ? (sharedSections as SiteDoc["sharedSections"])
-      : site.sharedSections,
+    sharedSections,
     collections: Object.fromEntries(
       Object.entries(site.collections).map(([id, collection]) => {
         const before = list(collection.design.before);

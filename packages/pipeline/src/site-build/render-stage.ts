@@ -1,7 +1,6 @@
 // The site build's pages stage, and its page cache's key (#2637).
 import type { SitePage, SiteSnapshot } from "@webforge/model";
-import { type ComponentLibrary, isDrawn, renderPage } from "@webforge/site-components";
-import { kindIn } from "@webforge/site-components/catalogue-data";
+import { type ComponentLibrary, renderPage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import {
   type BuildWarning,
@@ -64,6 +63,8 @@ type RenderInputs = {
   readonly preview: boolean;
   /** The pages to render: the site's all, or a picture's one (#2129). */
   readonly pages: readonly SitePage[];
+  /** What the report says was left out of a page (`withoutLeftOut`), kept in no page cache. */
+  readonly warningsOf: (page: SitePage) => readonly BuildWarning[];
 };
 
 /**
@@ -80,33 +81,14 @@ export async function* renderStage(
   { readonly rendered: DrawnPage[]; readonly keptPages: Map<string, RenderedRegions> }
 > {
   const { warnings, signal } = state;
-  const { pageCache, preview, files, pages } = inputs;
+  const { pageCache, preview, files, pages, warningsOf } = inputs;
   // What every page's render reads besides the page itself, once for the build (#1996).
   const renderSite = renderSiteOf(site);
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
   const render = (page: SitePage, prefix: string): RenderedRegions => {
     const { context, regions, warnings } = pageRender(renderSite, page, prefix, files);
-    // An element of a component this list lacks is left out, and said so on its page (#2158):
-    // once, however many it has, as the report names the page. One of the site's own components
-    // not drawn yet (C1) is said so by its name, once a page.
-    let leftOut = false;
-    const notReady = new Set<string>();
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
-    const drawn = renderPage(regions, library, context, (node) => {
-      const def = kindIn(library.components, node.type);
-      if (def === undefined || isDrawn(def)) leftOut = true;
-      else notReady.add(def.label);
-    });
-    const found: BuildWarning[] = [
-      ...warnings,
-      ...(leftOut ? [{ code: "item-left-out" as const, page: page.path, detail: "" }] : []),
-      ...[...notReady].map((name) => ({
-        code: "item-not-ready" as const,
-        page: page.path,
-        detail: name,
-      })),
-    ];
-    return { ...drawn, warnings: found };
+    return { ...renderPage(regions, library, context), warnings };
   };
   // No page cache (a picture's build, #2129): no keys to work out.
   const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, library, files);
@@ -129,7 +111,7 @@ export async function* renderStage(
         : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
     const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
     if (key !== undefined) keptPages.set(key, regions);
-    warnings.push(...regions.warnings);
+    warnings.push(...regions.warnings, ...warningsOf(page));
     rendered.push({ ...regions, page, prefix });
   }
   return { rendered, keptPages };

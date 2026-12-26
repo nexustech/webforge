@@ -2,6 +2,7 @@ import { eachElement, type SiteDoc } from "@webforge/model";
 import { type Catalogue, kindIn } from "@webforge/site-components/catalogue-data";
 import { collectedBy } from "../collected.js";
 import { exportedPlaces } from "../fields.js";
+import { withoutLeftOut } from "../left-out.js";
 import type { CheckRule } from "../types.js";
 
 /** What a site collects from its visitors, for its privacy page to say (#855, PH5-1). */
@@ -32,10 +33,12 @@ function exportedTypes(site: SiteDoc): ReadonlySet<string> {
 }
 
 /**
- * What `site` collects from its visitors: the forms the export draws, by what each component
+ * What the site `whole` collects from its visitors: the forms the export draws, by what each component
  * declares it collects in `catalogue` (#1643), and Google Analytics once it has a Measurement ID.
  */
-export function siteCollects(site: SiteDoc, catalogue: Catalogue): SiteCollects {
+export function siteCollects(whole: SiteDoc, catalogue: Catalogue): SiteCollects {
+  // The policy pages ask this of the open site, not through a rule.
+  const site = withoutLeftOut(whole, catalogue);
   const exported = exportedPlaces(site);
   const what = new Set<string>();
   eachElement(
@@ -60,7 +63,7 @@ export function siteCollects(site: SiteDoc, catalogue: Catalogue): SiteCollects 
 export function siteEmbeds(site: SiteDoc, catalogue: Catalogue): boolean {
   // Videos and maps from another site load when the visitor asks, or accepts all (B7). Found by
   // what each kind declares, never its name (#1995).
-  return [...exportedTypes(site)].some(
+  return [...exportedTypes(withoutLeftOut(site, catalogue))].some(
     (type) => kindIn(catalogue, type)?.embedsThirdParty === true,
   );
 }
