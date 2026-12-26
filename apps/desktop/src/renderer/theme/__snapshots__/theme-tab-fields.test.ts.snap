@@ -656,9 +656,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       "h": 252.42,
       "l": 0.2533,
     },
-    "warnings": [
-      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -677,9 +675,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       "h": 253.1,
       "l": 0.2326,
     },
-    "warnings": [
-      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -698,9 +694,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       "h": 254.09,
       "l": 0.2115,
     },
-    "warnings": [
-      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -734,15 +728,11 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     },
     "suggestion": [Function],
     "value": {
-      "c": 0.233,
+      "c": 0.18,
       "h": 277.117,
-      "l": 0.555,
+      "l": 0.655,
     },
-    "warnings": [
-      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
-      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
-      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -757,9 +747,9 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
     },
     "suggestion": [Function],
     "value": {
-      "c": 0.018,
+      "c": 0.02,
       "h": 272.314,
-      "l": 0.96,
+      "l": 0.18,
     },
     "warnings": [],
   },
@@ -3214,9 +3204,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
       "h": 252.42,
       "l": 0.2533,
     },
-    "warnings": [
-      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -3235,9 +3223,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
       "h": 253.1,
       "l": 0.2326,
     },
-    "warnings": [
-      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -3256,9 +3242,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
       "h": 254.09,
       "l": 0.2115,
     },
-    "warnings": [
-      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -3292,15 +3276,11 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     },
     "suggestion": [Function],
     "value": {
-      "c": 0.233,
+      "c": 0.18,
       "h": 277.117,
-      "l": 0.555,
+      "l": 0.655,
     },
-    "warnings": [
-      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
-      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
-      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -3315,9 +3295,9 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
     },
     "suggestion": [Function],
     "value": {
-      "c": 0.018,
+      "c": 0.02,
       "h": 272.314,
-      "l": 0.96,
+      "l": 0.18,
     },
     "warnings": [],
   },
@@ -5828,9 +5808,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       "h": 252.42,
       "l": 0.2533,
     },
-    "warnings": [
-      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -5849,9 +5827,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       "h": 253.1,
       "l": 0.2326,
     },
-    "warnings": [
-      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -5870,9 +5846,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       "h": 254.09,
       "l": 0.2115,
     },
-    "warnings": [
-      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -5906,15 +5880,11 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     },
     "suggestion": [Function],
     "value": {
-      "c": 0.233,
+      "c": 0.18,
       "h": 277.117,
-      "l": 0.555,
+      "l": 0.655,
     },
-    "warnings": [
-      "Brand is hard to read on Surface: 3.0:1, needs 4.5:1",
-      "Brand is hard to read on Second surface: 3.2:1, needs 4.5:1",
-      "Brand is hard to read on Third surface: 3.4:1, needs 4.5:1",
-    ],
+    "warnings": [],
   },
   {
     "alsoCalled": "reversed sections",
@@ -5929,9 +5899,9 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
     },
     "suggestion": [Function],
     "value": {
-      "c": 0.018,
+      "c": 0.02,
       "h": 272.314,
-      "l": 0.96,
+      "l": 0.18,
     },
     "warnings": [],
   },
