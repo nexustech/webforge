@@ -226,6 +226,15 @@ export function copiedNodeId(copyId: string, nodeId: string): string {
 }
 
 /**
+ * The id in its shared section of `nodeId`, an element shown in copy `copyId`: what
+ * {@link copiedNodeId} made it from. `nodeId` itself for one added in the copy, which has no such id.
+ */
+export function nodeIdInShared(copyId: string, nodeId: string): string {
+  const prefix = copiedNodeId(copyId, "");
+  return nodeId.startsWith(prefix) ? nodeId.slice(prefix.length) : nodeId;
+}
+
+/**
  * The anchor a copy with `suffix` gives the shared section's `anchor`: `hours-2` for `hours`. A long
  * anchor is shortened first, so the copy's is never longer than an anchor may be.
  */

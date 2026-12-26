@@ -73,6 +73,10 @@ export const LONG_NAMES = {
   folder: String.raw`D:\Customer websites\2026\Hightown Plumbing, Heating & Baths`,
 } as const;
 
+/** The name of one of the site's own components at its longest, 100 characters, for the same state. */
+export const LONGEST_COMPONENT_NAME =
+  "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops";
+
 /**
  * A long step's label, for the long state of a list of steps (#1754, #2707, #2708): Site Settings
  * saved with three of its sections changed, its sections joined as the language joins a list, as

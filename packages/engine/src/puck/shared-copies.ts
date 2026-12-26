@@ -6,6 +6,7 @@ import {
   isChildList,
   isSharedCopy,
   type NodeDoc,
+  nodeIdInShared,
   type SharedCopyNode,
   type SharedSectionId,
   type SharedSectionsDoc,
@@ -37,14 +38,12 @@ function anchorsById(node: NodeDoc): Map<string, string> {
  * inside the copy keeps the id Puck gave it.
  */
 function fromCopy(node: NodeDoc, copy: Copy, anchors: ReadonlyMap<string, string>): NodeDoc {
-  const prefix = copiedNodeId(copy.props.id, "");
   const suffix = copy.props.anchorSuffix;
   const props: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(node.props)) {
     props[name] = isChildList(value) ? value.map((item) => fromCopy(item, copy, anchors)) : value;
   }
-  const id = node.props.id;
-  props.id = id.startsWith(prefix) ? id.slice(prefix.length) : id;
+  props.id = nodeIdInShared(copy.props.id, node.props.id);
   const anchor = node.props.advanced?.anchorId;
   if (anchor !== undefined && suffix !== undefined) {
     const original = anchors.get(props.id as string);

@@ -5,11 +5,11 @@ import {
   isCollectionIn,
   isDraftPage,
   isPageIn,
-  isSharedCopy,
   isSharedSectionIn,
   type NodeDoc,
   type SharedSectionId,
   type SiteDoc,
+  shownSharedSections,
   valuesWithLook,
 } from "@webforge/model";
 import {
@@ -33,13 +33,9 @@ export type PlacedValue = {
   readonly fromLook?: true;
 };
 
-/** The shared sections a page holds a copy of: the others aren't exported (F-ED-23). */
+/** The shared sections a page shows a copy of: the others aren't exported (F-ED-23, #2872). */
 function placedSharedSections(site: SiteDoc): ReadonlySet<SharedSectionId> {
-  return new Set(
-    Object.values(site.pages).flatMap(({ doc }) =>
-      doc.content.filter(isSharedCopy).map((copy) => copy.props.sharedSectionId),
-    ),
-  );
+  return new Set(Object.values(site.pages).flatMap(({ doc }) => shownSharedSections(doc.content)));
 }
 
 /** The collections with an item that isn't a draft: the others' designs aren't exported (#936). */
@@ -53,7 +49,7 @@ function publishedDesigns(site: SiteDoc): ReadonlySet<CollectionId> {
 
 /**
  * Whether what is kept `on` is exported: the Header, the Footer and pages are; a shared section
- * only while a page holds a copy of it, and a collection's design (#936) while it has an item that
+ * only while a page shows a copy of it, and a collection's design (#936) while it has an item that
  * isn't a draft. Made once for a check of `site`.
  */
 export function exportedPlaces(site: SiteDoc): (on: ElementPlace | "menu") => boolean {

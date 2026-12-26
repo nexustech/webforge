@@ -28,7 +28,12 @@ export {
   SPACING_TOKENS,
   sidesFor,
 } from "./box.js";
-export { eachLink, findBrokenLinks } from "./broken-links.js";
+export {
+  anchorFinder,
+  eachLink,
+  findBrokenLinks,
+  findUnpublishedLinks,
+} from "./broken-links.js";
 export type { CopiedElements } from "./clipboard.js";
 export {
   clipboardPayload,
@@ -385,6 +390,7 @@ export {
   isSharedCopy,
   isSharedSectionIn,
   newSharedCopy,
+  nodeIdInShared,
   pageAnchors,
   SHARED_COPY_TYPE,
   SHARED_SECTION_NAME_MAX,
@@ -436,6 +442,7 @@ export {
   elementsAt,
   mapSiteElements,
   pageWithCopy,
+  shownSharedSections,
   unpublishedRoots,
 } from "./site-elements.js";
 export { isDeviceName, sitePathSchema } from "./site-path.js";
