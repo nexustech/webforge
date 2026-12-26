@@ -1,8 +1,15 @@
 import type { Page } from "@playwright/test";
-import { ACTION_BAR_ACTION, SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
+import {
+  ACTION_BAR_ACTION,
+  RICH_TEXT,
+  RICH_TEXT_MENU,
+  SELECTED_OUTLINE,
+} from "@webforge/engine/puck-dom";
 import { OPEN_WAIT } from "./budget.js";
-import { clickOnCanvas } from "./canvas-click.js";
+import { chooseZoom, clickOnCanvas, settledFit, showDevice } from "./canvas-click.js";
+import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
+import { sizeWindow } from "./fits.js";
 import { hoverUntilShown } from "./hover.js";
 import { waitForCanvas } from "./launch.js";
 import { settled } from "./settled.js";
@@ -103,4 +110,81 @@ test("shows the canvas's own controls' tooltips, and Puck's, in place of the bro
   // The browser's own tooltip is gone; the button keeps its name.
   await expect(remove).not.toHaveAttribute("title");
   await expect(remove).toHaveAttribute("aria-label", "Delete");
+});
+
+test("says why a canvas control is off, under its name (#2801)", async () => {
+  await waitForCanvas(page);
+  // The starter page's first element of its Section: it can move down, not up.
+  await editor(page).selectHeading();
+  const moveUp = canvas()
+    .locator(ACTION_BAR_ACTION)
+    .and(canvas().getByRole("button", { name: "Move up", exact: true }));
+  await settled(moveUp, "Move up");
+  // Natively disabled, it still gets the pointer: only a real browser shows that.
+  await expect(moveUp).toBeDisabled();
+  await moveUp.hover();
+  await expect(frameTip()).toHaveText("Move upAlready first.");
+  await expect(moveUp).toHaveAccessibleName("Move up");
+
+  // Text with only the caret in it: nothing for Link… to work on, until some is selected.
+  await canvas().getByText("Tell visitors what you do and why they will love it.").click();
+  const text = canvas().locator(`.site-text ${RICH_TEXT}`);
+  await text.click();
+  await placeCaret(text, "end");
+  const link = canvas().locator(RICH_TEXT_MENU).getByRole("button", { name: "Link…" });
+  await settled(link, "Link…");
+  await expect(link).toBeDisabled();
+  await link.hover();
+  await expect(frameTip()).toHaveText("Link…No text selected: select some words first.");
+  await selectText(text);
+  await expect(link).toBeEnabled();
+  // Off it onto the right panels: the quick-action bar covers the text.
+  await hoverUntilShown(link, frameTip(), editor(page).right);
+  await expect(frameTip()).toHaveText("Link…");
+});
+
+test("places a canvas tooltip by the width it's drawn at, whichever showed before (#2801)", async ({
+  app,
+}) => {
+  // At 125% the text toolbar's Link… is near the page's right edge, by its scrollbar.
+  await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });
+  await waitForCanvas(page);
+  await canvas().getByText("Tell visitors what you do and why they will love it.").click();
+  await placeCaret(canvas().locator(`.site-text ${RICH_TEXT}`), "end");
+  const action = (name: string) =>
+    canvas()
+      .locator(ACTION_BAR_ACTION)
+      .and(canvas().getByRole("button", { name, exact: true }));
+  await settled(action("Delete"), "Delete");
+  for (const name of ["Link…", "Move down"]) {
+    // From the bar's right end each time: the tooltip's last place was there.
+    await action("Delete").hover();
+    await expect(frameTip()).toHaveText("Delete");
+    await action(name).hover();
+    await expect(frameTip()).toHaveText(new RegExp(`^${name}.+`));
+    const { left, width, middle, page } = await frameTip().evaluate((tip, name) => {
+      const control = tip.ownerDocument.querySelector(`[data-wf-tip="${name}"]`) as Element;
+      const box = control.getBoundingClientRect();
+      const middle = box.left + box.width / 2;
+      const { left, width } = tip.getBoundingClientRect();
+      return { left, width, middle, page: tip.ownerDocument.documentElement.clientWidth };
+    }, name);
+    // Centred on its control, or as near as the page's edge lets it, 4 px in.
+    const centred = Math.min(middle - width / 2, page - width - 4);
+    expect(Math.abs(left - Math.max(4, centred))).toBeLessThan(1);
+  }
+
+  // A page narrower on screen than the reason: it wraps inside the page.
+  await showDevice(page, "Mobile");
+  await settledFit(page);
+  await chooseZoom(page, "50%");
+  await settled(action("Link…"), "Link…");
+  await hoverUntilShown(action("Link…"), frameTip(), editor(page).right);
+  await expect(frameTip()).toHaveText(/^Link….+/);
+  const edges = await frameTip().evaluate((tip) => {
+    const { left, right } = tip.getBoundingClientRect();
+    return { left, right: tip.ownerDocument.documentElement.clientWidth - right };
+  });
+  expect(edges.left).toBeGreaterThan(3);
+  expect(edges.right).toBeGreaterThan(3);
 });

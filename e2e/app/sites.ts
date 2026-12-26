@@ -1,5 +1,6 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
 import { timeForRun } from "./budget.js";
+import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 
@@ -135,4 +136,26 @@ export async function closeSite(app: ElectronApplication, page: Page): Promise<v
     page.getByRole("heading", { name: "Get started" }),
     "File › Close Site shows the start screen, asking nothing",
   ).toBeVisible({ timeout: timeForRun(CLOSE_SITE_MS) });
+}
+
+/**
+ * Adds a blank page from the Site tab, which must be showing, and goes to it: named `name`, or as
+ * the dialog names it.
+ */
+export async function addBlankPage(page: Page, name?: string): Promise<void> {
+  await page.getByRole("button", { name: "Add Page" }).click();
+  await page.getByRole("menuitem", { name: "Blank Page…" }).click();
+  const dialog = page.getByRole("dialog");
+  if (name !== undefined) await dialog.getByRole("textbox", { name: "Page name" }).fill(name);
+  await dialog.getByRole("button", { name: "Add Page" }).click();
+}
+
+/** Saves a version of the site named `name`, by its shortcut. */
+export async function saveVersion(page: Page, name: string): Promise<void> {
+  await page.keyboard.press("ControlOrMeta+Alt+s");
+  const naming = page.getByRole("dialog", { name: "Save Version" });
+  await naming.getByLabel("Version name").fill(name);
+  await naming.getByRole("button", { name: "Save Version" }).click();
+  // Once Windows CI kept it in the page past 5 s (#1463): this says what kept it, if it does again.
+  await expectGone(naming, "The Save Version dialog");
 }

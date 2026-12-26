@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { ACTION_BAR, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { editor } from "./editor.js";
 import { CANVAS_AREA } from "./selectors.js";
+import { addBlankPage } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // The canvas's scrolling (#1176, the UX/UI review's F3 and F19): an element selected from outside
@@ -220,10 +221,7 @@ test("opens another page at its top, from the bottom of a long page", async () =
 
   // A new page, added from the bottom of the long one: its Header shows.
   await scrollTo("bottom");
-  await page.getByRole("button", { name: "Add Page" }).click();
-  await page.getByRole("menuitem", { name: "Blank Page…" }).click();
-  await page.getByRole("textbox", { name: "Page name" }).fill("Catering");
-  await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
+  await addBlankPage(page, "Catering");
   await expect(canvas().getByRole("button", { name: "Add Your First Section…" })).toBeVisible();
   await expect.poll(scrolled).toBe(0);
   await expect(canvas().locator("header")).toBeInViewport();

@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2026-12-04
+updated: 2026-12-25
 ---
 
 # Editing on the page
@@ -23,7 +23,7 @@ updated: 2026-12-04
 
 The bar sits just above the item, or below it when there's no room above. For an item taller than the page you can see, it sits at the top or bottom edge of the page. It stays clear of the item's own text where it can, as you scroll and as you type. When the item is scrolled out of sight, its bar goes with it. On a page shown narrower than the bar, such as a zoomed-out page while you type, the bar wraps onto more rows, so every button stays on the page. On a page shown wider than the canvas, such as at 100% in a small window, the bar stays in the part you can see, also as you scroll sideways, so you never have to scroll to reach its buttons.
 
-Hover over a button on the bar, the + beside a section, a handle or a button on the text toolbar to see what it does.
+Hover over a button on the bar, the + beside a section, a handle or a button on the text toolbar to see what it does. When a button is greyed out, that also says why: **Move up** is off on the first item, for example.
 
 | Button                         | What it does                                                                                                            |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
@@ -48,6 +48,8 @@ While you type, a small toolbar offers:
 - bulleted and numbered lists;
 - alignment;
 - **Rewrite…**, while the assistant is on: a friendlier or shorter version of the selected text, or its spelling and grammar fixed, for you to check first (see [Rewriting text](assistant.md#rewriting-text)).
+
+**Link…** and **Rewrite…** work on the words you select, so they're greyed out until you select some. With the caret in a link, **Link…** changes that link.
 
 Keys while typing:
 

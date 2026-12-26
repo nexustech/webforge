@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addedImage, MAX_ADDED_PIXELS, sniffWebp, usableSize } from "./added-image.js";
+import { addedImage, lighterSize, MAX_ADDED_PIXELS, sniffWebp, usableSize } from "./added-image.js";
 import { exportedFit, heightAtWidth, MAX_IMAGE_PIXELS, sniffImage } from "./image-size.js";
 import {
   jpegHeader,
@@ -206,5 +206,13 @@ describe("addedImage (#2861)", () => {
       status: "refused",
       reason: "animated",
     });
+  });
+});
+
+describe("lighterSize (#2861)", () => {
+  it("is half the picture's pixels, 24 megapixels at most, in its shape", () => {
+    expect(lighterSize(size(6000, 4000))).toEqual(size(4242, 2828));
+    expect(lighterSize(size(9000, 5000))).toEqual(size(6363, 3535));
+    expect(lighterSize(size(8000, 6250))).toEqual(size(5542, 4330));
   });
 });
