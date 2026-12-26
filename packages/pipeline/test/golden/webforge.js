@@ -69,7 +69,13 @@
             typeof document.getAnimations === "function"
           ) {
             // Done alone doesn't end a transition where no other replaces it (a plan of Pricing's).
-            for (const each of moves()) if ("transitionProperty" in each) each.finish();
+            // Never one of an entrance inside it, which may have just started and has its own limit.
+            for (const each of moves()) {
+              const moved = /** @type {KeyframeEffect} */ (each.effect).target;
+              if ("transitionProperty" in each && moved?.closest("[data-wf-entrance]") === target) {
+                each.finish();
+              }
+            }
           }
           done();
         }, 2500);

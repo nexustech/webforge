@@ -268,6 +268,35 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     }
   });
 
+  it("leaves an entrance inside it to its own limit, not cut short by the section's (#2153)", () => {
+    vi.useFakeTimers();
+    try {
+      const { watchers, done, document } = page();
+      const [watcher] = watchers;
+      const middle = document.getElementById("middle");
+      if (watcher === undefined || middle === null) throw new Error("not set up");
+      const card = document.createElement("div");
+      const inner = document.createElement("div");
+      inner.setAttribute("data-wf-entrance", "fade");
+      middle.append(card, inner);
+      watcher.callback([{ target: middle, isIntersecting: true }]);
+      const finishCard = vi.fn();
+      const finishInner = vi.fn();
+      moving(middle, [
+        { ...finite(card), finish: finishCard },
+        { ...finite(inner), finish: finishInner },
+      ]);
+
+      vi.advanceTimersByTime(2500);
+
+      expect(done()).toEqual(["top", "middle"]);
+      expect(finishCard).toHaveBeenCalledOnce();
+      expect(finishInner).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ends no later transition once it's done, a card's hover say", () => {
     vi.useFakeTimers();
     try {
