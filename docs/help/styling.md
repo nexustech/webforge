@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Styling
@@ -73,6 +73,7 @@ It offers more than the Style tab: gradients, a border on each side, each corner
 - **On the right**, previews show the item on Desktop and Mobile as you go, one above the other. A section is shown as it looks on a page, made smaller to fit. An element, such as a button or a divider, is shown at its own size, as it would be in a column as wide as the preview; a tall one, such as an image, is made smaller to fit. In a smaller window, one preview shows at a time: choose **Desktop** or **Mobile** above it.
 - **Your images** show in the previews as on the page: a section's background image under its overlay, a Gallery's images or an Image on its own.
 - **Your contact details** show in the previews as on the page, such as Contact buttons with your phone number. One you haven't added yet shows as a sample, and a line under the previews names it. An item with nothing to show yet, such as Social links before you add your profiles, has no preview: the line in its place says what to add, as the canvas does. Your site shows nothing in its place until you add yours in [Site Settings](site-settings.md) › **Contact & hours**.
+- **Your blog posts** show in the previews as on the page. A **Latest posts** section shows your newest posts, drafts too. On a [post](blog.md), an element of the blog's design shows that post's own title, date, tags and share buttons. When the post has nothing for it to show, such as no tags, the line in the preview's place says what to add.
 - **To give the previews more room**, drag the line between them and the settings, or select it and use the arrow keys.
 - **At the bottom**, where it applies, **Cancel** and **Apply** are always in view.
 

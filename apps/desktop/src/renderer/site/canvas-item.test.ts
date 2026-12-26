@@ -42,6 +42,19 @@ describe("connectCanvasItem (6.10a)", () => {
     expect(engine.setItem).toHaveBeenLastCalledWith({});
   });
 
+  it("tells the canvas once that the page shown isn't a post, and not at each edit there (#2904)", () => {
+    const session = sessionWith();
+    const engine = createFakeEngine();
+    connectCanvasItem(engine, session);
+    expect(vi.mocked(engine.setItem).mock.calls).toEqual([[{}]]);
+
+    session.edit("props", "Renamed", (draft) => {
+      const page = draft.pages[draft.homePageId];
+      if (page !== undefined) page.title = "Welcome";
+    });
+    expect(engine.setItem).toHaveBeenCalledOnce();
+  });
+
   it("gives the post's address on the web once the site has its web address (6.17b)", () => {
     const session = sessionWith();
     const engine = createFakeEngine();

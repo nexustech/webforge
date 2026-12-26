@@ -15,6 +15,9 @@ import {
   type RenderContext,
   type SiteBindings,
 } from "@webforge/site-components";
+import type { ShownPost } from "../editor/shown-post.js";
+import type { SitePosts } from "../editor/site-posts.js";
+import { shownPostContext } from "../site-settings/index.js";
 
 /** Where the sample posts' pages are, in their Blog's folder. */
 const SAMPLE_FOLDER = "blog";
@@ -98,15 +101,22 @@ export type OwnItemContext = {
 
 /**
  * What the person's own items are drawn with, in *Style this ‹kind›…* (#1772) and in a shared
- * section's card (`own.bare`, #2837): the canvas's Site Settings (`bindings`) and pictures
- * (`image`), so they show the site's own contact details and images as the page does. A contact
+ * section's card (`own.bare`, #2837): the canvas's Site Settings (`bindings`), pictures (`image`)
+ * and `posts` (#2856), so they show the site's own contact details, images and blog posts as the
+ * page does, and the `post` shown (#2904), its title, tags and address to share as in its Blog's
+ * design; without one, what is bound to a post shows its own text, as on any other page. A contact
  * detail the site hasn't set is {@link previewContext}'s sample, so Contact buttons without any
  * still show their look; the preview then says so. Without the logo, which only the Header shows,
  * and it has no *Style this…* (#1801), and without the canvas's hints, which are the editor's
  * words, not the site (§8.2): a button without its link is greyed out without them, as the Add
  * panel's.
  */
-function ownItemContext(bindings: SiteBindings, image: RenderContext["image"]): SiteItemContext {
+function ownItemContext(
+  bindings: SiteBindings,
+  image: RenderContext["image"],
+  posts: RenderContext["posts"],
+  post: ShownPost | undefined,
+): SiteItemContext {
   const { logo: _logo, logoOnDark: _logoOnDark, ...canvas } = bindings;
   const {
     emptySetting: _emptySetting,
@@ -115,7 +125,17 @@ function ownItemContext(bindings: SiteBindings, image: RenderContext["image"]): 
     elementHint: _elementHint,
     ...shown
   } = canvas;
-  const bare: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS, image };
+  const onPost: ReturnType<typeof shownPostContext> =
+    post === undefined ? {} : shownPostContext(post);
+  const { emptyItem: _emptyItem, ...ofPost } = onPost;
+  const ofSite = { image, ...(posts === undefined ? {} : { posts }) };
+  const bare: RenderContext = {
+    ...EDITOR_RENDER_CONTEXT,
+    ...shown,
+    ...UNLINKED_BUTTONS,
+    ...ofPost,
+    ...ofSite,
+  };
   const samples = sampleSettings();
   /** `bare` with the samples of `details` filled in. */
   const filled = (details: readonly SampleDetail[]): RenderContext => {
@@ -131,7 +151,7 @@ function ownItemContext(bindings: SiteBindings, image: RenderContext["image"]): 
     own: {
       bare,
       samples: missing.map((detail) => ({ detail, context: filled([detail]) })),
-      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas, image },
+      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas, ...onPost, ...ofSite },
     },
   };
 }
@@ -139,22 +159,50 @@ function ownItemContext(bindings: SiteBindings, image: RenderContext["image"]): 
 /** What of the site its own items are drawn with. */
 type SiteDrawnWith = Pick<SiteDoc, "settings" | "media">;
 
+/** What {@link ownItemContexts} reads: every part is asked for, so none is left out unsaid. */
+export type OwnItemSources = {
+  readonly siteNow: () => SiteDrawnWith;
+  /** The canvas's Site Settings. */
+  readonly bindingsOf: (settings: SiteDoc["settings"]) => SiteBindings;
+  /** The canvas's pictures. */
+  readonly imagesOf: (media: SiteDoc["media"]) => RenderContext["image"];
+  /** The site's posts, for a Latest posts: the same function until they change (#2856). */
+  readonly postsNow: SitePosts;
+  /** The post on the page shown, if the items are drawn on it: the same object until it changes (#2904). */
+  readonly postNow: () => ShownPost | undefined;
+};
+
 /**
- * {@link ownItemContext} for the site now: the same object until its settings (#1772) or its Media
- * (#2837) change, so a preview shown draws again only for a change to them. `bindingsOf` and
- * `imagesOf` are the canvas's.
+ * {@link ownItemContext} for the site now: the same object until its settings (#1772), its Media
+ * (#2837), its posts (#2856) or the post shown (#2904) change, so a preview shown draws again only
+ * for a change to them.
  */
-export function ownItemContexts(
-  siteNow: () => SiteDrawnWith,
-  bindingsOf: (settings: SiteDoc["settings"]) => SiteBindings,
-  imagesOf: (media: SiteDoc["media"]) => RenderContext["image"],
-): () => SiteItemContext {
-  let drawnFrom: (SiteDrawnWith & { readonly context: SiteItemContext }) | undefined;
+export function ownItemContexts({
+  siteNow,
+  bindingsOf,
+  imagesOf,
+  postsNow,
+  postNow,
+}: OwnItemSources): () => SiteItemContext {
+  let drawnFrom:
+    | (SiteDrawnWith & {
+        readonly posts: RenderContext["posts"];
+        readonly post: ShownPost | undefined;
+        readonly context: SiteItemContext;
+      })
+    | undefined;
   return () => {
     const { settings, media } = siteNow();
-    if (drawnFrom?.settings !== settings || drawnFrom.media !== media) {
-      const context = ownItemContext(bindingsOf(settings), imagesOf(media));
-      drawnFrom = { settings, media, context };
+    const posts = postsNow();
+    const post = postNow();
+    if (
+      drawnFrom?.settings !== settings ||
+      drawnFrom.media !== media ||
+      drawnFrom.posts !== posts ||
+      drawnFrom.post !== post
+    ) {
+      const context = ownItemContext(bindingsOf(settings), imagesOf(media), posts, post);
+      drawnFrom = { settings, media, posts, post, context };
     }
     return drawnFrom.context;
   };

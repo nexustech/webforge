@@ -4,10 +4,15 @@ import type { NodeDoc } from "@webforge/model";
 import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import type { EditorSession } from "../editor/editor-session.js";
+import { shownPostOf } from "../editor/shown-post.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
+import { sitePostsOf } from "../editor/site-posts.js";
 import { previewTheme, themePreviewOf } from "../editor/theme-preview.js";
 import { canvasImageResolver } from "../media/index.js";
+import { addBlog } from "../site/blog-actions.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
+import { sessionWith } from "../testing/fixtures.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
 import { createItemPreviews, smallestText } from "./item-preview.js";
 import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
@@ -338,11 +343,13 @@ describe("Style This… with the site's contact details and pictures (#1772, #17
     const listeners = new Set<() => void>();
     // As the theme area gives it.
     let pictures = media();
-    const context = ownItemContexts(
-      () => ({ settings: current(), media: pictures }),
-      canvasSettingsContext,
-      canvasImageResolver,
-    );
+    const context = ownItemContexts({
+      siteNow: () => ({ settings: current(), media: pictures }),
+      bindingsOf: canvasSettingsContext,
+      imagesOf: canvasImageResolver,
+      postsNow: () => undefined,
+      postNow: () => undefined,
+    });
     const previews = createItemPreviews(
       {
         library: () => siteLibrary,
@@ -538,5 +545,152 @@ describe("Style This… with the site's contact details and pictures (#1772, #17
       expect(shown.words).toBe("");
       expect(shown.height).toBe("80px");
     });
+  });
+});
+
+describe("Style This… with the site's posts and the post shown (#2856, #2904)", () => {
+  /** Style This's preview of `node`, drawn from `session` as the theme area gives it. */
+  async function styled(session: EditorSession, node: NodeDoc) {
+    const { document } = session.history;
+    const { compileCss } = setUp();
+    const previews = createItemPreviews(
+      {
+        library: () => siteLibrary,
+        theme: () => theme,
+        compileCss,
+        subscribe: (listener) => document.subscribe(listener),
+      },
+      ownItemContexts({
+        siteNow: () => document.getState(),
+        bindingsOf: canvasSettingsContext,
+        imagesOf: canvasImageResolver,
+        postsNow: sitePostsOf(session),
+        postNow: shownPostOf(session),
+      }),
+    );
+    const { container } = render(previews(node, "desktop", undefined, true));
+    await wait(0);
+    return {
+      /** The page drawn, or `null` when nothing is. */
+      page: () => {
+        const html = container.querySelector("iframe")?.getAttribute("srcdoc");
+        return html == null ? null : new DOMParser().parseFromString(html, "text/html").body;
+      },
+      words: () => container.querySelector("p")?.textContent ?? "",
+      compileCss,
+    };
+  }
+  const settled = () => wait(SITE_CSS_DEBOUNCE_MS + 20);
+
+  /** A site showing its Blog's first post, tagged News, with its web address. */
+  function onPost({ tags = "News", url = "https://rosasbakery.co.uk/" } = {}) {
+    const session = sessionWith();
+    const home = session.ui.getState().pageId;
+    const postId = addBlog(session);
+    const setEntry = (entry: Readonly<Record<string, string>>) =>
+      session.edit("props", "Edited", (draft) => {
+        const post = draft.pages[postId];
+        if (post !== undefined) post.entry = { ...post.entry, ...entry };
+      });
+    const rename = (title: string) =>
+      session.edit("props", "Renamed", (draft) => {
+        const post = draft.pages[postId];
+        if (post !== undefined) post.title = title;
+      });
+    if (tags !== "") setEntry({ tags });
+    session.edit("props", "Web address", (draft) => {
+      draft.settings.address.url = url;
+    });
+    return { session, home, setEntry, rename };
+  }
+  const latest: NodeDoc = { type: "LatestPosts", props: { id: "l", title: "News" } };
+  const postTags: NodeDoc = { type: "PostTags", props: { id: "t" } };
+  const share: NodeDoc = { type: "ShareButtons", props: { id: "s" } };
+  const title: NodeDoc = {
+    type: "Heading",
+    props: { id: "h", text: "Post title", bindings: { text: "item.title" } },
+  };
+
+  it("shows a Latest posts with the site's posts, and follows a changed title (#2856)", async () => {
+    const { session, home, rename } = onPost();
+    session.showPage(home);
+    const { page } = await styled(session, latest);
+    expect(page()?.textContent).toContain("Our first post");
+
+    act(() => rename("Spring menu"));
+    await settled();
+    expect(page()?.textContent).toContain("Spring menu");
+  });
+
+  it("shows a Latest posts' title alone with no Blog, or why it has nothing to show (#2856)", async () => {
+    const { page } = await styled(sessionWith(), latest);
+    expect(page()?.textContent?.trim()).toBe("News");
+    cleanup();
+    const untitled = await styled(sessionWith(), { type: "LatestPosts", props: { id: "l" } });
+    expect(untitled.page()).toBeNull();
+    expect(untitled.words()).toBe(
+      "Add a blog (Site panel › Add Page › Blog) to list its posts here",
+    );
+  });
+
+  it("shows the post's own tags, share links and title, and follows a changed tag (#2904)", async () => {
+    const { session, setEntry } = onPost();
+    const links = await styled(session, share);
+    expect(links.page()?.querySelectorAll("a")).toHaveLength(5);
+    expect(links.page()?.innerHTML).toContain(
+      encodeURIComponent("https://rosasbakery.co.uk/blog/"),
+    );
+    cleanup();
+    expect((await styled(session, title)).page()?.textContent).toContain("Our first post");
+    cleanup();
+
+    const { page, compileCss } = await styled(session, postTags);
+    expect(page()?.textContent).toContain("News");
+    act(() => setEntry({ tags: "Recipes" }));
+    await settled();
+    expect(page()?.textContent).toContain("Recipes");
+    expect(compileCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("says what the post hasn't got in the canvas's words, and draws nothing (#2904)", async () => {
+    const { session, setEntry } = onPost({ tags: "", url: "" });
+    setEntry({ date: "" });
+    const date: NodeDoc = {
+      type: "Text",
+      props: { id: "d", text: "<p>Date</p>", bindings: { text: "item.date" } },
+    };
+    for (const [node, words] of [
+      [postTags, "The post's Tags: add it in Page Settings"],
+      [date, "The post's Date: add it in Page Settings"],
+      [
+        share,
+        "Share buttons show once your site has its web address: add it in Site Settings › Web address",
+      ],
+    ] as const) {
+      const shown = await styled(session, node);
+      expect(shown.page()).toBeNull();
+      expect(shown.words()).toBe(words);
+      cleanup();
+    }
+  });
+
+  it("leaves the hints out of a Section that shows something else (§8.2, #2904)", async () => {
+    const { session } = onPost({ tags: "", url: "" });
+    const { page, words } = await styled(session, {
+      type: "Section",
+      props: { id: "s", content: [postTags, share, title] },
+    });
+    expect(page()?.textContent?.trim()).toBe("Our first post");
+    expect(words()).toBe("");
+  });
+
+  it("shows what is bound to a post as its own words on another page (#2904)", async () => {
+    const { session, home } = onPost();
+    session.showPage(home);
+    expect((await styled(session, title)).page()?.textContent).toContain("Post title");
+    cleanup();
+    const none = await styled(session, postTags);
+    expect(none.page()).toBeNull();
+    expect(none.words()).toBe("Nothing to show yet");
   });
 });
