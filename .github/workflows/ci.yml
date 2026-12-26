@@ -20,12 +20,12 @@ name: CI
 #   every night, as a new advisory needs no commit), with every macOS leg. Each job that fails at
 #   night gets a comment on its open `found-by/ci` issue, or opens one (`report-nightly`, #2215).
 #   "Run workflow" (`gh workflow run ci.yml --ref <branch>`) runs everything at once, and so does
-#   the release pull request once it's ready. When all of it passes, the commit gets the check
-#   "Full pass" (`full-pass`), which release.yml needs before it builds (docs/releasing.md).
+#   the release pull request once it's ready. When all of it passes, the commit has had a full
+#   pass, which release.yml needs before it builds (tools/src/full-pass.ts, docs/releasing.md).
 # - `gh workflow run ci.yml --ref <branch> -f only=quick` runs Check and Linux's unit tests alone
-#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 41. It
-#   gives neither "Full pass" nor "CI passed": its last job has another name, as `main` takes the
-#   check by its name on the commit, and a skipped one could count as passed.
+#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 41, and
+#   as there no coverage or compiled code. It gives no full pass, nor "CI passed": its last job has
+#   another name, as `main` takes the check by its name on the commit.
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
 #   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
@@ -76,8 +76,9 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push cancels the run it replaces.
-  group: ci-${{ github.ref }}
+  # A new push cancels the run it replaces. A quick run has a group of its own, so it never cancels
+  # a full run, or the nightly one, on its branch.
+  group: ci-${{ github.ref }}${{ inputs.only == 'quick' && '-quick' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -113,7 +114,6 @@ jobs:
       scaffolds: ${{ steps.decide.outputs.scaffolds }}
       e2e-matrix: ${{ steps.decide.outputs.e2e-matrix }}
       package-os: ${{ steps.decide.outputs.package-os }}
-      secrets-os: ${{ steps.decide.outputs.secrets-os }}
     steps:
       # Whether this is the merge queue's own update (#2910): only a push GitHub says its bot sent
       # is looked at, so every other run goes straight to the next step. The script is `main`'s,
@@ -169,26 +169,23 @@ jobs:
           LIGHT: ${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}
         run: |
           set -euo pipefail
-          # The Windows and macOS legs of `e2e`, `package` and `secrets`. $1: whether this run is a
-          # full one, the only kind with macOS's E2E and secret scan (#2910); $2: whether macOS's
-          # packaged app runs, on a pull request that `macos_paths` lists (below). A light run
-          # skips `e2e` and `package` by their `if`.
+          # The Windows and macOS legs of `e2e` and `package`. $1: whether this run is a full one,
+          # the only kind with macOS's E2E (#2910); $2: whether macOS's packaged app runs, as in a
+          # full run and on a pull request that `macos_paths` lists (below). A light run skips both
+          # jobs by their `if`.
           # Each system's number of app parts is GROUPS in tools/src/e2e-groups.ts (a test checks
           # they agree): macOS's runners are the slowest (#1808).
           legs() {
             local win_groups=4 mac_groups=5 matrix package_os='["windows-latest"]'
-            local secrets_os='["ubuntu-latest", "windows-latest"]'
             matrix=$(jq -nc --argjson win "$win_groups" --argjson mac "$mac_groups" \
               --argjson full "$1" '
-                def legs($os; $n): [range(1; $n + 1) | {os: $os, part: "app-\(.)", "app-groups": $n}];
-                legs("windows-latest"; $win) + [{os: "windows-latest", part: "export", "app-groups": $win}]
-                + (if $full then legs("macos-latest"; $mac) + [{os: "macos-latest", part: "export", "app-groups": $mac}] else [] end)
+                def legs($os; $n):
+                  [range(1; $n + 1) | "app-\(.)"] + ["export"] | map({os: $os, part: ., "app-groups": $n});
+                legs("windows-latest"; $win) + (if $full then legs("macos-latest"; $mac) else [] end)
                 | {include: .}')
-            if [ "$1" = true ] || [ "$2" = true ]; then package_os='["windows-latest", "macos-latest"]'; fi
-            if [ "$1" = true ]; then secrets_os='["ubuntu-latest", "windows-latest", "macos-latest"]'; fi
-            if [ "$LIGHT" = true ]; then secrets_os='["ubuntu-latest"]'; fi
-            { echo "e2e-matrix=$matrix"; echo "package-os=$package_os"; echo "secrets-os=$secrets_os"; } >> "$GITHUB_OUTPUT"
-            echo "macOS: E2E $1, packaged app $([ "$1" = true ] && echo true || echo "$2"). Linux only: $LIGHT."
+            if [ "$2" = true ]; then package_os='["windows-latest", "macos-latest"]'; fi
+            { echo "e2e-matrix=$matrix"; echo "package-os=$package_os"; } >> "$GITHUB_OUTPUT"
+            echo "macOS: E2E $1, packaged app $2."
           }
           # Every job; $1: on every system and with the nightly-only ones, or as a pull request.
           everything() {
@@ -286,7 +283,7 @@ jobs:
           # docs-only, which runs nothing but the help check. A change elsewhere that breaks what
           # one writes, such as a new lint rule, is found nightly.
           scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run|heavy-run-lock|heavy-run-scan|check-quick-args))\.ts$)|^packages/site-components/src/((frame|typography|catalogue/[^/]+|stories/site-nodes)\.tsx|(component-def|component-test-kit\.test-helper)\.ts)$|^packages/i18n/src/en/components/[^/]+\.ts$|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|editing/edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
-          { echo "run=true"; echo "check=true"; echo "light=$LIGHT"; } >> "$GITHUB_OUTPUT"
+          { echo "run=true"; echo "check=true"; echo "light=$LIGHT"; } | tee -a "$GITHUB_OUTPUT"
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
           if matches "$deps"; then audit=true; else audit=false; fi
@@ -412,8 +409,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows and macOS while FULL_CI_ENABLED is true: macOS in a full run only (#2910).
-        os: ${{ fromJSON(vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.secrets-os || '["ubuntu-latest"]') }}
+        # While FULL_CI_ENABLED is true: Windows too, but in a light run, and macOS in a full one
+        # (#2910).
+        os: ${{ fromJSON(vars.FULL_CI_ENABLED != 'true' && '["ubuntu-latest"]' || needs.changes.outputs.full == 'true' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || needs.changes.outputs.light == 'true' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -576,9 +574,11 @@ jobs:
           df -h /dev/shm
 
       - name: Tests with coverage
-        run: pnpm test --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=default --reporter=blob
+        # A quick run measures none, and leaves the compiled code out, as `pnpm check:quick` does.
+        run: pnpm test --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=default --reporter=blob ${{ needs.changes.outputs.run != 'true' && '--coverage.enabled=false' || '' }}
 
       - name: Tests on compiled code (React Compiler, ADR 0010)
+        if: needs.changes.outputs.run == 'true'
         run: pnpm test:compiled --shard=${{ matrix.shard }}/${{ matrix.shards }}
 
       - name: Clear the in-memory temporary files (Linux, #2316)
@@ -589,6 +589,7 @@ jobs:
           rm -rf /dev/shm/webforge-tmp
 
       - name: Upload the shard's results and coverage
+        if: needs.changes.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: unit-blob-${{ matrix.os }}-${{ matrix.shard }}
@@ -1378,7 +1379,8 @@ jobs:
     # against §10's 150 MB.
     name: Performance (${{ matrix.os }})
     needs: changes
-    if: vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.run == 'true' && needs.changes.outputs.full == 'true'
+    # full-pass.ts takes this job on Windows, passed, as the mark of a full run.
+    if: vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.full == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -1531,20 +1533,6 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           FULL_CI: ${{ vars.FULL_CI_ENABLED }}
         run: node tools/src/ci-passed.ts
-
-  full-pass:
-    # The check release.yml looks for before it builds a release (`tools/src/full-pass.ts`, #2910):
-    # every job passed, on every system, nightly-only ones included. An ordinary run skips it, and
-    # a skipped check isn't a pass. None is given while FULL_CI_ENABLED is off, or by a night that
-    # ran only the audit. "Re-run failed jobs" that ends green gives it.
-    name: Full pass
-    needs: [changes, passed]
-    if: ${{ !cancelled() && needs.passed.result == 'success' && needs.changes.outputs.full == 'true' && needs.changes.outputs.run == 'true' && vars.FULL_CI_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 1
-    steps:
-      - name: Every job on every system has passed
-        run: echo "A release can be built from this commit."
 
   report-nightly:
     # A failed nightly run on `main` reaches someone (#2215). Pull requests don't run macOS's E2E

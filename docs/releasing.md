@@ -29,8 +29,7 @@ workflow is `.github/workflows/release.yml`; its header has the details.
    commit.
    - **It's a full pass** (#2910; the product owner, 26 Dec 2026): every job on Windows, macOS and
      Linux, those that otherwise run only at night included, as other pull requests don't run
-     macOS's E2E. So it takes longer than theirs. The pull request can't merge without it, and
-     once it has passed, its commit shows the check "Full pass".
+     macOS's E2E. So it takes longer than theirs. The pull request can't merge without it.
    - If a job fails, find out why first. For a flaky test, file its issue (or find its open one),
      then choose "Re-run failed jobs": the full pass counts once they pass. The jobs that had
      passed needn't run again.
@@ -49,7 +48,7 @@ workflow is `.github/workflows/release.yml`; its header has the details.
    itself or on the release pull request's last commit, when both hold the same files
    (`tools/src/full-pass.ts`). Without one it stops at "Release to build", red, before any
    installer is built, and its summary says what to do: `gh workflow run ci.yml --ref v<version>`,
-   then, once "Full pass" is green, "Re-run failed jobs" on the release's run. Don't publish a
+   then, once its "CI passed" is green, "Re-run failed jobs" on the release's run. Don't publish a
    draft with no installers. With one, it builds the Windows installer and the macOS DMG and zip
    from the tag, and uploads them to the draft, with electron-updater's feed files: Stable's
    (`latest.yml`, `latest-mac.yml`) and Beta's (`beta.yml`, `beta-mac.yml`). The run's summary

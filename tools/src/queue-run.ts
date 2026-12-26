@@ -69,9 +69,10 @@ export interface Io {
 }
 
 /** The answer, and why: for a light run, the head and the run it rests on. */
-export type Decision =
-  | { readonly light: true; readonly why: string; readonly restsOn: string }
-  | { readonly light: false; readonly why: string };
+export interface Decision {
+  readonly light: boolean;
+  readonly why: string;
+}
 
 /** Why a run is a full one. */
 class Full extends Error {}
@@ -82,6 +83,10 @@ function sha(value: string | undefined, what: string): string {
   return value;
 }
 
+/** What GitHub's API gives for `path`, through the filter `jq`. */
+const api = (gh: Gh, path: string, jq: string, ...more: readonly string[]) =>
+  gh(["api", `${REPO}/${path}`, "--jq", jq, ...more]).trim();
+
 const short = (commit: string) => commit.slice(0, 9);
 
 /**
@@ -89,24 +94,19 @@ const short = (commit: string) => commit.slice(0, 9);
  * else. Throws {@link Full} when it isn't.
  */
 function updatedFrom(head: string, { gh, mergeTree }: Io): string {
-  const commit = gh([
-    ...["api", `${REPO}/commits/${head}`, "--jq", "[.commit.tree.sha, .parents[].sha] | @tsv"],
-  ])
-    .trim()
-    .split("\t");
+  const commit = api(gh, `commits/${head}`, "[.commit.tree.sha, .parents[].sha] | @tsv").split(
+    "\t",
+  );
   if (commit.length !== 3) throw new Full(`${short(head)} isn't a merge of two commits`);
   const tree = sha(commit[0], "tree");
   const ours = sha(commit[1], "first parent");
   const theirs = sha(commit[2], "second parent");
   // "behind" or "identical": every commit of it is on `main`.
-  const place = gh(["api", `${REPO}/compare/main...${theirs}`, "--jq", ".status"]).trim();
+  const place = api(gh, `compare/main...${theirs}`, ".status");
   if (place !== "behind" && place !== "identical") {
     throw new Full(`${short(head)} merges in ${short(theirs)}, which isn't on main`);
   }
-  const base = sha(
-    gh(["api", `${REPO}/compare/${ours}...${theirs}`, "--jq", ".merge_base_commit.sha"]).trim(),
-    "merge base",
-  );
+  const base = sha(api(gh, `compare/${ours}...${theirs}`, ".merge_base_commit.sha"), "merge base");
   if (mergeTree(base, ours, theirs) !== tree) {
     throw new Full(`${short(head)} holds more than a merge of main`);
   }
@@ -123,14 +123,11 @@ interface Run {
 
 /** `commit`'s {@link Run}, if it has one. */
 function latestRun(commit: string, gh: Gh): Run | undefined {
-  const [id, state, actor] = gh([
-    "api",
-    `${REPO}/actions/workflows/ci.yml/runs?head_sha=${commit}&event=pull_request&per_page=100`,
-    "--jq",
+  const [id, state, actor] = api(
+    gh,
+    `actions/workflows/ci.yml/runs?head_sha=${commit}&event=pull_request&per_page=100`,
     ".workflow_runs | sort_by(.created_at) | last | select(. != null) | [.id, (.conclusion // .status), .actor.login] | @tsv",
-  ])
-    .trim()
-    .split("\t");
+  ).split("\t");
   return id === undefined || id === "" || state === undefined || actor === undefined
     ? undefined
     : { id, state, actor };
@@ -138,10 +135,12 @@ function latestRun(commit: string, gh: Gh): Run | undefined {
 
 /** Whether run `id`'s {@link WINDOWS_JOB} ran and passed: skipped isn't passed. */
 function ranWindows(id: string, gh: Gh): boolean {
-  const jobs = gh([
-    ...["api", `${REPO}/actions/runs/${id}/jobs?per_page=100`, "--paginate"],
-    ...["--jq", ".jobs[] | [.name, .conclusion] | @tsv"],
-  ]);
+  const jobs = api(
+    gh,
+    `actions/runs/${id}/jobs?per_page=100`,
+    ".jobs[] | [.name, .conclusion] | @tsv",
+    "--paginate",
+  );
   return jobs.split("\n").some((line) => line.trimEnd() === `${WINDOWS_JOB}\tsuccess`);
 }
 
@@ -156,12 +155,12 @@ export function decide(push: Push, io: Io): Decision {
     if (!/^\d+$/.test(push.pr)) throw new Full("GitHub gave no pull request number");
     const head = sha(push.head, "new head");
     const before = sha(push.before, "head before the update");
-    const files = io
-      .gh([
-        ...["api", `${REPO}/pulls/${push.pr}/files?per_page=100`, "--paginate"],
-        ...["--jq", ".[] | .filename, (.previous_filename // empty)"],
-      ])
-      .split("\n");
+    const files = api(
+      io.gh,
+      `pulls/${push.pr}/files?per_page=100`,
+      ".[] | .filename, (.previous_filename // empty)",
+      "--paginate",
+    ).split("\n");
     const own = files.find((file) => DECIDES.includes(file.trim()));
     if (own !== undefined) throw new Full(`it changes ${own.trim()}, which decides this`);
     if (updatedFrom(head, io) !== before) {
@@ -173,7 +172,7 @@ export function decide(push: Push, io: Io): Decision {
       if (run === undefined) throw new Full(`${short(at)} has no CI run`);
       if (run.state === "success" && ranWindows(run.id, io.gh)) {
         const why = `it adds only main to ${short(at)}, whose full run ${run.id} passed, Windows included`;
-        return { light: true, why, restsOn: at };
+        return { light: true, why };
       }
       if (FAILED.has(run.state)) throw new Full(`${short(at)}'s run ${run.id} ended ${run.state}`);
       if (run.actor !== BOT) {
@@ -219,12 +218,9 @@ function mergeTreeIn(folder: string, url: string): Io["mergeTree"] {
 
 /** A past update as the push it was: `commit`, its first parent and its pull request. */
 function replayed(commit: string, gh: Gh): Push {
-  const pull = gh([
-    ...["api", `${REPO}/commits/${commit}/pulls`],
-    ...["--jq", ".[0] | [.number, .head.ref] | @tsv"],
-  ]);
-  const [pr = "", headRef = ""] = pull.trim().split("\t");
-  const before = gh(["api", `${REPO}/commits/${commit}`, "--jq", ".parents[0].sha"]).trim();
+  const pull = api(gh, `commits/${commit}/pulls`, ".[0] | [.number, .head.ref] | @tsv");
+  const [pr = "", headRef = ""] = pull.split("\t");
+  const before = api(gh, `commits/${commit}`, ".parents[0].sha");
   return { sender: latestRun(commit, gh)?.actor ?? "", headRef, pr, before, head: commit };
 }
 

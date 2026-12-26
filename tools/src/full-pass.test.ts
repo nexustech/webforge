@@ -1,6 +1,6 @@
 import type { Gh } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import { advice, fullPass } from "./full-pass.js";
+import { advice, FULL_JOB, fullPass } from "./full-pass.js";
 
 const id = (n: number) => n.toString(16).padStart(40, "0");
 const [RELEASE, HEAD, TREE] = [id(1), id(2), id(3)];
@@ -18,6 +18,8 @@ interface World {
   readonly ranOn?: string;
   readonly trees?: Record<string, string>;
   readonly pull?: object;
+  /** What became of the run's {@link FULL_JOB}, which passed unless this says otherwise. */
+  readonly fullJob?: string;
 }
 
 const PULL = {
@@ -29,10 +31,14 @@ const PULL = {
 
 function gh(world: World): Gh {
   return ([, path = ""]) => {
-    const checked = /\/commits\/(\w+)\/check-runs\?check_name=Full%20pass&filter=all/.exec(
+    const checked = /\/commits\/(\w+)\/check-runs\?check_name=CI%20passed&filter=all/.exec(
       path,
     )?.[1];
     if (checked !== undefined) return JSON.stringify(world.checks[checked] ?? []);
+    if (path.includes("/jobs?")) {
+      const { fullJob = "success" } = world;
+      return `Check\tsuccess\n${FULL_JOB}\t${fullJob}\nCI passed\tsuccess\n`;
+    }
     if (path.includes("/actions/runs/")) {
       const ranOn = world.ranOn ?? Object.keys(world.checks)[0];
       return JSON.stringify({ path: world.path ?? ".github/workflows/ci.yml", head_sha: ranOn });
@@ -57,8 +63,8 @@ describe("a release's full pass", () => {
     );
   });
 
-  it("counts a re-run's pass beside the first try's skipped one", () => {
-    const checks = { [RELEASE]: [check("skipped", 49), check("success", 50)] };
+  it("counts a pass beside an earlier run that failed", () => {
+    const checks = { [RELEASE]: [check("failure", 49), check("success", 50)] };
     expect(fullPass(RELEASE, gh({ checks }))).toContain("run 50");
   });
 
@@ -70,6 +76,14 @@ describe("a release's full pass", () => {
           fullPass(RELEASE, gh({ checks: { [commit]: [check(conclusion)] } })),
         ).toBeUndefined();
       }
+    },
+  );
+
+  it.each(["skipped", "cancelled", "failure", ""])(
+    "isn't a run whose full-only job ended %j: an ordinary pull request's skips it",
+    (fullJob) => {
+      const checks = { [RELEASE]: [check("success")] };
+      expect(fullPass(RELEASE, gh({ checks, fullJob }))).toBeUndefined();
     },
   );
 

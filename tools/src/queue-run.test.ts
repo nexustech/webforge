@@ -61,7 +61,6 @@ describe("the merge queue's update of a green pull request", () => {
   it("is light, and says which head and run it rests on", () => {
     expect(answer()).toEqual({
       light: true,
-      restsOn: OWN,
       why: `it adds only main to ${OWN.slice(0, 9)}, whose full run 10 passed, Windows included`,
     });
   });
@@ -76,7 +75,7 @@ describe("the merge queue's update of a green pull request", () => {
       };
       expect(answer(world, { before: UPDATE, head: second })).toMatchObject({
         light: true,
-        restsOn: OWN,
+        why: expect.stringContaining(`only main to ${OWN.slice(0, 9)}, whose full run 10`),
       });
     }
   });

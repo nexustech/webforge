@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { type Decided, EXPECTED, readNeeds, wrong } from "./ci-passed.js";
-import { FULL_PASS } from "./full-pass.js";
+import { CI_PASSED, FULL_JOB } from "./full-pass.js";
 import { ciJobs, needsOf } from "./lib/ci-jobs.test-helper.js";
 import { WINDOWS_JOB } from "./queue-run.js";
 
@@ -129,18 +129,14 @@ describe("CI passed", () => {
 });
 
 describe("the names the scripts look for in ci.yml", () => {
-  it("has the full pass after CI passed, in a full run alone", () => {
-    const job = jobs.get("full-pass") ?? "";
-    expect(job).toContain(`\n    name: ${FULL_PASS}\n`);
-    expect(needsOf(job)).toEqual(["changes", "passed"]);
-    for (const needed of [
-      "needs.passed.result == 'success'",
-      "needs.changes.outputs.full == 'true'",
-      "needs.changes.outputs.run == 'true'",
-      "vars.FULL_CI_ENABLED == 'true'",
-    ]) {
-      expect(job).toContain(needed);
-    }
+  it("has CI passed, and Windows' timings, the mark of a full run", () => {
+    expect(jobs.get("passed")).toContain(`|| '${CI_PASSED}' }}\n`);
+    expect(FULL_JOB).toBe("Performance (windows-latest)");
+    const perf = jobs.get("perf") ?? "";
+    expect(perf).toContain(`\n    name: Performance (\${{ matrix.os }})\n`);
+    expect(perf).toContain("\n        os: [windows-latest, macos-latest]\n");
+    expect(EXPECTED.perf?.(decided(["run", "check", "e2e"]))).toBe(false);
+    expect(EXPECTED.perf?.(decided(["full"], false))).toBe(false);
   });
 
   it("has Windows' packaged app, the mark of a pull request's full run", () => {
@@ -167,6 +163,12 @@ describe("a quick run, from Run workflow", () => {
     const quick = decided(["check"]);
     const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(quick));
     expect(needed).toEqual(["changes", "check", "unit"]);
+  });
+
+  it("never cancels a full run of its branch, or the nightly one", () => {
+    expect(ci).toContain(
+      `\n  group: ci-\${{ github.ref }}\${{ inputs.only == 'quick' && '-quick' || '' }}\n`,
+    );
   });
 
   it("never gives `CI passed`: a skipped check of that name could count too", () => {

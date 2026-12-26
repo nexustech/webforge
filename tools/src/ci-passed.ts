@@ -44,7 +44,7 @@ export const EXPECTED: Readonly<Record<string, (decided: Decided) => boolean>> =
   visual: on("storybook"),
   package: (decided) => decided.fullCi && run(decided) && !light(decided),
   "file-transfer": on("transfer"),
-  perf: (decided) => decided.fullCi && run(decided) && full(decided),
+  perf: (decided) => decided.fullCi && full(decided),
 };
 
 /** What's wrong with the jobs' `results`: nothing when the run passed. */

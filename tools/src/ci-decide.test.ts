@@ -78,7 +78,6 @@ describe.skipIf(!hasJq && !(process.env.CI && process.platform === "linux"))(
         outputs,
         legs: include.map(({ os, part }) => `${os.split("-")[0]} ${part}`),
         packages: list("package-os"),
-        secrets: list("secrets-os"),
       };
     }
 
@@ -86,21 +85,20 @@ describe.skipIf(!hasJq && !(process.env.CI && process.platform === "linux"))(
     const macos = ["app-1", "app-2", "app-3", "app-4", "app-5", "export"].map(
       (part) => `macos ${part}`,
     );
-    const [LINUX, WINDOWS, MACOS] = ["ubuntu-latest", "windows-latest", "macos-latest"];
+    const [WINDOWS, MACOS] = ["windows-latest", "macos-latest"];
 
     it("runs no macOS job on a pull request, whatever the exported site does", () => {
       const run = decide("pull_request");
       expect(run.outputs).toMatchObject({ run: "true", e2e: "true", "all-browsers": "true" });
       expect(run.outputs).toMatchObject({ light: "false" });
       expect(run.outputs.full).toBeUndefined();
-      expect(run).toMatchObject({ legs: windows, packages: [WINDOWS], secrets: [LINUX, WINDOWS] });
+      expect(run).toMatchObject({ legs: windows, packages: [WINDOWS] });
     });
 
     it("runs macOS's packaged app, and nothing else there, for one of macos_paths", () => {
       expect(decide("pull_request", { files: ["apps/desktop/src/main/index.ts"] })).toMatchObject({
         legs: windows,
         packages: [WINDOWS, MACOS],
-        secrets: [LINUX, WINDOWS],
       });
     });
 
@@ -108,7 +106,6 @@ describe.skipIf(!hasJq && !(process.env.CI && process.platform === "linux"))(
       const files = ["apps/desktop/src/main/index.ts", "lefthook.yml"];
       const run = decide("pull_request", { files, light: true });
       expect(run.outputs).toMatchObject({ run: "true", e2e: "true", light: "true" });
-      expect(run.secrets).toEqual([LINUX]);
     });
 
     it.each(["schedule", "workflow_dispatch"])(
@@ -119,7 +116,6 @@ describe.skipIf(!hasJq && !(process.env.CI && process.platform === "linux"))(
         expect(run).toMatchObject({
           legs: [...windows, ...macos],
           packages: [WINDOWS, MACOS],
-          secrets: [LINUX, WINDOWS, MACOS],
         });
       },
     );

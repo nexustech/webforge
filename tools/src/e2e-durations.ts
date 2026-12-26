@@ -79,8 +79,8 @@ const RUNS = 10;
 const RUNS_LOOKED_AT = 100;
 
 /**
- * How many of the latest nightly runs it looks through, for macOS, whose parts run only at night and
- * for a release (#2910): the {@link RUNS_LOOKED_AT} latest runs hold three or four.
+ * How many of the latest nightly runs it looks through for a system the {@link RUNS_LOOKED_AT} latest
+ * runs hold too few of, as macOS, whose parts run only at night and for a release (#2910).
  */
 const NIGHTS_LOOKED_AT = 30;
 
@@ -289,7 +289,7 @@ export function headroom(
   }
   for (const system of unknown) {
     lines.push(
-      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} ${system === "macos" ? "runs and the nightly ones before them" : "runs"}.`,
+      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} runs and the nightly ones before them.`,
     );
   }
   return { lines, over, unknown: unknown.length };
@@ -348,10 +348,9 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
 
   // The runs whose parts all passed, newest first, until each system has enough.
   // Pull requests' runs and the nightly runs of main: a run started by hand may be of any branch.
+  const finished = (run: Run) => run.conclusion === "success" || run.conclusion === "failure";
   const listed = (await listRuns(spent, { limit: RUNS_LOOKED_AT })).filter(
-    (run) =>
-      (run.conclusion === "success" || run.conclusion === "failure") &&
-      (run.event === "pull_request" || run.event === "schedule"),
+    (run) => finished(run) && (run.event === "pull_request" || run.event === "schedule"),
   );
   const taken = new Map<System, { run: Run; jobs: Job[] }[]>(SYSTEMS.map((each) => [each, []]));
   const looked = new Set<number>();
@@ -384,15 +383,14 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     listed,
     SYSTEMS.filter((system) => system !== "macos"),
   );
-  if ((taken.get("macos")?.length ?? 0) < wanted) {
+  // The nights before them, for a system they hold too few of: macOS, and Windows once most of the
+  // merge queue's runs leave it out (#2910).
+  const short = SYSTEMS.filter((system) => (taken.get(system)?.length ?? 0) < wanted);
+  if (short.length > 0) {
     const nights = await listRuns(spent, { limit: NIGHTS_LOOKED_AT, event: "schedule" });
     await lookThrough(
-      nights.filter(
-        (run) =>
-          (run.conclusion === "success" || run.conclusion === "failure") &&
-          !looked.has(run.databaseId),
-      ),
-      ["macos"],
+      nights.filter((run) => finished(run) && !looked.has(run.databaseId)),
+      short,
     );
   }
   const reads = [...taken].flatMap(([system, runs]) =>
