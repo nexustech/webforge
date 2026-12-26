@@ -45,6 +45,7 @@
     "main-strings": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts apps/desktop/src/main/main-strings-cli.ts && biome format --write packages/i18n/src/en/main.ts",
     "font-catalogue": "node tools/src/build-font-catalogue.ts && biome format --write packages/themes/src/fonts/catalogue.json",
     "ui-strings": "node tools/src/check-ui-strings.ts --catalogue packages/i18n/src/en --no-title apps/desktop/src/renderer --no-title packages/editor-ui/src --no-title-property packages/engine/src --class-rules apps/desktop/src/renderer --class-rules packages/editor-ui/src --empty-states apps/desktop/src/renderer --empty-states packages/editor-ui/src --pieces apps/desktop/src/renderer --pieces packages/editor-ui/src --pieces packages/engine/src --pieces packages/commands/src apps/desktop/src/renderer packages/editor-ui/src packages/engine/src packages/site-components/src",
+    "icons-check": "node tools/src/check-icons.ts",
     "help-check": "node --experimental-transform-types --no-warnings --import ./tools/src/ts-imports.ts tools/src/check-help.ts",
     "code-health": "node tools/src/code-health.ts",
     "secrets-check": "node tools/src/gitleaks.ts --history",
@@ -62,7 +63,7 @@
     "e2e-durations": "node tools/src/e2e-durations.ts",
     "e2e-groups": "node tools/src/e2e-groups.ts",
     "pr-shots": "node tools/src/pr-shots.ts",
-    "check:static": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm licence-check && pnpm ui-strings && pnpm help-check && pnpm react-compiler"
+    "check:static": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm licence-check && pnpm ui-strings && pnpm icons-check && pnpm help-check && pnpm react-compiler"
   },
   "commitlint": {
     "extends": [

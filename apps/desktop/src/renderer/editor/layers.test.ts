@@ -10,7 +10,7 @@ import {
   type SiteDoc,
   type ThemeAnimations,
 } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { type ComponentDef, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
@@ -91,8 +91,32 @@ describe("layersOf (F-ED-12)", () => {
     );
 
     expect(layers).toEqual([
-      { id: "g", kind: "Gallery", name: undefined, hidden: false, children: [] },
+      { id: "g", kind: "Gallery", icon: "images", name: undefined, hidden: false, children: [] },
     ]);
+  });
+
+  it("gives each its component's icon, and all of a site's own components one (#1753)", () => {
+    const heading = siteLibrary.components.Heading as ComponentDef;
+    const own = { ...heading, label: "Opening times", stored: { id: "own", contract: 1 } };
+    const library = { components: { ...siteLibrary.components, OpeningTimes: own } };
+    const layers = layersOf(
+      [
+        { type: "Hero", props: { id: "h" } },
+        {
+          type: "Faq",
+          props: { id: "f", items: [{ type: "FaqItem", props: { id: "q" } }] },
+        },
+        { type: "OpeningTimes", props: { id: "o" } },
+      ],
+      library,
+    );
+
+    expect(layers.map((layer) => layer.icon)).toEqual([
+      "layout-template",
+      "message-circle-question-mark",
+      "puzzle",
+    ]);
+    expect(layers[1]?.children[0]?.icon).toBe("message-circle");
   });
 
   it("names a type the list lacks in words, an Object method's name too, with the theme's animations on (#2158)", () => {
@@ -105,7 +129,14 @@ describe("layersOf (F-ED-12)", () => {
     );
 
     expect(layers).toEqual([
-      { id: "odd", kind: t("canvas.cantShow.name"), name: undefined, hidden: false, children: [] },
+      {
+        id: "odd",
+        kind: t("canvas.cantShow.name"),
+        icon: "square-dashed",
+        name: undefined,
+        hidden: false,
+        children: [],
+      },
     ]);
   });
 
@@ -209,6 +240,7 @@ describe("keepUnchanged (#1406)", () => {
   const layer = (id: string, extra: Partial<Layer> = {}): Layer => ({
     id,
     kind: "Heading",
+    icon: "letter-h",
     name: undefined,
     hidden: false,
     children: [],
@@ -412,10 +444,19 @@ describe("linked copies in Layers (F-ED-23)", () => {
     const content = site.pages[site.homePageId]?.doc.content ?? [];
 
     expect(layersOf(content, siteLibrary, site.sharedSections)).toEqual([
-      { id: "s1", kind: "Section", name: undefined, hidden: false, children: [] },
+      {
+        id: "s1",
+        kind: "Section",
+        icon: "rectangle-horizontal",
+        name: undefined,
+        hidden: false,
+        children: [],
+      },
       {
         id: copiedNodeId("c1", "s"),
         kind: "Section",
+        // Its section's own icon, not one for every copy (#1753): the mark says it's shared.
+        icon: "rectangle-horizontal",
         name: "Opening hours",
         hidden: false,
         children: [],
@@ -424,6 +465,8 @@ describe("linked copies in Layers (F-ED-23)", () => {
       {
         id: copiedNodeId("c2", "s"),
         kind: "Section",
+        // Its section's own icon, not one for every copy (#1753): the mark says it's shared.
+        icon: "rectangle-horizontal",
         name: "Weekend",
         hidden: false,
         children: [],

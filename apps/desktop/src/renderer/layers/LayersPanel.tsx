@@ -309,7 +309,8 @@ export function LayersPanel({
           }
           reason={hideOff}
         >
-          {selected?.hidden === true ? <EyeOffIcon /> : <EyeIcon />}
+          {/* What pressing it does, as the canvas's bar has it (#1753); a row's own eye says how it is. */}
+          {selected?.hidden === true ? <EyeIcon /> : <EyeOffIcon />}
         </ToolButton>
         {folded ? null : (
           <ToolButton

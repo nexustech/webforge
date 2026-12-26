@@ -143,4 +143,14 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
       help: "false",
     });
   });
+
+  it.each(["docs/help/layers.md", "docs/extending.md"])(
+    "runs the job that checks %s when it alone changes (HP-5, #1753)",
+    (file) => {
+      expect(decide("pull_request", { files: [file] }).outputs).toMatchObject({
+        run: "false",
+        help: "true",
+      });
+    },
+  );
 });

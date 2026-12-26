@@ -28,6 +28,7 @@ const STARTER_STATS = [
  */
 const stats = defineSection({
   label: t("section.stats"),
+  icon: "chart-column",
   name: "stats",
   category: t("category.stats"),
   variants: optionsOf("field.statsLayout.", STATS_LAYOUTS),
@@ -95,6 +96,7 @@ function StatView({ number, label }: { readonly number: ReactNode; readonly labe
 /** One stat of a Stats section: a number and what it counts. */
 const stat = defineComponent({
   label: t("element.stat"),
+  icon: "percent",
   place: "child",
   fields: {
     number: { kind: "text", label: t("field.statNumber"), inline: true },

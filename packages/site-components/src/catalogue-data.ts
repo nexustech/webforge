@@ -32,6 +32,7 @@ export {
 } from "./component-facts.js";
 // How the editor names a component, and one this version can't show (#2158).
 export {
+  componentIcon,
   componentLabel,
   givenItemName,
   itemInSentence,
@@ -70,6 +71,8 @@ export type CatalogueField = FieldData;
 /** A component as data: what the Add panel calls it, where it goes, its fields and defaults. */
 export const catalogueComponentSchema = z.strictObject({
   label: z.string(),
+  /** Its Lucide icon, by name; none for a site's own component: read it with `componentIcon`. */
+  icon: z.string().optional(),
   place: z.enum(["section", "element", "layout", "child"]),
   category: z.string().optional(),
   advancedOnly: z.literal(true).optional(),
@@ -79,6 +82,7 @@ export const catalogueComponentSchema = z.strictObject({
       z.strictObject({
         id: z.string(),
         label: z.string(),
+        icon: z.string(),
         values: z.record(z.string(), z.unknown()),
       }),
     )

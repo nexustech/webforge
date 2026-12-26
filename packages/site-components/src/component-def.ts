@@ -28,6 +28,12 @@ export type ComponentRenderProps = {
 export type ComponentDef = {
   /** Display name, already translated (glossary terms: "Heading", "Section"). */
   readonly label: string;
+  /**
+   * The Lucide icon it is known by in the Add panel and Layers ("megaphone"), no other kind's
+   * (#1753). Always set on one {@link defineComponent} made; read it with `componentIcon`, which
+   * answers for a site's own component, which has none (ADR 0028).
+   */
+  readonly icon?: string;
   /** Where it goes; an element when left out. */
   readonly place?: ComponentPlace;
   /** Its group in the Add panel, already translated ("Heroes", "Text"). */
@@ -47,6 +53,8 @@ export type ComponentDef = {
     readonly id: string;
     /** Its name in the Add panel, already translated ("Booking button"). */
     readonly label: string;
+    /** Its Lucide icon in the Add panel, no kind's nor another preset's (#1753). */
+    readonly icon: string;
     /** What it sets over the component's defaults. */
     readonly values: Readonly<Record<string, unknown>>;
   }[];

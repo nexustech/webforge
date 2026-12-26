@@ -8,7 +8,7 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { LucideIcon, siteLibrary } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -47,6 +47,19 @@ function withHours(): SiteDoc {
     },
   };
 }
+
+/** The drawings in the item named `name`, in order. */
+const iconsOf = (name: string) =>
+  [...button(name).querySelectorAll("svg")].map((svg) => svg.innerHTML);
+
+/** The drawings of the Lucide icons named, as {@link iconsOf} gives them. */
+const drawn = (...icons: string[]) =>
+  icons.map((name) => {
+    const { container, unmount } = render(<LucideIcon name={name} />);
+    const drawing = container.querySelector("svg")?.innerHTML;
+    unmount();
+    return drawing;
+  });
 
 /**
  * The panel's note of where a section goes, from the + button: the status that says something, as
@@ -122,6 +135,17 @@ describe("AddPanel (F-ED-1)", () => {
     expect(onAdd).toHaveBeenCalledExactlyOnceWith("Hero");
   });
 
+  it("draws each item's own icon: a section's, an element's, a preset's (#1753)", () => {
+    const { show } = setUp();
+    expect(iconsOf("Hero")).toEqual(drawn("layout-template"));
+    expect(iconsOf("FAQ")).toEqual(drawn("message-circle-question-mark"));
+
+    show("elements");
+    expect(iconsOf("Heading")).toEqual(drawn("letter-h"));
+    expect(iconsOf("Button")).toEqual(drawn("mouse-pointer-click"));
+    expect(iconsOf("Booking button")).toEqual(drawn("calendar-check"));
+  });
+
   it("filters by what is typed, and says when nothing matches", async () => {
     setUp();
 
@@ -189,6 +213,7 @@ describe("dragging from the Add panel", () => {
         {
           type: HOURS,
           label: "Opening hours",
+          icon: "rectangle-horizontal",
           category: "Shared sections",
           sharedSectionId: HOURS,
         },
@@ -371,6 +396,8 @@ describe("registerAddPanel", () => {
     const groups = () =>
       screen.getAllByRole("list").map((list) => list.getAttribute("aria-label") ?? "");
     expect(groups()[0]).toBe("Shared sections");
+    // Its section's own icon, then the mark that it's shared (#1753).
+    expect(iconsOf("Opening hours")).toEqual(drawn("rectangle-horizontal", "link-2"));
 
     // The + after the copy names it after its shared section.
     act(() => addPanel.openAt({ index: 2 }));

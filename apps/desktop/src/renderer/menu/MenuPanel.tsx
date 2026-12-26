@@ -19,13 +19,13 @@ import { t } from "@webforge/i18n";
 import { MENU_LABEL_MAX, type MenuItem, type MenuItemId, type SiteDoc } from "@webforge/model";
 import {
   ChevronDownIcon,
-  EyeOffIcon,
   FileIcon,
   HashIcon,
-  Link2Icon,
-  MenuIcon,
+  LinkIcon,
+  ListXIcon,
   MousePointerClickIcon,
   PlusIcon,
+  SquareMenuIcon,
 } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import type { LinkFieldChange } from "../editor/link-change.js";
@@ -77,7 +77,7 @@ function rowsOf(items: readonly MenuItem[], group: MenuItemId | null = null): Ro
 
 const ICONS = {
   page: FileIcon,
-  link: Link2Icon,
+  link: LinkIcon,
   section: HashIcon,
   button: MousePointerClickIcon,
   group: ChevronDownIcon,
@@ -227,7 +227,7 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
           <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
           <span className="min-w-0 break-words">{name}</span>
           {hidden && (
-            <EyeOffIcon
+            <ListXIcon
               aria-hidden
               className="mt-px ml-auto size-3.5 shrink-0 text-muted-foreground"
             />
@@ -286,7 +286,7 @@ export function MenuPanel({ site, linkContext, actions }: MenuPanelProps) {
         <p className="m-0 px-2 pb-1 text-xs text-muted-foreground">{t("menu.followsPages")}</p>
       )}
       {rows.length === 0 ? (
-        <EmptyState icon={MenuIcon}>{t("menu.empty")}</EmptyState>
+        <EmptyState icon={SquareMenuIcon}>{t("menu.empty")}</EmptyState>
       ) : (
         <ul ref={listRef} aria-label={t("menu.items")} className="p-1">
           {rows.map((row) => itemRow(row))}

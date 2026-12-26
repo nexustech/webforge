@@ -15,7 +15,7 @@ import {
   CircleAlertIcon,
   FilePlusIcon,
   FolderOpenIcon,
-  SparklesIcon,
+  StoreIcon,
   WandSparklesIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -375,7 +375,7 @@ function StartActions({
               className={ACTION}
               onClick={() => registry.run(example.id)}
             >
-              <SparklesIcon />
+              <StoreIcon />
               {t("site.start.tryExample")}
             </Button>
           )}
@@ -439,7 +439,7 @@ function Welcome({ info, onOpen }: { readonly info: AppInfo; readonly onOpen: ()
             id: "example",
             label: t("site.start.tryExample"),
             description: t("site.start.tryExample.description"),
-            icon: <SparklesIcon className="size-6 text-primary" />,
+            icon: <StoreIcon className="size-6 text-primary" />,
             run: () => registry.run(example.id),
           },
         ]),

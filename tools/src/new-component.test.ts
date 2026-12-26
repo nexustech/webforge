@@ -24,11 +24,11 @@ const names = namesOf("PriceList", { what: "a component type", example: "PriceLi
 
 describe("new-component's files", () => {
   it("writes a section with defineSection and the primitives, its strings by key", () => {
-    const module = moduleFile(names, "section");
+    const module = moduleFile(names, "section", "receipt");
 
     expect(module).toContain("const priceList = defineSection({");
     expect(module).toContain('name: "price-list",');
-    expect(module).toContain('label: t("section.priceList"),');
+    expect(module).toContain('label: t("section.priceList"),\n  icon: "receipt",');
     // Its header and fields are the shared ones (#1997): no header markup of its own.
     expect(module).toContain("<SectionHeader title={values.title} text={values.text} bare />");
     expect(module).toContain("title: TITLE_FIELD,");
@@ -46,8 +46,8 @@ describe("new-component's files", () => {
   });
 
   it("writes an element with its margin in a group the Add panel has, and a child with neither", () => {
-    const element = moduleFile(names, "element", "text");
-    const child = moduleFile(names, "child");
+    const element = moduleFile(names, "element", "receipt", "text");
+    const child = moduleFile(names, "child", "receipt");
 
     expect(element).toContain("const priceList = defineComponent({");
     expect(element).toContain("margin: MARGIN_FIELD,");
@@ -55,8 +55,11 @@ describe("new-component's files", () => {
     expect(element).toContain("text: TEXT_FIELD,");
     expect(element).not.toContain('kind: "richtext"');
     expect(element).toContain('category: t("category.text"),');
-    expect(moduleFile(names, "section", "pricing")).toContain('category: t("category.pricing"),');
+    expect(moduleFile(names, "section", "receipt", "pricing")).toContain(
+      'category: t("category.pricing"),',
+    );
     expect(child).toContain('place: "child",');
+    for (const text of [element, child]) expect(text).toContain('icon: "receipt",');
     expect(child).not.toContain("category");
     expect(child).not.toContain("margin");
     // The group is one there is already (#979), so no family brings its own.
@@ -226,11 +229,31 @@ describe("newComponent", () => {
     type: "PriceList",
     place: "section" as const,
     helpPage: "sections",
+    icon: "receipt",
     category: "text",
     ...over,
   });
   /** No formatting or data: what's written, as it's written. */
   const NO_STEPS = { format: false, catalogueData: false, today: "2026-11-14" } as const;
+
+  it("refuses an icon Lucide doesn't have by that name now, or another component's (#1753)", () => {
+    const at = repository();
+    writeFileSync(
+      join(at, "packages/site-components/src/catalogue/basic.tsx"),
+      'const heading = defineComponent({\n  label: t("element.heading"),\n  icon: "letter-h",\n});\n',
+    );
+
+    // Its name before Lucide renamed it, too.
+    for (const icon of ["no-such-icon", "heading"]) {
+      expect(() => newComponent(request({ icon }), at, NO_STEPS), icon).toThrow(`no ${icon}`);
+    }
+    expect(() => newComponent(request({ icon: "letter-h" }), at, NO_STEPS)).toThrow(
+      "--icon letter-h is element.heading's already",
+    );
+    expect(existsSync(join(at, "packages/site-components/src/catalogue/price-list.tsx"))).toBe(
+      false,
+    );
+  });
 
   it("writes the family's four files, registers it and puts it on its help page, once", () => {
     const at = repository();
@@ -391,22 +414,33 @@ describe("pnpm new-component", () => {
   const printed = (stream: { mock: { calls: unknown[][] } }) =>
     stream.mock.calls.map(([text]) => String(text)).join("");
 
-  it("says how to use it when the type, its place or its help page is missing", () => {
+  it("says how to use it when the type, its place, its help page or its icon is missing", () => {
     const errors = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 
     main(["--place", "element"]);
     main(["Badge", "--place", "corner", "--help-page", "elements"]);
     main(["Badge", "--place", "element", "--help-page"]);
+    main(["Badge", "--place", "element", "--help-page", "elements"]);
 
-    expect(errors).toHaveBeenCalledTimes(3);
-    expect(printed(errors)).toContain("--help-page <page> [--category <name>]");
+    expect(errors).toHaveBeenCalledTimes(4);
+    expect(printed(errors)).toContain("--help-page <page> --icon <icon> [--category <name>]");
     expect(process.exitCode).toBe(1);
   });
 
   it("lists what it wrote and what to do next", () => {
     const at = repository();
     const output = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-    const args = ["Badge", "--place", "element", "--help-page", "elements", "--category", "text"];
+    const args = [
+      "Badge",
+      "--place",
+      "element",
+      "--help-page",
+      "elements",
+      "--icon",
+      "award",
+      "--category",
+      "text",
+    ];
 
     main(args, { root: at, steps: { format: () => true, catalogueData: () => true } });
 
@@ -421,10 +455,23 @@ describe("pnpm new-component", () => {
     const at = repository();
     const output = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-    main(["PriceList", "--place", "section", "--help-page", "sections", "--category", "text"], {
-      root: at,
-      steps: { format: () => true, catalogueData: () => true },
-    });
+    main(
+      [
+        "PriceList",
+        "--place",
+        "section",
+        "--help-page",
+        "sections",
+        "--icon",
+        "receipt",
+        "--category",
+        "text",
+      ],
+      {
+        root: at,
+        steps: { format: () => true, catalogueData: () => true },
+      },
+    );
 
     expect(printed(output)).toContain(
       "content-width.test.tsx's DEFAULTS a // New in <item> comment",
@@ -436,13 +483,39 @@ describe("pnpm new-component", () => {
     const errors = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-    main(["Badge", "--place", "element", "--help-page", "elements", "--category", "prices"], {
-      root: at,
-    });
-    main(["Badge", "--place", "element", "--help-page", "elements", "--category", "text"], {
-      root: at,
-      steps: { format: () => false, catalogueData: () => false },
-    });
+    main(
+      [
+        "Badge",
+        "--place",
+        "element",
+        "--help-page",
+        "elements",
+        "--icon",
+        "award",
+        "--category",
+        "prices",
+      ],
+      {
+        root: at,
+      },
+    );
+    main(
+      [
+        "Badge",
+        "--place",
+        "element",
+        "--help-page",
+        "elements",
+        "--icon",
+        "award",
+        "--category",
+        "text",
+      ],
+      {
+        root: at,
+        steps: { format: () => false, catalogueData: () => false },
+      },
+    );
 
     expect(printed(errors)).toContain("--category must be a group the Add panel has: text");
     expect(printed(errors)).toContain("formatting failed: run pnpm format");
@@ -477,13 +550,20 @@ describe("new-component's output passes help-check (#979)", () => {
       return true;
     };
 
-    for (const [type, label, place, helpPage, category] of [
+    for (const [type, label, place, helpPage, icon, category] of [
       // Names no one will give a real component, so the copy never has them already.
-      ["ScaffoldedSection", "Scaffolded section", "section", "sections", "pricing"],
-      ["ScaffoldedElement", "Scaffolded element", "element", "elements", "text"],
-      ["ScaffoldedItem", "Scaffolded item", "child", "elements", undefined],
+      [
+        "ScaffoldedSection",
+        "Scaffolded section",
+        "section",
+        "sections",
+        "flask-conical",
+        "pricing",
+      ],
+      ["ScaffoldedElement", "Scaffolded element", "element", "elements", "microscope", "text"],
+      ["ScaffoldedItem", "Scaffolded item", "child", "elements", "test-tube", undefined],
     ] as const) {
-      newComponent({ type, place, helpPage, category }, root, {
+      newComponent({ type, place, helpPage, icon, category }, root, {
         format: false,
         catalogueData: catalogueData(type, label, place),
         today: "2026-11-14",

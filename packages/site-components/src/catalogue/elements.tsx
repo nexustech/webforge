@@ -10,6 +10,7 @@ const SPACER_HEIGHT_CLASS = { small: "h-4", medium: "h-8", large: "h-16", xlarge
 /** Empty space between elements, taller or shorter per device. */
 const spacer = defineComponent({
   label: t("element.spacer"),
+  icon: "move-vertical",
   category: t("category.basic"),
   fields: {
     height: {
@@ -31,6 +32,7 @@ const spacer = defineComponent({
 /** A line between elements, with an optional word on it ("or"). */
 const divider = defineComponent({
   label: t("element.divider"),
+  icon: "square-split-vertical",
   category: t("category.basic"),
   fields: {
     text: { kind: "text", label: t("field.dividerText") },

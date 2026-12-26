@@ -63,6 +63,9 @@ export const TRIALS: readonly Trial[] = [
       "section",
       "--help-page",
       "sections",
+      // Drawn by no component and nowhere in the editor, as `pnpm icons-check` asks.
+      "--icon",
+      "flask-conical",
       "--category",
       "features",
     ],

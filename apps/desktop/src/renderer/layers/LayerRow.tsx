@@ -9,7 +9,8 @@ import {
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { LAYER_NAME_MAX } from "@webforge/model";
-import { ChevronRightIcon, Link2Icon, LockIcon, SparklesIcon, StickyNoteIcon } from "lucide-react";
+import { LucideIcon } from "@webforge/site-components";
+import { ChevronRightIcon, Link2Icon, LockIcon, StickyNoteIcon, WindIcon } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, memo, type ReactNode, useRef, useState } from "react";
 import { type Layer, type LayerShown, layerItem } from "../editor/layers.js";
 import { DRAGGABLE_ROW_CLASS, type RowDrag } from "../shell/use-row-drag.js";
@@ -150,6 +151,11 @@ function LayerRowView({
       ) : (
         <span aria-hidden className="size-4 shrink-0" />
       )}
+      <LucideIcon
+        name={layer.icon}
+        // Quieter than the name and its marks; the row's own colour where that says something.
+        className="size-3.5 shrink-0 text-muted-foreground group-aria-selected:text-current group-data-[drop=not-allowed]:text-current"
+      />
       {renaming ? (
         <RenameField layer={layer} onDone={(name) => events.renamed(layer.id, name)} />
       ) : (
@@ -235,7 +241,7 @@ function LayerName({ row }: { readonly row: TreeRow }) {
       {layer.animated === true && (
         // Has an animation (UX-12, 2.12).
         <Mark label={t("layers.animated")}>
-          <SparklesIcon aria-hidden className={MARK_ICON} />
+          <WindIcon aria-hidden className={MARK_ICON} />
         </Mark>
       )}
       <CutText text={whole} className="min-w-0">

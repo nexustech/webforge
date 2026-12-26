@@ -18,6 +18,7 @@ import {
   ABOVE_THE_HEADER,
   BELOW_THE_FOOTER,
   type ComponentLibrary,
+  componentIcon,
   libraryFields,
   secondOfOne,
 } from "@webforge/site-components";
@@ -82,10 +83,18 @@ export function addItems(library: ComponentLibrary, tab: AddTab): AddItem[] {
     const keywords = sections && def.category !== undefined ? { keywords: def.category } : {};
     const level = def.advancedOnly === true ? { advancedOnly: true as const } : {};
     return [
-      { type, label: def.label, category, ...keywords, ...level },
+      {
+        type,
+        label: def.label,
+        icon: componentIcon(library.components, type),
+        category,
+        ...keywords,
+        ...level,
+      },
       ...(def.presets ?? []).map((preset) => ({
         type: presetKey(type, preset.id),
         label: preset.label,
+        icon: preset.icon,
         category,
         ...keywords,
         preset: true as const,
@@ -104,12 +113,13 @@ export function forLevel(items: readonly AddItem[], level: EditorLevel): AddItem
 }
 
 /** The site's shared sections, by name, as the Sections tab offers them first (F-ED-23). */
-export function sharedSectionItems(site: SiteDoc): AddItem[] {
+export function sharedSectionItems(site: SiteDoc, library: ComponentLibrary): AddItem[] {
   const category = t("add.sharedSections");
   return Object.values(site.sharedSections)
     .map((shared) => ({
       type: shared.id,
       label: shared.name,
+      icon: componentIcon(library.components, shared.section.type),
       category,
       sharedSectionId: shared.id,
     }))
@@ -607,7 +617,16 @@ export function suggestedItems(library: ComponentLibrary, types: readonly string
     const def = library.components[type];
     return def === undefined
       ? []
-      : [{ type, label: def.label, category, repeat: true as const, suggested: true as const }];
+      : [
+          {
+            type,
+            label: def.label,
+            icon: componentIcon(library.components, type),
+            category,
+            repeat: true as const,
+            suggested: true as const,
+          },
+        ];
   });
 }
 

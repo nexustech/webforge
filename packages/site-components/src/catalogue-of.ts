@@ -55,6 +55,7 @@ export function catalogueFileOf(library: ComponentLibrary): unknown {
   const entries = Object.entries(library.components).map(([type, def]) => {
     const {
       label,
+      icon,
       place,
       category,
       advancedOnly,
@@ -107,6 +108,7 @@ export function catalogueFileOf(library: ComponentLibrary): unknown {
       type,
       {
         label,
+        icon,
         place: place ?? "element",
         category,
         advancedOnly,

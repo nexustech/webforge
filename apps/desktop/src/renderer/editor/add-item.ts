@@ -6,6 +6,11 @@ export type AddItem = {
   readonly type: string;
   /** Its display name ("Hero"). */
   readonly label: string;
+  /**
+   * The Lucide icon it is known by, by name (#1753): its component's, its preset's, or for a shared
+   * section its section's own, which the panel marks as shared.
+   */
+  readonly icon: string;
   /** Its group in the panel ("Heroes"); empty when it has none. */
   readonly category: string;
   /**

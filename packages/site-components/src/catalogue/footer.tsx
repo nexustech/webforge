@@ -85,6 +85,7 @@ function CookieSettings({ siteText }: { readonly siteText: SiteText }) {
  */
 const menuLinks = defineComponent({
   label: t("element.menuLinks"),
+  icon: "square-menu",
   place: "child",
   fields: {
     leaveOut: {
@@ -155,6 +156,7 @@ export function inFooterColumn(nodes: readonly NodeDoc[], id: string, inside = f
  */
 const footerColumn = defineComponent({
   label: t("element.footerColumn"),
+  icon: "columns-3",
   place: "child",
   // The Footer never writes the page's main heading (product owner, 23 Nov): a large Heading in
   // it is an `<h2>` at the same size, and the page's own heading, or its first section title, is
@@ -187,6 +189,7 @@ const footerColumn = defineComponent({
  */
 const footer = defineComponent({
   label: t("layout.footer"),
+  icon: "dock",
   place: "layout",
   variants: optionsOf("field.footerLayout.", FOOTER_LAYOUTS),
   fields: {

@@ -30,6 +30,7 @@ const NETWORKS = [
  */
 const shareButtons = defineComponent({
   label: t("element.shareButtons"),
+  icon: "share-2",
   category: t("category.blog"),
   fields: {
     margin: MARGIN_FIELD,

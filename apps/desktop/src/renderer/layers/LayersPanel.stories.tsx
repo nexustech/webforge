@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
+import { componentIcon, siteLibrary } from "@webforge/site-components";
 import { cutOffIn } from "@webforge/test-utils/cut-off";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Layer } from "../editor/layers.js";
@@ -6,9 +8,17 @@ import { SIDE_DEFAULT_WIDTH, SIDE_MIN_PX } from "../shell/narrow-window.js";
 import { canvasPointerForTest } from "../testing/fixtures.js";
 import { LayersPanel, type LayersPanelActions, type LayersPanelProps } from "./LayersPanel.js";
 
+/** The icon of the component named `kind`: the element's, where a section has the same name (Text). */
+function iconOf(kind: string): string {
+  const named = Object.entries(siteLibrary.components).filter(([, def]) => def.label === kind);
+  const [type = ""] = named.find(([, def]) => def.place !== "section") ?? named[0] ?? [];
+  return componentIcon(siteLibrary.components, type);
+}
+
 const layer = (id: string, kind: string, extra: Partial<Layer> = {}): Layer => ({
   id,
   kind,
+  icon: iconOf(kind),
   name: undefined,
   hidden: false,
   children: [],
@@ -142,6 +152,34 @@ export const Filtered: Story = {
     await expect(await screen.findByRole("tooltip", {}, { timeout: 5000 })).toHaveTextContent(
       "Layers filtered: clear the filter to open or close them.",
     );
+  },
+};
+
+/**
+ * Everything a row can carry (#1753), at the left column's narrowest: its kind's icon, then what
+ * marks it (shared, locked, moving as visitors scroll), its name, its note and its eye. Then a
+ * site's own component, and one this version doesn't have.
+ */
+export const Marks: Story = {
+  render: inColumn(SIDE_MIN_PX),
+  args: {
+    layers: [
+      layer("header", "Header", { region: "header" }),
+      layer("title", "Post title", { icon: "letter-h", design: "before", locked: true }),
+      layer("copy", "Testimonials", {
+        name: "Kind words",
+        sharedSection: "Kind words",
+        animated: true,
+        note: "Ask Priya for a newer one",
+      }),
+      layer("gallery", "Gallery", {
+        animated: true,
+        children: [layer("p1", "Gallery image"), layer("p2", "Gallery image", { hidden: true })],
+      }),
+      layer("own", "Opening times strip", { icon: "puzzle" }),
+      layer("newer", t("canvas.cantShow.name"), { icon: "square-dashed" }),
+    ],
+    selectedId: "copy",
   },
 };
 

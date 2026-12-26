@@ -1,8 +1,8 @@
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import {
   ChevronRightIcon,
+  ClipboardCopyIcon,
   ClipboardPasteIcon,
-  CopyIcon,
   RotateCcwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
@@ -381,7 +381,7 @@ export function FieldList({
               {onPaste === undefined ? null : (
                 <>
                   <GroupButton label={t("editPanel.group.copy", { group: name })} onClick={copy}>
-                    <CopyIcon />
+                    <ClipboardCopyIcon />
                   </GroupButton>
                   <GroupButton
                     label={t("editPanel.group.paste", { group: name })}

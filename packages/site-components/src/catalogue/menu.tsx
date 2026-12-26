@@ -43,6 +43,7 @@ const STARTER_ITEMS = [
  */
 const menu = defineSection({
   label: t("section.menu"),
+  icon: "utensils",
   // Not "menu": the Header's menu on a phone is already `site-menu`.
   name: "food-menu",
   category: t("category.pricing"),
@@ -125,6 +126,7 @@ function MenuItemView({
 /** A dish or drink on a menu: a name, a price and a description, and a heading if it starts a group. */
 const menuItem = defineComponent({
   label: t("element.menuItem"),
+  icon: "soup",
   place: "child",
   fields: {
     heading: {

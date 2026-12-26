@@ -7,11 +7,12 @@ This page is the template for adding one (2.5). The rules come from the engineer
 ## Starting one: `pnpm new-component`
 
 ```bash
-pnpm new-component PriceList --place section --category pricing --help-page sections
+pnpm new-component PriceList --place section --category pricing --help-page sections --icon receipt
 ```
 
 - `--category` is the Add panel's group it joins, one there is already: `pricing` for `category.pricing` ("Prices"). It refuses any other and lists them. A child has none.
 - `--help-page` is the page in `docs/help` that explains it, such as `sections` or `elements` (HP-4).
+- `--icon` is the Lucide icon it is known by in the Add panel and Layers, by its current name at [lucide.dev/icons](https://lucide.dev/icons). It refuses one another component has; `pnpm icons-check` then refuses one the editor uses for something else ([Icons](extending.md#icons)).
 
 It writes a new family for the component, from the primitives below, and registers it:
 
@@ -58,6 +59,8 @@ const COLUMNS = ["two", "three"] as const;
 const cards = defineSection({
   // D2: the display name, from the glossary (research/product/01-terminology.md), via t().
   label: t("section.cards"),
+  // Its own Lucide icon in the Add panel and Layers (#1753), as its items have theirs.
+  icon: "square-stack",
   // Its `site-cards` class, which exported pages and tests find it by.
   name: "cards",
   category: t("category.basic"),
@@ -186,6 +189,7 @@ As it types (R7), and again as the module loads for specs typed loosely:
 As the module loads:
 
 - **No display name (D2):** every component has a label, already translated.
+- **No icon, or one Lucide doesn't have by that name now (#1753):** every component has one of its own, a child and a preset too.
 - **A free value as a style (C4):** a field in the Style group, given or by its kind, must be a design token. That means `select`, `toggle`, `slider`, `color`, `spacing` or `box`; never a typed value. The one exception is a `box` side, which also takes whole px from 0 to 400, typed in Advanced mode (C4a, #1830); `field-values.test.ts` holds it to exactly that.
 - **A free value per device (F-ED-4):** only design tokens may be `responsive`.
 - **Broken choices:** a `select`, `color`, `spacing` or `slider` field must offer choices, each once, and its default must be one of them.
@@ -227,7 +231,7 @@ As the module loads:
 ### Repeating items: a `list` or child elements
 
 - **Child elements (slot plus child):** use these when an item has an image, a link, its own spacing, or text people should edit on the canvas. Examples are an FAQ question, a Carousel's slide (2.10), a testimonial with a photo or a gallery image.
-  - The items are components of their own with `place: "child"` (`pnpm new-component <Name> --place child --help-page <page>`).
+  - The items are components of their own with `place: "child"` (`pnpm new-component <Name> --place child --help-page <page> --icon <icon>`).
   - The parent holds them in a slot that `allow`s just that type.
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
   - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");`.
@@ -261,6 +265,7 @@ function CardView({ title, text }: { readonly title: ReactNode; readonly text: R
 
 const card = defineComponent({
   label: t("element.feature"),
+  icon: "star",
   place: "child",
   fields: { title: TITLE_FIELD, text: TEXT_FIELD },
   defaults: { title: t("starter.featureTitle"), text: `<p>${t("starter.featureText")}</p>` },
@@ -269,6 +274,7 @@ const card = defineComponent({
 
 const cards = defineSection({
   label: t("section.features"),
+  icon: "star",
   name: "cards",
   variants: optionsOf("field.featuresLayout.", CARDS_LAYOUTS),
   fields: {
@@ -369,6 +375,7 @@ export const Cards: Story = {
 
 - [ ] **Module:** a module in `src/catalogue/` (or added to its family's), and its family listed in `index.ts`.
 - [ ] **`defineSection` or `defineComponent`:** a section has its frame; titles, text and buttons come from the primitives; the label and field labels go through `t()`, with English text in its family's `packages/i18n/src/en/components/<family>.ts`.
+- [ ] **Icon:** one no other component has, that says what it is at a Layers row's size (14 px) in Dark and Light; `pnpm icons-check` passes.
 - [ ] **Stories:** for its variants, passing axe on Desktop and Mobile in the three development presets (every preset nightly); the one that fills the window tagged `wide`.
 - [ ] **Tests:** unit tests for anything its render works out. The export's golden files change only on purpose.
 - [ ] **Behaviours:** a new or changed script type-checks, has its unit test, and `pnpm behaviours` has been run.

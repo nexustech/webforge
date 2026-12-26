@@ -39,6 +39,7 @@ function ListItemRow({ text }: { readonly text: ReactNode }) {
 /** A list of short texts: bullets, numbers, an icon or none, each item edited on the canvas. */
 const list = defineComponent({
   label: t("element.list"),
+  icon: "list",
   category: t("category.text"),
   fields: {
     items: { kind: "slot", label: t("field.listItems"), allow: ["ListItem"] },
@@ -92,6 +93,7 @@ const list = defineComponent({
 /** One item of a List. */
 const listItem = defineComponent({
   label: t("element.listItem"),
+  icon: "circle-small",
   place: "child",
   fields: {
     text: PLAIN_TEXT_FIELD,

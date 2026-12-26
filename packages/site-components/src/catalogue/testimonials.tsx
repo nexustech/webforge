@@ -33,6 +33,7 @@ const [TestimonialsItems, useTestimonialsItems] = createItemsContext<Testimonial
  */
 const testimonials = defineSection({
   label: t("section.testimonials"),
+  icon: "message-square-quote",
   name: "testimonials",
   category: t("category.testimonials"),
   variants: optionsOf("field.testimonialsLayout.", TESTIMONIALS_LAYOUTS),
@@ -157,6 +158,7 @@ function TestimonialView({
 /** One testimonial: a quote, who said it, and their photo. */
 const testimonial = defineComponent({
   label: t("element.testimonial"),
+  icon: "message-square-text",
   place: "child",
   fields: {
     quote: { kind: "text", label: t("field.quote"), inline: true },

@@ -22,14 +22,8 @@ import {
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import type { SharedSectionId } from "@webforge/model";
-import {
-  BookmarkIcon,
-  BoxIcon,
-  ChevronRightIcon,
-  Link2Icon,
-  PanelTopIcon,
-  SearchIcon,
-} from "lucide-react";
+import { LucideIcon } from "@webforge/site-components";
+import { ChevronRightIcon, Link2Icon, SearchIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AddItem } from "../editor/add-item.js";
 import { type AddTab, addRefusal, groupItems } from "./add-items.js";
@@ -41,16 +35,6 @@ export type SharedSectionActions = {
   /** Deletes shared section `id`, asking first when pages have copies of it (D7). */
   readonly remove: (id: SharedSectionId) => void;
 };
-
-/** Which tab's items a list shows: each kind of item has its icon (LF-6). */
-type ItemKind = "section" | "element";
-
-/** An item's icon (LF-6): a shared section's link, a preset's mark, else its kind's. */
-function iconOf(item: AddItem, kind: ItemKind) {
-  if (item.sharedSectionId !== undefined) return Link2Icon;
-  if (item.preset === true) return BookmarkIcon;
-  return kind === "section" ? PanelTopIcon : BoxIcon;
-}
 
 /** The person's favourites (1.34): which items are, and switching one on or off. */
 type AddFavourites = {
@@ -100,7 +84,6 @@ export type AddPanelProps = {
  */
 function AddButton({
   item,
-  kind,
   why,
   onAdd,
   dragSource,
@@ -110,7 +93,6 @@ function AddButton({
   preview,
 }: {
   readonly item: AddItem;
-  readonly kind: ItemKind;
   /**
    * Why it can't be added, while it can't (#1677, #2187): it's then unavailable, keeping the
    * focus, and its tooltip says why.
@@ -168,12 +150,11 @@ function AddButton({
   }, [hasCard]);
   // The triggers nest around the button itself: a menu or card's root renders nothing to pass
   // a trigger's handlers to.
-  const Icon = iconOf(item, kind);
   // A suggested item is offered only under Suggested, so it can't be a favourite.
   const canFavour = favourites !== undefined && item.suggested !== true;
   // Right-click, or the keyboard's context-menu key (Shift+F10) on the focused item.
   let trigger: ReactNode = (
-    // A plain row (LF-6): no outline, its kind's icon, the hover colour of a list.
+    // A plain row (LF-6): no outline, its own icon (#1753), the hover colour of a list.
     <Button
       ref={ref}
       type="button"
@@ -186,7 +167,11 @@ function AddButton({
       onClick={() => onAdd(item.type)}
       onContextMenu={canFavour ? favouriteMenu.onContextMenu : undefined}
     >
-      <Icon aria-hidden className="text-muted-foreground" />
+      <LucideIcon name={item.icon} className="size-4 text-muted-foreground" />
+      {item.sharedSectionId !== undefined && (
+        // Shared, as Layers marks its copies (#1753); the group's heading says it in words.
+        <Link2Icon aria-hidden className="text-muted-foreground" />
+      )}
       {item.label}
     </Button>
   );
@@ -295,7 +280,7 @@ export function AddPanel({
       sharedActions?.[next.kind](next.id),
   );
 
-  const list = (items: readonly AddItem[], kind: ItemKind, hint: string) => {
+  const list = (items: readonly AddItem[], kind: "section" | "element", hint: string) => {
     const groups = groupItems(items, query);
     // With some to add, each that can't doesn't fit what's selected (#1677). With none, each
     // says why none can, as the hint does (#2187).
@@ -346,7 +331,6 @@ export function AddPanel({
                     <li key={item.type} className="group relative">
                       <AddButton
                         item={item}
-                        kind={kind}
                         why={canAdd(item.type) ? undefined : notHere}
                         onAdd={onAdd}
                         dragSource={dragSource}

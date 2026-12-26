@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2026-12-16
+updated: 2026-12-26
 ---
 
 # Pages and the menu
@@ -17,7 +17,7 @@ Pages are listed in order. Click one to show it. Icons mark:
 
 - the **Home page**, the first page visitors see;
 - the **Page not found** page, shown when someone follows a broken link;
-- pages **hidden in the menu**;
+- pages **hidden in the menu**, with a crossed list;
 - **Draft** pages, which aren't on your website yet. See [Draft pages](#draft-pages).
 
 A long page name wraps onto a second line, so you can always read all of it.

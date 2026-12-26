@@ -22,6 +22,7 @@ import {
 } from "@webforge/model";
 import {
   type ComponentLibrary,
+  componentIcon,
   fieldsHiddenBy,
   followsThemeAnimations,
   hasEntrance,
@@ -56,6 +57,8 @@ export type Layer = {
   readonly id: string;
   /** The component's display name ("Heading"). */
   readonly kind: string;
+  /** Its component's Lucide icon, by name (#1753); a linked copy's, its section's. */
+  readonly icon: string;
   /** The name the person gave it in Layers, if any. */
   readonly name: string | undefined;
   /** *Don't publish* (F-ED-12, UX-23): dimmed on the canvas, left out of the export. */
@@ -149,6 +152,7 @@ export function layersOf(
         {
           id: copiedNodeId(node.props.id, entry.section.props.id),
           kind,
+          icon: componentIcon(library.components, entry.section.type),
           name,
           hidden: node.props.hidden === true,
           ...(node.props.editorHidden === true ? { editorHidden: true } : {}),
@@ -164,6 +168,7 @@ export function layersOf(
       {
         id: node.props.id,
         kind,
+        icon: componentIcon(library.components, node.type),
         name,
         hidden: node.props.hidden === true,
         ...(node.props.editorHidden === true ? { editorHidden: true } : {}),

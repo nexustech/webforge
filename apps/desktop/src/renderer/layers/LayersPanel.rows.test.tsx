@@ -32,6 +32,7 @@ afterEach(() => {
 const layer = (id: string, extra: Partial<Layer> = {}): Layer => ({
   id,
   kind: "Heading",
+  icon: "letter-h",
   name: undefined,
   hidden: false,
   children: [],

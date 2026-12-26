@@ -20,6 +20,7 @@ const LAST_DAY = /^\d{4}-\d{2}-\d{2}$/;
  */
 const announcementBar = defineSection({
   label: t("section.announcementBar"),
+  icon: "bell",
   // Its last day, after which Site Check tips to delete it (6.4, #1995).
   expires: { lastDayField: "lastDay" },
   name: "announcement-bar",
