@@ -120,7 +120,7 @@ setInterval(() => {}, 60_000);
 `;
 
 /** A line a {@link waiterFactory} process printed. */
-export type Printed = {
+type Printed = {
   readonly kind: string;
   readonly holder?: { readonly run: string; readonly pid: number; readonly started: string };
 };
