@@ -78,7 +78,20 @@ const WARNING_TEXTS = {
   "item-not-ready": "export.report.itemNotReady",
 } as const;
 
-/** The report of `result`, an export of `site` (07): each warning by the title of its page. */
+/** The texts of those that can be in the Header or Footer, which pages share (#2791). */
+const REGION_TEXTS: Partial<
+  Record<
+    keyof typeof WARNING_TEXTS,
+    `export.report.${"missingImage" | "itemLeftOut" | "itemNotReady"}In`
+  >
+> = {
+  "missing-image": "export.report.missingImageIn",
+  "item-left-out": "export.report.itemLeftOutIn",
+  "item-not-ready": "export.report.itemNotReadyIn",
+};
+
+/** The report of `result`, an export of `site` (07): each warning by the title of its page, or
+ * as the Header's or Footer's. */
 export function exportReport(
   result: Extract<ExportResult, { status: "exported" }>,
   site: SiteDoc,
@@ -98,8 +111,9 @@ export function exportReport(
       size: formatFileSize(result.bytes),
     }),
     issues: result.warnings.map((warning) =>
-      t(WARNING_TEXTS[warning.code], {
+      t((warning.place && REGION_TEXTS[warning.code]) ?? WARNING_TEXTS[warning.code], {
         page: titles.get(warning.page) ?? warning.page,
+        region: warning.place === undefined ? "" : t(`canvas.sharedRegion.${warning.place}`),
         // The line of custom.js's mistake, the name of a missing kept file, the name of a site's
         // own component left out; the other warnings' texts use none of them.
         line: warning.detail,

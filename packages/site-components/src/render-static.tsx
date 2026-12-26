@@ -1,6 +1,7 @@
 import {
   collectionPictures,
   imageValueSchema,
+  type LayoutDoc,
   linkValueSchema,
   type NodeDoc,
   nodesIn,
@@ -341,11 +342,17 @@ export function pageContexts(
   };
 }
 
+/** How the Header and Footer get their pictures' files, where not as the page ({@link renderPage}). */
+export type RegionImages = {
+  readonly [Region in keyof LayoutDoc]: RenderContext["image"];
+};
+
 /**
  * Renders a page to static HTML (ADR 0005): its `content`, and the `header` and `footer` it shows
  * (none where its Page Settings hide them), each with {@link renderNodesToHtml} and its context
  * from {@link pageContexts}. The one static renderer: the export builds every page with it, from
- * the same render functions the canvas draws with, so the two never differ.
+ * the same render functions the canvas draws with, so the two never differ. `images`, where given,
+ * is the Header's and Footer's `image` in place of `context`'s, so the export knows which one asked.
  */
 export function renderPage(
   regions: {
@@ -355,12 +362,18 @@ export function renderPage(
   },
   library: ComponentLibrary,
   context: RenderContext,
+  images?: RegionImages,
 ): RenderedPage {
   const contexts = pageContexts(regions, library, context);
+  const draw = (region: keyof LayoutDoc) =>
+    renderNodesToHtml(regions[region], library, {
+      ...contexts[region],
+      image: images?.[region] ?? context.image,
+    });
   return {
-    header: renderNodesToHtml(regions.header, library, contexts.header),
+    header: draw("header"),
     main: renderNodesToHtml(regions.content, library, contexts.content),
-    footer: renderNodesToHtml(regions.footer, library, contexts.footer),
+    footer: draw("footer"),
     mainColumn: contexts.content.spareHeight !== undefined,
   };
 }

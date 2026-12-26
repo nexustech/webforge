@@ -43,13 +43,14 @@ export type FindReplaceOptions = FindActions & {
  */
 export function registerFindReplacePanel(options: FindReplaceOptions): () => void {
   const { session, panels, commands } = options;
-  const state = createStore<FindState & { readonly focusRequest: number }>(() => ({
+  const state = createStore<FindState & { readonly focusing: boolean }>(() => ({
     query: "",
     replacement: "",
     matchCase: false,
     wholeWords: false,
-    focusRequest: 0,
+    focusing: false,
   }));
+  const focused = () => state.setState({ focusing: false });
 
   function FindReplace() {
     const values = useStore(state);
@@ -91,7 +92,8 @@ export function registerFindReplacePanel(options: FindReplaceOptions): () => voi
       state: values,
       onChange: (change) => state.setState(change),
       groups,
-      focusRequest: values.focusRequest,
+      focusing: values.focusing,
+      onFocused: focused,
       onShow: (row) => {
         const at = rows.get(row.key);
         if (at !== undefined) showSpot(at.spot, options);
@@ -123,7 +125,7 @@ export function registerFindReplacePanel(options: FindReplaceOptions): () => voi
     keywords: [t("findReplace.find"), t("findReplace.replaceAll")],
     run: () => {
       panels.show(FIND_REPLACE_PANEL_ID);
-      state.setState((current) => ({ focusRequest: current.focusRequest + 1 }));
+      state.setState({ focusing: true });
     },
   });
   return disposers(removePanel, removeCommand).dispose;
