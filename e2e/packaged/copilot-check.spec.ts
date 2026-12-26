@@ -152,11 +152,10 @@ test("signs in, checks, shows the record and saves it", async () => {
 test("closing the window part-way ends everything and saves nothing", async () => {
   const { page, exited, text, press } = await open(rehearsal);
   await press("github");
+  // The made-up replies come at once, so it may already be in the seconds it watches after them.
   await expect
-    .poll(() => text("text"), {
-      timeout: 60_000,
-    })
-    .toContain("Sending a made-up message");
+    .poll(() => text("text"), { timeout: 60_000, intervals: [50] })
+    .toMatch(/Sending a made-up message|Watching for a few seconds/);
   expect(runtimes()).not.toBe("0");
   await page.close();
   await exited;
