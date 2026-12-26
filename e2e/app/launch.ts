@@ -26,7 +26,7 @@ import {
 import { ProjectStore } from "@webforge/storage";
 import { answerWithin, outputTail, runningTest, sayingInError } from "../app-output.js";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
-import { CANVAS_FRAME } from "./selectors.js";
+import { CANVAS_COVER, CANVAS_FRAME } from "./selectors.js";
 
 /** The desktop app's folder; its production build is in `out/`. */
 export const desktopDir = join(import.meta.dirname, "../../apps/desktop");
@@ -789,7 +789,7 @@ async function canvasShown(page: Page): Promise<void> {
           requestAnimationFrame(() => void document.fonts.ready.then(() => resolve())),
         ),
     );
-  await expect(page.locator(".editor__canvas-cover")).toHaveCount(0, {
+  await expect(page.locator(CANVAS_COVER)).toHaveCount(0, {
     timeout: CANVAS_START_TIMEOUT_MS,
   });
   await slowWhenAsked(page);
