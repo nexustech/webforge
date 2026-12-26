@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-/** ci.yml's `macos_paths`: what turns macOS's legs on for a pull request (#2215). */
+/** ci.yml's `macos_paths`: what has a pull request run macOS's packaged app (#2215, #2910). */
 function macosPaths(): RegExp {
   const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
   const found = /^\s*macos_paths='([^']+)'$/m.exec(ci);

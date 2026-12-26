@@ -127,6 +127,24 @@ export const NotPublished: Story = {
   },
 };
 
+/**
+ * Filtered (#2801): the rows a match is in stay open, and their arrows are off; pointing at one says
+ * why, under what it does.
+ */
+export const Filtered: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.type(
+      within(canvasElement).getByRole("searchbox", { name: "Filter layers" }),
+      "text",
+    );
+    const arrow = within(canvasElement).getAllByRole("treeitem")[0]?.querySelector("button");
+    await userEvent.hover(arrow as HTMLElement);
+    await expect(await screen.findByRole("tooltip", {}, { timeout: 5000 })).toHaveTextContent(
+      "Layers filtered: clear the filter to open or close them.",
+    );
+  },
+};
+
 /** A page with no sections yet. */
 export const Empty: Story = { args: { layers: [], selectedId: null } };
 

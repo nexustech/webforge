@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { CLASSES_MAX, createOwnDrawings, DRAW_AGAIN_MS } from "./own-drawings.js";
+import { CLASSES_MAX, createOwnDrawings, DRAW_AGAIN_MS, UNSTYLED_MS } from "./own-drawings.js";
 
 const card = testComponent("pricecard0000000", {
   label: "Price card",
@@ -39,9 +39,9 @@ const failed = (reason: Extract<DrawResult, { status: "failed" }>["reason"]): Dr
 
 /**
  * The canvas of a site whose home page ends with `nodes`, with every draw it asks for: each waits
- * for `answer`.
+ * for `answer`. Its CSS has a drawing's classes at once, unless `noCss`.
  */
-function setUp(nodes: readonly NodeDoc[], { unstyled = false } = {}) {
+function setUp(nodes: readonly NodeDoc[], { unstyled = false, noCss = false } = {}) {
   const site = structuredClone(starterSite());
   site.components = { [card.id]: card, [badge.id]: badge };
   contentOf(site).push(...nodes);
@@ -63,6 +63,7 @@ function setUp(nodes: readonly NodeDoc[], { unstyled = false } = {}) {
       }),
   );
   let trusted: () => void = () => undefined;
+  let spoiled: () => void = () => undefined;
   const drawings = createOwnDrawings({
     draw,
     session,
@@ -71,7 +72,14 @@ function setUp(nodes: readonly NodeDoc[], { unstyled = false } = {}) {
       trusted = listener;
       return () => undefined;
     },
+    onSpoiled: (listener) => {
+      spoiled = listener;
+      return () => undefined;
+    },
   });
+  if (!noCss) {
+    drawings.classes.subscribe((classes) => drawings.styledWith(new Set(classes)));
+  }
   const stop = drawings.connect(engine);
   /** What the canvas has for element `id`. */
   const shown = (id: string): OwnDrawing | undefined =>
@@ -94,6 +102,7 @@ function setUp(nodes: readonly NodeDoc[], { unstyled = false } = {}) {
     edit,
     setTitle,
     trust: () => trusted(),
+    spoil: () => spoiled(),
   };
 }
 
@@ -291,6 +300,57 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     },
   );
 
+  it("asks again for one of several elements that couldn't be drawn just then, once the next is", async () => {
+    // Main answers a component's first slow compile so, for the element that asked: its second is
+    // asked for by the next, and draws both.
+    const { asks, shown } = setUp([of(card, "a", { title: "1" }), of(card, "b", { title: "2" })]);
+    await asks[0]?.answer(failed("stopped"));
+    expect(asks.map(({ props }) => props)).toEqual([{ title: "1" }, { title: "2" }]);
+    await asks[1]?.answer(drawn("<p>2</p>"));
+    expect([shown("a"), shown("b")]).toEqual([undefined, { html: "<p>2</p>" }]);
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(drawn("<p>1</p>"));
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    expect(asks).toHaveLength(3);
+  });
+
+  it("asks again for what main says no longer holds, what's shown staying meanwhile", async () => {
+    const { asks, shown, setTitle, session, spoil } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>spoiled</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn("<p>2</p>"));
+    spoil();
+    expect(shown("a")).toEqual({ html: "<p>2</p>" });
+    expect(asks).toHaveLength(3);
+    await asks[2]?.answer(drawn("<p>two</p>"));
+    expect(shown("a")).toEqual({ html: "<p>two</p>" });
+    // Nor is an older one kept, for an undo.
+    session.history.undo();
+    expect(asks[3]?.props).toEqual({ title: "1" });
+    await asks[3]?.answer(drawn("<p>1</p>"));
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+  });
+
+  it("never asks on and on for two that break each other's view", async () => {
+    const { asks, spoil, setTitle } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    for (let round = 0; round < 5; round += 1) {
+      spoil();
+      await asks.at(-1)?.answer(drawn("<p>1</p>"));
+    }
+    expect(asks).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(drawn("<p>1</p>"));
+    spoil();
+    await vi.advanceTimersByTimeAsync(10 * DRAW_AGAIN_MS);
+    expect(asks).toHaveLength(3);
+    // The page changed, so it's at once again.
+    setTitle("a", "2");
+    await asks[3]?.answer(drawn("<p>2</p>"));
+    spoil();
+    expect(asks).toHaveLength(5);
+  });
+
   it("shows nothing that comes for an element deleted, a source changed, or a canvas gone", async () => {
     const { engine, asks, shown, edit, stop } = setUp([of(card, "a"), of(badge, "b")]);
     edit((content) =>
@@ -310,6 +370,139 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     stop();
     await asks[2]?.answer(drawn("<p>new</p>"));
     expect(vi.mocked(engine.setDrawings).mock.calls).toHaveLength(told);
+  });
+
+  it("shows a drawing once the canvas has the CSS it needs, what was there staying meanwhile", async () => {
+    const { asks, shown, setTitle, drawings } = setUp([of(card, "a", { title: "1" })], {
+      noCss: true,
+    });
+    await asks[0]?.answer(drawn('<p class="p-8">1</p>'));
+    expect(shown("a")).toBeUndefined();
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    expect(shown("a")).toBeUndefined();
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">1</p>' });
+
+    // One with the same classes shows at once, and one with another waits, a second at the most,
+    // however many come after it.
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+    setTitle("a", "3");
+    await asks[2]?.answer(drawn('<p class="p-9">3</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS - 1);
+    setTitle("a", "4");
+    await asks[3]?.answer(drawn('<p class="p-10">4</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shown("a")).toEqual({ html: '<p class="p-10">4</p>' });
+    // One with a class too long for any compile waits for the others alone, which it has.
+    setTitle("a", "long");
+    const long = `<p class="p-8 bg-[${"x".repeat(250)}]">long</p>`;
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "p-8"]));
+    await asks[4]?.answer(drawn(long));
+    expect(shown("a")).toEqual({ html: long });
+    // A notice needs none of the site's CSS.
+    setTitle("a", "5");
+    await asks[5]?.answer(failed("threw"));
+    expect(shown("a")).toEqual({ problem: "values" });
+  });
+
+  it("gives a drawing a second of its own to wait, once those before it no longer do", async () => {
+    const { session, asks, shown, setTitle, drawings } = setUp([of(card, "a", { title: "1" })], {
+      noCss: true,
+    });
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2);
+    // Undone, so nothing waits any more.
+    session.history.undo();
+    setTitle("a", "3");
+    await asks[2]?.answer(drawn('<p class="p-9">3</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS - 1);
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shown("a")).toEqual({ html: '<p class="p-9">3</p>' });
+  });
+
+  it("gives each element a second of its own to wait", async () => {
+    const { asks, shown } = setUp([of(card, "a"), of(badge, "b")], { noCss: true });
+    await asks[0]?.answer(drawn('<p class="p-8">a</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2);
+    await asks[1]?.answer(drawn('<p class="p-9">b</p>'));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2);
+    expect(shown("a")).toEqual({ html: '<p class="p-8">a</p>' });
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS / 2 - 1);
+    expect(shown("b")).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shown("b")).toEqual({ html: '<p class="p-9">b</p>' });
+  });
+
+  it("asks for the CSS of a drawing already styled too, as what it's there for may go", async () => {
+    const { asks, shown, drawings } = setUp([of(card, "a")], { noCss: true });
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "btn"]));
+    await asks[0]?.answer(drawn('<p class="btn">Buy</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="btn">Buy</p>' });
+    expect(drawings.classes.getState()).toContain("btn");
+  });
+
+  it("never shows a drawing that waited for its CSS once it no longer holds, or its source changed", async () => {
+    const { asks, shown, setTitle, edit, spoil, drawings } = setUp(
+      [of(card, "a", { title: "1" })],
+      { noCss: true },
+    );
+    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(drawn('<p class="p-8">spoiled</p>'));
+    spoil();
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    await asks[2]?.answer(drawn('<p class="p-8">2</p>'));
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+
+    setTitle("a", "3");
+    await asks[3]?.answer(drawn('<p class="p-9">3</p>'));
+    edit((_, site) => {
+      site.components[card.id] = { ...card, source: `${card.source}\n` };
+    });
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: '<p class="p-8">2</p>' });
+  });
+
+  it("never brings back what an Undo took away, once what's shown no longer holds", async () => {
+    const { asks, shown, setTitle, session, spoil } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    session.history.undo();
+    spoil();
+    await asks[1]?.answer(drawn("<p>2</p>"));
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+    expect(asks[2]?.props).toEqual({ title: "1" });
+    await asks[2]?.answer(drawn("<p>one</p>"));
+    expect(shown("a")).toEqual({ html: "<p>one</p>" });
+  });
+
+  it("never shows a drawing that waited for its CSS once its element, or the canvas, has gone", async () => {
+    const { engine, asks, edit, stop, drawings } = setUp([of(card, "a"), of(badge, "b")], {
+      noCss: true,
+    });
+    await asks[0]?.answer(drawn("<p>a</p>"));
+    edit((content) =>
+      content.splice(
+        content.findIndex(({ props }) => props.id === "a"),
+        1,
+      ),
+    );
+    await asks[1]?.answer(drawn("<p>b</p>"));
+    stop();
+    drawings.styledWith(new Set(drawings.classes.getState()));
+    await vi.advanceTimersByTimeAsync(10 * UNSTYLED_MS);
+    expect(engine.setDrawings).not.toHaveBeenCalled();
   });
 
   it("does nothing for a site with none of its own", () => {

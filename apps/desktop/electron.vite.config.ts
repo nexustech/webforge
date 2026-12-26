@@ -304,6 +304,10 @@ export default defineConfig(({ command }) => {
       // development build and its warnings. A JSON string: a define's value is code.
       ...(command === "build" ? reactBuild("production") : {}),
       build: {
+        // Copilot's SDK (6.37c) isn't shipped until 6.37e makes it a dependency, which is external
+        // by itself: take this line out then. A development one would be bundled, and listed in the
+        // notices of an app that never loads it.
+        externalizeDeps: { include: ["@microsoft/copilot-sdk"] },
         rolldownOptions: {
           // The export worker runs in its own utility process (07); it bundles the pipeline. So does
           // the component compiler (6.22, ADR 0028), with sucrase and acorn. The

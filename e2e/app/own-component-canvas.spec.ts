@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator } from "@playwright/test";
+import type { ElectronApplication, Locator } from "@playwright/test";
 import { SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import type { NodeDoc, SiteDoc, StoredComponent } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, showDevice } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
 import { editor } from "./editor.js";
+import { watchHiddenWindows } from "./hidden-windows.js";
 import { storedOwn, trustSources } from "./own-components.js";
-import { CANVAS_AREA } from "./selectors.js";
+import { CANVAS_AREA, CANVAS_COVER } from "./selectors.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
@@ -204,4 +205,97 @@ test("keeps what it draws inside its place on the page", async ({ page, relaunch
     const [text, place] = [await heading.part.boundingBox(), await heading.place.boundingBox()];
     expect((text?.y ?? 0) - (place?.y ?? 0)).toBeGreaterThan(4);
   }).toPass();
+});
+
+fixture.describe("Components that never finish drawing", () => {
+  const HANGING = ["one", "two", "three"].map((name, index) =>
+    storedOwn(`hangs${index}`.padEnd(16, "0"), `Hangs ${name}`, "for (;;) {}"),
+  );
+  fixture.use({
+    siteFile: {
+      name: "Hanging",
+      build: (site) => {
+        contentOf(site).unshift({
+          type: "Section",
+          props: {
+            id: "ours",
+            content: [{ type: "Heading", props: { id: "heading", text: "Open today" } }],
+          },
+        });
+        for (const component of HANGING) {
+          site.components[component.id] = component;
+          contentOf(site).push(own(component, `on-${component.id}`, ""));
+        }
+      },
+    },
+  });
+
+  /** Notes, as the app starts, when its canvas shows. */
+  const watchCover = async (app: ElectronApplication) => {
+    const page = await app.firstWindow();
+    await page.evaluate(
+      ([area, cover]) => {
+        const look = () => {
+          if (document.querySelector(area) === null || document.querySelector(cover) !== null) {
+            requestAnimationFrame(look);
+          } else document.documentElement.dataset.canvasShown = `${Date.now()}`;
+        };
+        look();
+      },
+      [CANVAS_AREA, CANVAS_COVER] as const,
+    );
+  };
+
+  fixture(
+    "hold up neither the site's opening nor its editing (S42)",
+    async ({ page, relaunch }) => {
+      // Each is given 3 s beside the others, then 10 s alone.
+      fixture.slow();
+      await expect(editor(page).canvas.getByText("keep the code in “Hangs one”")).toBeVisible();
+      await trustSources(
+        page,
+        HANGING.map(({ source }) => source),
+      );
+
+      let views: Awaited<ReturnType<typeof watchHiddenWindows>> | undefined;
+      const { page: again } = await relaunch({
+        afterStart: async (app) => {
+          views = await watchHiddenWindows(app, "webforge-component:");
+          await watchCover(app);
+        },
+      });
+      const { canvas, right } = editor(again);
+      const heading = canvas.getByRole("heading", { name: "Open today" });
+      await expect(heading).toBeVisible();
+      const waiting = HANGING.map(({ descriptor }) =>
+        canvas.getByText(`“${descriptor.label}” isn’t ready to show yet.`),
+      );
+      for (const notice of waiting) await expect(notice).toBeVisible();
+
+      // The first is being drawn. The canvas showed the site before there was a view to draw it in.
+      const firstView = async () => (await views?.())?.[0]?.at ?? 0;
+      await expect.poll(firstView).toBeGreaterThan(0);
+      const shown = Number(await again.locator("html").getAttribute("data-canvas-shown"));
+      expect(shown).toBeGreaterThan(0);
+      expect(shown).toBeLessThanOrEqual(await firstView());
+
+      // An edit and its undo, while they hang.
+      await clickOnCanvas(waiting[2] ?? heading);
+      const title = right.getByLabel("Title");
+      await title.fill("Changed");
+      await title.blur();
+      await again.locator(CANVAS_AREA).focus();
+      await again.keyboard.press("ControlOrMeta+z");
+      await expect(title).toHaveValue("");
+      await expect(waiting[2] ?? heading).toBeVisible();
+
+      // Each is found out, and says so.
+      for (const { descriptor } of HANGING) {
+        await expect(
+          canvas.getByText(`“${descriptor.label}” can’t be shown, because something is wrong`),
+        ).toBeVisible({ timeout: 60_000 });
+      }
+      await expect(heading).toBeVisible();
+    },
+  );
 });

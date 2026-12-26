@@ -27,6 +27,7 @@
 import { writeFileSync } from "node:fs";
 import { parseArgs as parseNodeArgs } from "node:util";
 import { commitSha, type Gh, gh as realGh } from "@webforge/tools/lib/gh";
+import { plainTitle } from "@webforge/tools/lib/titles";
 import { z } from "zod";
 
 /** The label on a ready pull request whose CI has passed while its auto-merge is off. */
@@ -151,14 +152,6 @@ export function waited(from: string, now: Date): string {
   return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`;
 }
 
-/**
- * A title as a table cell: no tabs, pipes or backslashes, and an @ that can't mention anyone, as
- * the merge queue's `report` job writes its own table in the same issue (keep the two in step).
- */
-function cell(title: string): string {
-  return title.replace(/[|\t\\]/g, " ").replaceAll("@", "@​");
-}
-
 /** The Stuck pull requests issue's section: every PR waiting, however briefly. */
 export function section(waiting: readonly Waiting[], now: Date): string {
   const lines = [
@@ -174,7 +167,9 @@ export function section(waiting: readonly Waiting[], now: Date): string {
   } else {
     lines.push("| Pull request | Since CI passed |", "| --- | --- |");
     for (const pr of waiting) {
-      lines.push(`| [#${pr.number}](${pr.url}) ${cell(pr.title)} | ${waited(pr.passedAt, now)} |`);
+      lines.push(
+        `| [#${pr.number}](${pr.url}) ${plainTitle(pr.title)} | ${waited(pr.passedAt, now)} |`,
+      );
     }
   }
   return `${lines.join("\n")}\n`;

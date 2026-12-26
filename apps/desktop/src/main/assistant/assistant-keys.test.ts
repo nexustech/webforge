@@ -10,8 +10,11 @@ import {
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
-import { COPILOT_KEY, OPENROUTER_KEY, SERVER_KEY } from "./assistant-providers.js";
+import { COPILOT_KEY, OPENROUTER_KEY, providersWith, SERVER_KEY } from "./assistant-providers.js";
 import { type AssistantFile, emptyFile, type ListFor } from "./assistant-settings.js";
+
+/** The providers as they are while Copilot isn't offered. */
+const providerOf = providersWith(undefined);
 
 // No model is marked tested until 6.9b's trials, so nothing would be preselected: here the first
 // listed is, so that a preselection from a late list would show.
@@ -44,8 +47,9 @@ async function setUp(
   const keys = createAssistantKeys({
     credentials,
     signIn,
-    gitHub: { offered: false, clientId: undefined },
+    gitHub: { offered: false, clientId: undefined, signedOut: () => undefined },
     fetchFn,
+    providerOf,
     settings: {
       read: options.read ?? (async () => file.current),
       preselect,
@@ -210,6 +214,17 @@ describe("a sign-in, before the browser opens (#2865)", () => {
     release();
     expect(await first).toEqual({ status: "cancelled" });
     expect(signIn.start).not.toHaveBeenCalled();
+  });
+
+  it("goes on when a key an earlier turn-off left is deleted meanwhile (#2755)", async () => {
+    const { keys, signIn, first, release } = await reading();
+    signIn.start.mockResolvedValue({ status: "refused" });
+    signIn.cancel.mockClear();
+    await keys.forgetLeft([OPENROUTER_KEY]);
+    expect(signIn.cancel).not.toHaveBeenCalled();
+    release();
+    expect(await first).toEqual({ status: "refused" });
+    expect(signIn.start).toHaveBeenCalledTimes(1);
   });
 
   it("never opens one when the assistant was turned off meanwhile", async () => {

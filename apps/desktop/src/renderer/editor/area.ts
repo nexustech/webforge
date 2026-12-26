@@ -30,13 +30,7 @@ export const siteCssArea: Area<EditorContext> = {
   uses: [OwnDrawings],
   register: ({ engine, session, compileCss, use }) =>
     engine.whileMounted(({ engine: canvas }) =>
-      connectSiteCss(
-        canvas,
-        session,
-        compileCss,
-        use(CanvasStylesStatus),
-        use(OwnDrawings).classes,
-      ),
+      connectSiteCss(canvas, session, compileCss, use(CanvasStylesStatus), use(OwnDrawings)),
     ),
 };
 

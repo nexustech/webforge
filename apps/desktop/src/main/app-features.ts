@@ -250,6 +250,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     componentView: componentViewFeature({
       electron,
       session: projectSession,
+      window: () => lifecycle.mainWindow(),
       trust: codeTrust,
       compiler: componentCompiler,
       mayStart: () => !lifecycle.quitting && lifecycle.mainWindow() !== undefined,

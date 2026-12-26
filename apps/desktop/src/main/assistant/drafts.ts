@@ -66,19 +66,35 @@ const MAX_TOKENS: Record<DraftRequest["kind"], number> = {
   business: 4096,
 };
 
+/**
+ * How long a draft from a server on the internet, or through Copilot, may take in all. One on this
+ * computer or the local network has no such limit (#2660): it has its endpoint's `firstChunkMs` to
+ * start, then the stall rule, as a reply has; a long draft from a slow model can take many minutes,
+ * and Cancel ends it.
+ */
+export const DRAFT_TIMEOUT_MS = 120_000;
+
+/** What a draft starts from, for an engine to send as its model takes it. */
+export const draftOpening = (request: DraftRequest) => ({
+  system: instructionsFor(request),
+  message: labelledSiteText(dataFor(request)),
+  maxTokens: MAX_TOKENS[request.kind],
+});
+
 /** The model call for `request`, with no tools: a draft never changes the site. */
 export function draftChat(
   request: DraftRequest,
   model: string,
   signal: AbortSignal,
 ): ChatRequest & { readonly signal: AbortSignal } {
+  const { system, message, maxTokens } = draftOpening(request);
   return {
     model,
     messages: [
-      { role: "system", content: instructionsFor(request) },
-      { role: "user", content: labelledSiteText(dataFor(request)) },
+      { role: "system", content: system },
+      { role: "user", content: message },
     ],
-    maxTokens: MAX_TOKENS[request.kind],
+    maxTokens,
     signal,
   };
 }
