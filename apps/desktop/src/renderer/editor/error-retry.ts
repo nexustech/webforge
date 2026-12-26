@@ -15,12 +15,13 @@ const SETTLE_STEPS = 10;
  * (`RetryingError`) follows while it shows. A part that's fine follows nothing.
  */
 export type ErrorRetry = {
-  /** Calls `retry` when what's drawn may have been mended, until the returned function is called. */
+  /**
+   * The message shows: calls `retry` when what's drawn may have been mended, until the returned
+   * function is called. A try takes the message away, and one that fails brings back another.
+   */
   follow(retry: () => void): () => void;
   /** The person pressed the message's button: a try too. */
   pressed(): void;
-  /** The message was drawn: a try that was under way has failed. */
-  shown(): void;
 };
 
 /**
@@ -43,16 +44,22 @@ export function createErrorRetry(
   /** When the last try failed, and how long to wait from then. */
   let failed = Number.NEGATIVE_INFINITY;
   let wait = MIN_WAIT_MS;
-  /** Forgets the try under way once the canvas has stayed up: the next failure is a new one. */
-  let settling: ReturnType<typeof setTimeout> | undefined;
+  let showing = false;
+  /** Forgets the try under way if its message stays away: it worked, and the next failure is new. */
   const settle = (steps: number) => {
+    if (showing) return;
     if (steps === 0) began = null;
-    else settling = setTimeout(() => settle(steps - 1), SETTLE_STEP_MS);
+    else setTimeout(() => settle(steps - 1), SETTLE_STEP_MS);
   };
 
   return {
     follow(retry) {
-      clearTimeout(settling);
+      showing = true;
+      if (began !== null) {
+        failed = performance.now();
+        wait = Math.max(MIN_WAIT_MS, failed - began);
+        began = null;
+      }
       let timer: ReturnType<typeof setTimeout> | undefined;
       const stopWaiting = () => {
         clearTimeout(timer);
@@ -88,20 +95,13 @@ export function createErrorRetry(
       return () => {
         stopWaiting();
         for (const stop of stops) stop();
-        // The message has gone. A panel is drawn in one go, so it's up.
-        if (part === "panel") began = null;
-        else if (began !== null) settle(SETTLE_STEPS);
+        showing = false;
+        // A panel is drawn in one go: one that fails has its message back before this runs.
+        queueMicrotask(() => settle(part === "panel" ? 0 : SETTLE_STEPS));
       };
     },
     pressed() {
       began = performance.now();
-    },
-    shown() {
-      if (began === null) return;
-      const took = performance.now() - began;
-      began = null;
-      failed = performance.now();
-      wait = Math.max(MIN_WAIT_MS, took);
     },
   };
 }

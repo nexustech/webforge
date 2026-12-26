@@ -25,8 +25,6 @@ export function RetryingError({
 }) {
   // Before anything can change: a change missed here would leave the message up.
   useLayoutEffect(() => retry?.follow(reset), [retry, reset]);
-  // Each time it's drawn. A panel fails in the same drawing as the try, so its message never goes.
-  useLayoutEffect(() => retry?.shown());
   return (
     <ErrorFallback
       message={message}

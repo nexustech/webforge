@@ -39,18 +39,15 @@ function showing(part: "canvas" | "panel", took = 0) {
   let stop = () => {};
   /** As React does: the message goes, and is back once the try has failed. */
   const show = () => {
-    retry.shown();
     stop = retry.follow(() => {
       count.tries += 1;
-      // Drawn once the change is over. A panel fails in one go, its message never leaving.
-      if (part === "panel" && !count.works) {
-        queueMicrotask(retry.shown);
-        return;
-      }
+      // Drawn once the change is over: a panel in one go, the canvas's elements after its frame.
       queueMicrotask(() => {
-        stop();
         busy += took;
-        if (!count.works) setTimeout(show);
+        stop();
+        if (count.works) return;
+        if (part === "panel") show();
+        else setTimeout(show);
       });
     });
   };
@@ -162,9 +159,10 @@ describe("createErrorRetry (#2841, #2870)", () => {
   });
 
   it("takes the button's press for a try, so a key straight after its failure waits", async () => {
-    const { retry, count, edit } = showing("panel");
+    const { retry, count, edit, show, stop } = showing("panel");
     retry.pressed();
-    retry.shown();
+    stop();
+    show();
     edit();
     expect(count.tries).toBe(0);
     await pass(MIN_WAIT_MS);

@@ -1746,16 +1746,15 @@ describe("createPuckEngine's error boundary (R3)", () => {
         return <p className="t-fallback">Something went wrong</p>;
       }
     }
-    const heading = library.components.Heading;
-    if (heading === undefined) throw new Error("No Heading");
     const throwing: ComponentLibrary = {
       components: {
         ...library.components,
-        Heading: {
-          ...heading,
-          render: (props) => {
-            if (textValue(props.values.text) === "Breaks") throw new Error("A broken heading");
-            return heading.render(props);
+        Broken: {
+          label: "Broken",
+          fields: {},
+          defaults: {},
+          render: () => {
+            throw new Error("A broken element");
           },
         },
       },
@@ -1766,7 +1765,7 @@ describe("createPuckEngine's error boundary (R3)", () => {
     const selections = vi.fn();
     const [first] = page.content;
     if (first === undefined) throw new Error("No first heading");
-    const second = { type: "Heading", props: { id: "b", text: "Breaks" } };
+    const second = { type: "Broken", props: { id: "x" } };
     const failThenRecover = async () => {
       await act(async () => engine.applyChange({ page: { ...page, content: [first, second] } }));
       await settle();
