@@ -3,7 +3,7 @@ import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import { previewChannels } from "../../shared/ipc/preview.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
-import { siteContent as site } from "../site/site-content.test-helper.js";
+import { siteContent as site, withPicture } from "../site/site-content.test-helper.js";
 import { BASE, fakePreview, PHONE_BASE, SITE_A, SITE_B } from "./preview.test-helper.js";
 import {
   createPreview,
@@ -31,21 +31,6 @@ function previewOf(overrides: Partial<PreviewDeps> = {}) {
   const fake = fakePreview(overrides);
   return { preview: createPreview(fake.deps), ...fake };
 }
-
-/** `content` with one image, as the renderer sends it. */
-const withPicture = (content: ReturnType<typeof site>): ReturnType<typeof site> => ({
-  ...content,
-  media: [
-    {
-      id: "menu",
-      name: "menu",
-      fileName: "Menu 2026.png",
-      mimeType: "image/png",
-      hash: "a".repeat(64),
-      alt: "",
-    },
-  ],
-});
 
 /** A version that did not open, for no reason the person can put right. */
 const NOT_OPENED = { status: "failed", reason: "not-opened" };
@@ -238,7 +223,11 @@ describe("createPreview (3.2)", () => {
       { code: "reserved-name", page: "Contact us" },
     ] as const;
     for (const [at, problem] of problems.entries()) {
-      const opening = preview.openVersion(SITE_A, withPicture(site("Before")), "index.html");
+      const opening = preview.openVersion(
+        SITE_A,
+        withPicture(site("Before"), "Menu 2026.png"),
+        "index.html",
+      );
       await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(at + 1));
       finish({ type: "preview-failed", detail: problem.code, problem });
       const { code: reason, ...toFix } = problem;
@@ -345,7 +334,7 @@ describe("createPreview (3.2)", () => {
   it("names what stopped a build, as Media does, in the words the page shows (#2859)", async () => {
     const { preview, server, finish } = previewOf();
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await preview.open(SITE_A, withPicture(site("One")), "index.html");
+    await preview.open(SITE_A, withPicture(site("One"), "Menu 2026.png"), "index.html");
 
     finish({
       type: "preview-failed",
@@ -375,7 +364,7 @@ describe("createPreview (3.2)", () => {
 
   it("builds a site changed since instead of telling a failure it may have fixed (#2859)", async () => {
     const { preview, server, built, finish } = previewOf();
-    await preview.open(SITE_A, withPicture(site("One")), "index.html");
+    await preview.open(SITE_A, withPicture(site("One"), "Menu 2026.png"), "index.html");
     // Nobody watching yet, so it isn't built at once.
     await preview.update(SITE_A, site("Without it"));
     expect(built()).toEqual(["One"]);

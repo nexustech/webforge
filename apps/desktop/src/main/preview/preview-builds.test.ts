@@ -2,7 +2,7 @@ import { PREVIEW_STYLESHEET } from "@webforge/pipeline/light";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import { fakeWorker } from "../fake-worker.test-helper.js";
-import { siteContent } from "../site/site-content.test-helper.js";
+import { siteContent, withPicture } from "../site/site-content.test-helper.js";
 import { fakePreview, SITE_A } from "./preview.test-helper.js";
 import { createPreviewBuilder } from "./preview-builder.js";
 import { createOpening } from "./preview-opening.js";
@@ -17,6 +17,7 @@ import {
   RELOAD,
   servedAt,
   text,
+  toldOnConnect,
   versionIn,
 } from "./preview-server.test-helper.js";
 
@@ -51,21 +52,8 @@ const ADDED: PreviewBuild = {
 const HOME_CHANGED = { event: "reload", data: { pages: [HOME], all: false } };
 
 /** A site named `name`, with or without the picture that's too tall. */
-const siteOf = (name: string, tall = false) => ({
-  ...siteContent(name),
-  media: tall
-    ? [
-        {
-          id: "menu",
-          name: "menu",
-          fileName: "Menu.png",
-          mimeType: "image/png" as const,
-          hash: "a".repeat(64),
-          alt: "",
-        },
-      ]
-    : [],
-});
+const siteOf = (name: string, tall = false) =>
+  tall ? withPicture(siteContent(name), "Menu.png") : siteContent(name);
 
 let server: PreviewServer | undefined;
 afterEach(async () => {
@@ -163,16 +151,6 @@ async function connected(
 async function tabAt(preview: PreviewServer, port: number, path: string, tab: string) {
   const served = await get(port, `${preview.base}${path}`);
   return { served, ...(await connected(preview, port, { path, html: served.body, tab })) };
-}
-
-/** What a stream opened with `query` is sent at once, a move of its own marking the end. */
-async function toldOnConnect(preview: PreviewServer, port: number, query: string) {
-  const stream = events(port, preview.base, query);
-  const stop = await stream.opened;
-  preview.show("marker.html");
-  await expect.poll(() => stream.received.at(-1), { interval: 5 }).toEqual(SHOW("marker.html"));
-  stop();
-  return stream.received.slice(0, -1);
 }
 
 describe("a preview whose build fails for something the person can fix (#2859)", () => {

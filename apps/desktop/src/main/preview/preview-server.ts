@@ -300,7 +300,9 @@ export function createPreviewServer(
    * What stopped the last build, in words for the person who can fix it (#2859), and what was open
    * before the first build since the last good one was asked for.
    */
-  let problem: { readonly message: string; readonly openBefore?: OpenBrowsers } | undefined;
+  let problem:
+    | { readonly message: string; readonly openBefore: OpenBrowsers | undefined }
+    | undefined;
   /** Whether there has been one: a script that missed its end is told as it connects. */
   let hadProblem = false;
   /** Each browser tab that has shown the preview, in the order they first did (#2859). */
@@ -749,7 +751,7 @@ export function createPreviewServer(
       if (message === undefined) {
         goOn();
       } else {
-        problem = { message, ...(openBefore === undefined ? {} : { openBefore }) };
+        problem = { message, openBefore };
         hadProblem = true;
         for (const [stream, { tab }] of streams) {
           if (openedSince(stream, tab)) tell(stream, "reload", { pages: [], all: true });

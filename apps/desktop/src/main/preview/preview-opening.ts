@@ -152,10 +152,9 @@ export function createOpening(
     async take(sessionId, site) {
       const turn = ++taken;
       taking = true;
+      let job: PreviewJob;
       try {
-        const job = await deps.jobFor(snapshotOf(site));
-        if (turn !== taken) return;
-        latest = { job, media: site.media };
+        job = await deps.jobFor(snapshotOf(site));
       } catch (error) {
         if (turn === taken) {
           taking = false;
@@ -163,8 +162,10 @@ export function createOpening(
         }
         throw error;
       }
+      if (turn !== taken) return;
       // In one step: nothing sees the site taken and its build not asked for.
       taking = false;
+      latest = { job, media: site.media };
       if (running?.sessionId === sessionId && running.server.watching() > 0) build();
     },
     async listen(sessionId, scope, host) {

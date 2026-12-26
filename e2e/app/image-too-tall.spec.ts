@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
 import { blackPng } from "@webforge/test-utils";
 import { chooseFromMenu } from "./menus.js";
@@ -9,6 +10,7 @@ import {
   exportFromEditor,
   openPreview,
   previewAddress,
+  saveVersion,
   stubFileDialogs,
 } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
@@ -56,6 +58,14 @@ const test = fixture.extend({
   },
 });
 
+/** Crops the tall picture square in Media, as the messages about it say. */
+async function cropMenu(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  await panel.getByRole("button", { name: "Full menu.png" }).click();
+  await panel.getByRole("radio", { name: "Square" }).click();
+}
+
 test("names an image too tall to publish wherever it stops the site, until it's cropped", async ({
   app,
   page,
@@ -91,10 +101,7 @@ test("names an image too tall to publish wherever it stops the site, until it's 
   expect(existsSync(exported)).toBe(false);
 
   // Cropped, as each of them says: a reload shows the page, and the site exports.
-  await page.getByRole("tab", { name: "Media" }).click();
-  const panel = page.getByRole("region", { name: "Media" });
-  await panel.getByRole("button", { name: "Full menu.png" }).click();
-  await panel.getByRole("radio", { name: "Square" }).click();
+  await cropMenu(page);
   await expect(async () => {
     await site.reload();
     await expect(site.locator("h1")).toHaveText("Our menu", { timeout: 1_000 });
@@ -108,19 +115,9 @@ test("names an image too tall in a version, which restored and cropped can be pr
   context,
 }) => {
   test.slow();
-  await page.keyboard.press("ControlOrMeta+Alt+s");
-  const naming = page.getByRole("dialog", { name: "Save Version" });
-  await naming.getByLabel("Version name").fill("Before the crop");
-  await naming.getByRole("button", { name: "Save Version" }).click();
-  await expect(naming).toBeHidden();
-  const crop = async () => {
-    await page.getByRole("tab", { name: "Media" }).click();
-    const panel = page.getByRole("region", { name: "Media" });
-    await panel.getByRole("button", { name: "Full menu.png" }).click();
-    await panel.getByRole("radio", { name: "Square" }).click();
-  };
+  await saveVersion(page, "Before the crop");
   // Cropped in the site, which changes nothing in the version.
-  await crop();
+  await cropMenu(page);
   await page.getByRole("tab", { name: "Version History" }).click();
   const more = page.getByRole("button", { name: "More for “Before the crop”" });
   await more.click();
@@ -140,7 +137,7 @@ test("names an image too tall in a version, which restored and cropped can be pr
     "The question to restore the version",
   );
   await expect(page.getByText("Restored “Before the crop”.")).toBeVisible({ timeout: 30_000 });
-  await crop();
+  await cropMenu(page);
   const site = await context.newPage();
   await openPreview(site, await previewAddress(app, page));
   await expect(site.locator("h1")).toHaveText("Our menu", { timeout: 60_000 });
@@ -153,10 +150,7 @@ test("keeps a page already open while the image is too tall, then follows the ed
 }) => {
   test.slow();
   const url = await previewAddress(app, page);
-  await page.getByRole("tab", { name: "Media" }).click();
-  const panel = page.getByRole("region", { name: "Media" });
-  await panel.getByRole("button", { name: "Full menu.png" }).click();
-  await panel.getByRole("radio", { name: "Square" }).click();
+  await cropMenu(page);
   // It works, cropped, and the browser shows it.
   const status = async () => (await context.request.get(url)).status();
   await expect.poll(status, { timeout: 60_000 }).toBe(200);
@@ -177,7 +171,7 @@ test("keeps a page already open while the image is too tall, then follows the ed
 
   // Cropped again, in Media, as Redo would take the editor back to the page it was first done on:
   // the browser goes where the editor is, with nothing pressed in it.
-  await panel.getByRole("radio", { name: "Square" }).click();
+  await page.getByRole("region", { name: "Media" }).getByRole("radio", { name: "Square" }).click();
   await expect(site).toHaveURL(/\/404\.html$/, { timeout: 60_000 });
   await expect(site).toHaveTitle(/^Page not found/);
 });

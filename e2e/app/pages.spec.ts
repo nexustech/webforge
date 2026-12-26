@@ -4,6 +4,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
+import { addBlankPage } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Pages panel (1.18, F-ED-13, D5): adding a page shows it on the canvas; deleting one asks first,
@@ -102,10 +103,7 @@ test.describe("Pages panel", () => {
   });
 
   test("offers a blank page's first section on the canvas, which adds one at the top (#1012)", async () => {
-    await page.getByRole("button", { name: "Add Page" }).click();
-    await page.getByRole("menuitem", { name: "Blank Page…" }).click();
-    await page.getByRole("textbox", { name: "Page name" }).fill("About us");
-    await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
+    await addBlankPage(page, "About us");
     await expect(pageButton("About us")).toHaveAttribute("aria-current", "page");
 
     // Where its sections would go, between the Header and the Footer.
@@ -133,10 +131,7 @@ test.describe("Pages panel", () => {
   test("changes a page's settings as one undo step (F-SET-2)", async ({ app }) => {
     // Its file is Advanced mode's to set (#1738).
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
-    await page.getByRole("button", { name: "Add Page" }).click();
-    await page.getByRole("menuitem", { name: "Blank Page…" }).click();
-    await page.getByRole("textbox", { name: "Page name" }).fill("About us");
-    await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
+    await addBlankPage(page, "About us");
 
     await pages().getByRole("button", { name: "Actions for “About us”" }).click();
     await page.getByRole("menuitem", { name: "Page Settings…" }).click();

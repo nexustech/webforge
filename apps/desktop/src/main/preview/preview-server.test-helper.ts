@@ -1,5 +1,6 @@
 import { request } from "node:http";
 import { PREVIEW_STYLESHEET } from "@webforge/pipeline/light";
+import { expect } from "vitest";
 import type { PreviewBuild, PreviewServer } from "./preview-server.js";
 
 export const text = new TextEncoder();
@@ -99,4 +100,19 @@ export const CSS = { event: "css", data: { href: PREVIEW_STYLESHEET } };
 /** The version `path` is served at now (#2521). */
 export async function servedAt(preview: PreviewServer, port: number, path = "index.html") {
   return versionIn((await get(port, `${preview.base}${path}`)).body);
+}
+
+/**
+ * All that a stream opened with `query` is sent as it connects: what it gets before a `show` sent
+ * after it opened, which marks the end of it.
+ */
+export async function toldOnConnect(preview: PreviewServer, port: number, query: string) {
+  const stream = events(port, preview.base, query);
+  const stop = await stream.opened;
+  preview.show("marker.html");
+  await expect
+    .poll(() => stream.received.at(-1), { interval: 5 })
+    .toEqual({ event: "show", data: { page: "marker.html" } });
+  stop();
+  return stream.received.slice(0, -1);
 }

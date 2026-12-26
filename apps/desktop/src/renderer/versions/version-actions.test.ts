@@ -1,7 +1,7 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { type MediaId, type NodeDoc, newId, type SiteDoc } from "@webforge/model";
-import { testComponent } from "@webforge/model/testing";
+import { type NodeDoc, newId, type SiteDoc } from "@webforge/model";
+import { testComponent, testImage } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewApi, VersionPreviewResult } from "../../shared/ipc/preview.js";
 import type { ProjectResult } from "../../shared/ipc/project.js";
@@ -383,23 +383,13 @@ describe("Version History's actions (4.6)", () => {
     async (failure, words) => {
       const { site, version } = siteAndVersion();
       // Only the version has the picture: the open site's has gone.
-      const menu = "menu" as MediaId;
-      const withMenu: SiteDoc = {
-        ...version,
-        media: {
-          [menu]: {
-            id: menu,
-            kind: "image",
-            hash: "a".repeat(64),
-            name: "full-menu",
-            fileName: "Full menu.png",
-            mimeType: "image/png",
-            width: 640,
-            height: 20_000,
-            alt: "",
-          },
-        },
-      };
+      const menu = testImage("menu", {
+        fileName: "Full menu.png",
+        mimeType: "image/png",
+        width: 640,
+        height: 20_000,
+      });
+      const withMenu: SiteDoc = { ...version, media: { [menu.id]: menu } };
       const { actions } = setUp(
         fakeVersions({ readSite: async () => ({ status: "ok", site: withMenu }) }),
         site,

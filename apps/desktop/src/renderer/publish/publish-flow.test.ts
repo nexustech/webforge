@@ -1,4 +1,5 @@
-import { createSite, type MediaId, type PublishDestination, type SiteDoc } from "@webforge/model";
+import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
+import { testImage } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
@@ -308,23 +309,13 @@ describe("publishTo (4.5, F-PB-2)", () => {
 
 /** A site with a photo in Media, "Shop front.png". */
 function withPhoto(): SiteDoc {
-  const photo = "photo" as MediaId;
-  return {
-    ...publishable(),
-    media: {
-      [photo]: {
-        id: photo,
-        kind: "image",
-        hash: "a".repeat(64),
-        name: "shop",
-        fileName: "Shop front.png",
-        mimeType: "image/png",
-        width: 30_000,
-        height: 30_000,
-        alt: "",
-      },
-    },
-  };
+  const photo = testImage("photo", {
+    fileName: "Shop front.png",
+    mimeType: "image/png",
+    width: 30_000,
+    height: 30_000,
+  });
+  return { ...publishable(), media: { [photo.id]: photo } };
 }
 
 describe("republishTo (4.6b, F-PB-3)", () => {

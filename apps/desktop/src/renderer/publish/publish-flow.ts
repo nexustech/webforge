@@ -1,18 +1,13 @@
 import { toast } from "@webforge/editor-ui";
-import { formatNumber, pluralRefusal, t } from "@webforge/i18n";
-import {
-  MAX_EXPORTED_IMAGE_HEIGHT,
-  type PublishDestination,
-  type SiteDoc,
-  withKeptCode,
-} from "@webforge/model";
+import { pluralRefusal, t } from "@webforge/i18n";
+import { type PublishDestination, type SiteDoc, withKeptCode } from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
 import { callMain } from "../call-main.js";
 import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
-import { imageFileName } from "../editor/image-file-name.js";
+import { namedInFailure } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
@@ -75,25 +70,11 @@ export function publishFailure(
     case "unknown":
       return stageFailure(reached);
     case "reserved-name":
-      return t(
-        version ? "publish.republish.failed.reserved-name" : "publish.failed.reserved-name",
-        { page: result.page ?? "" },
-      );
     case "unreadable-image":
-      return t(
-        version ? "publish.republish.failed.unreadable-image" : "publish.failed.unreadable-image",
-        {
-          image: imageFileName(result.image, site),
-        },
-      );
     case "image-too-tall":
-      return t(
-        version ? "publish.republish.failed.image-too-tall" : "publish.failed.image-too-tall",
-        {
-          image: imageFileName(result.image, site),
-          max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
-        },
-      );
+      return version
+        ? t(`publish.republish.failed.${result.reason}`, namedInFailure(result, site))
+        : t(`publish.failed.${result.reason}`, namedInFailure(result, site));
     default:
       return t(`publish.failed.${result.reason}`);
   }

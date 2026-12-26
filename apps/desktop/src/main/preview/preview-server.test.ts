@@ -21,6 +21,7 @@ import {
   RELOAD,
   servedAt,
   text,
+  toldOnConnect,
   versionIn,
 } from "./preview-server.test-helper.js";
 
@@ -67,21 +68,6 @@ async function closed(port: number): Promise<void> {
     if (refused) return;
     await new Promise((resolve) => setImmediate(resolve));
   }
-}
-
-/**
- * All that a stream opened with `query` is sent as it connects: what it gets before a `show` sent
- * after it opened, which marks the end of it.
- */
-async function toldOnConnect(preview: PreviewServer, port: number, query: string) {
-  const stream = events(port, preview.base, query);
-  const stop = await stream.opened;
-  preview.show("marker.html");
-  await expect
-    .poll(() => stream.received.at(-1), { interval: 5 })
-    .toEqual({ event: "show", data: { page: "marker.html" } });
-  stop();
-  return stream.received.slice(0, -1);
 }
 
 /**
