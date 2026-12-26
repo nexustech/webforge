@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addedImage, MAX_ADDED_PIXELS, sniffWebp, usableSize } from "./added-image.js";
+import { addedImage, lighterSize, MAX_ADDED_PIXELS, sniffWebp, usableSize } from "./added-image.js";
 import { exportedFit, heightAtWidth, MAX_IMAGE_PIXELS, sniffImage } from "./image-size.js";
 import {
   jpegHeader,
@@ -194,20 +194,6 @@ describe("addedImage (#2861)", () => {
     });
   });
 
-  it("says how small to make one whose file comes out too heavy, unless it's as small already", () => {
-    const lossless = (width: number, height: number) =>
-      becomes(webpOf(webpPicture(width, height, { lossless: true })));
-    expect(lossless(8000, 6000)).toEqual({
-      mimeType: "image/png",
-      ...size(8000, 6000),
-      lighter: size(5656, 4242),
-      orientation: 1,
-      why: { type: true },
-    });
-    expect(lossless(6000, 4000)).not.toHaveProperty("lighter");
-    expect(lossless(12_000, 9000)).not.toHaveProperty("lighter");
-  });
-
   it("refuses one over 200 megapixels, too thin for any size, or moving", () => {
     const tooLarge = { status: "refused", reason: "too-large" };
     expect(MAX_ADDED_PIXELS).toBe(200_000_000);
@@ -220,5 +206,13 @@ describe("addedImage (#2861)", () => {
       status: "refused",
       reason: "animated",
     });
+  });
+});
+
+describe("lighterSize (#2861)", () => {
+  it("is half the picture's pixels, 24 megapixels at most, in its shape", () => {
+    expect(lighterSize(size(6000, 4000))).toEqual(size(4242, 2828));
+    expect(lighterSize(size(9000, 5000))).toEqual(size(6363, 3535));
+    expect(lighterSize(size(8000, 6250))).toEqual(size(5542, 4330));
   });
 });

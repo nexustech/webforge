@@ -97,19 +97,27 @@ describe("importing a picture a site can't use (#2861)", () => {
   });
 
   it("makes one whose file comes out over 50 MB smaller, once", async () => {
-    // A lossless photo of 48 megapixels: a PNG of one can pass 50 MB.
-    const photo = webpOf(webpPicture(8000, 6000, { lossless: true }));
+    // A lossless photo of 24 megapixels: a PNG of one can pass 50 MB.
+    const photo = webpOf(webpPicture(6000, 4000, { lossless: true }));
     const heavy = { status: "failed", reason: "too-heavy" } as const;
     const { site, converting } = await siteWith(async (_picture, { width, height }) =>
-      width === 8000 ? heavy : { status: "made", data: new Uint8Array(pngHeader(width, height)) },
+      width === 6000 ? heavy : { status: "made", data: new Uint8Array(pngHeader(width, height)) },
     );
 
-    expect(await site.importFile("a", "a.webp", { data: photo })).toMatchObject({
+    const { signal } = new AbortController();
+
+    expect(await site.importFile("a", "a.webp", { data: photo }, { signal })).toMatchObject({
       status: "stored",
-      media: { width: 5656, height: 4242 },
+      media: { width: 4242, height: 2828 },
       conversion: { why: { type: true, size: "large" } },
     });
     expect(converting).toHaveBeenCalledTimes(2);
+    // Cancel stops the second try too.
+    expect(converting).toHaveBeenLastCalledWith(
+      photo,
+      expect.objectContaining({ mimeType: "image/png", width: 4242, height: 2828 }),
+      signal,
+    );
 
     // Too heavy at that size too: it says so, as adding it again can't help.
     const { site: another, converting: tried } = await siteWith(async () => heavy);

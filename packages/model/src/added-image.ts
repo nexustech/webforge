@@ -46,15 +46,22 @@ const atWidth = (size: Size, width: number): Size =>
 const NARROWEST_CROP = { x: 0, y: 0, width: 0, height: 1 };
 
 /** `size`, or with {@link REDUCED_PIXELS} at most if it has more than a site can use. */
-const withFewerPixels = (size: Size) => (pixels(size) <= MAX_IMAGE_PIXELS ? size : reduced(size));
+const withFewerPixels = (size: Size) =>
+  pixels(size) <= MAX_IMAGE_PIXELS ? size : reduced(size, REDUCED_PIXELS);
 
-/** `size`, or the largest of its shape with {@link REDUCED_PIXELS}. */
-function reduced(size: Size): Size {
-  if (pixels(size) <= REDUCED_PIXELS) return size;
-  const shrink = Math.sqrt(REDUCED_PIXELS / pixels(size));
+/**
+ * The size to make a picture whose file came out over Media's 50 MB at `size`, as a detailed photo
+ * made a PNG can: half its pixels, and {@link REDUCED_PIXELS} at most.
+ */
+export const lighterSize = (size: Size): Size =>
+  reduced(size, Math.min(pixels(size) / 2, REDUCED_PIXELS));
+
+/** The largest of `size`'s shape with `most` pixels, fewer than it has. */
+function reduced(size: Size, most: number): Size {
+  const shrink = Math.sqrt(most / pixels(size));
   let width = Math.max(1, Math.min(Math.floor(size.width * shrink), MAX_MADE_WIDTH));
   // Its height is rounded, which can leave it a line over.
-  while (width > 1 && pixels(atWidth(size, width)) > REDUCED_PIXELS) width -= 1;
+  while (width > 1 && pixels(atWidth(size, width)) > most) width -= 1;
   return atWidth(size, width);
 }
 
@@ -187,11 +194,6 @@ export type ImageConversion = {
   /** The size it's made, the way up it's shown. */
   readonly width: number;
   readonly height: number;
-  /**
-   * The size to make it instead if its file comes out over Media's 50 MB, as a detailed photo made a
-   * PNG can: none when it's as small already.
-   */
-  readonly lighter?: Size;
   /** The turn the window makes itself, as no browser does (a WebP's): 1 when there's none. */
   readonly orientation: number;
   /** Why, for the person: another type, fewer pixels, or less height, whichever decided its size. */
@@ -231,7 +233,6 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
   // Chromium turns a JPEG or PNG as it converts it, so what's made has the shape it shows.
   const usable = "mimeType" in image ? usableSize(chromiumSize(bytes, image)) : fits;
   if (usable === undefined) return { status: "refused", reason: "too-thin" };
-  const lighter = reduced(usable);
   return {
     status: "convert",
     to: {
@@ -242,7 +243,6 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
             ? "image/png"
             : "image/jpeg",
       ...usable,
-      ...(lighter === usable ? {} : { lighter }),
       orientation: webp?.orientation ?? 1,
       why: {
         type: webp !== undefined,

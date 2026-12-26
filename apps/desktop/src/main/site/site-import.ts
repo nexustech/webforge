@@ -1,4 +1,4 @@
-import type { ImageConversion, MediaMeta } from "@webforge/model";
+import { type ImageConversion, lighterSize, type MediaMeta } from "@webforge/model";
 import type {
   ImportSource,
   PreparedImport,
@@ -83,9 +83,8 @@ async function prepareFile(
   let { to } = prepared;
   let converted = await site.pictures.convert(data, to, signal);
   // Over Media's 50 MB once made: the picture is tried once more, at a smaller size.
-  if (converted.status === "failed" && converted.reason === "too-heavy" && to.lighter) {
-    const { lighter, ...first } = to;
-    to = { ...first, ...lighter, why: { ...first.why, size: "large" } };
+  if (converted.status === "failed" && converted.reason === "too-heavy") {
+    to = { ...to, ...lighterSize(to), why: { size: "large", ...to.why } };
     converted = await site.pictures.convert(data, to, signal);
   }
   // The site may have closed, which stops it too.
