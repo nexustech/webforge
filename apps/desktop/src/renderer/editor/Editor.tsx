@@ -22,7 +22,7 @@ import { shallow } from "zustand/shallow";
 import type { CustomDevice } from "../../shared/ipc/prefs.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { createErrorReporter, type ReportError } from "../error-reporting.js";
-import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
+import { canvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { widthOf } from "../shell/canvas-size.js";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
 import { useCommandRegistry } from "../shell/command-context.js";
@@ -57,6 +57,7 @@ import {
   runHistoryCommand,
 } from "./editor-session.js";
 import { createEngineHost } from "./engine-host.js";
+import { createErrorRetry } from "./error-retry.js";
 import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
 import { SharedRegionBanner } from "./SharedRegionBanner.js";
@@ -230,7 +231,7 @@ export function Editor({
       library: session.library,
       theme: site.theme,
       // An error in the canvas stays there, and becomes a local crash report (R3).
-      errorBoundary: CanvasErrorBoundary,
+      errorBoundary: canvasErrorBoundary(createErrorRetry(session, "canvas")),
       onError: (error, caught) => reportError(caught ? "render-error" : "uncaught-error", error),
     });
     if (mountMode !== "design") {

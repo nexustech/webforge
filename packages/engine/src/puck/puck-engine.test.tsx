@@ -20,7 +20,7 @@ import { act, Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasEngine, CanvasSize, EngineEdit, Unsubscribe } from "../canvas-engine.js";
 import { pageActions } from "./page-actions.js";
-import { CANVAS_ROOT } from "./puck-dom.js";
+import { CANVAS_INNER, CANVAS_ROOT } from "./puck-dom.js";
 import { createPuckEngine } from "./puck-engine.js";
 import { RENDER_CONTEXT_SOURCES } from "./render-context-sources.js";
 
@@ -1727,6 +1727,98 @@ describe("createPuckEngine's error boundary (R3)", () => {
       "Second",
       "Mended",
     ]);
+
+    engine.destroy();
+    await settle();
+    element.remove();
+  });
+
+  it("keeps the selection as it recovers, and still reports one let go or gone (#2841)", async () => {
+    let tryAgain: () => void = () => {};
+    class Boundary extends Component<{ readonly children: ReactNode }, { failed: boolean }> {
+      override state = { failed: false };
+      static getDerivedStateFromError() {
+        return { failed: true };
+      }
+      override render(): ReactNode {
+        if (!this.state.failed) return this.props.children;
+        tryAgain = () => this.setState({ failed: false });
+        return <p className="t-fallback">Something went wrong</p>;
+      }
+    }
+    const heading = library.components.Heading;
+    if (heading === undefined) throw new Error("No Heading");
+    const throwing: ComponentLibrary = {
+      components: {
+        ...library.components,
+        Heading: {
+          ...heading,
+          render: (props) => {
+            if (textValue(props.values.text) === "Breaks") throw new Error("A broken heading");
+            return heading.render(props);
+          },
+        },
+      },
+    };
+    const element = document.createElement("div");
+    document.body.append(element);
+    const engine = createPuckEngine({ iframe: false });
+    const selections = vi.fn();
+    const [first] = page.content;
+    if (first === undefined) throw new Error("No first heading");
+    const second = { type: "Heading", props: { id: "b", text: "Breaks" } };
+    const failThenRecover = async () => {
+      await act(async () => engine.applyChange({ page: { ...page, content: [first, second] } }));
+      await settle();
+      expect(element.querySelector(".t-fallback")).not.toBeNull();
+      // A try that fails keeps it too.
+      await act(async () => tryAgain());
+      await settle();
+      expect(element.querySelector(".t-fallback")).not.toBeNull();
+      await act(async () => {
+        engine.applyChange({ page });
+        tryAgain();
+      });
+      await settle();
+      expect(element.querySelector(".t-fallback")).toBeNull();
+    };
+    await act(async () => {
+      engine.mount(element, {
+        library: throwing,
+        theme: { ...DEFAULT_THEME, preset: "test" },
+        errorBoundary: Boundary,
+        onError: () => undefined,
+      });
+      engine.loadPage(page, NO_LAYOUT);
+      engine.select("a");
+    });
+    await settle();
+    engine.onSelectionChange(selections);
+    const selected = () => element.querySelectorAll('.wf-outline[data-state="selected"]').length;
+    expect(selected()).toBe(1);
+
+    await failThenRecover();
+    expect(selections).not.toHaveBeenCalled();
+    expect(selected()).toBe(1);
+
+    // A click on the page's empty part lets go of it.
+    await act(async () => element.querySelector<HTMLElement>(CANVAS_INNER)?.click());
+    await settle();
+    expect(selections.mock.calls).toEqual([[null, false]]);
+    expect(selected()).toBe(0);
+
+    // Gone while the message showed.
+    await act(async () => engine.select("a"));
+    await settle();
+    selections.mockClear();
+    await act(async () => engine.applyChange({ page: { ...page, content: [first, second] } }));
+    await settle();
+    await act(async () =>
+      engine.applyChange({ page: { ...page, content: page.content.slice(1) } }),
+    );
+    await act(async () => tryAgain());
+    await settle();
+    expect(selections.mock.calls).toEqual([[null, false]]);
 
     engine.destroy();
     await settle();

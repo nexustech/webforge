@@ -17,6 +17,7 @@ import { APP_SERVICES, createWindowServices, EDITOR_AREAS, WINDOW_AREAS } from "
 import { connectAreas, type WindowContext } from "./editor/areas.js";
 import { Editor, type EditorProps } from "./editor/Editor.js";
 import { createEditorSession, type EditorSession } from "./editor/editor-session.js";
+import { createErrorRetry } from "./editor/error-retry.js";
 import { createSettingsRegistry } from "./editor/settings-registry.js";
 import { useDocument } from "./editor/use-document.js";
 import { CanvasView, PanelControls } from "./editor/window-services.js";
@@ -36,6 +37,7 @@ import { PanelsMenu } from "./shell/PanelsMenu.js";
 import { PanelRegistryProvider } from "./shell/panel-context.js";
 import { createPanelRegistry } from "./shell/panels.js";
 import { createPreferencesStore, usePreferences } from "./shell/preferences-store.js";
+import { PanelRetryContext } from "./shell/RetryingError.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
 import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
@@ -99,6 +101,8 @@ export function App({
       },
     ),
   );
+  // When a panel that failed to draw is tried again (#2870): what it draws follows the site.
+  const [makePanelRetry] = useState(() => () => createErrorRetry(session, "panel"));
   const mode = usePreferences(preferences, (state) => state.mode);
   // Dark or light, as chosen or as the computer is (#1169), shown in the window.
   const theme = useShownTheme(preferences);
@@ -222,37 +226,39 @@ export function App({
                     }
                   />
                   <main className="min-h-0 flex-1">
-                    <ShellLayout
-                      layout={panelLayout}
-                      onLayoutChange={rememberLayout}
-                      editorLevel={editorLevel}
-                      controls={use(PanelControls)}
-                      center={
-                        <div className="flex h-full flex-col">
-                          <CanvasToolbarHost
-                            session={session}
-                            view={use(CanvasView)}
-                            preferences={preferences}
-                          />
-                          <div className="min-h-0 flex-1">
-                            <Editor
+                    <PanelRetryContext value={makePanelRetry}>
+                      <ShellLayout
+                        layout={panelLayout}
+                        onLayoutChange={rememberLayout}
+                        editorLevel={editorLevel}
+                        controls={use(PanelControls)}
+                        center={
+                          <div className="flex h-full flex-col">
+                            <CanvasToolbarHost
                               session={session}
-                              api={api}
-                              areas={EDITOR_AREAS}
-                              {...(createEngine === undefined ? {} : { createEngine })}
+                              view={use(CanvasView)}
                               preferences={preferences}
-                              breadcrumbsEnd={
-                                <SelectedElementToolbar
-                                  session={session}
-                                  preferences={preferences}
-                                />
-                              }
-                              services={services}
                             />
+                            <div className="min-h-0 flex-1">
+                              <Editor
+                                session={session}
+                                api={api}
+                                areas={EDITOR_AREAS}
+                                {...(createEngine === undefined ? {} : { createEngine })}
+                                preferences={preferences}
+                                breadcrumbsEnd={
+                                  <SelectedElementToolbar
+                                    session={session}
+                                    preferences={preferences}
+                                  />
+                                }
+                                services={services}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      }
-                    />
+                        }
+                      />
+                    </PanelRetryContext>
                   </main>
                 </div>
                 {/* While another site opens, from File › Open or the like, a second does nothing:

@@ -11,7 +11,6 @@ import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { EDITOR_AREAS } from "../areas.js";
-import { CanvasErrorBoundary } from "../shell/CanvasErrorBoundary.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
@@ -549,7 +548,7 @@ describe("Editor", () => {
       library: siteLibrary,
       theme: site.theme,
       // An error in the canvas stays there, and becomes a local crash report (R3).
-      errorBoundary: CanvasErrorBoundary,
+      errorBoundary: expect.any(Function),
       onError: expect.any(Function),
     });
     expect(canvas?.querySelector(".editor__canvas-root")).not.toBeNull();

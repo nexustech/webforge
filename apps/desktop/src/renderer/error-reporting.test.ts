@@ -33,6 +33,34 @@ describe("renderer error reporting (R3)", () => {
     expect(JSON.stringify(sent)).not.toMatch(/Rosa|Sites/);
   });
 
+  it("reports an error met while drawing once, however its repeats take turns (#2841)", () => {
+    const { sent, report } = reporter();
+    const failures = [siteError(), new RangeError("Rosa")];
+    for (let turn = 0; turn < 5; turn += 1) {
+      for (const failure of failures) report("render-error", failure);
+    }
+    expect(sent.map(([, error]) => error.name)).toEqual(["TypeError", "RangeError"]);
+
+    // The same errors where nothing tries again are each their own.
+    report("uncaught-error", failures[0]);
+    report("uncaught-error", failures[0]);
+    report("unhandled-rejection", failures[0]);
+    expect(sent).toHaveLength(5);
+  });
+
+  it("forgets the oldest of 20 errors met while drawing", () => {
+    const { sent, report } = reporter();
+    const named = (index: number) => Object.assign(new Error("Rosa"), { name: `Error${index}` });
+    const failures = Array.from({ length: 21 }, (_, index) => named(index));
+    for (const failure of failures) report("render-error", failure);
+    expect(sent).toHaveLength(21);
+
+    report("render-error", failures[20]);
+    expect(sent).toHaveLength(21);
+    report("render-error", failures[0]);
+    expect(sent).toHaveLength(22);
+  });
+
   it("reports what React's error boundaries caught, and what they didn't", () => {
     const { sent, report } = reporter();
     const log = vi.fn();
