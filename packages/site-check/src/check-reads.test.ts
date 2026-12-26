@@ -20,7 +20,7 @@ import type { CheckRule } from "./types.js";
 //   of every title, for each page, reads twice as much of a site twice the size but works four
 //   times as hard;
 // - the inputs that aren't the site (the catalogue, the selectors, the templates' pictures).
-// Only the benchmark catches those, and only once a rule costs 0.1 ms more than its base (CI's
+// Only the benchmark catches those, and only once a rule costs 0.05 ms more than its base (CI's
 // floor): under that, nothing does.
 
 /**
