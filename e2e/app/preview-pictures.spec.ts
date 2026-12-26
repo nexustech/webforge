@@ -226,6 +226,7 @@ test.describe("a site with a Blog", () => {
   async function stylePreviews(page: Page, name: string): Promise<FrameLocator[]> {
     const { layersRow, right } = editor(page);
     await (await layersRow(name)).click();
+    await right.getByRole("tab", { name: "Edit", exact: true }).click();
     await right.getByRole("tab", { name: "Style" }).click();
     await right.getByRole("button", { name: `Style This ${name}…` }).click();
     const dialog = page.getByRole("dialog", { name: `Style this ${name}` });
