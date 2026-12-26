@@ -8,5 +8,6 @@ export const FILE_REFUSALS = [
   "not-file",
   "animated",
   "unreadable",
+  "too-heavy",
   "not-converted",
 ] as const;

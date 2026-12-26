@@ -46,12 +46,22 @@ const atWidth = (size: Size, width: number): Size =>
 const NARROWEST_CROP = { x: 0, y: 0, width: 0, height: 1 };
 
 /** `size`, or with {@link REDUCED_PIXELS} at most if it has more than a site can use. */
-function withFewerPixels(size: Size): Size {
-  if (pixels(size) <= MAX_IMAGE_PIXELS) return size;
-  const shrink = Math.sqrt(REDUCED_PIXELS / pixels(size));
+const withFewerPixels = (size: Size) =>
+  pixels(size) <= MAX_IMAGE_PIXELS ? size : reduced(size, REDUCED_PIXELS);
+
+/**
+ * The size to make a picture whose file came out over Media's 50 MB at `size`, as a detailed photo
+ * made a PNG can: half its pixels, and {@link REDUCED_PIXELS} at most.
+ */
+export const lighterSize = (size: Size): Size =>
+  reduced(size, Math.min(pixels(size) / 2, REDUCED_PIXELS));
+
+/** The largest of `size`'s shape with `most` pixels, fewer than it has. */
+function reduced(size: Size, most: number): Size {
+  const shrink = Math.sqrt(most / pixels(size));
   let width = Math.max(1, Math.min(Math.floor(size.width * shrink), MAX_MADE_WIDTH));
   // Its height is rounded, which can leave it a line over.
-  while (width > 1 && pixels(atWidth(size, width)) > REDUCED_PIXELS) width -= 1;
+  while (width > 1 && pixels(atWidth(size, width)) > most) width -= 1;
   return atWidth(size, width);
 }
 
