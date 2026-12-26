@@ -21,6 +21,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { optionIn } from "@webforge/tools/lib/args";
+import { componentKinds } from "@webforge/tools/lib/component-kinds";
 import { lucideNames } from "@webforge/tools/lib/lucide";
 import { type Names, namesOf } from "@webforge/tools/lib/names";
 import { formatWritten } from "@webforge/tools/lib/run";
@@ -239,21 +240,16 @@ const CATALOGUE = "packages/site-components/src/catalogue";
 const WIDTHS = "packages/site-components/src/content-width.test.tsx";
 const STRINGS = "packages/i18n/src/en/components";
 
-/** The text of each of the catalogue's modules at `root`, its tests and stories aside. */
-function catalogueModules(root: string): string[] {
-  const folder = join(root, CATALOGUE);
-  return readdirSync(folder)
-    .filter((file) => file.endsWith(".tsx") && !/\.(test|stories)\.tsx$/.test(file))
-    .map((file) => readFileSync(join(folder, file), "utf8"));
-}
-
 /**
  * The component types the catalogue's modules at `root` define: the keys of each family's record
  * (`export const heroComponents … = { Hero: hero }`).
  */
 function catalogueTypes(root: string): Set<string> {
   const types = new Set<string>();
-  for (const text of catalogueModules(root)) {
+  const folder = join(root, CATALOGUE);
+  for (const file of readdirSync(folder)) {
+    if (!file.endsWith(".tsx") || /\.(test|stories)\.tsx$/.test(file)) continue;
+    const text = readFileSync(join(folder, file), "utf8");
     for (const record of text.matchAll(/export const \w+Components\b[^=]*=\s*\{([^}]*)\}/g)) {
       for (const key of (record[1] ?? "").matchAll(/(\w+)\s*:/g)) {
         if (key[1] !== undefined) types.add(key[1]);
@@ -261,17 +257,6 @@ function catalogueTypes(root: string): Set<string> {
     }
   }
   return types;
-}
-
-/** The icons the catalogue's modules at `root` give components and presets, each with whose it is. */
-function iconsIn(root: string): Map<string, string> {
-  const icons = new Map<string, string>();
-  for (const text of catalogueModules(root)) {
-    for (const [, key, icon] of text.matchAll(/label: t\("([\w.]+)"\),\s*icon: "([\w-]+)"/g)) {
-      if (key !== undefined && icon !== undefined) icons.set(icon, key);
-    }
-  }
-  return icons;
 }
 
 /**
@@ -383,10 +368,10 @@ export function newComponent(
   if (!lucideNames().has(icon)) {
     throw new Error(`--icon must be a Lucide icon's name now (lucide.dev/icons): no ${icon}`);
   }
-  const taken = iconsIn(root).get(icon);
+  const taken = componentKinds(root).find((kind) => kind.icon === icon);
   if (taken !== undefined) {
     throw new Error(
-      `--icon ${icon} is ${taken}'s already: pick another (docs/extending.md, Icons)`,
+      `--icon ${icon} is ${taken.label}'s already: pick another (docs/extending.md, Icons)`,
     );
   }
   const category = request.category ?? "";

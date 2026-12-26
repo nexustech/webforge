@@ -205,6 +205,10 @@ describe("newComponent", () => {
       'import { basicComponents } from "./basic.js";\n\nexport const siteLibrary = createLibrary(\n  basicComponents,\n);\n',
     );
     writeFileSync(
+      join(root, "packages/site-components/src/catalogue-data.json"),
+      JSON.stringify({ components: { Heading: { label: "Heading", icon: "letter-h" } } }),
+    );
+    writeFileSync(
       join(root, "packages/i18n/src/en/components/index.ts"),
       'import { basic } from "./basic.js";\n\nexport const componentFamilies = { basic } as const;\n\nexport const components = {\n  ...basic,\n} as const;\n',
     );
@@ -238,17 +242,12 @@ describe("newComponent", () => {
 
   it("refuses an icon Lucide doesn't have by that name now, or another component's (#1753)", () => {
     const at = repository();
-    writeFileSync(
-      join(at, "packages/site-components/src/catalogue/basic.tsx"),
-      'const heading = defineComponent({\n  label: t("element.heading"),\n  icon: "letter-h",\n});\n',
-    );
-
     // Its name before Lucide renamed it, too.
     for (const icon of ["no-such-icon", "heading"]) {
       expect(() => newComponent(request({ icon }), at, NO_STEPS), icon).toThrow(`no ${icon}`);
     }
     expect(() => newComponent(request({ icon: "letter-h" }), at, NO_STEPS)).toThrow(
-      "--icon letter-h is element.heading's already",
+      "--icon letter-h is Heading's already",
     );
     expect(existsSync(join(at, "packages/site-components/src/catalogue/price-list.tsx"))).toBe(
       false,
@@ -402,6 +401,7 @@ describe("pnpm new-component", () => {
       "packages/i18n/src/en/components/index.ts",
       "export const componentFamilies = {} as const;\n\nexport const components = {\n} as const;\n",
     );
+    write("packages/site-components/src/catalogue-data.json", '{ "components": {} }\n');
     write("packages/i18n/src/en/components/basic.ts", '{ "category.text": "Text" }\n');
     write("docs/help/elements.md", "---\nid: elements\nupdated: 2026-11-01\n---\n\n# Elements\n");
     write("docs/help/sections.md", "---\nid: sections\nupdated: 2026-11-01\n---\n\n# Sections\n");

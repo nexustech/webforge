@@ -1,8 +1,10 @@
+import { testComponent } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { CATALOGUE } from "./catalogue-data.js";
+import { CATALOGUE, catalogueWith } from "./catalogue-data.js";
 import { componentIcon } from "./component-label.js";
 import { isIconName } from "./icons.js";
+import { withStoredComponents } from "./stored-component.js";
 
 describe("componentIcon (#1753)", () => {
   it("gives a kind its own icon, from the list or the catalogue made of it", () => {
@@ -24,8 +26,11 @@ describe("componentIcon (#1753)", () => {
   });
 
   it("gives every one of a site's own components the same, whatever it is called", () => {
-    const own = { OpeningTimes: { stored: true, icon: "clock" } };
-    expect(componentIcon(own, "OpeningTimes")).toBe("puzzle");
+    const own = [testComponent("openingtimes0000"), testComponent("pricecard0000000")];
+    for (const { type } of own) {
+      expect(componentIcon(withStoredComponents(siteLibrary, own).components, type)).toBe("puzzle");
+      expect(componentIcon(catalogueWith(own), type)).toBe("puzzle");
+    }
   });
 
   it("says a kind the list lacks is one, never an object's own property", () => {

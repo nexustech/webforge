@@ -14,26 +14,19 @@ export function componentLabel(components: Named, type: string): string {
   return kindIn(components, type)?.label ?? t("canvas.cantShow.name");
 }
 
-/** The icon of a site's own component, whichever it is. */
-const OWN_COMPONENT_ICON = "puzzle";
-
 /** The icon of a kind the list lacks, as from a newer version: a box with nothing sure in it. */
 const UNKNOWN_ICON = "square-dashed";
 
 /**
  * The Lucide icon, by name, the editor knows a component of type `type` by (Add, Layers; #1753):
- * its own in `components`. Every one of a site's own components has the same, as a component file
- * names no icon (ADR 0028), and a type the list lacks has one that says so, as
- * {@link componentLabel} does in words.
+ * its own in `components`. A type the list lacks has one that says so, as {@link componentLabel}
+ * does in words.
  */
 export function componentIcon(
-  components: Readonly<
-    Record<string, { readonly icon?: string | undefined; readonly stored?: unknown } | undefined>
-  >,
+  components: Readonly<Record<string, { readonly icon?: string | undefined } | undefined>>,
   type: string,
 ): string {
-  const kind = kindIn(components, type);
-  return kind?.stored === undefined ? (kind?.icon ?? UNKNOWN_ICON) : OWN_COMPONENT_ICON;
+  return kindIn(components, type)?.icon ?? UNKNOWN_ICON;
 }
 
 /**

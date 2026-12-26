@@ -29,9 +29,9 @@ export type ComponentDef = {
   /** Display name, already translated (glossary terms: "Heading", "Section"). */
   readonly label: string;
   /**
-   * The Lucide icon it is known by in the Add panel and Layers ("megaphone"), no other kind's
-   * (#1753). Always set on one {@link defineComponent} made; read it with `componentIcon`, which
-   * answers for a site's own component, which has none (ADR 0028).
+   * The Lucide icon it is known by in the Add panel and Layers, by its current name ("megaphone").
+   * No other kind has the same (#1753): `pnpm icons-check` checks it. A site's own components all
+   * have one icon. Always set on one {@link defineComponent} made.
    */
   readonly icon?: string;
   /** Where it goes; an element when left out. */

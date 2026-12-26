@@ -2,7 +2,7 @@
 // .tsx files give elements against `CLASS_RULES` (#1734): one focus style, and no focus hidden
 // with nothing in its place.
 
-import { checkFolders as checkEach } from "@webforge/tools/lib/files";
+import { checkFolders as checkEach, isSourceFile } from "@webforge/tools/lib/files";
 import { reasonNear } from "@webforge/tools/ui-strings/catalogue";
 import {
   type AstNode,
@@ -160,7 +160,7 @@ export function findClassRuleViolations(
 
 /** Whether a file's class names are checked: sources, not their tests or stories. */
 export function isClassCheckedFile(path: string): boolean {
-  return /\.tsx?$/.test(path) && !/\.(test|stories)\.tsx?$/.test(path) && !path.endsWith(".d.ts");
+  return isSourceFile(path);
 }
 
 /** Checks every file under `folders` against {@link CLASS_RULES}. Paths are relative to `root`. */

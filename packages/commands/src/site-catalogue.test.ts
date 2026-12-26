@@ -26,6 +26,7 @@ function withExtra(): Catalogue {
     },
     [EXTRA]: {
       label: "Opening times strip",
+      icon: "star",
       place: "element",
       fields: { note: { kind: "text", label: "Note" } },
       defaults: { note: "Open every day" },

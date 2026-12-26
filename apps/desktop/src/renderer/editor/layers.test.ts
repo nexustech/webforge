@@ -10,7 +10,8 @@ import {
   type SiteDoc,
   type ThemeAnimations,
 } from "@webforge/model";
-import { type ComponentDef, siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
@@ -96,9 +97,8 @@ describe("layersOf (F-ED-12)", () => {
   });
 
   it("gives each its component's icon, and all of a site's own components one (#1753)", () => {
-    const heading = siteLibrary.components.Heading as ComponentDef;
-    const own = { ...heading, label: "Opening times", stored: { id: "own", contract: 1 } };
-    const library = { components: { ...siteLibrary.components, OpeningTimes: own } };
+    const own = testComponent("openingtimes0000");
+    const library = withStoredComponents(siteLibrary, [own]);
     const layers = layersOf(
       [
         { type: "Hero", props: { id: "h" } },
@@ -106,7 +106,7 @@ describe("layersOf (F-ED-12)", () => {
           type: "Faq",
           props: { id: "f", items: [{ type: "FaqItem", props: { id: "q" } }] },
         },
-        { type: "OpeningTimes", props: { id: "o" } },
+        { type: own.type, props: { id: "o" } },
       ],
       library,
     );

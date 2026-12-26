@@ -411,7 +411,9 @@ jobs:
       - name: Help pages (pnpm help-check)
         run: pnpm help-check
 
+      # The Check job runs it when code changes.
       - name: The table of icons (pnpm icons-check)
+        if: needs.changes.outputs.check != 'true'
         run: pnpm icons-check
 
   secrets:

@@ -13,16 +13,19 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkFolders } from "@webforge/tools/lib/files";
-import { lucideExports } from "@webforge/tools/lib/lucide";
+import { type ComponentKind, componentKinds } from "@webforge/tools/lib/component-kinds";
+import { checkFolders, isSourceFile } from "@webforge/tools/lib/files";
+import { lucideExports, lucideNames } from "@webforge/tools/lib/lucide";
 
 /** The folders whose files draw the editor's icons. */
 const FOLDERS = ["apps/desktop/src", "packages/editor-ui/src", "packages/engine/src"];
 
-/** Names the icons of the kinds with none of their own, which `componentIcon` gives. */
-const FALLBACKS = "packages/site-components/src/component-label.ts";
+/** Name the icons of the kinds the catalogue lacks: a site's own, and one this version hasn't. */
+const FALLBACKS = [
+  "packages/site-components/src/component-label.ts",
+  "packages/site-components/src/stored-data.ts",
+];
 
-const CATALOGUE = "packages/site-components/src/catalogue-data.json";
 const TABLE = "docs/extending.md";
 
 /** What a row's _Where_ says for an icon that means the same in every program. */
@@ -41,9 +44,6 @@ export type IconRow = {
 
 /** An icon a file draws. */
 export type IconUse = { readonly icon: string; readonly file: string };
-
-/** A kind of section or element, or a preset of one, and its icon. */
-export type IconKind = { readonly label: string; readonly icon: string };
 
 /** The rows of the table under `## Icons` in `markdown`. */
 export function iconRows(markdown: string): IconRow[] {
@@ -82,10 +82,6 @@ export function importedIcons(source: string): string[] {
   );
 }
 
-/** Whether a file is checked: the app's own, not its tests or stories. */
-export const isCheckedFile = (name: string): boolean =>
-  /\.tsx?$/.test(name) && !/\.(test|stories|d|test-helper)\.tsx?$/.test(name);
-
 /** Whether `file` is the one a row names by the end of its path. */
 const isNamed = (file: string, name: string) => file === name || file.endsWith(`/${name}`);
 
@@ -93,7 +89,7 @@ const isNamed = (file: string, name: string) => file === name || file.endsWith(`
 export function iconProblems(
   rows: readonly IconRow[],
   uses: readonly IconUse[],
-  kinds: readonly IconKind[],
+  kinds: readonly ComponentKind[],
   known: ReadonlySet<string>,
 ): string[] {
   const problems: string[] = [];
@@ -144,28 +140,22 @@ export function iconProblems(
   return problems;
 }
 
-/** The kinds in `catalogue`, the site components' data, and their presets, with their icons. */
-export function catalogueKinds(catalogue: string): IconKind[] {
-  const { components } = JSON.parse(catalogue) as {
-    readonly components: Readonly<
-      Record<string, IconKind & { readonly presets?: readonly IconKind[] }>
-    >;
-  };
-  return Object.values(components).flatMap((kind) => [kind, ...(kind.presets ?? [])]);
-}
-
 /** Every icon the editor's files under `root` draw, by its current name. */
 async function iconUses(root: string): Promise<IconUse[]> {
   const exported = await lucideExports();
   const drawn = checkFolders(
     FOLDERS.map((folder) => join(root, folder)),
     root,
-    isCheckedFile,
+    isSourceFile,
     (source, file) =>
       importedIcons(source).map((name) => ({ icon: exported.get(name) ?? name, file })),
   );
-  const fallbacks = readFileSync(join(root, FALLBACKS), "utf8").matchAll(/_ICON = "([^"]+)"/g);
-  return [...drawn, ...[...fallbacks].map(([, icon = ""]) => ({ icon, file: FALLBACKS }))];
+  const fallbacks = FALLBACKS.flatMap((file) =>
+    [...readFileSync(join(root, file), "utf8").matchAll(/_ICON = "([^"]+)"/g)].map(
+      ([, icon = ""]) => ({ icon, file }),
+    ),
+  );
+  return [...drawn, ...fallbacks];
 }
 
 /** Checks the repository at `root`, telling the terminal; returns the exit code. */
@@ -173,8 +163,8 @@ export async function runCheck(root: string): Promise<number> {
   const problems = iconProblems(
     iconRows(readFileSync(join(root, TABLE), "utf8")),
     await iconUses(root),
-    catalogueKinds(readFileSync(join(root, CATALOGUE), "utf8")),
-    new Set((await lucideExports()).values()),
+    componentKinds(root),
+    lucideNames(),
   );
   if (problems.length > 0) {
     console.error(

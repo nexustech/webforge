@@ -1,15 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  catalogueKinds,
-  type IconKind,
-  type IconUse,
-  iconProblems,
-  iconRows,
-  importedIcons,
-  isCheckedFile,
-  runCheck,
-} from "./check-icons.js";
+import { type IconUse, iconProblems, iconRows, importedIcons, runCheck } from "./check-icons.js";
+import type { ComponentKind } from "./lib/component-kinds.js";
 
 // `pnpm icons-check` (UI rules §9.3, #1753), on made-up tables: the repository's own is checked by
 // the command, in `check:static` and CI, and once here.
@@ -36,7 +28,7 @@ const EYE_USES: IconUse[] = [
 ];
 const KNOWN = new Set(["eye", "check", "image"]);
 
-const problems = (rows: string[], uses: readonly IconUse[], kinds: readonly IconKind[] = []) =>
+const problems = (rows: string[], uses: readonly IconUse[], kinds: readonly ComponentKind[] = []) =>
   iconProblems(iconRows(table(...rows)), uses, kinds, KNOWN);
 
 describe("iconRows", () => {
@@ -67,19 +59,6 @@ describe("importedIcons", () => {
       'import { SearchIcon } from "./icons.js";',
     ].join("\n");
     expect(importedIcons(source)).toEqual(["EyeIcon", "XIcon", "CheckIcon"]);
-  });
-
-  it("is asked of the app's own files, not their tests and stories", () => {
-    expect(
-      [
-        "Row.tsx",
-        "area.ts",
-        "Row.test.tsx",
-        "Row.stories.tsx",
-        "row.test-helper.ts",
-        "x.css",
-      ].filter(isCheckedFile),
-    ).toEqual(["Row.tsx", "area.ts"]);
   });
 });
 
@@ -137,25 +116,6 @@ describe("iconProblems", () => {
     const shared = ["| `image` | A picture | `a.tsx` | Image |"];
     expect(problems(shared, media, [picture])).toEqual([]);
     expect(problems(shared, media)).toEqual(["image: its row says Image has it, which it doesn't"]);
-  });
-});
-
-describe("catalogueKinds", () => {
-  it("lists each component and its presets", () => {
-    const button = {
-      label: "Button",
-      icon: "b",
-      presets: [{ label: "Booking button", icon: "c" }],
-    };
-    expect(
-      catalogueKinds(JSON.stringify({ components: { Button: button } })).map(({ label, icon }) => [
-        label,
-        icon,
-      ]),
-    ).toEqual([
-      ["Button", "b"],
-      ["Booking button", "c"],
-    ]);
   });
 });
 

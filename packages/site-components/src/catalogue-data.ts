@@ -70,8 +70,8 @@ export type CatalogueField = FieldData;
 /** A component as data: what the Add panel calls it, where it goes, its fields and defaults. */
 export const catalogueComponentSchema = z.strictObject({
   label: z.string(),
-  /** Its Lucide icon, by name; none for a site's own component: read it with `componentIcon`. */
-  icon: z.string().optional(),
+  /** Its Lucide icon, by name. */
+  icon: z.string(),
   place: z.enum(["section", "element", "layout", "child"]),
   category: z.string().optional(),
   advancedOnly: z.literal(true).optional(),
