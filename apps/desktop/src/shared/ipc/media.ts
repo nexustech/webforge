@@ -61,6 +61,7 @@ export const rejectedFileSchema = z.strictObject({
    *   image where a document was (#2752).
    * - `animated`: a moving WebP (#2861).
    * - `unreadable`: a picture that couldn't be decoded.
+   * - `too-heavy`: a picture whose file is over 50 MB once made usable, at the smallest it's made.
    * - `not-converted`: a picture a site can't use as it is, which couldn't be made into one it can:
    *   nothing the picture is to blame for.
    */

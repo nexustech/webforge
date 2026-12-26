@@ -9,6 +9,7 @@ import { assistantCredentialKey, type CredentialStore } from "../credential-stor
 import { onLocalNetwork } from "../network-address.js";
 import { type ChatEndpoint, isLoopback, keySafeAt } from "./chat-client.js";
 import { type ModelList, openRouterModels, serverModels } from "./models.js";
+import type { AssistantEngine, ReplyTarget } from "./reply-target.js";
 
 /**
  * The assistant's providers (ADR 0026 §2), by kind: all the assistant does differently for
@@ -101,10 +102,8 @@ type ProviderChoice = NonNullable<Parameters<AssistantApi["update"]>[0]["provide
 /** Where requests go (§4): this computer, OpenRouter, or a named server by its host. */
 export type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
 
-/** An endpoint ready for `streamChat`, and the model to ask; or why there's none. */
-export type EndpointResult =
-  | { readonly status: "ok"; readonly endpoint: ChatEndpoint; readonly model: string }
-  | { readonly status: AssistantErrorCode };
+/** Where a model call goes, ready to make; or why there's nowhere. */
+export type EndpointResult = ReplyTarget | { readonly status: AssistantErrorCode };
 
 /** What a model call needs besides its provider, from the assistant's settings. */
 type CallSettings = {
@@ -265,19 +264,20 @@ const newerVersion: Provider = {
 };
 
 /** What Copilot's entry asks of its runtime (`copilot-holder.ts`). */
-type CopilotUse = Required<Pick<Provider, "chosen">> & {
+type CopilotEntry = Required<Pick<Provider, "chosen">> & {
   readonly models: () => Promise<ModelList>;
+  readonly engine: (model: string) => AssistantEngine;
 };
 
 /** Where Copilot's requests go. 6.37d gives it a reach of its own, with its own consent. */
 const COPILOT_REACH: ConsentReach = { reach: "server", host: "github.com" };
 
 /**
- * A person's own Copilot subscription (6.37c, ADR 0030), its models listed through
- * `copilot`. In use only where it's offered ({@link providersWith}): 6.37d gives it its status, for
+ * A person's own Copilot subscription (6.37c, ADR 0030), its models listed and
+ * its replies and drafts run through `copilot`. In use only where it's offered ({@link providersWith}): 6.37d gives it its status, for
  * Settings to show.
  */
-const copilotWith = ({ models, chosen }: CopilotUse): Provider => ({
+const copilotWith = ({ models, engine, chosen }: CopilotEntry): Provider => ({
   key: { name: COPILOT_KEY, checkUrl: null, forAddress: false, required: true },
   // OpenRouter's sign-in isn't its own: `github-account.ts` is.
   signsIn: false,
@@ -287,8 +287,8 @@ const copilotWith = ({ models, chosen }: CopilotUse): Provider => ({
   status: () => ({ kind: "newer-version" }),
   models,
   chosen,
-  // Its replies and drafts come with its engine, 6.37c's second part.
-  endpoint: async () => ({ status: "failed" }),
+  // No price goes with it: a plan's use isn't counted in the month's spend.
+  endpoint: async (_credentials, { model }) => ({ status: "ok", engine: engine(model), model }),
 });
 
 /** The provider each kept setting names. */
@@ -298,7 +298,7 @@ export type ProviderOf = (settings: KeptProvider) => Provider;
  * The providers, with Copilot where it's offered. Where it isn't, `copilot` is undefined, and its
  * settings read as those of a provider only a newer version knows.
  */
-export function providersWith(copilot: CopilotUse | undefined): ProviderOf {
+export function providersWith(copilot: CopilotEntry | undefined): ProviderOf {
   if (copilot === undefined) return alwaysOffered;
   const provider = copilotWith(copilot);
   return (settings) => (settings.kind === "copilot" ? provider : alwaysOffered(settings));

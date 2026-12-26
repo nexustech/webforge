@@ -6,6 +6,7 @@ import { canvasChannels } from "../shared/ipc/canvas.js";
 import { clipboardChannels } from "../shared/ipc/clipboard.js";
 import type { ImplOf, IpcChannels } from "../shared/ipc-api.js";
 import { fakeIpc, TEST_APP_URL } from "./fake-ipc.test-helper.js";
+import { firstUse } from "./first-use.js";
 import { IPC_FAILED, registerDomain, registerDomainAtFirstUse } from "./ipc.js";
 
 /**
@@ -238,11 +239,12 @@ describe("registerDomainAtFirstUse (#2884)", () => {
     const loads: PromiseWithResolvers<ImplOf<typeof testChannels>>[] = [];
     const ran: string[] = [];
     const fake = fakeIpc();
-    registerDomainAtFirstUse(fake.ipc, isTrusted, testChannels, () => {
+    const used = firstUse(() => {
       const next = Promise.withResolvers<ImplOf<typeof testChannels>>();
       loads.push(next);
       return next.promise;
     });
+    registerDomainAtFirstUse(fake.ipc, isTrusted, testChannels, used);
     const impl = {
       echo: (text: string) => {
         ran.push(text);
