@@ -51,6 +51,34 @@ describe("the carousel's frame (#1646)", () => {
     expect(document.querySelector("button")?.hasAttribute("data-wf-carousel-play")).toBe(true);
   });
 
+  it.each([
+    ["none", undefined],
+    ["above", "data-wf-carousel-previous"],
+    ["under", "data-wf-carousel-track"],
+  ] as const)("draws one hidden dot for its script, or none: %s", (dots, after) => {
+    const { document } = frame({ dots });
+    const group = document.querySelector("[data-wf-carousel-dots]");
+
+    // Straight after the previous button, or after the strip.
+    expect(group?.previousElementSibling?.hasAttribute(after ?? "")).toBe(
+      after === undefined ? undefined : true,
+    );
+    if (after === undefined) return;
+    expect(group?.hasAttribute("hidden")).toBe(true);
+    expect(group?.querySelectorAll("button")).toHaveLength(1);
+    expect(group?.getAttribute("aria-label")).toBe("Choose a slide");
+  });
+
+  it("has a fading strip's classes only when it fades", () => {
+    const strip = (change: "slide" | "fade") =>
+      frame({ change }).document.querySelector("[data-wf-carousel-track]")?.className;
+
+    expect(strip("slide")).not.toContain("data-fading");
+    expect(strip("fade")).toContain("data-fading:grid");
+    // The strip's own stay, for a visitor without scripts.
+    expect(strip("fade")?.startsWith(strip("slide") ?? "none")).toBe(true);
+  });
+
   it("moves any children with the carousel's script, each named as a slide", () => {
     const window = frame();
     const { document } = window;

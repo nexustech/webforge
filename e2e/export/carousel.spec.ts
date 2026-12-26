@@ -1,0 +1,319 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Locator, Page } from "@playwright/test";
+import { ended } from "./exported-site.js";
+import { CAROUSEL_SITE } from "./sites/carousel.js";
+import { expect, openSite, test } from "./test.js";
+
+// The Carousel's dots and its fade on an exported site, opened from disk (#1543), and its last stop
+// at the strip's end (#1646). The strip, its buttons and autoplay are exported-site.spec.ts's.
+
+/** Opens the site's page `name` and finds its Carousel's parts. */
+async function open(page: Page, name: string, width = 1280, height = 800) {
+  await page.setViewportSize({ width, height });
+  await openSite(page, CAROUSEL_SITE, `${name}.html`);
+  const carousel = page.getByRole("region", { name: "Our work" });
+  const dots = carousel.getByRole("group", { name: "Choose a slide" });
+  return {
+    carousel,
+    track: carousel.locator("[data-wf-carousel-track]"),
+    status: carousel.locator("[data-wf-carousel-status]"),
+    button: (label: string) => carousel.getByRole("button", { name: label, exact: true }),
+    dots,
+    /** The dot marked as the one in view. */
+    marked: dots.locator('[aria-current="true"]'),
+    slides: carousel.locator("[data-wf-carousel-track] > *"),
+    after: page.getByText("After the slides"),
+  };
+}
+
+const box = async (locator: Locator) => {
+  const found = await locator.boundingBox();
+  if (found === null) throw new Error("Not visible");
+  return found;
+};
+
+/** How far `after` starts below the bottom of `track`. */
+const spaceUnder = async (track: Locator, after: Locator) => {
+  const [above, below] = [await box(track), await box(after)];
+  return below.y - (above.y + above.height);
+};
+
+for (const [name, place] of [
+  ["index", "above"],
+  ["under", "under"],
+] as const) {
+  test(`has a dot for each slide ${place} the slides, which goes there and keeps the focus`, async ({
+    page,
+  }) => {
+    const { carousel, dots, marked, status, track, button } = await open(page, name);
+
+    await expect(dots.getByRole("button")).toHaveCount(5);
+    await expect(marked).toHaveAccessibleName("Slide 1 of 5");
+    const [strip, row] = [await box(track), await box(dots)];
+    if (place === "above") expect(row.y + row.height).toBeLessThanOrEqual(strip.y);
+    else expect(row.y).toBeGreaterThanOrEqual(strip.y + strip.height);
+
+    const third = button("Slide 3 of 5");
+    await third.focus();
+    const scrolled = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("Enter");
+    await expect(status).toHaveText("3 of 5");
+    await expect(marked).toHaveAccessibleName("Slide 3 of 5");
+    await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(1);
+    // The focus, the page and the dots all stay where they were.
+    await expect(third).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+    // The arrow keys work from a dot too, and the buttons go round past the end.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(marked).toHaveAccessibleName("Slide 5 of 5");
+    await button("Next slide").click();
+    await expect(marked).toHaveAccessibleName("Slide 1 of 5");
+
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await expect(carousel).toBeVisible();
+  });
+}
+
+test("has a dot for each page of logos, as many as the width has room for, the last one whole", async ({
+  page,
+}) => {
+  const { dots, marked, track, slides, button, status } = await open(page, "logos");
+
+  await expect(dots.getByRole("button")).toHaveCount(3);
+  await button("Slides 7 to 10 of 10").click();
+  await expect(status).toHaveText("7 to 10 of 10");
+  // The last logo isn't cut at the strip's edge (#1646).
+  const cut = async () => {
+    const [strip, last] = [await box(track), await box(slides.last())];
+    return last.x + last.width - (strip.x + strip.width);
+  };
+  await expect.poll(cut).toBeLessThanOrEqual(1);
+  await button("Previous slide").click();
+  await expect(marked).toHaveAccessibleName("Slides 5 to 8 of 10");
+
+  // A phone shows two at once: other places to stop, so other dots.
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(dots.getByRole("button")).toHaveCount(5);
+  await button("Slides 9 to 10 of 10").click();
+  await expect.poll(cut).toBeLessThanOrEqual(1);
+});
+
+for (const name of ["many-above", "many-under"]) {
+  test(`wraps twelve dots on a phone, each large enough to tap (${name})`, async ({ page }) => {
+    const { dots, button } = await open(page, name, 375);
+
+    const all = dots.getByRole("button");
+    await expect(all).toHaveCount(12);
+    const boxes = await all.evaluateAll((each) =>
+      each.map((dot) => {
+        const { width, height, top } = dot.getBoundingClientRect();
+        return { width, height, top };
+      }),
+    );
+    for (const { width, height } of boxes) {
+      expect(width).toBeGreaterThanOrEqual(32);
+      expect(height).toBeGreaterThanOrEqual(32);
+    }
+    expect(new Set(boxes.map(({ top }) => top)).size).toBe(2);
+    const sideways = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(await sideways()).toBeLessThanOrEqual(0);
+    await button("Slide 12 of 12").click();
+    await expect(button("Slide 12 of 12")).toHaveAttribute("aria-current", "true");
+    expect(await sideways()).toBeLessThanOrEqual(0);
+  });
+}
+
+test("shows dots above the slides on the first screen, however tall the picture", async ({
+  page,
+}) => {
+  const { dots, track } = await open(page, "full", 1920, 1080);
+
+  // The picture alone nearly fills the screen: under it, the dots would start below.
+  const strip = await box(track);
+  expect(strip.y + strip.height).toBeGreaterThan(1080 - 32);
+  await expect(dots).toBeInViewport({ ratio: 1 });
+});
+
+test.describe("the order of Tab", () => {
+  // WebKit on Windows and macOS leaves buttons out of Tab, as a setting of the system's.
+  test.skip(({ browserName }) => browserName === "webkit", "WebKit's Tab leaves buttons out");
+
+  for (const [name, order] of [
+    ["index", ["Previous slide", "Slide 1 of 5", "Slide 5 of 5", "Next slide", "Slides"]],
+    ["under", ["Previous slide", "Next slide", "Slides", "Slide 1 of 5", "Slide 5 of 5"]],
+    ["fading-above", ["Previous slide", "Slide 1 of 5", "Slide 5 of 5", "Next slide"]],
+    ["fading-under", ["Previous slide", "Next slide", "Slide 1 of 10", "Slide 10 of 10"]],
+  ] as const) {
+    test(`is the order on screen (${name})`, async ({ page }) => {
+      const { carousel, button } = await open(page, name);
+      await button("Previous slide").focus();
+      const reached: (string | null)[] = [];
+      for (;;) {
+        const label = await carousel.evaluate((root) => {
+          const at = document.activeElement;
+          return root.contains(at) ? (at?.getAttribute("aria-label") ?? "") : null;
+        });
+        if (label === null) break;
+        reached.push(label);
+        await page.keyboard.press("Tab");
+      }
+      // The first and the last dot stand for the rest.
+      expect(
+        reached.filter(
+          (label) => !/^Slide ([2-9]) of (5|10)$/.test(label ?? "") || label === "Slide 5 of 5",
+        ),
+      ).toEqual([...order]);
+    });
+  }
+});
+
+test.describe("fading", () => {
+  // About motion itself: one slide fading into the next (#1493).
+  test.use({ motion: true, reducedMotion: "no-preference" });
+
+  test("fades from one slide to the next in one place, and round past the end", async ({
+    page,
+  }) => {
+    const { slides, track, button, status, marked } = await open(page, "fading-above");
+    const [first, second] = [slides.nth(0), slides.nth(1)];
+    await expect(track).toHaveAttribute("data-fading", "");
+    // Nothing fades as the page opens.
+    expect((await ended(second, ["opacity"])).transitions).toEqual([]);
+    expect((await ended(second, ["opacity"])).style.opacity).toBe("0");
+
+    // Read as it starts, in one go: both are part-way.
+    const during = await carouselMove(page);
+    expect(during.transitions).toEqual(["opacity", "opacity"]);
+    await expect(status).toHaveText("2 of 5");
+    expect((await ended(first, ["opacity"])).style.opacity).toBe("0");
+    expect((await ended(second, ["opacity"])).style.opacity).toBe("1");
+    await expect(first).toHaveAttribute("inert", "");
+    const [one, two] = [await box(first), await box(second)];
+    expect(two).toEqual(one);
+
+    await button("Previous slide").click();
+    await button("Previous slide").click();
+    await expect(marked).toHaveAccessibleName("Slide 5 of 5");
+    await expect(slides.nth(4)).not.toHaveAttribute("inert");
+    expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
+  });
+
+  test("changes at once for a visitor who prefers reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { slides } = await open(page, "fading-above");
+
+    expect((await carouselMove(page)).transitions).toEqual([]);
+    expect(await slides.nth(1).evaluate((slide) => getComputedStyle(slide).opacity)).toBe("1");
+  });
+
+  test("plays by itself, and pauses while the pointer or the focus is on it, dots included", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const { carousel, slides, button } = await open(page, "playing");
+    const current = () => carousel.getAttribute("data-current");
+
+    await page.clock.runFor(5_000);
+    await expect.poll(current).toBe("1");
+    await expect(slides.nth(1)).not.toHaveAttribute("inert");
+    await carousel.hover();
+    await page.clock.runFor(10_000);
+    expect(await current()).toBe("1");
+    await page.mouse.move(0, 0);
+    await button("Slide 3 of 3").focus();
+    await page.clock.runFor(10_000);
+    expect(await current()).toBe("1");
+  });
+});
+
+/**
+ * Presses Next on the page's Carousel and says what's then changing on its first two slides, in one
+ * go: a transition read a round trip later may have ended.
+ */
+function carouselMove(page: Page) {
+  return page.evaluate(() => {
+    document.querySelector<HTMLElement>("[data-wf-carousel-next]")?.click();
+    const track = document.querySelector("[data-wf-carousel-track]");
+    return {
+      transitions: [...(track?.children ?? [])]
+        .slice(0, 2)
+        .flatMap((slide) => slide.getAnimations())
+        .map((animation) =>
+          animation instanceof CSSTransition ? animation.transitionProperty : "other",
+        ),
+    };
+  });
+}
+
+test("loads a fading Carousel's pictures as they're reached, not all at once", async ({ page }) => {
+  const { slides, button } = await open(page, "fading-under", 375);
+  const loaded = () =>
+    slides.evaluateAll((all) =>
+      all.flatMap((slide, index) => {
+        const image = slide.querySelector("img");
+        return image?.complete === true && image.naturalWidth > 0 ? [index] : [];
+      }),
+    );
+
+  await expect.poll(loaded).toEqual(expect.arrayContaining([0, 1, 9]));
+  expect((await loaded()).length).toBeLessThan(10);
+  // One far from the first: it and those beside it load as it's shown.
+  await button("Slide 6 of 10").click();
+  await expect.poll(loaded).toEqual(expect.arrayContaining([4, 5, 6]));
+  await expect(slides.nth(5)).toBeInViewport();
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+  // Only Chromium takes a finger's drag from a test (its DevTools protocol).
+  test.skip(({ browserName }) => browserName !== "chromium", "No way to drag a finger here");
+
+  test("a swipe across a fading Carousel moves it, and one up the page scrolls the page", async ({
+    page,
+  }) => {
+    const { track, status, carousel } = await open(page, "fading-under", 375, 400);
+    const cdp = await page.context().newCDPSession(page);
+    const { x, y, width, height } = await box(track);
+    const [cx, cy] = [x + width / 2, y + height / 2];
+    const drag = async (dx: number, dy: number) => {
+      const point = (part: number) => [{ x: cx + dx * part, y: cy + dy * part }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(0) });
+      for (const part of [0.25, 0.5, 0.75, 1]) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(part) });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+
+    await drag(-120, 5);
+    await expect(status).toHaveText("2 of 10");
+    await drag(120, 5);
+    await expect(status).toHaveText("1 of 10");
+    await drag(5, -100);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await carousel.getAttribute("data-current")).toBe("0");
+  });
+});
+
+test.describe("without scripts", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("shows no dots and leaves no gap for them, and a fading Carousel is a strip that scrolls", async ({
+    page,
+  }) => {
+    const off = await open(page, "off");
+    const space = await spaceUnder(off.track, off.after);
+
+    const under = await open(page, "under");
+    await expect(under.dots).toBeHidden();
+    expect(await spaceUnder(under.track, under.after)).toBeCloseTo(space, 1);
+
+    const fading = await open(page, "fading-under");
+    expect(await spaceUnder(fading.track, fading.after)).toBeCloseTo(space, 1);
+    const [first, second] = [await box(fading.slides.nth(0)), await box(fading.slides.nth(1))];
+    expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+    await expect(fading.track).toHaveAttribute("tabindex", "0");
+  });
+});

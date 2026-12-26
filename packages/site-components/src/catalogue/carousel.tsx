@@ -1,6 +1,11 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { createContext, useContext } from "react";
-import { CAROUSEL_SLIDE_CLASSES, CarouselFrame } from "../carousel-frame.js";
+import {
+  CAROUSEL_CHANGES,
+  CAROUSEL_DOTS,
+  CAROUSEL_SLIDE_CLASSES,
+  CarouselFrame,
+} from "../carousel-frame.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD, SectionWidthContext } from "../frame.js";
@@ -28,8 +33,8 @@ const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
 /**
  * Slides of images, testimonials or logos (2.10, G9): one image after another in a strip that
  * swipes and scrolls by itself without JavaScript, its slides snapping into place. `webforge.js`'s
- * "carousel" behaviour adds the previous and next buttons, the arrow keys and, if it is set to play
- * automatically, a button to stop it (WCAG 2.2.2); it never plays when the visitor prefers reduced
+ * "carousel" behaviour adds the previous and next buttons, the arrow keys, the dots and the fade if
+ * it has them (#1543) and, if it is set to play automatically, a button to stop it (WCAG 2.2.2); it never plays when the visitor prefers reduced
  * motion, and pauses while the pointer or the focus is on it. On the canvas each slide shows, one
  * under another, to be edited.
  */
@@ -40,6 +45,20 @@ const carousel = defineComponent({
   fields: {
     label: { kind: "text", label: t("field.carouselLabel") },
     slides: { kind: "slot", label: t("field.slides"), allow: ["CarouselSlide"] },
+    dots: {
+      kind: "select",
+      label: t("field.carouselDots"),
+      help: t("field.carouselDots.help"),
+      options: optionsOf("field.carouselDots.", CAROUSEL_DOTS),
+    },
+    // Logos always slide: several are in view at once, and fading shows one slide.
+    change: {
+      kind: "select",
+      label: t("field.carouselChange"),
+      help: t("field.carouselChange.help"),
+      options: optionsOf("field.carouselChange.", CAROUSEL_CHANGES),
+      shownWhen: (values) => values.variant !== "logos",
+    },
     autoplay: {
       kind: "toggle",
       label: t("field.autoplay"),
@@ -54,7 +73,14 @@ const carousel = defineComponent({
     },
     margin: MARGIN_FIELD,
   },
-  defaults: { label: t("starter.carouselLabel"), slides: [], autoplay: false, interval: "7" },
+  defaults: {
+    label: t("starter.carouselLabel"),
+    slides: [],
+    dots: "none",
+    change: "slide",
+    autoplay: false,
+    interval: "7",
+  },
   // Its previews show slides to see its look against (#1450): three, each saying what it's for.
   sample: {
     slides: starterItems(
@@ -74,6 +100,8 @@ const carousel = defineComponent({
         siteText={context.siteText}
         className={marginClasses(values.margin).trim()}
         layout={values.variant}
+        dots={values.dots}
+        change={values.variant === "logos" ? "slide" : values.change}
         autoplayMs={values.autoplay ? Number(values.interval) * 1000 : undefined}
       >
         <CarouselLayoutContext value={values.variant}>

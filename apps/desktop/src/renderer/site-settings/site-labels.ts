@@ -26,7 +26,7 @@ const PLACES: readonly (readonly [RegExp, LabelPlace])[] = [
     "blog",
   ],
   [
-    /^siteText\.(carousel|slide|slideOf|slidesOf|slides|previousSlide|nextSlide|stopSlides|startSlides)$/,
+    /^siteText\.(carousel|slide|slideOf|slidesOf|slides|goToSlides?|chooseSlide|previousSlide|nextSlide|stopSlides|startSlides)$/,
     "carousel",
   ],
   [/^siteText\.consent\./, "consent"],

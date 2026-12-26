@@ -12,6 +12,17 @@ export const carousel = {
   "field.carouselLabel": "Name for screen readers",
   "field.slides": "Slides",
   "field.slideName": "Name",
+  "field.carouselDots": "Dots",
+  "field.carouselDots.help":
+    "They show visitors where they are, and take them to a slide. On a full-width Carousel, dots under the slides can start off the bottom of the screen. See them in Preview.",
+  "field.carouselDots.none": "Off",
+  "field.carouselDots.above": "Above the slides",
+  "field.carouselDots.under": "Under the slides",
+  "field.carouselChange": "Change by",
+  "field.carouselChange.help":
+    "How one slide gives way to the next. For visitors who prefer less motion, it changes at once. See it in Preview.",
+  "field.carouselChange.slide": "Sliding",
+  "field.carouselChange.fade": "Fading",
   "field.autoplayGroup": "Autoplay",
   "field.autoplay": "Play automatically",
   "field.autoplay.help":
@@ -28,6 +39,10 @@ export const carousel = {
   "siteText.slidesOf": "{from} to {to} of {total}",
   // The strip that holds the slides, which the keyboard scrolls.
   "siteText.slides": "Slides",
+  // A dot that goes to a slide, or to several in view at once (logos), and what the dots are for.
+  "siteText.goToSlide": "Slide {n} of {total}",
+  "siteText.goToSlides": "Slides {from} to {to} of {total}",
+  "siteText.chooseSlide": "Choose a slide",
   "siteText.previousSlide": "Previous slide",
   "siteText.nextSlide": "Next slide",
   "siteText.stopSlides": "Stop the slides",

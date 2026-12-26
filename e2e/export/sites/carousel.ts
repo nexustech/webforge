@@ -1,0 +1,84 @@
+import { expect } from "@playwright/test";
+import type { NodeDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
+import { blackPng, sampleSite } from "@webforge/test-utils";
+import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
+
+/** The pictures, one a slide, so a page's loaded ones can be told apart. */
+const PICTURES = 10;
+
+let ids = 0;
+const node = (type: string, props: Readonly<Record<string, unknown>>) =>
+  testNode(type, `carousel-${++ids}`, props);
+
+/** `count` slides, each with a picture of its own while there are any, a text and a name. */
+const slides = (count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    node("CarouselSlide", {
+      image: { mediaId: `photo-${index % PICTURES}`, alt: `Picture ${index + 1}` },
+      text: `Slide ${index + 1}`,
+      name: `Name ${index + 1}`,
+    }),
+  );
+
+/** A page's content: a Carousel in a Section, with a paragraph straight after it. */
+const page = (
+  count: number,
+  props: Readonly<Record<string, unknown>>,
+  section: Readonly<Record<string, unknown>> = {},
+): NodeDoc[] => [
+  node("Section", {
+    contentWidth: "wide",
+    ...section,
+    content: [
+      node("Carousel", { label: "Our work", slides: slides(count), ...props }),
+      node("Text", { text: "<p>After the slides</p>" }),
+    ],
+  }),
+];
+
+/** Each page's file, without `.html`, and what's on it. The first is the site's home page. */
+const PAGES: Readonly<Record<string, NodeDoc[]>> = {
+  index: page(5, { dots: "above" }),
+  under: page(5, { dots: "under" }),
+  off: page(5, {}),
+  // In reversed colours, for axe.
+  "fading-above": page(5, { dots: "above", change: "fade" }, { colors: "inverse" }),
+  "fading-under": page(PICTURES, { dots: "under", change: "fade" }),
+  playing: page(3, { dots: "under", change: "fade", autoplay: true, interval: "5" }),
+  logos: page(10, { variant: "logos", dots: "above" }),
+  "many-above": page(12, { variant: "testimonials", dots: "above" }),
+  "many-under": page(12, { variant: "testimonials", dots: "under" }),
+  full: page(3, { dots: "above" }, { contentWidth: "full" }),
+};
+
+/** A page for each way a Carousel can have dots and change its slides (#1543, #1646). */
+export const CAROUSEL_SITE: FixtureSite = {
+  title: "export a page for each way a Carousel can have dots and change (#1543)",
+  dir: siteDir("carousel"),
+  async build(dir) {
+    const sample = sampleSite();
+    const [home] = sample.pages;
+    if (home === undefined) throw new Error("The fixture site has no home");
+    const pages = await exportThroughPipeline(
+      {
+        ...sample,
+        media: Array.from({ length: PICTURES }, (_, index) => ({
+          id: `photo-${index}`,
+          name: `photo-${index}`,
+          mimeType: "image/png",
+          // Each a different size: the same bytes would be one file.
+          data: blackPng(1600 + index, 900),
+        })),
+        documents: [],
+        pages: Object.entries(PAGES).map(([name, content], index) => ({
+          ...home,
+          ...(index === 0 ? {} : { id: name, path: name, title: name }),
+          doc: { root: { props: {} }, content },
+        })),
+      },
+      dir,
+    );
+    expect(pages).toHaveLength(Object.keys(PAGES).length);
+  },
+};

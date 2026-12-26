@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fireEvent, within } from "storybook/test";
+import { runBehaviours } from "../stories/run-behaviours.js";
 import { SiteNodes } from "../stories/site-nodes.js";
 
 const meta = {
@@ -69,5 +71,102 @@ export const Logos: Story = {
         name,
       })),
     ),
+  },
+};
+
+/** The Carousel twice, once with its dots above the slides and once with them under (#1543). */
+const withDots = (
+  variant: string,
+  slides: readonly Record<string, unknown>[],
+  section: Record<string, unknown> = {},
+): Story => ({
+  args: {
+    nodes: ["above", "under"].map((dots) => ({
+      type: "Section",
+      props: {
+        id: `section-${dots}`,
+        contentWidth: "medium",
+        ...section,
+        content: [
+          {
+            type: "Carousel",
+            props: {
+              id: `carousel-${dots}`,
+              label: `Dots ${dots} the slides`,
+              variant,
+              dots,
+              slides: slides.map((props, index) => ({
+                type: "CarouselSlide",
+                props: { id: `${dots}-${index + 1}`, name: "", text: "", ...props },
+              })),
+            },
+          },
+        ],
+      },
+    })),
+  },
+  play: () => runBehaviours("carousel"),
+});
+
+const CAKES = [
+  { image: { mediaId: "landscape", alt: "The hills behind the bakery" }, text: "Our view." },
+  { image: { mediaId: "photo", alt: "Cakes in the window" }, text: "Cakes to order." },
+  { image: { mediaId: "photo", alt: "The shop at night" }, text: "Open until 6pm." },
+];
+
+/** Dots, a slide each, with the first marked by its shape as well as its colour (#1543). */
+export const ImagesWithDots: Story = withDots("images", CAKES);
+
+/** Dots under and above quotes, in reversed colours, which the dots follow (#1543). */
+export const TestimonialsWithDots: Story = withDots(
+  "testimonials",
+  [
+    { text: "The best sourdough in Hightown, and the friendliest welcome.", name: "Sam Patel" },
+    { text: "They made our wedding cake. Everyone asked where it came from.", name: "Ana Ruiz" },
+  ],
+  { colors: "inverse" },
+);
+
+/** Dots, one for each page of logos: three with four in view, five on a phone (#1543). */
+export const LogosWithDots: Story = withDots(
+  "logos",
+  Array.from({ length: 10 }, (_, index) => ({
+    image: { mediaId: "logo", alt: `Client ${index + 1}` },
+    name: `Client ${index + 1}`,
+  })),
+);
+
+/** One that fades, on its second slide: in the first one's place, its dot marked (#1543). */
+export const Fading: Story = {
+  args: {
+    nodes: [
+      {
+        type: "Section",
+        props: {
+          id: "section",
+          contentWidth: "medium",
+          content: [
+            {
+              type: "Carousel",
+              props: {
+                id: "carousel-fading",
+                label: "Our bakery",
+                variant: "images",
+                dots: "under",
+                change: "fade",
+                slides: [CAKES[1], CAKES[0], CAKES[2]].map((props, index) => ({
+                  type: "CarouselSlide",
+                  props: { id: `slide-${index + 1}`, name: "", ...props },
+                })),
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    runBehaviours("carousel");
+    await fireEvent.click(within(canvasElement).getByRole("button", { name: "Next slide" }));
   },
 };

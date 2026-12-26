@@ -143,6 +143,9 @@
 // Where several slides show at once (logos), the buttons move by what's in view, the last page
 // full rather than one logo alone, and say which slides show ("5 to 8 of 10"); one marked
 // `data-wf-carousel-step="item"` moves by one slide instead.
+// One with dots has one for each place the buttons stop, to see where it is and go there; its buttons
+// then go from dot to dot. One that fades has every slide in one place, only the current one
+// showing and in reach, and moves on a swipe of its own, as there's no strip to scroll.
 // One set to play automatically moves on every few seconds, with a button to stop it that comes
 // first (WCAG 2.2.2); it pauses while the pointer or the focus is in it, and never plays when the
 // visitor prefers reduced motion.
@@ -156,22 +159,26 @@
    * a second for one slide on a busy machine.
    */
   const ARRIVE = 3000;
+  /** A swipe at least this long, in CSS pixels, moves a carousel that fades. */
+  const SWIPE = 50;
+  /** How long after a swipe a click is still its own, in ms: it opens no link on the slide. */
+  const CLICK = 300;
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
   for (const root of document.querySelectorAll("[data-wf-carousel]")) {
     const track = root.querySelector("[data-wf-carousel-track]");
     const controls = root.querySelector("[data-wf-carousel-controls]");
     const status = root.querySelector("[data-wf-carousel-status]");
+    const dots = root.querySelector("[data-wf-carousel-dots]");
+    const fades = root.hasAttribute("data-wf-carousel-fade");
     if (!(root instanceof HTMLElement) || !(track instanceof HTMLElement)) {
       continue;
     }
     const slides = [...track.children].filter((slide) => slide instanceof HTMLElement);
     const total = slides.length;
     /** "2 of 5", from the carousel's own wording. */
-    const position = (/** @type {number} */ index) =>
-      (root.dataset.slideOf ?? "{n} of {total}")
-        .replace("{n}", String(index + 1))
-        .replace("{total}", String(total));
+    const position = (/** @type {number} */ index, one = root.dataset.slideOf) =>
+      (one ?? "{n} of {total}").replace("{n}", String(index + 1)).replace("{total}", String(total));
     /** How many slides show at once: one, or several logos. */
     const inView = () => {
       const [first, second] = slides;
@@ -182,12 +189,17 @@
     };
     /**
      * What shows from slide `index`: "2 of 5", or "5 to 8 of 10" when several do; from the last
-     * place the strip can stop, everything to the end.
+     * place the strip can stop, everything to the end. In the carousel's own wording, or a dot's.
      */
-    const showing = (/** @type {number} */ index, /** @type {boolean} */ atEnd) => {
+    const showing = (
+      /** @type {number} */ index,
+      /** @type {boolean} */ atEnd,
+      one = root.dataset.slideOf,
+      several = root.dataset.slidesOf,
+    ) => {
       const to = atEnd ? total : Math.min(index + inView(), total);
-      if (to === index + 1) return position(index);
-      return (root.dataset.slidesOf ?? "{from} to {to} of {total}")
+      if (to === index + 1) return position(index, one);
+      return (several ?? "{from} to {to} of {total}")
         .replace("{from}", String(index + 1))
         .replace("{to}", String(to))
         .replace("{total}", String(total));
@@ -225,13 +237,15 @@
     const oneByOne = root.dataset.wfCarouselStep === "item";
     /**
      * The slides a move can stop at, first to last: every one, or a page of what's in view apart,
-     * counted from the current slide, the last page full.
+     * the last page full. The pages are counted from the first slide when each has a dot, and from
+     * the current one otherwise.
      */
     const stops = () => {
       const last = lastStart();
       const step = oneByOne ? 1 : inView();
       const found = [0];
-      for (let at = Math.min(current, last) % step; at < last; at += step) {
+      const from = dots === null ? Math.min(current, last) % step : 0;
+      for (let at = from; at < last; at += step) {
         if (at > 0) found.push(at);
       }
       if (last > 0) found.push(last);
@@ -250,9 +264,73 @@
     let heading = null;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let arriving;
+    /** Marks the dot of the stop it's at. */
+    const markDot = () => {
+      const at = stops().filter((stop) => stop <= current).length - 1;
+      [...(dots?.children ?? [])].forEach((dot, index) => {
+        if (index === at) dot.setAttribute("aria-current", "true");
+        else dot.removeAttribute("aria-current");
+      });
+    };
+    /**
+     * Draws a dot for each stop, named by what it shows: copies of the first, added and taken away
+     * at the end, so a dot with the focus keeps it unless its stop has gone.
+     */
+    const drawDots = () => {
+      const first = dots?.firstElementChild;
+      if (!(dots instanceof HTMLElement) || first == null) return;
+      const list = stops();
+      while (dots.children.length < list.length) dots.append(first.cloneNode(true));
+      while (dots.children.length > list.length) {
+        const gone = dots.lastElementChild;
+        const previous = gone?.previousElementSibling;
+        if (gone === document.activeElement && previous instanceof HTMLElement) previous.focus();
+        gone?.remove();
+      }
+      list.forEach((stop, index) => {
+        const name = showing(
+          stop,
+          stop === lastStart(),
+          dots.dataset.labelOne,
+          dots.dataset.labelSeveral,
+        );
+        dots.children[index]?.setAttribute("aria-label", name);
+      });
+      // One stop (logos that all fit): nowhere to go.
+      dots.hidden = list.length < 2;
+      markDot();
+    };
+    /**
+     * Shows slide `index` of a carousel that fades: the others are out of view and out of reach.
+     * Its neighbours are brought in too, so their pictures are ready for the next move. A slide
+     * brought in loads its pictures at once: WebKit doesn't notice that they've come near.
+     */
+    const fadeTo = (/** @type {number} */ index) => {
+      for (const near of [index, (index + 1) % total, (index - 1 + total) % total]) {
+        const slide = slides[near];
+        if (slide === undefined || !slide.hasAttribute("data-waiting")) continue;
+        slide.removeAttribute("data-waiting");
+        for (const image of slide.querySelectorAll("img")) image.setAttribute("loading", "eager");
+      }
+      // The focus would be lost with a slide that goes out of reach.
+      const focused = slides.findIndex((slide) => slide.contains(document.activeElement));
+      if (focused !== -1 && focused !== index) track.focus({ preventScroll: true });
+      slides.forEach((slide, at) => {
+        slide.toggleAttribute("inert", at !== index);
+      });
+    };
     /** Goes to slide `index`, one of the `stops`. `announce` says what shows if asked. */
     const goTo = (/** @type {number} */ index, /** @type {boolean} */ announce) => {
       current = index;
+      root.dataset.current = String(current);
+      markDot();
+      if (announce && status !== null) {
+        status.textContent = showing(current, current === lastStart());
+      }
+      if (fades) {
+        fadeTo(current);
+        return;
+      }
       // A scroll before this move may still be about to say where it rested: this move decides.
       clearTimeout(resting);
       // The strip's CSS sets how: smoothly, or at once for a visitor who prefers less motion.
@@ -268,10 +346,6 @@
         }, ARRIVE);
       }
       track.scrollTo({ left });
-      root.dataset.current = String(current);
-      if (announce && status !== null) {
-        status.textContent = showing(current, current === lastStart());
-      }
     };
     /** Goes `by` stops on (back if negative), and round past either end. */
     const move = (/** @type {1 | -1} */ by, /** @type {boolean} */ announce) => {
@@ -279,6 +353,18 @@
       // The stop it's at, or past: a resize can leave it between two.
       const at = list.filter((stop) => stop <= current).length - 1;
       goTo(list[(at + by + list.length) % list.length] ?? 0, announce);
+    };
+    /**
+     * The slide it's at with the strip scrolled to `left`: the nearest one a move can go to, or
+     * the nearest dot's.
+     */
+    const nearestTo = (/** @type {number} */ left) => {
+      let nearest = 0;
+      const all = Array.from({ length: lastStart() + 1 }, (_, index) => index);
+      for (const index of dots === null ? all : stops()) {
+        if (Math.abs(place(index) - left) < Math.abs(place(nearest) - left)) nearest = index;
+      }
+      return nearest;
     };
     // A swipe or a scroll by hand moves the current slide too: the one nearest the start, once the
     // strip has come to rest. Not while it moves: a smooth scroll the buttons started may still be
@@ -296,12 +382,9 @@
             if (Math.abs(left - heading) <= 1) heading = null;
             return;
           }
-          let nearest = 0;
-          for (let index = 1; index <= lastStart(); index += 1) {
-            if (Math.abs(place(index) - left) < Math.abs(place(nearest) - left)) nearest = index;
-          }
-          current = nearest;
+          current = nearestTo(left);
           root.dataset.current = String(current);
+          markDot();
         }, REST);
       },
       { passive: true },
@@ -326,6 +409,76 @@
     root.querySelector("[data-wf-carousel-next]")?.addEventListener("click", () => {
       move(1, true);
     });
+    dots?.addEventListener("click", (event) => {
+      const at = [...dots.children].findIndex(
+        (dot) => event.target instanceof Node && dot.contains(event.target),
+      );
+      const stop = stops()[at];
+      if (stop !== undefined) goTo(stop, true);
+    });
+    drawDots();
+    if (dots !== null && !fades && typeof ResizeObserver === "function") {
+      // A phone turned on its side can show four logos where it showed two: other stops, so other
+      // dots. Where the strip has scrolled to says which it's at, unless a move is on its way.
+      let width = track.clientWidth;
+      new ResizeObserver(() => {
+        if (track.clientWidth === width) return;
+        width = track.clientWidth;
+        current = heading === null ? nearestTo(track.scrollLeft) : Math.min(current, lastStart());
+        root.dataset.current = String(current);
+        drawDots();
+      }).observe(track);
+    }
+    if (fades) {
+      // Every slide in one place (the strip's classes for `data-fading`), those further off than
+      // the next and the previous one waiting, so their pictures aren't loaded yet.
+      slides.forEach((slide, index) => {
+        slide.toggleAttribute("inert", index > 0);
+        slide.toggleAttribute("data-waiting", index > 1 && index < total - 1);
+      });
+      track.setAttribute("data-fading", "");
+      // Nothing scrolls, so it's no stop for Tab; it can still take the focus from a slide's link.
+      track.tabIndex = -1;
+      // A swipe on a touch screen (or a drag with a pen), as the lightbox has: left for the next
+      // slide, right for the previous. Up and down stays the page's.
+      /** @type {{ x: number, y: number } | null} */
+      let start = null;
+      let swiped = false;
+      track.addEventListener("pointerdown", (event) => {
+        const pressed = event.target instanceof Element ? event.target : null;
+        const own = pressed?.closest("button, input, select, textarea, label, summary") != null;
+        start =
+          event.pointerType === "mouse" || !event.isPrimary || own
+            ? null
+            : { x: event.clientX, y: event.clientY };
+        swiped = false;
+      });
+      track.addEventListener("pointercancel", () => {
+        start = null;
+      });
+      track.addEventListener("pointerup", (event) => {
+        if (start === null || !event.isPrimary) return;
+        const across = event.clientX - start.x;
+        const down = event.clientY - start.y;
+        start = null;
+        if (Math.abs(across) < SWIPE || Math.abs(across) <= Math.abs(down)) return;
+        swiped = true;
+        setTimeout(() => {
+          swiped = false;
+        }, CLICK);
+        move(across < 0 ? 1 : -1, true);
+      });
+      track.addEventListener(
+        "click",
+        (event) => {
+          if (!swiped) return;
+          swiped = false;
+          event.preventDefault();
+          event.stopPropagation();
+        },
+        true,
+      );
+    }
     root.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       // With a modifier the keys are the browser's or the system's (Alt+Left goes back).
