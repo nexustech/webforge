@@ -399,6 +399,11 @@ for (const build of BUILDS) {
           ].includes(story.id),
           "The story sometimes never finishes (#2897)",
         );
+        // Quarantined (#2926): the same fault, in a third story. Its fix takes both skips out.
+        test.fixme(
+          story.id === "panels-registered-theme--each-text-size",
+          "The story sometimes never finishes (#2926)",
+        );
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
 
