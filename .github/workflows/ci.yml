@@ -1369,7 +1369,7 @@ jobs:
         run: |
           results="$RUNNER_TEMP/bench-results"
           node tools/src/compare-bench.ts --thresholds bench/thresholds.json \
-            --base "$results"/base-{1,2,3} --head "$results"/head-{1,2,3}
+            --base "$results"/base-* --head "$results"/head-*
 
   perf:
     # The app's own timings against architecture §10's budgets (`pnpm e2e:perf`, e2e/perf/, ADR 0007

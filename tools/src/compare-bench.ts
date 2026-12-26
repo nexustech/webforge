@@ -113,13 +113,11 @@ export type Comparison = {
   readonly median: Figure;
 };
 
-function compareFigure(
-  base: readonly number[],
-  head: readonly number[],
-  threshold: Threshold,
-): Figure {
-  const rounds = base.map((each, index) => ({ base: each, head: head[index] ?? 0 }));
-  const best = { base: Math.min(...base), head: Math.min(...head) };
+function compareFigure(rounds: Figure["rounds"], threshold: Threshold): Figure {
+  const best = {
+    base: Math.min(...rounds.map((round) => round.base)),
+    head: Math.min(...rounds.map((round) => round.head)),
+  };
   return {
     rounds,
     best,
@@ -143,11 +141,14 @@ export function compareRuns(
     [...base, ...head].every((run) => run.has(name)),
   );
   return names.map((name) => {
-    const compare = (figure: keyof Timing) => {
-      const of = (runs: readonly Map<string, Timing>[]) =>
-        runs.map((run) => run.get(name)?.[figure] ?? 0);
-      return compareFigure(of(base), of(head), thresholds(name));
-    };
+    const compare = (figure: keyof Timing) =>
+      compareFigure(
+        base.map((run, index) => ({
+          base: run.get(name)?.[figure] ?? 0,
+          head: head[index]?.get(name)?.[figure] ?? 0,
+        })),
+        thresholds(name),
+      );
     return { name, fastest: compare("fastest"), median: compare("median") };
   });
 }
@@ -228,15 +229,13 @@ export function compareFromArgs(args: readonly string[]): {
     byMedian.length === 0
       ? undefined
       : `${byMedian.length} benchmark(s) slower than the base in every round by the median, though not by the fastest sample, so not failed (ADR 0022): ${names(byMedian)}`;
-  const report = [
-    formatComparison(comparisons),
-    ...(warning === undefined ? [] : [warning]),
-    ...(regressed.length === 0
-      ? []
-      : [
-          `${regressed.length} benchmark(s) slower than the base in every round (ADR 0022): ${names(regressed)}`,
-        ]),
-  ].join("\n\n");
+  const failure =
+    regressed.length === 0
+      ? undefined
+      : `${regressed.length} benchmark(s) slower than the base in every round (ADR 0022): ${names(regressed)}`;
+  const report = [formatComparison(comparisons), warning, failure]
+    .filter((part) => part !== undefined)
+    .join("\n\n");
   return { ok: regressed.length === 0, report, ...(warning === undefined ? {} : { warning }) };
 }
 
