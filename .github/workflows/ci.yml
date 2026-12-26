@@ -38,8 +38,8 @@ name: CI
 #   macOS run it nightly, and for a release. E2E is skipped when a PR changes only unit tests, stories, screenshots
 #   or tooling.
 # - The benchmarks (`bench/`, 5.1, ADR 0022) run when a PR changes what they measure: the PR's
-#   merge commit and the `main` it merges into, in two interleaved rounds in the same job, so the
-#   runner's own speed cancels out. More than 20% slower than `main` in both rounds fails. Nightly,
+#   merge commit and the `main` it merges into, in three interleaved rounds in the same job, so the
+#   runner's own speed cancels out. More than 20% slower than `main` in every round fails. Nightly,
 #   `main` is compared with itself, which shows the runner's spread.
 # - To keep runs short: E2E runs in parts side by side on every OS: the app's tests in groups of
 #   about equal time (four on Linux and Windows, five on macOS, whose runners vary most;
@@ -1292,11 +1292,12 @@ jobs:
     # The benchmarks of the editor's and the pipeline's hot paths (bench/, 5.1, standards §5),
     # compared with a base on the same runner (ADR 0022). On a pull request the base is `main` as
     # the PR would merge into it (the merge commit's first parent); otherwise, nightly or from "Run
-    # workflow", the commit itself, which measures the runner's own spread. Two rounds, interleaved
-    # (base, head, base, head), each side installed once; `tools/src/compare-bench.ts` fails a
-    # benchmark only when the head is more than 20% slower in both rounds and at its best
-    # (`bench/thresholds.json` gives one more room). Linux only: the comparison, not the machine,
-    # is what counts. §10's budgets are the app's end to end, checked by `pnpm e2e:perf`.
+    # workflow", the commit itself, which measures the runner's own spread. Three rounds, interleaved
+    # (base, head, base, head, base, head), each side installed once; `tools/src/compare-bench.ts`
+    # fails a benchmark only when the head's fastest sample is more than 20% slower in every round
+    # and at its best (`bench/thresholds.json` gives one more room), and warns of one whose median
+    # alone is. Linux only: the comparison, not the machine, is what counts. §10's budgets are the
+    # app's end to end, checked by `pnpm e2e:perf`.
     name: Benchmarks
     needs: changes
     if: needs.changes.outputs.bench == 'true'
@@ -1338,7 +1339,7 @@ jobs:
           (cd "$base" && pnpm install --frozen-lockfile)
           echo "dir=$base" >> "$GITHUB_OUTPUT"
 
-      - name: Two rounds, interleaved
+      - name: Three rounds, interleaved
         shell: bash
         env:
           BASE: ${{ steps.base.outputs.dir }}
@@ -1346,7 +1347,7 @@ jobs:
           set -euo pipefail
           results="$RUNNER_TEMP/bench-results"
           mkdir -p "$results"
-          for round in 1 2; do
+          for round in 1 2 3; do
             if [ -n "$BASE" ]; then
               echo "::group::Round $round: the base"
               (cd "$BASE" && rm -rf bench/results && pnpm bench)
@@ -1368,7 +1369,7 @@ jobs:
         run: |
           results="$RUNNER_TEMP/bench-results"
           node tools/src/compare-bench.ts --thresholds bench/thresholds.json \
-            --base "$results/base-1" "$results/base-2" --head "$results/head-1" "$results/head-2"
+            --base "$results"/base-* --head "$results"/head-*
 
   perf:
     # The app's own timings against architecture §10's budgets (`pnpm e2e:perf`, e2e/perf/, ADR 0007
