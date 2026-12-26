@@ -11,3 +11,17 @@ export function needsOf(job: string | undefined): string[] {
   const found = /\n {4}needs:\s*(\[[^\]]*\]|[\w-]+)/.exec(job ?? "");
   return found?.[1]?.match(/[\w-]+/g) ?? [];
 }
+
+/** The step called `name` in a job's text, from its name to the next step; "" without one. */
+export function stepOf(job: string | undefined, name: string): string {
+  const steps = (job ?? "").split("\n      - name: ");
+  return steps.find((step) => step.startsWith(`${name}\n`)) ?? "";
+}
+
+/** The script a step's text runs (`run: |`), as bash gets it. */
+export function scriptOf(step: string): string {
+  const lines = (step.split("        run: |\n")[1] ?? "").split("\n");
+  const end = lines.findIndex((line) => line !== "" && !line.startsWith(" ".repeat(10)));
+  const own = end === -1 ? lines : lines.slice(0, end);
+  return own.map((line) => line.slice(10)).join("\n");
+}

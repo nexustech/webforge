@@ -22,7 +22,7 @@
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { parseArgs as parseNodeArgs } from "node:util";
-import { logArgs, logLineText } from "@webforge/tools/lib/ci-runs";
+import { failedTests, logArgs } from "@webforge/tools/lib/ci-runs";
 import { commitSha, type Gh, gh as realGh } from "@webforge/tools/lib/gh";
 import { plainTitle } from "@webforge/tools/lib/titles";
 import { z } from "zod";
@@ -95,31 +95,6 @@ export function failedJobs(jobs: readonly Job[]): Job[] {
   );
   const others = failed.filter((job) => job.name !== CI_PASSED);
   return others.length > 0 ? others : failed;
-}
-
-/**
- * The tests a job's log says failed: Playwright's list under its "N failed" line, and Vitest's
- * `FAIL` lines, in order, each once.
- */
-export function failedTests(log: string): string[] {
-  const lines = log.split("\n").map(logLineText);
-  const tests: string[] = [];
-  let playwright = false;
-  for (const line of lines) {
-    if (/^\s+\d+ failed\s*$/.test(line)) {
-      playwright = true;
-      continue;
-    }
-    const listed = /^\s+(\[[^\]]+\] › .+?)\s*$/.exec(line);
-    if (playwright && listed?.[1] !== undefined) {
-      tests.push(listed[1]);
-      continue;
-    }
-    playwright = false;
-    const vitest = /^\s*FAIL\s+(.+?)\s*$/.exec(line);
-    if (vitest?.[1] !== undefined) tests.push(vitest[1].replace(/\s{2,}/g, " "));
-  }
-  return [...new Set(tests)];
 }
 
 /** The day `at` (an ISO time) falls on, in UTC: "8 Dec 2026". */
