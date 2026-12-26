@@ -431,7 +431,10 @@ const STAGGER_MOST_MS = 500;
 
 /**
  * A Lively theme's staggered cards (5.45, MO-1): each of {@link STAGGERED} waits while its section
- * waits, then comes in {@link STAGGER_STEP_MS} after the one before, up to {@link STAGGER_MOST_MS}.
+ * waits, then comes in {@link STAGGER_STEP_MS} after the one before, up to {@link STAGGER_MOST_MS},
+ * the first with the section: once the section's own Delay is over (#2153), or the cards would move
+ * in while it still hides them. `motion.ts` gives the Delay as `--wf-entrance-delay`, which every
+ * entrance sets back to none, as it would inherit into a section inside a delayed one.
  * Only on a page `animate.js` has marked (`data-wf-animate`): without the script, in print and for
  * visitors who prefer less motion, every card shows. A section that doesn't move (None, or the
  * first in view, shown before the page is marked) never waits, so neither do its cards. Only while
@@ -448,6 +451,9 @@ function staggerRules(): string[] {
   return [
     // On screen only: a printed page shows every card, whatever the script has marked.
     "  @media screen and (prefers-reduced-motion: no-preference) {",
+    "    [data-wf-entrance] {",
+    "      --wf-entrance-delay: 0ms;",
+    "    }",
     `    ${waiting} {`,
     "      opacity: 0%;",
     "      translate: 0 2rem;",
@@ -457,12 +463,13 @@ function staggerRules(): string[] {
     "      transition-property: opacity, translate;",
     "      transition-duration: 700ms;",
     "      transition-timing-function: ease-out;",
+    "      transition-delay: var(--wf-entrance-delay);",
     "    }",
     ...Array.from({ length: steps }, (_, index) => {
       const nth = index + 2;
       return [
         `    ${entering}:nth-child(${nth === steps + 1 ? `n + ${nth}` : nth}) {`,
-        `      transition-delay: ${(index + 1) * STAGGER_STEP_MS}ms;`,
+        `      transition-delay: calc(var(--wf-entrance-delay) + ${(index + 1) * STAGGER_STEP_MS}ms);`,
         "    }",
       ];
     }).flat(),

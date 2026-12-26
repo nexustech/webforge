@@ -32,6 +32,7 @@ describe("entrance animations (2.12, F-DS-5)", () => {
         "motion-safe:wf-waiting:transition-none",
         // Only while it moves in.
         "motion-safe:wf-entering:delay-300",
+        "motion-safe:wf-entering:[--wf-entrance-delay:300ms]",
       ]),
     );
     // Every class that hides or moves it waits for motion-safe.

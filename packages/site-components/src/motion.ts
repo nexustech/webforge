@@ -138,13 +138,14 @@ const ENTRANCE_START: Readonly<Record<Moving, string>> = {
 };
 /**
  * Each delay, only while it moves in (`wf-entering`: shown, and not yet done, see `animate.js`), so
- * later changes to it (the canvas restyling it, a class of its own) don't wait.
+ * later changes to it (the canvas restyling it, a class of its own) don't wait. Said again as
+ * `--wf-entrance-delay`, which a Lively theme's cards add to their own (#2153, `theme-css.ts`).
  */
 const DELAY_CLASS: Readonly<Record<Delay, string>> = {
   none: "",
-  short: " motion-safe:wf-entering:delay-150",
-  medium: " motion-safe:wf-entering:delay-300",
-  long: " motion-safe:wf-entering:delay-600",
+  short: " motion-safe:wf-entering:delay-150 motion-safe:wf-entering:[--wf-entrance-delay:150ms]",
+  medium: " motion-safe:wf-entering:delay-300 motion-safe:wf-entering:[--wf-entrance-delay:300ms]",
+  long: " motion-safe:wf-entering:delay-600 motion-safe:wf-entering:[--wf-entrance-delay:600ms]",
 };
 
 /** The entrance's transition, only while it moves in, so a hover's (2.28) is the only one after. */

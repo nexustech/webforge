@@ -11,7 +11,8 @@
 // comes in at the bottom. Once it has moved in, it gets data-wf-done, which ends its delay, so
 // later changes to it don't wait: once nothing inside it is still moving in either (a Lively
 // theme's cards come in one after another, 5.45), never waiting on what moves for good (a marquee).
-// Two seconds at most, in case no transition ends.
+// Two and a half seconds at most, in case no transition ends: what still moves then is put where it
+// was going, or it would stay hidden.
 //
 // What is in view is measured once the site's stylesheet has loaded: a deferred script can run
 // before it (WebKit does, reading a slow disk), when the page is drawn unstyled and short. If the
@@ -28,12 +29,12 @@
     /** Shows `target`, moving it in if `moving`, else at once (in view as the page loads, printed). */
     const show = (/** @type {Element} */ target, /** @type {boolean} */ moving) => {
       /**
-       * Whether it, or something in it, is still moving in: an animation that ends, running. Read
+       * What still moves it, or something in it, in: each animation that ends, running. Read
        * from the page's animations, not getAnimations({ subtree: true }) on it, which a browser that
        * ignores the option would answer with its own alone, ending it before its cards.
        */
       const moves = () =>
-        document.getAnimations().some((each) => {
+        document.getAnimations().filter((each) => {
           const effect = /** @type {KeyframeEffect | null} */ (each.effect);
           return (
             each.playState === "running" &&
@@ -45,7 +46,11 @@
       /** On each transition's end in it, until it's done. */
       const ended = (/** @type {Event} */ event) => {
         // Without getAnimations, only its own transition's end counts, as before 5.45.
-        if (typeof document.getAnimations === "function" ? !moves() : event.target === target) {
+        if (
+          typeof document.getAnimations === "function"
+            ? moves().length === 0
+            : event.target === target
+        ) {
           done();
         }
       };
@@ -56,8 +61,18 @@
       };
       if (moving) {
         target.addEventListener("transitionend", ended);
-        // In case no transition ends (the browser skipped it): its longest delay and run, and more.
-        setTimeout(done, 2000);
+        // In case no transition ends (the browser skipped it, or draws no frames): its longest delay
+        // and run, and more: a section's 600 ms, its last card's 500 and their 700 (#2153).
+        setTimeout(() => {
+          if (
+            !target.hasAttribute("data-wf-done") &&
+            typeof document.getAnimations === "function"
+          ) {
+            // Done alone doesn't end a transition where no other replaces it (a plan of Pricing's).
+            for (const each of moves()) if ("transitionProperty" in each) each.finish();
+          }
+          done();
+        }, 2500);
       } else {
         done();
       }

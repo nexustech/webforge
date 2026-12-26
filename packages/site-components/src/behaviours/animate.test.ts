@@ -75,7 +75,13 @@ function page({ reduced = false, observer = true, loading = false, html = FADING
 }
 
 /** An animation on the page, still running: on `target`, or on the element `moving` is given. */
-type Running = { playState: string; endTime: number; target?: Element };
+type Running = {
+  playState: string;
+  endTime: number;
+  target?: Element;
+  /** For a transition, what puts it at its end. */
+  finish?: () => void;
+};
 
 /** An animation that ends, still running, as `getAnimations` gives it. */
 const finite = (target?: Element): Running => ({
@@ -95,8 +101,9 @@ function moving(element: Element, animations: Running[]): Running[] & { reads: n
     configurable: true,
     value: () => {
       list.reads += 1;
-      return list.map(({ playState, endTime, target = element }) => ({
+      return list.map(({ playState, endTime, target = element, finish }) => ({
         playState,
+        ...(finish === undefined ? {} : { transitionProperty: "opacity", finish }),
         effect: { target, getComputedTiming: () => ({ endTime }) },
       }));
     },
@@ -238,7 +245,7 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     expect(done()).toEqual(["top", "middle"]);
   });
 
-  it("is done after 2 s at most, whatever still moves or never ends", () => {
+  it("is done after 2.5 s at most, whatever still moves or never ends", () => {
     vi.useFakeTimers();
     try {
       const { watchers, done, document } = page();
@@ -246,12 +253,38 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
       const middle = document.getElementById("middle");
       if (watcher === undefined || middle === null) throw new Error("not set up");
       watcher.callback([{ target: middle, isIntersecting: true }]);
-      moving(middle, [finite()]);
+      const finish = vi.fn();
+      moving(middle, [finite(), { ...finite(), finish }]);
 
-      vi.advanceTimersByTime(1999);
+      vi.advanceTimersByTime(2499);
       expect(done()).toEqual(["top"]);
+      expect(finish).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(done()).toEqual(["top", "middle"]);
+      // A transition stuck part-way is put at its end, or it would stay hidden (#2153).
+      expect(finish).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends no later transition once it's done, a card's hover say", () => {
+    vi.useFakeTimers();
+    try {
+      const { window, watchers, done, document } = page();
+      const [watcher] = watchers;
+      const middle = document.getElementById("middle");
+      if (watcher === undefined || middle === null) throw new Error("not set up");
+      watcher.callback([{ target: middle, isIntersecting: true }]);
+      const list = moving(middle, []);
+      middle.dispatchEvent(new window.Event("transitionend", { bubbles: true }));
+      expect(done()).toEqual(["top", "middle"]);
+
+      const finish = vi.fn();
+      list.push({ ...finite(), finish });
+      vi.advanceTimersByTime(2500);
+
+      expect(finish).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
