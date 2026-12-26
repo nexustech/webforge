@@ -5,6 +5,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { componentSelector } from "@webforge/engine/puck-dom";
+import { listenOnUsablePort } from "@webforge/publish/ports";
+import { MODEL_REPLY, type ModelServer, startModelServer } from "@webforge/test-utils/model-server";
 import { aiAppRow } from "../ai-apps-rows.js";
 import { askAiBridge } from "../ai-bridge.js";
 import { timeForRun } from "../budget.js";
@@ -23,13 +25,7 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain, mainAnswersAgain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
-import {
-  askModelServer,
-  assistantAsNew,
-  MODEL_REPLY,
-  type ModelServer,
-  startModelServer,
-} from "../model-server.js";
+import { askModelServer, assistantAsNew } from "../model-server.js";
 import { answerQuestion } from "../questions.js";
 import { saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
@@ -290,7 +286,7 @@ function assistantTurnedOn(): FitCase {
     name: "the Assistant panel, turned on",
     kind: "panel",
     open: async ({ page }) => {
-      server = await startModelServer();
+      server = await startModelServer({ listen: listenOnUsablePort });
       const panel = await sideTab(page, "Left", "Assistant");
       await askModelServer(page, server);
       const consent = await assistantConsent(page);
@@ -309,7 +305,7 @@ function assistantTurnedOn(): FitCase {
           await box(panel).fill("Make the Hero's title shorter");
           await send(panel).click();
           await expect(panel.getByText(MODEL_REPLY), "the stand-in's reply shown").toBeVisible();
-          expect(server?.answered(), "messages the stand-in answered").toBe(1);
+          expect(server?.requests.length, "messages the stand-in answered").toBe(1);
         },
       },
       {

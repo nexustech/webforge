@@ -31,8 +31,10 @@ import { reactDevelopmentFiles } from "./react-build.js";
  * build leaves out JSDoc (licence comments and annotations stay), which took the graph from
  * 1,554,282 bytes to 1,155,885. 1.18 MB from then (8 Dec 2026, owner: tightened after #2207
  * dropped JSDoc): 1,156,398 bytes on `main` once #1991's walker merged (#2201), with 2% to spare.
+ * 1.168 MB once Netlify's calls and the zip of Claude Desktop's extension load at their first use
+ * (#2884): 1,141,635 bytes, and about 3,170 for PRs 2898 and 2900, again with 2% to spare.
  */
-const BUDGET_BYTES = 1_180_000;
+const BUDGET_BYTES = 1_167_700;
 
 /** Packages only the export worker, a publish, the MCP server or Site Check needs. */
 const NOT_AT_START = [
@@ -52,6 +54,32 @@ const NOT_AT_START = [
   "basic-ftp",
   "ssh2",
   "@modelcontextprotocol/sdk",
+  "@microsoft/copilot-sdk",
+] as const;
+
+/**
+ * What loads at its first use, by the path the bundle's own comments give it: each must be in main's
+ * build, so one renamed or moved can't pass by not being found, and outside what loads at start-up,
+ * where one static import would bring it back unseen under the budget (#2884).
+ * `preview/page-capture.ts` loads late too, but the build gives it no such comment.
+ */
+const AT_FIRST_USE = [
+  // Netlify's calls and client.
+  "src/main/publish/netlify-auth.ts",
+  "src/main/publish/netlify-calls.ts",
+  "packages/publish/src/netlify.ts",
+  "packages/publish/src/netlify-sign-in.ts",
+  // What zips Claude Desktop's extension.
+  "node_modules/fflate/esm/index.mjs",
+  // The hidden view that draws a site's own components (PR 2883), and the preview's live reload
+  // (PR 2874).
+  "src/main/component-view/drawing-in-views.ts",
+  "src/main/preview/preview-live-reload.ts",
+  "src/main/media/media-import.ts",
+  "src/main/diagnostics/report-problem.ts",
+  "src/main/assistant/assistant-loop.ts",
+  "src/main/assistant/drafts.ts",
+  "src/main/ai-apps/mcp-server.ts",
 ] as const;
 
 /**
@@ -71,6 +99,12 @@ const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
 
 /** The package a module of the bundle came from, by its `// …/node_modules/<package>/…` comment. */
 const BUNDLED_MODULE = /^\/\/ .*node_modules\/((?:@[^/\s]+\/)?[^/\s]+)\//gm;
+
+/** Which of {@link AT_FIRST_USE} are in `code`, each by its module's comment. */
+const atFirstUseIn = (code: string) => {
+  const modules = [...code.matchAll(/^\/\/ (\S+\.\w+)$/gm)].map(([, path = ""]) => `/${path}`);
+  return AT_FIRST_USE.filter((name) => modules.some((path) => path.endsWith(`/${name}`)));
+};
 
 type StaticGraph = {
   /** The bytes of every file loaded, by its path in `out/main`. */
@@ -121,6 +155,22 @@ test("main's start-up loads none of the export's tools, within its budget (#892)
   expect(componentString, "the site components' strings, at main's start-up").toBeUndefined();
   expect(editorString, "the editor's own strings, at main's start-up").toBeUndefined();
   expect(bytes).toBeLessThanOrEqual(BUDGET_BYTES);
+});
+
+test("what main loads at its first use is in its build, and not in its start-up (#2884)", () => {
+  const scripts = mainBuildScripts();
+  const { files } = staticGraph();
+  const built = new Set(scripts.flatMap(({ code }) => atFirstUseIn(code)));
+  const atStart = scripts.filter(({ file }) => files.has(file));
+  expect(atStart).toHaveLength(files.size);
+  expect(
+    AT_FIRST_USE.filter((name) => !built.has(name)),
+    "not in main's build",
+  ).toEqual([]);
+  expect(
+    atStart.flatMap(({ code }) => atFirstUseIn(code)),
+    "loaded as main starts",
+  ).toEqual([]);
 });
 
 test("main's build runs React's production build, with no NODE_ENV left to read as it runs (#2539)", () => {

@@ -6,6 +6,7 @@ import {
   type AssistantEvent,
   type AssistantModel,
   type AssistantStatus,
+  assistantModelSchema,
   MONTHLY_LIMIT_DEFAULT_USD,
   modelPricesSchema,
 } from "../../shared/ipc/assistant.js";
@@ -13,8 +14,13 @@ import { localDay } from "../../shared/local-day.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import { createJsonStore, type JsonStoreFiles } from "../json-store.js";
 import { logFailure, logFailures } from "../log.js";
-import { keptProviderSchema, providerOf, settingsOf } from "./assistant-providers.js";
-import { preselected } from "./models.js";
+import {
+  type ConsentReach,
+  keptProviderSchema,
+  type ProviderOf,
+  settingsOf,
+} from "./assistant-providers.js";
+import { preselected, unpriced } from "./models.js";
 
 /**
  * The assistant's settings (#2004), kept in `assistant.json` in the app's user data with no
@@ -25,9 +31,7 @@ import { preselected } from "./models.js";
 
 /** The chosen model, with what Settings shows of it. */
 const modelSchema = z.strictObject({
-  id: z.string().min(1).max(200),
-  name: z.string().min(1).max(200),
-  maker: z.string().min(1).max(100).nullable(),
+  ...assistantModelSchema.pick({ id: true, name: true, maker: true }).shape,
   tested: z.boolean(),
   zdr: z.boolean(),
   perReplyUsd: z.number().nonnegative().nullable(),
@@ -89,10 +93,6 @@ const fileSchema = z.strictObject({
 export type AssistantFile = z.infer<typeof fileSchema>;
 
 type KeptReach = AssistantFile["consentReach"];
-type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
-
-/** Where requests go now: this computer, OpenRouter, or a named server by its host. */
-const reachOf = (file: AssistantFile): ConsentReach => providerOf(file.provider).reach;
 
 /** Where the consent was given for, as the status gives it: a newer version's only as that. */
 export const givenFor = (kept: KeptReach): AssistantStatus["consentReach"] => {
@@ -212,6 +212,8 @@ export type AssistantSettingsOptions = {
   readonly now: () => Date;
   readonly files?: JsonStoreFiles;
   readonly keys: KeysForSettings;
+  /** The provider a kept setting names, Copilot's where it's offered. */
+  readonly providerOf: ProviderOf;
   /** The open site's project id for a session, or undefined if it isn't the open one. */
   readonly projectOf: (session: string) => string | undefined;
   readonly emit: (event: AssistantEvent) => void;
@@ -243,7 +245,9 @@ export type AssistantSettings = Pick<
 
 /** The assistant's settings, in `options.dir`'s `assistant.json`. */
 export function createAssistantSettings(options: AssistantSettingsOptions): AssistantSettings {
-  const { now } = options;
+  const { now, providerOf } = options;
+  /** Where requests go now: this computer, OpenRouter, or a named server by its host. */
+  const reachOf = (file: AssistantFile): ConsentReach => providerOf(file.provider).reach;
   const store = createJsonStore(join(options.dir, "assistant.json"), fileSchema, {
     empty: emptyFile(now()),
     onDamaged: "reset",
@@ -366,15 +370,8 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
       const model =
         settings.modelId === undefined
           ? undefined
-          : (options.keys.listed().find((each) => each.id === settings.modelId) ?? {
-              id: settings.modelId,
-              name: settings.modelId,
-              maker: null,
-              tested: false,
-              zdr: false,
-              perReplyUsd: null,
-              pricey: false,
-            });
+          : (options.keys.listed().find((each) => each.id === settings.modelId) ??
+            unpriced({ id: settings.modelId, name: settings.modelId, maker: null }));
       // A key given for a server's address alone is deleted before the provider changes from it,
       // so it never goes to another address (#2533). The provider is read, the key deleted and the
       // file written in the keys' turn, so no key being checked is kept in between (#2702).
@@ -418,6 +415,10 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
           // The old provider's list goes straight after the write, with nothing awaited between
           // (#2532).
           if (moving !== undefined) options.keys.leaving();
+          if (from !== undefined && moving !== undefined) {
+            providerOf(from).chosen?.(false);
+            providerOf(moving).chosen?.(true);
+          }
         });
       } catch (error) {
         // A key the store can't delete leaves everything as it was, and the call fails: the window

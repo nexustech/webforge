@@ -217,6 +217,15 @@ export default {
       to: { path: "(^|/)node_modules/(@measured/puck|@puckeditor/[^/]+)/" },
     },
     {
+      name: "only-copilot-imports-its-sdk",
+      severity: "error",
+      comment:
+        "GitHub's Copilot SDK starts a program that can read files and run commands: what keeps it " +
+        "to Webforge's own tools and text is in one folder (6.37c, ADR 0030).",
+      from: { pathNot: "^apps/desktop/src/main/assistant/copilot/" },
+      to: { path: "(^|/)node_modules/@microsoft/copilot-sdk[^/]*/" },
+    },
+    {
       name: "only-editor-ui-imports-shadcn",
       severity: "error",
       comment: "Only editor-ui and the desktop renderer use shadcn/ui (Radix primitives).",
@@ -263,9 +272,11 @@ export default {
           // #2803), for tests only.
           "^packages/pipeline/src/testing\\.ts$",
           // Declared subpath exports: @webforge/pipeline/light and @webforge/publish/light (what
-          // the main process needs at start-up, without the export's or FTP's and SFTP's tools,
-          // #892).
+          // the main process itself uses, without the export's or FTP's and SFTP's tools, #892).
           "^packages/(pipeline|publish)/src/light\\.ts$",
+          // Declared subpath export: @webforge/publish/error (`PublishError` alone, for main's
+          // start-up, which loads publish/light at its first use, #2884).
+          "^packages/publish/src/error\\.ts$",
           // Declared subpath export: @webforge/storage/zip-writer (writing a ZIP beside its
           // destination and moving it into place, which the export shares, without the store, #987).
           "^packages/storage/src/zip-writer.ts$",
@@ -320,6 +331,9 @@ export default {
           // Declared subpath export: @webforge/test-utils/netlify (a stand-in for Netlify's API,
           // which publish's tests call and e2e's mock Netlify answers HTTP with, #70).
           "^packages/test-utils/src/netlify\\.ts$",
+          // Declared subpath export: @webforge/test-utils/model-server (a stand-in for a model, which
+          // the E2E suite's assistant and the Copilot runtime's guard ask, 6.37c).
+          "^packages/test-utils/src/model-server\\.ts$",
           // Declared subpath export: @webforge/test-utils/sources (finds the source files a test
           // scans with one `git grep`, #1566): Node only, so neither the root entry nor the
           // renderer's kit loads it.
@@ -435,11 +449,13 @@ export default {
       comment:
         "test-utils holds fixtures and helpers for tests only. A package's Vitest files " +
         "(vitest.<name>.ts: its vitest.config.ts and the setup files beside it) run only in its " +
-        "test runs, so they may use it too. Stories may take only its DOM-only helpers " +
+        "test runs, so they may use it too, as may a test's own helpers, which nothing shipped imports " +
+        "(test-helpers-only-in-tests). Stories may take only its DOM-only helpers " +
         "(test-utils-in-stories-dom-only).",
       from: {
         pathNot: [
           "\\.test\\.tsx?$",
+          "\\.test-helper\\.tsx?$",
           "\\.stories\\.tsx$",
           "^packages/test-utils/",
           "^e2e/",

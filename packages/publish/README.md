@@ -11,7 +11,8 @@ Import the package through its entries, never its internal files. The publishers
   - `BuildOutput`: the files to publish, by relative path.
   - `PublishError` and `PUBLISH_ERROR_CODES`: failures by code; the app translates each code. Messages never contain credentials or site content.
   - `describePrivateKey(text)` and `readSftpHostKey(host, port?, timeoutMs?)`: what a key file holds, and the host key an SFTP server presents (`SHA256:…`), for the destination form before any test.
-- **`@webforge/publish/light`** (#892): what main uses at any time, without the FTP and SFTP libraries: `netlifyClient({ token })` (the Netlify endpoints Webforge uses, each answer checked with zod), `signInToNetlify(options)`, `netlifySiteAccess(client, siteId, options)` and `NetlifySite`, and `PublishError`.
+- **`@webforge/publish/light`** (#892): what main loads at its first Netlify call, without the FTP and SFTP libraries: `netlifyClient({ token })` (the Netlify endpoints Webforge uses, each answer checked with zod), `signInToNetlify(options)`, `netlifySiteAccess(client, siteId, options)` and `NetlifySite`, and `PublishError`.
+- **`@webforge/publish/error`** (#2884): `PublishError` alone, for main's start-up, which loads `light` only at the first Netlify call.
 - **`@webforge/publish/codes`** (#988): `PUBLISH_ERROR_CODES` and `PublishErrorCode`, with no imports, for the app's shared code that runs in the renderer too.
 - **`@webforge/publish/ports`** (#1492): a port a browser or Node's `fetch` reaches, never one they refuse (`REFUSED_PORTS`, `usablePort`, `listenOnUsablePort`, `onUsablePort`), with nothing else of publishing.
 

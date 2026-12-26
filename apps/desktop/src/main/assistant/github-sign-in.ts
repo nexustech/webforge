@@ -18,6 +18,8 @@ import { pause } from "../pause.js";
 
 const CODE_URL = "https://github.com/login/device/code";
 const TOKEN_URL = "https://github.com/login/oauth/access_token";
+/** GitHub's cheapest question to ask with a token: it counts against no limit, and holds only limits. */
+const LIMITS_URL = "https://api.github.com/rate_limit";
 
 /** How long one request may take. */
 const REQUEST_MS = 30_000;
@@ -266,4 +268,27 @@ export async function refreshPair(
   if (pair !== undefined) return { status: "refreshed", pair };
   if (refusalIn(answer.body)?.error === "bad_refresh_token") return { status: "refused" };
   return unexpected(answer.body);
+}
+
+/**
+ * Whether GitHub still takes `token` (6.37c): `refused` only for its 401, which is what an ended or
+ * removed one gets. Any other answer says nothing of the token, so it's `taken`. Only the status is
+ * read.
+ */
+export async function askIfTaken(
+  { fetchFn }: Pick<GitHubRequests, "fetchFn">,
+  token: string,
+): Promise<"taken" | "refused" | "offline"> {
+  try {
+    const response = await fetchFn(LIMITS_URL, {
+      headers: { accept: "application/json", authorization: `Bearer ${token}` },
+      credentials: "omit",
+      redirect: "error",
+      signal: AbortSignal.timeout(REQUEST_MS),
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return response.status === 401 ? "refused" : "taken";
+  } catch {
+    return "offline";
+  }
 }
