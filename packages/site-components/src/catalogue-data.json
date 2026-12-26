@@ -4953,11 +4953,11 @@
               "value": "none"
             },
             {
-              "label": "Above the slides",
+              "label": "Above",
               "value": "above"
             },
             {
-              "label": "Under the slides",
+              "label": "Under",
               "value": "under"
             }
           ]

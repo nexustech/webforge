@@ -16,8 +16,9 @@ export const carousel = {
   "field.carouselDots.help":
     "They show visitors where they are, and take them to a slide. On a full-width Carousel, dots under the slides can start off the bottom of the screen. See them in Preview.",
   "field.carouselDots.none": "Off",
-  "field.carouselDots.above": "Above the slides",
-  "field.carouselDots.under": "Under the slides",
+  // One word each: a select has room for about 60 px of text in the Edit panel at its narrowest.
+  "field.carouselDots.above": "Above",
+  "field.carouselDots.under": "Under",
   "field.carouselChange": "Change by",
   "field.carouselChange.help":
     "How one slide gives way to the next. For visitors who prefer less motion, it changes at once. See it in Preview.",

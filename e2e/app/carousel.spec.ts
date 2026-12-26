@@ -100,13 +100,13 @@ test("sets where its dots go and how it changes, each one undo step, and keeps a
   await openStyle();
   const dots = panel().getByLabel("Dots", { exact: true });
   const change = panel().getByLabel("Change by", { exact: true });
-  await expect(dots.locator("option")).toHaveText(["Off", "Above the slides", "Under the slides"]);
+  await expect(dots.locator("option")).toHaveText(["Off", "Above", "Under"]);
   // A Carousel made before these settings has no dots, and slides.
   await expect(dots.locator("option:checked")).toHaveText("Off");
   await expect(change.locator("option:checked")).toHaveText("Sliding");
 
-  await dots.selectOption({ label: "Under the slides" });
-  await dots.selectOption({ label: "Above the slides" });
+  await dots.selectOption({ label: "Under" });
+  await dots.selectOption({ label: "Above" });
   await change.selectOption({ label: "Fading" });
   // Logos always slide, so they aren't asked; the choice is kept for when it's another layout.
   await panel().getByLabel("Layout", { exact: true }).selectOption({ label: "Logos" });
@@ -147,7 +147,7 @@ for (const size of [
     await narrowestColumn(page, "right");
     await openStyle();
     const dots = panel().getByLabel("Dots", { exact: true });
-    await dots.selectOption({ label: "Under the slides" });
+    await dots.selectOption({ label: "Under" });
 
     const labels = await cutText(panel(), "[data-field-label]");
     expect(labels.checked).toBeGreaterThan(3);
