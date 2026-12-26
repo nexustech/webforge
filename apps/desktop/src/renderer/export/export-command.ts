@@ -1,8 +1,7 @@
 import { toast } from "@webforge/editor-ui";
-import { formatFileSize, formatNumber, pluralRefusal, reason, t } from "@webforge/i18n";
+import { formatFileSize, pluralRefusal, reason, t } from "@webforge/i18n";
 import {
   DEFAULT_EXPORT_CHOICES,
-  MAX_EXPORTED_IMAGE_HEIGHT,
   type SiteDoc,
   siteToSnapshot,
   withKeptCode,
@@ -13,7 +12,7 @@ import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
 import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
-import { imageFileName } from "../editor/image-file-name.js";
+import { namedInFailure } from "../editor/image-file-name.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { ExportDialogs, ExportReport } from "./export-dialogs.js";
@@ -33,23 +32,16 @@ export function exportFailure(
   switch (result.reason) {
     case "folder-not-empty":
       return t("export.failed.folderNotEmpty");
-    case "reserved-name":
-      return t("export.failed.reservedName", { page: result.page ?? "" });
     case "write-failed":
       return t("export.failed.writeFailed");
     case "too-large":
       return t("export.failed.tooLarge");
     case "build-failed":
       return t("export.failed.buildFailed");
+    case "reserved-name":
     case "unreadable-image":
-      return t("export.failed.unreadableImage", {
-        image: imageFileName(result.image, site),
-      });
     case "image-too-tall":
-      return t("export.failed.imageTooTall", {
-        image: imageFileName(result.image, site),
-        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
-      });
+      return t(`export.failed.${result.reason}`, namedInFailure(result, site));
   }
 }
 

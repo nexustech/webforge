@@ -1,18 +1,13 @@
 import { toast } from "@webforge/editor-ui";
-import { formatNumber, pluralRefusal, t } from "@webforge/i18n";
-import {
-  MAX_EXPORTED_IMAGE_HEIGHT,
-  type PublishDestination,
-  type SiteDoc,
-  withKeptCode,
-} from "@webforge/model";
+import { pluralRefusal, t } from "@webforge/i18n";
+import { type PublishDestination, type SiteDoc, withKeptCode } from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
 import { callMain } from "../call-main.js";
 import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
-import { imageFileName } from "../editor/image-file-name.js";
+import { namedInFailure } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
@@ -55,28 +50,31 @@ function stageFailure(reached: PublishProgress["stage"] | undefined): string {
 
 /**
  * What to tell the person about a publish that failed: what happened, and what to do. One that
- * failed for no reason of its own is told by `reached`, the last stage it reached.
+ * failed for no reason of its own is told by `reached`, the last stage it reached. `site` is what
+ * was published: a saved `version` can't be changed, so what stopped it is put right by restoring
+ * it first (#2882).
  */
 export function publishFailure(
   result: Extract<PublishResult, { status: "failed" }>,
   site: SiteDoc,
-  reached?: PublishProgress["stage"],
+  {
+    reached,
+    version = false,
+  }: {
+    readonly reached?: PublishProgress["stage"] | undefined;
+    readonly version?: boolean;
+  } = {},
 ): string {
   switch (result.reason) {
     case "failed":
     case "unknown":
       return stageFailure(reached);
     case "reserved-name":
-      return t("publish.failed.reserved-name", { page: result.page ?? "" });
     case "unreadable-image":
-      return t("publish.failed.unreadable-image", {
-        image: imageFileName(result.image, site),
-      });
     case "image-too-tall":
-      return t("publish.failed.image-too-tall", {
-        image: imageFileName(result.image, site),
-        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
-      });
+      return version
+        ? t(`publish.republish.failed.${result.reason}`, namedInFailure(result, site))
+        : t(`publish.failed.${result.reason}`, namedInFailure(result, site));
     default:
       return t(`publish.failed.${result.reason}`);
   }
@@ -202,7 +200,7 @@ async function publishChecked(
           replaceOtherSite = true;
           continue;
         }
-        fail(publishFailure(result, site, reached));
+        fail(publishFailure(result, site, { reached, version: versionId !== undefined }));
         return;
     }
   }

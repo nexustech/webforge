@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { reason } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { showFrameTooltips, TIP_ATTRIBUTE } from "./frame-tooltips.js";
+import { canvasOff, showFrameTooltips, TIP_ATTRIBUTE, WHY_ATTRIBUTE } from "./frame-tooltips.js";
 
 // The canvas chrome's tooltips (#1011): the editor's, in the canvas's document.
 
@@ -100,6 +101,65 @@ describe("showFrameTooltips", () => {
 
     over(site);
     expect(site.title).toBe("Limited");
+  });
+
+  it("says why a control is off under its name, and only while it is (#2801)", () => {
+    const up = control("Move up");
+    up.setAttribute(WHY_ATTRIBUTE, "Already first.");
+    over(up);
+    vi.advanceTimersByTime(400);
+    expect(tip()?.firstChild?.textContent).toBe("Move up");
+    expect(tip()?.querySelector(".wf-tip-why")?.textContent).toBe("Already first.");
+    expect(tip()?.querySelector(".wf-tip-why svg")).not.toBeNull();
+    // The control's name stays its name.
+    expect(up.getAttribute("aria-label")).toBe("Move up");
+
+    out(up);
+    up.removeAttribute(WHY_ATTRIBUTE);
+    over(up);
+    expect(tip()?.textContent).toBe("Move up");
+  });
+
+  it("says it's on or off as that changes under a still pointer (#2801)", async () => {
+    const link = control("Link…");
+    over(link);
+    vi.advanceTimersByTime(400);
+    link.setAttribute(WHY_ATTRIBUTE, "No text selected: select some words first.");
+    await Promise.resolve();
+    expect(tip()?.textContent).toBe("Link…No text selected: select some words first.");
+    link.removeAttribute(WHY_ATTRIBUTE);
+    await Promise.resolve();
+    expect(tip()?.textContent).toBe("Link…");
+  });
+
+  it("still says why after a press on a control that's off (#2801)", () => {
+    const up = control("Move up");
+    up.setAttribute(WHY_ATTRIBUTE, "Already first.");
+    over(up);
+    up.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    vi.advanceTimersByTime(400);
+    expect(tip()?.textContent).toBe("Move upAlready first.");
+  });
+
+  it("finds why on an element round a control that takes no attributes of its own (#2801)", () => {
+    const link = control("Link…");
+    const round = document.createElement("span");
+    round.setAttribute(WHY_ATTRIBUTE, "No text selected: select some words first.");
+    link.replaceWith(round);
+    round.append(link);
+    over(link);
+    vi.advanceTimersByTime(400);
+    expect(tip()?.querySelector(".wf-tip-why")?.textContent).toBe(
+      "No text selected: select some words first.",
+    );
+  });
+
+  it("turns a control off only with why (#2801)", () => {
+    expect(canvasOff(undefined)).toEqual({});
+    expect(canvasOff(reason("editPanel.list.first"))).toEqual({
+      disabled: true,
+      [WHY_ATTRIBUTE]: "Already first.",
+    });
   });
 
   it("stops showing them", () => {

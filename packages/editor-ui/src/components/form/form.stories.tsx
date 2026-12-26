@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { reason } from "@webforge/i18n";
 import { useState } from "react";
 import { Input } from "../ui/input.js";
 import { Check, Field, ImageChoice, TextInput } from "./form.js";
@@ -63,16 +64,15 @@ function TextInputs() {
       />
       <TextInput
         label="File name"
-        hint="Always index.html."
         value="index.html"
-        disabled
+        disabledReason={reason("pageSettings.homeFile")}
         onChange={() => {}}
       />
     </>
   );
 }
 
-/** One line and several, with a hint, an error, and switched off. */
+/** One line and several, with a hint, an error, and off with why. */
 export const TextInputStates: Story = {
   args: { label: "", children: () => null },
   render: () => <TextInputs />,
@@ -85,7 +85,12 @@ function Checks() {
     <div className="grid gap-1.5">
       <Check label="Let search engines show the site" checked={indexing} onChange={setIndexing} />
       <Check label="Ask visitors before counting them" checked={banner} onChange={setBanner} />
-      <Check label="Include a sitemap" checked disabled onChange={() => {}} />
+      <Check
+        label="Home (home page)"
+        checked
+        disabledReason={reason("quickStart.homePage.stays")}
+        onChange={() => {}}
+      />
     </div>
   );
 }

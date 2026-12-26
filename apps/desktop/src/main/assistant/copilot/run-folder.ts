@@ -6,9 +6,13 @@ import { logFailure } from "../../log.js";
 /**
  * The folder one run of Copilot's runtime has to itself (6.37c, ADR 0030), under the app's data,
  * and the environment it's started with: its home, user, cache and temporary folders are all in it,
- * so nothing of the person's own Copilot, Git or GitHub settings is read or written. It goes as the
- * runtime stops; one a crash left goes at the next sweep. No conversation is written there: the
- * session's files are kept in memory (`memory-files.ts`).
+ * so nothing of the person's own Copilot, Git or GitHub settings is read or written.
+ *
+ * The runtime writes who is signed in there: their GitHub account's name, their plan and the
+ * organisations they belong to (`copilot/copilot-user-cache.json`, in `cache`). No token, and no
+ * conversation: the session's files are kept in memory (`memory-files.ts`). So the folder goes as
+ * the runtime stops, before Webforge ends; one a crash left goes at Webforge's next start, whether
+ * or not Copilot is used again, and at once with a sign-out or a turn-off (`copilot-holder.ts`).
  */
 
 /** Where the runs' folders are, in the app's data. */
@@ -55,8 +59,9 @@ export async function removeRunFolder(path: string): Promise<void> {
 }
 
 /**
- * Removes every run's folder in `userData`: those a crash left. Only before the first run of this
- * start of Webforge, and Webforge runs once at a time, so none is in use. Never rejects.
+ * Removes every run's folder in `userData`: those a crash left, or Windows still held. Only while
+ * nothing runs and none may start, and Webforge runs once at a time, so none is in use. Never
+ * rejects.
  */
 export async function sweepRunFolders(userData: string): Promise<void> {
   const runs = join(userData, RUNS);

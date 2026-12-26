@@ -1,17 +1,16 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
 import { createCredentialStore } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
 import type { Assistant } from "./assistant-service.js";
-import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
-import type { RuntimePlan } from "./copilot/fake-runtime-process.test-helper.js";
-import { fakeGitHub, gitHubService, noNetwork } from "./fake-github.test-helper.js";
-import { keptAs } from "./github-tokens.js";
+import { ACCOUNT_FILE } from "./copilot/fake-runtime-process.test-helper.js";
+import type { CopilotHolder } from "./copilot-holder.js";
+import { COPILOT_TOKEN, copilotService } from "./copilot-service.test-helper.js";
+import { noNetwork } from "./fake-github.test-helper.js";
 
 /** The runtime's module as loaded: what a sign-out, a turn-off or quitting must not load. */
 const loaded = vi.hoisted(() => ({ runtime: 0 }));
@@ -20,13 +19,6 @@ vi.mock("./copilot/runtime.js", async (original) => {
   return original();
 });
 
-const tempDir = tempDirFactory("webforge-copilot-");
-const open: Assistant[] = [];
-afterEach(async () => {
-  await Promise.all(open.splice(0).map((service) => service.copilot.stop()));
-});
-
-const TOKEN = `${MARKER}-access-0`;
 const MODELS = [
   {
     id: "model-a",
@@ -43,58 +35,12 @@ const MODELS = [
   { name: "No id" },
 ];
 
-/**
- * The service with Copilot chosen, signed in and allowed, as 6.37d's settings will: until then the
- * file is written here.
- */
-async function setUp({
-  plan = { models: MODELS },
-  consent = true,
-  signedIn = true,
-  offered = true,
-  hoursLeft = 8,
-}: {
-  plan?: RuntimePlan;
-  consent?: boolean;
-  signedIn?: boolean;
-  offered?: boolean;
-  hoursLeft?: number;
-} = {}) {
-  const root = tempDir();
-  const dir = join(root, "user-data");
-  mkdirSync(dir);
-  const credentials = createCredentialStore(join(dir, "credentials.json"), reversingCipher());
-  const gitHub = fakeGitHub();
-  const runtime = fakeRuntime(join(root, "program"), plan);
-  const { service } = gitHubService(dir, credentials, gitHub, {
-    offered,
-    copilotPath: runtime.path,
+/** The service with Copilot chosen: its lists are `MODELS`, unless a test's plan says otherwise. */
+const setUp = (given: Parameters<typeof copilotService>[1] = {}) =>
+  copilotService((dir) => createCredentialStore(join(dir, "credentials.json"), reversingCipher()), {
+    plan: { models: MODELS },
+    ...given,
   });
-  open.push(service);
-  await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
-  const path = join(dir, "assistant.json");
-  writeFileSync(
-    path,
-    JSON.stringify({
-      ...JSON.parse(readFileSync(path, "utf8")),
-      provider: { kind: "copilot" },
-      ...(consent ? { consentReach: { reach: "server", host: "github.com" } } : {}),
-    }),
-  );
-  if (signedIn) {
-    const lasts = 28_800_000;
-    await credentials.set(
-      COPILOT_KEY,
-      keptAs({
-        accessToken: TOKEN,
-        accessEnds: Date.now() + hoursLeft * 3_600_000,
-        accessLasts: lasts,
-        refreshToken: `${MARKER}-refresh-0`,
-      }),
-    );
-  }
-  return { service, credentials, gitHub, runtime, dir };
-}
 
 const model = (id: string, name: string, maker: string | null) => ({
   ...{ id, name, maker, tested: false, zdr: false },
@@ -115,14 +61,14 @@ describe("Copilot's models (6.37c)", () => {
       ],
     });
     // The token goes as that one call's parameter, and nowhere else the program can be asked for.
-    expect(runtime.asked("models.list")).toEqual([{ gitHubToken: TOKEN }]);
+    expect(runtime.asked("models.list")).toEqual([{ gitHubToken: COPILOT_TOKEN }]);
     expect(JSON.stringify(runtime.starts())).not.toContain(MARKER);
   });
 
   it("start the runtime at the first need, and not with the service", async () => {
-    const { service, runtime } = await setUp();
+    const { service, copilot, runtime } = await setUp();
     await service.status();
-    await service.copilot.sweep();
+    await copilot.sweep();
     expect(runtime.starts()).toEqual([]);
     await Promise.all([service.models(), service.models()]);
     await service.models();
@@ -243,38 +189,87 @@ describe("Copilot's models (6.37c)", () => {
 });
 
 describe("the end of Copilot's runtime (6.37c)", () => {
-  it.each<[string, (service: Assistant) => unknown]>([
+  it.each<[string, (service: Assistant, copilot: CopilotHolder) => unknown]>([
     ["a sign-out", (service) => service.gitHubSignOut()],
     ["a turn-off", (service) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION)],
     ["another provider", (service) => service.update({ provider: { kind: "openrouter" } })],
-    ["quitting", (service) => service.copilot.stop()],
+    ["quitting", (_service, copilot) => copilot.stop()],
   ])("comes at once with %s, and takes its folder", async (_what, ending) => {
-    const { service, runtime, dir } = await setUp();
+    const { service, copilot, runtime, dir } = await setUp();
     await service.models();
     expect(runtime.running()).toHaveLength(1);
-    await ending(service);
+    await ending(service, copilot);
     await expect.poll(runtime.running).toEqual([]);
     await expect.poll(() => readdirSync(join(dir, "copilot-runs"))).toEqual([]);
   });
 
   it("loads none of the runtime's code when none was started", async () => {
-    const { service, runtime } = await setUp();
+    const { service, copilot, runtime } = await setUp();
     const before = loaded.runtime;
     vi.resetModules();
     await service.update({ provider: { kind: "openrouter" } });
     await service.gitHubSignOut();
     await service.setEnabled(false, ASSISTANT_CONSENT_VERSION);
-    await service.copilot.stop();
+    await copilot.stop();
     expect(loaded.runtime).toBe(before);
     expect(runtime.starts()).toEqual([]);
   });
 
-  it("leaves what a crash left for the next start's sweep", async () => {
-    const { service, dir } = await setUp();
-    const left = join(dir, "copilot-runs", "left");
-    mkdirSync(left, { recursive: true });
-    await service.copilot.sweep();
-    expect(existsSync(left)).toBe(false);
+  it("has removed who was signed in by the time a quit goes on", async () => {
+    const { service, copilot, dir } = await setUp();
+    await service.models();
+    const [run = ""] = readdirSync(join(dir, "copilot-runs"));
+    expect(existsSync(accountIn(dir, run))).toBe(true);
+    await copilot.stop();
+    // Not waited for here: Webforge ends as the stop does (`app-lifecycle.ts`).
+    expect(readdirSync(join(dir, "copilot-runs"))).toEqual([]);
+  });
+});
+
+/** Where the runtime of the run `name` writes who is signed in. */
+const accountIn = (dir: string, name: string) =>
+  join(dir, "copilot-runs", name, "cache", "copilot", ACCOUNT_FILE);
+
+/** Leaves a run's folder in the app's data, as a crash does, with who was signed in. */
+function crashLeft(dir: string): string {
+  const file = accountIn(dir, "left");
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, JSON.stringify({ login: "made-up-person" }));
+  return file;
+}
+
+describe("what a crash left of Copilot's runtime (6.37c)", () => {
+  it.each<[string, Parameters<typeof setUp>[0], (service: Assistant) => unknown]>([
+    ["Copilot still chosen", {}, () => undefined],
+    ["the person signed out", { signedIn: false }, () => undefined],
+    ["Copilot not offered", { offered: false }, () => undefined],
+    [
+      "another provider chosen",
+      {},
+      (service) => service.update({ provider: { kind: "openrouter" } }),
+    ],
+    ["the assistant turned off", { signedIn: false, consent: false }, () => undefined],
+  ])("goes at Webforge's next start with %s, starting nothing", async (_what, given, before) => {
+    const { service, copilot, runtime, dir } = await setUp(given);
+    await before(service);
+    crashLeft(dir);
+    await copilot.sweep();
+    expect(readdirSync(join(dir, "copilot-runs"))).toEqual([]);
+    expect(runtime.starts()).toEqual([]);
+  });
+
+  it.each<[string, (service: Assistant) => unknown]>([
+    ["a sign-out", (service) => service.gitHubSignOut()],
+    ["a turn-off", (service) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION)],
+  ])("goes at once with %s, though the start's own removal has been", async (_what, ending) => {
+    const { service, copilot, dir } = await setUp();
+    await copilot.sweep();
+    // As one Windows held at the start: still there after it.
+    crashLeft(dir);
+    await service.models();
+    expect(readdirSync(join(dir, "copilot-runs"))).toHaveLength(2);
+    await ending(service);
+    await expect.poll(() => readdirSync(join(dir, "copilot-runs"))).toEqual([]);
   });
 });
 
