@@ -1295,8 +1295,9 @@ jobs:
     # workflow", the commit itself, which measures the runner's own spread. Three rounds, interleaved
     # (base, head, base, head, base, head), each side installed once; `tools/src/compare-bench.ts`
     # fails a benchmark only when the head's fastest sample is more than 20% slower in every round
-    # and at its best (`bench/thresholds.json` gives one more room). Linux only: the comparison, not the machine,
-    # is what counts. §10's budgets are the app's end to end, checked by `pnpm e2e:perf`.
+    # and at its best (`bench/thresholds.json` gives one more room), and warns of one whose median
+    # alone is. Linux only: the comparison, not the machine, is what counts. §10's budgets are the
+    # app's end to end, checked by `pnpm e2e:perf`.
     name: Benchmarks
     needs: changes
     if: needs.changes.outputs.bench == 'true'
