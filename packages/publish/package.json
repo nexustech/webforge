@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./light": "./src/light.ts",
+    "./error": "./src/error.ts",
     "./codes": "./src/codes.ts",
     "./ports": "./src/ports.ts"
   },

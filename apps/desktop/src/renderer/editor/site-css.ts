@@ -1,8 +1,10 @@
 import type { CanvasEngine, Unsubscribe } from "@webforge/engine";
+import type { ReadonlyStore } from "@webforge/history";
 import {
   anchorsIn,
   collectionOf,
   cssVariablesUsed,
+  eachNode,
   expandSharedCopies,
   isSharedCopy,
   type NodeDoc,
@@ -26,7 +28,11 @@ import {
 } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { CanvasCssRequest, CanvasCssResult } from "../../shared/ipc/canvas.js";
+import {
+  CANDIDATE_LENGTH_MAX,
+  type CanvasCssRequest,
+  type CanvasCssResult,
+} from "../../shared/ipc/canvas.js";
 import { reportFailure } from "../log.js";
 import type { EditorSession } from "./editor-session.js";
 import { themePreviewOf } from "./theme-preview.js";
@@ -162,6 +168,14 @@ export function classesOfHtml(html: string): string[] {
   return found.filter((name) => name !== "");
 }
 
+/**
+ * `classes` as a compile of the canvas's CSS takes them: sorted, without duplicates, and without
+ * any too long for it, as one of those in Custom Code, an Advanced class or what the site's own
+ * component drew would have the whole compile refused.
+ */
+export const cssCandidates = (classes: readonly string[]): string[] =>
+  [...new Set(classes)].filter((name) => name.length <= CANDIDATE_LENGTH_MAX).sort();
+
 /** The ids in static `html`, in order. */
 const idsOfHtml = (html: string): string[] =>
   [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
@@ -177,6 +191,17 @@ function keptCollect(
 ): { readonly classes: readonly string[]; readonly ids: readonly string[] } | undefined {
   const kept = classesOfList.get(nodes);
   return kept !== undefined && kept.library === library && kept.looks === looks ? kept : undefined;
+}
+
+/**
+ * The Advanced classes typed for the site's own components in `nodes`, which render nothing here:
+ * the canvas puts them on what each drew, whose own classes come with the drawing (C4).
+ */
+function typedForOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): string[] {
+  return [...eachNode(nodes)]
+    .filter(({ node }) => library.components[node.type]?.stored !== undefined)
+    .flatMap(({ node }) => node.props.advanced?.className?.split(/\s+/) ?? [])
+    .filter((name) => name !== "");
 }
 
 /** The classes and ids of `nodes` as they render, collected once for each list (see above). */
@@ -199,7 +224,7 @@ function listCollect(
   const collected = {
     library,
     looks,
-    classes: html.flatMap(classesOfHtml),
+    classes: [...html.flatMap(classesOfHtml), ...typedForOwn(nodes, library)],
     ids: html.flatMap(idsOfHtml),
   };
   classesOfList.set(nodes, collected);
@@ -413,12 +438,16 @@ function listPxClasses(
  * so at each change the rules of the shown px classes the CSS shown lacks are laid over it
  * ({@link boxPxRules}), until the CSS compiled with them is shown. The compile alone, with no wait,
  * left the side with no padding or margin for several frames.
+ *
+ * `drawn` holds the classes in what the site's own components drew (C4), which their code alone
+ * knows: a new one compiles again as a change to the document does.
  */
 export function connectSiteCss(
   engine: CanvasEngine,
   session: EditorSession,
   compile: CompileCanvasCss,
   status: SiteCssStatus,
+  drawn: ReadonlyStore<readonly string[]>,
 ): Unsubscribe {
   /**
    * What was last sent to compile: the theme (any token change makes a new one), the classes and
@@ -514,9 +543,10 @@ export function connectSiteCss(
     const site = session.history.document.getState();
     let candidates: string[];
     try {
-      candidates = collected
+      const found = collected
         ? siteClasses(site, session)
         : shownClasses(site, session, session.ui.getState().pageId);
+      candidates = cssCandidates([...found, ...drawn.getState()]);
     } catch {
       // A render that throws: the canvas keeps the styles it has.
       return;
@@ -589,6 +619,13 @@ export function connectSiteCss(
     );
   };
 
+  /** A change starts the tries afresh: the one it sends is the first. */
+  const updateSoon = () => {
+    failures = 0;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
+  };
+
   update();
   // Another page shown shows its px sides at once too.
   const stopPage = session.ui.subscribe((state, previous) => {
@@ -597,11 +634,11 @@ export function connectSiteCss(
   const unsubscribe = session.history.document.subscribe(() => {
     // At once, in the change's own task: before the canvas draws the change.
     showUncompiled();
-    // A change starts the tries afresh: the one it sends is the first.
-    failures = 0;
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(update, SITE_CSS_DEBOUNCE_MS);
+    updateSoon();
   });
+  // Nor is any page rendered again for what a component drew: its classes are compiled with those
+  // collected already.
+  const stopDrawn = drawn.subscribe(updateSoon);
   // Try again: the same request is sent at once, from the first try.
   const disconnect = status.connect(() => {
     failures = 0;
@@ -617,6 +654,7 @@ export function connectSiteCss(
     if (collecting !== null) clearTimeout(collecting);
     stopShown();
     stopPage();
+    stopDrawn();
     unsubscribe();
   };
 }

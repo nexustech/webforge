@@ -142,8 +142,7 @@ function toPuckComponent(
         .map(([name, Slot]) => [name, droppingAsLaidOut(Slot)] as const),
     );
     // One of the site's own components with nothing to show says why in its place (C1, C4).
-    const notice =
-      def.stored === undefined ? undefined : ownNotice(def.label, context.drawing?.(id));
+    const notice = def.stored === undefined ? undefined : ownNotice(def, context.drawing?.(id));
     const output =
       notice ?? withAdvanced(def.render({ id, values, slots, context }), values.advanced);
     const marked = values.hidden === true ? markedHidden(output) : output;

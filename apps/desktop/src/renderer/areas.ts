@@ -27,6 +27,7 @@ import { canvasImagesArea, mediaPanelArea, thumbnailsArea } from "./media/area.j
 import { canvasNavigationArea } from "./menu/area.js";
 import { notesArea } from "./notes/area.js";
 import { onboardingArea } from "./onboarding/area.js";
+import { ownDrawingsArea } from "./own-drawings/area.js";
 import { previewArea } from "./preview/area.js";
 import { publishArea } from "./publish/area.js";
 import { settingsArea } from "./settings/area.js";
@@ -75,6 +76,8 @@ export const EDITOR_AREAS: readonly Area<EditorContext>[] = [
   undoHistoryArea,
   editPanelArea,
   siteCssArea,
+  // After the CSS its drawings need.
+  ownDrawingsArea,
   customCssArea,
   canvasImagesArea,
   canvasSettingsArea,

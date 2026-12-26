@@ -39,6 +39,15 @@ const releaseDir = join(import.meta.dirname, "../../apps/desktop/release", deskt
 /** electron-builder's build resources: the app's icons (#454). */
 const iconsDir = join(import.meta.dirname, "../../apps/desktop/build");
 
+/** The one call of `window.webforge.media` a test makes. */
+type MediaImport = {
+  import(
+    sessionId: string,
+    operationId: string,
+    files: readonly { fileName: string; data: Uint8Array }[],
+  ): Promise<unknown>;
+};
+
 /** The packaged executable that `electron-builder --dir` writes for this platform. */
 function packagedExecutable(): string | undefined {
   switch (process.platform) {
@@ -547,6 +556,32 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
     expect(readFileSync(log, "utf8")).not.toContain(marker);
   }
   // The view is still open for the test below, which quits with it.
+});
+
+test("makes a WebP added to Media a JPEG, with the page it ships for that (#2861)", async () => {
+  test.skip(child === undefined, "Needs the running packaged app");
+
+  const added = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(60, 40);
+    canvas.getContext("2d")?.fillRect(0, 0, 60, 40);
+    const webp = await canvas.convertToBlob({ type: "image/webp", quality: 0.8 });
+    const { project, media } = (
+      window as unknown as {
+        webforge: { media: MediaImport } & {
+          project: { getCurrent(): Promise<{ sessionId: string } | null> };
+        };
+      }
+    ).webforge;
+    return media.import((await project.getCurrent())?.sessionId ?? "", crypto.randomUUID(), [
+      { fileName: "Bread.webp", data: new Uint8Array(await webp.arrayBuffer()) },
+    ]);
+  });
+
+  expect(added).toMatchObject({
+    status: "imported",
+    items: [{ fileName: "Bread.jpg", mimeType: "image/jpeg", width: 60, height: 40 }],
+    changed: [{ fileName: "Bread.webp", type: "image/jpeg" }],
+  });
 });
 
 // Last: it quits the app.

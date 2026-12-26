@@ -27,6 +27,7 @@ describe("siteCallsFeature (#985)", () => {
       packaged: true,
       clipboard: {} as ElementClipboard,
       writeText: vi.fn(),
+      imports: { run: vi.fn(), cancel: vi.fn() },
       choosePostFiles: vi.fn(),
     });
     expect(fake.channels()).toEqual([]);

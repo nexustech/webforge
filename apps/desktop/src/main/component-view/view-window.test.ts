@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppElectron } from "../app-parts.js";
-import { componentViewContents, hiddenWindows } from "../hidden-windows.js";
-import { electronViews, VIEW_POLICY } from "./view-window.js";
+import { hiddenWindows, sealedContents } from "../hidden-windows.js";
+import { SEALED_POLICY } from "../sealed-windows.js";
+import { electronViews } from "./view-window.js";
 
 type Listener = (...args: unknown[]) => unknown;
 
@@ -121,7 +122,7 @@ describe("electronViews (6.23)", () => {
     expect(window?.webContents.setAudioMuted).toHaveBeenCalledWith(true);
     expect(window?.loadURL).toHaveBeenCalledWith(`${ORIGIN}/`);
     expect(hiddenWindows.is(window)).toBe(true);
-    expect(componentViewContents.is(window?.webContents)).toBe(true);
+    expect(sealedContents.is(window?.webContents)).toBe(true);
     expect(view?.processId()).toBe(42);
   });
 
@@ -165,7 +166,7 @@ describe("electronViews (6.23)", () => {
     ] as const) {
       const answer = await ask(url);
       expect(answer?.status).toBe(status);
-      expect(answer?.headers.get("content-security-policy")).toBe(VIEW_POLICY);
+      expect(answer?.headers.get("content-security-policy")).toBe(SEALED_POLICY);
     }
     view?.destroy();
     expect(lets(session?.filter, `${ORIGIN}/next`)).toBe(false);
@@ -174,7 +175,7 @@ describe("electronViews (6.23)", () => {
 
   it("has a policy that lets the page run its own scripts and ask its own address, and no more", () => {
     // Written out: a word taken off it opens something (#2161).
-    expect(VIEW_POLICY).toBe(
+    expect(SEALED_POLICY).toBe(
       "default-src 'none'; script-src 'self'; connect-src 'self'; img-src data:; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
     );
   });

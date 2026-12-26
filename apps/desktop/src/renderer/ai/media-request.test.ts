@@ -32,7 +32,7 @@ const status = (input: unknown): AiRequest => ({ kind: "query", name: "mediaStat
 function setup(changes: Partial<MediaRequestDeps> = {}) {
   const deps = {
     ask: vi.fn<MediaRequestDeps["ask"]>(async () => true),
-    choose: vi.fn<MediaRequestDeps["choose"]>(async () => [photo]),
+    choose: vi.fn<MediaRequestDeps["choose"]>(async () => ({ items: [photo], changed: [] })),
     add: vi.fn<MediaRequestDeps["add"]>(),
     busy: () => false,
     firstId: 1,
@@ -48,7 +48,7 @@ function dialog() {
   const choose = vi.fn<MediaRequestDeps["choose"]>(
     () =>
       new Promise((resolve) => {
-        pick = resolve;
+        pick = (items) => resolve({ items, changed: [] });
       }),
   );
   return { choose, pick: (items: readonly MediaMeta[]) => pick(items) };
@@ -73,6 +73,26 @@ describe("requestMedia (4.12b, AIB-7)", () => {
     expect(response).toEqual(ADDED);
   });
 
+  it("names a picture as it's stored, and says how it was changed (#2861)", async () => {
+    const changes = [
+      [{ fileName: "Workshop.webp", type: "image/jpeg" }, 'converted from "Workshop.webp"'],
+      [{ fileName: "Workshop.jpg", size: "large" }, "made smaller"],
+      [
+        { fileName: "Workshop.webp", type: "image/jpeg", size: "tall" },
+        'converted from "Workshop.webp" and made smaller',
+      ],
+    ] as const;
+    for (const [change, changed] of changes) {
+      const { answer } = setup({
+        choose: async () => ({ items: [photo], changed: [{ id: photo.id, ...change }] }),
+      });
+      expect(await answer(request({ reason: "Photos" }))).toEqual({
+        status: "done",
+        data: { added: [{ ...ADDED.data.added[0], changed }] },
+      });
+    }
+  });
+
   it("adds nothing when the person says not now, chooses nothing, or doesn't answer", async () => {
     const notNow = setup({ ask: async () => false });
     expect(await notNow.answer(request({ reason: "Photos" }))).toMatchObject({
@@ -80,7 +100,7 @@ describe("requestMedia (4.12b, AIB-7)", () => {
     });
     expect(notNow.deps.choose).not.toHaveBeenCalled();
 
-    const none = setup({ choose: async () => [] });
+    const none = setup({ choose: async () => ({ items: [], changed: [] }) });
     expect(await none.answer(request({ reason: "Photos" }))).toMatchObject({
       status: "declined",
     });
@@ -202,7 +222,7 @@ describe("a request the person takes minutes over (#1252)", () => {
     const ids = [0, 1].map(async () => {
       const requests = createMediaRequests({
         ask: () => new Promise<boolean>(() => undefined),
-        choose: async () => [],
+        choose: async () => ({ items: [], changed: [] }),
         add: () => undefined,
         busy: () => false,
         answerWithinMs: 1,

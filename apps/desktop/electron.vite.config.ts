@@ -341,6 +341,8 @@ export default defineConfig(({ command }) => {
             index: "src/preload/index.ts",
             help: "src/preload/help.ts",
             "component-view": "src/component-view/index.ts",
+            // The page added pictures are converted in (#2861), the same way.
+            "picture-view": "src/picture-view/index.ts",
           },
           // Sandboxed preload scripts cannot be ES modules.
           output: { format: "cjs" },
