@@ -136,7 +136,7 @@ export function createPreview(deps: PreviewDeps): Preview {
         const started = await opening.start(sessionId);
         started.shown = true;
         const { server } = started;
-        const built = await buildOnce(deps, sessionId, site);
+        const built = await buildOnce(deps, sessionId, site, started.stopped);
         if (built?.type !== "previewed") {
           log.error("Webforge could not build a version's preview", {
             detail: built?.detail ?? "stopped",
@@ -170,8 +170,12 @@ export function createPreview(deps: PreviewDeps): Preview {
       if (opening.running()?.sessionId !== sessionId) await opening.stop();
       await opening.take(sessionId, site);
       const { port, base } = await opening.listen(sessionId, "network", host);
+      // Stopped while it started, or its listener replaced: that address opens nothing now, and a
+      // check for it would outlive it (#2577).
+      const server = opening.running()?.server;
+      if (server?.phoneBase() !== base) return { status: "offline" };
       // Once the computer leaves that network, the phone's listener stops (S9).
-      address.watch(host, opening.running()?.server);
+      address.watch(host, server);
       return { status: "ready", url: pageUrl(host, port, base, page) };
     },
     async stopPhone() {

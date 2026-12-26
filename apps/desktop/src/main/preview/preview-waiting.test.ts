@@ -16,8 +16,11 @@ describe("createOpenedWaiters (#1255)", () => {
     expect(waiters.opened(SITE_A, "http://127.0.0.1:5001/x/index.html")).toBe("opened");
     expect(await first).toBe("http://127.0.0.1:5001/x/index.html");
     expect(await second).toBe("http://127.0.0.1:5001/x/index.html");
-    // Answered once: a later open tells no one.
-    expect(waiters.opened(SITE_A, null)).toBe("failed");
+    // Answered once: a later open tells only who has asked since.
+    const third = waiters.next(SITE_A, 60_000);
+    expect(waiters.opened(SITE_A, "http://127.0.0.1:5001/x/about.html")).toBe("opened");
+    expect(await third).toBe("http://127.0.0.1:5001/x/about.html");
+    expect(await first).toBe("http://127.0.0.1:5001/x/index.html");
     // The other opening's waiter heard nothing, and gave up in its time.
     expect(await other).toBeNull();
   });

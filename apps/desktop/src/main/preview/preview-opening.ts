@@ -16,6 +16,8 @@ type Running = {
   readonly server: PreviewServer;
   readonly builder: PreviewBuilder;
   readonly sessionId: string;
+  /** Aborted as it stops: a build of its own for a page or a version ends with it (#2849). */
+  readonly stopped: AbortSignal;
   shown: boolean;
 };
 
@@ -58,6 +60,8 @@ export function createOpening(
   hooks: OpeningHooks,
 ): Opening {
   let running: Running | undefined;
+  /** Aborts the running preview's `stopped`. */
+  let stopRunning = new AbortController();
   /** The latest site taken: its job, and its images, which a problem names as Media does (#2859). */
   let latest: { readonly job: PreviewJob; readonly media: SiteContent["media"] } | undefined;
   /** The one last asked to be built. */
@@ -96,6 +100,7 @@ export function createOpening(
     since = undefined;
     behind = undefined;
     if (stopping === undefined) return;
+    stopRunning.abort();
     stopping.builder.close();
     await stopping.server.close();
   };
@@ -141,7 +146,8 @@ export function createOpening(
       return coming();
     });
     server.onPhoneStopped(hooks.phoneStopped);
-    running = { server, builder, sessionId, shown: false };
+    stopRunning = new AbortController();
+    running = { server, builder, sessionId, stopped: stopRunning.signal, shown: false };
     return running;
   };
 

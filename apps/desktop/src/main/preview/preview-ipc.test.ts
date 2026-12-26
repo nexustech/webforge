@@ -4,7 +4,9 @@ import { previewChannels } from "../../shared/ipc/preview.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
 import { siteContent as site, withPicture } from "../site/site-content.test-helper.js";
+import type { WorkerProcess } from "../worker-process.js";
 import { BASE, fakePreview, PHONE_BASE, SITE_A, SITE_B } from "./preview.test-helper.js";
+import { createPreviewBuilder } from "./preview-builder.js";
 import {
   createPreview,
   type PageSaves,
@@ -198,12 +200,14 @@ describe("createPreview (3.2)", () => {
     expect(draw).not.toHaveBeenCalled();
   });
 
-  it("gives up on a page that takes too long to build, closing its builder, and draws the next (5.22)", async () => {
+  it("gives up on a picture that takes too long to build, closing its builder, and draws the next (5.22)", async () => {
     const { preview, builder, finish } = previewOf({ renderMs: 200 });
     const draw = vi.fn(async () => "drawn");
 
     // Its build never answers: its builder closes, and the preview it started stops.
-    expect(await preview.render(SITE_A, site("Now"), "index.html", draw)).toEqual({});
+    expect(
+      await preview.render(SITE_A, site("Now"), "index.html", draw, { forPicture: true }),
+    ).toEqual({});
     expect(builder.close).toHaveBeenCalledTimes(2);
     expect(draw).not.toHaveBeenCalled();
 
@@ -235,6 +239,38 @@ describe("createPreview (3.2)", () => {
     }
     expect(JSON.stringify(error.mock.calls)).not.toContain("Contact us");
     error.mockRestore();
+  });
+
+  it("closes a version's builder when the site closes, not once it has built (#2577)", async () => {
+    const { preview, builder, finish } = previewOf();
+    const opening = preview.openVersion(SITE_A, site("Before"), "index.html");
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    await preview.close();
+
+    // Answered at once, its build unanswered: the version's builder closed, and the preview's.
+    expect(await opening).toEqual(NOT_OPENED);
+    expect(builder.close).toHaveBeenCalledTimes(2);
+    finish({ type: "previewed", full: true, changed: [], removed: [] });
+  });
+
+  it("gives up on a version whose build never answers (#2577)", async () => {
+    vi.useFakeTimers();
+    const kill = vi.fn(() => true);
+    const { preview, deps } = previewOf({
+      startBuilder: (onBuilt, readMedia) => {
+        const silent = { postMessage: () => undefined, on: () => silent, kill };
+        return createPreviewBuilder(() => silent as unknown as WorkerProcess, {
+          onBuilt,
+          readMedia,
+        });
+      },
+    });
+    const opening = preview.openVersion(SITE_A, site("Before"), "index.html");
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    expect(await opening).toEqual(NOT_OPENED);
+    expect(kill).toHaveBeenCalled();
+    expect(deps.openInBrowser).not.toHaveBeenCalled();
   });
 
   it("previews no version whose build failed, nor one for another opening", async () => {
@@ -502,6 +538,42 @@ describe("createPreview (3.2)", () => {
     expect(server.stop).toHaveBeenCalledTimes(2);
     expect(deps.phoneStopped).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["the site closes", (preview: Preview) => preview.close()],
+    ["Stop Phone Preview is chosen", (preview: Preview) => preview.stopPhone()],
+  ])(
+    "gives no address, and keeps no check, when %s while it starts (#2577)",
+    async (_when, stop) => {
+      vi.useFakeTimers();
+      let connected = true;
+      const { preview, server, deps } = previewOf({ hasAddress: () => connected });
+      let base: string | undefined = PHONE_BASE;
+      vi.spyOn(server, "phoneBase").mockImplementation(() => base);
+      server.stop.mockImplementation(async () => {
+        base = undefined;
+      });
+      let listening: (port: number) => void = () => undefined;
+      server.listen.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            listening = resolve;
+          }),
+      );
+
+      const phone = preview.phone(SITE_A, site("Bakery"), "index.html");
+      await vi.waitFor(() => expect(server.listen).toHaveBeenCalledOnce());
+      listening(5002);
+      // As its listener starts, before the check does.
+      await stop(preview);
+
+      expect(await phone).toEqual({ status: "offline" });
+      connected = false;
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(deps.phoneStopped).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 
   it("stops the server and the builder when closed; the next open starts afresh", async () => {
     const { preview, deps, server, builder, built } = previewOf();

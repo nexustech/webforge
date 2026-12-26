@@ -42,8 +42,9 @@ const MAX_PDF_PAGE_HEIGHT = 200 * 96;
 
 /**
  * How long each step of drawing a page has (#1508): opening its window, loading the page, waiting
- * for its pictures and fonts, and printing or taking the picture. Well under the 3 minutes the
- * whole save has (`RENDER_MS`), so a step that hangs is tried again once, in a fresh window.
+ * for its pictures and fonts, and printing or taking the picture. Well under the 3 minutes drawing
+ * has once the site is built (`RENDER_MS`), so a step that hangs is tried again once, in a fresh
+ * window.
  */
 const STEP_MS = 20_000;
 
