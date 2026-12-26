@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeCustomCode } from "./custom-code.js";
+import { CUSTOM_CODE_ATTRIBUTES, CUSTOM_CODE_TAGS, sanitizeCustomCode } from "./custom-code.js";
 
 // Custom Code as the editor shows it (F-ED-15): known ways of running or loading something from
 // markup, each removed, while the markup people write shows.
@@ -120,5 +120,61 @@ describe("sanitizeCustomCode (2.11)", () => {
   it("keeps a same-document url(), quoted or with a colour after it (S22)", () => {
     const code = `<svg><rect fill="url('#g') red" clip-path="url( #c )" stroke="#333"></rect></svg>`;
     expect(sanitizeCustomCode(code)).toBe(code);
+  });
+
+  it("keeps a drawing's gradients and clips, with what they're drawn with (#2833)", () => {
+    const code =
+      '<svg viewBox="0 0 90 30"><defs>' +
+      '<linearGradient id="l" x1="0" x2="1" gradientUnits="objectBoundingBox" spreadMethod="reflect">' +
+      '<stop offset="0" stop-color="red"></stop></linearGradient>' +
+      '<radialGradient id="r" cx=".5" fx=".2" fy=".3" fr=".1" gradientTransform="rotate(9)">' +
+      '<stop offset="1" stop-color="blue"></stop></radialGradient>' +
+      '<clipPath id="c" clipPathUnits="objectBoundingBox"><path d="M0 0h1v1z" clip-rule="evenodd">' +
+      "</path></clipPath></defs>" +
+      '<g clip-path="url(#c)"><rect fill="url(#l)"></rect><rect fill="url(#r)"></rect></g></svg>';
+
+    // Attributes come out in lower case: the browser's parser gives SVG's their capitals back.
+    const lowerCased = code.replace(
+      /viewBox|gradientUnits|spreadMethod|gradientTransform|clipPathUnits/g,
+      (name) => name.toLowerCase(),
+    );
+    expect(sanitizeCustomCode(code)).toBe(lowerCased);
+  });
+});
+
+/** A value for each attribute that keeps only some; any other keeps "1". */
+const KEPT_VALUES: Readonly<Record<string, string>> = {
+  style: "color:red",
+  target: "_blank",
+  rel: "noopener noreferrer",
+};
+
+// A name written as the parser never hands it over would match nothing, and say nothing (#2833).
+describe("Custom Code's lists hold only names that can match", () => {
+  it.each(CUSTOM_CODE_TAGS)("keeps <%s> inside an SVG, as it's listed", (tag) => {
+    expect(sanitizeCustomCode(`<svg><${tag}></${tag}></svg>`)).toMatch(
+      new RegExp(`^<svg><${tag}(?: />|>)`),
+    );
+  });
+
+  // SVG's own names have capitals, and mean nothing outside one.
+  it.each(CUSTOM_CODE_TAGS.filter((tag) => tag === tag.toLowerCase()))(
+    "keeps <%s> outside an SVG",
+    (tag) => {
+      expect(sanitizeCustomCode(`<${tag}></${tag}>`)).toMatch(new RegExp(`^<${tag}(?: />|>)`));
+    },
+  );
+
+  it.each(
+    Object.entries(CUSTOM_CODE_ATTRIBUTES).flatMap(([tag, names]) =>
+      names.map((name) => [name.replace("*", "label"), tag === "*" ? "svg" : tag] as const),
+    ),
+  )("keeps %s on <%s>", (name, tag) => {
+    const value = KEPT_VALUES[name] ?? "1";
+    // A link says how it opens in both or neither.
+    const others = name === "rel" ? ' target="_blank"' : "";
+    expect(
+      sanitizeCustomCode(`<svg><${tag}${others} ${name}="${value}"></${tag}></svg>`),
+    ).toContain(` ${name}="${value}"`);
   });
 });
