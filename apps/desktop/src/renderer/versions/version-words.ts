@@ -1,6 +1,8 @@
 import { type MessageKey, t } from "@webforge/i18n";
-import { SITE_NAME_MAX } from "@webforge/model";
+import { SITE_NAME_MAX, type SiteDoc } from "@webforge/model";
+import type { VersionPreviewResult } from "../../shared/ipc/preview.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
+import { namedInFailure } from "../editor/image-file-name.js";
 
 /** What a version {appName} saved is called, by why it saved it. */
 const REASON_NAMES = {
@@ -74,4 +76,17 @@ export function versionPublished(
   return published.to === undefined
     ? t("versionHistory.publishedOn", { date })
     : t("versionHistory.publishedTo", { destination: published.to, date });
+}
+
+/**
+ * Why a version couldn't be previewed, and what to do (#2882): the page or image that stopped it,
+ * named as in the version's own `site`, which the open one may no longer have.
+ */
+export function previewFailure(
+  result: Extract<VersionPreviewResult, { status: "failed" }>,
+  site: SiteDoc,
+): string {
+  return result.reason === "not-opened"
+    ? t("versionHistory.previewFailed")
+    : t(`versionHistory.previewFailed.${result.reason}`, namedInFailure(result, site));
 }

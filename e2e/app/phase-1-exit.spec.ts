@@ -10,7 +10,7 @@ import { editor } from "./editor.js";
 import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
-import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { addBlankPage, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Phase 1's exit criterion 1 (spec/04, #436): a three-page site built from blank in the editor,
@@ -139,10 +139,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   /** Adds a page named `name` from the Site panel; the canvas then shows it. */
   const addPage = async (name: string) => {
     await showTab(right, "Site");
-    await page.getByRole("button", { name: "Add Page" }).click();
-    await page.getByRole("menuitem", { name: "Blank Page…" }).click();
-    await page.getByRole("textbox", { name: "Page name" }).fill(name);
-    await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
+    await addBlankPage(page, name);
     await expect(pages().getByRole("button", { name: startsWith(name) })).toHaveAttribute(
       "aria-current",
       "page",

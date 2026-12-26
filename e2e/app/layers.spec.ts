@@ -6,7 +6,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { exportFromEditor, stubFileDialogs } from "./sites.js";
+import { addBlankPage, exportFromEditor, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Layers (1.24, F-ED-12): always shown under Add and Undo History, in Simple and Advanced mode
@@ -141,10 +141,7 @@ test("leaves out of the export a layer not published, and a draft page, but not 
 
   // A draft page (G37): added, then made a draft from its menu in the Pages panel.
   await editor(page).right.getByRole("tab", { name: "Site" }).click();
-  await page.getByRole("button", { name: "Add Page" }).click();
-  await page.getByRole("menuitem", { name: "Blank Page…" }).click();
-  await page.getByRole("textbox", { name: "Page name" }).fill("Winter menu");
-  await page.getByRole("dialog").getByRole("button", { name: "Add Page" }).click();
+  await addBlankPage(page, "Winter menu");
   await page
     .getByRole("list", { name: "Pages" })
     .getByRole("button", { name: "Actions for “Winter menu”" })
