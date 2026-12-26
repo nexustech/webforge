@@ -141,6 +141,22 @@ describe("sanitizeCustomCode (2.11)", () => {
     expect(sanitizeCustomCode(code)).toBe(lowerCased);
   });
 
+  // Its `<use>` can't stay, and a clip with nothing in it would hide the whole drawing.
+  it("shows a shape uncut when its clip is written as Adobe Illustrator does (#2833)", () => {
+    expect(
+      sanitizeCustomCode(
+        '<svg><defs><rect id="SVGID_1_" width="50" height="50"></rect></defs>' +
+          '<clipPath id="SVGID_2_">\n<use xlink:href="#SVGID_1_" style="overflow:visible;"/>\n' +
+          '</clipPath><clipPath id="c"><rect></rect></clipPath>' +
+          '<g clip-path="url(#SVGID_2_)"><rect fill="red"></rect></g></svg>',
+      ),
+    ).toBe(
+      '<svg><defs><rect id="SVGID_1_" width="50" height="50"></rect></defs>' +
+        '<clipPath id="c"><rect></rect></clipPath>' +
+        '<g clip-path="url(#SVGID_2_)"><rect fill="red"></rect></g></svg>',
+    );
+  });
+
   it("keeps a dashed line, and a drawing's text where and as it's set (#2892)", () => {
     const code =
       '<svg preserveaspectratio="none"><path d="M0 0h9" stroke-dasharray="2 1" ' +

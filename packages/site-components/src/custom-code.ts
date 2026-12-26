@@ -137,6 +137,69 @@ export const CUSTOM_CODE_ATTRIBUTES: Readonly<Record<string, string[]>> = {
   radialGradient: GRADIENT_LINKS,
 };
 
+const TRANSFORM_TAGS: Readonly<Record<string, sanitizeHtml.Transformer>> = {
+  linearGradient: gradient,
+  radialGradient: gradient,
+  // A link to a new tab can't reach back into the page that opened it.
+  a: (tagName, attribs) => {
+    const { target, rel: _rel, ...rest } = attribs;
+    return {
+      tagName,
+      attribs: target === "_blank" ? { ...rest, target, rel: "noopener noreferrer" } : rest,
+    };
+  },
+};
+
+/** A style without its `clip-path`, or nothing when that was all of it. */
+const unclippedStyle = (style: string): string | undefined =>
+  style
+    .split(";")
+    .filter((part) => !/^\s*clip-path\s*:/i.test(part))
+    .join(";")
+    .trim() || undefined;
+
+/** Every tag's attributes, checked. `inClip` is whether it's a `<clipPath>` or in one. */
+const checked =
+  (inClip: () => boolean): sanitizeHtml.Transformer =>
+  (tagName, attribs) => {
+    const { style, ...rest } = attribs;
+    const kept = Object.fromEntries(
+      Object.entries(rest).filter(
+        ([name, value]) =>
+          !SVG_ATTRIBUTE_NAMES.has(name) ||
+          !(riskyAttribute(value) || (name === "clip-path" && inClip())),
+      ),
+    );
+    if (style === undefined || riskyStyle(style)) return { tagName, attribs: kept };
+    const safe = inClip() ? unclippedStyle(style) : style;
+    return { tagName, attribs: safe === undefined ? kept : { ...kept, style: safe } };
+  };
+
+/**
+ * What a drawing's clips need of the code round them, for one piece of code:
+ * - A clip isn't clipped by another. Each level multiplies the work, so a few thousand characters
+ *   could keep the browser drawing without end, and the editor with it.
+ * - A clip that had a `<use>`, as Adobe Illustrator writes every one, goes whole. Without what the
+ *   `<use>` brought it would hide all it clips; without the clip, that shows uncut.
+ */
+const clipOptions = (): sanitizeHtml.IOptions => {
+  /** Whether each `<clipPath>` that's open has had a `<use>`, the innermost last. */
+  const open: boolean[] = [];
+  let lostUse = false;
+  return {
+    onOpenTag: (name) => {
+      if (name === "clipPath") open.push(false);
+      else if (name === "use" && open.length > 0) open[open.length - 1] = true;
+    },
+    onCloseTag: (name) => {
+      if (name === "clipPath") lostUse = open.pop() ?? false;
+    },
+    // Asked as each tag closes, straight after `onCloseTag`.
+    exclusiveFilter: ({ tag }) => tag === "clipPath" && lostUse,
+    transformTags: { ...TRANSFORM_TAGS, "*": checked(() => open.length > 0) },
+  };
+};
+
 const OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [...CUSTOM_CODE_TAGS],
   allowedAttributes: CUSTOM_CODE_ATTRIBUTES,
@@ -153,30 +216,6 @@ const OPTIONS: sanitizeHtml.IOptions = {
     ...["xmp", "noembed", "noframes", "plaintext", "math"],
   ],
   parser: { lowerCaseAttributeNames: true },
-  transformTags: {
-    "*": (tagName, attribs) => {
-      const { style, ...rest } = attribs;
-      const kept = Object.fromEntries(
-        Object.entries(rest).filter(
-          ([name, value]) => !SVG_ATTRIBUTE_NAMES.has(name) || !riskyAttribute(value),
-        ),
-      );
-      return {
-        tagName,
-        attribs: style === undefined || riskyStyle(style) ? kept : { ...kept, style },
-      };
-    },
-    linearGradient: gradient,
-    radialGradient: gradient,
-    // A link to a new tab can't reach back into the page that opened it.
-    a: (tagName, attribs) => {
-      const { target, rel: _rel, ...rest } = attribs;
-      return {
-        tagName,
-        attribs: target === "_blank" ? { ...rest, target, rel: "noopener noreferrer" } : rest,
-      };
-    },
-  },
 };
 
 /**
@@ -185,5 +224,5 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * addresses, risky styles). The export writes the code as it is (`RenderContext.rawCustomCode`).
  */
 export function sanitizeCustomCode(code: string): string {
-  return sanitizeHtml(code, OPTIONS);
+  return sanitizeHtml(code, { ...OPTIONS, ...clipOptions() });
 }
