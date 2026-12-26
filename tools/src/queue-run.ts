@@ -18,7 +18,7 @@
 //    skips it, so a light run never vouches for another.
 // 6. When the head before was itself one of the queue's updates (its run's actor is the bot, and 3
 //    and 4 hold for it), its first parent is asked instead, up to {@link MAX_UPDATES} back: unless
-//    a job of that run had failed before it was cancelled or finished.
+//    that run didn't succeed and had a job that failed, or one on Windows, however it ended.
 //
 // Usage:
 //   node tools/src/queue-run.ts            in ci.yml: reads HEAD, BEFORE, PR, SENDER and HEAD_REF,
@@ -134,32 +134,61 @@ function latestRun(commit: string, gh: Gh): Run | undefined {
     : { id, state, actor };
 }
 
-/** Run `id`'s jobs as [name, conclusion]: each one's latest attempt, or `all` of them. */
-function jobsOf(id: string, gh: Gh, filter: "latest" | "all"): string[][] {
+/** A job of a run. */
+interface Job {
+  readonly name: string;
+  /** Its conclusion, or nothing while it has none. */
+  readonly ended: string;
+  /** The runner it asked for (`windows-latest`), or nothing when it never got as far. */
+  readonly on: string;
+  readonly steps: string;
+}
+
+/** Run `id`'s jobs: each one's latest attempt, or `all` of them. */
+function jobsOf(id: string, gh: Gh, filter: "latest" | "all"): Job[] {
   const jobs = api(
     gh,
     `actions/runs/${id}/jobs?per_page=100&filter=${filter}`,
-    ".jobs[] | [.name, .conclusion] | @tsv",
+    '.jobs[] | [.name, .conclusion, (.labels | join(",")), (.steps | length)] | @tsv',
     "--paginate",
   );
-  return jobs.split("\n").map((line) => line.trimEnd().split("\t"));
+  return jobs.split("\n").map((line) => {
+    const [name = "", ended = "", on = "", steps = ""] = line.trimEnd().split("\t");
+    return { name, ended, on, steps };
+  });
 }
 
 /** Whether run `id`'s {@link WINDOWS_JOB} ran and passed: skipped isn't passed. */
 const ranWindows = (id: string, gh: Gh): boolean =>
-  jobsOf(id, gh, "latest").some(([name, ended]) => name === WINDOWS_JOB && ended === "success");
+  jobsOf(id, gh, "latest").some((job) => job.name === WINDOWS_JOB && job.ended === "success");
 
 /** The conclusions of a run, or a job, that found something wrong. */
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
 
 /**
- * A job of run `id` that failed, in any attempt. "CI passed" isn't one: it fails in every cancelled
- * run, as the jobs it waits for were cancelled.
+ * Whether `job` never started: skipped, or cancelled before GitHub worked out its runner, as
+ * "Coverage" is in most cancelled runs.
  */
-const failedJob = (id: string, gh: Gh): string | undefined =>
-  jobsOf(id, gh, "all").find(
-    ([name, ended = ""]) => name !== "CI passed" && FAILED.has(ended),
-  )?.[0];
+const neverStarted = ({ ended, on, steps }: Job): boolean =>
+  ended === "skipped" || (ended === "cancelled" && on === "" && steps === "0");
+
+/**
+ * Why run `id`, which didn't succeed, can't be stepped past: a job that failed in any attempt, or
+ * one that may have run on Windows, however it ended, as GitHub ends a job past its time limit
+ * `cancelled`, like one a new push stopped. It goes by the runner, not the name: a job not known to
+ * be Linux's counts. "CI passed" doesn't: it fails in every cancelled run, as the jobs it waits for
+ * were cancelled.
+ */
+function unsettled(id: string, gh: Gh): string | undefined {
+  for (const job of jobsOf(id, gh, "all")) {
+    if (job.name === "CI passed" || neverStarted(job)) continue;
+    if (FAILED.has(job.ended)) return `${job.name} failed`;
+    if (!job.on.startsWith("ubuntu-")) {
+      return `${job.name || "a job"} (${job.on || "system unknown"}) ended ${job.ended || "unfinished"}`;
+    }
+  }
+  return undefined;
+}
 
 /** Whether `push`'s run can be light (see the file's header). It never throws. */
 export function decide(push: Push, io: Io): Decision {
@@ -192,9 +221,9 @@ export function decide(push: Push, io: Io): Decision {
       if (run.actor !== BOT) {
         throw new Full(`${short(at)}'s own run ${run.id} isn't a full pass (${run.state})`);
       }
-      const failed = run.state === "success" ? undefined : failedJob(run.id, io.gh);
-      if (failed !== undefined) {
-        throw new Full(`${failed} failed in ${short(at)}'s run ${run.id} (${run.state})`);
+      const why = run.state === "success" ? undefined : unsettled(run.id, io.gh);
+      if (why !== undefined) {
+        throw new Full(`in ${short(at)}'s run ${run.id} (${run.state}), ${why}`);
       }
       at = updatedFrom(at, io);
     }
