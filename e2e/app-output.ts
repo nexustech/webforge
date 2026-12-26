@@ -1,6 +1,6 @@
 import type { ChildProcess } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { setTimeout as answerLate } from "node:timers/promises";
 import { type TestInfo, test } from "@playwright/test";
@@ -70,6 +70,35 @@ export function crashReportFiles(userData: string): string[] {
   return readdirSync(dir)
     .filter((name) => name.endsWith(".json"))
     .map((name) => join(dir, name));
+}
+
+/**
+ * The crash reports in the user data folder `userData`, a line each: its file's name, then what
+ * went, how (Electron's reason, for a process that did), its exit code, and the error's name and
+ * first stack frame, as far as it has them. For a test that expects none: CI keeps no report, so a
+ * failure that gave only the file's name couldn't be traced (#2943).
+ */
+export function crashReportLines(userData: string): string[] {
+  return crashReportFiles(userData).map((file) => {
+    try {
+      const report = JSON.parse(readFileSync(file, "utf8")) as {
+        process?: string;
+        kind?: string;
+        exitCode?: number;
+        error?: { name?: string; stack?: readonly string[] };
+      };
+      const said = [
+        report.process,
+        report.kind,
+        report.exitCode === undefined ? undefined : `exit code ${report.exitCode}`,
+        report.error?.name,
+        report.error?.stack?.[0],
+      ];
+      return `${basename(file)}: ${said.filter((part) => part !== undefined).join(" ")}`;
+    } catch {
+      return `${basename(file)}: (unreadable)`;
+    }
+  });
 }
 
 /**
