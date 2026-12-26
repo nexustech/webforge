@@ -42,8 +42,21 @@ const SVG_ATTRIBUTES = [
 const RISKY_STYLE =
   /url\s*\(|src\s*\(|image-set|expression\s*\(|@import|\\|javascript:|behaviou?r/i;
 
+/**
+ * An id's characters, for the patterns below. Any character past ASCII counts, as drawing programs
+ * name a gradient in their own language ("Dégradé_sans_nom_2"), and none of them means anything
+ * else in CSS or an address.
+ */
+const ID = String.raw`[\w.:\u0080-\uffff-]+`;
+
+/**
+ * CSS's white space. Not `\s`, which also has a few of the characters an id may: a long run of
+ * those could be split between the two in so many ways that trying them all would take minutes.
+ */
+const SPACE = String.raw`[ \t\n\r\f]*`;
+
 /** A reference to something in the same code, such as a gradient: `url(#grad)`. */
-const SAME_DOCUMENT_URL = /url\(\s*(["']?)#[\w.:-]+\1\s*\)/gi;
+const SAME_DOCUMENT_URL = new RegExp(String.raw`url\(${SPACE}(["']?)#${ID}\1${SPACE}\)`, "gi");
 
 /**
  * Whether an SVG attribute's value could load something (S22): `fill`, `stroke` and `clip-path`
@@ -57,8 +70,10 @@ const riskyAttribute = (value: string): boolean =>
  * these three properties: in others, such as `background-image`, the browser asks for the page's
  * own address (#2892).
  */
-const SAME_DOCUMENT_PAINT =
-  /^(\s*(?:fill|stroke|clip-path)\s*:\s*)url\(\s*(["']?)#[\w.:-]+\2\s*\)/i;
+const SAME_DOCUMENT_PAINT = new RegExp(
+  String.raw`^(\s*(?:fill|stroke|clip-path)\s*:\s*)url\(${SPACE}(["']?)#${ID}\2${SPACE}\)`,
+  "i",
+);
 
 /**
  * Whether `part`, from between two of a style's `;`, is a whole declaration: no comment or block
@@ -66,10 +81,15 @@ const SAME_DOCUMENT_PAINT =
  * browser reads the style some other way.
  */
 const isWhole = (part: string): boolean => {
-  const unquoted = part.replace(/"[^"]*"|'[^']*'/g, "");
-  return (
-    !/\/\*|["'[\]{}]/.test(unquoted) && unquoted.split("(").length === unquoted.split(")").length
-  );
+  // CSS ends a quoted text at a new line, so one that goes on past it isn't closed.
+  const unquoted = part.replace(/"[^"\n\r\f]*"|'[^'\n\r\f]*'/g, "");
+  if (/\/\*|["'[\]{}]/.test(unquoted)) return false;
+  let open = 0;
+  for (const [bracket] of unquoted.matchAll(/[()]/g)) {
+    open += bracket === "(" ? 1 : -1;
+    if (open < 0) return false;
+  }
+  return open === 0;
 };
 
 /**
@@ -86,7 +106,7 @@ const riskyStyle = (style: string): boolean =>
 const GRADIENT_LINKS = ["href", "xlink:href"];
 
 /** Something in the same code, and nothing else: `#grad`. */
-const SAME_DOCUMENT_ID = /^#[\w.:-]+$/;
+const SAME_DOCUMENT_ID = new RegExp(`^#${ID}$`);
 
 /**
  * A gradient, linked to another in the same code or to nothing (#2892). This is the only check of

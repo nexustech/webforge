@@ -169,6 +169,17 @@ describe("sanitizeCustomCode (2.11)", () => {
     );
   });
 
+  it.each(["Dégradé_sans_nom_2", "De\u0301grade\u0301", "Безымянный_градиент", "渐变-1"])(
+    "keeps a gradient a drawing program named in its own language: %s (#2892)",
+    (id) => {
+      const code =
+        `<svg><linearGradient id="${id}"></linearGradient>` +
+        `<linearGradient id="b" href="#${id}"></linearGradient>` +
+        `<rect fill="url(#${id})"></rect><rect style="fill:url(#${id})"></rect></svg>`;
+      expect(sanitizeCustomCode(code)).toBe(code);
+    },
+  );
+
   it("keeps a gradient's link to another in the same code (#2892)", () => {
     const code =
       '<svg><linearGradient id="a" href="#b"></linearGradient>' +
@@ -182,10 +193,9 @@ const KEPT_VALUES: Readonly<Record<string, string>> = {
   style: "color:red",
   target: "_blank",
   rel: "noopener noreferrer",
+  href: "#a",
+  "xlink:href": "#a",
 };
-
-/** The same for a gradient's `href`s, which a link of the page's shares its name with. */
-const GRADIENT_LINK = "#a";
 
 // A name written as the parser never hands it over would match nothing, and say nothing (#2833).
 describe("Custom Code's lists hold only names that can match", () => {
@@ -208,8 +218,7 @@ describe("Custom Code's lists hold only names that can match", () => {
       names.map((name) => [name.replace("*", "label"), tag === "*" ? "svg" : tag] as const),
     ),
   )("keeps %s on <%s>", (name, tag) => {
-    const isGradientLink = tag.endsWith("Gradient") && name.endsWith("href");
-    const value = isGradientLink ? GRADIENT_LINK : (KEPT_VALUES[name] ?? "1");
+    const value = KEPT_VALUES[name] ?? "1";
     // A link says how it opens in both or neither.
     const others = name === "rel" ? ' target="_blank"' : "";
     expect(

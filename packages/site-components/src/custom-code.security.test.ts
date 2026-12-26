@@ -113,10 +113,15 @@ describe("url(#id) in a style, only where it loads nothing (#2892)", () => {
     "background:image(;fill:url(#a);)",
     "background:image(a(b);fill:url(#a);)",
     'background:image(")";fill:url(#a);"(")',
+    "background:)image(;fill:url(#a);x:)(",
+    'fill:url(#a);content:"\n";stroke:url(#b)',
     // Not only an id.
     "fill:url(x.svg#a)",
     "fill:url(//evil.example#a)",
     "fill:url(#a\nhttps://evil.example/x)",
+    "fill:url(#é/evil.example)",
+    "fill:url(#é url(https://evil.example/x))",
+    "fill:url(é.svg#a)",
     "fill:url(#a",
     "fill:url(#)",
     // src(), the newer spelling of url().
@@ -126,6 +131,17 @@ describe("url(#id) in a style, only where it loads nothing (#2892)", () => {
     "fill:url(#a) src('https://evil.example/x')",
   ])("drops %j", (style) => {
     expect(cleaned(style)).toBe("<svg><rect></rect></svg>");
+  });
+
+  it("reads a long id of spaces that aren't CSS's in no time", () => {
+    const id = "\u00a0".repeat(90_000);
+    const started = performance.now();
+    expect(cleaned(`fill:url(#${id}`)).toBe("<svg><rect></rect></svg>");
+    expect(sanitizeCustomCode(`<svg><rect fill="url(#${id}"></rect></svg>`)).toBe(
+      "<svg><rect></rect></svg>",
+    );
+    // A few milliseconds; were every split of it tried, many seconds.
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it("drops src() in an SVG attribute too", () => {
@@ -154,6 +170,8 @@ describe("a gradient's link, only to something in the same code (#2892)", () => 
     "#b\n",
     "#b https://evil.example",
     "#b/../x",
+    "é.svg#b",
+    "#é https://evil.example",
   ])("drops %j", (value) => {
     for (const tag of TAGS) {
       for (const name of NAMES) {
