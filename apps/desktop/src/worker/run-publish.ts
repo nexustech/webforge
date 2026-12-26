@@ -25,6 +25,8 @@ export type PublishChannel = {
   readonly library: ComponentLibrary;
   /** Told as the publish reaches each stage. */
   readonly onProgress?: ((progress: PublishProgress) => void) | undefined;
+  /** Told as it gets further between those stages: one large file going up, say (#2850). */
+  readonly movedOn?: (() => void) | undefined;
   /** The publisher for the job's destination; `publisherFor`'s, unless a test gives its own. */
   readonly publisherFor?: typeof publisherFor | undefined;
 };
@@ -86,7 +88,9 @@ export async function runPublish(
       site: job.target.site,
       ...(job.target.replaceOtherSite === true ? { replaceOtherSite: true } : {}),
     };
-    const run = publisherOf().publish(built, target, channel.signal);
+    const run = publisherOf().publish(built, target, channel.signal, {
+      movedOn: channel.movedOn,
+    });
     return await outcomeOf(run, progress, started);
   } catch (error) {
     return failureOf(error);

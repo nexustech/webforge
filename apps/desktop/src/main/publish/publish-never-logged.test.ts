@@ -49,7 +49,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
     for (const end of ["timeout", "exit", "nonsense"] as const) {
       const made = worker();
       const runner = createExportRunner(() => made.process, {
-        publishTimeoutMs: end === "timeout" ? 20 : 60_000,
+        idleMs: end === "timeout" ? 20 : 60_000,
       });
       const publishing = runner.publish(job, { readMedia: async () => undefined });
       await vi.waitFor(() => expect(made.process.postMessage).toHaveBeenCalled());

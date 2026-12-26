@@ -54,13 +54,14 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
     preview: (job, { readMedia, onProgress }) =>
       preview(job, { readMedia, library: componentsFor(job.snapshot), onProgress }),
     // A publish (4.5, ADR 0018 §1): built here, where an export is, and sent from here.
-    publish: (job, { readMedia, signal, onProgress }) =>
+    publish: (job, { readMedia, signal, onProgress, movedOn }) =>
       runPublish(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
         library: componentsFor(job.site),
         onProgress,
+        movedOn,
       }),
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),

@@ -33,21 +33,25 @@ export type ReadMedia = (
 /**
  * How long a job may go on before it fails and the worker is stopped (a stuck codec, say), as one
  * of two limits. `idleMs` is for a job that tells its progress and may rightly take hours, as a
- * large site's export does (#2842): only one that has stopped moving ends. Every long stage of such
- * a job has to report, or a healthy one ends too. `timeoutMs`, over the whole job, is for the rest:
- * short jobs that report nothing.
+ * large site's export or publish does (#2842, #2850): only one that has stopped moving ends. Every
+ * long stage of such a job has to report, or a healthy one ends too. `timeoutMs`, over the whole
+ * job, is for the rest: short jobs that report nothing.
  */
 type JobLimit =
   | { readonly timeoutMs: number; readonly idleMs?: never }
   | {
-      /** How long it may go without a message of its own: its progress, or a read it asks for. */
+      /**
+       * How long it may go without a message of its own: its progress, that it's moving, or a read
+       * it asks for.
+       */
       readonly idleMs: number;
       readonly timeoutMs?: never;
     };
 
 /**
- * How long an export or a preview's build may go without progress (#2842): several times what the
- * slowest picture takes, all its sizes made in one step, on a computer from 2018 (134 s).
+ * How long an export, a publish or a preview's build may go without moving (#2842, #2850): several
+ * times what the slowest picture takes, all its sizes made in one step, on a computer from 2018
+ * (134 s), or what Netlify gets to make a deploy ready (2 minutes).
  */
 export const BUILD_IDLE_MS = 10 * 60_000;
 
@@ -55,7 +59,7 @@ export const BUILD_IDLE_MS = 10 * 60_000;
 type JobOptions = JobLimit & {
   /** Cancels it: the worker is told, and the job ends with what the worker answers. */
   readonly signal?: AbortSignal | undefined;
-  /** Told how far it has come (an export, 3.1). */
+  /** Told how far it has come (an export, 3.1; a publish, 4.5). */
   readonly onProgress?: ((progress: JobProgress) => void) | undefined;
   /** Reads the bytes it asks for, one at a time (R15); none are there without it. */
   readonly readMedia?: ReadMedia | undefined;
@@ -187,6 +191,9 @@ export function createWorkerChannel(
         case "progress":
           job.moved();
           job.options.onProgress?.(data.progress);
+          return;
+        case "moving":
+          job.moved();
           return;
         case "read-blob": {
           job.moved();
