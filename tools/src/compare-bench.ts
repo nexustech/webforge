@@ -97,7 +97,7 @@ export function slower(head: number, base: number, threshold: Threshold): boolea
 }
 
 /** One figure of a benchmark, its fastest sample or its median, compared across the rounds. */
-export type Figure = {
+type Figure = {
   /** Each round's base and head, in milliseconds. */
   readonly rounds: readonly { readonly base: number; readonly head: number }[];
   /** The best (lowest) round of each side. */
