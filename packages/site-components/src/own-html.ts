@@ -1,5 +1,9 @@
 import sanitizeHtml from "sanitize-html";
-import { CUSTOM_CODE_OPTIONS, CUSTOM_CODE_TRANSFORMS } from "./custom-code.js";
+import {
+  CUSTOM_CODE_ATTRIBUTES,
+  CUSTOM_CODE_OPTIONS,
+  CUSTOM_CODE_TRANSFORMS,
+} from "./custom-code.js";
 
 /**
  * The attribute by which a component's HTML says a field's picture, link or rich text goes there
@@ -82,6 +86,12 @@ const only = (
 
 const OPTIONS: sanitizeHtml.IOptions = {
   ...CUSTOM_CODE_OPTIONS,
+  allowedAttributes: {
+    ...CUSTOM_CODE_ATTRIBUTES,
+    a: [...(CUSTOM_CODE_ATTRIBUTES.a ?? []), HOLE_ATTRIBUTE],
+    img: [...(CUSTOM_CODE_ATTRIBUTES.img ?? []), "sizes", HOLE_ATTRIBUTE],
+    div: [HOLE_ATTRIBUTE],
+  },
   // A tag's own is applied first, then every tag's.
   transformTags: {
     ...CUSTOM_CODE_TRANSFORMS,
