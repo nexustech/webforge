@@ -1,5 +1,5 @@
 // What a build leaves out of a site before anything reads it (#2791), and what its report says.
-import { type NodeDoc, type SitePage, type SiteSnapshot, snapshotWithout } from "@webforge/model";
+import { type SitePage, type SiteSnapshot, snapshotWithout } from "@webforge/model";
 import { type ComponentLibrary, leftOutBy } from "@webforge/site-components";
 import { kindIn } from "@webforge/site-components/catalogue-data";
 import type { BuildWarning } from "../export-context.js";
@@ -22,37 +22,24 @@ export function withoutLeftOut(site: SiteSnapshot, library: ComponentLibrary): W
     site,
     (node) => leftOutBy(kinds, node) !== undefined,
   );
-  if (leftOut.length === 0) return { site: kept, warningsOf: () => [] };
-  const nodesOn = (on: string) =>
-    leftOut.flatMap((each) =>
-      (typeof each.on === "string" ? each.on : `page:${each.on.page}`) === on ? [each.node] : [],
-    );
-  const header = nodesOn("header");
-  const footer = nodesOn("footer");
-  const warningsFor = (nodes: readonly NodeDoc[], page: string): BuildWarning[] => {
+  const warningsOf = ({ path, hideHeader, hideFooter }: SitePage): BuildWarning[] => {
+    const nodes = [
+      ...(hideHeader === true ? [] : leftOut.header),
+      ...(leftOut.pages.get(path) ?? []),
+      ...(hideFooter === true ? [] : leftOut.footer),
+    ];
     const unknown = nodes.some((node) => leftOutBy(kinds, node) === "unknown");
     const names = nodes.flatMap((node) =>
       leftOutBy(kinds, node) === "not-ready" ? [kindIn(kinds, node.type)?.label ?? ""] : [],
     );
     return [
-      ...(unknown ? [{ code: "item-left-out" as const, page, detail: "" }] : []),
-      ...[...new Set(names)].map((name) => ({
+      ...(unknown ? [{ code: "item-left-out" as const, page: path, detail: "" }] : []),
+      ...[...new Set(names)].map((detail) => ({
         code: "item-not-ready" as const,
-        page,
-        detail: name,
+        page: path,
+        detail,
       })),
     ];
   };
-  return {
-    site: kept,
-    warningsOf: (page) =>
-      warningsFor(
-        [
-          ...(page.hideHeader === true ? [] : header),
-          ...nodesOn(`page:${page.path}`),
-          ...(page.hideFooter === true ? [] : footer),
-        ],
-        page.path,
-      ),
-  };
+  return { site: kept, warningsOf };
 }

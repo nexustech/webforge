@@ -1,9 +1,8 @@
-import type { NodeDoc, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
+import type { NodeDoc, SharedSectionId, SiteDoc } from "@webforge/model";
 import { SHARED_COPY_TYPE } from "@webforge/model";
 import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
-import { runRule } from "./check.js";
 import { withoutLeftOut } from "./left-out.js";
 import { brokenLinksRule, draftLinksRule, placeholdersRule } from "./rules/content.js";
 import { unusedCssRulesRule } from "./rules/css.js";
@@ -11,31 +10,13 @@ import { notesRule } from "./rules/notes.js";
 import { emptyPagesRule } from "./rules/pages.js";
 import { siteCollects, siteEmbeds } from "./rules/privacy.js";
 import { unpublishedRule } from "./rules/unpublished.js";
+import { DRAFT, findIn, withDraft } from "./test-site.test-helper.js";
 import type { CheckRule } from "./types.js";
 
 // Site Check doesn't count what a build leaves out for want of a component to draw it with (#2791).
 
 const own = testComponent("pricecard0000000");
 const catalogue = catalogueWith([own]);
-const DRAFT = "page-winter" as PageId;
-
-/** `site` with a draft page. */
-function withDraft(site: SiteDoc): SiteDoc {
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  const draft = {
-    ...home,
-    id: DRAFT,
-    slug: "winter",
-    settings: { ...home.settings, draft: true },
-    doc: { root: { props: {} }, content: [] },
-  };
-  return {
-    ...site,
-    pages: { ...site.pages, [DRAFT]: draft },
-    pageOrder: [...site.pageOrder, DRAFT],
-  };
-}
 
 const button = (id: string, link: Record<string, unknown>) =>
   testNode("Button", id, { label: "Go", link: { kind: "page", ...link } });
@@ -47,7 +28,7 @@ describe.each([
   const item = (content: NodeDoc[], props: Record<string, unknown> = {}) =>
     testNode(type, "item", { content, ...props });
   const found = (rule: CheckRule, site: SiteDoc) =>
-    runRule(rule, { site, catalogue }).map(({ place }) => place);
+    findIn(rule, site, { catalogue }).map(({ place }) => place);
 
   it("holds no link to a draft page, or broken one, that visitors get", () => {
     const links = [button("draft", { pageId: DRAFT }), button("dead", { pageId: "page-gone" })];
@@ -101,7 +82,7 @@ describe.each([
     expect(found(unpublishedRule, site)).toHaveLength(1);
     expect(found(unpublishedRule, testSite([inside]))).toHaveLength(1);
     const usedSelectors = { classes: new Set<string>(), ids: new Set<string>() };
-    expect(runRule(unusedCssRulesRule, { site, catalogue, usedSelectors })).toEqual([]);
+    expect(findIn(unusedCssRulesRule, site, { catalogue, usedSelectors })).toEqual([]);
   });
 });
 
@@ -112,7 +93,7 @@ describe("withoutLeftOut", () => {
     const { stored: _, ...drawable } = catalogue[own.type] ?? {};
     const drawn = { ...catalogue, [own.type]: drawable } as typeof catalogue;
     const count = (list: typeof catalogue) =>
-      runRule(placeholdersRule, { site, catalogue: list }).length;
+      findIn(placeholdersRule, site, { catalogue: list }).length;
 
     expect([count(catalogue), count(drawn), count(catalogue)]).toEqual([0, 1, 0]);
   });

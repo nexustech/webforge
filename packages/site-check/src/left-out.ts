@@ -23,8 +23,6 @@ export function withoutLeftOut(site: SiteDoc, catalogue: Catalogue): SiteDoc {
   if (kept === undefined) {
     kept = siteWithout(site, (node) => leftOutBy(catalogue, node) !== undefined);
     bySite.set(site, kept);
-    // Asked again of what it gave, as a rule that reads it may, there's nothing more to take out.
-    bySite.set(kept, kept);
   }
   return kept;
 }

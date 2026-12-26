@@ -141,12 +141,11 @@ describe("snapshotWithout", () => {
 
     const { site: without, leftOut } = snapshotWithout(site, leaves);
 
-    expect(leftOut.map(({ node, on }) => [node.props.id, on])).toEqual([
-      ["header-gone", "header"],
-      ["footer-gone", "footer"],
-      ["home-gone", { page: "index" }],
-      ["copy~s-gone", { page: "index" }],
-    ]);
+    const ids = (nodes: readonly NodeDoc[] = []) => nodes.map(({ props }) => props.id);
+    expect(ids(leftOut.header)).toEqual(["header-gone"]);
+    expect(ids(leftOut.footer)).toEqual(["footer-gone"]);
+    expect([...leftOut.pages.keys()]).toEqual(["index"]);
+    expect(ids(leftOut.pages.get("index"))).toEqual(["home-gone", "copy~s-gone"]);
     expect(JSON.stringify(without)).not.toContain("gone");
     // A page nothing went from is the same one, for the page cache.
     expect(without.pages[1]).toBe(site.pages[1]);
@@ -158,7 +157,6 @@ describe("snapshotWithout", () => {
       new Map(),
     );
 
-    expect(snapshotWithout(site, leaves)).toEqual({ site, leftOut: [] });
     expect(snapshotWithout(site, leaves).site).toBe(site);
   });
 });

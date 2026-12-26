@@ -2,6 +2,7 @@ import { DOCUMENT_EXTENSIONS, isChildList, type NodeDoc, type SiteSnapshot } fro
 import {
   type ComponentLibrary,
   inFooterColumn,
+  leftOutBy,
   pageContexts,
   renderNodesToHtml,
   withoutAnimations,
@@ -17,24 +18,25 @@ const REGIONS = ["header", "content", "footer"] as const;
 
 /** The node `id` among `nodes`, at any depth. */
 function findNode(nodes: readonly NodeDoc[], id: string): NodeDoc | undefined {
-  return locate(nodes, id)?.node;
+  return locate(nodes, id, () => false)?.node;
 }
 
 /**
- * The node `id` among `nodes`, at any depth, and whether the export leaves it out: hidden in Layers
- * (F-ED-12), itself or inside something that is.
+ * The node `id` among `nodes`, at any depth, and whether the export leaves it out: one that `out`
+ * says it does, itself or inside something that is.
  */
 function locate(
   nodes: readonly NodeDoc[],
   id: string,
-  inHidden = false,
-): { readonly node: NodeDoc; readonly hidden: boolean } | undefined {
+  out: (node: NodeDoc) => boolean,
+  inOut = false,
+): { readonly node: NodeDoc; readonly leftOut: boolean } | undefined {
   for (const node of nodes) {
-    const hidden = inHidden || node.props.hidden === true;
-    if (node.props.id === id) return { node, hidden };
+    const leftOut = inOut || out(node);
+    if (node.props.id === id) return { node, leftOut };
     for (const value of Object.values(node.props)) {
       if (!isChildList(value)) continue;
-      const found = locate(value, id, hidden);
+      const found = locate(value, id, out, leftOut);
       if (found !== undefined) return found;
     }
   }
@@ -60,20 +62,18 @@ export function itemHtml(
   const { site, thanksPage } = withThanksPage(withoutLeftOut(snapshot, library).site, library);
   const page = site.pages.find((each) => each.id === pageId);
   if (page === undefined) return undefined;
-  // Where the item is, as the site keeps it: in a Header or Footer the page hides, or hidden
-  // itself or inside something hidden, the export writes nothing of it.
-  const header = locate(site.layout.header, nodeId);
-  const footer = locate(site.layout.footer, nodeId);
-  const where = header ?? locate(page.doc.content, nodeId) ?? footer;
-  if (where === undefined) {
-    // Not there, or in an item the export leaves out for want of a component to draw it with.
-    const whole = snapshot.pages.find((each) => each.id === pageId)?.doc.content ?? [];
-    const { layout } = snapshot;
-    const kept = findNode([...layout.header, ...whole, ...layout.footer], nodeId);
-    return kept === undefined ? undefined : "";
-  }
+  // Where the item is, as the site keeps it: in a Header or Footer the page hides, or hidden in
+  // Layers (F-ED-12) or of a component it can't draw, itself or inside something that is, the
+  // export writes nothing of it. The page is the export's own only where the site has none.
+  const out = (node: NodeDoc) =>
+    node.props.hidden === true || leftOutBy(library.components, node) !== undefined;
+  const { content } = (snapshot.pages.find((each) => each.id === pageId) ?? page).doc;
+  const header = locate(snapshot.layout.header, nodeId, out);
+  const footer = locate(snapshot.layout.footer, nodeId, out);
+  const where = header ?? locate(content, nodeId, out) ?? footer;
+  if (where === undefined) return undefined;
   const leftOut =
-    where.hidden ||
+    where.leftOut ||
     (header !== undefined && page.hideHeader === true) ||
     (where === footer && page.hideFooter === true);
   if (leftOut) return "";

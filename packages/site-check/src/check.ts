@@ -114,12 +114,13 @@ const PUBLISHED = new WeakMap<SiteDoc, SiteDoc>();
  * rules through this.
  */
 export function runRule(rule: CheckRule, input: CheckInput): readonly Finding[] {
-  let site = input.site;
+  // What's left out goes first, drafts or not: a walk of every element, made once for all rules.
+  let site = rule.leftOut === true ? input.site : withoutLeftOut(input.site, input.catalogue);
   if (rule.drafts !== true) {
-    site = PUBLISHED.get(input.site) ?? publishedSite(input.site);
-    PUBLISHED.set(input.site, site);
+    const published = PUBLISHED.get(site) ?? publishedSite(site);
+    PUBLISHED.set(site, published);
+    site = published;
   }
-  if (rule.leftOut !== true) site = withoutLeftOut(site, input.catalogue);
   return rule.check(site === input.site ? input : { ...input, site });
 }
 

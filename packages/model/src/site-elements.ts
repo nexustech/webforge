@@ -4,7 +4,7 @@ import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
 import { findNode, isChildList, mapNodes } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
-import { isSharedCopy } from "./shared-sections.js";
+import { isSharedCopy, type SharedSection } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
 
 /**
@@ -227,35 +227,38 @@ export function mapSiteElements(
   site: SiteDoc,
   change: (node: NodeDoc) => NodeDoc | undefined,
 ): SiteDoc {
-  let sharedChanged = false;
-  const sharedSections: Record<string, SiteDoc["sharedSections"][SharedSectionId]> = {};
   const gone = new Set<string>();
-  for (const [id, entry] of Object.entries(site.sharedSections)) {
-    const [section] = mapNodes([entry.section], change);
-    if (section !== entry.section) sharedChanged = true;
-    if (section === undefined) gone.add(id);
-    else sharedSections[id] = section === entry.section ? entry : { ...entry, section };
-  }
+  const sharedSection = ({ id, section }: SharedSection) => {
+    const [changed] = mapNodes([section], change);
+    if (changed === undefined) gone.add(id);
+    return changed;
+  };
   const everywhere = (node: NodeDoc) =>
     isSharedCopy(node) && gone.has(node.props.sharedSectionId) ? undefined : change(node);
-  return withElementLists(
-    site,
-    sharedChanged ? (sharedSections as SiteDoc["sharedSections"]) : site.sharedSections,
-    (nodes) => mapNodes(nodes, everywhere),
-  );
+  return withElementLists(site, sharedSection, (nodes) => mapNodes(nodes, everywhere));
 }
 
 /**
- * `site` with `sharedSections`, and each list of elements outside them, the Header's, the Footer's,
- * each page's and each design's, as `change` makes it, which gives a list back itself when nothing
- * in it changes. `site` itself when nothing does.
+ * `site` with each shared section's element as `sharedSection` makes it, or without the shared
+ * section where that gives `undefined`; then each list of elements outside them, the Header's, the
+ * Footer's, each page's and each design's, as `change` makes it, which can go by what became of the
+ * shared sections. Each gives back what it was given when nothing in it changes. `site` itself when
+ * nothing does.
  */
 export function withElementLists(
   site: SiteDoc,
-  sharedSections: SiteDoc["sharedSections"],
+  sharedSection: (entry: SharedSection) => NodeDoc | undefined,
   change: (nodes: readonly NodeDoc[]) => readonly NodeDoc[],
 ): SiteDoc {
-  let changed = sharedSections !== site.sharedSections;
+  let changed = false;
+  const kept: Record<string, SharedSection> = {};
+  for (const [id, entry] of Object.entries(site.sharedSections)) {
+    const section = sharedSection(entry);
+    if (section !== entry.section) changed = true;
+    if (section === undefined) continue;
+    kept[id] = section === entry.section ? entry : { ...entry, section };
+  }
+  const sharedSections = changed ? (kept as SiteDoc["sharedSections"]) : site.sharedSections;
   const list = (nodes: readonly NodeDoc[]): NodeDoc[] => {
     const mapped = change(nodes);
     if (mapped !== nodes) changed = true;

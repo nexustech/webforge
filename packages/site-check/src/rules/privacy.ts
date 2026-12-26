@@ -33,12 +33,15 @@ function exportedTypes(site: SiteDoc): ReadonlySet<string> {
 }
 
 /**
- * What the site `whole` collects from its visitors: the forms the export draws, by what each component
+ * What `site` collects from its visitors: the forms the export draws, by what each component
  * declares it collects in `catalogue` (#1643), and Google Analytics once it has a Measurement ID.
+ * The policy pages ask it of the open site, whatever a build leaves out still in it (#2791).
  */
-export function siteCollects(whole: SiteDoc, catalogue: Catalogue): SiteCollects {
-  // The policy pages ask this of the open site, not through a rule.
-  const site = withoutLeftOut(whole, catalogue);
+export const siteCollects = (site: SiteDoc, catalogue: Catalogue): SiteCollects =>
+  collectedIn(withoutLeftOut(site, catalogue), catalogue);
+
+/** {@link siteCollects}, of a site already without what a build leaves out, as a rule is given it. */
+function collectedIn(site: SiteDoc, catalogue: Catalogue): SiteCollects {
   const exported = exportedPlaces(site);
   const what = new Set<string>();
   eachElement(
@@ -85,7 +88,7 @@ export const privacyPageRule: CheckRule = {
   id: "privacyPage",
   level: "should",
   check: ({ site, catalogue }) => {
-    const { messages, signups, visits } = siteCollects(site, catalogue);
+    const { messages, signups, visits } = collectedIn(site, catalogue);
     if (!(messages || signups || visits) || hasPrivacyPage(site)) return [];
     return [{ key: "privacyPage", place: { kind: "pages" } }];
   },

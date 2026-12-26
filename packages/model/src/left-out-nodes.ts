@@ -1,5 +1,5 @@
 import type { NodeDoc } from "./documents.js";
-import { childListsOf } from "./node-tree.js";
+import { withChildLists } from "./node-tree.js";
 import { isSharedCopy, type SharedSection } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
 import { withElementLists } from "./site-elements.js";
@@ -34,15 +34,9 @@ export function withoutNodes(
       gone?.(node);
       continue;
     }
-    let props: Record<string, unknown> | undefined;
-    for (const [name, children] of childListsOf(node)) {
-      const left = withoutNodes(children, leaves, gone);
-      if (left === children) continue;
-      props ??= { ...node.props };
-      props[name] = left;
-    }
-    if (props !== undefined) changed = true;
-    kept.push(props === undefined ? node : { ...node, props: props as NodeDoc["props"] });
+    const left = withChildLists(node, (children) => withoutNodes(children, leaves, gone));
+    if (left !== node) changed = true;
+    kept.push(left);
   }
   return changed ? kept : nodes;
 }
@@ -55,51 +49,46 @@ export function withoutNodes(
  */
 export function siteWithout(site: SiteDoc, leaves: Leaves): SiteDoc {
   const gone = new Set<string>();
-  let sharedChanged = false;
-  const sharedSections: Record<string, SharedSection> = {};
-  for (const [id, entry] of Object.entries(site.sharedSections)) {
-    const [section] = withoutNodes([entry.section], leaves);
-    if (section === undefined) gone.add(id);
-    const kept = section ?? {
-      ...entry.section,
-      props: { ...entry.section.props, hidden: true },
-    };
-    if (kept !== entry.section) sharedChanged = true;
-    sharedSections[id] = kept === entry.section ? entry : { ...entry, section: kept };
-  }
+  const sharedSection = ({ id, section }: SharedSection): NodeDoc => {
+    const [left] = withoutNodes([section], leaves);
+    if (left !== undefined) return left;
+    gone.add(id);
+    return { ...section, props: { ...section.props, hidden: true } };
+  };
   const takenOut = (node: NodeDoc) =>
     isSharedCopy(node) ? gone.has(node.props.sharedSectionId) : leaves(node);
-  return withElementLists(
-    site,
-    sharedChanged ? (sharedSections as SiteDoc["sharedSections"]) : site.sharedSections,
-    (nodes) => withoutNodes(nodes, takenOut),
-  );
+  return withElementLists(site, sharedSection, (nodes) => withoutNodes(nodes, takenOut));
 }
 
-/** An element taken out of a {@link SiteSnapshot}, and where it was: on a page, by its path. */
-type NodeLeftOut = {
-  readonly node: NodeDoc;
-  readonly on: "header" | "footer" | { readonly page: string };
+/** The elements taken out of a {@link SiteSnapshot}, by where they were: a page's by its path. */
+type NodesLeftOut = {
+  readonly header: readonly NodeDoc[];
+  readonly footer: readonly NodeDoc[];
+  readonly pages: ReadonlyMap<string, readonly NodeDoc[]>;
 };
 
 /**
- * `site`, a build's copy, without the elements that `leaves` takes out, and which those were, the
- * Header's first, then the Footer's, then each page's. A page's elements hold its shared sections'
- * and its Blog's design's already. `site` itself when nothing goes.
+ * `site`, a build's copy, without the elements that `leaves` takes out, and which those were. A
+ * page's elements hold its shared sections' and its Blog's design's already. `site` itself when nothing goes.
  */
 export function snapshotWithout(
   site: SiteSnapshot,
   leaves: Leaves,
-): { readonly site: SiteSnapshot; readonly leftOut: readonly NodeLeftOut[] } {
-  const leftOut: NodeLeftOut[] = [];
-  const list = (nodes: readonly NodeDoc[], on: NodeLeftOut["on"]) =>
-    withoutNodes(nodes, leaves, (node) => leftOut.push({ node, on })) as NodeDoc[];
-  const header = list(site.layout.header, "header");
-  const footer = list(site.layout.footer, "footer");
+): { readonly site: SiteSnapshot; readonly leftOut: NodesLeftOut } {
+  const leftOut = { header: [] as NodeDoc[], footer: [] as NodeDoc[], pages: new Map() };
+  const list = (nodes: readonly NodeDoc[], gone: NodeDoc[]) =>
+    withoutNodes(nodes, leaves, (node) => gone.push(node)) as NodeDoc[];
+  const header = list(site.layout.header, leftOut.header);
+  const footer = list(site.layout.footer, leftOut.footer);
   const pages = site.pages.map((page): SitePage => {
-    const content = list(page.doc.content, { page: page.path });
-    return content === page.doc.content ? page : { ...page, doc: { ...page.doc, content } };
+    const gone: NodeDoc[] = [];
+    const content = list(page.doc.content, gone);
+    if (gone.length === 0) return page;
+    leftOut.pages.set(page.path, gone);
+    return { ...page, doc: { ...page.doc, content } };
   });
-  if (leftOut.length === 0) return { site, leftOut };
+  if (leftOut.header.length + leftOut.footer.length + leftOut.pages.size === 0) {
+    return { site, leftOut };
+  }
   return { site: { ...site, layout: { ...site.layout, header, footer }, pages }, leftOut };
 }
