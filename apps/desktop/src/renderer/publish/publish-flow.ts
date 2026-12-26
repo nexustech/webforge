@@ -70,22 +70,30 @@ export function publishFailure(
     readonly version?: boolean;
   } = {},
 ): string {
-  const words = version ? "publish.republish.failed" : "publish.failed";
   switch (result.reason) {
     case "failed":
     case "unknown":
       return stageFailure(reached);
     case "reserved-name":
-      return t(`${words}.reserved-name`, { page: result.page ?? "" });
+      return t(
+        version ? "publish.republish.failed.reserved-name" : "publish.failed.reserved-name",
+        { page: result.page ?? "" },
+      );
     case "unreadable-image":
-      return t(`${words}.unreadable-image`, {
-        image: imageFileName(result.image, site),
-      });
+      return t(
+        version ? "publish.republish.failed.unreadable-image" : "publish.failed.unreadable-image",
+        {
+          image: imageFileName(result.image, site),
+        },
+      );
     case "image-too-tall":
-      return t(`${words}.image-too-tall`, {
-        image: imageFileName(result.image, site),
-        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
-      });
+      return t(
+        version ? "publish.republish.failed.image-too-tall" : "publish.failed.image-too-tall",
+        {
+          image: imageFileName(result.image, site),
+          max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
+        },
+      );
     default:
       return t(`publish.failed.${result.reason}`);
   }
