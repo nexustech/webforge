@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import { previewChannels } from "../../shared/ipc/preview.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
+import { fakeWorker } from "../fake-worker.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
 import { siteContent as site, withPicture } from "../site/site-content.test-helper.js";
-import type { WorkerProcess } from "../worker-process.js";
 import { BASE, fakePreview, PHONE_BASE, SITE_A, SITE_B } from "./preview.test-helper.js";
 import { createPreviewBuilder } from "./preview-builder.js";
 import {
@@ -255,11 +255,10 @@ describe("createPreview (3.2)", () => {
 
   it("gives up on a version whose build never answers (#2577)", async () => {
     vi.useFakeTimers();
-    const kill = vi.fn(() => true);
+    const silent = fakeWorker();
     const { preview, deps } = previewOf({
       startBuilder: (onBuilt, readMedia) => {
-        const silent = { postMessage: () => undefined, on: () => silent, kill };
-        return createPreviewBuilder(() => silent as unknown as WorkerProcess, {
+        return createPreviewBuilder(() => silent.worker, {
           onBuilt,
           readMedia,
         });
@@ -269,7 +268,7 @@ describe("createPreview (3.2)", () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000);
 
     expect(await opening).toEqual(NOT_OPENED);
-    expect(kill).toHaveBeenCalled();
+    expect(silent.worker.kill).toHaveBeenCalled();
     expect(deps.openInBrowser).not.toHaveBeenCalled();
   });
 

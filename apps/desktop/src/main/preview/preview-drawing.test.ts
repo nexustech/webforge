@@ -1,8 +1,8 @@
 import type { SiteSnapshot } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
+import { fakeWorker } from "../fake-worker.test-helper.js";
 import { siteContent } from "../site/site-content.test-helper.js";
-import type { WorkerProcess } from "../worker-process.js";
 import { fakePreview, fakePreviewServer, SITE_A } from "./preview.test-helper.js";
 import { createPreviewBuilder } from "./preview-builder.js";
 import type { PreviewDeps } from "./preview-deps.js";
@@ -13,23 +13,6 @@ const MINUTE = 60_000;
 afterEach(() => {
   vi.useRealTimers();
 });
-
-/** A worker that answers only as the test says. */
-function fakeWorker() {
-  let listener: (message: unknown) => void = () => undefined;
-  const process = {
-    postMessage: vi.fn(),
-    on: (event: string, given: (value: never) => void) => {
-      if (event === "message") listener = given as never;
-      return process;
-    },
-    kill: vi.fn(() => true),
-  };
-  return {
-    process: process as typeof process & WorkerProcess,
-    send: (message: unknown) => listener(message),
-  };
-}
 
 const BUILT: PreviewOutcome = { type: "previewed", full: true, changed: [], removed: [] };
 
@@ -279,7 +262,7 @@ describe("createDrawing (5.22, #2511)", () => {
             () => {
               const worker = fakeWorker();
               workers.push(worker);
-              return worker.process;
+              return worker.worker;
             },
             { onBuilt, readMedia },
           ),
@@ -327,7 +310,7 @@ describe("createDrawing (5.22, #2511)", () => {
       await stop();
 
       expect(await closed).toEqual({});
-      expect(workers[0]?.process.kill).toHaveBeenCalledOnce();
+      expect(workers[0]?.worker.kill).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(0);
       workers[1]?.send({ message: "outcome", id: 0, outcome: BUILT });
       expect(await next).toEqual({ drawn: "drawn" });

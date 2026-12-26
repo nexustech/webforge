@@ -213,8 +213,13 @@ function call<T = void>(
   });
 }
 
-/** How much of a file is written at once, each piece answered by the host (#2850). */
-const PIECE_BYTES = 256 * 1024;
+/**
+ * How much of a file is written at once, each piece answered by the host (#2850). ssh2 sends no more
+ * than 254 KB in one write to OpenSSH, and 31,952 bytes to other servers, and waits for the answer
+ * before the rest: this is one whole write to the first and eight to the second, with no small one
+ * left over that would double the waits.
+ */
+const PIECE_BYTES = 8 * 31_952;
 
 /**
  * Writes `data` to a new file at `path`, as `sftp.writeFile` does, calling `movedOn` after each

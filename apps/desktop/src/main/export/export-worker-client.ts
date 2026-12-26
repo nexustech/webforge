@@ -6,10 +6,12 @@ import type {
 } from "../../shared/export-worker-protocol.js";
 import { type PublishProgress, publishProgressSchema } from "../../shared/ipc/publish.js";
 import { type ExportProgress, exportProgressSchema } from "../../shared/ipc/site.js";
+import { createTurns } from "../in-turn.js";
 import {
   BUILD_IDLE_MS,
   createWorkerChannel,
   type JobFailure,
+  type JobResult,
   type ReadMedia,
 } from "../worker-channel.js";
 import type { WorkerProcess } from "../worker-process.js";
@@ -87,103 +89,80 @@ export function createExportRunner(
 ): ExportRunner {
   const { idleMs = BUILD_IDLE_MS } = limits;
   const channel = createWorkerChannel(startWorker);
-  let queue: Promise<unknown> = Promise.resolve();
-  /** Exports and publishes running or waiting. */
-  let pending = 0;
-  /** Ends each job still waiting its turn, as the site closing ends it. */
-  const waiting = new Set<() => void>();
-
-  const runOne = async (job: ExportJob, options: ExportOptions): Promise<ExportOutcome> => {
-    const result = await channel.run(job, {
-      idleMs,
-      signal: options.signal,
-      // An export's own stages: the worker sends nothing else for an export.
-      onProgress: (progress) => {
-        const own = exportProgressSchema.safeParse(progress);
-        if (own.success) options.onProgress?.(own.data);
-      },
-      readMedia: options.readMedia,
-    });
-    return result.ok ? result.outcome : exportFailed(result.reason);
-  };
-
-  const publishOne = async (
-    job: PublishJob,
-    options: Parameters<ExportRunner["publish"]>[1],
-  ): Promise<PublishOutcome> => {
-    const result = await channel.run(job, {
-      idleMs,
-      signal: options.signal,
-      // A publish's own stages: the worker sends nothing else for a publish.
-      onProgress: (progress) => {
-        const own = publishProgressSchema.safeParse(progress);
-        if (own.success) options.onProgress?.(own.data);
-      },
-      readMedia: options.readMedia,
-    });
-    return result.ok ? result.outcome : publishFailed(result.reason);
-  };
+  const inTurn = createTurns();
+  /** How many jobs have been asked for: whether another came while one waited. */
+  let asked = 0;
+  /** Aborted as the site closes, then a new one: it ends the jobs waiting by then. */
+  let open = new AbortController();
 
   /**
-   * Runs `start` once the jobs before it are done; the next waits for it, however it ends. Until
-   * then, `signal` ends it as cancelled and {@link ExportRunner.close} as `closed`: at once, and
-   * never started (#2850).
+   * Runs `start` once the jobs before it are done, and answers its outcome, or `failed` with why it
+   * has none. Until its turn, `signal` ends it as cancelled and {@link ExportRunner.close} as
+   * `closed`: at once, and never started (#2850).
    */
-  const queued = <T>(
-    start: () => Promise<T>,
+  const queued = <O>(
+    start: () => Promise<JobResult<O>>,
     signal: AbortSignal | undefined,
-    closed: () => T,
-  ): Promise<T | { readonly type: "cancelled" }> => {
-    if (signal?.aborted === true) return Promise.resolve({ type: "cancelled" });
-    pending += 1;
-    return new Promise((resolve, reject) => {
-      /** Whether its turn is still to come; from here on, it isn't waiting. */
-      const leaveQueue = () => {
-        signal?.removeEventListener("abort", cancel);
-        return waiting.delete(close);
-      };
-      const end = (outcome: T | { readonly type: "cancelled" }) => {
-        leaveQueue();
-        pending -= 1;
-        resolve(outcome);
-      };
-      const cancel = () => end({ type: "cancelled" });
-      const close = () => end(closed());
-      signal?.addEventListener("abort", cancel, { once: true });
-      waiting.add(close);
-      queue = queue.then(async () => {
-        if (!leaveQueue()) return;
-        try {
-          resolve(await start());
-        } catch (error) {
-          reject(error);
-        } finally {
-          pending -= 1;
-        }
-      });
-    });
+    failed: (detail: JobFailure) => O,
+  ): Promise<O | { readonly type: "cancelled" }> => {
+    asked += 1;
+    return inTurn<O | { readonly type: "cancelled" }>(
+      async () => {
+        const result = await start();
+        return result.ok ? result.outcome : failed(result.reason);
+      },
+      {
+        signal: signal === undefined ? open.signal : AbortSignal.any([open.signal, signal]),
+        answer: () => (signal?.aborted === true ? { type: "cancelled" } : failed("closed")),
+      },
+    );
   };
 
   return {
-    run: (job, options) =>
+    run: (job, { readMedia, signal, onProgress }) =>
       queued(
-        () => runOne(job, options),
-        options.signal,
-        () => exportFailed("closed"),
+        () =>
+          channel.run(job, {
+            idleMs,
+            signal,
+            readMedia,
+            // An export's own stages: the worker sends nothing else for an export.
+            onProgress: (progress) => {
+              const own = exportProgressSchema.safeParse(progress);
+              if (own.success) onProgress?.(own.data);
+            },
+          }),
+        signal,
+        exportFailed,
       ),
-    publish: (job, options) =>
+    publish: (job, { readMedia, signal, onProgress }) =>
       queued(
-        () => publishOne(job, options),
-        options.signal,
-        () => publishFailed("closed"),
+        () =>
+          channel.run(job, {
+            idleMs,
+            signal,
+            readMedia,
+            // A publish's own stages: the worker sends nothing else for a publish.
+            onProgress: (progress) => {
+              const own = publishProgressSchema.safeParse(progress);
+              if (own.success) onProgress?.(own.data);
+            },
+          }),
+        signal,
+        publishFailed,
       ),
     close() {
-      for (const end of [...waiting]) end();
+      open.abort();
+      open = new AbortController();
       channel.close();
     },
     async whenIdle() {
-      // A job queued while waiting extends the queue: wait for that one too.
-      while (pending > 0) await queue;
+      let seen: number;
+      do {
+        seen = asked;
+        await inTurn(async () => undefined);
+        // A job asked for while waiting: wait for that one too.
+      } while (seen !== asked);
     },
   };
 }

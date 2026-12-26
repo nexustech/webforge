@@ -122,8 +122,9 @@ export function createPreview(deps: PreviewDeps): Preview {
       try {
         if (opening.running()?.sessionId !== sessionId) await opening.stop();
         await opening.take(sessionId, site);
-        const { port, base } = await opening.listen(sessionId, "local");
-        const url = pageUrl("127.0.0.1", port, base, page);
+        const listening = await opening.listen(sessionId, "local");
+        if (listening === undefined) return waiters.opened(sessionId, null);
+        const url = pageUrl("127.0.0.1", listening.port, listening.base, page);
         return waiters.opened(sessionId, (await deps.openInBrowser(url)) ? url : null);
       } catch (error) {
         logFailure("Webforge could not start the preview", error);
@@ -176,11 +177,10 @@ export function createPreview(deps: PreviewDeps): Preview {
       address.stop();
       if (opening.running()?.sessionId !== sessionId) await opening.stop();
       await opening.take(sessionId, site);
-      const { port, base } = await opening.listen(sessionId, "network", host);
-      // Stopped while it started, or its listener replaced: that address opens nothing now, and a
-      // check for it would outlive it (#2577).
-      const server = opening.running()?.server;
-      if (server?.phoneBase() !== base) return { status: "offline" };
+      const listening = await opening.listen(sessionId, "network", host);
+      // Stopped while it started: a check for its address would outlive it (#2577).
+      if (listening === undefined) return { status: "offline" };
+      const { server, port, base } = listening;
       // Once the computer leaves that network, the phone's listener stops (S9).
       address.watch(host, server);
       return { status: "ready", url: pageUrl(host, port, base, page) };

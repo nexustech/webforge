@@ -46,12 +46,17 @@ export type Opening = {
    * replaces a later one.
    */
   take(sessionId: string, site: SiteContent): Promise<void>;
-  /** Starts `sessionId`'s preview listening on `scope`, shown from now on; its port and base. */
+  /**
+   * Starts `sessionId`'s preview listening on `scope`, shown from now on; its server, port and
+   * base, or none when it was stopped meanwhile, or that listener was: nothing opens there (#2577).
+   */
   listen(
     sessionId: string,
     scope: PreviewScope,
     host?: string,
-  ): Promise<{ readonly port: number; readonly base: string }>;
+  ): Promise<
+    { readonly server: PreviewServer; readonly port: number; readonly base: string } | undefined
+  >;
 };
 
 /** None running yet. */
@@ -179,8 +184,10 @@ export function createOpening(
       started.shown = true;
       const { server } = started;
       const port = await server.listen(scope, host);
+      const base = scope === "network" ? server.phoneBase() : server.base;
+      if (started.stopped.aborted || base === undefined) return undefined;
       build();
-      return { port, base: (scope === "network" ? server.phoneBase() : undefined) ?? server.base };
+      return { server, port, base };
     },
   };
 }

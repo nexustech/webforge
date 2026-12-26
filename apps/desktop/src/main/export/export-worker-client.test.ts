@@ -265,6 +265,25 @@ describe("createExportRunner", () => {
     expect(idle).toBe(true);
   });
 
+  it("isn't idle until an export asked for while it's waited on is done too", async () => {
+    const { runner, latest, sent } = runnerOf();
+    const first = runner.run(job, options());
+    let idle = false;
+    const idling = runner.whenIdle().then(() => {
+      idle = true;
+    });
+    const second = runner.run(job, options());
+    await sent();
+    latest().reply(exported);
+    await first;
+    await vi.waitFor(() => expect(latest().worker.posted).toHaveLength(2));
+    expect(idle).toBe(false);
+
+    latest().reply(exported);
+    await second;
+    await idling;
+  });
+
   it("runs one export at a time, the next once the one before is done", async () => {
     const { runner, latest, sent } = runnerOf();
 

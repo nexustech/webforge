@@ -1,5 +1,8 @@
+/** What gives up a job still waiting its turn, and what it then answers. */
+export type GiveUp<R> = { readonly signal: AbortSignal; readonly answer: () => R };
+
 /** Runs a job after every job asked before it: see {@link createTurns}. */
-export type Turns = <R>(job: () => Promise<R>) => Promise<R>;
+export type Turns = <R>(job: () => Promise<R>, giveUp?: GiveUp<R>) => Promise<R>;
 
 /**
  * Jobs that take turns: each runs after every job asked before it, whether they worked or not,
@@ -13,15 +16,35 @@ export type Turns = <R>(job: () => Promise<R>) => Promise<R>;
  * - **Each set of turns is its own.** A job may wait on another set (a keys' job reads the settings
  *   through the settings store's turns) only while that set never waits on this one: the store's
  *   jobs touch nothing but its file.
+ * - **A job given up on before its turn answers at once,** and never runs (`giveUp`, #2850). Once
+ *   it runs, stopping it is its own to do.
  */
 export function createTurns(): Turns {
   let queue: Promise<unknown> = Promise.resolve();
-  return <R>(job: () => Promise<R>): Promise<R> => {
+  const inTurn = <R>(job: () => Promise<R>): Promise<R> => {
     const result = queue.then(job, job);
     queue = result.then(
       () => undefined,
       () => undefined,
     );
     return result;
+  };
+  return <R>(job: () => Promise<R>, giveUp?: GiveUp<R>): Promise<R> => {
+    if (giveUp === undefined) return inTurn(job);
+    const { signal, answer } = giveUp;
+    if (signal.aborted) return Promise.resolve(answer());
+    return new Promise((resolve, reject) => {
+      let waiting = true;
+      const stop = () => {
+        waiting = false;
+        resolve(answer());
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      void inTurn(async () => {
+        if (!waiting) return;
+        signal.removeEventListener("abort", stop);
+        await job().then(resolve, reject);
+      });
+    });
   };
 }

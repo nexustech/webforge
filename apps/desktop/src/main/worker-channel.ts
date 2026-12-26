@@ -7,6 +7,7 @@ import {
 } from "../shared/export-worker-protocol.js";
 import type { JobProgress } from "../shared/worker-channel-protocol.js";
 import { fromWorkerSchema, type ToWorker } from "../shared/worker-channel-protocol.js";
+import { startTimeLimit } from "./time-limit.js";
 import type { WorkerProcess } from "./worker-process.js";
 
 /** Why a job gave no outcome: the channel's own reasons, or the worker's (`invalid-job`, `unexpected`). */
@@ -51,7 +52,7 @@ type JobLimit =
 /**
  * How long an export, a publish or a preview's build may go without moving (#2842, #2850): several
  * times what the slowest picture takes, all its sizes made in one step, on a computer from 2018
- * (134 s), or what Netlify gets to make a deploy ready (2 minutes).
+ * (134 s).
  */
 export const BUILD_IDLE_MS = 10 * 60_000;
 
@@ -65,32 +66,14 @@ type JobOptions = JobLimit & {
   readonly readMedia?: ReadMedia | undefined;
 };
 
-/**
- * How many steps an idle limit is counted in, each started as the last one ends. A computer that
- * sleeps finds its timer overdue on waking, so one timer for the whole limit would end an export
- * that was going well; a step in its place is all a sleep can use up.
- */
-const IDLE_STEPS = 10;
-
 /** Calls `over` once `limit` is reached, unless stopped; `moved` starts an idle limit again. */
-function startLimit(limit: JobLimit, over: () => void) {
-  let timer: ReturnType<typeof setTimeout>;
-  const { idleMs } = limit;
-  if (idleMs === undefined) {
-    timer = setTimeout(over, limit.timeoutMs);
-    return { moved: () => {}, stop: () => clearTimeout(timer) };
+function startLimit({ idleMs, timeoutMs }: JobLimit, over: () => void) {
+  if (idleMs !== undefined) {
+    const idle = startTimeLimit(idleMs, over);
+    return { moved: idle.restart, stop: idle.stop };
   }
-  const step = (left: number) => {
-    timer = setTimeout(() => (left > 1 ? step(left - 1) : over()), idleMs / IDLE_STEPS);
-  };
-  step(IDLE_STEPS);
-  return {
-    moved: () => {
-      clearTimeout(timer);
-      step(IDLE_STEPS);
-    },
-    stop: () => clearTimeout(timer),
-  };
+  const timer = setTimeout(over, timeoutMs);
+  return { moved: () => {}, stop: () => clearTimeout(timer) };
 }
 
 /** Jobs for one long-lived utility process; see {@link createWorkerChannel}. */

@@ -3,7 +3,10 @@ import type { PreviewPage } from "../../shared/ipc/preview.js";
 import type { SiteContent } from "../../shared/ipc/site.js";
 import type { NamedBuildFailure } from "../../shared/what-to-fix.js";
 import { snapshotOf } from "../export/export-ipc.js";
+import { createTurns } from "../in-turn.js";
 import { log, logFailure } from "../log.js";
+import { startTimeLimit } from "../time-limit.js";
+import { unlessStopped } from "../unless-stopped.js";
 import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
 import { CAPTURE_PATH, type PreviewServer } from "./preview-server.js";
 
@@ -57,16 +60,6 @@ export type RenderOptions = {
   readonly forPicture?: boolean | undefined;
 };
 
-/** `work`'s result, or none as soon as `stopped`: whatever it comes to after that is dropped. */
-function unlessStopped<T>(work: Promise<T>, stopped: AbortSignal): Promise<T | undefined> {
-  return new Promise((resolve, reject) => {
-    const stop = () => resolve(undefined);
-    if (stopped.aborted) stop();
-    else stopped.addEventListener("abort", stop, { once: true });
-    work.then(resolve, reject).finally(() => stopped.removeEventListener("abort", stop));
-  });
-}
-
 /** How {@link buildOnce} builds. */
 export type BuildOnceOptions = {
   /** A build for a picture of one page alone (#2129). */
@@ -93,17 +86,14 @@ export async function buildOnce(
   const job = { ...made, ...(pictureOnly === undefined ? {} : { pictureOnly }) };
   const media = deps.site(sessionId);
   building?.();
-  return new Promise<PreviewOutcome | undefined>((resolve) => {
-    const end = (outcome: PreviewOutcome | undefined) => {
-      stopped.removeEventListener("abort", stop);
-      builder.close();
-      resolve(outcome);
-    };
-    const stop = () => end(undefined);
-    const builder = deps.startBuilder(end, (hash) => media.readMedia(hash));
-    stopped.addEventListener("abort", stop, { once: true });
+  const { promise: built, resolve } = Promise.withResolvers<PreviewOutcome>();
+  const builder = deps.startBuilder(resolve, (hash) => media.readMedia(hash));
+  try {
     builder.request(job);
-  });
+    return await unlessStopped(built, stopped);
+  } finally {
+    builder.close();
+  }
 }
 
 /**
@@ -112,19 +102,6 @@ export async function buildOnce(
  * again to be drawn: its build is of the whole site, and has the builder's own limit (#2849).
  */
 const RENDER_MS = 180_000;
-
-/** A time that `over` is called at the end of, unless it's stopped or started again first. */
-function countdown(ms: number, over: () => void) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = () => clearTimeout(timer);
-  return {
-    start: () => {
-      stop();
-      timer = setTimeout(over, ms);
-    },
-    stop,
-  };
-}
 
 /** Nothing drawing yet. */
 export function createDrawing(
@@ -145,11 +122,10 @@ export function createDrawing(
   ): Promise<Drawn<T>> {
     if (!isCurrent(deps, sessionId)) return {};
     const late = new AbortController();
-    const time = countdown(deps.renderMs ?? RENDER_MS, () => {
+    const time = startTimeLimit(deps.renderMs ?? RENDER_MS, () => {
       log.error("Webforge took too long to draw a page");
       late.abort();
     });
-    time.start();
     try {
       if (hooks.running()?.sessionId !== sessionId) await hooks.stop();
       const started = await hooks.start(sessionId);
@@ -179,7 +155,7 @@ export function createDrawing(
         }
         // The site closed, or another opened, while it built: its server has stopped.
         if (hooks.running()?.server !== server || ended.aborted) return {};
-        if (!forPicture) time.start();
+        if (!forPicture) time.restart();
         server.showCapture(built);
         try {
           const port = await server.listen("local");
@@ -202,7 +178,7 @@ export function createDrawing(
   }
 
   // One drawing at a time: each takes the server's capture files while it's drawn.
-  let drawing: Promise<unknown> = Promise.resolve();
+  const inTurn = createTurns();
 
   return {
     render<T>(
@@ -212,17 +188,12 @@ export function createDrawing(
       draw: DrawPage<T>,
       options: RenderOptions = {},
     ) {
-      const turn = drawing.then((): Drawn<T> | Promise<Drawn<T>> => {
-        // Given up on before its turn (#2129): nothing built, and the next goes at once.
-        if (options.signal?.aborted) return {};
-        return drawOnce(sessionId, site, page, draw, options);
-      });
-      // Waited on, not kept: a drawing's result can be a whole picture or PDF.
-      drawing = turn.then(
-        () => undefined,
-        () => undefined,
+      const { signal } = options;
+      return inTurn(
+        () => drawOnce(sessionId, site, page, draw, options),
+        // Given up on before its turn (#2129): nothing built, and it answers at once.
+        signal === undefined ? undefined : { signal, answer: (): Drawn<T> => ({}) },
       );
-      return turn;
     },
   };
 }

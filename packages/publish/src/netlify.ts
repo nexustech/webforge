@@ -202,9 +202,8 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
           // failed: a redirect is an answer here, so what's told is that Netlify gave one.
           ...(file === undefined ? {} : { body: file.stream, duplex: "half", redirect: "manual" }),
           ...(init.signal === undefined ? {} : { signal: init.signal }),
-        });
+        }).finally(() => file?.ended());
       } catch (error) {
-        file?.ended();
         throwIfCancelled(init.signal);
         if (!repeatable || attempt >= MAX_RETRIES) {
           throw new PublishError("network", `Netlify could not be reached (${what})`, {
@@ -214,7 +213,6 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
         await sleep(retryDelay(null, attempt, retryBaseMs), init.signal);
         continue;
       }
-      file?.ended();
       if (response.ok) break;
       const retry =
         response.status === 429 || (repeatable && response.status >= 500 && response.status < 600);
@@ -419,6 +417,8 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
         }
         await sleep(pollIntervalMs, signal);
         deploy = await client.getDeploy(created.id, signal);
+        // Netlify is at work on it, for as long as the deadline above gives it.
+        movedOn?.();
       }
 
       yield {
