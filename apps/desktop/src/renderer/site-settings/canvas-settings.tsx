@@ -60,13 +60,13 @@ export function canvasSettingsContext(settings: SiteDoc["settings"]): SiteBindin
 /**
  * What the canvas draws a Blog's design with from the post shown (6.10a, 6.17b): its fields, a hint
  * where one is empty, saying where to fill it in, and its address on the web. *Style this ‹kind›…*
- * draws the person's item with them too (#2904).
+ * draws the person's item with them too (#2904). Nothing on a page that isn't a post.
  */
-export function shownPostContext({
-  values,
-  labels,
-  address,
-}: ShownPost): Pick<RenderContext, "item" | "emptyItem" | "pageAddress"> {
+export function shownPostContext(
+  post: ShownPost | undefined,
+): Pick<RenderContext, "item" | "emptyItem" | "pageAddress"> {
+  if (post === undefined) return {};
+  const { values, labels, address } = post;
   const own = <Value,>(from: Readonly<Record<string, Value>>, field: string) =>
     Object.hasOwn(from, field) ? from[field] : undefined;
   return {

@@ -1,7 +1,7 @@
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { sessionWith } from "../testing/fixtures.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { addBlog } from "./blog-actions.js";
 import { connectCanvasItem } from "./canvas-item.js";
 
@@ -48,9 +48,8 @@ describe("connectCanvasItem (6.10a)", () => {
     connectCanvasItem(engine, session);
     expect(vi.mocked(engine.setItem).mock.calls).toEqual([[{}]]);
 
-    session.edit("props", "Renamed", (draft) => {
-      const page = draft.pages[draft.homePageId];
-      if (page !== undefined) page.title = "Welcome";
+    editPage(session, session.ui.getState().pageId, (page) => {
+      page.title = "Welcome";
     });
     expect(engine.setItem).toHaveBeenCalledOnce();
   });

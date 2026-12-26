@@ -14,7 +14,7 @@ import { sitePosts, sitePostsOf } from "../editor/site-posts.js";
 import { canvasImageResolver } from "../media/index.js";
 import { addBlog } from "../site/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
 import { createSectionPreviews, itemFit, textOf } from "./section-preview.js";
 import { HOURS, SHOP_HASH, setUp, shopPhoto, theme } from "./section-preview.test-helper.js";
@@ -31,6 +31,10 @@ async function shown(node: ReturnType<ReturnType<typeof createSectionPreviews>>)
   // Theme Studio's are in a box of their size (#626): the drawing's host is inside it.
   return [...container.querySelectorAll("div")].find((each) => each.shadowRoot)?.shadowRoot ?? null;
 }
+
+/** Waits until a change to the site has settled, and what follows it is drawn. */
+const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, SITE_CSS_DEBOUNCE_MS + 20)));
 
 describe("createSectionPreviews (UX-10)", () => {
   it("draws a section with its defaults and the CSS its classes need, in a shadow root", async () => {
@@ -256,8 +260,6 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
       });
     return { previews, compileCss, setMedia };
   }
-  const settle = () =>
-    act(() => new Promise<void>((resolve) => setTimeout(resolve, SITE_CSS_DEBOUNCE_MS + 20)));
   /** A Section holding only an Image, which has the shop's picture. */
   const photo: NodeDoc = {
     type: "Section",
@@ -362,12 +364,11 @@ describe("the Add panel's previews of shared sections, with the site's own posts
     const postId = addBlog(session);
     const root = await shown(ofSession(session, latest(""))(card));
     act(() =>
-      session.edit("props", "Renamed", (draft) => {
-        const post = draft.pages[postId];
-        if (post !== undefined) post.title = "Spring menu";
+      editPage(session, postId, (post) => {
+        post.title = "Spring menu";
       }),
     );
-    await act(() => new Promise<void>((done) => setTimeout(done, SITE_CSS_DEBOUNCE_MS + 20)));
+    await settle();
     expect(wordsOf(root)).toContain("Spring menu");
   });
 

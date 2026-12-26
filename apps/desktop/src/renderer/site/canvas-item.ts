@@ -25,7 +25,7 @@ export function connectCanvasItem(
     const post = postNow();
     if (post === shown) return;
     shown = post;
-    engine.setItem(post === undefined ? {} : shownPostContext(post));
+    engine.setItem(shownPostContext(post));
   };
   show();
   const stopDocument = session.history.document.subscribe(show);

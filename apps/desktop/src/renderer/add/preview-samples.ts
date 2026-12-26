@@ -117,25 +117,22 @@ function ownItemContext(
   posts: RenderContext["posts"],
   post: ShownPost | undefined,
 ): SiteItemContext {
-  const { logo: _logo, logoOnDark: _logoOnDark, ...canvas } = bindings;
+  const { logo: _logo, logoOnDark: _logoOnDark, ...details } = bindings;
+  const canvas = {
+    ...details,
+    ...shownPostContext(post),
+    image,
+    ...(posts === undefined ? {} : { posts }),
+  };
   const {
     emptySetting: _emptySetting,
+    emptyItem: _emptyItem,
     socialHint: _socialHint,
     formHint: _formHint,
     elementHint: _elementHint,
     ...shown
   } = canvas;
-  const onPost: ReturnType<typeof shownPostContext> =
-    post === undefined ? {} : shownPostContext(post);
-  const { emptyItem: _emptyItem, ...ofPost } = onPost;
-  const ofSite = { image, ...(posts === undefined ? {} : { posts }) };
-  const bare: RenderContext = {
-    ...EDITOR_RENDER_CONTEXT,
-    ...shown,
-    ...UNLINKED_BUTTONS,
-    ...ofPost,
-    ...ofSite,
-  };
+  const bare: RenderContext = { ...EDITOR_RENDER_CONTEXT, ...shown, ...UNLINKED_BUTTONS };
   const samples = sampleSettings();
   /** `bare` with the samples of `details` filled in. */
   const filled = (details: readonly SampleDetail[]): RenderContext => {
@@ -151,7 +148,7 @@ function ownItemContext(
     own: {
       bare,
       samples: missing.map((detail) => ({ detail, context: filled([detail]) })),
-      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas, ...onPost, ...ofSite },
+      hinted: { ...EDITOR_RENDER_CONTEXT, ...canvas },
     },
   };
 }

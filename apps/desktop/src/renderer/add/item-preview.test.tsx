@@ -12,7 +12,7 @@ import { previewTheme, themePreviewOf } from "../editor/theme-preview.js";
 import { canvasImageResolver } from "../media/index.js";
 import { addBlog } from "../site/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
 import { createItemPreviews, smallestText } from "./item-preview.js";
 import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
@@ -588,14 +588,12 @@ describe("Style This… with the site's posts and the post shown (#2856, #2904)"
     const home = session.ui.getState().pageId;
     const postId = addBlog(session);
     const setEntry = (entry: Readonly<Record<string, string>>) =>
-      session.edit("props", "Edited", (draft) => {
-        const post = draft.pages[postId];
-        if (post !== undefined) post.entry = { ...post.entry, ...entry };
+      editPage(session, postId, (post) => {
+        post.entry = { ...post.entry, ...entry };
       });
     const rename = (title: string) =>
-      session.edit("props", "Renamed", (draft) => {
-        const post = draft.pages[postId];
-        if (post !== undefined) post.title = title;
+      editPage(session, postId, (post) => {
+        post.title = title;
       });
     if (tags !== "") setEntry({ tags });
     session.edit("props", "Web address", (draft) => {

@@ -23,7 +23,7 @@ export function sitePosts(siteNow: () => SiteDoc): SitePosts {
     const site = siteNow();
     // An edit of something else (the theme, Site Settings) leaves the lists as they are.
     if (from?.pages === site.pages && from.collections === site.collections) return posts;
-    from = site;
+    from = { pages: site.pages, collections: site.collections };
     const next = siteCollectionsOf(site);
     if (lists !== undefined && sameJson(next, lists)) return posts;
     lists = next;

@@ -2,7 +2,7 @@ import type { PageEntry, SiteDoc } from "@webforge/model";
 import { siteCollectionsOf } from "@webforge/model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addBlog, addPost } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { sitePosts, sitePostsOf } from "./site-posts.js";
 
 // Counted, to hold that readers share one list.
@@ -19,11 +19,7 @@ beforeEach(() => {
 function withBlog() {
   const session = sessionWith();
   const postId = addBlog(session);
-  const editPost = (change: (post: PageEntry) => void) =>
-    session.edit("props", "Edited", (draft) => {
-      const post = draft.pages[postId];
-      if (post !== undefined) change(post);
-    });
+  const editPost = (change: (post: PageEntry) => void) => editPage(session, postId, change);
   return { session, postId, editPost };
 }
 

@@ -1,7 +1,7 @@
 import type { PageEntry, SiteDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { addBlog } from "../site/index.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { shownPostOf } from "./shown-post.js";
 
 /** A site showing its Blog's first post, with its web address, and ways to edit both. */
@@ -10,11 +10,7 @@ function onPost() {
   const home = session.ui.getState().pageId;
   const postId = addBlog(session);
   const edit = (change: (draft: SiteDoc) => void) => session.edit("props", "Edited", change);
-  const editPost = (change: (post: PageEntry) => void) =>
-    edit((draft) => {
-      const post = draft.pages[postId];
-      if (post !== undefined) change(post);
-    });
+  const editPost = (change: (post: PageEntry) => void) => editPage(session, postId, change);
   edit((draft) => {
     draft.settings.address.url = "https://rosasbakery.co.uk/";
   });
@@ -39,15 +35,16 @@ describe("shownPostOf (#2904)", () => {
   });
 
   it("gives the same object for an edit that changes nothing it shows", () => {
-    const { home, edit, editPost, now } = onPost();
+    const { session, home, edit, editPost, now } = onPost();
     const first = now();
     // The post's own text, another page, and another setting.
     editPost((post) => {
       post.doc.content = [];
     });
+    editPage(session, home, (page) => {
+      page.title = "Welcome";
+    });
     edit((draft) => {
-      const page = draft.pages[home];
-      if (page !== undefined) page.title = "Welcome";
       draft.settings.general.name = "Rosa's Bakery";
     });
     expect(now()).toBe(first);
