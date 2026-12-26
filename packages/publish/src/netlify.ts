@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { digestsOf } from "./manifest.js";
 import { uploadOrder } from "./order.js";
+import { inPieces } from "./pieces.js";
 import {
   type BuildOutput,
   PublishError,
@@ -48,6 +49,38 @@ const VERIFY_TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 3;
 /** The longest we wait before a retry, whatever Netlify's headers ask for. */
 const MAX_RETRY_DELAY_MS = 60_000;
+/** How much of a file `fetch` takes at once. */
+const PIECE_BYTES = 64 * 1024;
+
+/**
+ * A file as one try sends it: a stream of pieces, `movedOn` called as `fetch` takes each, until
+ * `ended`. Node's `fetch` gives up when it has waited five minutes for an answer, and starts that
+ * wait again only as it takes another piece: sent whole, a file that takes longer than that to go
+ * up could never arrive (#2850).
+ */
+function fileToSend(bytes: Uint8Array, movedOn: (() => void) | undefined) {
+  const pieces = inPieces(bytes, PIECE_BYTES);
+  let over = false;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        // A try that has failed can go on being read for a moment: it isn't progress any more.
+        if (!over) movedOn?.();
+        const piece = pieces.next();
+        if (piece.done === true) controller.close();
+        else controller.enqueue(piece.value);
+      },
+    },
+    // Only what's asked for: a piece taken is one the connection had room for.
+    { highWaterMark: 0 },
+  );
+  return {
+    stream,
+    ended: () => {
+      over = true;
+    },
+  };
+}
 
 const siteSchema = z.object({
   id: z.string(),
@@ -131,15 +164,22 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
     method: string,
     path: string,
     schema: z.ZodType<T>,
-    init: { body?: unknown; bytes?: Uint8Array; signal?: AbortSignal | undefined } = {},
+    init: {
+      body?: unknown;
+      /** A file to send, in pieces; `movedOn` is called as they go. */
+      bytes?: Uint8Array;
+      movedOn?: (() => void) | undefined;
+      signal?: AbortSignal | undefined;
+    } = {},
   ): Promise<T> {
     throwIfCancelled(init.signal);
     const headers: Record<string, string> =
       options.token === undefined ? {} : { Authorization: `Bearer ${options.token}` };
-    let body: Uint8Array | string | undefined;
+    let body: string | undefined;
     if (init.bytes !== undefined) {
       headers["Content-Type"] = "application/octet-stream";
-      body = init.bytes;
+      // A stream's length has to be given, or it goes in chunks of a length Netlify isn't told.
+      headers["Content-Length"] = String(init.bytes.byteLength);
     } else if (init.body !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(init.body);
@@ -151,14 +191,20 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
     const repeatable = method === "GET" || method === "PUT";
     let response: Response;
     for (let attempt = 0; ; attempt++) {
+      // A stream is read once: each try sends the file from its start.
+      const file = init.bytes === undefined ? undefined : fileToSend(init.bytes, init.movedOn);
       try {
         response = await doFetch(`${base}${path}`, {
           method,
           headers,
           ...(body === undefined ? {} : { body }),
+          // `fetch` can't send a stream again to where a redirect points, and says only that it
+          // failed: a redirect is an answer here, so what's told is that Netlify gave one.
+          ...(file === undefined ? {} : { body: file.stream, duplex: "half", redirect: "manual" }),
           ...(init.signal === undefined ? {} : { signal: init.signal }),
         });
       } catch (error) {
+        file?.ended();
         throwIfCancelled(init.signal);
         if (!repeatable || attempt >= MAX_RETRIES) {
           throw new PublishError("network", `Netlify could not be reached (${what})`, {
@@ -168,6 +214,7 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
         await sleep(retryDelay(null, attempt, retryBaseMs), init.signal);
         continue;
       }
+      file?.ended();
       if (response.ok) break;
       const retry =
         response.status === 429 || (repeatable && response.status >= 500 && response.status < 600);
@@ -226,9 +273,17 @@ export function netlifyClient(options: NetlifyOptions) {
       request("POST", `${site(siteId)}/deploys`, deploySchema, { body: { files }, signal }),
     getDeploy: (deployId: string, signal?: AbortSignal) =>
       request("GET", deploy(deployId), deploySchema, { signal }),
-    uploadFile: (deployId: string, path: string, data: Uint8Array, signal?: AbortSignal) =>
+    /** Sends a file, calling `movedOn` as its pieces go (#2850). */
+    uploadFile: (
+      deployId: string,
+      path: string,
+      data: Uint8Array,
+      signal?: AbortSignal,
+      movedOn?: () => void,
+    ) =>
       request("PUT", `${deploy(deployId)}/files/${encodePath(path)}`, z.unknown(), {
         bytes: data,
+        movedOn,
         signal,
       }),
     listDeploys: (siteId: string, signal?: AbortSignal) =>
@@ -332,7 +387,7 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
       }
     },
 
-    async *publish(build: BuildOutput, dest, signal): AsyncGenerator<PublishEvent> {
+    async *publish(build: BuildOutput, dest, signal, movedOn): AsyncGenerator<PublishEvent> {
       yield { type: "preparing" };
       const files = digestsOf(build.files);
       const digests = Object.fromEntries(
@@ -350,7 +405,7 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
       for (const [done, path] of toUpload.entries()) {
         yield { type: "uploading", path, done, total: toUpload.length };
         const data = build.files.get(path);
-        if (data !== undefined) await client.uploadFile(created.id, path, data, signal);
+        if (data !== undefined) await client.uploadFile(created.id, path, data, signal, movedOn);
       }
 
       let deploy = created;

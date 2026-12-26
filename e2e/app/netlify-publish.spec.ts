@@ -127,7 +127,8 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   await publishable(page);
   const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
 
-  // The first publish sends every file, and Netlify finds the contact form by its name.
+  // The first publish sends every file, and Netlify finds the contact form by its name. The mock
+  // refuses a file that isn't whole, by its digest, or comes without its length (#2850).
   const first = await publish(page, sessionId, destinationId);
   const sentFirst = netlify.uploads();
   expect(first).toEqual({
