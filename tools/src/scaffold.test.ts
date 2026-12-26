@@ -186,9 +186,14 @@ describe("scaffold on the repository's files", () => {
   };
 
   for (const [what, plan] of Object.entries(plans)) {
-    it(`finds the places a ${what} goes`, () => {
-      expect(Object.keys(applyEdits(plan(), REPO)).length).toBeGreaterThan(0);
-    });
+    // Quarantined outside CI (#2929): the panel's ran out of its 15 seconds once, in a full local
+    // run on a machine whose processors were all busy.
+    it.skipIf(what === "panel" && process.env.CI === undefined)(
+      `finds the places a ${what} goes`,
+      () => {
+        expect(Object.keys(applyEdits(plan(), REPO)).length).toBeGreaterThan(0);
+      },
+    );
   }
 
   it("knows the strings' keys", () => {
