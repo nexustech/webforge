@@ -695,6 +695,8 @@ describe("previewFeature (3.2)", () => {
 
 describe("savePage (5.22)", () => {
   const PAGE = { page: "index.html", name: "Home", width: 375, kind: "png" } as const;
+  /** The drawing's own signal, which its capture is given (#2577). */
+  const DRAWING = new AbortController().signal;
   /** Saves over `preview`, whose drawing gives `drawn`, to `chosen`. */
   function saving(chosen: string | undefined, write: PageSaves["write"] = async () => undefined) {
     const drawn = { data: new Uint8Array([1, 2, 3]), cut: false };
@@ -702,7 +704,7 @@ describe("savePage (5.22)", () => {
     const drew: [string, string][] = [];
     const render: Preview["render"] = async (sessionId, _site, page, draw) => {
       drew.push([sessionId, page]);
-      return { drawn: await draw("http://x/") };
+      return { drawn: await draw("http://x/", DRAWING) };
     };
     const saves: PageSaves = {
       chooseFile: vi.fn(async () => chosen),
@@ -730,7 +732,7 @@ describe("savePage (5.22)", () => {
       cut: false,
     });
     expect(drew).toEqual([[SITE_A, "index.html"]]);
-    expect(saves.capture).toHaveBeenCalledWith("http://x/", 375, "png");
+    expect(saves.capture).toHaveBeenCalledWith("http://x/", 375, "png", DRAWING);
     expect(saves.write).toHaveBeenCalledWith("/Users/sam/Desktop/Home.png", drawn.data);
   });
 

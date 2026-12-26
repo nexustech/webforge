@@ -33,6 +33,12 @@ export type DrawingHooks = {
  */
 export type Drawn<T> = { readonly drawn?: T; readonly problem?: NamedBuildFailure };
 
+/**
+ * Draws the page at `url`. `signal` aborts when it's given up on: the next drawing may start then,
+ * so it has to stop what it's doing (#2577).
+ */
+export type DrawPage<T> = (url: string, signal: AbortSignal) => Promise<T>;
+
 /** Drawing a page of a site as it is now, apart from the preview's builds (5.22). */
 export type Drawing = {
   /** Draws `page` of `site` with `draw`, one at a time, within a time: see `Preview.render`. */
@@ -40,7 +46,7 @@ export type Drawing = {
     sessionId: string,
     site: SiteContent,
     page: PreviewPage,
-    draw: (url: string) => Promise<T>,
+    draw: DrawPage<T>,
     options?: RenderOptions,
   ): Promise<Drawn<T>>;
 };
@@ -134,7 +140,7 @@ export function createDrawing(
     sessionId: string,
     site: SiteContent,
     page: PreviewPage,
-    draw: (url: string) => Promise<T>,
+    draw: DrawPage<T>,
     { signal, forPicture = false }: RenderOptions,
   ): Promise<Drawn<T>> {
     if (!isCurrent(deps, sessionId)) return {};
@@ -178,7 +184,7 @@ export function createDrawing(
         try {
           const port = await server.listen("local");
           const url = pageUrl("127.0.0.1", port, `${server.base}${CAPTURE_PATH}`, page);
-          const drawn = await unlessStopped(draw(url), ended);
+          const drawn = await unlessStopped(draw(url, ended), ended);
           return drawn === undefined ? {} : { drawn };
         } finally {
           server.showCapture(undefined);
@@ -203,7 +209,7 @@ export function createDrawing(
       sessionId: string,
       site: SiteContent,
       page: PreviewPage,
-      draw: (url: string) => Promise<T>,
+      draw: DrawPage<T>,
       options: RenderOptions = {},
     ) {
       const turn = drawing.then((): Drawn<T> | Promise<Drawn<T>> => {

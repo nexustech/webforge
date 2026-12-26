@@ -112,7 +112,8 @@ export function siteOutput(deps: SiteOutputDeps) {
     );
     return createPageCapture(electronCaptureWindows(deps.electron));
   });
-  const drawPage: PageCapture = async (url, width, kind) => (await capture.get())(url, width, kind);
+  const drawPage: PageCapture = async (url, width, kind, signal) =>
+    (await capture.get())(url, width, kind, signal);
   const clientId = import.meta.env.MAIN_VITE_NETLIFY_CLIENT_ID;
   return {
     export: exported,
@@ -197,7 +198,7 @@ export function picturesWith(preview: Pick<Preview, "render">, drawPage: PageCap
         sessionId,
         site,
         page,
-        (url) => drawPage(url, SITE_PICTURE.width, "thumbnail"),
+        (url, drawing) => drawPage(url, SITE_PICTURE.width, "thumbnail", drawing),
         { signal, forPicture: true },
       )
     ).drawn?.data;

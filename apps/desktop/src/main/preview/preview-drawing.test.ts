@@ -241,6 +241,34 @@ describe("createDrawing (5.22, #2511)", () => {
     expect(await next).toEqual({ drawn: "next" });
   });
 
+  it("tells a drawing given up on to stop, and draws the next though it never answers (#2577)", async () => {
+    const { drawing, builder, finish } = drawingOf();
+    const givenUp = new AbortController();
+    let told: AbortSignal | undefined;
+    const dropped = drawing.render(
+      SITE_A,
+      siteContent("Dropped"),
+      "index.html",
+      (_url, signal) => {
+        told = signal;
+        return new Promise<string>(() => undefined);
+      },
+      { signal: givenUp.signal },
+    );
+    const next = drawing.render(SITE_A, siteContent("Next"), "index.html", async () => "drawn");
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    finish(BUILT);
+    await vi.waitFor(() => expect(told).toBeDefined());
+    expect(told?.aborted).toBe(false);
+
+    givenUp.abort();
+    expect(told?.aborted).toBe(true);
+    expect(await dropped).toEqual({});
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
+    finish(BUILT);
+    expect(await next).toEqual({ drawn: "drawn" });
+  });
+
   describe("a page's build, by the preview's own builder (#2849)", () => {
     /** Drawing whose builds go to stand-in workers, each driven by the test. */
     function drawingWithWorkers() {
