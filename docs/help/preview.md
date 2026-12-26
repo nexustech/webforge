@@ -13,7 +13,7 @@ updated: 2026-12-26
 
 ## On this computer
 
-Click **Preview** in the title bar (the eye, in a narrow window), choose **File › Preview**, or press Ctrl+I (Cmd+I on a Mac) when you're not typing text. Your browser opens at the page you're editing, and {appName} says **Opened in your browser**. If you don't see it, it may have opened behind the {appName} window.
+Click **Preview** in the title bar (a play triangle, in a narrow window), choose **File › Preview**, or press Ctrl+I (Cmd+I on a Mac) when you're not typing text. Your browser opens at the page you're editing, and {appName} says **Opened in your browser**. If you don't see it, it may have opened behind the {appName} window.
 
 The preview follows you as you work:
 
