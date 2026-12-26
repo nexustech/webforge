@@ -131,12 +131,12 @@ function asBrand(color: Oklch, palette: Palette, needed: number): readonly [Oklc
     const brand = withText(color) ?? nearestLightness(color, withText);
     if (brand !== undefined) return brand;
   }
-  const ends = [
-    [{ l: 0, c: 0, h: color.h }, light],
-    [{ l: 1, c: 0, h: color.h }, dark],
-  ] as const;
-  const onSurface = ([end]: (typeof ends)[number]) => contrastRatio(end, palette["base-100"]);
-  return onSurface(ends[0]) >= onSurface(ends[1]) ? ends[0] : ends[1];
+  const surface = palette["base-100"];
+  const black: Oklch = { l: 0, c: 0, h: color.h };
+  const white: Oklch = { l: 1, c: 0, h: color.h };
+  return contrastRatio(black, surface) >= contrastRatio(white, surface)
+    ? [black, light]
+    : [white, dark];
 }
 
 /**
