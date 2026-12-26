@@ -235,6 +235,32 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     }
   });
 
+  test("prints a section part-way in, and its cards, as they end (#2153)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSite(page, ANIMATED_SITE, "index.html");
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    // So it is still moving in when printed, however slow the run.
+    await page.addStyleTag({
+      content:
+        "[data-wf-entrance][data-wf-shown]:not([data-wf-done]), [data-wf-entrance][data-wf-shown]:not([data-wf-done]) * { transition-duration: 600s !important; }",
+    });
+    const pricing = pageSection(page, "Prices");
+    await pricing.scrollIntoViewIfNeeded();
+    await expect(pricing).toHaveAttribute("data-wf-shown", "");
+
+    const printed = await pricing.evaluate((section) => {
+      const drawn = () =>
+        [section, ...section.querySelectorAll(".site-pricing-plan")].map(
+          (each) => getComputedStyle(each).opacity,
+        );
+      const before = drawn();
+      window.dispatchEvent(new Event("beforeprint"));
+      return { before: before.map((opacity) => Number(opacity) < 0.1), after: drawn() };
+    });
+
+    expect(printed).toEqual({ before: Array(4).fill(true), after: Array(4).fill("1") });
+  });
+
   test("hides no card in a section in view as the page opens", async ({ page }) => {
     // Tall enough for every section to be in view at once.
     await page.setViewportSize({ width: 1280, height: 12_000 });

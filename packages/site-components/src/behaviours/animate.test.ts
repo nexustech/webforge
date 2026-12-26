@@ -79,8 +79,9 @@ type Running = {
   playState: string;
   endTime: number;
   target?: Element;
-  /** For a transition, what puts it at its end. */
+  /** For a transition, what puts it at its end, and what it changes (its opacity unless said). */
   finish?: () => void;
+  property?: string;
 };
 
 /** An animation that ends, still running, as `getAnimations` gives it. */
@@ -101,9 +102,9 @@ function moving(element: Element, animations: Running[]): Running[] & { reads: n
     configurable: true,
     value: () => {
       list.reads += 1;
-      return list.map(({ playState, endTime, target = element, finish }) => ({
+      return list.map(({ playState, endTime, target = element, finish, property = "opacity" }) => ({
         playState,
-        ...(finish === undefined ? {} : { transitionProperty: "opacity", finish }),
+        ...(finish === undefined ? {} : { transitionProperty: property, finish }),
         effect: { target, getComputedTiming: () => ({ endTime }) },
       }));
     },
@@ -254,15 +255,22 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
       if (watcher === undefined || middle === null) throw new Error("not set up");
       watcher.callback([{ target: middle, isIntersecting: true }]);
       const finish = vi.fn();
-      moving(middle, [finite(), { ...finite(), finish }]);
+      const finishOwn = vi.fn();
+      moving(middle, [
+        finite(),
+        { ...finite(), finish },
+        { ...finite(), property: "width", finish: finishOwn },
+      ]);
 
       vi.advanceTimersByTime(2499);
       expect(done()).toEqual(["top"]);
       expect(finish).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(done()).toEqual(["top", "middle"]);
-      // A transition stuck part-way is put at its end, or it would stay hidden (#2153).
+      // A transition stuck part-way is put at its end, or it would stay hidden (#2153); one of the
+      // owner's own, a bar that fills, runs on.
       expect(finish).toHaveBeenCalledOnce();
+      expect(finishOwn).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -331,6 +339,21 @@ describe("entrance animations on the exported page (2.12, F-DS-5)", () => {
     window.dispatchEvent(new window.Event("beforeprint"));
 
     expect(shown()).toEqual(["top", "middle", "bottom"]);
+  });
+
+  it("prints what is part-way in as it ends, not faint (#2153)", () => {
+    const { window, watchers, done, document } = page();
+    const [watcher] = watchers;
+    const middle = document.getElementById("middle");
+    if (watcher === undefined || middle === null) throw new Error("not set up");
+    watcher.callback([{ target: middle, isIntersecting: true }]);
+    const finish = vi.fn();
+    moving(middle, [{ ...finite(), finish }]);
+
+    window.dispatchEvent(new window.Event("beforeprint"));
+
+    expect(finish).toHaveBeenCalledOnce();
+    expect(done()).toEqual(["top", "middle", "bottom"]);
   });
 
   it("measures what is in view only once the stylesheet has loaded (#382 CI, WebKit)", () => {

@@ -26,6 +26,9 @@
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true) return;
   if (typeof IntersectionObserver !== "function") return;
 
+  /** What an entrance moves (its classes in motion.ts, and a Lively theme's cards). */
+  const MOVED = ["opacity", "translate", "scale"];
+
   const start = () => {
     /** Shows `target`, moving it in if `moving`, else at once (in view as the page loads, printed). */
     const show = (/** @type {Element} */ target, /** @type {boolean} */ moving) => {
@@ -56,18 +59,27 @@
         target.removeEventListener("transitionend", ended);
         target.toggleAttribute("data-wf-done", true);
       };
+      /**
+       * Done now, with what still moves it in put where it was going: done alone doesn't end a
+       * transition where no other replaces it (a plan of Pricing's). Never a transition of the
+       * site owner's own in it, a bar that fills say.
+       */
+      const finish = () => {
+        const entering =
+          target.hasAttribute("data-wf-shown") && !target.hasAttribute("data-wf-done");
+        for (const each of (entering && moves()) || []) {
+          const { transitionProperty } = /** @type {CSSTransition} */ (each);
+          if (MOVED.includes(transitionProperty)) each.finish();
+        }
+        done();
+      };
       if (moving) {
         target.addEventListener("transitionend", ended);
         // In case no transition ends (the browser skipped it, or draws no frames): its longest delay
         // and run, and more: a section's 600 ms, its last card's 500 and their 700 (#2153).
-        setTimeout(() => {
-          // Done alone doesn't end a transition where no other replaces it (a plan of Pricing's).
-          const stuck = target.hasAttribute("data-wf-done") ? [] : (moves() ?? []);
-          for (const each of stuck) if ("transitionProperty" in each) each.finish();
-          done();
-        }, 2500);
+        setTimeout(finish, 2500);
       } else {
-        done();
+        finish();
       }
       target.toggleAttribute("data-wf-shown", true);
     };
@@ -99,7 +111,7 @@
       { threshold: 0 },
     );
     for (const target of waiting) observer.observe(target);
-    // Printed, the page shows everything.
+    // Printed, the page shows everything, what is part-way in included.
     window.addEventListener("beforeprint", () => {
       for (const target of targets) show(target, false);
     });

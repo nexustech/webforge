@@ -699,6 +699,8 @@ test.describe("exported site from disk", () => {
         drawn();
         for (const sheet of sheets) sheet.disabled = false;
         drawn();
+        // Held where they are, or a slow run would read them after they ended.
+        for (const each of document.getAnimations()) each.pause();
       });
 
       const plain = await running(page.locator("#plain"));
