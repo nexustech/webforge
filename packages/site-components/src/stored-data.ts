@@ -64,6 +64,8 @@ export type StoredData = {
    * value for any other.
    */
   readonly defaults: Readonly<Record<string, unknown>>;
+  /** Told from Webforge's own by this, which a build can draw (`leftOutBy`). */
+  readonly stored: true;
 };
 
 /** `component`'s {@link StoredData}, from its descriptor. */
@@ -83,5 +85,12 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
         ? sanitizeStoredRichText(value)
         : value;
   }
-  return { label, place, ...(category === undefined ? {} : { category }), fields, defaults: held };
+  return {
+    label,
+    place,
+    ...(category === undefined ? {} : { category }),
+    fields,
+    defaults: held,
+    stored: true,
+  };
 }

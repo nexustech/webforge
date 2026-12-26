@@ -123,6 +123,12 @@ export type CheckRule = {
    * leaves out what isn't published itself: it is for links to a draft page.
    */
   readonly drafts?: true;
+  /**
+   * Given what a build leaves out for want of a component to draw it with, too (#2791). Every other
+   * rule is given the site without it ({@link runRule}). For a rule about what the person has in
+   * the site, not what visitors get.
+   */
+  readonly leftOut?: true;
   readonly check: (input: CheckInput) => readonly Finding[];
 };
 

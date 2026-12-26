@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { crashReportFiles } from "../app-output.js";
+import { crashReportFiles, crashReportLines } from "../app-output.js";
 import { APP_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
@@ -74,7 +74,12 @@ async function onlyReport(): Promise<{ name: string; report: Record<string, unkn
   expect(text).not.toContain("4711");
   expect(text).not.toContain("Secret");
   expect(text).not.toContain(dir);
-  return { name, report: JSON.parse(text) };
+  const report = JSON.parse(text);
+  // As a test that expects no report shows it (#2943).
+  expect(crashReportLines(userData)).toEqual([
+    expect.stringContaining(`${name}: ${report.process} ${report.kind}`),
+  ]);
+  return { name, report };
 }
 
 test("an unhandled error in the main process leaves a report without its message", async ({
