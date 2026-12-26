@@ -1,6 +1,8 @@
-import { type MessageKey, t } from "@webforge/i18n";
-import { SITE_NAME_MAX } from "@webforge/model";
+import { formatNumber, type MessageKey, t } from "@webforge/i18n";
+import { MAX_EXPORTED_IMAGE_HEIGHT, SITE_NAME_MAX, type SiteDoc } from "@webforge/model";
+import type { VersionPreviewResult } from "../../shared/ipc/preview.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
+import { imageFileName } from "../editor/image-file-name.js";
 
 /** What a version {appName} saved is called, by why it saved it. */
 const REASON_NAMES = {
@@ -74,4 +76,29 @@ export function versionPublished(
   return published.to === undefined
     ? t("versionHistory.publishedOn", { date })
     : t("versionHistory.publishedTo", { destination: published.to, date });
+}
+
+/**
+ * Why a version couldn't be previewed, and what to do (#2882): the page or image that stopped it,
+ * named as in the version's own `site`, which the open one may no longer have.
+ */
+export function previewFailure(
+  result: Extract<VersionPreviewResult, { status: "failed" }>,
+  site: SiteDoc,
+): string {
+  switch (result.reason) {
+    case "not-opened":
+      return t("versionHistory.previewFailed");
+    case "reserved-name":
+      return t("versionHistory.previewFailed.reserved-name", { page: result.page ?? "" });
+    case "unreadable-image":
+      return t("versionHistory.previewFailed.unreadable-image", {
+        image: imageFileName(result.image, site),
+      });
+    case "image-too-tall":
+      return t("versionHistory.previewFailed.image-too-tall", {
+        image: imageFileName(result.image, site),
+        max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
+      });
+  }
 }

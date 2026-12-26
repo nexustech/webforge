@@ -5,7 +5,7 @@ import { log } from "../log.js";
 import type { PreviewBuilder } from "./preview-builder.js";
 import type { PreviewDeps } from "./preview-deps.js";
 import { problemMessage } from "./preview-problem.js";
-import type { PreviewScope, PreviewServer } from "./preview-server.js";
+import type { OpenBrowsers, PreviewScope, PreviewServer } from "./preview-server.js";
 
 /**
  * The preview's server and builder, for one opening. `shown` once a browser or a phone has been
@@ -38,10 +38,12 @@ export type Opening = {
   start(sessionId: string): Promise<Running>;
   /** Stops the running preview, if any, and forgets the site taken. */
   stop(): Promise<void>;
-  /** Takes `site` as the latest to build; one whose fonts take longer never replaces a later one. */
-  take(site: SiteContent): Promise<void>;
-  /** Builds the latest site taken, if it hasn't been. */
-  build(): void;
+  /**
+   * Takes `site`, opening `sessionId`'s, as the latest to build, and builds it at once if a browser
+   * shows that opening's preview or waits for a page of it. One whose fonts take longer never
+   * replaces a later one.
+   */
+  take(sessionId: string, site: SiteContent): Promise<void>;
   /** Starts `sessionId`'s preview listening on `scope`, shown from now on; its port and base. */
   listen(
     sessionId: string,
@@ -62,11 +64,26 @@ export function createOpening(
   let requested: typeof latest;
   // Each site taken in turn: one whose fonts take longer to read never replaces a later one.
   let taken = 0;
+  /** Whether the latest is still being taken: its build is asked for as it ends (#2881). */
+  let taking = false;
+  /**
+   * What was open as the first build since the last good one was asked for: a browser opened after
+   * it is told if a build fails (#2859).
+   */
+  let since: OpenBrowsers | undefined;
+  /** The same for the first build asked for that's still waiting behind the one under way (#2881). */
+  let behind: OpenBrowsers | undefined;
 
+  /** Whether a build is coming: one under way or waiting, or a site being taken to build. */
+  const coming = () => taking || (running?.builder.busy() ?? false);
+
+  /** Builds the latest site taken, if it hasn't been. */
   const build = () => {
     if (running === undefined || latest === undefined || latest === requested) return;
     requested = latest;
-    running.server.building();
+    const open = running.server.openNow();
+    since ??= open;
+    if (running.builder.busy()) behind ??= open;
     running.builder.request(latest.job);
   };
 
@@ -76,6 +93,8 @@ export function createOpening(
     running = undefined;
     latest = undefined;
     requested = undefined;
+    since = undefined;
+    behind = undefined;
     if (stopping === undefined) return;
     stopping.builder.close();
     await stopping.server.close();
@@ -90,9 +109,13 @@ export function createOpening(
     const builder = deps.startBuilder(
       (outcome) => {
         if (outcome.type === "previewed") {
-          server.update(outcome, builder.busy());
+          since = behind;
+          behind = undefined;
+          server.update(outcome, coming());
           return;
         }
+        // The next build is still one since the last good one: `since` is older than it.
+        behind = undefined;
         log.error("Webforge could not build the preview", { detail: outcome.detail });
         // An edit since is being built: its outcome is the one to tell.
         if (builder.busy()) return;
@@ -106,15 +129,16 @@ export function createOpening(
         // or a build that always fails would go on for ever. A problem waits for the edit.
         if (problem === undefined) {
           requested = undefined;
-          server.failed();
-        } else server.failed(problemMessage(problem, requested?.media ?? []));
+          since = undefined;
+          server.failed(undefined, undefined, coming());
+        } else server.failed(problemMessage(problem, requested?.media ?? []), since, coming());
       },
       (hash) => site.readMedia(hash),
     );
     // A browser that starts watching gets the latest edits built.
     server.onWatch(() => {
       build();
-      return builder.busy();
+      return coming();
     });
     server.onPhoneStopped(hooks.phoneStopped);
     running = { server, builder, sessionId, shown: false };
@@ -125,13 +149,24 @@ export function createOpening(
     running: () => running,
     start,
     stop,
-    async take(site) {
+    async take(sessionId, site) {
       const turn = ++taken;
-      const job = await deps.jobFor(snapshotOf(site));
-      if (turn !== taken) return;
-      latest = { job, media: site.media };
+      taking = true;
+      try {
+        const job = await deps.jobFor(snapshotOf(site));
+        if (turn !== taken) return;
+        latest = { job, media: site.media };
+      } catch (error) {
+        if (turn === taken) {
+          taking = false;
+          if (!coming()) running?.server.notComing();
+        }
+        throw error;
+      }
+      // In one step: nothing sees the site taken and its build not asked for.
+      taking = false;
+      if (running?.sessionId === sessionId && running.server.watching() > 0) build();
     },
-    build,
     async listen(sessionId, scope, host) {
       const started = await start(sessionId);
       started.shown = true;

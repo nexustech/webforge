@@ -1,15 +1,8 @@
-import { request } from "node:http";
 import { connect } from "node:net";
 import { PREVIEW_STYLESHEET } from "@webforge/pipeline/light";
 import { THEME_VALUES_MARKER } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
-import { fakeWorker } from "../fake-worker.test-helper.js";
 import { refuseFirstPort } from "../refused-port.test-helper.js";
-import { siteContent } from "../site/site-content.test-helper.js";
-import { fakePreview, SITE_A } from "./preview.test-helper.js";
-import { createPreviewBuilder } from "./preview-builder.js";
-import { createOpening } from "./preview-opening.js";
 import {
   CAPTURE_PATH,
   changedValues,
@@ -18,22 +11,18 @@ import {
   type PreviewServer,
   VERSION_PATH,
 } from "./preview-server.js";
-
-const text = new TextEncoder();
-const page = (body: string) => text.encode(`<!doctype html><html><body>${body}</body></html>`);
-
-/** A first build of a home page, an About page in a folder, a stylesheet and an image. */
-const FIRST: PreviewBuild = {
-  type: "previewed",
-  full: true,
-  changed: [
-    { path: "index.html", data: page("Home") },
-    { path: "services/about.html", data: page("About") },
-    { path: PREVIEW_STYLESHEET, data: text.encode("body{color:red}") },
-    { path: "assets/img/cake-640.webp", data: new Uint8Array([1, 2, 3]) },
-  ],
-  removed: [],
-};
+import {
+  CSS,
+  changing,
+  events,
+  FIRST,
+  get,
+  page,
+  RELOAD,
+  servedAt,
+  text,
+  versionIn,
+} from "./preview-server.test-helper.js";
 
 let server: PreviewServer | undefined;
 afterEach(async () => {
@@ -61,29 +50,6 @@ function held(preview: PreviewServer): Promise<void> {
   );
 }
 
-/** A request to the server; resolves its status, headers and body. */
-function get(port: number, path: string, method = "GET", headers: Record<string, string> = {}) {
-  return new Promise<{ status: number; type: string; etag: string; cache: string; body: string }>(
-    (resolve, reject) => {
-      const sent = request({ host: "127.0.0.1", port, path, method, headers }, (response) => {
-        const chunks: Buffer[] = [];
-        response.on("data", (chunk: Buffer) => chunks.push(chunk));
-        response.on("end", () =>
-          resolve({
-            status: response.statusCode ?? 0,
-            type: String(response.headers["content-type"] ?? ""),
-            etag: String(response.headers.etag ?? ""),
-            cache: String(response.headers["cache-control"] ?? ""),
-            body: Buffer.concat(chunks).toString("utf8"),
-          }),
-        );
-      });
-      sent.on("error", reject);
-      sent.end();
-    },
-  );
-}
-
 /**
  * Resolves once nothing listens on `port` any more: a listener's close is done. Polls on
  * `setImmediate`, which tests don't fake, so it never moves a fake clock on.
@@ -102,52 +68,6 @@ async function closed(port: number): Promise<void> {
     await new Promise((resolve) => setImmediate(resolve));
   }
 }
-
-/** The server's event stream, collecting each event as it comes; `query` is what a page sends. */
-function events(port: number, base: string, query = "") {
-  const received: { event: string; data: unknown }[] = [];
-  let buffer = "";
-  const opened = new Promise<() => void>((resolve, reject) => {
-    const sent = request(
-      { host: "127.0.0.1", port, path: `${base}__webforge/events${query}` },
-      (response) => {
-        response.on("data", (chunk: Buffer) => {
-          buffer += chunk.toString("utf8");
-          let end = buffer.indexOf("\n\n");
-          while (end !== -1) {
-            const block = buffer.slice(0, end);
-            buffer = buffer.slice(end + 2);
-            const event = /^event: (.*)$/m.exec(block)?.[1];
-            const data = /^data: (.*)$/m.exec(block)?.[1];
-            if (event !== undefined && data !== undefined) {
-              received.push({ event, data: JSON.parse(data) });
-            }
-            end = buffer.indexOf("\n\n");
-          }
-        });
-        resolve(() => sent.destroy());
-      },
-    );
-    sent.on("error", reject);
-    sent.end();
-  });
-  return { received, opened };
-}
-
-/** The version a served page's live reload script says it was served at (#2521). */
-function versionIn(html: string): number {
-  const stamp = /data-version="(\d+)"/.exec(html)?.[1];
-  if (stamp === undefined) throw new Error("The page has no live reload version");
-  return Number(stamp);
-}
-
-/** A build that changes `path` alone (`data`), or removes it (no `data`). */
-const changing = (path: string, data?: Uint8Array): PreviewBuild => ({
-  type: "previewed",
-  full: false,
-  changed: data === undefined ? [] : [{ path, data }],
-  removed: data === undefined ? [path] : [],
-});
 
 /**
  * All that a stream opened with `query` is sent as it connects: what it gets before a `show` sent
@@ -171,14 +91,6 @@ async function toldOnConnect(preview: PreviewServer, port: number, query: string
 async function onConnect(preview: PreviewServer, port: number, query: string) {
   await get(port, `${preview.base}${new URLSearchParams(query).get("page") ?? ""}`);
   return toldOnConnect(preview, port, query);
-}
-
-const RELOAD = { event: "reload", data: { pages: [], all: true } };
-const CSS = { event: "css", data: { href: PREVIEW_STYLESHEET } };
-
-/** The version `path` is served at now (#2521). */
-async function servedAt(preview: PreviewServer, port: number, path = "index.html") {
-  return versionIn((await get(port, `${preview.base}${path}`)).body);
 }
 
 /** What the home page's script sends as it connects, served now: up to date (#2521). */
@@ -891,188 +803,6 @@ ${THEME_VALUES_MARKER}
     server = undefined;
 
     await expect(get(port, preview.base)).rejects.toThrow();
-  });
-});
-
-describe("a preview whose build fails for something the person can fix (#2859)", () => {
-  const TOO_TALL: PreviewOutcome = {
-    type: "preview-failed",
-    detail: "image-too-tall",
-    problem: { code: "image-too-tall", image: "menu" },
-  };
-  const SHOW = (path: string) => ({ event: "show", data: { page: path } });
-  const STOPPED = { event: "stopped", data: {} };
-  const WORKS = { event: "works", data: {} };
-
-  /** A site named `name`, with or without the picture that's too tall. */
-  const siteOf = (name: string, tall: boolean) => ({
-    ...siteContent(name),
-    media: tall
-      ? [
-          {
-            id: "menu",
-            name: "menu",
-            fileName: "Menu.png",
-            mimeType: "image/png" as const,
-            hash: "a".repeat(64),
-            alt: "",
-          },
-        ]
-      : [],
-  });
-
-  /** The real server, opening and builder, over a worker answered by the test. */
-  async function opened() {
-    const made = fakeWorker();
-    const opening = createOpening(
-      {
-        ...fakePreview().deps,
-        startServer: () => {
-          server = createPreviewServer();
-          return server;
-        },
-        startBuilder: (onBuilt, readMedia) =>
-          createPreviewBuilder(() => made.worker, { onBuilt, readMedia }),
-      },
-      { stopping: () => undefined, phoneStopped: () => undefined },
-    );
-    const asked = (count: number) =>
-      expect.poll(() => made.jobs.length, { interval: 5 }).toBe(count);
-    /** The build under way ends with `outcome`. */
-    const finish = (outcome: PreviewOutcome) =>
-      made.answer({ id: made.jobs.at(-1)?.id, ...outcome });
-    /** *Preview* pressed with `name`'s site. */
-    const press = async (name: string, tall: boolean) => {
-      await opening.take(siteOf(name, tall));
-      const { port } = await opening.listen(SITE_A, "local");
-      if (server === undefined) throw new Error("No server started");
-      return { preview: server, port };
-    };
-    /** An edit, built at once only while a browser shows the preview, as `preview-ipc.ts` does. */
-    const edit = async (name: string, tall: boolean) => {
-      await opening.take(siteOf(name, tall));
-      if ((server?.watching() ?? 0) > 0) opening.build();
-    };
-    return { asked, finish, press, edit };
-  }
-
-  /** A browser tab at `path`: what its page was, and what its script is told. */
-  async function tabAt(preview: PreviewServer, port: number, path: string, tab: string) {
-    const served = await get(port, `${preview.base}${path}`);
-    const stream = events(
-      port,
-      preview.base,
-      `?page=${path}&v=${versionIn(served.body)}&tab=${tab}`,
-    );
-    const stop = await stream.opened;
-    return { served, stop, told: stream.received };
-  }
-
-  it("sends a browser opened while the build ran to what went wrong, not left on the old page", async () => {
-    const { asked, finish, press } = await opened();
-    const { preview, port } = await press("One", false);
-    await asked(1);
-    finish(FIRST);
-    await expect.poll(async () => (await get(port, preview.base)).status).toBe(200);
-    // It worked, and its tab was closed.
-    const closed = await tabAt(preview, port, "index.html", "closed");
-    closed.stop();
-    await expect.poll(() => preview.watching()).toBe(0);
-
-    // A picture too tall is added, and Preview pressed: the browser gets the page there is.
-    await press("Two", true);
-    await asked(2);
-    const early = await tabAt(preview, port, "index.html", "early");
-    expect(early.served.status).toBe(200);
-    // Another's page is there, its script not yet connected.
-    const late = await servedAt(preview, port);
-    finish(TOO_TALL);
-
-    await expect.poll(() => early.told).toEqual([RELOAD]);
-    expect(await toldOnConnect(preview, port, `?page=index.html&v=${late}&tab=late`)).toEqual([
-      RELOAD,
-    ]);
-    expect(await get(port, preview.base)).toMatchObject({
-      status: 503,
-      body: expect.stringContaining("Menu.png"),
-    });
-  });
-
-  it("keeps a page already open, though the editor moves, until a build works", async () => {
-    const { asked, finish, press, edit } = await opened();
-    const { preview, port } = await press("One", false);
-    await asked(1);
-    finish(FIRST);
-    const home = await tabAt(preview, port, "index.html", "open");
-
-    await edit("Two", true);
-    await asked(2);
-    // Moved while that build runs: the page there is, in a tab that was open before it.
-    home.stop();
-    preview.show("services/about.html");
-    const about = await tabAt(preview, port, "services/about.html", "open");
-    finish(TOO_TALL);
-    await expect.poll(() => about.told).toEqual([STOPPED]);
-
-    // Moved again: its script goes there once told that the preview works.
-    preview.show("index.html");
-    await edit("Fixed", false);
-    await asked(3);
-    finish(changing("index.html", page("Fixed")));
-    await expect
-      .poll(() => about.told)
-      .toEqual([
-        STOPPED,
-        SHOW("index.html"),
-        { event: "reload", data: { pages: ["index.html"], all: false } },
-        WORKS,
-      ]);
-    expect((await get(port, preview.base)).body).toContain("Fixed");
-  });
-
-  it("tells a stream that dropped where things stand as it comes back", async () => {
-    const { asked, finish, press, edit } = await opened();
-    const { preview, port } = await press("One", false);
-    await asked(1);
-    finish(FIRST);
-    const home = await tabAt(preview, port, "index.html", "open");
-    const query = `?page=index.html&v=${versionIn(home.served.body)}&tab=open`;
-    await edit("Two", true);
-    await asked(2);
-    finish(TOO_TALL);
-    await expect.poll(() => home.told).toEqual([STOPPED]);
-
-    home.stop();
-    preview.show("services/about.html");
-    expect(await toldOnConnect(preview, port, query)).toEqual([
-      STOPPED,
-      SHOW("services/about.html"),
-    ]);
-    await edit("Fixed", false);
-    // Nothing shows the preview, so it's the page asked for that has it built.
-    const fixed = get(port, preview.base);
-    await asked(3);
-    finish(changing("services/about.html", page("Fixed")));
-    expect((await fixed).status).toBe(200);
-    expect(await toldOnConnect(preview, port, query)).toEqual([WORKS]);
-  });
-
-  it("builds again for a browser still waiting when an edit has changed the site since", async () => {
-    const { asked, finish, press, edit } = await opened();
-    const { preview, port } = await press("One", true);
-    await asked(1);
-    const asking = held(preview);
-    const waiting = get(port, preview.base);
-    await asking;
-    // The browser waits for its first page, so nothing shows the preview yet: the crop isn't built.
-    expect(preview.watching()).toBe(0);
-    await edit("Cropped", false);
-    await asked(1);
-
-    finish(TOO_TALL);
-    await asked(2);
-    finish(FIRST);
-    expect(await waiting).toMatchObject({ status: 200, body: expect.stringContaining("Home") });
   });
 });
 

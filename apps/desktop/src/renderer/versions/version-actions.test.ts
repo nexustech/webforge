@@ -1,9 +1,9 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { type NodeDoc, newId, type SiteDoc } from "@webforge/model";
+import { type MediaId, type NodeDoc, newId, type SiteDoc } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PreviewApi } from "../../shared/ipc/preview.js";
+import type { PreviewApi, VersionPreviewResult } from "../../shared/ipc/preview.js";
 import type { ProjectResult } from "../../shared/ipc/project.js";
 import type { VersionSummary, VersionsApi } from "../../shared/ipc/versions.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -55,7 +55,7 @@ function fakeVersions(overrides: Partial<VersionsApi> = {}) {
 function setUp(
   versions = fakeVersions(),
   site: SiteDoc = starterSite(),
-  opens: "opened" | "failed" = "opened",
+  opens: VersionPreviewResult = { status: "opened" },
 ) {
   const session = sessionWith(site);
   const preview = {
@@ -352,7 +352,7 @@ describe("Version History's actions (4.6)", () => {
     const failed = setUp(
       fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
       site,
-      "failed",
+      { status: "failed", reason: "not-opened" },
     );
     expect(await failed.actions.preview(summary())).toBe(false);
     // Said once (#2596).
@@ -364,6 +364,51 @@ describe("Version History's actions (4.6)", () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.unreadable.gone"));
     expect(gone.preview.openVersion).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      { reason: "image-too-tall", image: "menu" },
+      "This version can't be previewed: the image “Full menu.png” is too tall. An image can be up to 16,383 pixels tall. Restore the version, then crop the image in Media, or replace it with a shorter one.",
+    ],
+    [
+      { reason: "unreadable-image", image: "menu" },
+      "This version can't be previewed: the image “Full menu.png” is larger than 50 megapixels, or its file is damaged. Restore the version, then replace the image in Media.",
+    ],
+    [
+      { reason: "reserved-name", page: "Aux" },
+      "This version can't be previewed: Windows keeps the name of the page “Aux”, or its folder's, for itself. Restore the version, then rename the page in the Pages panel.",
+    ],
+  ] as const)(
+    "names what in the version stops its preview, and says to restore it (#2882): %o",
+    async (failure, words) => {
+      const { site, version } = siteAndVersion();
+      // Only the version has the picture: the open site's has gone.
+      const menu = "menu" as MediaId;
+      const withMenu: SiteDoc = {
+        ...version,
+        media: {
+          [menu]: {
+            id: menu,
+            kind: "image",
+            hash: "a".repeat(64),
+            name: "full-menu",
+            fileName: "Full menu.png",
+            mimeType: "image/png",
+            width: 640,
+            height: 20_000,
+            alt: "",
+          },
+        },
+      };
+      const { actions } = setUp(
+        fakeVersions({ readSite: async () => ({ status: "ok", site: withMenu }) }),
+        site,
+        { status: "failed", ...failure },
+      );
+      expect(await actions.preview(summary())).toBe(false);
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(words);
+    },
+  );
 
   it.each([
     [{ status: "not-found" } as const, t("versionHistory.unreadable.gone")],

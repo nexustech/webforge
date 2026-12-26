@@ -47,6 +47,9 @@ const withPicture = (content: ReturnType<typeof site>): ReturnType<typeof site> 
   ],
 });
 
+/** A version that did not open, for no reason the person can put right. */
+const NOT_OPENED = { status: "failed", reason: "not-opened" };
+
 describe("createPreview (3.2)", () => {
   it("builds with the Media of the opening it was started for (#663)", async () => {
     const { preview, read, media } = previewOf();
@@ -129,7 +132,7 @@ describe("createPreview (3.2)", () => {
     const build: PreviewOutcome = { type: "previewed", full: true, changed: [], removed: [] };
     finish(build);
 
-    expect(await opening).toBe("opened");
+    expect(await opening).toEqual({ status: "opened" });
     // The live preview's builder, and the version's, which closes once it has built.
     expect(deps.startBuilder).toHaveBeenCalledTimes(2);
     expect(builder.close).toHaveBeenCalledOnce();
@@ -226,13 +229,32 @@ describe("createPreview (3.2)", () => {
     expect(await next).toEqual({ drawn: "drawn" });
   });
 
+  it("names the page or image that stopped a version being previewed (#2882)", async () => {
+    const { preview, builder, finish } = previewOf();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const problems = [
+      { code: "image-too-tall", image: "menu" },
+      { code: "unreadable-image", image: "menu" },
+      { code: "reserved-name", page: "Contact us" },
+    ] as const;
+    for (const [at, problem] of problems.entries()) {
+      const opening = preview.openVersion(SITE_A, withPicture(site("Before")), "index.html");
+      await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(at + 1));
+      finish({ type: "preview-failed", detail: problem.code, problem });
+      const { code: reason, ...toFix } = problem;
+      expect(await opening).toEqual({ status: "failed", reason, ...toFix });
+    }
+    expect(JSON.stringify(error.mock.calls)).not.toContain("Contact us");
+    error.mockRestore();
+  });
+
   it("previews no version whose build failed, nor one for another opening", async () => {
     const { preview, deps, server, builder, finish, opened } = previewOf();
     const opening = preview.openVersion(SITE_A, site("Before"), "index.html");
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
     finish({ type: "preview-failed", detail: "missing-font" });
 
-    expect(await opening).toBe("failed");
+    expect(await opening).toEqual(NOT_OPENED);
     expect(server.showVersion).not.toHaveBeenCalled();
 
     // Closed while it built: its stopped server isn't started again.
@@ -240,11 +262,11 @@ describe("createPreview (3.2)", () => {
     await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(2));
     await preview.close();
     finish({ type: "previewed", full: true, changed: [], removed: [] });
-    expect(await closing).toBe("failed");
+    expect(await closing).toEqual(NOT_OPENED);
     expect(server.showVersion).not.toHaveBeenCalled();
 
     opened.sessionId = SITE_B;
-    expect(await preview.openVersion(SITE_A, site("Before"), "index.html")).toBe("failed");
+    expect(await preview.openVersion(SITE_A, site("Before"), "index.html")).toEqual(NOT_OPENED);
     expect(deps.openInBrowser).not.toHaveBeenCalled();
   });
 
@@ -341,16 +363,10 @@ describe("createPreview (3.2)", () => {
       problem: { code: "reserved-name", page: "Contact us" },
     });
 
-    expect(server.failed.mock.calls).toEqual([
-      [
-        "The preview can't be shown: the image “Menu 2026.png” is too tall. An image can be up to 16,383 pixels tall. In Webforge, crop it in Media, or replace it with a shorter one, then reload this page.",
-      ],
-      [
-        "The preview can't be shown: the image “An image” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
-      ],
-      [
-        "The preview can't be shown: Windows keeps the name of the page “Contact us”, or its folder's, for itself. In Webforge, rename it in the Pages panel, then reload this page.",
-      ],
+    expect(server.failed.mock.calls.map(([message]) => message)).toEqual([
+      "The preview can't be shown: the image “Menu 2026.png” is too tall. An image can be up to 16,383 pixels tall. In Webforge, crop it in Media, or replace it with a shorter one, then reload this page.",
+      "The preview can't be shown: the image “An image” is larger than 50 megapixels, or its file is damaged. In Webforge, replace it in Media, then reload this page.",
+      "The preview can't be shown: Windows keeps the name of the page “Contact us”, or its folder's, for itself. In Webforge, rename it in the Pages panel, then reload this page.",
     ]);
     // Only the codes are logged.
     expect(JSON.stringify(error.mock.calls)).not.toMatch(/Menu 2026|Contact us/);

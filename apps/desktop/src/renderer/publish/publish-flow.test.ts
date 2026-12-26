@@ -306,6 +306,27 @@ describe("publishTo (4.5, F-PB-2)", () => {
   });
 });
 
+/** A site with a photo in Media, "Shop front.png". */
+function withPhoto(): SiteDoc {
+  const photo = "photo" as MediaId;
+  return {
+    ...publishable(),
+    media: {
+      [photo]: {
+        id: photo,
+        kind: "image",
+        hash: "a".repeat(64),
+        name: "shop",
+        fileName: "Shop front.png",
+        mimeType: "image/png",
+        width: 30_000,
+        height: 30_000,
+        alt: "",
+      },
+    },
+  };
+}
+
 describe("republishTo (4.6b, F-PB-3)", () => {
   const VERSION = { id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d", name: "Before the menu" };
 
@@ -343,6 +364,29 @@ describe("republishTo (4.6b, F-PB-3)", () => {
       expect.objectContaining({ id: "progress" }),
     );
     expect(flow.showSiteCheck).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      { reason: "image-too-tall", image: "photo" },
+      "This version can't be published: the image “Shop front.png” is too tall. An image can be up to 16,383 pixels tall. Restore the version, crop the image in Media, or replace it with a shorter one, then publish your site.",
+    ],
+    [
+      { reason: "unreadable-image", image: "photo" },
+      "This version can't be published: the image “Shop front.png” is larger than 50 megapixels, or its file is damaged. Restore the version, replace the image in Media, then publish your site.",
+    ],
+    [
+      { reason: "reserved-name", page: "Aux" },
+      "This version can't be published: Windows keeps the name of the page “Aux”, or its folder's, for itself. Restore the version, rename the page in the Pages panel, then publish your site.",
+    ],
+  ] as const)("says to restore a version to put it right (#2882): %o", async (failure, words) => {
+    // Only the version has the picture: the open site's has gone.
+    const { flow } = flowOf({
+      version: { status: "ok", site: withPhoto() },
+      results: [{ status: "failed", ...failure }],
+    });
+    await republishTo(flow, destination, VERSION);
+    expect(toast.error).toHaveBeenCalledWith(words, expect.objectContaining({ id: "progress" }));
   });
 
   it("says the version wasn't republished when the password isn't saved, and to republish it (#2581)", async () => {
@@ -400,23 +444,7 @@ describe("republishTo (4.6b, F-PB-3)", () => {
 
 describe("publishFailure", () => {
   it("names the page to rename, and the image to replace as Media shows it", () => {
-    const photo = "photo" as MediaId;
-    const site: SiteDoc = {
-      ...publishable(),
-      media: {
-        [photo]: {
-          id: photo,
-          kind: "image",
-          hash: "a".repeat(64),
-          name: "shop",
-          fileName: "Shop front.png",
-          mimeType: "image/png",
-          width: 30_000,
-          height: 30_000,
-          alt: "",
-        },
-      },
-    };
+    const site = withPhoto();
     expect(
       publishFailure({ status: "failed", reason: "reserved-name", page: "Contact" }, site),
     ).toContain("The page “Contact” can't be published");
@@ -436,20 +464,20 @@ describe("publishFailure by stage (#1014)", () => {
     const site = publishable();
     const failed = { status: "failed", reason: "unknown" } as const;
     expect(publishFailure(failed, site)).toMatch(/getting your site ready, so nothing was sent/);
-    expect(publishFailure(failed, site, "fonts")).toMatch(/getting your site ready/);
-    expect(publishFailure(failed, site, "preparing")).toMatch(
+    expect(publishFailure(failed, site, { reached: "fonts" })).toMatch(/getting your site ready/);
+    expect(publishFailure(failed, site, { reached: "preparing" })).toMatch(
       /couldn't compare your site with what's on your host, so nothing was sent\. Check your internet connection/,
     );
-    expect(publishFailure({ status: "failed", reason: "failed" }, site, "uploading")).toMatch(
-      /stopped while sending your files/,
-    );
-    expect(publishFailure(failed, site, "verifying")).toMatch(
+    expect(
+      publishFailure({ status: "failed", reason: "failed" }, site, { reached: "uploading" }),
+    ).toMatch(/stopped while sending your files/);
+    expect(publishFailure(failed, site, { reached: "verifying" })).toMatch(
       /Your files were sent, but .+ couldn't check that your website is live\. Open its address/,
     );
     // A failure with its own reason keeps its own words, whatever the stage.
-    expect(publishFailure({ status: "failed", reason: "unauthorized" }, site, "uploading")).toMatch(
-      /^Your host refused the user name or password/,
-    );
+    expect(
+      publishFailure({ status: "failed", reason: "unauthorized" }, site, { reached: "uploading" }),
+    ).toMatch(/^Your host refused the user name or password/);
   });
 });
 

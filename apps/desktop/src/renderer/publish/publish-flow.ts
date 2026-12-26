@@ -55,25 +55,34 @@ function stageFailure(reached: PublishProgress["stage"] | undefined): string {
 
 /**
  * What to tell the person about a publish that failed: what happened, and what to do. One that
- * failed for no reason of its own is told by `reached`, the last stage it reached.
+ * failed for no reason of its own is told by `reached`, the last stage it reached. `site` is what
+ * was published: a saved `version` can't be changed, so what stopped it is put right by restoring
+ * it first (#2882).
  */
 export function publishFailure(
   result: Extract<PublishResult, { status: "failed" }>,
   site: SiteDoc,
-  reached?: PublishProgress["stage"],
+  {
+    reached,
+    version = false,
+  }: {
+    readonly reached?: PublishProgress["stage"] | undefined;
+    readonly version?: boolean;
+  } = {},
 ): string {
+  const words = version ? "publish.republish.failed" : "publish.failed";
   switch (result.reason) {
     case "failed":
     case "unknown":
       return stageFailure(reached);
     case "reserved-name":
-      return t("publish.failed.reserved-name", { page: result.page ?? "" });
+      return t(`${words}.reserved-name`, { page: result.page ?? "" });
     case "unreadable-image":
-      return t("publish.failed.unreadable-image", {
+      return t(`${words}.unreadable-image`, {
         image: imageFileName(result.image, site),
       });
     case "image-too-tall":
-      return t("publish.failed.image-too-tall", {
+      return t(`${words}.image-too-tall`, {
         image: imageFileName(result.image, site),
         max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
       });
@@ -202,7 +211,7 @@ async function publishChecked(
           replaceOtherSite = true;
           continue;
         }
-        fail(publishFailure(result, site, reached));
+        fail(publishFailure(result, site, { reached, version: versionId !== undefined }));
         return;
     }
   }

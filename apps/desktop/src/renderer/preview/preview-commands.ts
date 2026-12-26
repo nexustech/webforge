@@ -242,11 +242,15 @@ export function registerPreviewCommands(
       void callMain(() => api.update(sessionId(), content()), { context: "preview.update" });
       timer = setTimeout(() => {
         timer = undefined;
-        if (changedSince) {
-          changedSince = false;
-          send();
-        }
+        sendWaiting();
       }, PREVIEW_UPDATE_MS);
+    };
+    /** Sends the change waiting its turn, if one is. */
+    const sendWaiting = () => {
+      if (!changedSince) return;
+      changedSince = false;
+      clearTimeout(timer);
+      send();
     };
     const changed = () => {
       if (timer === undefined) send();
@@ -257,6 +261,8 @@ export function registerPreviewCommands(
     const stopTrusted = onCodeTrusted(changed);
     const stopPage = session.ui.subscribe((ui, before) => {
       if (ui.pageId === before.pageId) return;
+      // The change that added the page goes first, so main knows a build with it is coming (#2881).
+      sendWaiting();
       // Logged only: the preview stays open at the page it shows, and the person can go on.
       void callMain(() => api.show(page()), { context: "preview.show" });
     });

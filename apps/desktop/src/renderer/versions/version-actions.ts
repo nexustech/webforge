@@ -19,7 +19,7 @@ import type { EditorSelection } from "../editor/selection.js";
 import type { VersionActions, VersionList } from "../editor/version-history.js";
 import { contentToDraw } from "../preview/index.js";
 import { openSiteWith } from "../start/index.js";
-import { fit, newSiteName, savedName, versionName } from "./version-words.js";
+import { fit, newSiteName, previewFailure, savedName, versionName } from "./version-words.js";
 import { workingNotice } from "./working-notice.js";
 
 /** After the next frame is drawn, or at once where nothing is drawn, as in tests without a page. */
@@ -180,14 +180,14 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         componentsFor(site),
         session.ui.getState().pageId,
       );
-      const failed = t("versionHistory.previewFailed");
-      const opened = await callMain(() => preview.openVersion(sessionId(), content, page), {
+      const result = await callMain(() => preview.openVersion(sessionId(), content, page), {
         context: "versions.preview",
-        failed,
+        failed: t("versionHistory.previewFailed"),
       });
-      if (opened === "opened") return true;
-      // Answered that it didn't open; a failed call has been said.
-      if (opened !== undefined) toast.error(failed);
+      // A failed call has been said.
+      if (result === undefined) return false;
+      if (result.status === "opened") return true;
+      toast.error(previewFailure(result, site));
       return false;
     },
 
