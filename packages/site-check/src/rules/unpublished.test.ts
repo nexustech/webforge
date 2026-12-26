@@ -1,10 +1,9 @@
-import type { PageId } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { blockingCount, checkSite, SITE_CHECK_RULES } from "../check.js";
 import { publishGate } from "../publish-gate.js";
-import { findIn } from "../test-site.test-helper.js";
+import { findIn, withDraft } from "../test-site.test-helper.js";
 import type { CheckReport } from "../types.js";
 import { unpublishedRule } from "./unpublished.js";
 
@@ -36,21 +35,9 @@ describe("unpublished (#1512)", () => {
   });
 
   it("leaves out a draft page's, which isn't published anyway", () => {
-    const site = testSite([testNode("Heading", "h", { text: "Hi" })]);
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    const winter = "winter" as PageId;
-    site.pages[winter] = {
-      ...home,
-      id: winter,
-      slug: "winter",
-      settings: { ...home.settings, draft: true },
-      doc: {
-        root: { props: {} },
-        content: [testNode("Heading", "w", { text: "Soon", hidden: true })],
-      },
-    };
-    site.pageOrder.push(winter);
+    const site = withDraft(testSite([testNode("Heading", "h", { text: "Hi" })]), [
+      testNode("Heading", "w", { text: "Soon", hidden: true }),
+    ]);
     expect(findIn(unpublishedRule, site)).toEqual([]);
   });
 

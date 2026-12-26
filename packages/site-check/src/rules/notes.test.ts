@@ -1,7 +1,6 @@
-import type { PageId } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
-import { findIn } from "../test-site.test-helper.js";
+import { findIn, withDraft } from "../test-site.test-helper.js";
 import { notesRule } from "./notes.js";
 
 describe("notes (UX-17, #868)", () => {
@@ -31,18 +30,9 @@ describe("notes (UX-17, #868)", () => {
   });
 
   it("lists a note on a draft page too, which the rest of Site Check leaves out (G37)", () => {
-    const site = testSite([testNode("Heading", "h")]);
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    const winter = "winter" as PageId;
-    site.pages[winter] = {
-      ...home,
-      id: winter,
-      slug: "winter",
-      settings: { ...home.settings, draft: true },
-      doc: { root: { props: {} }, content: [testNode("Heading", "w", { note: "Prices?" })] },
-    };
-    site.pageOrder.push(winter);
+    const site = withDraft(testSite([testNode("Heading", "h")]), [
+      testNode("Heading", "w", { note: "Prices?" }),
+    ]);
 
     expect(findIn(notesRule, site).map((finding) => finding.place)).toEqual([
       { kind: "element", on: "winter", nodeId: "w" },

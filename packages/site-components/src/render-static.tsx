@@ -17,13 +17,13 @@ import { FooterColumnContext } from "./column-form.js";
 import { type ComponentDef, type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
 import { kindIn } from "./component-facts.js";
 import { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
+import { leftOutBy } from "./left-out.js";
 import { withLook } from "./looks.js";
 import { pageHeadings } from "./main-heading.js";
 import { RichText } from "./rich-text.js";
 import type { BehaviourName, RenderContext, SlotComponent } from "./schema.js";
 import { isShown } from "./shown-header.js";
 import { spareHeightOf } from "./spare-height.js";
-import { drawableIn } from "./stored-component.js";
 
 /** Options of {@link walkNodes} and {@link renderNodesToHtml}. */
 type NodeListOptions = {
@@ -33,13 +33,6 @@ type NodeListOptions = {
    */
   readonly includeHidden?: boolean;
   /**
-   * Told of each node kept but that the library can't draw (`drawableIn`), and left out with
-   * everything in it, so the rest is drawn: one of a component type the library lacks, as a newer
-   * version's or a hand-edited file can hold (#2158, ADR 0028 point 4), or one of the site's own
-   * components not drawn yet (C1).
-   */
-  readonly onUnknown?: ((node: NodeDoc) => void) | undefined;
-  /**
    * Draw them as in a Footer column (5.39), where a section draws its column form: Advanced mode's
    * CSS tab draws an element there alone, as the export writes it.
    */
@@ -47,17 +40,15 @@ type NodeListOptions = {
 };
 
 /**
- * Which nodes `options` keeps: those the library can draw (`onUnknown` told of each other), not
- * hidden in Layers unless `includeHidden`; with everything in them.
+ * Which nodes `options` keeps: those the library can draw (`leftOutBy`), not hidden in Layers
+ * unless `includeHidden`; with everything in them. A build has taken the others out already
+ * (#2791), so this is for what draws or collects without one: the canvas's classes, the previews.
  */
 const keeps =
   (options: NodeListOptions, library: ComponentLibrary) =>
-  (node: NodeDoc): boolean => {
-    if (options.includeHidden !== true && node.props.hidden === true) return false;
-    if (drawableIn(library, node.type)) return true;
-    options.onUnknown?.(node);
-    return false;
-  };
+  (node: NodeDoc): boolean =>
+    (options.includeHidden === true || node.props.hidden !== true) &&
+    leftOutBy(library.components, node) === undefined;
 
 /**
  * Calls `visit` for every node in `nodes` and their slots, in document order, with the node holding
@@ -364,14 +355,12 @@ export function renderPage(
   },
   library: ComponentLibrary,
   context: RenderContext,
-  onUnknown?: (node: NodeDoc) => void,
 ): RenderedPage {
   const contexts = pageContexts(regions, library, context);
-  const options = { onUnknown };
   return {
-    header: renderNodesToHtml(regions.header, library, contexts.header, options),
-    main: renderNodesToHtml(regions.content, library, contexts.content, options),
-    footer: renderNodesToHtml(regions.footer, library, contexts.footer, options),
+    header: renderNodesToHtml(regions.header, library, contexts.header),
+    main: renderNodesToHtml(regions.content, library, contexts.content),
+    footer: renderNodesToHtml(regions.footer, library, contexts.footer),
     mainColumn: contexts.content.spareHeight !== undefined,
   };
 }
@@ -379,7 +368,7 @@ export function renderPage(
 /**
  * Renders a list of nodes (a page's content, or the Header or Footer) to static HTML, without any
  * editor wrappers or edit-only previews, and without hidden nodes unless `options.includeHidden`.
- * A node of a component type the library lacks is left out, and `options.onUnknown` told of it.
+ * A node the library can't draw is left out ({@link leftOutBy}).
  */
 export function renderNodesToHtml(
   nodes: readonly NodeDoc[],

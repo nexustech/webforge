@@ -130,6 +130,16 @@ describe("spareHeightOf (#2809)", () => {
 });
 
 describe("margins a column would change (#2809)", () => {
+  it("passes over Custom Code in an item the export leaves out (#2791)", () => {
+    const html = "<style>section { margin: 2rem }</style>";
+    const holding = (type: string) => ({
+      type,
+      props: { id: "s", content: [{ type: "CustomCode", props: { id: "c", code: html } }] },
+    });
+    expect(spare([text("a"), dark("b"), holding("Section")])).toBeUndefined();
+    expect(spare([text("a"), dark("b"), holding("Gone")])).toEqual({ section: "b", grows: false });
+  });
+
   const code = { css: "", js: "", head: "", bodyEnd: "" };
 
   it.each([
