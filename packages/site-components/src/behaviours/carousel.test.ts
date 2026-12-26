@@ -616,6 +616,17 @@ describe("the carousel behaviour (2.10)", () => {
       expect(document.activeElement).toBe(track);
     });
 
+    it("isn't taken back to the first slide by its strip's last scroll", () => {
+      const { root, track, window, button } = page({ change: "fade" });
+
+      // Scrolled before the script ran, the strip goes back to its start as it stops being one.
+      track.dispatchEvent(new window.Event("scroll"));
+      button("next").click();
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(root.dataset.current).toBe("1");
+    });
+
     it("slides logos all the same: several are in view", () => {
       const { track } = page({ variant: "logos", change: "fade" });
 

@@ -236,6 +236,8 @@
     track.addEventListener(
       "scroll",
       () => {
+        // One that fades scrolls only as its strip goes, if it had been scrolled before.
+        if (fades) return;
         clearTimeout(resting);
         resting = setTimeout(() => {
           const left = track.scrollLeft;
@@ -278,7 +280,6 @@
       const stop = stops()[at];
       if (stop !== undefined) goTo(stop, true);
     });
-    drawDots();
     if (dots !== null && !fades && typeof ResizeObserver === "function") {
       // A phone turned on its side can show four logos where it showed two: other stops, so other
       // dots. Where the strip has scrolled to says which it's at, unless a move is on its way.
@@ -341,6 +342,7 @@
         true,
       );
     }
+    drawDots();
     root.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       // With a modifier the keys are the browser's or the system's (Alt+Left goes back).
