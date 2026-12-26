@@ -24,7 +24,7 @@ import {
 } from "@webforge/site-components";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { overlayContrastIssue, THEME_PRESETS } from "@webforge/themes";
+import { overlayContrastIssue, themePreset } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { businessDetailsSchema } from "../src/business.js";
 import {
@@ -238,10 +238,21 @@ describe("the templates' styling (2.29, ST-8)", () => {
       const report = checkSite({ site, catalogue: CATALOGUE }, "export");
       for (const rule of ["contrast", "underlinedText", "altText", "missingImages"]) {
         const result = report.results.find((each) => each.rule === rule);
-        // The themes' own pairs are reported, not held to AA (2.13): only what the template wrote.
-        const found = result?.findings.filter((finding) => finding.place.kind !== "theme");
-        expect(found, `${template.id} ${rule}`).toEqual([]);
+        expect(result?.findings, `${template.id} ${rule}`).toEqual([]);
       }
+    }
+  });
+
+  it("start a Blank site with no colours to warn about, in Light and in Dark (#2879)", () => {
+    const blank = readTemplate(BLANK_TEMPLATE_ID);
+    for (const name of ["light", "dark"]) {
+      const theme = themePreset(name);
+      if (theme === undefined) throw new Error(`no ${name} theme`);
+      const site = siteFromTemplate(blank.template, blank.images, { name: "Rosa's", theme });
+      const contrast = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
+        ({ rule }) => rule === "contrast",
+      );
+      expect(contrast?.findings, name).toEqual([]);
     }
   });
 });
@@ -612,7 +623,7 @@ describe("siteFromTemplate (2.14a)", () => {
 
   it("makes the template's site, named and in the chosen theme, with its images in Media", () => {
     const [{ template, images }] = templates as [(typeof templates)[number]];
-    const theme = THEME_PRESETS.find((preset) => preset.preset === "dark") ?? DEFAULT_THEME;
+    const theme = themePreset("dark") ?? DEFAULT_THEME;
 
     const site = siteFromTemplate(template, images, { name: "Rosa's Bakery", theme });
 

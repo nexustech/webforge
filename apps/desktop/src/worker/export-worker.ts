@@ -43,24 +43,26 @@ const preview = createPreviewBuilds(loadBundledResources, { pipeline });
 // Each job by its kind, with what it reads, its cancel and its progress its own (A14).
 const dispatch = createJobDispatch<ExportWorkerJobType>(
   {
-    export: (job, { readMedia, signal, onProgress }) =>
+    export: (job, { readMedia, signal, onProgress, movedOn }) =>
       runExport(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
         library: componentsFor(job.snapshot),
         onProgress,
+        movedOn,
       }),
     preview: (job, { readMedia, onProgress }) =>
       preview(job, { readMedia, library: componentsFor(job.snapshot), onProgress }),
     // A publish (4.5, ADR 0018 §1): built here, where an export is, and sent from here.
-    publish: (job, { readMedia, signal, onProgress }) =>
+    publish: (job, { readMedia, signal, onProgress, movedOn }) =>
       runPublish(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
         library: componentsFor(job.site),
         onProgress,
+        movedOn,
       }),
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),

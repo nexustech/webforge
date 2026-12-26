@@ -70,19 +70,23 @@ describe("themeContrast (AS-6)", () => {
   });
 
   it("gives no fix for a colour no lightness makes readable", () => {
-    // Light's reversed main colour: below AA on its reversed grounds at any lightness (#312).
-    const contrast = reported(READS, DEFAULT_THEME);
+    // Light's reversed main colour as it was before #2879, which sites made then still have: with
+    // near-white text on it, below AA on its reversed grounds or under its text at any lightness.
+    const primary: Oklch = { l: 0.555, c: 0.233, h: 277.117 };
+    const before2879 = sent(DEFAULT_THEME, {
+      inverse: { primary, "primary-content": { l: 0.96, c: 0.018, h: 272.314 } },
+    });
+    const contrast = reported(READS, before2879);
     const reversed = contrast.pairs.filter(
       (pair) => pair.palette === "inverse" && pair.foreground === "primary",
     );
     expect(reversed.length).toBeGreaterThan(0);
     expect(reversed.filter((pair) => pair.fix !== undefined)).toEqual([]);
-    const primary = inverseColors(DEFAULT_THEME).primary;
     const withPrimary = (issue: ContrastIssue) =>
       issue.palette === "inverse" &&
       (issue.background === "primary" || issue.foreground === "primary");
     for (let l = 0; l <= 1; l += 0.01) {
-      const tried = sent(DEFAULT_THEME, { inverse: { primary: { ...primary, l } } });
+      const tried = sent(before2879, { inverse: { primary: { ...primary, l } } });
       expect(contrastIssues(tried).some(withPrimary)).toBe(true);
     }
   });
