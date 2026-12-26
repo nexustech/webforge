@@ -1,6 +1,6 @@
 /**
- * Long-running operations by the id their window gave them (#1972): an export, a publish, a
- * Netlify sign-in waiting for the browser. Each runs once per id, with a signal its cancel aborts,
+ * Long-running operations by the id their window gave them (#1972): an export, a publish, a page
+ * being saved, a Netlify sign-in waiting for the browser. Each runs once per id, with a signal its cancel aborts,
  * and is forgotten when it ends, however it ends.
  */
 export type Operations = {

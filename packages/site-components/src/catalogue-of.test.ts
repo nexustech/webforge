@@ -37,6 +37,7 @@ describe("catalogueOf (#2158)", () => {
   it("refuses a component with part of the Appearance group, as the file's test does", () => {
     const def = defineComponent({
       label: "Half styled",
+      icon: "star",
       fields: { note: { kind: "text", label: "Note" } },
       defaults: { note: "" },
       render: () => null,

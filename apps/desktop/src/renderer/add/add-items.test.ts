@@ -70,8 +70,8 @@ describe("addItems (F-ED-1, ADR 0005)", () => {
     expect(sections.toSorted()).toEqual(of("section").toSorted());
     expect(elements.filter((item) => !item.preset).map((item) => item.type)).toEqual(of("element"));
     expect(elements.slice(0, 2)).toEqual([
-      { type: "Heading", label: "Heading", category: "Text" },
-      { type: "Text", label: "Text", category: "Text" },
+      { type: "Heading", label: "Heading", icon: "letter-h", category: "Text" },
+      { type: "Text", label: "Text", icon: "text-align-start", category: "Text" },
     ]);
     for (const left of ["Header", "Footer", "FaqItem", "CarouselSlide"]) {
       expect([...sections, ...elements.map((item) => item.type)]).not.toContain(left);
@@ -106,6 +106,7 @@ describe("addItems (F-ED-1, ADR 0005)", () => {
     expect(elements[at + 1]).toEqual({
       type: presetKey("Button", "booking"),
       label: "Booking button",
+      icon: "calendar-check",
       category: elements[at]?.category,
       preset: true,
     });
@@ -136,7 +137,7 @@ describe("addItems (F-ED-1, ADR 0005)", () => {
       ({ ...siteLibrary.components.Hero, label, presets }) as ComponentDef;
     const library: ComponentLibrary = {
       components: {
-        Zoo: section("Zoo", [{ id: "aquarium", label: "Aquarium", values: {} }]),
+        Zoo: section("Zoo", [{ id: "aquarium", label: "Aquarium", icon: "fish", values: {} }]),
         Bakery: section("Bakery"),
       },
     };
@@ -447,11 +448,23 @@ function sharedSite(
 
 describe("shared sections in the Add panel (F-ED-23)", () => {
   it("lists the site's shared sections by name, under their own group", () => {
-    expect(sharedSectionItems(sharedSite())).toEqual([
-      { type: HOURS, label: "Opening hours", category: "Shared sections", sharedSectionId: HOURS },
-      { type: TEAM, label: "Team", category: "Shared sections", sharedSectionId: TEAM },
+    expect(sharedSectionItems(sharedSite(), siteLibrary)).toEqual([
+      {
+        type: HOURS,
+        label: "Opening hours",
+        icon: "rectangle-horizontal",
+        category: "Shared sections",
+        sharedSectionId: HOURS,
+      },
+      {
+        type: TEAM,
+        label: "Team",
+        icon: "rectangle-horizontal",
+        category: "Shared sections",
+        sharedSectionId: TEAM,
+      },
     ]);
-    expect(sharedSectionItems(starterSite())).toEqual([]);
+    expect(sharedSectionItems(starterSite(), siteLibrary)).toEqual([]);
   });
 
   it("adds after a copy, never into it, for anything selected inside the copy", () => {
@@ -679,6 +692,7 @@ describe("the Suggested group (SP-12)", () => {
       {
         type: "ListItem",
         label: "List item",
+        icon: "circle-small",
         category: "Suggested",
         repeat: true,
         suggested: true,

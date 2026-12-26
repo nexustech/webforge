@@ -118,6 +118,7 @@ function newsletterTarget(value: unknown): FormTarget | FormUnset {
  */
 const contactForm = defineSection({
   label: t("section.contactForm"),
+  icon: "mail",
   name: "contact-form",
   // The check that a robot didn't send it at once (3.7, B6).
   behaviours: ["form"],
@@ -250,6 +251,7 @@ function NewsletterForm({
 
 const newsletter = defineSection({
   label: t("section.newsletter"),
+  icon: "mails",
   name: "newsletter",
   behaviours: ["form"],
   // An email address, posted to the person's own service's address (#1643).
@@ -387,6 +389,7 @@ function FormFieldElement({
  */
 const formField = defineComponent({
   label: t("element.formField"),
+  icon: "text-cursor-input",
   place: "child",
   fields: {
     kind: {
@@ -434,6 +437,7 @@ const starterField = (id: string, kind: FormFieldKind, label: string): NodeDoc =
  */
 const form = defineComponent({
   label: t("element.form"),
+  icon: "form",
   category: t("category.contact"),
   // A visitor's message, through Site Settings' form service (#1643).
   collects: { what: "message" },

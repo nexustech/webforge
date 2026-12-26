@@ -13,7 +13,7 @@ import {
   ArrowUpIcon,
   EyeIcon,
   EyeOffIcon,
-  PaletteIcon,
+  PaintRollerIcon,
   PencilIcon,
 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -695,7 +695,7 @@ function ElementActionButtons({
       ) : null}
       {layoutOpen && actions.canStyle(type) ? (
         <ActionBar.Action label={t("canvas.style")} onClick={() => actions.style(id)}>
-          <PaletteIcon size={16} />
+          <PaintRollerIcon size={16} />
         </ActionBar.Action>
       ) : null}
       {layoutOpen && actions.canHide(id) ? (

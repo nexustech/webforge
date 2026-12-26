@@ -17,6 +17,10 @@ export function listFiles(folder: string, keep: (name: string) => boolean): stri
     .toSorted();
 }
 
+/** Whether a file is source, TS or TSX: not a test, a story or a `.d.ts`. */
+export const isSourceFile = (name: string): boolean =>
+  /\.tsx?$/.test(name) && !/\.(test|stories|d)\.tsx?$/.test(name);
+
 /** `path` from `root`, with forward slashes on every system: how a check names a file. */
 export function repoPath(root: string, path: string): string {
   return relative(root, path).replaceAll("\\", "/");

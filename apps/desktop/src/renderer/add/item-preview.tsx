@@ -268,7 +268,7 @@ function ItemPreview({
   readonly fit: ItemFit;
   readonly theme?: Theme | undefined;
   readonly themePreview?: ThemePreviewStore | undefined;
-  /** What it's drawn with now: the same object until Site Settings or Media change. */
+  /** What it's drawn with now: the same object until Site Settings, Media, the posts or post shown change. */
   readonly context: () => ItemContext;
   /** The site's components, which change with the site (#2158). */
   readonly library: () => ComponentLibrary;
@@ -358,8 +358,8 @@ function ItemPreview({
  *
  * Drawn in `context`: Theme Studio's kinds and sample page with `previewContext`'s sample details
  * (`preview-samples.ts`, #1450); the person's own item with what the canvas draws it with
- * (`ownItemContexts` there, #1772), a getter that gives a new context once Site Settings or Media change,
- * drawing the preview shown again; or, without one, the editor's context. With `note` (unless false), a
+ * (`ownItemContexts` there, #1772), a getter that gives a new context once Site Settings, Media,
+ * the site's posts or the post shown change, drawing the preview shown again; or, without one, the editor's context. With `note` (unless false), a
  * preview says under it what the previews show of the samples, or why an item shows nothing
  * (#1785): the first device shown does, once for all.
  */

@@ -34,6 +34,7 @@ function CardView({ title, text }: { readonly title: ReactNode; readonly text: R
 
 const card = defineComponent({
   label: t("element.feature"),
+  icon: "star",
   place: "child",
   fields: { title: TITLE_FIELD, text: TEXT_FIELD },
   defaults: { title: t("starter.featureTitle"), text: `<p>${t("starter.featureText")}</p>` },
@@ -42,6 +43,7 @@ const card = defineComponent({
 
 const cards = defineSection({
   label: t("section.features"),
+  icon: "star",
   name: "cards",
   variants: optionsOf("field.featuresLayout.", CARDS_LAYOUTS),
   fields: {

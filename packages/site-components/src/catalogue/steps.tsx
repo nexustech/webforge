@@ -39,6 +39,7 @@ const LIST_CLASSES: Readonly<Record<StepsLayout, string>> = {
  */
 const steps = defineSection({
   label: t("section.steps"),
+  icon: "list-ordered",
   name: "steps",
   category: t("category.features"),
   variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS),
@@ -108,6 +109,7 @@ function StepView({
 /** One step of a Steps section: a title, some text and a date, which the Timeline shows. */
 const step = defineComponent({
   label: t("element.step"),
+  icon: "footprints",
   place: "child",
   fields: {
     title: TITLE_FIELD,

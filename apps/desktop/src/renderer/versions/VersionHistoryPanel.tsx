@@ -12,7 +12,7 @@ import {
 } from "@webforge/editor-ui";
 import { formatFacts, formatFileSize, reason, t } from "@webforge/i18n";
 import { VERSION_NAME_MAX } from "@webforge/model";
-import { BrushCleaningIcon, HistoryIcon, InfoIcon, SaveIcon, XIcon } from "lucide-react";
+import { ArchiveRestoreIcon, BrushCleaningIcon, InfoIcon, SaveIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
@@ -157,7 +157,7 @@ export function VersionHistoryPanel({
             {state.status === "failed" ? t("versionHistory.loadFailed") : null}
           </p>
         ) : listing.versions.length === 0 ? (
-          <EmptyState icon={HistoryIcon}>{t("versionHistory.empty")}</EmptyState>
+          <EmptyState icon={ArchiveRestoreIcon}>{t("versionHistory.empty")}</EmptyState>
         ) : (
           <ol aria-label={t("versionHistory.list")} className="flex flex-col gap-0.5 p-1">
             {listing.versions.map((version) => {
@@ -175,7 +175,7 @@ export function VersionHistoryPanel({
                       aria-hidden
                       className="flex h-9 w-14 shrink-0 items-center justify-center rounded-xs border bg-muted text-muted-foreground"
                     >
-                      <HistoryIcon className="size-4" />
+                      <ArchiveRestoreIcon className="size-4" />
                     </span>
                   ) : (
                     <img

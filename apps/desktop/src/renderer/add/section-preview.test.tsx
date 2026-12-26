@@ -8,9 +8,13 @@ import {
 } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
+import { shownPostOf } from "../editor/shown-post.js";
 import { SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
+import { sitePosts, sitePostsOf } from "../editor/site-posts.js";
 import { canvasImageResolver } from "../media/index.js";
+import { addBlog } from "../site/index.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { ownItemContexts, previewContext, sampleNode } from "./preview-samples.js";
 import { createSectionPreviews, itemFit, textOf } from "./section-preview.js";
 import { HOURS, SHOP_HASH, setUp, shopPhoto, theme } from "./section-preview.test-helper.js";
@@ -28,11 +32,17 @@ async function shown(node: ReturnType<ReturnType<typeof createSectionPreviews>>)
   return [...container.querySelectorAll("div")].find((each) => each.shadowRoot)?.shadowRoot ?? null;
 }
 
+/** Waits until a change to the site has settled, and what follows it is drawn. */
+const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, SITE_CSS_DEBOUNCE_MS + 20)));
+
 describe("createSectionPreviews (UX-10)", () => {
   it("draws a section with its defaults and the CSS its classes need, in a shadow root", async () => {
     const { previews, compileCss } = setUp();
 
-    const root = await shown(previews({ type: "Hero", label: "Hero", category: "Heroes" }));
+    const root = await shown(
+      previews({ type: "Hero", label: "Hero", category: "Heroes", icon: "star" }),
+    );
 
     expect(root?.querySelector("style")?.textContent).toContain(".wf-hero{color:red}");
     // In the site's theme, with the page's colours and font but not its whole-page layout.
@@ -55,6 +65,7 @@ describe("createSectionPreviews (UX-10)", () => {
       type: HOURS,
       label: "Hours",
       category: "Shared sections",
+      icon: "star",
       sharedSectionId: HOURS,
     };
 
@@ -86,6 +97,7 @@ describe("createSectionPreviews (UX-10)", () => {
       type: HOURS,
       label: "Hours",
       category: "Shared sections",
+      icon: "star",
       sharedSectionId: HOURS,
     };
     await shown(previews(item));
@@ -117,7 +129,7 @@ describe("createSectionPreviews (UX-10)", () => {
       sharedContext: () => EDITOR_RENDER_CONTEXT,
       compileCss,
     });
-    const hero = { type: "Hero", label: "Hero", category: "Heroes" };
+    const hero = { type: "Hero", label: "Hero", category: "Heroes", icon: "star" };
 
     await shown(previews(hero));
     cleanup();
@@ -133,16 +145,21 @@ describe("createSectionPreviews (UX-10)", () => {
   it("has none for an element, a shared section gone, or CSS that failed", async () => {
     const { previews } = setUp("failed");
 
-    expect(previews({ type: "Heading", label: "Heading", category: "Text" })).toBeNull();
+    expect(
+      previews({ type: "Heading", label: "Heading", category: "Text", icon: "star" }),
+    ).toBeNull();
     expect(
       previews({
         type: "shared-gone",
         label: "Gone",
         category: "Shared sections",
+        icon: "star",
         sharedSectionId: "shared-gone" as SharedSectionId,
       }),
     ).toBeNull();
-    expect(await shown(previews({ type: "Hero", label: "Hero", category: "Heroes" }))).toBeNull();
+    expect(
+      await shown(previews({ type: "Hero", label: "Hero", category: "Heroes", icon: "star" })),
+    ).toBeNull();
   });
 });
 
@@ -161,19 +178,27 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     });
 
     expect(
-      previews({ type: empty, label: "Empty", category: "Shared", sharedSectionId: empty }),
+      previews({
+        type: empty,
+        label: "Empty",
+        category: "Shared",
+        icon: "star",
+        sharedSectionId: empty,
+      }),
     ).toBeNull();
     expect(compileCss).not.toHaveBeenCalled();
     // A Gallery's is drawn with its sample images.
     const root = await shown(
-      previews({ type: "Gallery", label: "Gallery", category: "Galleries" }),
+      previews({ type: "Gallery", label: "Gallery", category: "Galleries", icon: "star" }),
     );
     expect(root?.querySelectorAll(".site-gallery-image")).toHaveLength(6);
   });
 
   it("draws a section a third of its size, and at least 120 px tall", async () => {
     const { previews } = setUp();
-    const root = await shown(previews({ type: "Hero", label: "Hero", category: "Heroes" }));
+    const root = await shown(
+      previews({ type: "Hero", label: "Hero", category: "Heroes", icon: "star" }),
+    );
     const css = root?.querySelector("style")?.textContent ?? "";
     expect(css).toContain(".wf-preview { width: 960px; min-height: 360px;");
     expect(css).toContain("transform: scale(0.3333333333333333)");
@@ -199,6 +224,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
       type: "ContactButtons",
       label: "Contact buttons",
       category: "Contact",
+      icon: "star",
     });
     expect(own).toContain(".wf-preview { width: 320px; min-height: 120px;");
     expect(own).toContain("transform: scale(1)");
@@ -208,6 +234,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
       type: shared,
       label: "Buttons",
       category: "Shared",
+      icon: "star",
       sharedSectionId: shared,
     });
     expect(page).toContain(".wf-preview { width: 960px;");
@@ -216,17 +243,30 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
 
 describe("the Add panel's previews of shared sections, with the site's own pictures and details (#2837)", () => {
   const { settings } = starterSite();
-  const HERO = { type: "Hero", label: "Hero", category: "Heroes" };
-  const shared = { type: HOURS, label: "Shop", category: "Shared", sharedSectionId: HOURS };
+  const HERO = { type: "Hero", label: "Hero", category: "Heroes", icon: "star" };
+  const shared = {
+    type: HOURS,
+    label: "Shop",
+    category: "Shared",
+    icon: "star",
+    sharedSectionId: HOURS,
+  };
   /** The previews as the Add area makes them, of a site whose shared section is `section`. */
   function ofSite(section: NodeDoc, contact: Partial<typeof settings.contact> = {}) {
     const { compileCss } = setUp();
     const listeners = new Set<() => void>();
     let site = {
+      ...starterSite(),
       settings: { ...settings, contact: { ...settings.contact, ...contact } },
       media: shopPhoto(),
     };
-    const own = ownItemContexts(() => site, canvasSettingsContext, canvasImageResolver);
+    const own = ownItemContexts({
+      siteNow: () => site,
+      bindingsOf: canvasSettingsContext,
+      imagesOf: canvasImageResolver,
+      postsNow: sitePosts(() => site),
+      postNow: () => undefined,
+    });
     const previews = createSectionPreviews({
       library: () => siteLibrary,
       theme: () => theme,
@@ -245,8 +285,6 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
       });
     return { previews, compileCss, setMedia };
   }
-  const settle = () =>
-    act(() => new Promise<void>((resolve) => setTimeout(resolve, SITE_CSS_DEBOUNCE_MS + 20)));
   /** A Section holding only an Image, which has the shop's picture. */
   const photo: NodeDoc = {
     type: "Section",
@@ -298,6 +336,91 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
     previews(shared);
     await settle();
     expect(compileCss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the Add panel's previews of shared sections, with the site's own posts (#2856)", () => {
+  const card = {
+    type: HOURS,
+    label: "News",
+    category: "Shared",
+    icon: "star",
+    sharedSectionId: HOURS,
+  };
+  /** The previews as the Add area makes them, of `session`'s site, whose shared section is `section`. */
+  function ofSession(session: ReturnType<typeof sessionWith>, section: NodeDoc) {
+    const { document } = session.history;
+    const own = ownItemContexts({
+      siteNow: () => document.getState(),
+      bindingsOf: canvasSettingsContext,
+      imagesOf: canvasImageResolver,
+      postsNow: sitePostsOf(session),
+      postNow: () => undefined,
+    });
+    return createSectionPreviews({
+      library: () => siteLibrary,
+      theme: () => theme,
+      sharedSection: () => section,
+      sharedContext: () => own().own.bare,
+      compileCss: setUp().compileCss,
+      subscribe: (listener) => document.subscribe(listener),
+    });
+  }
+  const latest = (title: string): NodeDoc => ({ type: "LatestPosts", props: { id: "l", title } });
+  const wordsOf = (root: ShadowRoot | null) => root?.querySelector(".wf-preview")?.textContent;
+
+  it("draws the site's posts under its title, and without one", async () => {
+    const session = sessionWith();
+    addBlog(session);
+    for (const title of ["News", ""]) {
+      const words = wordsOf(await shown(ofSession(session, latest(title))(card)));
+      expect(words).toContain(title);
+      expect(words).toContain("Our first post");
+      cleanup();
+    }
+  });
+
+  it("has a card without a title only while the site has a Blog", () => {
+    const session = sessionWith();
+    const previews = ofSession(session, latest(""));
+    expect(previews(card)).toBeNull();
+    addBlog(session);
+    expect(previews(card)).not.toBeNull();
+    session.history.undo();
+    expect(previews(card)).toBeNull();
+  });
+
+  it("follows a post's title once it has settled", async () => {
+    const session = sessionWith();
+    const postId = addBlog(session);
+    const root = await shown(ofSession(session, latest(""))(card));
+    act(() =>
+      editPage(session, postId, (post) => {
+        post.title = "Spring menu";
+      }),
+    );
+    await settle();
+    expect(wordsOf(root)).toContain("Spring menu");
+  });
+
+  it("is the same with a post shown: a card stands for the section on any page (#2904)", async () => {
+    const session = sessionWith();
+    addBlog(session);
+    expect(shownPostOf(session)()).toBeDefined();
+    const tags: NodeDoc = {
+      type: "Section",
+      props: {
+        id: "s",
+        content: [
+          {
+            type: "Heading",
+            props: { id: "h", text: "A title", bindings: { text: "item.title" } },
+          },
+          { type: "ShareButtons", props: { id: "b" } },
+        ],
+      },
+    };
+    expect(wordsOf(await shown(ofSession(session, tags)(card)))).toBe("A title");
   });
 });
 

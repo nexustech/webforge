@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewOutcome } from "../../shared/export-worker-protocol.js";
-import { previewChannels } from "../../shared/ipc/preview.js";
+import { previewChannels, type SavePageProgress } from "../../shared/ipc/preview.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { fakeWorker } from "../fake-worker.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
@@ -641,10 +641,11 @@ describe("previewFeature (3.2)", () => {
   function setUp() {
     const fake = fakeIpc();
     const made = previewOf();
-    previewFeature({ preview: made.preview, saves: PAGE_SAVES }).register?.(
-      fake.ipc,
-      trustedSender,
-    );
+    previewFeature({
+      preview: made.preview,
+      saves: PAGE_SAVES,
+      sendSaveProgress: vi.fn(),
+    }).register?.(fake.ipc, trustedSender);
     return { ...made, fake };
   }
 
@@ -694,6 +695,12 @@ describe("previewFeature (3.2)", () => {
 
 describe("savePage (5.22)", () => {
   const PAGE = { page: "index.html", name: "Home", width: 375, kind: "png" } as const;
+  /** One save, which nothing cancels unless the test does, and the stages it told. */
+  function saveRun(signal: AbortSignal = new AbortController().signal) {
+    const stages: string[] = [];
+    const onProgress = (progress: SavePageProgress) => stages.push(progress.stage);
+    return { signal, onProgress, stages };
+  }
   /** The drawing's own signal, which its capture is given (#2577). */
   const DRAWING = new AbortController().signal;
   /** Saves over `preview`, whose drawing gives `drawn`, to `chosen`. */
@@ -715,9 +722,12 @@ describe("savePage (5.22)", () => {
 
   it("asks where first: a cancel draws and writes nothing", async () => {
     const { render, saves, drew } = saving(undefined);
-    expect(await savePage({ render }, saves, SITE_A, site("Now"), PAGE)).toEqual({
+    const run = saveRun();
+    expect(await savePage({ render }, saves, SITE_A, site("Now"), PAGE, run)).toEqual({
       status: "canceled",
     });
+    // Nor is the window told of a save, whose notice would start (#2909).
+    expect(run.stages).toEqual([]);
     expect(saves.chooseFile).toHaveBeenCalledWith("Home", "png");
     expect(drew).toEqual([]);
     expect(saves.write).not.toHaveBeenCalled();
@@ -725,7 +735,7 @@ describe("savePage (5.22)", () => {
 
   it("draws the page at its device width and writes it where chosen, named by its file only", async () => {
     const { render, saves, drawn, drew } = saving("/Users/sam/Desktop/Home.png");
-    expect(await savePage({ render }, saves, SITE_A, site("Now"), PAGE)).toEqual({
+    expect(await savePage({ render }, saves, SITE_A, site("Now"), PAGE, saveRun())).toEqual({
       status: "saved",
       fileName: "Home.png",
       cut: false,
@@ -748,14 +758,18 @@ describe("savePage (5.22)", () => {
       ],
     ] as const) {
       const render = async () => ({ problem });
-      expect(await savePage({ render }, saves, SITE_A, site("Now"), PAGE)).toEqual(result);
+      expect(await savePage({ render }, saves, SITE_A, site("Now"), PAGE, saveRun())).toEqual(
+        result,
+      );
     }
     expect(saves.write).not.toHaveBeenCalled();
   });
 
   it("says why a page wasn't saved: not drawn, or not written", async () => {
     const { saves } = saving("/x/Home.png");
-    expect(await savePage({ render: async () => ({}) }, saves, SITE_A, site("Now"), PAGE)).toEqual({
+    expect(
+      await savePage({ render: async () => ({}) }, saves, SITE_A, site("Now"), PAGE, saveRun()),
+    ).toEqual({
       status: "failed",
       reason: "draw",
     });
@@ -770,7 +784,7 @@ describe("savePage (5.22)", () => {
       ["EIO", "write"],
     ] as const) {
       const { render, saves: writing } = saving("/x/Home.png", failing(code));
-      expect(await savePage({ render }, writing, SITE_A, site("Now"), PAGE)).toEqual({
+      expect(await savePage({ render }, writing, SITE_A, site("Now"), PAGE, saveRun())).toEqual({
         status: "failed",
         reason,
       });
@@ -778,17 +792,230 @@ describe("savePage (5.22)", () => {
   });
 });
 
+describe("saving a page, followed and cancelled (#2909)", () => {
+  const PAGE = { page: "index.html", name: "Home", width: 375, kind: "pdf" } as const;
+  const FIRST = "33333333-3333-4333-8333-333333333333";
+  const SECOND = "44444444-4444-4444-8444-444444444444";
+  const BUILT: PreviewOutcome = { type: "previewed", full: true, changed: [], removed: [] };
+
+  /** The app's own calls over a preview whose builds, dialog and drawings the test answers. */
+  function setUp(overrides: Partial<PreviewDeps> = {}) {
+    const made = previewOf(overrides);
+    const fake = fakeIpc();
+    /** Answers the drawings under way, in turn. */
+    const captures: (() => void)[] = [];
+    const saves = {
+      chooseFile: vi.fn<PageSaves["chooseFile"]>(async () => "/x/Home.pdf"),
+      capture: vi.fn<PageSaves["capture"]>(
+        () =>
+          new Promise((resolve) => {
+            captures.push(() => resolve({ data: new Uint8Array([1]), cut: false }));
+          }),
+      ),
+      write: vi.fn<PageSaves["write"]>(async () => undefined),
+    };
+    const told: [string, SavePageProgress][] = [];
+    previewFeature({
+      preview: made.preview,
+      saves,
+      sendSaveProgress: (operationId, progress) => told.push([operationId, progress]),
+    }).register?.(fake.ipc, trustedSender);
+    const { builder, finish } = made;
+    return {
+      ...made,
+      saves,
+      captures,
+      told,
+      save: (operationId: string) =>
+        fake.invoke(previewChannels.savePage, SITE_A, site("Now"), PAGE, operationId),
+      cancel: (operationId: string) => fake.invoke(previewChannels.cancelSavePage, operationId),
+      /** Waits for build `count`, and answers it. */
+      build: async (count: number) => {
+        await vi.waitFor(() => expect(builder.request).toHaveBeenCalledTimes(count));
+        finish(BUILT);
+      },
+      /** Waits for drawing `count`. */
+      drawing: (count: number) => vi.waitFor(() => expect(captures).toHaveLength(count)),
+      /** Something else drawn first, which a save then waits for: a site's picture. */
+      picture: () =>
+        made.preview.render(SITE_A, site("Picture"), "index.html", async () => "drawn", {
+          forPicture: true,
+        }),
+    };
+  }
+
+  it("cancelled while it waits its turn, ends at once and builds nothing; the next is saved", async () => {
+    const { save, cancel, build, drawing, picture, captures, saves, built, builder } = setUp();
+    const before = picture();
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    const saved = save(FIRST);
+    await vi.waitFor(() => expect(saves.chooseFile).toHaveBeenCalledOnce());
+    await cancel(FIRST);
+
+    // Answered with the picture still under way.
+    expect(await saved).toEqual({ status: "canceled" });
+    expect(built()).toEqual(["Picture"]);
+    await build(1);
+    await before;
+
+    const next = save(SECOND);
+    await build(2);
+    await drawing(1);
+    captures[0]?.();
+    expect(await next).toMatchObject({ status: "saved" });
+    expect(saves.write).toHaveBeenCalledOnce();
+  });
+
+  it("cancelled while the site is built, closes the builder and writes nothing; the next is saved", async () => {
+    const { save, cancel, build, drawing, captures, saves, builder } = setUp();
+    const saved = save(FIRST);
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalledOnce());
+    await cancel(FIRST);
+
+    expect(await saved).toEqual({ status: "canceled" });
+    expect(builder.close).toHaveBeenCalled();
+    expect(saves.capture).not.toHaveBeenCalled();
+
+    const next = save(SECOND);
+    await build(2);
+    await drawing(1);
+    captures[0]?.();
+    expect(await next).toMatchObject({ status: "saved" });
+    expect(saves.write).toHaveBeenCalledOnce();
+  });
+
+  it("cancelled while the page is drawn, stops the drawing and writes nothing; the next is saved", async () => {
+    const { save, cancel, build, drawing, captures, saves } = setUp();
+    const saved = save(FIRST);
+    await build(1);
+    await drawing(1);
+    await cancel(FIRST);
+
+    // The first drawing never answers: neither this save nor the next waits for it.
+    expect(await saved).toEqual({ status: "canceled" });
+    expect(saves.capture.mock.calls[0]?.[3].aborted).toBe(true);
+
+    const next = save(SECOND);
+    await build(2);
+    await drawing(2);
+    captures[1]?.();
+    expect(await next).toMatchObject({ status: "saved" });
+    expect(saves.write).toHaveBeenCalledOnce();
+  });
+
+  it("cancelled as its drawing finishes, writes nothing", async () => {
+    const { saves } = setUp();
+    const cancelled = new AbortController();
+    const render = async <T>() => {
+      cancelled.abort();
+      return { drawn: { data: new Uint8Array([1]), cut: false } as T };
+    };
+    expect(
+      await savePage({ render }, saves, SITE_A, site("Now"), PAGE, {
+        signal: cancelled.signal,
+        onProgress: () => undefined,
+      }),
+    ).toEqual({ status: "canceled" });
+    expect(saves.write).not.toHaveBeenCalled();
+  });
+
+  it("leaves a save alone when another is cancelled, and refuses an id already under way", async () => {
+    const { save, cancel, build, drawing, captures, saves } = setUp();
+    const saved = save(FIRST);
+    expect(await save(FIRST)).toEqual({ status: "canceled" });
+    expect(saves.chooseFile).toHaveBeenCalledOnce();
+    await cancel(SECOND);
+    await build(1);
+    await drawing(1);
+    captures[0]?.();
+    expect(await saved).toEqual({ status: "saved", fileName: "Home.pdf", cut: false });
+  });
+
+  it("tells each stage by the save's id, once a file is chosen and not before", async () => {
+    const worker = fakeWorker();
+    const { save, saves, drawing, captures, told } = setUp({
+      // The preview's own builder, over a stand-in worker.
+      startBuilder: (onBuilt, readMedia, onProgress) =>
+        createPreviewBuilder(() => worker.worker, { onBuilt, readMedia, onProgress }),
+    });
+    const { promise: chosen, resolve: choose } = Promise.withResolvers<string>();
+    saves.chooseFile.mockReturnValueOnce(chosen);
+    const saved = save(FIRST);
+    await vi.waitFor(() => expect(saves.chooseFile).toHaveBeenCalledOnce());
+    expect(told).toEqual([]);
+
+    choose("/x/Home.pdf");
+    await vi.waitFor(() => expect(worker.jobs).toHaveLength(1));
+    // Every step of it is asked for, as the person is shown them.
+    expect(worker.jobs[0]).toMatchObject({ everyStep: true });
+    const id = worker.jobs[0]?.id;
+    const images = { stage: "images", done: 2, total: 12 } as const;
+    worker.send({ message: "progress", id, progress: images });
+    worker.answer({ id, ...BUILT });
+    await drawing(1);
+    captures[0]?.();
+    await saved;
+
+    expect(told).toEqual([
+      [FIRST, { stage: "starting" }],
+      [FIRST, images],
+      [FIRST, { stage: "drawing" }],
+    ]);
+  });
+
+  describe("when the site closes, writes nothing", () => {
+    /** The site closes, as the app closes it. */
+    const close = async ({ opened, preview }: ReturnType<typeof setUp>) => {
+      opened.sessionId = undefined;
+      await preview.close();
+    };
+
+    it("with the dialog still open", async () => {
+      const made = setUp();
+      const { promise: chosen, resolve: choose } = Promise.withResolvers<string>();
+      made.saves.chooseFile.mockReturnValueOnce(chosen);
+      const saved = made.save(FIRST);
+      await vi.waitFor(() => expect(made.saves.chooseFile).toHaveBeenCalledOnce());
+      await close(made);
+      choose("/x/Home.pdf");
+      expect(await saved).toMatchObject({ status: "failed" });
+      expect(made.builder.request).not.toHaveBeenCalled();
+      expect(made.saves.write).not.toHaveBeenCalled();
+    });
+
+    it("while it's built", async () => {
+      const made = setUp();
+      const saved = made.save(FIRST);
+      await vi.waitFor(() => expect(made.builder.request).toHaveBeenCalledOnce());
+      await close(made);
+      expect(await saved).toMatchObject({ status: "failed" });
+      expect(made.saves.write).not.toHaveBeenCalled();
+    });
+
+    it("while it's drawn, even if the drawing then finishes", async () => {
+      const made = setUp();
+      const saved = made.save(FIRST);
+      await made.build(1);
+      await made.drawing(1);
+      await close(made);
+      made.captures[0]?.();
+      expect(await saved).toMatchObject({ status: "failed" });
+      expect(made.saves.write).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe("previewFeature (A12)", () => {
   it("handles the preview calls, and stops the preview when the site closes", () => {
     const close = vi.fn(async () => undefined);
     const preview = { close } as Partial<Preview> as Preview;
-    const feature = previewFeature({ preview, saves: PAGE_SAVES });
+    const feature = previewFeature({ preview, saves: PAGE_SAVES, sendSaveProgress: vi.fn() });
     const fake = fakeIpc();
 
     feature.register?.(fake.ipc, trustedSender);
     feature.site?.closed?.();
 
-    expect(fake.channels()).toHaveLength(9);
+    expect(fake.channels()).toHaveLength(10);
     expect(close).toHaveBeenCalledOnce();
   });
 });

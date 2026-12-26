@@ -38,6 +38,7 @@ const [TeamItems, useTeamItems] = createItemsContext<TeamLayout>("cards");
  */
 const team = defineSection({
   label: t("section.team"),
+  icon: "users",
   name: "team",
   category: t("category.team"),
   variants: optionsOf("field.teamLayout.", TEAM_LAYOUTS),
@@ -142,6 +143,7 @@ function TeamMemberView({
 /** One person of a Team section: a photo, a name, what they do and a few words. */
 const teamMember = defineComponent({
   label: t("element.teamMember"),
+  icon: "user-round",
   place: "child",
   fields: {
     photo: pictureField(t("field.photo")),

@@ -10,6 +10,7 @@ import { type CallEntry, callsOf, type Listen } from "./call.js";
 export const previewApi = (call: CallEntry, listen: Listen): PreviewApi => ({
   ...callsOf(call, previewChannels),
   onPhoneStopped: (listener) => listen(previewEvents.phoneStopped, listener),
+  onSavePageProgress: (listener) => listen(previewEvents.savePageProgress, listener),
   onSitePicture: (give) =>
     listen(previewEvents.sitePicture, (id) => {
       const answer = previewInternalChannels.sitePictureContent;

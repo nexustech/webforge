@@ -89,6 +89,7 @@ describe("the section frame (2.19)", () => {
     expect(() =>
       defineComponent({
         label: "Band",
+        icon: "star",
         place: "section",
         fields: { padding: PADDING_FIELD },
         defaults: {},
@@ -101,6 +102,7 @@ describe("the section frame (2.19)", () => {
     expect(() =>
       defineSection({
         label: "Band",
+        icon: "star",
         name: "band",
         // @ts-expect-error: the frame adds the padding.
         fields: { padding: PADDING_FIELD },
@@ -113,6 +115,7 @@ describe("the section frame (2.19)", () => {
   it("puts a slot's class on an element of its own that holds its elements", () => {
     const strip = defineSection({
       label: "Strip",
+      icon: "star",
       name: "strip",
       fields: { items: { kind: "slot", label: "Items", allow: ["Text"] } },
       defaults: { contentWidth: "wide", items: [] },
@@ -137,6 +140,7 @@ describe("the section frame (2.19)", () => {
   it("draws the frame around the inside, with its padding and margin and its attributes", () => {
     const band = defineSection({
       label: "Band",
+      icon: "star",
       name: "band",
       fields: {},
       defaults: { contentWidth: "wide" },
@@ -174,6 +178,7 @@ describe("the section frame (2.19)", () => {
   it("gives a section without a frame of its own the page's background, and one set empty none (#1997)", () => {
     const spec = {
       label: "Band",
+      icon: "star",
       name: "band",
       fields: {},
       defaults: { contentWidth: "wide" },
@@ -200,6 +205,7 @@ describe("the section frame (2.19)", () => {
   it("hides a section's frame and layout in a Footer column, where it draws its column form (#1334)", () => {
     const spec = {
       label: "Band",
+      icon: "star",
       name: "band",
       fields: { title: { kind: "text", label: "Title" } },
       variants: [
@@ -257,6 +263,7 @@ describe("the section frame (2.19)", () => {
       expect(() =>
         defineSection({
           label: "Plans",
+          icon: "star",
           name: "plans",
           fields: {
             plans: {
@@ -284,6 +291,7 @@ describe("the section frame (2.19)", () => {
     expect(() =>
       defineSection({
         label: "Band",
+        icon: "star",
         name: "band",
         // @ts-expect-error: the frame adds the colours.
         fields: { colors: COLORS_FIELD },

@@ -1,6 +1,6 @@
 import { Button } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { SmartphoneIcon } from "lucide-react";
+import { CastIcon } from "lucide-react";
 import { useCommand, useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { TAG_BUTTON, TitleBarTag } from "./TitleBarTag.js";
@@ -29,7 +29,7 @@ export function PhonePreviewCue() {
         wideClassName="h-8 gap-1.5 pr-0.5 pl-2"
         wide={(describedBy) => (
           <>
-            <SmartphoneIcon aria-hidden className="size-3.5" />
+            <CastIcon aria-hidden className="size-3.5" />
             <span>{t("preview.phone.on")}</span>
             <Button
               // Its least, 24 px (L4, #1454): the small button's height.
@@ -57,7 +57,7 @@ export function PhonePreviewCue() {
                   aria-haspopup="dialog"
                   onClick={() => void registry.run(show.id)}
                 >
-                  <SmartphoneIcon aria-hidden className="size-3.5" />
+                  <CastIcon aria-hidden className="size-3.5" />
                   {/* Its name, and what the status says as it appears (an aria-label isn't read
                       there). */}
                   <span className="sr-only">{t("preview.phone.on")}</span>

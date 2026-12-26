@@ -19,6 +19,7 @@ const CTA_LAYOUTS = ["banner", "split"] as const;
 /** A section of text: a title and formatted text, set in a readable column. */
 const textSection = defineSection({
   label: t("section.text"),
+  icon: "pilcrow",
   name: "text-section",
   category: t("category.text"),
   fields: {
@@ -45,6 +46,7 @@ const BESIDE_FROM_TABLET = {
 /** Text beside an image, the image on the right or the left (2.6). */
 const textImage = defineSection({
   label: t("section.textImage"),
+  icon: "layout-list",
   name: "text-image",
   category: t("category.text"),
   variants: optionsOf("field.textImageLayout.", TEXT_IMAGE_LAYOUTS),
@@ -97,6 +99,7 @@ const textImage = defineSection({
  */
 const callToAction = defineSection({
   label: t("section.callToAction"),
+  icon: "megaphone",
   studioSample: 3,
   name: "cta",
   category: t("category.callToAction"),
