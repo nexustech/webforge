@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { listenOnUsablePort } from "@webforge/publish/ports";
 import { afterEach } from "vitest";
 import type { FakeTurn, ModelRequest } from "./fake-runtime-process.test-helper.js";
 
@@ -19,9 +19,8 @@ export async function fakeModel(
     requests.push(body);
     response.end(JSON.stringify(await answer(requests.length, body)));
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = await listenOnUsablePort(server, "127.0.0.1");
   open.push(server);
-  const { port } = server.address() as AddressInfo;
   return { address: `http://127.0.0.1:${port}/`, requests };
 }
 

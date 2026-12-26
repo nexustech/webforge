@@ -2,7 +2,7 @@ import { connect } from "node:net";
 import { PREVIEW_STYLESHEET } from "@webforge/pipeline/light";
 import { THEME_VALUES_MARKER } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refuseFirstPort } from "../refused-port.test-helper.js";
+import { REFUSED_IN_A_ROW, refuseFirstPorts } from "../refused-port.test-helper.js";
 import {
   CAPTURE_PATH,
   changedValues,
@@ -92,11 +92,11 @@ describe("the preview server (3.2)", () => {
     expect(await preview.listen("local")).toBe(port);
   });
 
-  it("never listens on a port browsers refuse, which the system may give it (#1492)", async () => {
-    refuseFirstPort();
+  it("never listens on a port browsers refuse, though the system gives five in a row (#1492, #2931)", async () => {
+    refuseFirstPorts();
     try {
       const { port } = await started();
-      expect(port).not.toBe(6000);
+      expect(REFUSED_IN_A_ROW).not.toContain(port);
       // Listening there: a request without the build's base is answered, and refused.
       expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(404);
     } finally {
