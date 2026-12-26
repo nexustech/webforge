@@ -40,7 +40,7 @@ export type ZipWriteOptions = {
   /** Stops the write before the next entry, throwing its reason: what was there stays. */
   readonly signal?: AbortSignal | undefined;
   /**
-   * Called after each entry, so before the ZIP is closed, and before it's moved into place, each of
+   * Called after each entry, before the ZIP is closed, and before it's moved into place, each of
    * which can be long on a network drive: the write hasn't stopped (#2842).
    */
   readonly movedOn?: (() => void) | undefined;
@@ -89,6 +89,7 @@ export async function writeZipAtomically(
       await written;
       if (failed !== null) throw failed;
     } finally {
+      options.movedOn?.();
       await handle.close();
     }
     options.movedOn?.();

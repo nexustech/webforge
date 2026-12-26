@@ -107,6 +107,28 @@ describe("createJobDispatch (A14)", () => {
     expect(signals.get(2)?.aborted).toBe(false);
   });
 
+  it("tells that a job is moving with its id, at most once a second (#2850)", async () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    let context: JobContext | undefined;
+    const { dispatch, posted } = dispatchOf({
+      thumbnail: (_job, given) => {
+        context = given;
+        return new Promise(() => undefined);
+      },
+    });
+    dispatch({ message: "job", id: 5, job: thumbnail });
+    await vi.waitFor(() => expect(context).toBeDefined());
+
+    for (; now < 2_000; now += 100) context?.movedOn();
+
+    expect(posted).toEqual([
+      { message: "moving", id: 5 },
+      { message: "moving", id: 5 },
+    ]);
+    vi.restoreAllMocks();
+  });
+
   it("asks for a job's bytes with its id, and tells its progress with it", async () => {
     let context: JobContext | undefined;
     const { dispatch, posted } = dispatchOf({

@@ -98,8 +98,9 @@ export async function renameWithRetry(from: string, to: string): Promise<void> {
  * half-written site (export pipeline stage 10). Aborting `signal` stops before the next file and
  * removes the temporary folder: the destination is left as it was (R15).
  *
- * `movedOn` is called after each file, and before the folder is swapped in and the previous export
- * deleted, each of which can be long on a network drive: the write hasn't stopped (#2842).
+ * `movedOn` is called after each file, and before the folder is swapped in, the previous export
+ * deleted or what a failure left taken away, each of which can be long on a network drive: the write
+ * hasn't stopped (#2842).
  */
 export async function writeSiteFolder(
   files: ReadonlyMap<string, Uint8Array>,
@@ -135,6 +136,7 @@ export async function writeSiteFolder(
     await writeFile(join(staging, EXPORT_MARKER), exportMarkerFor(files.keys()));
     movedOn?.();
   } catch (error) {
+    movedOn?.();
     await rm(staging, { recursive: true, force: true });
     if (error instanceof WriteError) throw error;
     throw new WriteError("write-failed", "Could not write the site files", { cause: error });
@@ -153,6 +155,7 @@ export async function writeSiteFolder(
       throw error;
     }
   } catch (error) {
+    movedOn?.();
     await rm(staging, { recursive: true, force: true });
     throw new WriteError("write-failed", "Could not replace the previous export", { cause: error });
   }

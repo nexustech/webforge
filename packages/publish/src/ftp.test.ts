@@ -1,10 +1,13 @@
-import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type FtpDestination, ftpPublisher } from "./ftp.js";
+import type { Client } from "basic-ftp";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { type FtpDestination, ftpPublisher, tellTransfers } from "./ftp.js";
 import { startFtpServer, TEST_TLS } from "./ftp-server.test-helper.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 import { describePublisherContract } from "./publisher-contract.test-helper.js";
+import { MANIFEST_FILE } from "./remote-folder.js";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const build = (files: Record<string, string>): BuildOutput => ({
@@ -75,6 +78,19 @@ describe("ftpPublisher (0.3)", { timeout: 30_000 }, () => {
     expect(onHost("index.html")).toBe("<p>Plain</p>");
   });
 
+  it("fails when the host's manifest is too large to be one, sending nothing (#2850)", async () => {
+    writeFileSync(join(server.site, MANIFEST_FILE), Buffer.alloc(33 * 1024 * 1024));
+    try {
+      await expect(publish({ "too-late.html": "<p>Late</p>" })).rejects.toMatchObject({
+        code: "failed",
+        message: "The host's file is too large to read",
+      });
+      expect(existsSync(join(server.site, "too-late.html"))).toBe(false);
+    } finally {
+      rmSync(join(server.site, MANIFEST_FILE));
+    }
+  });
+
   it.skipIf(TEST_TLS === undefined)(
     "refuses an FTPS certificate the computer doesn't trust, before signing in",
     async () => {
@@ -107,6 +123,80 @@ describe("an FTPS destination on a host without FTPS (4.3)", { timeout: 30_000 }
       code: "no-encryption",
     });
     expect(await ftpPublisher(trusted).test({ ...dest, protocol: "ftp" })).toEqual({ ok: true });
+  });
+});
+
+describe("one large file sent over FTP (#2850)", { timeout: 30_000 }, () => {
+  let holding: Awaited<ReturnType<typeof startFtpServer>>;
+  /** What the server waits for once it has taken so many bytes of a file. */
+  let onTaken: (bytes: number) => Promise<void> = async () => undefined;
+  beforeAll(async () => {
+    holding = await startFtpServer({
+      user: "baker",
+      password: "test-only-password",
+      onTaken: (bytes) => onTaken(bytes),
+    });
+  });
+  afterAll(async () => {
+    await holding?.stop();
+  });
+
+  it("tells that it's moving as its bytes go, and arrives whole", async () => {
+    const MB = 1_000_000;
+    // More between the two holds than the connection's own buffers can take in (about 10 MB).
+    const large = randomBytes(32 * MB);
+    let told = 0;
+    let wake = () => {};
+    const movedOn = () => {
+      told += 1;
+      wake();
+    };
+    /** Settles once it has told of more than `count`; never, if it doesn't. */
+    const toldMoreThan = async (count: number) => {
+      while (told <= count) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+    };
+    // The server takes 1 MB, then no more until that has been told of, and the same at 24 MB. Given
+    // whole, every byte would count as sent at the first, and the second would never be told of.
+    let count = 0;
+    const holds = [1 * MB, 24 * MB];
+    onTaken = async (bytes) => {
+      const next = holds[0];
+      if (next === undefined || bytes < next) return;
+      holds.shift();
+      await toldMoreThan(count);
+      count = told;
+    };
+
+    for await (const event of ftpPublisher(trusted).publish(
+      { files: new Map([["large.pdf", large]]) },
+      { ...destination(secure), port: holding.port },
+      AbortSignal.timeout(20_000),
+      movedOn,
+    )) {
+      if (event.type === "uploading") count = told;
+    }
+
+    expect(holds).toEqual([]);
+    expect(readFileSync(join(holding.site, "large.pdf")).equals(large)).toBe(true);
+  });
+
+  it("tells nothing while no more bytes go", () => {
+    let report: Parameters<Client["trackProgress"]>[0];
+    const movedOn = vi.fn();
+    tellTransfers({ trackProgress: (handler) => (report = handler) }, movedOn);
+    for (const bytesOverall of [0, 100, 100, 100, 250, 250]) {
+      report?.({ name: "large.pdf", type: "upload", bytes: 0, bytesOverall });
+    }
+    expect(movedOn).toHaveBeenCalledTimes(2);
+
+    // Nor for what the host sends, however much: it could go on for ever.
+    report?.({ name: MANIFEST_FILE, type: "download", bytes: 0, bytesOverall: 900 });
+    report?.({ name: "large.pdf", type: "upload", bytes: 0, bytesOverall: 900 });
+    expect(movedOn).toHaveBeenCalledTimes(2);
   });
 });
 

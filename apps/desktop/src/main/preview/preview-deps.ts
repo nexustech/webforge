@@ -37,7 +37,10 @@ export type PreviewDeps = {
   readonly hasAddress: (address: string) => boolean;
   /** Tells the window the phone's listener stopped by itself: unused, or its network gone (S9). */
   readonly phoneStopped: () => void;
-  /** How long a page has to be built and drawn (5.22); three minutes unless a test says. */
+  /**
+   * How long drawing a page may take (5.22), its build apart unless it's a picture's (#2849); three
+   * minutes unless a test says.
+   */
   readonly renderMs?: number | undefined;
 };
 

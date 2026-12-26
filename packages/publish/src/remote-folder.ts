@@ -113,12 +113,15 @@ async function keepRedirectRules(folder: RemoteFolder, rules: string | undefined
  * A folder whose manifest names another project stops with `other-site` before anything is
  * written, unless the person agreed to replace it (A8). A version 1 manifest names no site, so
  * it could be any site's: it gets the same question (review). Only the 0.3 spike wrote them.
+ *
+ * `movedOn` is called after each file removed; `folder` tells of the bytes it writes itself (#2850).
  */
 export async function* publishToFolder(
   folder: RemoteFolder,
   build: BuildOutput,
   signal: AbortSignal,
   publishing: FolderPublish,
+  movedOn?: () => void,
 ): AsyncGenerator<PublishEvent> {
   const { site, url } = publishing;
   yield { type: "preparing" };
@@ -171,6 +174,7 @@ export async function* publishToFolder(
     for (const path of diff.remove) {
       throwIfCancelled(signal);
       await folder.remove(path);
+      movedOn?.();
     }
   }
   await folder.write(MANIFEST_FILE, encodeManifest(next));
