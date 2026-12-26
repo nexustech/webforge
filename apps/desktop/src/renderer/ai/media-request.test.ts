@@ -77,6 +77,7 @@ describe("requestMedia (4.12b, AIB-7)", () => {
     const changes = [
       [{ fileName: "Workshop.webp", type: "image/jpeg" }, 'converted from "Workshop.webp"'],
       [{ fileName: "Workshop.jpg", size: "large" }, "made smaller"],
+      [{ fileName: "Workshop.jpg", printColours: true }, "converted from print colours (CMYK)"],
       [
         { fileName: "Workshop.webp", type: "image/jpeg", size: "tall" },
         'converted from "Workshop.webp" and made smaller',

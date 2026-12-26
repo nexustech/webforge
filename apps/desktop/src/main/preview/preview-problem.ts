@@ -21,5 +21,7 @@ export function problemMessage(problem: NamedBuildFailure, media: SiteContent["m
         image,
         max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
       });
+    case "print-colours":
+      return t("preview.stopped.printColours", { image });
   }
 }

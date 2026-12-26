@@ -93,6 +93,9 @@ export const exportSite = {
   // A Media image taller than an exported one can be, at the size it's exported (#2851).
   "export.failed.imageTooTall":
     "The image “{image}” can't be exported: it's too tall. An image can be up to {max} pixels tall. Crop it in Media, or replace it with a shorter one, and export again.",
+  // A CMYK JPEG stored before Media converted them (#2880).
+  "export.failed.printColours":
+    "The image “{image}” can't be exported: it's in print colours (CMYK). Replace it in Media with the same file, which {appName} will convert, then export again.",
   "export.failed.reservedName":
     "The page “{page}” can't be exported: Windows keeps its name, or its folder's, for itself. Rename it in the Pages panel and export again.",
 } as const;

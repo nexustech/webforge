@@ -107,6 +107,8 @@ export const main = {
   "preview.save.untitled": "Page",
   "preview.stopped.imageTooTall":
     "The preview can't be shown: the image “{image}” is too tall. An image can be up to {max} pixels tall. In {appName}, crop it in Media, or replace it with a shorter one, then reload this page.",
+  "preview.stopped.printColours":
+    "The preview can't be shown: the image “{image}” is in print colours (CMYK). In {appName}, replace it in Media with the same file, which will be converted, then reload this page.",
   "preview.stopped.reservedName":
     "The preview can't be shown: Windows keeps the name of the page “{page}”, or its folder's, for itself. In {appName}, rename it in the Pages panel, then reload this page.",
   "preview.stopped.unreadableImage":

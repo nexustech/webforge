@@ -130,7 +130,11 @@ const conversionSchema: z.ZodType<ImageConversion> = z.strictObject({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   orientation: z.number().int().min(1).max(8),
-  why: z.strictObject({ type: z.boolean(), size: z.enum(["large", "tall"]).exactOptional() }),
+  why: z.strictObject({
+    type: z.boolean(),
+    printColours: z.literal(true).exactOptional(),
+    size: z.enum(["large", "tall"]).exactOptional(),
+  }),
 });
 
 /**

@@ -73,12 +73,14 @@ export type RejectedFile = z.infer<typeof rejectedFileSchema>;
 
 /**
  * A picture made into one a site can use as it was added (#2861): the Media item it became, by id,
- * the name it was added by, the type it became if another, and why it was made smaller, if it was.
+ * the name it was added by, the type it became if another, whether it was in print
+ * colours (#2880), and why it was made smaller, if it was.
  */
 export const changedImageSchema = z.strictObject({
   id: z.string().min(1).max(100),
   fileName: z.string().min(1).max(255),
   type: z.enum(IMAGE_MIME_TYPES).exactOptional(),
+  printColours: z.literal(true).exactOptional(),
   size: z.enum(["large", "tall"]).exactOptional(),
 });
 

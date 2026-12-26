@@ -20,6 +20,8 @@ import type { RunsCode } from "../site-code.js";
  * (#2812); `image` names it.
  * `image-too-tall`: a Media image is over `MAX_EXPORTED_IMAGE_HEIGHT` at the size it's exported
  * (#2851); `image` names it.
+ * `print-colours`: a Media image is a CMYK JPEG, stored before Media converted them (#2880); `image`
+ * names it.
  */
 export type BuildErrorCode =
   | "invalid-site"
@@ -27,14 +29,15 @@ export type BuildErrorCode =
   | "cancelled"
   | "reserved-name"
   | "unreadable-image"
-  | "image-too-tall";
+  | "image-too-tall"
+  | "print-colours";
 
 /** A build that cannot produce a working site. */
 export class BuildError extends WebforgeError<BuildErrorCode> {
   override readonly name = "BuildError";
   /** The title of the page the build stopped at, for the message telling the person to fix it. */
   readonly page: string | undefined;
-  /** The id of the Media image the build stopped at (`unreadable-image`, `image-too-tall`). */
+  /** The id of the Media image the build stopped at (`unreadable-image`, `image-too-tall`, `print-colours`). */
   readonly image: string | undefined;
 
   constructor(

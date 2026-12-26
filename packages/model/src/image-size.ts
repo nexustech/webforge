@@ -222,15 +222,24 @@ function isExif(bytes: Uint8Array, start: number): boolean {
  */
 const MAX_READ_AFTER_FRAME = 64;
 
+/** What a JPEG's header says of its picture. */
+type JpegFrame = Size & {
+  /** How many colours each pixel has: 3 as a rule, 1 for a grey one, and 4 for print's. */
+  readonly components: number;
+};
+
+const isJpeg = (bytes: Uint8Array) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
 /**
- * Width and height from a JPEG's first start-of-frame segment, as the photo is shown: a phone
+ * What a JPEG's first start-of-frame segment says, its size as the photo is shown: a phone
  * stores one taken upright on its side, with an EXIF orientation that turns it (#2597), and a
  * quarter turn (5 to 8) swaps the two. `jsquash`, the export's decoder, turns the pixels by the first
  * EXIF that gives an orientation; `chromium` goes by the first EXIF alone, whatever it holds.
  */
-function jpegSize(bytes: Uint8Array, as: "jsquash" | "chromium"): Size | undefined {
+function jpegFrame(bytes: Uint8Array, as: "jsquash" | "chromium"): JpegFrame | undefined {
+  if (!isJpeg(bytes)) return undefined;
   let at = 2;
-  let stored: Size | undefined;
+  let stored: JpegFrame | undefined;
   let orientation: number | undefined;
   let orientationRead = false;
   let readAfterFrame = 0;
@@ -248,7 +257,11 @@ function jpegSize(bytes: Uint8Array, as: "jsquash" | "chromium"): Size | undefin
     // End of image, or the scan began: the header is over.
     if (marker === 0xd9 || marker === 0xda) break;
     if (JPEG_FRAME_MARKERS.has(marker)) {
-      stored ??= { height: u16(bytes, at + 5), width: u16(bytes, at + 7) };
+      stored ??= {
+        height: u16(bytes, at + 5),
+        width: u16(bytes, at + 7),
+        components: bytes[at + 9] ?? 0,
+      };
     }
     // Every segment carries its length (which counts itself) after the marker.
     const end = at + 2 + u16(bytes, at + 2);
@@ -261,7 +274,21 @@ function jpegSize(bytes: Uint8Array, as: "jsquash" | "chromium"): Size | undefin
     }
     at = end;
   }
-  return stored && shownSize(stored, orientation);
+  return stored && { ...shownSize(stored, orientation), components: stored.components };
+}
+
+/**
+ * Whether `bytes` are a JPEG in print colours (CMYK, #2880), as a print shop hands over: four
+ * colours a pixel, whichever way they're written. Browsers show one, but the export's decoder
+ * can't read it.
+ */
+export const inPrintColours = (bytes: Uint8Array): boolean =>
+  jpegFrame(bytes, "jsquash")?.components === 4;
+
+/** `bytes`' size as a JPEG's, or `undefined`. */
+function jpegSize(bytes: Uint8Array, as: "jsquash" | "chromium"): Size | undefined {
+  const frame = jpegFrame(bytes, as);
+  return frame && { width: frame.width, height: frame.height };
 }
 
 /**
@@ -272,7 +299,7 @@ function jpegSize(bytes: Uint8Array, as: "jsquash" | "chromium"): Size | undefin
 export function sniffImage(bytes: Uint8Array): SniffedImage | undefined {
   const size = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)
     ? { mimeType: "image/png" as const, size: pngSize(bytes) }
-    : bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+    : isJpeg(bytes)
       ? { mimeType: "image/jpeg" as const, size: jpegSize(bytes, "jsquash") }
       : undefined;
   if (size?.size === undefined || size.size.width <= 0 || size.size.height <= 0) return undefined;

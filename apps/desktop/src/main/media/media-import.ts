@@ -65,11 +65,12 @@ function createMediaImport(
       }
       const { media, conversion } = result;
       if (conversion !== undefined) {
-        const { type, size } = conversion.why;
+        const { type, printColours, size } = conversion.why;
         changed.push({
           id,
           fileName,
           ...(type ? { type: conversion.mimeType } : {}),
+          ...(printColours === undefined ? {} : { printColours }),
           ...(size === undefined ? {} : { size }),
         });
       }

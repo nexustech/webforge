@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   decodableImage,
   exportedFit,
+  inPrintColours,
   MAX_EXPORTED_IMAGE_HEIGHT,
   MAX_IMAGE_PIXELS,
   pngOrientation,
   sniffImage,
 } from "./image-size.js";
 import {
+  cmykJpeg,
   EXIF_LENGTH,
   jpegHeader,
   orientationExif,
@@ -437,5 +439,26 @@ describe("exportedFit (#2851)", () => {
         ],
       },
     );
+  });
+});
+
+describe("inPrintColours (#2880)", () => {
+  /** A JPEG's frame header with `components` colours a pixel. */
+  const withColours = (components: number) => {
+    const jpeg = new Uint8Array(cmykJpeg(1, 1, [0, 0, 0, 0]));
+    const frame = jpeg.findIndex((byte, at) => byte === 0xff && jpeg[at + 1] === 0xc0);
+    jpeg[frame + 9] = components;
+    return { jpeg, frame };
+  };
+
+  it("tells a JPEG of four colours from one of three or of greys, and from anything else", () => {
+    expect(inPrintColours(cmykJpeg(2, 1, [255, 0, 0, 0]))).toBe(true);
+    expect(inPrintColours(withColours(3).jpeg)).toBe(false);
+    expect(inPrintColours(withColours(1).jpeg)).toBe(false);
+    expect(inPrintColours(pngHeader(4, 4))).toBe(false);
+    expect(inPrintColours(new Uint8Array())).toBe(false);
+    // Cut off inside its frame header.
+    const { jpeg, frame } = withColours(4);
+    expect(inPrintColours(jpeg.subarray(0, frame + 9))).toBe(false);
   });
 });

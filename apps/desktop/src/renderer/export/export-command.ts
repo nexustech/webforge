@@ -50,6 +50,8 @@ export function exportFailure(
         image: imageFileName(result.image, site),
         max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
       });
+    case "print-colours":
+      return t("export.failed.printColours", { image: imageFileName(result.image, site) });
   }
 }
 

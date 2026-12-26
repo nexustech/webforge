@@ -3,6 +3,7 @@ import {
   exifOrientation,
   exportedFit,
   heightAtWidth,
+  inPrintColours,
   MAX_IMAGE_PIXELS,
   type Size,
   shownSize,
@@ -196,9 +197,13 @@ export type ImageConversion = {
   readonly height: number;
   /** The turn the window makes itself, as no browser does (a WebP's): 1 when there's none. */
   readonly orientation: number;
-  /** Why, for the person: another type, fewer pixels, or less height, whichever decided its size. */
+  /**
+   * Why, for the person: another type, screen colours, fewer pixels, or less height, whichever of
+   * the last two decided its size.
+   */
   readonly why: {
     readonly type: boolean;
+    readonly printColours?: true;
     readonly size?: "large" | "tall";
   };
 };
@@ -229,7 +234,8 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
   const fits = usableSize(size);
   if (fits === undefined) return { status: "refused", reason: "too-thin" };
   const smaller = fits.width !== size.width;
-  if (webp === undefined && !smaller) return { status: "as-is" };
+  const printColours = inPrintColours(bytes);
+  if (webp === undefined && !smaller && !printColours) return { status: "as-is" };
   // Chromium turns a JPEG or PNG as it converts it, so what's made has the shape it shows.
   const usable = "mimeType" in image ? usableSize(chromiumSize(bytes, image)) : fits;
   if (usable === undefined) return { status: "refused", reason: "too-thin" };
@@ -246,6 +252,7 @@ export function addedImage(bytes: Uint8Array): AddedImage | undefined {
       orientation: webp?.orientation ?? 1,
       why: {
         type: webp !== undefined,
+        ...(printColours ? { printColours } : {}),
         ...(smaller
           ? { size: exportedFit(withFewerPixels(size), NARROWEST_CROP).tooTall ? "tall" : "large" }
           : {}),

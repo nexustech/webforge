@@ -6,6 +6,7 @@ import type { SiteIcon } from "../html.js";
 import {
   type ImageOriginal,
   ImageTooTallError,
+  PrintColoursError,
   processImage,
   UndecodableImageError,
   windowWideFiles,
@@ -18,8 +19,8 @@ import { BuildError, type BuildEvent, type BuildState, type DrawnPage } from "./
 
 /**
  * What `make` makes from Media image `item`, naming the image when it stops the build, for the
- * person to put right: an original that can't be decoded (S12) as `unreadable-image`, and one too
- * tall to export (#2851) as `image-too-tall`.
+ * person to put right: an original that can't be decoded (S12) as `unreadable-image`, one too tall to
+ * export (#2851) as `image-too-tall`, and one in print colours (#2880) as `print-colours`.
  */
 async function decodingOf<T>(item: MediaItem, make: () => Promise<T>): Promise<T> {
   try {
@@ -30,6 +31,9 @@ async function decodingOf<T>(item: MediaItem, make: () => Promise<T>): Promise<T
     }
     if (error instanceof ImageTooTallError) {
       throw new BuildError("image-too-tall", error.message, { image: item.id, cause: error });
+    }
+    if (error instanceof PrintColoursError) {
+      throw new BuildError("print-colours", error.message, { image: item.id, cause: error });
     }
     throw error;
   }
