@@ -10,6 +10,7 @@ import {
 } from "./clipboard.js";
 import { type ClipboardDeps, clipboardFeature } from "./clipboard-ipc.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { createImports } from "./imports-under-way.js";
 import { IPC_FAILED } from "./ipc.js";
 import { sessionForTest } from "./project-session.test-helper.js";
 
@@ -23,6 +24,9 @@ const PNG = Uint8Array.from(
   (char) => char.charCodeAt(0),
 );
 
+/** The paste's operation. */
+const OP = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
+
 const tempDir = tempDirFactory("webforge-clipboard-ipc-");
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,7 +39,12 @@ function handlers(
   writeText: (text: string) => void = vi.fn(),
 ) {
   const fake = fakeIpc();
-  clipboardFeature({ clipboard, session, writeText }).register?.(fake.ipc, trustedSender);
+  clipboardFeature({
+    clipboard,
+    session,
+    writeText,
+    imports: createImports(vi.fn()),
+  }).register?.(fake.ipc, trustedSender);
   return fake;
 }
 
@@ -59,7 +68,7 @@ describe("clipboardFeature (1.25)", () => {
     await expect(invoke(clipboardChannels.write, SESSION, elements)).resolves.toEqual({
       status: "copied",
     });
-    await expect(invoke(clipboardChannels.read, SESSION)).resolves.toEqual({ status: "empty" });
+    await expect(invoke(clipboardChannels.read, SESSION, OP)).resolves.toEqual({ status: "empty" });
     expect(fake.write).toHaveBeenCalledWith(site, elements);
     expect(fake.read).toHaveBeenCalledWith(site, expect.any(Object));
   });
@@ -82,7 +91,7 @@ describe("clipboardFeature (1.25)", () => {
       reason: "stale-session",
     });
     // A paste can import images into the open site: refused as well.
-    await expect(invoke(clipboardChannels.read, LATE)).resolves.toEqual({
+    await expect(invoke(clipboardChannels.read, LATE, OP)).resolves.toEqual({
       status: "failed",
       reason: "stale-session",
     });
@@ -112,7 +121,7 @@ describe("clipboardFeature (1.25)", () => {
     const write = vi.spyOn(SiteFileWriter.prototype, "putAll");
     const writeBlobs = vi.spyOn(SiteFileWriter.prototype, "putBlobs");
 
-    const pasted = invoke(clipboardChannels.read, opened.project.sessionId);
+    const pasted = invoke(clipboardChannels.read, opened.project.sessionId, OP);
     await project.create(join(dir, "Florist.wforge"));
     answer({ kind: "image", png: PNG });
 

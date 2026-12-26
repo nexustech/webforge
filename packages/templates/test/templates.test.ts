@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  addedImage,
   DEFAULT_THEME,
   eachElement,
   exampleFields,
@@ -87,6 +88,8 @@ describe("the shipped templates (2.14a)", () => {
       for (const image of images) {
         const bytes = new Uint8Array(readFileSync(join(imagesDir, image.file)));
         expect(createHash("sha256").update(bytes).digest("hex"), image.file).toBe(image.hash);
+        // Used as it is: New Site converts none, and fails on one that would be (#2861).
+        expect(addedImage(bytes)?.status, image.file).toBe("as-is");
         expect(dimensions(bytes), image.file).toEqual({ width: image.width, height: image.height });
         expect(image.mimeType, image.file).toBe(
           image.file.endsWith(".png") ? "image/png" : "image/jpeg",

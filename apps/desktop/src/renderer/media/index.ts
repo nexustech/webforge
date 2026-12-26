@@ -5,8 +5,14 @@
 
 export type { ImagePickRequests } from "../editor/image-picks.js";
 export { canvasImageResolver } from "./canvas-images.js";
-export { chooseAndImport } from "./choose-media.js";
+export {
+  addedSomeNotice,
+  chooseAndImport,
+  type PasteRead,
+  type PasteSource,
+  readWithNotice,
+} from "./choose-media.js";
 export { ImageField, imageFieldRenderer } from "./ImageField.js";
-export { importMessages } from "./import-media.js";
+export { type Notify, tellImport } from "./import-media.js";
 export { addMedia, putInMedia } from "./media-commands.js";
 export { filesPlacedIn } from "./media-usage.js";

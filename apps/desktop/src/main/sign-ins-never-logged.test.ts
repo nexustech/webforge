@@ -13,6 +13,7 @@ import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { loggedLines, MARKER } from "./log-capture.test-helper.js";
 import { netlifyApiFor, ROSAS } from "./publish/netlify.test-helper.js";
 import { createNetlifySignIns } from "./publish/netlify-auth.js";
+import { netlifyCalls } from "./publish/netlify-calls.js";
 import { netlifyFeature } from "./publish/netlify-ipc.js";
 import { publishDestinationsFeature } from "./publish/publish-destinations-ipc.js";
 import { createKeyFiles, publishCallsFeature } from "./publish/publish-ipc.js";
@@ -177,10 +178,10 @@ async function everyCall() {
   publishRunFeature(
     dependencies(throwing, { sendProgress: (...sent: unknown[]) => events.push(sent) }) as never,
   ).register?.(fake.ipc, fake.trustedSender);
-  netlifyFeature(dependencies(throwing, { accessTimeoutMs: 200 }) as never).register?.(
-    fake.ipc,
-    fake.trustedSender,
-  );
+  netlifyFeature({
+    clientId: "client",
+    calls: async () => netlifyCalls(dependencies(throwing, { accessTimeoutMs: 200 }) as never),
+  }).register?.(fake.ipc, fake.trustedSender);
 
   const entries: readonly IpcEntry[] = [
     ...Object.values(publishChannels),
@@ -296,13 +297,17 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
   const live = { openExternal: async (_url: string) => undefined };
 
   const fake = fakeIpc();
-  netlifyFeature({
+  const calls = netlifyCalls({
     signIns,
     site: () => site,
     secrets,
     fetchSite: netlify,
     accessTimeoutMs: 200,
-  }).register?.(fake.ipc, fake.trustedSender);
+  });
+  netlifyFeature({ clientId: "client", calls: async () => calls }).register?.(
+    fake.ipc,
+    fake.trustedSender,
+  );
   publishDestinationsFeature({
     site: () => site,
     secrets,

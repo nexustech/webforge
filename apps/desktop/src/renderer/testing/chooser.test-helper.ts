@@ -1,16 +1,16 @@
 import { vi } from "vitest";
-import type { ChooseProgress, MediaApi } from "../../shared/ipc/media.js";
+import type { MediaApi, MediaProgress } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
 
 /** Media's dialog as a test plays it (#2748). */
 export type ChooserForTest = {
   /** The calls a field or the Media panel are given. */
-  readonly media: Pick<MediaApi, "choose" | "cancelChoose" | "onChooseProgress"> & {
+  readonly media: Pick<MediaApi, "choose" | "cancelImport" | "onImportProgress"> & {
     readonly choose: ReturnType<typeof vi.fn<MediaApi["choose"]>>;
-    readonly cancelChoose: ReturnType<typeof vi.fn<MediaApi["cancelChoose"]>>;
+    readonly cancelImport: ReturnType<typeof vi.fn<MediaApi["cancelImport"]>>;
   };
   /** Tells the latest `choose` how far its files have come, as main does. */
-  tell(progress: ChooseProgress): void;
+  tell(progress: MediaProgress): void;
   /** Answers the latest `choose` that is held. */
   finish(result: MediaImportResult): void;
 };
@@ -20,7 +20,7 @@ export type ChooserForTest = {
  * {@link ChooserForTest.finish}, its files chosen and coming in, so a test can act meanwhile.
  */
 export function chooserForTest(answer?: MediaImportResult): ChooserForTest {
-  const listeners = new Set<(operationId: string, progress: ChooseProgress) => void>();
+  const listeners = new Set<(operationId: string, progress: MediaProgress) => void>();
   let latest = "";
   let held: ((result: MediaImportResult) => void) | undefined;
   const media = {
@@ -31,8 +31,8 @@ export function chooserForTest(answer?: MediaImportResult): ChooserForTest {
         held = resolve;
       });
     }),
-    cancelChoose: vi.fn<MediaApi["cancelChoose"]>(async () => null),
-    onChooseProgress: (listener: (operationId: string, progress: ChooseProgress) => void) => {
+    cancelImport: vi.fn<MediaApi["cancelImport"]>(async () => null),
+    onImportProgress: (listener: (operationId: string, progress: MediaProgress) => void) => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);

@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { toast } from "@webforge/editor-ui";
 import { StoryToaster } from "@webforge/editor-ui/stories";
 import type { ImageMeta, MediaId, MediaMeta, SharedSectionId } from "@webforge/model";
 import { screen, userEvent, within } from "storybook/test";
-import type { ChooseProgress } from "../../shared/ipc/media.js";
+import type { ChangedImage, MediaProgress } from "../../shared/ipc/media.js";
 import { askFirstForTest, sessionWith } from "../testing/fixtures.js";
 import { storyPreloadApi } from "../testing/story-preload.js";
+import type { Notify } from "./import-media.js";
 import { MediaPanel } from "./MediaPanel.js";
 import { addMedia } from "./media-commands.js";
 
@@ -58,6 +60,26 @@ function sessionWithMedia(items: readonly MediaMeta[]) {
 
 const noImport = async () => ({ status: "canceled" }) as const;
 
+/** The longest notice of pictures made usable (#2861): long names, and more than each list names. */
+const changedTwelve: ChangedImage[] = [
+  "Whole price list for the market stall, spring and summer.png",
+  "Christmas order form with every cake and its price in it.png",
+  "Bakery front from across the square, early on a Saturday.png",
+  "Our summer menu as it looks on the board above the till.png",
+  "Harvest festival notice for the window, with the new times.png",
+  "Winter opening hours, the bank holidays and the two markets.png",
+  "Banner for the top of the home page, wide, with the oven.webp",
+  "Rye loaf close up on the wooden board, cut in half, warm.webp",
+  "Logo with leaves for the shop sign, the bags and the van.webp",
+  "The whole team outside the shop on the day it opened again.webp",
+  "Opening day queue round the corner, taken from upstairs.webp",
+  "Hot cross buns on the cooling rack before the glaze is on.webp",
+].map((fileName, index) => ({
+  id: `changed-${index}`,
+  fileName,
+  ...(index < 6 ? { size: "tall" } : { type: "image/jpeg" }),
+}));
+
 /** Nothing imported: a drop finds no files, and Media's dialog has nothing chosen. */
 const noImports = {
   import: noImport,
@@ -76,14 +98,17 @@ const addingFive = {
     });
     return new Promise<never>(() => undefined);
   },
-  onChooseProgress: (listener: (operationId: string, progress: ChooseProgress) => void) => {
+  onImportProgress: (listener: (operationId: string, progress: MediaProgress) => void) => {
     listening.add(listener);
     return () => {
       listening.delete(listener);
     };
   },
 };
-const listening = new Set<(operationId: string, progress: ChooseProgress) => void>();
+const listening = new Set<(operationId: string, progress: MediaProgress) => void>();
+
+/** What the panel says goes nowhere. */
+const noNotice: Notify = () => undefined;
 
 const meta = {
   title: "Panels/Media",
@@ -92,7 +117,7 @@ const meta = {
     session: sessionWithMedia(ITEMS),
     askFirst: askFirstForTest(),
     media: storyPreloadApi({ media: noImports }).media,
-    notify: () => undefined,
+    notify: noNotice,
     imageUrl: placeholder,
   },
   // Panel-sized, as in the right column (240 px).
@@ -185,10 +210,20 @@ export const DeletingOneInSharedSections: Story = {
   play: deleteShopFront,
 };
 
+/** The panel with its notices: `StoryToaster` mounts the `Toaster` as `App.tsx` does. */
+const withNotices: NonNullable<Story["render"]> = (args, { globals }) => (
+  <>
+    <div className="h-[460px] w-60 border border-border-strong bg-panel">
+      <MediaPanel {...args} />
+    </div>
+    <StoryToaster globals={globals} />
+  </>
+);
+
 /**
  * Files chosen with *Add Images or Files…* coming in (#2748): after the editor's one delay the
  * notice counts them, with Cancel, and *Add Images or Files…* and *Replace…* are off until they're
- * in, saying why, as its tooltip shows. `StoryToaster` mounts the `Toaster` as `App.tsx` does.
+ * in, saying why, as its tooltip shows.
  */
 export const Adding: Story = {
   tags: ["short-window"],
@@ -196,14 +231,8 @@ export const Adding: Story = {
     session: sessionWithMedia(ITEMS),
     media: storyPreloadApi({ media: { ...noImports, ...addingFive } }).media,
   },
-  render: (args, { globals }) => (
-    <>
-      <div className="h-[460px] w-60 border border-border-strong bg-panel">
-        <MediaPanel {...args} />
-      </div>
-      <StoryToaster globals={globals} />
-    </>
-  ),
+  render: withNotices,
+
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
     await userEvent.click(await panel.findByRole("button", { name: "Shop front.jpg" }));
@@ -214,5 +243,34 @@ export const Adding: Story = {
     await userEvent.hover(add);
     // Its text is twice in the page: shown, and for a screen reader.
     await screen.findAllByText(/Adding to Media: wait for it to finish/, {}, { timeout: 5_000 });
+  },
+};
+
+/**
+ * Pictures a site can't use as they were, made usable as they were added (#2861): one notice for
+ * them all, here at its longest. It stays for the screenshot, where the app's goes after 10 seconds.
+ */
+export const PicturesChanged: Story = {
+  tags: ["short-window"],
+  args: {
+    media: storyPreloadApi({
+      media: {
+        ...noImports,
+        choose: async () => ({
+          status: "imported",
+          items: [image("changed", "Whole price list.png", 524, 16_375)],
+          rejected: [],
+          changed: changedTwelve,
+        }),
+      },
+    }).media,
+    notify: (message) => toast(message, { duration: Number.POSITIVE_INFINITY }),
+  },
+  render: withNotices,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: "Add Images or Files…" }),
+    );
+    await screen.findByText(/^12 images were changed/);
   },
 };

@@ -1,4 +1,9 @@
-import { type FileMimeType, type IMAGE_MIME_TYPES, sniffImage } from "@webforge/model";
+import {
+  type FileMimeType,
+  type IMAGE_MIME_TYPES,
+  looksLikeWebp,
+  sniffImage,
+} from "@webforge/model";
 import { sniffDocument } from "./document-files.js";
 
 /** What an imported file turned out to be, from its bytes rather than its name. */
@@ -11,10 +16,11 @@ export type SniffedMedia =
     }
   | { readonly kind: "file"; readonly mimeType: FileMimeType };
 
-/** Whether `bytes` start as a PNG or a JPEG does. */
-const looksLikeImage = (bytes: Uint8Array) =>
+/** Whether `bytes` start as a PNG, a JPEG or a WebP does. */
+export const looksLikeImage = (bytes: Uint8Array) =>
   [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => bytes[index] === byte) ||
-  (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff);
+  (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
+  looksLikeWebp(bytes);
 
 /**
  * Recognises the files Media accepts: JPEG and PNG images by their first bytes, with their size,

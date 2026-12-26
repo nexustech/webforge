@@ -24,12 +24,7 @@ import {
   withCleanRichText,
 } from "@webforge/site-components";
 import { kindIn } from "@webforge/site-components/catalogue-data";
-import type {
-  ClipboardApi,
-  ClipboardReadResult,
-  ClipboardWriteResult,
-} from "../../shared/ipc/clipboard.js";
-import type { MediaImportResult } from "../../shared/ipc-contract.js";
+import type { ClipboardApi, ClipboardWriteResult } from "../../shared/ipc/clipboard.js";
 import { type AddTarget, addTarget, footerTargetFor, insertAt } from "../add/index.js";
 import { currentPage, type EditorSession } from "../editor/editor-session.js";
 import { labelFor, quotedElementName } from "../editor/labels.js";
@@ -47,7 +42,16 @@ import {
   updateSectionField,
 } from "../editor/shared-sections.js";
 import { reportFailure } from "../log.js";
-import { addMedia, filesPlacedIn, importMessages, putInMedia } from "../media/index.js";
+import {
+  addedSomeNotice,
+  addMedia,
+  filesPlacedIn,
+  type Notify,
+  type PasteRead,
+  type PasteSource,
+  putInMedia,
+  tellImport,
+} from "../media/index.js";
 import { siteSession } from "../storage/index.js";
 
 /**
@@ -59,7 +63,7 @@ import { siteSession } from "../storage/index.js";
 /** The parts of an editor session copying and pasting use. */
 export type ClipboardSession = Pick<
   EditorSession,
-  "history" | "ui" | "edit" | "library" | "select"
+  "history" | "ui" | "edit" | "library" | "select" | "sendHeldText"
 >;
 
 /** How undo labels and messages name an element: its Layers name, else its component's name. */
@@ -299,7 +303,7 @@ function pasteSelection(session: ClipboardSession): string | null {
 }
 
 /** What the user is told when the clipboard has nothing to paste or couldn't be read. */
-function readMessage(result: Extract<ClipboardReadResult, { status: "empty" | "failed" }>): string {
+function readMessage(result: Extract<PasteRead, { status: "empty" | "failed" }>): string {
   if (result.status === "empty") return refusal("site.clipboard.nothing");
   if (result.reason === "read-only") return refusal("site.clipboard.readOnly");
   if (result.reason === "newer-format") return t("site.clipboard.newerFormat");
@@ -338,6 +342,37 @@ function withoutAdvancedOnly(
   return { nodes: keep(nodes), left };
 }
 
+/** Where the person is: the page, what's selected, and the last step of the history. */
+const placeOf = (session: ClipboardSession) => {
+  const { pageId, nodeId } = session.ui.getState();
+  const { entries, cursor } = session.history.state.getState();
+  return { pageId, nodeId, step: entries[cursor - 1] };
+};
+
+type Place = ReturnType<typeof placeOf>;
+
+/** Where a paste still being read was begun, and whether the person has gone elsewhere since. */
+type Begun = { at: Place; moved: boolean };
+
+/** The pastes being read, by session, in the order they were begun. */
+const readings = new WeakMap<ClipboardSession, Set<Begun>>();
+
+function pastesBeingRead(session: ClipboardSession): Set<Begun> {
+  const known = readings.get(session) ?? new Set();
+  readings.set(session, known);
+  return known;
+}
+
+/**
+ * Whether the person is still where they began a paste: on the same page and element, and not
+ * typing there since (a step that goes on taking what's typed or dragged has a key).
+ */
+const stillThere = ({ at, moved }: Begun, now: Place): boolean =>
+  !moved &&
+  now.pageId === at.pageId &&
+  now.nodeId === at.nodeId &&
+  (now.step === at.step || (now.step?.coalesceKey ?? null) === null);
+
 /**
  * Pastes what the clipboard holds. Elements go into the shown page, where {@link pasteTarget} puts
  * them, as one step ("Pasted Heading") that selects the first; their images join the site's Media in
@@ -351,18 +386,51 @@ function withoutAdvancedOnly(
  */
 export async function pasteElements(
   session: ClipboardSession,
-  clipboard: Pick<ClipboardApi, "read">,
-  notify: (message: string) => void,
+  clipboard: PasteSource,
+  notify: Notify,
   linked = false,
   level: EditorLevel = "simple",
 ): Promise<boolean> {
-  let result: ClipboardReadResult;
+  const begun: Begun = { at: placeOf(session), moved: false };
+  const reading = pastesBeingRead(session);
+  reading.add(begun);
+  let result: PasteRead;
   try {
-    result = await clipboard.read(siteSession());
+    result = await clipboard.read();
   } catch (error) {
     reportFailure("clipboard.paste", error);
     result = { status: "failed", reason: "unknown" };
   }
+  // Text typed meanwhile that the canvas holds back is recorded first, so it's known of.
+  await session.sendHeldText();
+  const now = placeOf(session);
+  const { pages, layout, sharedSections } = session.history.document.getState();
+  const pasted = placeRead(session, result, notify, linked, level, stillThere(begun, now));
+  const after = placeOf(session);
+  const site = session.history.document.getState();
+  const placed =
+    site.pages !== pages || site.layout !== layout || site.sharedSections !== sharedSections;
+  // One begun after this goes on from what this one selected, which is no move of the person's. One
+  // begun before it, and slower, would replace what this one placed: it goes to Media only.
+  let earlier = true;
+  for (const other of reading) {
+    if (other === begun) earlier = false;
+    else if ((earlier && placed) || !stillThere(other, now)) other.moved = true;
+    else other.at = after;
+  }
+  reading.delete(begun);
+  return pasted;
+}
+
+/** Places what a paste read, as {@link pasteElements} says; `inPlace` is {@link stillThere}'s. */
+function placeRead(
+  session: ClipboardSession,
+  result: PasteRead,
+  notify: Notify,
+  linked: boolean,
+  level: EditorLevel,
+  inPlace: boolean,
+): boolean {
   if (result.status === "elements" || result.status === "media") {
     if (linked && (result.status === "media" || result.elements.sharedSectionId === undefined)) {
       notify(refusal("site.clipboard.onlySharedLinked"));
@@ -370,7 +438,7 @@ export async function pasteElements(
     }
   }
   if (result.status === "media") {
-    return pasteMedia(session, result.items, result.rejected, notify);
+    return pasteMedia(session, result, notify, inPlace);
   }
   if (result.status === "address") {
     if (!linked) return pasteVideo(session, result.address, notify);
@@ -588,29 +656,40 @@ function pasteAsImage(session: ClipboardSession, items: readonly MediaMeta[]): b
  * else goes in an Image element of its own (2.9, "Pasted image 'shop.png'"), placed where the Add
  * panel would place one and selected, in the same step; several files, or a page with nowhere for
  * an element, are added to Media ("Added image 'shop.png'"), which a message says. Files Media
- * didn't take are named in a message, as for a drop.
+ * didn't take, and pictures it changed, are named in a message, as for a drop.
+ *
+ * Making a picture usable can take seconds (#2861). Pasted `inPlace`, the page and the selection are
+ * what they were; otherwise it goes to Media only, never where the person didn't paste it.
  */
 function pasteMedia(
   session: ClipboardSession,
-  items: readonly MediaMeta[],
-  rejected: Extract<MediaImportResult, { status: "imported" }>["rejected"],
-  notify: (message: string) => void,
+  pasted: Extract<PasteRead, { status: "media" }>,
+  notify: Notify,
+  inPlace: boolean,
 ): boolean {
-  for (const message of importMessages({ status: "imported", items: [], rejected })) {
-    notify(message);
-  }
+  const { items, stoppedOf, rejected, changed = [] } = pasted;
+  tellImport({ status: "imported", items, rejected, changed }, notify);
   const [item] = items;
   if (item === undefined) {
     return false;
   }
-  const selected = selectedNode(session);
+  const stopped = stoppedOf !== undefined;
+  // Stopped partway, nothing is placed: what came in stays in Media, and it says how many, with
+  // Undo, as a drop does. Stopped too late to leave anything out, it says so as usual.
+  const some = stopped ? addedSomeNotice({ items, stopped, total: stoppedOf }) : undefined;
+  if (some !== undefined) {
+    addMedia(session, items, some);
+    return true;
+  }
+  const mayPlace = inPlace && !stopped;
+  const selected = mayPlace ? selectedNode(session) : undefined;
   const field =
     selected === undefined || items.length > 1 || item.kind !== "image"
       ? undefined
       : Object.entries(session.library.components[selected.node.type]?.fields ?? {}).find(
           ([, def]) => def.kind === "media",
         )?.[0];
-  if ((selected === undefined || field === undefined) && pasteAsImage(session, items)) {
+  if (mayPlace && (selected === undefined || field === undefined) && pasteAsImage(session, items)) {
     return true;
   }
   if (selected === undefined || field === undefined) {

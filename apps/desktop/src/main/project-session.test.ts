@@ -1197,15 +1197,15 @@ describe("ProjectSession and the store gate (R13b)", () => {
 
   it("saves while an import's file is still being read: reading holds nothing (#408 review)", async () => {
     // A writer that reads as slowly as a network share: as long as the test says.
-    let finishReading: () => void = () => undefined;
+    const reading = Promise.withResolvers<void>();
+    const read = Promise.withResolvers<void>();
     const inline = inlineStorageWriter();
     const slow: StorageWriter = {
       ...inline,
       ask: async (type, request) => {
         if (type === "prepare") {
-          await new Promise<void>((resolve) => {
-            finishReading = resolve;
-          });
+          reading.resolve();
+          await read.promise;
         }
         return inline.ask(type, request);
       },
@@ -1221,13 +1221,14 @@ describe("ProjectSession and the store gate (R13b)", () => {
         order.push("import");
         return result;
       });
+    await reading.promise;
     const saving = gated.commit(renamed("Typed while it read")).then((result) => {
       order.push("save");
       return result;
     });
 
     expect(await saving).toEqual({ status: "saved" });
-    finishReading();
+    read.resolve();
     expect((await importing).status).toBe("stored");
     expect(order).toEqual(["save", "import"]);
     await gated.close();

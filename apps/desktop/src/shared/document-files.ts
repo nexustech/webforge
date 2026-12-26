@@ -1,4 +1,10 @@
-import { DOCUMENT_EXTENSIONS, FILE_MIME_TYPES, type FileMimeType } from "@webforge/model";
+import {
+  DOCUMENT_EXTENSIONS,
+  FILE_MIME_TYPES,
+  type FileMimeType,
+  u16le,
+  u32le,
+} from "@webforge/model";
 
 /**
  * Recognising the documents Media takes (1.28, F-ED-24): a file is one only when its extension
@@ -42,9 +48,6 @@ const ODF_TYPES: ReadonlySet<FileMimeType> = new Set([
 
 const startsWith = (bytes: Uint8Array, signature: readonly number[], at = 0) =>
   signature.every((byte, index) => bytes[at + index] === byte);
-
-const u16le = (bytes: Uint8Array, at: number) => (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8);
-const u32le = (bytes: Uint8Array, at: number) => u16le(bytes, at) + u16le(bytes, at + 2) * 0x10000;
 
 /** File names inside ZIP archives are single-byte text; decoded without spreading the bytes. */
 const LATIN1 = new TextDecoder("latin1");
