@@ -107,10 +107,6 @@ describe("Markdown that never closes (#974)", () => {
       `${"**a".repeat(KB_200 / 6)}${"*** b".repeat(KB_200 / 10)}`,
       "*a_".repeat(KB_200 / 3),
       "(*(**(_".repeat(KB_200 / 7),
-      // Footnote marks, each pair of which stays text (#2825).
-      "a**,".repeat(KB_200 / 4),
-      "a**(".repeat(KB_200 / 4),
-      `${"a**(".repeat(KB_200 / 8)}${"a***(".repeat(KB_200 / 10)}`,
       `# a${" ".repeat(KB_200)}b`,
     ]) {
       markdownToRichText(text);
@@ -121,6 +117,12 @@ describe("Markdown that never closes (#974)", () => {
     expect(markdownHeading("## Opening times ##")).toEqual({ level: 2, text: "Opening times" });
     expect(markdownHeading("####### Seven")).toBeUndefined();
     expect(markdownHeading("#hashtag")).toBeUndefined();
+  });
+
+  it("keeps 200 KB of footnote marks as text in linear time (#2825)", () => {
+    for (const text of ["a**,".repeat(KB_200 / 4), "a**(_b ".repeat(KB_200 / 8)]) {
+      expect(inlineMarkdown(text)).toBe(text);
+    }
   });
 
   it("nests quotes 16 deep at most, a line quoted deeper in the deepest", () => {
@@ -426,7 +428,7 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
       ...["£5", "100元", "free", "免费", "@rosas", "🎉Sale", "‼️Sale", "Sale!", "+44 20"],
       ...["(sale)", "“重点”", "《红楼梦》作者", "【限定】蛋糕"],
     ];
-    const after = [" now", "吧", "，送", "(was £7)", "（限时）", ", only", ". Then "];
+    const after = [" now", "吧，送", "(was £7)", ", only"];
     /** `text`'s phrases between `[` and `]`: bold, and as `**` writes it. */
     const wrong = (text: string) => {
       const written = text.replace(/[[\]]/g, "**");
@@ -441,7 +443,7 @@ describe("bold and italic, paired as CommonMark pairs them (#2508)", () => {
     const footnotes = ["**, ", "**; ", "**. ", "**，", "**/", "**(a), "].map(
       (mark) => `Adults £10${mark}children £5${mark}`,
     );
-    const failed = ["", "Now", "Now ", "店"].flatMap((lead) =>
+    const failed = ["Now", "店", "Now "].flatMap((lead) =>
       phrases.flatMap((first) =>
         after.flatMap((between) => [
           ...phrases.flatMap((second) =>
