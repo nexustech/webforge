@@ -21,8 +21,8 @@ describe("security review customcode-3: sanitizeCustomCode: url() in SVG attribu
   });
 });
 
-// The three tags #2833 lets through inside an SVG, each with what must still come off it.
-describe.each(["linearGradient", "radialGradient", "clipPath"])("a hostile <%s> (#2833)", (tag) => {
+// The two tags #2833 lets through inside an SVG, each with what must still come off it.
+describe.each(["linearGradient", "radialGradient"])("a hostile <%s> (#2833)", (tag) => {
   const cleaned = (attributes: string, inside = "") =>
     sanitizeCustomCode(`<svg><${tag} id="a"${attributes}>${inside}</${tag}></svg>`);
   const BARE = `<svg><${tag} id="a"></${tag}></svg>`;
@@ -36,14 +36,14 @@ describe.each(["linearGradient", "radialGradient", "clipPath"])("a hostile <%s> 
     ' xlink:href="javascript:x()"',
     ' clip-path="url(https://evil.example/c#c)"',
     ' clip-path="url(#c) url(https://evil.example/c#c)"',
-    ...["spreadmethod", "fx", "fy", "fr", "clippathunits", "clip-rule"].map(
-      (name) => ` ${name}="url(https://evil.example/a)"`,
-    ),
+    ...["spreadmethod", "fx", "fy", "fr"].map((name) => ` ${name}="url(https://evil.example/a)"`),
   ])("loses%s", (attributes) => {
     expect(cleaned(attributes)).toBe(BARE);
   });
 
   it.each([
+    '<use href="#b"></use>',
+    '<use xlink:href="https://evil.example/a#b"></use>',
     '<animate attributeName="href" to="javascript:x()"></animate>',
     '<set attributeName="xlink:href" to="javascript:x()"></set>',
     "<script>x()</script>",
@@ -53,13 +53,6 @@ describe.each(["linearGradient", "radialGradient", "clipPath"])("a hostile <%s> 
   ])("loses what's in it: %s", (inside) => {
     expect(cleaned("", inside)).toBe(BARE);
   });
-
-  it.each(['<use href="#b"></use>', '<use xlink:href="https://evil.example/a#b"></use>'])(
-    "loses what's in it, and a clip goes too: %s",
-    (inside) => {
-      expect(cleaned("", inside)).toBe(tag === "clipPath" ? "<svg></svg>" : BARE);
-    },
-  );
 
   it("comes out the same when it's cleaned again", () => {
     const once = cleaned(
@@ -191,7 +184,6 @@ describe("a gradient's link, only to something in the same code (#2892)", () => 
     ['<use href="#b"></use>', ""],
     ['<use xlink:href="#b"></use>', ""],
     ['<rect href="#b"></rect>', "<rect></rect>"],
-    ['<clipPath xlink:href="#b"></clipPath>', "<clipPath></clipPath>"],
     ['<a xlink:href="#b"></a>', "<a></a>"],
   ])("lets no other SVG tag have one: %s", (code, expected) => {
     expect(sanitizeCustomCode(`<svg>${code}</svg>`)).toBe(`<svg>${expected}</svg>`);
@@ -204,53 +196,37 @@ it("drops a web address after a same-document one in clip-path (#2833)", () => {
   ).toBe("<svg><rect></rect></svg>");
 });
 
-// Seven clips of ten shapes, each shape clipped by the next clip, never finished drawing.
-describe("a clip can't be clipped by another (#2833)", () => {
-  const RECT = "<rect></rect>";
-  const BARE = `<svg><clipPath id="a">${RECT}</clipPath></svg>`;
-
+// Clips that clip each other's shapes keep the browser drawing without end, and there are too many
+// ways to clip for a rule against it: an attribute, a style, a class, the site's own CSS.
+describe("no <clipPath> comes out, nor what it holds (#2833)", () => {
   it.each([
-    ["on a shape in it", `<clipPath id="a"><rect clip-path="url(#b)"></rect></clipPath>`],
+    ["as SVG writes it", '<svg><clipPath id="a"><rect/></clipPath></svg>'],
+    ["in lower case", '<svg><clippath id="a"><rect/></clippath></svg>'],
+    ["in capitals", '<SVG><CLIPPATH ID="a"><RECT/></CLIPPATH></SVG>'],
+    ["with nothing in it", '<svg><clipPath id="a"/></svg>'],
+    ["with a clip in it", "<svg><clipPath><clipPath><rect/></clipPath><rect/></clipPath></svg>"],
+    ["never closed", '<svg><clipPath id="a"><rect clip-path="url(#a)"/></svg>'],
+    ["after a tag that isn't kept", "<svg><use><clipPath><rect/></clipPath></use></svg>"],
     [
-      "on a shape in it, in a style",
-      '<clipPath id="a"><rect style="clip-path:url(#b)"/></clipPath>',
+      "with tags that aren't kept in it",
+      "<svg><clipPath><use/><b/><script>x</script></clipPath></svg>",
     ],
-    ["on itself", `<clipPath id="a" clip-path="url(#a)">${RECT}</clipPath>`],
-    ["on itself, in a style", `<clipPath id="a" style="clip-path:url(#b)">${RECT}</clipPath>`],
-    [
-      "in capitals",
-      '<CLIPPATH id="a"><rect CLIP-PATH="URL(#b)" STYLE="CLIP-PATH :URL(#b)"/></CLIPPATH>',
-    ],
-    ["on new lines", '<clipPath id="a"><rect style="\n;\n clip-path\n:\nurl(#b);"/></clipPath>'],
   ])("%s", (_name, code) => {
-    expect(sanitizeCustomCode(`<svg>${code}</svg>`)).toBe(BARE);
+    expect(sanitizeCustomCode(code)).toBe("<svg></svg>");
   });
 
-  it("nor by one round a group or a clip in it, open or closed", () => {
-    const cleaned = sanitizeCustomCode(
-      '<svg><clipPath id="a"><clipPath id="b"></clipPath><g clip-path="url(#c)">' +
-        '<path style="clip-path:url(#c)"><text clip-path="url(#c)">a',
-    );
-    expect(cleaned).toContain("<text>a</text>");
-    expect(cleaned).not.toContain("url(");
-  });
-
-  it("but keeps the rest of the style, and the clips after it", () => {
-    expect(
-      sanitizeCustomCode(
-        '<svg><clipPath id="a"><rect style="fill:red;clip-path:url(#b);stroke:url(#c)"></rect>' +
-          '</clipPath><rect clip-path="url(#a)"></rect><g style="clip-path:url(#a)"></g></svg>',
-      ),
-    ).toBe(
-      '<svg><clipPath id="a"><rect style="fill:red;stroke:url(#c)"></rect>' +
-        '</clipPath><rect clip-path="url(#a)"></rect><g style="clip-path:url(#a)"></g></svg>',
-    );
-  });
-
-  it("with nothing carried over from code whose clip never closed", () => {
-    sanitizeCustomCode('<svg><clipPath id="a"><use href="#b">');
-    const code = '<svg><rect clip-path="url(#a)"></rect><clipPath id="a"></clipPath></svg>';
-    expect(sanitizeCustomCode(code)).toBe(code);
+  // A browser reads these as SVG's own only inside an `<svg>`, so there they must not show.
+  it.each([
+    ["outside an SVG", "<clipPath><p>a</p></clipPath>"],
+    ["in a title", "<svg><title><clipPath><p>a</p></clipPath></title></svg>"],
+    ["in a template", "<svg><template><clipPath><rect/></clipPath></template></svg>"],
+    ["round an SVG", "<clipPath><svg><clipPath><rect/></clipPath></svg></clipPath>"],
+    ["with a prefix", "<svg><svg:clipPath><rect/></svg:clipPath></svg>"],
+    ["written as text", "<svg><text>&lt;clipPath&gt;</text></svg>"],
+  ])("%s", (_name, code) => {
+    const cleaned = sanitizeCustomCode(code);
+    expect(cleaned).not.toMatch(/<[^>]*clippath/i);
+    expect(sanitizeCustomCode(cleaned)).toBe(cleaned);
   });
 });
 

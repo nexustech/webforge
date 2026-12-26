@@ -7,6 +7,11 @@ import sanitizeHtml from "sanitize-html";
  *
  * Each is written as the parser hands it over, or it never matches: inside an `<svg>` that's with
  * SVG's own capitals (`linearGradient`), and everywhere else in lower case (#2833).
+ *
+ * `clipPath` is left out on purpose, so a clipped shape shows uncut here and right on the website:
+ * a few clips, each clipping the shapes of the one before, keep the browser drawing without end,
+ * and the editor with it. A rule against that can't hold, as a class or the site's own CSS can
+ * clip too (PR 2962).
  */
 export const CUSTOM_CODE_TAGS: readonly string[] = [
   // Structure and text.
@@ -20,7 +25,7 @@ export const CUSTOM_CODE_TAGS: readonly string[] = [
   // Inline SVG's shapes: not its links (`a`, `use`), animations (`animate`, `set`), images or
   // foreign objects, any of which can carry a script or a request.
   ...["svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text"],
-  ...["tspan", "defs", "title", "desc", "linearGradient", "radialGradient", "stop", "clipPath"],
+  ...["tspan", "defs", "title", "desc", "linearGradient", "radialGradient", "stop"],
 ];
 
 /** The SVG attributes a shape is drawn with, in lower case, as the parser hands over every one. */
@@ -29,7 +34,7 @@ const SVG_ATTRIBUTES = [
   ...["stroke-linecap", "stroke-linejoin", "stroke-opacity", "opacity", "transform", "d", "cx"],
   ...["cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "width", "height"],
   ...["offset", "stop-color", "stop-opacity", "gradientunits", "gradienttransform", "clip-path"],
-  ...["spreadmethod", "fx", "fy", "fr", "clippathunits", "clip-rule"],
+  ...["spreadmethod", "fx", "fy", "fr"],
   ...["stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit", "preserveaspectratio"],
   ...["text-anchor", "dominant-baseline", "dx", "dy", "font-family", "font-size", "font-style"],
   ...["font-weight", "letter-spacing"],
@@ -138,69 +143,6 @@ export const CUSTOM_CODE_ATTRIBUTES: Readonly<Record<string, string[]>> = {
   radialGradient: GRADIENT_LINKS,
 };
 
-const TRANSFORM_TAGS: Readonly<Record<string, sanitizeHtml.Transformer>> = {
-  linearGradient: gradient,
-  radialGradient: gradient,
-  // A link to a new tab can't reach back into the page that opened it.
-  a: (tagName, attribs) => {
-    const { target, rel: _rel, ...rest } = attribs;
-    return {
-      tagName,
-      attribs: target === "_blank" ? { ...rest, target, rel: "noopener noreferrer" } : rest,
-    };
-  },
-};
-
-/** A style without its `clip-path`, or nothing when that was all of it. */
-const unclippedStyle = (style: string): string | undefined =>
-  style
-    .split(";")
-    .filter((part) => !/^\s*clip-path\s*:/i.test(part))
-    .join(";")
-    .trim() || undefined;
-
-/** Every tag's attributes, checked. `inClip` is whether it's a `<clipPath>` or in one. */
-const checked =
-  (inClip: () => boolean): sanitizeHtml.Transformer =>
-  (tagName, attribs) => {
-    const { style, ...rest } = attribs;
-    const kept = Object.fromEntries(
-      Object.entries(rest).filter(
-        ([name, value]) =>
-          !SVG_ATTRIBUTE_NAMES.has(name) ||
-          !(riskyAttribute(value) || (name === "clip-path" && inClip())),
-      ),
-    );
-    if (style === undefined || riskyStyle(style)) return { tagName, attribs: kept };
-    const safe = inClip() ? unclippedStyle(style) : style;
-    return { tagName, attribs: safe === undefined ? kept : { ...kept, style: safe } };
-  };
-
-/**
- * What a drawing's clips need of the code round them, for one piece of code:
- * - A clip isn't clipped by another. Each level multiplies the work, so a few thousand characters
- *   could keep the browser drawing without end, and the editor with it.
- * - A clip that had a `<use>`, as Adobe Illustrator writes every one, goes whole. Without what the
- *   `<use>` brought it would hide all it clips; without the clip, that shows uncut.
- */
-const clipOptions = (): sanitizeHtml.IOptions => {
-  /** Whether each `<clipPath>` that's open has had a `<use>`, the innermost last. */
-  const open: boolean[] = [];
-  let lostUse = false;
-  return {
-    onOpenTag: (name) => {
-      if (name === "clipPath") open.push(false);
-      else if (name === "use" && open.length > 0) open[open.length - 1] = true;
-    },
-    onCloseTag: (name) => {
-      if (name === "clipPath") lostUse = open.pop() ?? false;
-    },
-    // Asked as each tag closes, straight after `onCloseTag`.
-    exclusiveFilter: ({ tag }) => tag === "clipPath" && lostUse,
-    transformTags: { ...TRANSFORM_TAGS, "*": checked(() => open.length > 0) },
-  };
-};
-
 const OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [...CUSTOM_CODE_TAGS],
   allowedAttributes: CUSTOM_CODE_ATTRIBUTES,
@@ -215,8 +157,34 @@ const OPTIONS: sanitizeHtml.IOptions = {
   nonTextTags: [
     ...["script", "style", "textarea", "option", "noscript", "template", "iframe", "object"],
     ...["xmp", "noembed", "noframes", "plaintext", "math"],
+    // Its shapes would be painted over what they clip.
+    "clipPath",
   ],
   parser: { lowerCaseAttributeNames: true },
+  transformTags: {
+    "*": (tagName, attribs) => {
+      const { style, ...rest } = attribs;
+      const kept = Object.fromEntries(
+        Object.entries(rest).filter(
+          ([name, value]) => !SVG_ATTRIBUTE_NAMES.has(name) || !riskyAttribute(value),
+        ),
+      );
+      return {
+        tagName,
+        attribs: style === undefined || riskyStyle(style) ? kept : { ...kept, style },
+      };
+    },
+    linearGradient: gradient,
+    radialGradient: gradient,
+    // A link to a new tab can't reach back into the page that opened it.
+    a: (tagName, attribs) => {
+      const { target, rel: _rel, ...rest } = attribs;
+      return {
+        tagName,
+        attribs: target === "_blank" ? { ...rest, target, rel: "noopener noreferrer" } : rest,
+      };
+    },
+  },
 };
 
 /**
@@ -225,5 +193,5 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * addresses, risky styles). The export writes the code as it is (`RenderContext.rawCustomCode`).
  */
 export function sanitizeCustomCode(code: string): string {
-  return sanitizeHtml(code, { ...OPTIONS, ...clipOptions() });
+  return sanitizeHtml(code, OPTIONS);
 }

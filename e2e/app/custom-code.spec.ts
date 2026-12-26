@@ -39,7 +39,7 @@ test("adds Custom Code in Advanced mode, shows its HTML without scripts, keeps i
   await expect(item("Custom Code")).toHaveCount(0);
 });
 
-/** A drawing with a gradient by attribute, one in a style by way of another, and a clip. */
+/** A drawing with a gradient by attribute, one in a style by way of another, and a clip, which isn't kept. */
 const DRAWING =
   '<svg id="drawing" viewBox="0 0 90 30" width="90"><defs>' +
   '<linearGradient id="a" gradientUnits="userSpaceOnUse" x2="30"><stop stop-color="red"/>' +
@@ -60,7 +60,7 @@ test.describe(() => {
     },
   });
 
-  test("shows an SVG's gradients and clips, which ask for nothing (#2833, #2892)", async ({
+  test("shows an SVG's gradients, which ask for nothing, and what it clips uncut (#2833, #2892)", async ({
     page,
   }) => {
     const { canvas } = editor(page);
@@ -70,26 +70,26 @@ test.describe(() => {
     // What the browser made of the cleaned code: SVG's own elements, their attributes read.
     const read = await drawing.evaluate((svg) => {
       const byId = (id: string) => svg.querySelector(`#${id}`);
-      const [linear, radial, clip] = [byId("a"), byId("b"), byId("c")];
+      const [linear, radial] = [byId("a"), byId("b")];
       return {
-        kinds: [linear, radial, clip].map((element) => element?.constructor.name),
+        kinds: [linear, radial].map((element) => element?.constructor.name),
         units: linear?.getAttribute("gradientUnits"),
-        clipUnits: clip?.getAttribute("clipPathUnits"),
+        clips: svg.querySelectorAll("clipPath, circle").length,
         from: radial?.getAttribute("href"),
         fills: [...svg.querySelectorAll(":scope > rect")].map((rect) => {
-          const { fill, stroke, clipPath } = getComputedStyle(rect);
-          return [fill, stroke, clipPath];
+          const { fill, stroke } = getComputedStyle(rect);
+          return [fill, stroke];
         }),
       };
     });
     expect(read).toEqual({
-      kinds: ["SVGLinearGradientElement", "SVGRadialGradientElement", "SVGClipPathElement"],
+      kinds: ["SVGLinearGradientElement", "SVGRadialGradientElement"],
       units: "userSpaceOnUse",
-      clipUnits: "objectBoundingBox",
+      clips: 0,
       from: "#a",
       fills: [
-        ['url("#a")', "none", 'url("#c")'],
-        ['url("#b")', 'url("#a")', 'url("#c")'],
+        ['url("#a")', "none"],
+        ['url("#b")', 'url("#a")'],
       ],
     });
 

@@ -37,8 +37,8 @@ export const CustomCode: Story = {
 
 /**
  * A drawing with everything that decides its look (#2833, #2892): a linear and a radial gradient,
- * a clip, a gradient set in a style whose colours come from another, a dashed line, and text
- * centred on its place. The second square's clip cuts it to a circle.
+ * a gradient set in a style whose colours come from another, a dashed line, and text centred on
+ * its place. The second square's clip isn't kept, so it shows uncut, and nothing over it.
  */
 const DRAWING = `<svg viewBox="0 0 320 110" width="320" role="img" aria-label="A drawing">
   <defs>
@@ -54,7 +54,7 @@ const DRAWING = `<svg viewBox="0 0 320 110" width="320" role="img" aria-label="A
   <text x="160" y="104" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Rosa’s Bakery</text>
 </svg>`;
 
-/** Custom Code holding a drawing, which looks here as it does on the website. */
+/** Custom Code holding a drawing, as the editor shows it: right but for the clip. */
 export const CustomCodeDrawing: Story = {
   args: {
     nodes: [

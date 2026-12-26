@@ -122,39 +122,35 @@ describe("sanitizeCustomCode (2.11)", () => {
     expect(sanitizeCustomCode(code)).toBe(code);
   });
 
-  it("keeps a drawing's gradients and clips, with what they're drawn with (#2833)", () => {
+  it("keeps a drawing's gradients, with what they're drawn with (#2833)", () => {
     const code =
       '<svg viewBox="0 0 90 30"><defs>' +
       '<linearGradient id="l" x1="0" x2="1" gradientUnits="objectBoundingBox" spreadMethod="reflect">' +
       '<stop offset="0" stop-color="red"></stop></linearGradient>' +
       '<radialGradient id="r" cx=".5" fx=".2" fy=".3" fr=".1" gradientTransform="rotate(9)">' +
-      '<stop offset="1" stop-color="blue"></stop></radialGradient>' +
-      '<clipPath id="c" clipPathUnits="objectBoundingBox"><path d="M0 0h1v1z" clip-rule="evenodd">' +
-      "</path></clipPath></defs>" +
-      '<g clip-path="url(#c)"><rect fill="url(#l)"></rect><rect fill="url(#r)"></rect></g></svg>';
+      '<stop offset="1" stop-color="blue"></stop></radialGradient></defs>' +
+      '<g><rect fill="url(#l)"></rect><rect fill="url(#r)"></rect></g></svg>';
 
     // Attributes come out in lower case: the browser's parser gives SVG's their capitals back.
     const lowerCased = code.replace(
-      /viewBox|gradientUnits|spreadMethod|gradientTransform|clipPathUnits/g,
+      /viewBox|gradientUnits|spreadMethod|gradientTransform/g,
       (name) => name.toLowerCase(),
     );
     expect(sanitizeCustomCode(code)).toBe(lowerCased);
   });
 
-  // Its `<use>` can't stay, and a clip with nothing in it would hide the whole drawing.
-  it("shows a shape uncut when its clip is written as Adobe Illustrator does (#2833)", () => {
-    expect(
-      sanitizeCustomCode(
-        '<svg><defs><rect id="SVGID_1_" width="50" height="50"></rect></defs>' +
-          '<clipPath id="SVGID_2_">\n<use xlink:href="#SVGID_1_" style="overflow:visible;"/>\n' +
-          '</clipPath><clipPath id="c"><rect></rect></clipPath>' +
-          '<g clip-path="url(#SVGID_2_)"><rect fill="red"></rect></g></svg>',
-      ),
-    ).toBe(
-      '<svg><defs><rect id="SVGID_1_" width="50" height="50"></rect></defs>' +
-        '<clipPath id="c"><rect></rect></clipPath>' +
-        '<g clip-path="url(#SVGID_2_)"><rect fill="red"></rect></g></svg>',
-    );
+  // Its clip isn't kept, nor painted over it as a shape of its own.
+  it.each([
+    [
+      "as Adobe Illustrator writes it",
+      '<clipPath id="c">\n<use xlink:href="#d" style="overflow:visible;"/>\n</clipPath>',
+    ],
+    ["with a shape", '<clipPath id="c" clipPathUnits="userSpaceOnUse"><rect></rect></clipPath>'],
+  ])("shows a clipped drawing uncut, its clip %s (#2833)", (_name, clip) => {
+    const drawing =
+      '<g clip-path="url(#c)"><rect fill="red"></rect></g>' +
+      '<rect style="fill:url(#a);clip-path:url(#c)"></rect></svg>';
+    expect(sanitizeCustomCode(`<svg>${clip}${drawing}`)).toBe(`<svg>${drawing}`);
   });
 
   it("keeps a dashed line, and a drawing's text where and as it's set (#2892)", () => {
