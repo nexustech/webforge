@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { listEditorPanel } from "@webforge/tools/scaffold/panel";
 import {
   addHelpTopic,
@@ -19,7 +19,7 @@ import {
   STRINGS_FILES,
   stringKeys,
 } from "@webforge/tools/scaffold/plan";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyEdits, main, planFor, scaffold } from "./scaffold.js";
 
 // `pnpm scaffold` (2.20, B7). That what it writes passes `pnpm check` and draws in Storybook was
@@ -170,6 +170,13 @@ describe("scaffold's ? topics", () => {
 });
 
 describe("scaffold on the repository's files", () => {
+  // The first read of every strings file, which most plans check their keys against, is by far the
+  // slowest part of these (#2929): on a computer with no time to spare, the first test to make it
+  // ran out of time. It's made here, with a limit of its own, so none of theirs pays for it.
+  beforeAll(() => {
+    stringKeys(REPO);
+  }, scaledTestTimeout(60_000));
+
   // Each edit finds its place in the files as they are now, without writing anything: a file
   // changed so a scaffold can't find its place fails here.
   const plans = {
@@ -186,14 +193,9 @@ describe("scaffold on the repository's files", () => {
   };
 
   for (const [what, plan] of Object.entries(plans)) {
-    // Quarantined outside CI (#2929): the panel's ran out of its 15 seconds once, in a full local
-    // run on a machine whose processors were all busy.
-    it.skipIf(what === "panel" && process.env.CI === undefined)(
-      `finds the places a ${what} goes`,
-      () => {
-        expect(Object.keys(applyEdits(plan(), REPO)).length).toBeGreaterThan(0);
-      },
-    );
+    it(`finds the places a ${what} goes`, () => {
+      expect(Object.keys(applyEdits(plan(), REPO)).length).toBeGreaterThan(0);
+    });
   }
 
   it("knows the strings' keys", () => {
