@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Locator } from "@playwright/test";
 import { SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
-import type { NodeDoc, SiteDoc, StoredComponent } from "@webforge/model";
+import type { MediaId, NodeDoc, SiteDoc, StoredComponent } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
+import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas, showDevice } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
 import { editor } from "./editor.js";
@@ -205,6 +206,91 @@ test("keeps what it draws inside its place on the page", async ({ page, relaunch
     const [text, place] = [await heading.part.boundingBox(), await heading.place.boundingBox()];
     expect((text?.y ?? 0) - (place?.y ?? 0)).toBeGreaterThan(4);
   }).toPass();
+});
+
+fixture.describe("What a component has only a place for", () => {
+  const PHOTO_CARD = storedOwn(
+    "photocard0000000",
+    "Photo card",
+    `return (
+      <div className="p-4">
+        <Picture value={photo} className="h-40 w-full object-cover" sizes="50vw" />
+        <h2>{title}</h2>
+        {blurb && <RichText value={blurb} />}
+        <Link value={more} className="btn">Read more</Link>
+      </div>
+    );`,
+  );
+  const PHOTO = "photo" as MediaId;
+  fixture.use({
+    siteFile: {
+      name: "Rosa's Bakery",
+      build: (site, store) => {
+        const { hash } = store.putAsset({
+          mediaId: PHOTO,
+          data: heroPhoto(),
+          mime: "image/jpeg",
+          width: 1200,
+          height: 800,
+          originalName: "shop.jpg",
+        });
+        site.media[PHOTO] = {
+          id: PHOTO,
+          kind: "image",
+          hash,
+          name: "shop",
+          fileName: "shop.jpg",
+          mimeType: "image/jpeg",
+          width: 1200,
+          height: 800,
+          alt: "Our shop",
+        };
+        site.components[PHOTO_CARD.id] = PHOTO_CARD;
+        contentOf(site).unshift(
+          testNode(PHOTO_CARD.type, "first", {
+            title: "First",
+            blurb: '<p>Open <span class="bg-secondary/30">today</span></p>',
+            photo: { mediaId: PHOTO, alt: "Rosa at the counter" },
+            more: { kind: "page", pageId: site.homePageId },
+          }),
+          testNode(PHOTO_CARD.type, "second", { title: "Second", blurb: "" }),
+        );
+      },
+    },
+  });
+
+  fixture(
+    "shows the picture, the link and the text it has now (#2163)",
+    async ({ page, relaunch }) => {
+      const kept = editor(page).canvas.getByText("keep the code in “Photo card”");
+      await expect(kept.first()).toBeVisible();
+      await trustSources(page, [PHOTO_CARD.source]);
+      const { page: again } = await relaunch();
+      const { canvas, right } = editor(again);
+      const card = (title: string) =>
+        canvas.locator(".wf-own").filter({ has: canvas.getByRole("heading", { name: title }) });
+
+      const picture = card("First").getByRole("img", { name: "Rosa at the counter" });
+      await expect
+        .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
+      await expect(picture).toHaveCSS("object-fit", "cover");
+      await expect(card("First").getByText("Read more")).toHaveAttribute("href", /./);
+      // A highlight's class is in the text alone, not in what the component drew.
+      const highlighted = card("First").getByText("today");
+      await expect(highlighted).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+      // The other has the same component, and nothing in those fields yet.
+      await expect(card("Second").getByText("No image yet")).toBeVisible();
+      await expect(card("Second").getByText("Read more")).not.toHaveAttribute("href", /./);
+
+      // The Edit panel changes them, and what's drawn follows.
+      await clickOnCanvas(card("Second").getByRole("heading"));
+      const blurb = right.getByRole("textbox", { name: "Blurb" });
+      await blurb.fill("Closed on Mondays");
+      await expect(card("Second").getByText("Closed on Mondays")).toBeVisible();
+    },
+  );
 });
 
 fixture.describe("Components that never finish drawing", () => {

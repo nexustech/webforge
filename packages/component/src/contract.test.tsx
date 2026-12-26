@@ -9,6 +9,7 @@ import {
   type DEFINED_FIELD_OPTIONS,
   type DEFINED_ITEM_OPTIONS,
   definedDescriptorSchema,
+  drawnValues,
 } from "@webforge/site-components/catalogue-data";
 import * as react from "react";
 import * as jsxRuntime from "react/jsx-runtime";
@@ -20,7 +21,7 @@ import typedExample from "./example.test-helper.js";
 import { readComponent } from "./host.js";
 import * as component from "./index.js";
 
-const { defineCustomComponent } = component;
+const { defineCustomComponent, Picture } = component;
 
 const read = (file: string) =>
   readFileSync(join(import.meta.dirname, file), "utf8").replaceAll("\r\n", "\n");
@@ -39,9 +40,9 @@ function readOf(exported: unknown) {
   return made;
 }
 
-/** The HTML `element` draws, but for the classes of `RichText`'s wrapper (host.test.tsx has those). */
+/** The HTML `element` draws, but for the classes of `RichText`'s place (placed.test.tsx has those). */
 const drawn = (element: react.ReactElement) =>
-  renderToStaticMarkup(element).replace(/<div class="contents [^"]*">/g, "<div>");
+  renderToStaticMarkup(element).replace(/ class="contents [^"]*"/g, "");
 
 /** What a component may import, as the hidden view gives it. */
 const MODULES = {
@@ -66,9 +67,11 @@ describe("the contract's types and the module's code (#2803)", () => {
     );
 
     expect(Object.keys(component).sort()).toEqual(declared.sort());
-    expect(declared).toEqual(["RichText", "defineCustomComponent"]);
+    expect(declared).toEqual(["Link", "Picture", "RichText", "defineCustomComponent"]);
     expect([...code.matchAll(/export (?:type|interface) (\w+)/g)].map(([, name]) => name)).toEqual([
       "RichTextValue",
+      "PictureValue",
+      "LinkValue",
       "CustomComponent",
     ]);
     // A .d.ts exports every name in it without this line.
@@ -79,7 +82,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "0800e2b78c06a444" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "0b6da81e189bffb8" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
@@ -122,9 +125,10 @@ describe("the contract's types and the check main makes (#2803)", () => {
   it("both take a component with every kind and option, which draws", () => {
     const { descriptor, draw } = readOf(everyKind);
 
-    expect(definedDescriptorSchema.parse(descriptor)).toEqual(descriptor);
-    expect(drawn(draw(descriptor.defaults as Record<string, unknown>))).toBe(
-      '<div class="sm lg">HELLO 2026-12-24<div><p>Some <b>bold</b> text</p></div><p class="sm">One</p></div>',
+    const parsed = definedDescriptorSchema.parse(descriptor);
+    expect(parsed).toEqual(descriptor);
+    expect(drawn(draw(drawnValues(parsed, {})))).toBe(
+      '<div class="sm lg">HELLO 2026-12-24<div data-wf-field="blurb"></div><img data-wf-field="-"/><a>More</a><p class="sm">One</p></div>',
     );
   });
 });
@@ -141,9 +145,8 @@ describe("the contract's example, which an AI app copies", () => {
 
     // The same component as the one whose types are checked.
     expect(descriptor).toEqual(readOf(typedExample).descriptor);
-    const { defaults } = definedDescriptorSchema.parse(descriptor);
-    expect(drawn(draw(defaults))).toBe(
-      '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div><p>Everything is baked here each morning.</p></div><ul><li>Sourdough: £4</li></ul></section>',
+    expect(drawn(draw(drawnValues(definedDescriptorSchema.parse(descriptor), {})))).toBe(
+      '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div data-wf-field="blurb"></div><ul><li>Sourdough: £4</li></ul></section>',
     );
   });
 });
@@ -155,9 +158,23 @@ describe("a component the types refuse", () => {
   it("has a kind, an option or a default the contract doesn't offer", () => {
     defineCustomComponent({
       ...about,
-      // @ts-expect-error Pictures come with C5 (#2163).
       fields: { photo: { kind: "media", label: "Photo" } },
+      // @ts-expect-error A picture has no default, as a component can't know a site's pictures.
       defaults: { photo: "x" },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: { more: { kind: "link", label: "More" }, title },
+      // @ts-expect-error Nor has a link, and the other fields still have theirs.
+      defaults: { more: "about", title: "x" },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: { more: { kind: "link", label: "More" }, title },
+      // @ts-expect-error A field that has a default says it.
+      defaults: {},
       render: () => null,
     });
     defineCustomComponent({
@@ -331,6 +348,21 @@ describe("a component the types refuse", () => {
       // @ts-expect-error It has no such field.
       render: ({ titel }) => titel,
     });
+    defineCustomComponent({
+      ...about,
+      fields: { photo: { kind: "media", label: "Photo" }, more: { kind: "link", label: "More" } },
+      defaults: {},
+      render: ({ photo, more }) => (
+        <>
+          {/* @ts-expect-error A link's value isn't a picture's. */}
+          <Picture value={more} />
+          {/* @ts-expect-error A picture's value says nothing of where it is. */}
+          <img src={photo} alt="" />
+          {/* @ts-expect-error The alt text is the person's own. */}
+          <Picture value={photo} alt="A cake" />
+        </>
+      ),
+    });
     const printed = defineCustomComponent({
       ...about,
       fields: { blurb: { kind: "richtext", label: "Blurb" } },
@@ -340,7 +372,7 @@ describe("a component the types refuse", () => {
     });
 
     // And React refuses it, so its tags never show as text.
-    expect(() => renderToStaticMarkup(readOf(printed).draw({ blurb: "<p>Hi</p>" }))).toThrow(
+    expect(() => renderToStaticMarkup(readOf(printed).draw({ blurb: true }))).toThrow(
       "Objects are not valid as a React child",
     );
   });

@@ -172,6 +172,27 @@ describe("siteClasses", () => {
     expect(classes).not.toContain("bg-amber-200");
   });
 
+  it("collects the classes the canvas puts in one of the site's own components (#2163)", () => {
+    const card = testComponent("photocard0000000", {
+      place: "section",
+      fields: {
+        photo: { kind: "media", label: "Photo" },
+        blurb: { kind: "richtext", label: "Blurb" },
+      },
+      defaults: { blurb: "" },
+    });
+    const site = structuredClone(starterSite());
+    site.components[card.id] = card;
+    const blurb = '<p><span class="bg-secondary/30">Open</span></p>';
+    site.pages[site.homePageId]?.doc.content.push(testNode(card.type, "card", { blurb }));
+    const session = sessionWith(site);
+
+    const classes = siteClasses(session.history.document.getState(), session);
+    // A highlight in its text, and the hint an empty picture shows.
+    expect(classes).toContain("bg-secondary/30");
+    expect(classes).toContain("border-dashed");
+  });
+
   it("collects an Image's classes as the canvas shows it, with or without its picture (#371)", () => {
     const session = sessionWith();
     session.history.run("Added Images", (draft) => {

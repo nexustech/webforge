@@ -1,6 +1,6 @@
 import type { StoredComponent } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { drawnValues } from "./drawn-values.js";
+import { drawnValues, placedValue } from "./drawn-values.js";
 
 const descriptor: Pick<StoredComponent["descriptor"], "fields" | "defaults"> = {
   fields: {
@@ -25,17 +25,20 @@ const descriptor: Pick<StoredComponent["descriptor"], "fields" | "defaults"> = {
   },
 };
 
+/** What it's drawn with as a new one: of its rich text, only that there is some (#2163). */
+const DRAWN = { ...descriptor.defaults, blurb: true };
+
 const prices = (items: unknown) => drawnValues(descriptor, { prices: items }).prices;
 
 describe("drawnValues (6.23)", () => {
   it("gives each field's default where there's no value", () => {
-    expect(drawnValues(descriptor, {})).toEqual(descriptor.defaults);
+    expect(drawnValues(descriptor, {})).toEqual(DRAWN);
   });
 
   it("gives the element's own values, and nothing that isn't a field", () => {
     const props = { title: "", shown: false, id: "e1", lookColor: "red", constructor: "x" };
     expect(drawnValues(descriptor, props)).toEqual({
-      ...descriptor.defaults,
+      ...DRAWN,
       title: "",
       shown: false,
     });
@@ -43,7 +46,7 @@ describe("drawnValues (6.23)", () => {
 
   it("gives the default for a value its field can't hold", () => {
     const props = { title: 3, tone: "loud", shown: "yes", blurb: null, prices: "none" };
-    expect(drawnValues(descriptor, props)).toEqual(descriptor.defaults);
+    expect(drawnValues(descriptor, props)).toEqual(DRAWN);
   });
 
   it("gives one value where an older Webforge kept one for each device", () => {
@@ -51,13 +54,35 @@ describe("drawnValues (6.23)", () => {
     expect(drawnValues(descriptor, props).tone).toBe("plain");
   });
 
-  it("cleans rich text, the default's too", () => {
+  it("says of rich text, a picture and a link only whether there is one (#2163)", () => {
+    const placed = {
+      fields: {
+        blurb: { kind: "richtext", label: "Blurb" },
+        photo: { kind: "media", label: "Photo" },
+        more: { kind: "link", label: "More" },
+      },
+      defaults: { blurb: "<p>Baked here</p>" },
+    } as const;
+    const none = { blurb: false, photo: false, more: false };
+
+    expect(drawnValues(placed, {})).toEqual({ ...none, blurb: true });
+    for (const blurb of ["", "<p></p>", "<p>&nbsp;</p>", "<script>x()</script>"]) {
+      expect(drawnValues(placed, { blurb, photo: "cake", more: "" }), blurb).toEqual(none);
+    }
+    const more = { kind: "url", href: "https://example.com" };
+    expect(drawnValues(placed, { photo: { mediaId: "cake" }, more })).toEqual({
+      blurb: true,
+      photo: true,
+      more: true,
+    });
+  });
+
+  it("puts in what it says there is, rich text cleaned, the default's too (#2163)", () => {
+    const blurb = { kind: "richtext", label: "Blurb" } as const;
     const unsafe = '<p onclick="x()">Hi<script>x()</script></p>';
-    expect(drawnValues(descriptor, { blurb: unsafe }).blurb).toBe("<p>Hi</p>");
-    const { fields, defaults } = descriptor;
-    expect(drawnValues({ fields, defaults: { ...defaults, blurb: unsafe } }, {}).blurb).toBe(
-      "<p>Hi</p>",
-    );
+    expect(placedValue(blurb, unsafe, "")).toBe("<p>Hi</p>");
+    expect(placedValue(blurb, undefined, unsafe)).toBe("<p>Hi</p>");
+    expect(placedValue({ kind: "text", label: "Title" }, "Hi", "")).toBeUndefined();
   });
 
   it("takes a list item by item: a bad value, or something that's no item, loses no other", () => {

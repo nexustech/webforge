@@ -120,6 +120,8 @@ So:
 
 ### 7. What a drawn component's HTML may hold
 
+_Amended 27 Dec 2026 (6.25, #2163): the tokens, the cleaning and what is widened are as [the last amendment](#amendment-27-dec-2026-625-2163-pictures-links-and-rich-text-in-a-drawing) says, which wins where this differs._
+
 **A value that needs the site's files or pages arrives as a token** that the pipeline replaces after the draw, as the view loads nothing but its own scheme:
 
 - **Pictures:** an asset id, which the pipeline writes as the same `<picture>`, WebP and fallback that built-in elements get. The component sees `{ alt, width, height }` and a token for the source.
@@ -383,3 +385,23 @@ Measured in CI, on unpackaged Electron (24 Dec 2026):
 - **A drawing waits for the CSS its classes need,** a second at the most for each element, so it's never seen unstyled first. Its classes are compiled at once, or together with others' as soon as a compile under way ends.
 - **An element with nothing to show says why in its place:** not drawn yet, code not confirmed, values it can't be drawn with, its code at fault, a newer version's, or nothing left once cleaned. Main's own trouble (a view or the compiler that didn't start) is none of these: the last drawing stays, and it's asked for once more after a minute, then as the page changes.
 - **A website still leaves them out,** and an export's report says so, until C5 (#2163).
+
+## Amendment, 27 Dec 2026 (6.25, #2163): pictures, links and rich text in a drawing
+
+Point 7 as built. It says how a value that needs the site's files or pages gets into a drawing, and what a drawing may hold.
+
+- **A token is the name of a field, not an asset's or a page's id.** `<Picture>`, `<Link>` and `<RichText>` draw a place that names its field: `<img data-wf-field="photo">`, `<a data-wf-field="more">`, `<div data-wf-field="blurb">`. After the draw and the cleaning, Webforge puts the element's own value there (`filledDrawing`, in `packages/site-components`), on the canvas and in a build alike. So:
+  - one draw serves every page, and changing a picture, a link or a text draws nothing again;
+  - a component that writes a place by hand gets no more than its own field's value;
+  - `srcset`, `<picture>`, `<source>` and `loading` aren't let through the cleaning at all, as only Webforge writes them, after it.
+- **A component learns only whether there is one.** Each value is an object React refuses to print, and `undefined` while its field is empty. A picture's width, height and alt text aren't given to it: no component has needed them, and they can come with a later number.
+- **A picture and a link have no default,** as a component can't know a site's pictures or pages. They start empty.
+- **The alt text is always the person's own,** whatever a component writes. An empty picture shows the canvas's hint, and nothing on the website. An empty link still shows what's in it, going nowhere.
+- **Site Settings tokens are dropped** until a component's field can be bound to a setting, as nothing would use them.
+- **The cleaning is stricter than Custom Code's,** which it starts from (`cleanOwnHtml`), as nothing cleans a drawing again on its way to a visitor. The canvas and the website get the same:
+  - a component's own `<a href>` goes only to `mailto:`, `tel:` or `#…`, and its own `<img src>` is only `data:`. Anywhere else is a field's, where its owner can change it and Site Check reads it;
+  - a class that names an address is dropped, and so is one that styles the page round the component: a variant in brackets that doesn't start with `&` or `@`, and the daisyUI classes that style `:root`. A test compiles every class and fails if that list is out of date;
+  - ids, and what refers to them, start with the element's id, so two copies of a component don't share them.
+- **Clips aren't supported.** `<clipPath>` stays out of the cleaning, as clips that clip each other keep Chromium drawing without end and no rule against that holds (PR 2962). A clipped shape shows uncut on the canvas and on the website, which the contract says and #2166's check names.
+- **`<button>` and the behaviours' `data-wf-*`** come with those behaviours (C6, #2164).
+- **A field in a list's item** will be named `list/item/field` (#2942), which no field's name can be, so today's names stay as they are.

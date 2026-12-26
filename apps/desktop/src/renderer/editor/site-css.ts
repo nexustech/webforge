@@ -19,6 +19,7 @@ import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
+  fillClasses,
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
@@ -194,13 +195,20 @@ function keptCollect(
 }
 
 /**
- * The Advanced classes typed for the site's own components in `nodes`, which render nothing here:
- * the canvas puts them on what each drew, whose own classes come with the drawing (C4).
+ * The classes of the site's own components in `nodes`, which render nothing here, but for those of
+ * what each drew, which come with the drawing (C4): the Advanced ones typed for them, and those of
+ * the rich text and pictures the canvas puts in (#2163).
  */
-function typedForOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): string[] {
+function classesOfOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): string[] {
   return [...eachNode(nodes)]
-    .filter(({ node }) => library.components[node.type]?.stored !== undefined)
-    .flatMap(({ node }) => node.props.advanced?.className?.split(/\s+/) ?? [])
+    .flatMap(({ node }) => {
+      const def = library.components[node.type];
+      if (def?.stored === undefined) return [];
+      return [
+        ...(node.props.advanced?.className?.split(/\s+/) ?? []),
+        ...fillClasses(def, node.props),
+      ];
+    })
     .filter((name) => name !== "");
 }
 
@@ -224,7 +232,7 @@ function listCollect(
   const collected = {
     library,
     looks,
-    classes: [...html.flatMap(classesOfHtml), ...typedForOwn(nodes, library)],
+    classes: [...html.flatMap(classesOfHtml), ...classesOfOwn(nodes, library)],
     ids: html.flatMap(idsOfHtml),
   };
   classesOfList.set(nodes, collected);

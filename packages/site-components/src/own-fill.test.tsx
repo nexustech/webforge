@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import type { ComponentDef } from "./component-def.js";
+import { filledDrawing } from "./own-drawing.js";
+import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
+import type { RenderContext, ResolvedImage } from "./schema.js";
+
+const DEF: Pick<ComponentDef, "fields" | "defaults" | "place"> = {
+  place: "section",
+  fields: {
+    title: { kind: "text", label: "Title" },
+    blurb: { kind: "richtext", label: "Blurb" },
+    photo: { kind: "media", label: "Photo" },
+    more: { kind: "link", label: "More" },
+  },
+  defaults: { title: "Hi", blurb: "<p>Default</p>" },
+};
+
+const CAKE: ResolvedImage = {
+  sources: [{ type: "image/webp", srcset: "cake-640.webp 640w, cake-1920.webp 1920w" }],
+  src: "../images/cake.jpg",
+  fallback: { type: "image/jpeg", srcset: "cake-640.jpg 640w" },
+  windowWide: { sources: [], fallback: { type: "image/jpeg", srcset: "cake-3840.jpg 3840w" } },
+  width: 1200,
+  height: 800,
+  alt: "A cake",
+};
+
+/** What a page in a folder is built with. */
+const PAGE: RenderContext = {
+  ...EDITOR_RENDER_CONTEXT,
+  image: (id) => (id === "cake" ? CAKE : null),
+  href: (link) =>
+    link.kind === "page" ? "../about.html" : link.kind === "url" ? link.href : "../files/menu.pdf",
+};
+
+const filled = (
+  html: string,
+  values: Readonly<Record<string, unknown>> = {},
+  context: Partial<RenderContext> = {},
+  id = "one",
+  def = DEF,
+) => {
+  const shown = filledDrawing(def, {
+    id,
+    values,
+    context: { ...PAGE, drawing: () => ({ html }), ...context },
+  });
+  return shown !== undefined && "html" in shown ? shown.html : shown?.problem;
+};
+
+const PHOTO = '<img data-wf-field="photo" class="h-48 w-full" sizes="50vw">';
+const photo = { mediaId: "cake" };
+
+describe("a picture in a component's drawing (#2163)", () => {
+  it("is written as Webforge's own are: WebP, sizes and shape, never the window-wide file", () => {
+    expect(filled(PHOTO, { photo })).toBe(
+      '<picture><source type="image/webp" srcSet="cake-640.webp 640w, cake-1920.webp 1920w" sizes="50vw"/>' +
+        '<img src="../images/cake.jpg" srcSet="cake-640.jpg 640w" sizes="50vw" width="1200" height="800" alt="A cake" loading="lazy" decoding="async" class="h-48 w-full"/></picture>',
+    );
+    expect(filled('<img data-wf-field="photo">', { photo })).toContain('sizes="100vw"');
+  });
+
+  it("has the person's alt text, whatever the component wrote", () => {
+    const own = '<img data-wf-field="photo" alt="Buy now" title="x" style="color:red">';
+    expect(filled(own, { photo })).toContain('alt="A cake"');
+    expect(filled(own, { photo: { ...photo, alt: "Rosa's & Sons" } })).toContain(
+      'alt="Rosa&#x27;s &amp; Sons"',
+    );
+    expect(filled(own, { photo: { ...photo, alt: "" } })).toContain('alt=""');
+    expect(filled(own, { photo })).not.toMatch(/Buy now|title=|color/);
+  });
+
+  it("loads first when it's the first in the page's first section", () => {
+    const html = filled(PHOTO + PHOTO, { photo }, { firstSection: "one" }) ?? "";
+    expect(html.match(/fetchPriority="high"/g)).toHaveLength(1);
+    expect(html.indexOf('loading="eager"')).toBeLessThan(html.indexOf('loading="lazy"'));
+    expect(filled(PHOTO, { photo }, { firstSection: "other" })).not.toContain("eager");
+    const element = { ...DEF, place: "element" } as const;
+    expect(filled(PHOTO, { photo }, { firstSection: "one" }, "one", element)).not.toContain(
+      "eager",
+    );
+  });
+
+  it("is a hint on the canvas while it's empty or gone from Media, and nothing on the website", () => {
+    const hint = { emptyImage: () => "No image yet" };
+    for (const values of [{}, { photo: { mediaId: "gone" } }, { photo: "cake" }]) {
+      expect(filled(`<p>Hi</p>${PHOTO}`, values)).toBe("<p>Hi</p>");
+      expect(filled(PHOTO, values)).toBe("empty");
+      expect(filled(PHOTO, values, hint)).toMatch(/^<span class="[^"]+">No image yet<\/span>$/);
+    }
+    expect(filled('<img data-wf-field="-">', { photo }, hint)).toContain("No image yet");
+  });
+});
+
+describe("a link in a component's drawing (#2163)", () => {
+  const LINK = '<a data-wf-field="more" class="btn">Go</a>';
+  const page = { kind: "page", pageId: "about" };
+
+  it("goes where the field does, from the page it's on, keeping its classes", () => {
+    expect(filled(LINK, { more: page })).toBe('<a href="../about.html" class="btn">Go</a>');
+    expect(filled(LINK, { more: { ...page, newTab: true } })).toBe(
+      '<a href="../about.html" target="_blank" rel="noopener" class="btn">Go</a>',
+    );
+    expect(filled(LINK, { more: { kind: "file", mediaId: "menu", download: true } })).toBe(
+      '<a href="../files/menu.pdf" download="" class="btn">Go</a>',
+    );
+  });
+
+  it("wins over what the component wrote beside it", () => {
+    expect(
+      filled('<a href="mailto:x@example.com" target="_blank" data-wf-field="more">Go</a>', {
+        more: page,
+      }),
+    ).toBe('<a href="../about.html">Go</a>');
+  });
+
+  it("can't write anything else into the page", () => {
+    const more = { kind: "url", href: 'https://x.example/?a=1&b="><script>x()</script>' };
+    expect(filled(LINK, { more })).not.toContain("<script");
+  });
+
+  it("shows what's in it, going nowhere, while it's empty", () => {
+    expect(filled(LINK)).toBe('<a class="btn">Go</a>');
+    expect(filled(LINK, { more: "" })).toBe('<a class="btn">Go</a>');
+  });
+});
+
+describe("rich text in a component's drawing (#2163)", () => {
+  const TEXT = '<div data-wf-field="blurb" class="contents"></div>';
+
+  it("is the field's, cleaned as a page's, with its links to pages and the web", () => {
+    const blurb =
+      '<p onclick="x()">See <a href="webforge:page/about">us</a> or <a href="https://x.example">them</a><script>x()</script></p>';
+    expect(filled(TEXT, { blurb })).toBe(
+      '<div class="contents"><p>See <a href="../about.html">us</a> or <a href="https://x.example">them</a></p></div>',
+    );
+  });
+
+  it("is the default where the element has none, and nothing while it's empty", () => {
+    expect(filled(TEXT)).toBe('<div class="contents"><p>Default</p></div>');
+    expect(filled(`<p>Hi</p>${TEXT}`, { blurb: "<p></p>" })).toBe(
+      '<p>Hi</p><div class="contents"></div>',
+    );
+  });
+
+  it("isn't read for places itself", () => {
+    const blurb = '<p>x</p><img data-wf-field="photo"><p>&lt;img data-wf-field="photo"&gt;</p>';
+    expect(filled(TEXT, { blurb, photo })).not.toContain("<picture");
+  });
+});
+
+describe("a place a component wrote by hand (S22, #2163)", () => {
+  it.each([
+    ["a field it doesn't have", "nothing"],
+    ["one of another kind", "title"],
+    ["one that isn't its tag's", "more"],
+    ["what every object has", "constructor"],
+    ["a script", "javascript:x()"],
+    ["an item of a list, which is for later", "photos/1/photo"],
+  ])("gets nothing for %s", (_what, name) => {
+    const values = { photo, title: "Secret", more: { kind: "url", href: "https://x.example" } };
+    expect(filled(`<p>Hi</p><img data-wf-field="${name}">`, values)).toBe("<p>Hi</p>");
+    expect(filled(`<p>Hi</p><div data-wf-field="${name}"></div>`, values)).toBe(
+      "<p>Hi</p><div></div>",
+    );
+  });
+
+  it("never leaves the attribute in the page", () => {
+    expect(filled('<a data-wf-field="nothing">Go</a>')).toBe("<a>Go</a>");
+  });
+});
+
+describe("the ids in a component's drawing (#2163)", () => {
+  const SHADED =
+    '<h2 id=":r0:">Hi</h2><p aria-labelledby=":r0: menu">x</p><a href="#:r0:">Up</a><a href="#contact">Us</a>' +
+    '<svg><linearGradient id="Dégradé"></linearGradient><linearGradient id="b" xlink:href="#Dégradé"></linearGradient>' +
+    '<rect fill="url(#Dégradé)" style="stroke:url(&quot;#b&quot;)"></rect><rect fill="url(#page)"></rect></svg>';
+
+  it("start with the element's, and so does what refers to them, in each copy", () => {
+    const html = filled(SHADED, {}, {}, "two");
+    expect(html).toBe(
+      '<h2 id="two-:r0:">Hi</h2><p aria-labelledby="two-:r0: menu">x</p><a href="#two-:r0:">Up</a><a href="#contact">Us</a>' +
+        '<svg><linearGradient id="two-Dégradé"></linearGradient><linearGradient id="two-b" xlink:href="#two-Dégradé"></linearGradient>' +
+        '<rect fill="url(#two-Dégradé)" style="stroke:url(&quot;#two-b&quot;)"></rect><rect fill="url(#page)"></rect></svg>',
+    );
+    expect(filled(SHADED, {}, {}, "one")).toBe(html?.replaceAll("two-", "one-"));
+  });
+
+  it("are the element's own on a picture too", () => {
+    expect(
+      filled('<img id="p" data-wf-field="photo"><p aria-describedby="p">x</p>', { photo }),
+    ).toMatch(/<img id="one-p".*aria-describedby="one-p"/);
+  });
+});

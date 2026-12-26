@@ -62,11 +62,19 @@
  *   event handler (`onClick`) never runs.
  * - **It imports only `react` and this module.** Any other import is refused, and so are
  *   `import()`, `require`, `eval` and a TypeScript `namespace`.
- * - **It loads nothing from the web.** No web address for a picture, a font or a script.
+ * - **It loads nothing from the web.** No web address for a picture, a font or a script, nor in a
+ *   class or a style. An `<img>` of its own shows only a picture written into the code (`data:`).
+ * - **A picture or a link the person chooses is a field,** `media` or `link`, shown with
+ *   {@link Picture} or {@link Link}. An `<a>` of its own goes only to an email address (`mailto:`),
+ *   a phone number (`tel:`) or a place on the same page (`#prices`): any other address is taken out.
  * - **It's styled with Tailwind CSS and daisyUI class names.** The site's theme gives the colours:
  *   `bg-primary` is the brand colour, and `text-primary-content` the text that reads on it.
  * - **An icon can be drawn as an inline `<svg>`** of paths and simple shapes, with fills and
- *   strokes. `<use>` is taken out.
+ *   strokes. `<use>` and `<clipPath>` are taken out, so what a clip would cut is shown whole.
+ * - **It styles only itself.** A class that would style the page around it is taken out, such as
+ *   `modal`, `drawer-open`, or a variant in brackets that doesn't start with `&` or `@`.
+ * - **An `id` is safe to use,** with what refers to it (`aria-labelledby`, `url(#shade)`,
+ *   `href="#more"`): each copy of the component on a page gets ids of its own.
  * - **What it draws can be up to 100,000 characters of HTML,** with the values it's given. An
  *   ordinary section is under 10,000, but a large illustration repeated in a list can pass it, and
  *   then it isn't shown.
@@ -119,6 +127,16 @@ type Field =
    */
   | (Common & { readonly kind: "richtext" })
   /**
+   * A picture from the site's Media, which only {@link Picture} can show. It has no default: it's
+   * empty until the person chooses one.
+   */
+  | (Common & { readonly kind: "media" })
+  /**
+   * Where a click goes: a page, a document, an email address, a phone number or a website, which
+   * only {@link Link} can use. It has no default: it's empty until the person chooses.
+   */
+  | (Common & { readonly kind: "link" })
+  /**
    * Items the person adds, removes and reorders, each with the same fields. In the component's
    * `defaults`, each item also has an `id` of its own: `"1"`, `"2"`.
    */
@@ -142,6 +160,20 @@ export interface RichTextValue {
   readonly [richText]: true;
 }
 
+declare const picture: unique symbol;
+
+/** The value of a `media` field, which {@link Picture} shows. It says nothing of the picture. */
+export interface PictureValue {
+  readonly [picture]: true;
+}
+
+declare const link: unique symbol;
+
+/** The value of a `link` field, which {@link Link} uses. It says nothing of where it goes. */
+export interface LinkValue {
+  readonly [link]: true;
+}
+
 /** The value of a list item's field, or of a field of the same kind. */
 type PlainValue<F> = F extends { readonly kind: "toggle" }
   ? boolean
@@ -156,12 +188,16 @@ type Item<Fields> = { readonly id: string } & {
   readonly [Name in keyof Fields]: PlainValue<Fields[Name]>;
 };
 
-/** What `render` gets for a field. */
+/** What `render` gets for a field: undefined for rich text, a picture or a link that's empty. */
 type Value<F> = F extends { readonly kind: "richtext" }
-  ? RichTextValue
-  : F extends { readonly kind: "list"; readonly fields: infer Fields }
-    ? readonly Item<Fields>[]
-    : PlainValue<F>;
+  ? RichTextValue | undefined
+  : F extends { readonly kind: "media" }
+    ? PictureValue | undefined
+    : F extends { readonly kind: "link" }
+      ? LinkValue | undefined
+      : F extends { readonly kind: "list"; readonly fields: infer Fields }
+        ? readonly Item<Fields>[]
+        : PlainValue<F>;
 
 /** What a field's default is written as: rich text as HTML, any other as `render` gets it. */
 type Default<F> = F extends { readonly kind: "richtext" } ? string : Value<F>;
@@ -169,10 +205,15 @@ type Default<F> = F extends { readonly kind: "richtext" } ? string : Value<F>;
 /** What `render` gets: a value for every field. */
 type Values<Fields> = { readonly [Name in keyof Fields]: Value<Fields[Name]> };
 
-/** A default for every field. */
-type Defaults<Fields> = [keyof Fields] extends [never]
+/** The names of the fields that have a default: all but pictures and links. */
+type Defaulted<Fields> = {
+  [Name in keyof Fields]: Fields[Name] extends { readonly kind: "media" | "link" } ? never : Name;
+}[keyof Fields];
+
+/** A default for every field that has one. */
+type Defaults<Fields> = [Defaulted<Fields>] extends [never]
   ? Readonly<Record<string, never>>
-  : { readonly [Name in keyof Fields]: Default<Fields[Name]> };
+  : { readonly [Name in Defaulted<Fields>]: Default<Fields[Name]> };
 
 /** Refuses what `T` has beyond `Names`. */
 type Only<T, Names extends PropertyKey> = { readonly [Name in Exclude<keyof T, Names>]: never };
@@ -227,22 +268,51 @@ export declare function defineCustomComponent<
    * lower case. Some are Webforge's own, such as `id`, `padding` and `hover`, and are refused.
    */
   readonly fields: Fields & Known<Fields, Field>;
-  /** What each field holds in a new one: every field has a default. */
+  /** What each field holds in a new one: every field has a default but a `media` or `link` one. */
   readonly defaults: Defaults<NoInfer<Fields>>;
   /**
    * Draws it. It gets every field, each a value the field allows, so it never has to check for a
-   * missing one.
+   * missing one. Rich text, a picture or a link is undefined while it's empty, so what's round it
+   * can be left out: `{photo && <figure><Picture value={photo} /></figure>}`.
    */
   readonly render: (values: Values<NoInfer<Fields>>) => ReactNode;
 }): CustomComponent;
 
 /**
  * Shows a `richtext` field's value: `<RichText value={blurb} />`. It writes paragraphs and lists, so
- * put it in a `<div>` or a `<section>`, never in a `<p>`, which a browser would close before it. Its
- * lists, links and the space between its paragraphs are styled already. Its size and colour are
- * those of what it's in.
+ * put it in a `<div>` or a `<section>`, never in a `<p>`, which a browser would close before it, nor
+ * in a {@link Link}, as its text can hold links. Its lists, links and the space between its
+ * paragraphs are styled already. Its size and colour are those of what it's in, its links' too, which
+ * are underlined. Nothing while it's empty.
  */
-export declare function RichText(props: { readonly value: RichTextValue }): ReactNode;
+export declare function RichText(props: { readonly value: RichTextValue | undefined }): ReactNode;
+
+/**
+ * Shows a `media` field's picture: `<Picture value={photo} className="h-48 w-full object-cover" />`.
+ * On the website it's an `<img>`, in a `<picture>`, in the sizes and formats browsers load fastest,
+ * with the alt text the person gave it. While it's empty, the editor shows a hint in its place, and
+ * the website nothing.
+ */
+export declare function Picture(props: {
+  readonly value: PictureValue | undefined;
+  readonly className?: string;
+  /**
+   * How wide it shows, as an `<img>`'s `sizes` says it, so a small picture loads a small file:
+   * `"(min-width: 1024px) 50vw, 100vw"`. As wide as the window, unless this says less.
+   */
+  readonly sizes?: string;
+}): ReactNode;
+
+/**
+ * An `<a>` to where a `link` field goes: `<Link value={button} className="btn btn-primary">{label}</Link>`.
+ * While it's empty, what's in it still shows, but goes nowhere: leave a button out then, with
+ * `{button && <Link value={button}>{label}</Link>}`. Never put one link in another.
+ */
+export declare function Link(props: {
+  readonly value: LinkValue | undefined;
+  readonly className?: string;
+  readonly children?: ReactNode;
+}): ReactNode;
 
 // Without this line, a .d.ts exports every name in it, the private ones too.
 // biome-ignore lint/complexity/noUselessEmptyExport: a .d.ts needs it, as above.
