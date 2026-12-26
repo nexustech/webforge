@@ -1,7 +1,7 @@
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { sessionWith } from "../testing/fixtures.js";
+import { editPage, sessionWith } from "../testing/fixtures.js";
 import { addBlog } from "./blog-actions.js";
 import { connectCanvasItem } from "./canvas-item.js";
 
@@ -40,6 +40,18 @@ describe("connectCanvasItem (6.10a)", () => {
 
     session.showPage(home);
     expect(engine.setItem).toHaveBeenLastCalledWith({});
+  });
+
+  it("tells the canvas once that the page shown isn't a post, and not at each edit there (#2904)", () => {
+    const session = sessionWith();
+    const engine = createFakeEngine();
+    connectCanvasItem(engine, session);
+    expect(vi.mocked(engine.setItem).mock.calls).toEqual([[{}]]);
+
+    editPage(session, session.ui.getState().pageId, (page) => {
+      page.title = "Welcome";
+    });
+    expect(engine.setItem).toHaveBeenCalledOnce();
   });
 
   it("gives the post's address on the web once the site has its web address (6.17b)", () => {
