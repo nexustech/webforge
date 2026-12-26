@@ -82,6 +82,7 @@ async function prepareFile(
   const { data } = prepared;
   let { to } = prepared;
   let converted = await site.pictures.convert(data, to, signal);
+  // Over Media's 50 MB once made: the picture is tried once more, at a smaller size.
   if (converted.status === "failed" && converted.reason === "too-heavy" && to.lighter) {
     const { lighter, ...first } = to;
     to = { ...first, ...lighter, why: { ...first.why, size: "large" } };
@@ -111,7 +112,7 @@ async function prepareFile(
     }
     site.writer.discard(made);
   }
-  // Not what was asked for: one is never converted twice.
+  // Not what was asked for, and what was made is never converted again.
   return { status: "rejected", reason: "not-converted" };
 }
 
