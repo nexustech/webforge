@@ -68,6 +68,11 @@ const previewJobSchema = exportJobSchema
      * a site's picture. Only a preview's job has it, so an export or a publish never builds so.
      */
     pictureOnly: z.strictObject({ page: z.string().min(1) }).optional(),
+    /**
+     * Tells every step of the build, for a page being saved, whose person is shown them (#2909).
+     * Without it the worker only tells that the build is moving, once a second at most.
+     */
+    everyStep: z.boolean().optional(),
   });
 
 /** Builds the open site for the preview server. */

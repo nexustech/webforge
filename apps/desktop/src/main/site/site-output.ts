@@ -47,7 +47,10 @@ export type SiteOutputDeps = {
    */
   readonly electron: Pick<AppElectron, "shell" | "BrowserWindow" | "session">;
   readonly packaged: boolean;
-  /** The editor's window, told of a preview's phone and of exports' and publishes' progress. */
+  /**
+   * The editor's window, told of a preview's phone, and of how far exports, publishes and pages being
+   * saved have come.
+   */
   readonly mainWindow: () => { readonly webContents: Pick<WebContents, "send"> } | undefined;
   /** How many of Webforge's own versions each site keeps: the person's choice (P3). */
   readonly versionsKept: () => number;
@@ -68,8 +71,12 @@ export function siteOutput(deps: SiteOutputDeps) {
   const preview = createPreview({
     startServer: createPreviewServer,
     // A preview's builds read the Media of the opening it was started for (#663).
-    startBuilder: (onBuilt, readMedia) =>
-      createPreviewBuilder(() => deps.forkWorker("Webforge preview"), { readMedia, onBuilt }),
+    startBuilder: (onBuilt, readMedia, onProgress) =>
+      createPreviewBuilder(() => deps.forkWorker("Webforge preview"), {
+        readMedia,
+        onBuilt,
+        onProgress,
+      }),
     site: (sessionId) => session.forSession(sessionId),
     jobFor: async (sent) => {
       const snapshot = await trustedOnly(sent);
@@ -125,6 +132,8 @@ export function siteOutput(deps: SiteOutputDeps) {
         capture: drawPage,
         write: writePageFile,
       },
+      sendSaveProgress: (operationId, progress) =>
+        sendEvent(mainWindow(), previewEvents.savePageProgress, operationId, progress),
     }),
     // A version's picture (#1561), and a site's in the Recent list (#2129).
     pictureOf: picturesWith(preview, drawPage),

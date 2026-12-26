@@ -51,6 +51,7 @@ To show someone a page before it's published, choose **File › Save Page as Ima
 - **An image is the whole page,** top to bottom, not only the part you can see. A very long page stops short at the end of what one image can hold, and {appName} says so: save a PDF to have all of it.
 - **A PDF keeps its backgrounds,** as wide as the device, and runs on to more pages if it's long.
 - Animations show as they end, and a slideshow shows its first slide. Nothing is put on the internet, and nothing is kept but the file you save.
+- **A large site can take a few minutes.** {appName} shows how far it has come, and you can go on editing meanwhile. Click **Cancel** to stop it: nothing is saved.
 - If an image that's too tall or damaged stops the page being saved, {appName} names it and says what to do. See [On your website](media.md#on-your-website).
 - If drawing the page stalls, {appName} tries once more by itself. If a PDF still can't be made, it says so: try again, or save the page as an image instead.
 

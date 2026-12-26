@@ -4,7 +4,7 @@ import type { IpcEvent } from "../ipc-event.js";
 import { NAMED_BUILD_FAILURES, whatToFixSchema } from "../what-to-fix.js";
 import { DEVICE_SIZE } from "./prefs.js";
 import { sessionIdSchema } from "./project.js";
-import { siteContentSchema } from "./site.js";
+import { buildProgressSchema, operationIdSchema, siteContentSchema } from "./site.js";
 
 /**
  * How long an AI app's openPreview waits for the preview to open (#1255): the Preview command may
@@ -75,6 +75,19 @@ const savePageResultSchema = z.discriminatedUnion("status", [
 
 /** Outcome of saving a page as a picture or a PDF. */
 export type SavePageResult = z.infer<typeof savePageResultSchema>;
+
+/**
+ * How far saving a page has come (#2909), from the moment the person has chosen where: getting
+ * ready, or waiting for another drawing to end (`starting`), the site's build, then the page being
+ * drawn (`drawing`).
+ */
+const savePageProgressSchema = z.discriminatedUnion("stage", [
+  buildProgressSchema,
+  z.strictObject({ stage: z.enum(["starting", "drawing"]) }),
+]);
+
+/** How far saving a page as a picture or a PDF has come. */
+export type SavePageProgress = z.infer<typeof savePageProgressSchema>;
 
 /**
  * Outcome of previewing a version (4.6): opened, or why not, by the page or image that stopped its
@@ -167,12 +180,23 @@ export const previewChannels = {
   /**
    * Saves a page of the site as it is now, as Preview builds it, as a picture of all of it or a
    * PDF (5.22): main asks where, draws it and writes the file. Nothing is written when the person
-   * cancels.
+   * cancels the dialog, or the save itself: it's operation `operationId` (A14), which its progress
+   * (`savePageProgress`) and its cancel (`cancelSavePage`) name. An id already under way answers
+   * `canceled`.
    */
   savePage: {
     channel: "preview:save-page",
-    request: z.tuple([sessionIdSchema, siteContentSchema, pageToSaveSchema]),
+    request: z.tuple([sessionIdSchema, siteContentSchema, pageToSaveSchema, operationIdSchema]),
     response: savePageResultSchema,
+  },
+  /**
+   * Cancels saving a page, operation `operationId`, if it is under way (#2909): it ends at once and
+   * writes nothing. Once its file is being written it's too late: the file is saved whole.
+   */
+  cancelSavePage: {
+    channel: "preview:cancel-save-page",
+    request: z.tuple([operationIdSchema]),
+    response: z.null(),
   },
 } as const;
 
@@ -183,6 +207,11 @@ export const previewEvents = {
    * or the computer left that network (S9). A phone needs a new address now.
    */
   phoneStopped: { channel: "preview:phone-stopped", args: z.tuple([]) },
+  /** How far saving a page has come, by its operation: nothing before a file is chosen (#2909). */
+  savePageProgress: {
+    channel: "preview:save-page-progress",
+    args: z.tuple([operationIdSchema, savePageProgressSchema]),
+  },
   /**
    * The site is being left (closed, or another opened): give its home page, which main draws off
    * screen for its picture in the Recent list (#1175, #2129). Answered with
@@ -228,6 +257,10 @@ export type PreviewApi = DomainApi<
      * function is called.
      */
     readonly onPhoneStopped: (listener: () => void) => () => void;
+    /** Calls `listener` with each saved page's progress, by its operation. Returns a stop function. */
+    readonly onSavePageProgress: (
+      listener: (operationId: string, progress: SavePageProgress) => void,
+    ) => () => void;
     /**
      * Runs `give` when the site is being left, and sends main the home page it gives, which main
      * draws off screen for the site's picture in the Recent list (#1175, #2129); none when it gives
