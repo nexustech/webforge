@@ -6,25 +6,29 @@ import type { ModelList } from "./models.js";
 import type { AssistantEngine } from "./reply-target.js";
 
 /**
- * What the assistant holds of Copilot's runtime (6.37c, ADR 0030). Main's start-up loads this and
- * no more (#892): the runtime's code, and GitHub's SDK with it, loads at the first need, so a
- * sign-out, a turn-off, a change of provider and quitting load neither. What removes the folders
- * left is small, and loads once the window is open.
+ * What the assistant holds of Copilot's runtime (6.37c, ADR 0030). `assistantFeature` makes it, for
+ * what a start and a quit do with the assistant's service loaded or not (#2884). Main's start-up
+ * loads this and no more (#892): the runtime's code, and GitHub's SDK with it, loads at the first
+ * need, so a sign-out, a turn-off, a change of provider and quitting load neither. What removes the
+ * folders left is small, and loads once the window is open.
  */
 
-export type CopilotHolderOptions = TokenSource & {
+export type CopilotHolderOptions = {
   /** The app's data, where each run has a folder. */
   readonly userData: string;
   /** Where the runtime's program is: its own place, without one. */
   readonly path?: () => string;
 };
 
-/** See the top of this file. */
+/**
+ * See the top of this file. What needs the person's tokens is given them by the assistant's service,
+ * the only one to ask for it: the holder is there before the service is (#2884).
+ */
 export type CopilotHolder = {
   /** The models the person's subscription lists, read through the runtime. */
-  models(): Promise<ModelList>;
+  models(tokens: TokenSource): Promise<ModelList>;
   /** Runs replies and drafts with `model`. */
-  engine(model: string): AssistantEngine;
+  engine(model: string, tokens: TokenSource): AssistantEngine;
   /**
    * Removes what a crash left of earlier runs, whichever provider is chosen, if any. Once: a later
    * call waits for the same one. Never rejects.
@@ -32,7 +36,10 @@ export type CopilotHolder = {
   sweep(): Promise<void>;
   /** Whether Copilot is the provider chosen now (`CopilotRuntime.chosen`). */
   chosen(isChosen: boolean): void;
-  /** Stops the runtime at once, if one was started, and waits for its folder to go. Never rejects. */
+  /**
+   * Webforge is quitting: stops the runtime at once, if one was started, and waits for its folder to
+   * go. None starts after it, whatever still asks. Never rejects.
+   */
   stop(): Promise<void>;
   /**
    * Its sign-in has gone: stops the runtime, then removes every run's folder, one a crash or a
@@ -47,6 +54,7 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   let runtime: Promise<CopilotRuntime> | undefined;
   /** How many times it was stopped: whatever began before one is given no hold after it. */
   let stops = 0;
+  let quitting = false;
   /** Whether another provider was chosen last. */
   let left = false;
 
@@ -87,7 +95,7 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   };
 
   const hold = async (asked: number): ReturnType<CopilotRuntime["hold"]> => {
-    if (stops !== asked) return { status: "stopped" };
+    if (quitting || stops !== asked) return { status: "stopped" };
     runtime ??= load().catch((error: unknown) => {
       // Code that couldn't be loaded isn't held on to: the next need tries again.
       runtime = undefined;
@@ -98,14 +106,14 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
   };
 
   /** The runtime for a list, a reply or a draft that begins now: it waits for a token first. */
-  const use = (): CopilotUse => {
+  const use = (tokens: TokenSource): CopilotUse => {
     const asked = stops;
-    return { hold: () => hold(asked), tokens: options };
+    return { hold: () => hold(asked), tokens };
   };
 
   return {
-    models: async () => {
-      const copilot = use();
+    models: async (tokens) => {
+      const copilot = use(tokens);
       const { copilotModels } = await import("./copilot/copilot-models.js");
       // Another provider chosen while its token was fetched: nobody wants the list any more.
       return copilotModels({
@@ -113,14 +121,14 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
         hold: async () => (left ? { status: "stopped" } : copilot.hold()),
       });
     },
-    engine: (model) => ({
+    engine: (model, tokens) => ({
       runReply: async (request) => {
-        const copilot = use();
+        const copilot = use(tokens);
         const { copilotReply } = await import("./copilot/copilot-reply.js");
         return copilotReply(copilot, model, request);
       },
       runDraft: async (request, { signal }) => {
-        const copilot = use();
+        const copilot = use(tokens);
         const { copilotDraft } = await import("./copilot/copilot-draft.js");
         return copilotDraft(copilot, model, request, signal);
       },
@@ -134,6 +142,7 @@ export function createCopilotHolder(options: CopilotHolderOptions): CopilotHolde
       );
     },
     stop: async () => {
+      quitting = true;
       await stopRuntime();
       // A removal under way finishes too: quitting waits for this.
       await swept;
