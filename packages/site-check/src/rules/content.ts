@@ -108,12 +108,13 @@ export const leftOutLinksRule: CheckRule = {
     const { site, catalogue } = input;
     if (withoutLeftOut(site, catalogue) === site) return [];
     return deadLinks(input).flatMap((link) => {
-      if (!("leftOut" in link) || link.leftOut === undefined) return [];
-      const { pageId, leftOut } = link;
+      if (!("leftOut" in link)) return [];
+      const { on, nodeId, at, pageId, anchor, leftOut } = link;
       const page = site.pages[pageId];
       if (page === undefined || isDraftPage(site, page)) return [];
       const values = { pageId, leftOutOn: leftOut.on, leftOutId: leftOut.nodeId };
-      return [{ ...deadLinkFinding(link), values }];
+      const key = `${on}/${nodeId}/${at}/${pageId}#${anchor}`;
+      return [{ key, place: linkPlace(link), values }];
     });
   },
 };

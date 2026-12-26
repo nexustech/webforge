@@ -1,4 +1,4 @@
-import { type NodeDoc, pageId, type SiteDoc } from "@webforge/model";
+import { type NodeDoc, pageId, type SharedSectionId, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
@@ -102,6 +102,33 @@ describe("publishGate (ADR 0018 §4)", () => {
       // Not hidden, the website leaves it out all the same, so the link does stop one.
       expect(publishGate(linkingToPrices([item({})]), catalogue)).toBe(clear + 1);
     });
+  });
+
+  it("stops no publish for a link that is itself off the website (#2872)", () => {
+    const own = testComponent("pricecard0000000", { place: "section" });
+    const catalogue = catalogueWith([own]);
+    const target = testNode(own.type, "own", { advanced: { anchorId: "prices" } });
+    const hours = "hours" as SharedSectionId;
+
+    /** The target on the home page, with a link to it in a shared section and one in the menu. */
+    const gateWith = (copyHidden: boolean, itemHidden: boolean) => {
+      const copy = { sharedSectionId: hours, hidden: copyHidden };
+      const site = addressed(testSite([target, testNode("SharedSectionCopy", "copy", copy)]));
+      const link = { kind: "page" as const, pageId: site.homePageId, anchor: "prices" };
+      const section = testNode("Section", "s", {
+        content: [testNode("Button", "in", { label: "Prices", link })],
+      });
+      site.sharedSections = { [hours]: { id: hours, name: "Hours", section } };
+      site.menu.items = [
+        { kind: "section", id: "item", label: "Prices", link, hidden: itemHidden },
+      ] as unknown as SiteDoc["menu"]["items"];
+      return publishGate(site, catalogue);
+    };
+
+    const clear = gateWith(true, true);
+    expect(clear).toBe(publishGate(addressed(testSite()), catalogue));
+    expect(gateWith(false, true)).toBe(clear + 1);
+    expect(gateWith(true, false)).toBe(clear + 1);
   });
 
   it("stops no publish for a link to a section set to Don't publish, which can be ignored (#2872)", () => {

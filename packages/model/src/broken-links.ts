@@ -25,8 +25,14 @@ export type BrokenLink = {
       readonly pageId: PageId;
       /** The section it points at, when that is what is missing. */
       readonly anchor?: string;
-      /** The element holding that, which is there but a build leaves out (#2791). */
-      readonly leftOut?: KeptElement;
+    }
+  | {
+      readonly pageId: PageId;
+      readonly anchor: string;
+      /** The element holding the section it points at, which is there but a build leaves out (#2791). */
+      readonly leftOut: KeptElement;
+      /** Which of its element's links it is, as {@link eachLink} tells them apart. */
+      readonly at: string;
     }
   | {
       /** The document it points at, deleted from Media. */
@@ -85,7 +91,8 @@ function walkLinks(value: unknown, visit: (link: SiteTarget) => void): void {
  * with where it is: the navigation menu's items (dropdowns included), then each element's links,
  * in {@link eachElement}'s order. An element's links are its own, not those of the elements in its
  * slots, which are visited as themselves. `at` tells an element's links apart: the field, and which
- * of the links in it, from 0 (`text#1`). `skipHidden` leaves out elements hidden in Layers.
+ * of the links in it, from 0 (`text#1`). `skipHidden` leaves out elements hidden in
+ * Layers and menu items hidden in the menu, with those in a hidden dropdown: none are exported.
  */
 export function eachLink(
   site: SiteDoc,
@@ -93,9 +100,13 @@ export function eachLink(
   { skipHidden = false }: { readonly skipHidden?: boolean } = {},
 ): void {
   // The navigation menu's page and section items (F-ED-17), dropdowns included.
-  for (const item of site.menu.items.flatMap((entry) =>
-    entry.kind === "group" ? [entry, ...entry.children] : [entry],
-  )) {
+  const kept = (item: { readonly hidden: boolean }) => !(skipHidden && item.hidden);
+  const items = site.menu.items
+    .filter(kept)
+    .flatMap((entry) =>
+      entry.kind === "group" ? [entry, ...entry.children.filter(kept)] : [entry],
+    );
+  for (const item of items) {
     if (item.kind === "page") {
       visit("menu", item.id, { kind: "page", pageId: item.pageId }, "link#0");
     } else if (item.kind !== "group") {
@@ -215,8 +226,8 @@ export function anchorFinder(site: SiteDoc, isLeftOut: IsLeftOut = () => false):
 /**
  * The links to pages, sections of pages or documents that don't exist any more (F-ED-18, 1.28):
  * the page was deleted, or the section with that anchor was, or the document was deleted from
- * Media. Site Check lists them (3.6), leaving out those in hidden elements (`skipHidden`), which
- * aren't exported. A section set to Don't publish is still there: links to it are
+ * Media. Site Check lists them (3.6), leaving out those in hidden elements and menu items
+ * (`skipHidden`), which aren't exported. A section set to Don't publish is still there: links to it are
  * {@link findUnpublishedLinks}'. One to an element a build leaves out, which `anchorAt` knows, is
  * listed with that element (`leftOut`).
  */
@@ -228,7 +239,7 @@ export function findBrokenLinks(
   const broken: BrokenLink[] = [];
   eachLink(
     site,
-    (on, id, link) => {
+    (on, id, link, at) => {
       if (link.kind === "file") {
         const item = Object.hasOwn(site.media, link.mediaId) ? site.media[link.mediaId] : undefined;
         if (item?.kind !== "file") broken.push({ on, nodeId: id, mediaId: link.mediaId });
@@ -245,7 +256,7 @@ export function findBrokenLinks(
         if (target === undefined) broken.push({ on, nodeId: id, pageId, anchor });
         else if (target !== "shown" && !target.hidden) {
           const leftOut = { on: target.on, nodeId: target.nodeId };
-          broken.push({ on, nodeId: id, pageId, anchor, leftOut });
+          broken.push({ on, nodeId: id, pageId, anchor, leftOut, at });
         }
       }
     },
@@ -279,20 +290,12 @@ export function findUnpublishedLinks(
   site: SiteDoc,
   anchorAt: AnchorFinder = anchorFinder(site),
 ): UnpublishedLink[] {
-  const hiddenItems = new Set<string>(
-    site.menu.items.flatMap((item) =>
-      (item.kind === "group" ? [item, ...item.children] : [item])
-        .filter(({ hidden }) => item.hidden || hidden)
-        .map(({ id }) => id),
-    ),
-  );
   const found: UnpublishedLink[] = [];
   eachLink(
     site,
     (on, nodeId, link, at) => {
       if (link.kind !== "page" || link.anchor === undefined) return;
       if (site.pages[link.pageId] === undefined) return;
-      if (on === "menu" && hiddenItems.has(nodeId)) return;
       const { pageId, anchor } = link;
       const target = anchorAt(pageId, anchor);
       if (target === undefined || target === "shown" || !target.hidden) return;

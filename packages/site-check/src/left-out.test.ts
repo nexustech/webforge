@@ -99,6 +99,17 @@ describe.each([
       expect(found(brokenLinksRule, site)).toEqual([]);
     });
 
+    it("is a finding of its own for each of two in one text", () => {
+      const site = linked(item([], { advanced }));
+      const href = `webforge:page/${site.homePageId}#prices`;
+      const text = `<p><a href="${href}">One</a> and <a href="${href}">two</a></p>`;
+      site.pages[site.homePageId]?.doc.content.push(testNode("Text", "both", { text }));
+
+      const keys = findIn(leftOutLinksRule, site, { catalogue }).map(({ key }) => key);
+      expect(keys).toHaveLength(3);
+      expect(new Set(keys).size).toBe(3);
+    });
+
     it("is one to something not published where that has the same anchor", () => {
       const hidden = testNode("Section", "off", { hidden: true, advanced, content: [] });
       const site = linked(hidden);

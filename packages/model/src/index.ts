@@ -442,6 +442,7 @@ export {
   elementsAt,
   mapSiteElements,
   pageWithCopy,
+  shownSharedSections,
   unpublishedRoots,
 } from "./site-elements.js";
 export { isDeviceName, sitePathSchema } from "./site-path.js";

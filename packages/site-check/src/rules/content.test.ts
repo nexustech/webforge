@@ -90,6 +90,12 @@ describe("broken links", () => {
     expect(findIn(brokenLinksRule, shared([copy])).map((finding) => finding.place)).toEqual([
       { kind: "element", on: "hours", nodeId: "in" },
     ]);
+    // Set to Don't publish, the copy isn't on the website, so neither is the link (#2872).
+    const hidden = testNode(SHARED_COPY_TYPE, "c1", { sharedSectionId: "hours", hidden: true });
+    expect(findIn(brokenLinksRule, shared([hidden]))).toEqual([]);
+    // One copy shown is enough, whatever the others are.
+    const shownToo = { ...copy, props: { ...copy.props, id: "c2" } };
+    expect(findIn(brokenLinksRule, shared([hidden, shownToo]))).toHaveLength(1);
   });
 
   it("keys a missing document by its id, so each broken target is its own finding", () => {
@@ -672,6 +678,26 @@ describe("links to sections that aren't published (#2872)", () => {
     expect(
       findIn(unpublishedLinksRule, withPage(testSite(), "winter", [...linking, ...soups()])),
     ).toEqual([]);
+  });
+
+  it("lists a link visitors see to a shared section whose every copy is set so, once", () => {
+    const hours = "hours" as SharedSectionId;
+    const section = testNode("Section", "s", { advanced: { anchorId: "times" }, content: [] });
+    const copy = (id: string, more: object = {}) =>
+      testNode(SHARED_COPY_TYPE, id, { sharedSectionId: hours, hidden: true, ...more });
+    const site = testSite([copy("c1"), copy("c2", { anchorSuffix: "2" })], {
+      sharedSections: { [hours]: { id: hours, name: "Hours", section } },
+    });
+    const link = { kind: "page", pageId: site.homePageId, anchor: "times" };
+    site.pages[site.homePageId]?.doc.content.push(testNode("Button", "to", { label: "Go", link }));
+
+    expect(findIn(unpublishedLinksRule, site)).toEqual([
+      expect.objectContaining({
+        place: { kind: "element", on: site.homePageId, nodeId: "to" },
+        values: { pageId: site.homePageId, hiddenOn: site.homePageId, hiddenId: "c1" },
+      }),
+    ]);
+    expect(findIn(brokenLinksRule, site)).toEqual([]);
   });
 
   it("lists a menu item's too", () => {
