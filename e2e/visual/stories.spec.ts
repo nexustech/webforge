@@ -193,7 +193,10 @@ const KNOWN_CUT: ReadonlyMap<
  * and the report and the log note the skip. `--update` (`changed` or `all`) still takes it, so a
  * change to the story can redraw it. An entry comes out with the fix.
  */
-const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map();
+const QUARANTINED_SCREENSHOTS: ReadonlyMap<string, number> = new Map([
+  // Once, on Linux's runner, its list was scrolled a pixel off. The light one is still taken.
+  ["dialogs-theme-studio--colours-adding-while-saving-first--dark.png", 2958],
+]);
 
 /** The file name of a story's screenshot in `theme`, on `device` when it's drawn on one. */
 const screenshotName = (id: string, theme: string, device?: Device) =>

@@ -14,9 +14,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
 import { saveAsSharedSection } from "../editor/shared-sections.js";
+import { sitePostsOf } from "../editor/site-posts.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { PanelRegistryProvider, usePanels } from "../shell/panel-context.js";
 import { createPanelRegistry, type PanelRegistry } from "../shell/panels.js";
+import { addBlog } from "../site/index.js";
 import { addPanelOptionsForTest } from "../testing/add-fixtures.js";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { AddPanel } from "./AddPanel.js";
@@ -437,6 +439,25 @@ describe("registerAddPanel", () => {
     });
   const groups = () =>
     screen.getAllByRole("list").map((list) => list.getAttribute("aria-label") ?? "");
+
+  it("asks again for its items' previews once the site has a Blog, or has none (#2856)", () => {
+    const session = sessionWith(withHours());
+    const panels = createPanelRegistry();
+    const postsNow = sitePostsOf(session);
+    // As a shared Latest posts without a title: something to show only while there's a Blog.
+    const preview = () => (postsNow() === undefined ? null : <span>Preview</span>);
+    registerAddPanel(panels, session, addPanelOptionsForTest({ postsNow, preview }));
+    render(<Host panels={panels} />);
+    /** Whether the shared section's row opens a card. */
+    const hasCard = () =>
+      button("Opening hours").closest('[data-slot="hover-card-trigger"]') !== null;
+
+    expect(hasCard()).toBe(false);
+    act(() => void addBlog(session));
+    expect(hasCard()).toBe(true);
+    act(() => session.history.undo());
+    expect(hasCard()).toBe(false);
+  });
 
   it("leads with the person's favourites, added and removed from an item's context menu", async () => {
     const session = sessionWith();

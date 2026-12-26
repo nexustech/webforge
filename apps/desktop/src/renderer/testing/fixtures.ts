@@ -3,6 +3,7 @@ import {
   type FileMeta,
   type ImageMeta,
   mediaIdSchema,
+  type PageEntry,
   type PageId,
   type SiteDoc,
 } from "@webforge/model";
@@ -95,6 +96,18 @@ export const longStepLabel = (): string =>
  */
 export function sessionWith(site: SiteDoc = starterSite(), pageId?: PageId): EditorSession {
   return createEditorSession(componentsFor, site, pageId ?? site.homePageId);
+}
+
+/** Edits page `pageId` of `session`'s site by `change`, as one undo step: its title, a post's fields. */
+export function editPage(
+  session: EditorSession,
+  pageId: PageId,
+  change: (page: PageEntry) => void,
+): void {
+  session.edit("props", "Edited", (draft) => {
+    const page = draft.pages[pageId];
+    if (page !== undefined) change(page);
+  });
 }
 
 /**
