@@ -18,5 +18,15 @@
     "regression": 0.2,
     "noiseMs": 1,
     "reason": "Quarantined (#2798): the PR's code didn't reach the rule, and the head's medians were 0.96 ms against 0.47 and 0.45 ms (CI run 51829866226). Goes with #2798's fix."
+  },
+  "site-check-rule-missingImages": {
+    "regression": 0.2,
+    "noiseMs": 1,
+    "reason": "Quarantined (#2798): the PR's code didn't reach the rule, and the head's medians were 1.15 and 0.83 ms against 0.75 and 0.63 ms, the fastest samples the same (CI run 51892389609). Goes with #2798's fix."
+  },
+  "site-check-rule-notes": {
+    "regression": 0.2,
+    "noiseMs": 1,
+    "reason": "Quarantined (#2798): the PR's code didn't reach the rule, and the head's medians were 0.74 and 0.52 ms against 0.39 and 0.37 ms, the fastest samples the same (CI run 51892389609). Goes with #2798's fix."
   }
 }
