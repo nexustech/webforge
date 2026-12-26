@@ -39,8 +39,10 @@ export type FindReplacePanelProps = {
   /** Replaces this match only. */
   readonly onReplace: (row: FindRow) => void;
   readonly onReplaceAll: () => void;
-  /** Changes each time *Find* should take the focus: the command was run. */
-  readonly focusRequest?: number;
+  /** Whether *Find* should take the focus: the command was run. */
+  readonly focusing?: boolean;
+  /** *Find* has the focus: asked for once, it never takes it again as the panel is drawn anew. */
+  readonly onFocused?: () => void;
 };
 
 /** How much text around a match is shown before it is cut short, each side. */
@@ -61,15 +63,17 @@ export function FindReplacePanel({
   onShow,
   onReplace,
   onReplaceAll,
-  focusRequest = 0,
+  focusing = false,
+  onFocused,
 }: FindReplacePanelProps) {
   const findField = useRef<HTMLInputElement>(null);
   const ids = useId();
   useEffect(() => {
-    if (focusRequest === 0) return;
+    if (!focusing) return;
     findField.current?.focus();
     findField.current?.select();
-  }, [focusRequest]);
+    onFocused?.();
+  }, [focusing, onFocused]);
   const total = groups.reduce((count, group) => count + group.rows.length, 0);
   const status =
     state.query === ""

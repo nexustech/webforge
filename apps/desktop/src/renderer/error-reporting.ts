@@ -1,3 +1,4 @@
+import { createRecentlyUsed } from "@webforge/model/recently-used";
 import type { RootOptions } from "react-dom/client";
 import {
   type ErrorDetails,
@@ -8,17 +9,32 @@ import {
 /** Reports an error the renderer met (R3): see {@link createErrorReporter}. */
 export type ReportError = (kind: RendererErrorKind, error: unknown) => void;
 
+/** How many different errors met while drawing a window remembers: as many as main keeps reports. */
+const REMEMBERED = 20;
+
 /**
  * Sends the name and stack frames of each error, never its message, to the main process, which
  * writes a local crash report (`window.webforge.app.reportError`). Nothing is sent anywhere else,
  * and a report that fails is dropped: reporting must never cause another error.
+ *
+ * An error met while drawing is sent once, however often it comes back: a panel or the canvas that
+ * fails is tried again by itself (#2841, #2870), and main keeps only the newest reports, so its
+ * repeats would push out every other. What's lost is how often it failed. The others are all sent.
  */
 export function createErrorReporter(
   send: (kind: RendererErrorKind, error: ErrorDetails) => Promise<unknown>,
 ): ReportError {
+  /** The errors met while drawing sent so far; those that keep coming back are kept. */
+  const drawn = createRecentlyUsed<true>(REMEMBERED, () => 1);
   return (kind, error) => {
+    const details = errorDetailsOf(error);
+    if (kind === "render-error") {
+      const key = JSON.stringify(details);
+      if (drawn.get(key) === true) return;
+      drawn.set(key, true);
+    }
     // silent: this is the reporter, and a report that fails must never cause another error.
-    send(kind, errorDetailsOf(error)).catch(() => undefined);
+    send(kind, details).catch(() => undefined);
   };
 }
 

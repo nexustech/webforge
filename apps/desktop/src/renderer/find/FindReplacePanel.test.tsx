@@ -74,6 +74,24 @@ describe("Find and Replace, as the area registers it", () => {
     expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Find" }));
   });
 
+  it("leaves the focus where it is when it's drawn again, until the command runs (#2870)", () => {
+    const { panels, commands } = setUp();
+    act(() => void commands.run(COMMAND_IDS.findReplace));
+    cleanup();
+    const Panel = panels.list()[0]?.component;
+    if (Panel === undefined) throw new Error("No panel");
+    render(
+      <>
+        <input aria-label="Elsewhere" ref={(field) => field?.focus()} />
+        <Panel />
+      </>,
+    );
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Elsewhere" }));
+
+    act(() => void commands.run(COMMAND_IDS.findReplace));
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Find" }));
+  });
+
   it("lists what it finds by page, and follows the site as it changes", () => {
     const { session, home } = setUp();
     type("Find", "smith");

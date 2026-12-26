@@ -325,6 +325,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     page,
     selection,
     frame,
+    reveal: (id) => scroll.reveal(id),
     setPuck: (get) => {
       getPuck = get;
     },

@@ -2,7 +2,7 @@ import { createUsePuck, type Overrides, useGetPuck } from "@puckeditor/core";
 import { breakpointForWidth } from "@webforge/model";
 import type { Emitter } from "@webforge/model/emitter";
 import type { ComponentLibrary } from "@webforge/site-components";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { ElementRequest, FieldDrag, GripPicker, InsertPoint } from "../canvas-engine.js";
 import { createActionBar } from "./action-bar.js";
 import type { CanvasFrame } from "./canvas-frame.js";
@@ -32,6 +32,8 @@ export type PuckOverridesOptions = {
   readonly page: CanvasPage;
   readonly selection: CanvasSelection;
   readonly frame: CanvasFrame;
+  /** Scrolls an element into view, once the canvas has drawn it. */
+  readonly reveal: (id: string) => void;
   /** Puck's getter while Puck is mounted, `null` once it goes. */
   readonly setPuck: (get: GetPuck | null) => void;
   /** The element the canvas is mounted in. */
@@ -68,8 +70,13 @@ export function createPuckOverrides(options: PuckOverridesOptions): Partial<Over
     // helper), so watch the selected item too; as there, not while a drag is under way (#1336).
     const selectedId = usePuck((state) => state.selectedItem?.props.id ?? null);
     const dragging = usePuck((state) => state.appState.ui.isDragging);
+    const isNew = useRef(true);
     useEffect(() => {
-      if (!dragging) selection.report(selectedId);
+      // Puck starts with nothing selected, a new one after an error too (#2841): that's no choice
+      // of the person's. The effect below selects in it what the app has selected.
+      const starting = isNew.current && selectedId === null;
+      isNew.current = false;
+      if (!dragging && !starting) selection.report(selectedId);
     }, [selectedId, dragging]);
     const width = usePuck((state) => state.appState.ui.viewports.current.width);
     useEffect(() => {
@@ -150,7 +157,12 @@ export function createPuckOverrides(options: PuckOverridesOptions): Partial<Over
           ? undefined
           : applyChromeStyles(document, options.host()?.ownerDocument ?? document);
       frame.attach(document);
-      if (document !== undefined) selection.outlineOthers(document);
+      if (document !== undefined) {
+        selection.outlineOthers(document);
+        // A new frame opens at its top: after an error, the element selected may be further down.
+        const selected = selection.current();
+        if (selected !== null) options.reveal(selected);
+      }
       const frameWindow = document?.defaultView;
       if (!frameWindow) {
         return stopColours;
