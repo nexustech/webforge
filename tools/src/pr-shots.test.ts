@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
+import type { Git } from "@webforge/tools/lib/git";
 import { describe, expect, it } from "vitest";
-import { type Git, type Io, parseArgs, publish, type Request } from "./pr-shots.js";
+import { type Io, parseArgs, publish, type Request } from "./pr-shots.js";
 
 const OLD = "a".repeat(40);
 const THEIRS = "b".repeat(40);

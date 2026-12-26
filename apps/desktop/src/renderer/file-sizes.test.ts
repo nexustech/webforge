@@ -1,6 +1,7 @@
 import { formatFileSize, t } from "@webforge/i18n";
 import { createSite, type MediaId } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
+import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { ExportResult } from "../shared/ipc-contract.js";
@@ -50,7 +51,7 @@ describe("file sizes (#1732)", () => {
     });
 
     expect(media).toBe("PDF file, 1.5 MB");
-    expect(describeDetail(finding, site, false)).toBe("1.5 MB");
+    expect(describeDetail(finding, site, siteLibrary, false)).toBe("1.5 MB");
     expect(exportReport(exported, site).summary).toContain("Size: 1.5 MB");
   });
 

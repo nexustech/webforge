@@ -1,11 +1,12 @@
 import { formatFileSize, plural } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
-import type { ColorRole, MenuItem, SiteDoc } from "@webforge/model";
+import { type ColorRole, elementAt, type MenuItem, type SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, leftOutBy } from "@webforge/site-components";
 import { COLOUR_ROLE_KEYS } from "@webforge/themes";
 import { elementPlaceName, ON_PAGE, pageName, quotablePageName } from "../editor/element-place.js";
 import { imageFileName } from "../editor/image-file-name.js";
+import { elementName } from "../editor/labels.js";
 import { colourRefName, type ShortfallWords, shortfallWords } from "../fields/index.js";
 
 /** The menu item `id`, dropdowns' items included. */
@@ -113,12 +114,13 @@ const DETAIL_WORDS: ShortfallWords = {
 };
 
 /**
- * What else the panel says of `finding`, in `site`: a ratio (in Advanced mode), a size; `undefined`
+ * What else the panel says of `finding`, in `site`, whose components are `library`: a ratio (in Advanced mode), a size; `undefined`
  * when nothing. Simple mode shows no ratio and no file name (UI rules §8.3, #1738).
  */
 export function describeDetail(
   finding: Finding,
   site: SiteDoc,
+  library: ComponentLibrary,
   advanced: boolean,
 ): string | undefined {
   const { values } = finding;
@@ -170,6 +172,26 @@ export function describeDetail(
   // The draft page a link goes to (G37, #864), by its title.
   if (typeof values.draftPage === "string") {
     return t("siteCheck.detail.draftPage", { page: values.draftPage });
+  }
+  // The section or element a link goes to that the website leaves out (#2791), named unless it's one
+  // this version doesn't know.
+  if (typeof values.leftOutOn === "string" && typeof values.leftOutId === "string") {
+    const target = elementAt(site, values.leftOutOn, values.leftOutId);
+    if (target === undefined) return undefined;
+    return leftOutBy(library.components, target) === "unknown"
+      ? t("siteCheck.detail.unknownSection")
+      : t("siteCheck.detail.notReadySection", {
+          section: elementName(target, library, site.sharedSections),
+        });
+  }
+  // The section a link goes to that is set to Don't publish (#2872), by its name in Layers.
+  if (typeof values.hiddenOn === "string" && typeof values.hiddenId === "string") {
+    const section = elementAt(site, values.hiddenOn, values.hiddenId);
+    return section === undefined
+      ? undefined
+      : t("siteCheck.detail.unpublishedSection", {
+          section: elementName(section, library, site.sharedSections),
+        });
   }
   // The first detail of a text marked as an example (#1228, WN-3), as written there.
   if (typeof values.example === "string") {

@@ -17,7 +17,7 @@ export type SiteCollects = {
 
 /**
  * The kinds of section and element the export draws for `site`: not hidden, and not in a shared
- * section no page holds.
+ * section no page shows.
  */
 function exportedTypes(site: SiteDoc): ReadonlySet<string> {
   const exported = exportedPlaces(site);

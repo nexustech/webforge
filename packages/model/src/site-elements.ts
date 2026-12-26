@@ -58,7 +58,7 @@ type Visit = (node: NodeDoc, on: ElementPlace, ancestors: readonly NodeDoc[]) =>
  * elements holding each, outermost first: one array, `ancestors`, kept as the walk goes, so no
  * element costs an array of its own (#670). It holds what it says only during the call.
  */
-function walk(
+export function walk(
   nodes: readonly NodeDoc[],
   on: ElementPlace,
   visit: Visit,
@@ -152,7 +152,7 @@ function rootsIn(
  * The shared sections in `content`, a page's top level, that a copy shows: one not set to Don't
  * Publish there. A copy that is counts as itself, so what's in it doesn't count again.
  */
-const shownSharedSections = (content: readonly NodeDoc[]): SharedSectionId[] =>
+export const shownSharedSections = (content: readonly NodeDoc[]): SharedSectionId[] =>
   content
     .filter(isSharedCopy)
     .filter((copy) => copy.props.hidden !== true)

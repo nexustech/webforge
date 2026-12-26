@@ -1,4 +1,12 @@
-import { type CollectionId, isExample, type PageId } from "@webforge/model";
+import {
+  type CollectionId,
+  copiedNodeId,
+  isExample,
+  type PageId,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+} from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
@@ -119,5 +127,46 @@ describe("Fixes that open Page Settings (#1443)", () => {
     fixFor("draftLinks", link, actions)?.();
     expect(session.ui.getState().pageId).toBe(page);
     expect(actions.pageSettings.show).toHaveBeenLastCalledWith("general");
+  });
+});
+
+describe("A link to a section that isn't published (#2872)", () => {
+  const HOURS = "hours" as SharedSectionId;
+  const section = (id: string, more: object = {}) =>
+    testNode("Section", id, { content: [], ...more });
+  const copyOf = (id: string) => testNode(SHARED_COPY_TYPE, id, { sharedSectionId: HOURS });
+
+  it.each([
+    ["on a page", "other", "own", "own"],
+    ["in the Footer", "footer", "foot", "foot"],
+    ["a linked copy", "other", "copy-2", copiedNodeId("copy-2", "hours-section")],
+    ["in a shared section", HOURS, "inner", copiedNodeId("copy-2", "inner")],
+  ])("Fix selects the section, on the page the link opens: %s", (_where, on, id, selected) => {
+    const { session, actions } = setUp();
+    const home = session.history.document.getState().homePageId;
+    const other = "newer" as PageId;
+    session.edit("insert", "Added sections", (draft) => {
+      draft.sharedSections[HOURS] = {
+        id: HOURS,
+        name: "Hours",
+        section: section("hours-section", { content: [section("inner", { hidden: true })] }),
+      };
+      draft.layout.footer.push(section("foot", { hidden: true }));
+      draft.pages[home]?.doc.content.push(copyOf("copy-1"));
+      draft.pages[other]?.doc.content.push(section("own", { hidden: true }), copyOf("copy-2"));
+    });
+    session.showPage(home);
+    const before = session.history.document.getState();
+    const finding: Finding = {
+      key: "k",
+      place: { kind: "element", on: home, nodeId: "link" },
+      values: { pageId: other, hiddenOn: on === "other" ? other : on, hiddenId: id },
+    };
+
+    fixFor("unpublishedLinks", finding, actions)?.();
+
+    expect(session.ui.getState()).toMatchObject({ pageId: other, nodeId: selected });
+    // It changes nothing by itself: Show, on the section's badge, publishes it.
+    expect(session.history.document.getState()).toBe(before);
   });
 });

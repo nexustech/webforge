@@ -1,11 +1,13 @@
 import { t } from "@webforge/i18n/components";
 import {
   altTextFor,
+  anchorFinder,
   eachElement,
   eachLink,
   exampleKey,
   factDetailsIn,
   findBrokenLinks,
+  findUnpublishedLinks,
   hasLink,
   imageValueSchema,
   isDraftPage,
@@ -20,7 +22,12 @@ import {
   sampleDetailsIn,
   shortened,
 } from "@webforge/model";
-import { type Catalogue, kindIn, lastDayOf } from "@webforge/site-components/catalogue-data";
+import {
+  type Catalogue,
+  kindIn,
+  lastDayOf,
+  leftOutBy,
+} from "@webforge/site-components/catalogue-data";
 import {
   eachFieldValue,
   elementPlace,
@@ -29,35 +36,86 @@ import {
   type PlacedValue,
   plainText,
 } from "../fields.js";
-import type { CheckRule, Finding, FindingPlace } from "../types.js";
+import { withoutLeftOut } from "../left-out.js";
+import type { CheckInput, CheckRule, Finding, FindingPlace } from "../types.js";
+
+/** A link that goes nowhere on the website. */
+type DeadLink = ReturnType<typeof findBrokenLinks>[number];
+
+/** Where a link is, for the panel to jump to it: a menu item, or its element. */
+const linkPlace = ({ on, nodeId }: Pick<DeadLink, "on" | "nodeId">): FindingPlace =>
+  on === "menu" ? { kind: "menu", itemId: nodeId } : { kind: "element", on, nodeId };
+
+/** A dead link's finding: its place, and a key of that and what it goes to. */
+const deadLinkFinding = (link: DeadLink): Finding => ({
+  key: `${link.on}/${link.nodeId}/${
+    "mediaId" in link
+      ? link.mediaId
+      : "collectionId" in link
+        ? `list:${link.collectionId}`
+        : `${link.pageId}#${link.anchor ?? ""}`
+  }`,
+  place: linkPlace(link),
+});
+
+/** What an anchor in the person's own `site` is, knowing which elements a build leaves out (#2791). */
+const anchorsIn = ({ site, catalogue }: CheckInput) =>
+  anchorFinder(site, (node) => leftOutBy(catalogue, node) !== undefined);
+
+/**
+ * The published links of the person's own site that go nowhere on the website, each to an element a
+ * build leaves out with that (`leftOut`). Links in hidden elements aren't exported, so they don't
+ * count, nor do those on a draft page.
+ */
+function deadLinks(input: CheckInput): DeadLink[] {
+  const kept = withoutLeftOut(input.site, input.catalogue);
+  const exported = exportedPlaces(publishedSite(kept));
+  return findBrokenLinks(kept, { skipHidden: true }, anchorsIn(input)).filter((link) =>
+    exported(link.on),
+  );
+}
 
 /**
  * Links to a page, a section, a document or a Blog's list (#940) that isn't there any more (F-ED-18): *Should fix*, and
- * *Must fix* to publish (X5). Links in hidden elements aren't exported, so they don't count, nor do
- * those on a draft page. A draft page is there: links to it are {@link draftLinksRule}'s.
+ * *Must fix* to publish (X5). A draft page is there: links to it are {@link draftLinksRule}'s; so is
+ * an element a build leaves out: {@link leftOutLinksRule}'s.
  */
 export const brokenLinksRule: CheckRule = {
   id: "brokenLinks",
   level: "should",
   strictOnPublish: true,
   drafts: true,
-  check: ({ site }) => {
-    const exported = exportedPlaces(publishedSite(site));
-    return findBrokenLinks(site, { skipHidden: true })
-      .filter((link) => exported(link.on))
-      .map((link) => ({
-        key: `${link.on}/${link.nodeId}/${
-          "mediaId" in link
-            ? link.mediaId
-            : "collectionId" in link
-              ? `list:${link.collectionId}`
-              : `${link.pageId}#${link.anchor ?? ""}`
-        }`,
-        place:
-          link.on === "menu"
-            ? { kind: "menu", itemId: link.nodeId }
-            : { kind: "element", on: link.on, nodeId: link.nodeId },
-      }));
+  leftOut: true,
+  check: (input) =>
+    deadLinks(input)
+      .filter((link) => !("leftOut" in link))
+      .map(deadLinkFinding),
+};
+
+/**
+ * Links to a section or element a build leaves out for want of a component to draw it with (#2791):
+ * it's in the site, and on the canvas, but not on the website. *Should fix*, and *Must fix* to
+ * publish, as a broken link is. On a draft page, the link is {@link draftLinksRule}'s.
+ */
+export const leftOutLinksRule: CheckRule = {
+  id: "leftOutLinks",
+  level: "should",
+  strictOnPublish: true,
+  drafts: true,
+  leftOut: true,
+  // With nothing left out, as in most sites, no walk of its links for it.
+  check: (input) => {
+    const { site, catalogue } = input;
+    if (withoutLeftOut(site, catalogue) === site) return [];
+    return deadLinks(input).flatMap((link) => {
+      if (!("leftOut" in link)) return [];
+      const { on, nodeId, at, pageId, anchor, leftOut } = link;
+      const page = site.pages[pageId];
+      if (page === undefined || isDraftPage(site, page)) return [];
+      const values = { pageId, leftOutOn: leftOut.on, leftOutId: leftOut.nodeId };
+      const key = `${on}/${nodeId}/${at}/${pageId}#${anchor}`;
+      return [{ key, place: linkPlace(link), values }];
+    });
   },
 };
 
@@ -118,6 +176,30 @@ export const draftLinksRule: CheckRule = {
       { skipHidden: true },
     );
     return found;
+  },
+};
+
+/**
+ * Links on the published site to a section set to **Don't publish** (#2872): the link opens its
+ * page, but not at the section, which isn't there. *Should fix* on export and publish alike, so it
+ * never blocks publishing (product owner, 25 Dec 2026), unlike a link to something gone. A link to
+ * a draft page is {@link draftLinksRule}'s, once, whatever is hidden on it.
+ */
+export const unpublishedLinksRule: CheckRule = {
+  id: "unpublishedLinks",
+  level: "should",
+  drafts: true,
+  leftOut: true,
+  check: (input) => {
+    const published = publishedSite(withoutLeftOut(input.site, input.catalogue));
+    const exported = exportedPlaces(published);
+    return findUnpublishedLinks(published, anchorsIn(input))
+      .filter((link) => exported(link.on))
+      .map(({ on, nodeId, at, pageId, anchor, hidden }) => ({
+        key: `${on}/${nodeId}/${at}/${pageId}#${anchor}`,
+        place: linkPlace({ on, nodeId }),
+        values: { pageId, hiddenOn: hidden.on, hiddenId: hidden.nodeId },
+      }));
   },
 };
 

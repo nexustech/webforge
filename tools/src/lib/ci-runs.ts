@@ -1,5 +1,6 @@
 // Reading CI's runs, jobs and logs through GitHub's CLI within a budget of API calls (#1903), for
-// the scripts that read CI's logs: `ci-openings.ts` and `e2e-durations.ts` (#2133).
+// the scripts that read CI's logs: `ci-openings.ts`, `e2e-durations.ts` (#2133),
+// `report-nightly-failures.ts` and `visual-github.ts` (#2951).
 //
 // The account's API calls, 5,000 an hour, are shared by every session on the machine. A script
 // counts every call against its budget ({@link counted}), a retry and each page included, checks
@@ -63,6 +64,10 @@ export const BUDGET = { calls: 800, reserve: 1000 } as const;
 /** How long it waits before trying a failed call again: twice, then it gives up. */
 export const RETRY_PAUSES_MS: readonly number[] = [3000, 10_000];
 
+/** A dropped connection: Node's words for it, then those of `gh`, which is written in Go. */
+const DROPPED =
+  /ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset|error connecting to|dial tcp|i\/o timeout|TLS handshake timeout|forcibly closed by the remote host/i;
+
 /**
  * Whether a failed call is worth trying again: a server error (5xx) or a dropped connection. A
  * refusal (4xx: a log no longer kept, or the rate limit) would only fail again.
@@ -70,7 +75,7 @@ export const RETRY_PAUSES_MS: readonly number[] = [3000, 10_000];
 export function retryable(error: unknown): boolean {
   const text = error instanceof Error ? error.message : String(error);
   if (/HTTP 4\d\d/.test(text)) return false;
-  return /HTTP 5\d\d|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset/i.test(text);
+  return /HTTP 5\d\d/.test(text) || DROPPED.test(text);
 }
 
 /** Thrown when a call would pass the budget: the run stops, saying so. */
@@ -252,4 +257,30 @@ export function logLineText(line: string): string {
   return plain
     .slice(plain.lastIndexOf("\t") + 1)
     .replace(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?/, "");
+}
+
+/**
+ * The tests a job's log says failed: Playwright's list under its "N failed" line, and Vitest's
+ * `FAIL` lines, in order, each once.
+ */
+export function failedTests(log: string): string[] {
+  const lines = log.split("\n").map(logLineText);
+  const tests: string[] = [];
+  let playwright = false;
+  for (const line of lines) {
+    if (/^\s+\d+ failed\s*$/.test(line)) {
+      playwright = true;
+      continue;
+    }
+    // Playwright draws a line after a title, up to the window's width.
+    const listed = /^\s+(\[[^\]]+\] › .+?)(?:\s+─+)?\s*$/.exec(line);
+    if (playwright && listed?.[1] !== undefined) {
+      tests.push(listed[1]);
+      continue;
+    }
+    playwright = false;
+    const vitest = /^\s*FAIL\s+(.+?)\s*$/.exec(line);
+    if (vitest?.[1] !== undefined) tests.push(vitest[1].replace(/\s{2,}/g, " "));
+  }
+  return [...new Set(tests)];
 }
