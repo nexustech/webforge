@@ -33,7 +33,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs as parseNodeArgs } from "node:util";
-import { BUDGET, type Counted, counted, failedTests, readLog } from "@webforge/tools/lib/ci-runs";
+import {
+  BUDGET,
+  type Counted,
+  counted,
+  failedTests,
+  readLog,
+  retryable,
+} from "@webforge/tools/lib/ci-runs";
 import { commitSha, ghAsync } from "@webforge/tools/lib/gh";
 import { type Git, git, remoteCommit } from "@webforge/tools/lib/git";
 import { messageOf } from "@webforge/tools/lib/run";
@@ -253,6 +260,26 @@ async function failure(io: Io, id: string, run: Run, jobs: readonly Job[]): Prom
   ].join("\n");
 }
 
+/** The run and its jobs once it has ended, else undefined, saying what `seen` hasn't of each job. */
+async function ended(
+  io: Io,
+  id: string,
+  seen: Map<string, string>,
+): Promise<{ run: Run; jobs: Job[] } | undefined> {
+  const jobs = await readJobs(io, id);
+  for (const job of jobs) {
+    const state = job.conclusion ?? job.status.replaceAll("_", " ");
+    // The jobs a redraw leaves out would only hide the shards.
+    if (state !== "skipped" && seen.get(job.name) !== state) io.log(`  ${job.name}: ${state}`);
+    seen.set(job.name, state);
+  }
+  // Only once its jobs have ended is the run itself worth asking about: its last job may be yet to
+  // come, so the jobs are read again when it has ended.
+  if (jobs.some((job) => job.status !== "completed")) return undefined;
+  const run = await readRun(io, id);
+  return run.status === "completed" ? { run, jobs: await readJobs(io, id) } : undefined;
+}
+
 /** Waits for run `id` of `commit` to end, saying how each job goes. */
 async function wait(
   io: Io,
@@ -270,18 +297,13 @@ async function wait(
   io.log(`Drawing ${on.commit.slice(0, 9)} on GitHub: ${drawn.html_url}`);
   const seen = new Map<string, string>();
   for (;;) {
-    const jobs = await readJobs(io, id);
-    for (const job of jobs) {
-      const state = job.conclusion ?? job.status.replaceAll("_", " ");
-      // The jobs a redraw leaves out would only hide the shards.
-      if (state !== "skipped" && seen.get(job.name) !== state) io.log(`  ${job.name}: ${state}`);
-      seen.set(job.name, state);
-    }
-    // Only once its jobs have ended is the run itself worth asking about: its last job may be
-    // yet to come, so the jobs are read again when it has ended.
-    if (jobs.every((job) => job.status === "completed")) {
-      const run = await readRun(io, id);
-      if (run.status === "completed") return { run, jobs: await readJobs(io, id) };
+    try {
+      const done = await ended(io, id, seen);
+      if (done !== undefined) return done;
+    } catch (error) {
+      // The run goes on without a connection, so it's asked again at the next look.
+      if (!retryable(error)) throw error;
+      io.log("  GitHub can't be reached just now: asking again in a minute.");
     }
     const moved = movedOnSoFar(io, on.branch, on.commit);
     if (moved !== undefined) {
@@ -297,11 +319,8 @@ async function wait(
   }
 }
 
-/** The numbers of the run's shards, once each has passed and the run is a redraw. */
+/** The numbers of the run's shards, once each has passed. */
 function shardsOf(id: string, jobs: readonly Job[]): number[] {
-  if (!jobs.some((job) => job.name === LAST_JOB)) {
-    throw new Stopped(`Run ${id} isn't a redraw of the screenshots (only=screenshots).`);
-  }
   const passed = jobs
     .filter((job) => job.conclusion === "success")
     .map((job) => SHARD_JOB.exec(job.name))
@@ -355,7 +374,11 @@ function throughLink(root: string, path: string): boolean {
   });
 }
 
-/** Copies the screenshots of the artifacts unpacked in `folders` into `root`, all or none. */
+/**
+ * Copies the screenshots of the artifacts unpacked in `folders` into `root`: none unless all are
+ * sound. The copying itself can stop part-way (a file another program holds open, Ctrl+C), and
+ * picking the run up again (`--run`) copies them all.
+ */
 export function bringIn(
   root: string,
   folders: readonly string[],
@@ -406,7 +429,29 @@ export async function redraw(io: Io, options: { readonly run?: string }): Promis
   if (started) {
     io.log(`Started run ${id}. If this is stopped: pnpm visual:github --run ${id}`);
   }
-  const { run, jobs } = await wait(io, id, { branch, commit, started });
+  try {
+    await finish(io, id, { branch, commit, started });
+  } catch (error) {
+    if (error instanceof Stopped) throw error;
+    // Anything else (no connection, a file that can't be written) leaves the run as it is.
+    throw new Stopped(
+      `${messageOf(error)}\nRun ${id} isn't lost. To bring it back: pnpm visual:github --run ${id}`,
+    );
+  }
+}
+
+/** Waits for run `id` and brings its files in. */
+async function finish(
+  io: Io,
+  id: string,
+  on: { readonly branch: string; readonly commit: string; readonly started: boolean },
+): Promise<void> {
+  const { branch, commit } = on;
+  const { run, jobs } = await wait(io, id, on);
+  // A cancelled run may have ended before its last job.
+  if (run.conclusion !== "cancelled" && !jobs.some((job) => job.name === LAST_JOB)) {
+    throw new Stopped(`Run ${id} isn't a redraw of the screenshots (only=screenshots).`);
+  }
   if (run.conclusion !== "success") throw new Stopped(await failure(io, id, run, jobs));
   const names = shardsOf(id, jobs).map((shard) => `${ARTIFACT}-${shard}`);
 

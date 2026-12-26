@@ -64,6 +64,10 @@ export const BUDGET = { calls: 800, reserve: 1000 } as const;
 /** How long it waits before trying a failed call again: twice, then it gives up. */
 export const RETRY_PAUSES_MS: readonly number[] = [3000, 10_000];
 
+/** A dropped connection: Node's words for it, then those of `gh`, which is written in Go. */
+const DROPPED =
+  /ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset|error connecting to|dial tcp|i\/o timeout|TLS handshake timeout|forcibly closed by the remote host/i;
+
 /**
  * Whether a failed call is worth trying again: a server error (5xx) or a dropped connection. A
  * refusal (4xx: a log no longer kept, or the rate limit) would only fail again.
@@ -71,7 +75,7 @@ export const RETRY_PAUSES_MS: readonly number[] = [3000, 10_000];
 export function retryable(error: unknown): boolean {
   const text = error instanceof Error ? error.message : String(error);
   if (/HTTP 4\d\d/.test(text)) return false;
-  return /HTTP 5\d\d|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|connection reset/i.test(text);
+  return /HTTP 5\d\d/.test(text) || DROPPED.test(text);
 }
 
 /** Thrown when a call would pass the budget: the run stops, saying so. */

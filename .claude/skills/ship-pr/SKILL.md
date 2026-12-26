@@ -13,7 +13,7 @@ One rule runs through all of it: **read a check's result in one call, and act on
 
 ## 1. Local checks, before it is ready
 
-Each of these is a heavy run and takes its turn by itself. `pnpm machine-busy` shows who is running.
+Each of these but `pnpm visual:github` is a heavy run and takes its turn by itself. `pnpm machine-busy` shows who is running.
 
 - `pnpm check:quick`, before the PR is opened, and again after a fix while it is a draft.
 - The E2E specs the change touches: `pnpm e2e app/<name>.spec.ts`, with `WEBFORGE_EXPORTED_SITE_DIR` set to a folder of your own **outside the repository**.

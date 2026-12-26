@@ -54,6 +54,17 @@ describe("retryable (#1903)", () => {
     expect(retryable(failure("Gone (HTTP 410)"))).toBe(false);
     expect(retryable(new Error("something else"))).toBe(false);
   });
+
+  // The first two as gh 2.97 printed them, with no such host and with nothing listening.
+  it.each([
+    "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com",
+    'Get "https://api.github.com/user": proxyconnect tcp: dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it.',
+    'Get "https://api.github.com/user": read tcp 10.0.0.2:50000->140.82.121.6:443: i/o timeout',
+    'Get "https://api.github.com/user": net/http: TLS handshake timeout',
+    'Get "https://api.github.com/user": read tcp 10.0.0.2:50000->140.82.121.6:443: wsarecv: An existing connection was forcibly closed by the remote host.',
+  ])("knows gh's own words for a dropped connection: %s", (words) => {
+    expect(retryable(new Error(`Command failed: gh api x\n${words}`))).toBe(true);
+  });
 });
 
 describe("counted (#1903)", () => {

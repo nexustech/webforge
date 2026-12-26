@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { counted } from "@webforge/tools/lib/ci-runs";
+import { counted, RETRY_PAUSES_MS } from "@webforge/tools/lib/ci-runs";
 import { git } from "@webforge/tools/lib/git";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ciJobs, scriptOf, stepOf } from "./lib/ci-jobs.test-helper.js";
@@ -79,6 +79,8 @@ function world(
     draft?: boolean;
     endless?: boolean;
     log?: string;
+    /** What the first reads of the jobs fail with, a try each. */
+    jobsFail?: string[];
   } = {},
 ) {
   const { here = [COMMIT], pushed = [COMMIT], jobs = PASSED, artifacts = {} } = given;
@@ -87,6 +89,7 @@ function world(
   const calls: string[][] = [];
   const lines: string[] = [];
   const asked = { here: 0, pushed: 0, jobs: 0 };
+  const failures = [...(given.jobsFail ?? [])];
   const ended = () => given.endless !== true && asked.jobs > 1;
   let clock = 0;
   const next = (answers: readonly string[], at: number) => answers[at] ?? answers.at(-1) ?? "";
@@ -129,6 +132,8 @@ function world(
         if (path.endsWith("/cancel")) return "";
         if (path.endsWith("/logs")) return given.log ?? "";
         if (path.includes("/jobs?")) {
+          const words = failures.shift();
+          if (words !== undefined) throw new Error(`Command failed: gh api ${path}\n${words}`);
           asked.jobs++;
           return JSON.stringify(
             jobs.map(({ name, conclusion }, id) => ({
@@ -149,6 +154,7 @@ function world(
       },
       1000,
       "",
+      async () => undefined,
     ),
   };
   const did = (part: string) => calls.filter((args) => args.some((arg) => arg.includes(part)));
@@ -209,6 +215,26 @@ describe("a redraw", () => {
     expect(did("/dispatches")).toEqual([]);
     expect(read(root, STORY)).toEqual(PNG);
     expect(lines.at(-1)).toBe("GitHub drew aaaaaaaaa, without the changes made here since.");
+  });
+
+  it("waits out a dropped connection, longer than one look's tries", async () => {
+    // As gh 2.97 prints it.
+    const dropped =
+      "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com";
+    const { io, root, lines, did } = world({
+      jobsFail: Array(RETRY_PAUSES_MS.length + 2).fill(dropped),
+      artifacts: { 1: { [STORY]: PNG } },
+    });
+    await redraw(io, {});
+    expect(lines).toContain("  GitHub can't be reached just now: asking again in a minute.");
+    expect(did("/cancel")).toEqual([]);
+    expect(read(root, STORY)).toEqual(PNG);
+  });
+
+  it("says how to copy them again when a file can't be written", async () => {
+    const { io, root } = world({ artifacts: { 1: { [STORY]: PNG }, 2: { [THUMBNAIL]: PNG } } });
+    mkdirSync(join(root, THUMBNAIL), { recursive: true });
+    await expect(redraw(io, {})).rejects.toThrow("pnpm visual:github --run 7");
   });
 
   it("names the uncommitted screenshots GitHub didn't send back, as they're out of date", async () => {
@@ -311,6 +337,23 @@ describe("it writes nothing when", () => {
     const { io, did } = world({ jobs, artifacts });
     await expect(redraw(io, { run: "7" })).rejects.toThrow(why);
     expect(did("download")).toEqual([]);
+  });
+
+  it("an ordinary run of CI failed: it says what it is, not how to re-run it", async () => {
+    const jobs = [shard(1, "failure"), { name: "CI passed", conclusion: "failure" }];
+    const { io } = world({ conclusion: "failure", jobs });
+    const error = await redraw(io, { run: "7" }).catch(String);
+    expect(error).toContain("Run 7 isn't a redraw");
+    expect(error).not.toContain("rerun");
+  });
+
+  it("GitHub refuses to say how the run goes, saying how to pick it up", async () => {
+    const { io, root, did } = world({ jobsFail: ["gh: Forbidden (HTTP 403)"], artifacts });
+    const error = await redraw(io, {}).catch(String);
+    expect(error).toContain("HTTP 403");
+    expect(error).toContain("pnpm visual:github --run 7");
+    expect(did("/cancel")).toEqual([]);
+    expect(read(root, STORY).toString()).toBe("old");
   });
 
   it("the run goes on too long, saying how to pick it up", async () => {
