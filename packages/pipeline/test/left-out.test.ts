@@ -7,6 +7,7 @@ import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { itemHtml } from "../src/item-html.js";
 import { loadNodeResources } from "../src/node-resources.js";
+import { createPipeline } from "../src/pipeline.js";
 import type { PipelineResources } from "../src/resources.js";
 import { buildEvents, buildSite } from "../src/site-build/run.js";
 import type { BuiltSite } from "../src/site-build/types.js";
@@ -118,6 +119,26 @@ describe.each(KINDS)("a build of a site with %s (#2791)", (_kind, type) => {
     scaledTestTimeout(60_000),
   );
 
+  it(
+    "writes and reports nothing of one set to Don't publish as well (#2872)",
+    async () => {
+      const held = [
+        testNode("Form", "form", { label: "Contact" }),
+        testNode("Button", "dead", { label: "Go", link: { kind: "page", pageId: "gone" } }),
+        testNode("Image", "picture", { image: { mediaId: "deleted" } }),
+      ];
+      const both = testNode(type, "both", { hidden: true, content: held });
+
+      const without = await buildSite(siteWith([hero]), library, resources);
+      const withIt = await buildSite(siteWith([both, hero]), library, resources);
+
+      expect(withIt.report.warnings).toEqual(without.report.warnings);
+      expect([...withIt.files.keys()]).toEqual([...without.files.keys()]);
+      expect(text(withIt, "index.html")).toBe(text(without, "index.html"));
+    },
+    scaledTestTimeout(60_000),
+  );
+
   it("shows nothing of it, or of what's in it, in the CSS tab", () => {
     const site = siteWith([
       testNode(type, "gone", { content: [testNode("Heading", "held", { text: "Hi" })] }),
@@ -216,6 +237,99 @@ describe("what a build draws (#2791)", () => {
 
       expect(drawn.regions.length).toBeGreaterThanOrEqual(9);
       expect(leftOutIn(drawn.regions)).toEqual([]);
+    },
+    scaledTestTimeout(60_000),
+  );
+});
+
+describe("a build's report (#2791)", () => {
+  const [gone, own] = KINDS.map(([, type]) => type) as [string, string];
+  const placing = (at: string): NodeDoc[] => [
+    testNode(gone, `${at}-gone`),
+    testNode(own, `${at}-own`),
+    testNode("Image", `${at}-image`, { image: { mediaId: "deleted" } }),
+  ];
+  const reported = new Set(["item-left-out", "item-not-ready", "missing-image"]);
+  const linesOf = (built: BuiltSite) =>
+    built.report.warnings.filter(({ code }) => reported.has(code));
+  const pageOf = (path: string, more: Partial<SiteSnapshot["pages"][number]> = {}) => ({
+    id: path,
+    path,
+    title: path,
+    doc: { root: { props: {} }, content: [] },
+    ...more,
+  });
+  const siteOf = (pages: SiteSnapshot["pages"]): SiteSnapshot => ({
+    ...sampleSite(),
+    media: [],
+    layout: { header: placing("header"), footer: placing("footer") },
+    pages,
+  });
+  const inPlace = (place: "header" | "footer") => [
+    { code: "item-left-out", page: "", place, detail: "" },
+    { code: "item-not-ready", page: "", place, detail: "Price card" },
+    { code: "missing-image", page: "", place, detail: "deleted" },
+  ];
+
+  it(
+    "says once what the Header and Footer lack, however many pages show them, built again too",
+    async () => {
+      const site = siteOf([
+        pageOf("index"),
+        pageOf("about", { hideHeader: true }),
+        pageOf("contact", { doc: { root: { props: {} }, content: placing("page") } }),
+      ]);
+      // Two builds of one site, whose second takes its pages from the first's cache.
+      const pipeline = createPipeline();
+      const build = async () => {
+        for await (const event of pipeline.build(site, library, resources, { mode: "export" })) {
+          if (event.stage === "done") return event.site;
+        }
+        throw new Error("The build gave no site");
+      };
+      const expected = [
+        ...inPlace("header"),
+        ...inPlace("footer"),
+        { code: "item-left-out", page: "contact", detail: "" },
+        { code: "item-not-ready", page: "contact", detail: "Price card" },
+        { code: "missing-image", page: "contact", detail: "deleted" },
+      ];
+
+      const first = await build();
+      const again = await build();
+
+      for (const built of [first, again]) {
+        expect(linesOf(built)).toHaveLength(expected.length);
+        expect(linesOf(built)).toEqual(expect.arrayContaining(expected));
+      }
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "says nothing of a Header or Footer no page shows",
+    async () => {
+      const site = siteOf([pageOf("index", { hideHeader: true, hideFooter: true })]);
+
+      expect(linesOf(await buildSite(site, library, resources))).toEqual([]);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "says once that a page's share picture is gone, though the page places it too",
+    async () => {
+      const content = [testNode("Image", "i", { image: { mediaId: "deleted" } })];
+      const site = {
+        ...siteOf([
+          pageOf("index", { shareImage: "deleted", doc: { root: { props: {} }, content } }),
+        ]),
+        layout: { header: [], footer: [] },
+      };
+
+      expect(linesOf(await buildSite(site, library, resources))).toEqual([
+        { code: "missing-image", page: "index", detail: "deleted" },
+      ]);
     },
     scaledTestTimeout(60_000),
   );

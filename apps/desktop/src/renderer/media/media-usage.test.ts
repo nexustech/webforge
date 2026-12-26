@@ -149,6 +149,8 @@ describe("mediaUsage", () => {
             photos: [{ mediaId: "one" }, { mediaId: "two" }],
             // A newer version's shapes: a picture in a list item, and one with a key of its own.
             slides: [{ title: "Bread", picture: { mediaId: "slide" } }],
+            // An element in a list item, which no slot holds (#2791).
+            tabs: [{ title: "Cakes", panel: hero("in-tab", "in-tab") }],
             banner: { mediaId: "banner", focus: "top" },
             content: [hero("inside", "inside")],
           },
@@ -158,7 +160,17 @@ describe("mediaUsage", () => {
 
     const usage = mediaUsage(site, siteLibrary);
 
-    for (const id of ["cover", "leaflet", "prices", "one", "two", "slide", "banner", "inside"]) {
+    for (const id of [
+      "cover",
+      "leaflet",
+      "prices",
+      "one",
+      "two",
+      "slide",
+      "banner",
+      "in-tab",
+      "inside",
+    ]) {
       expect(usage.get(id)).toBe(1);
     }
   });

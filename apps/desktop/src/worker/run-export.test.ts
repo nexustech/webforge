@@ -235,7 +235,8 @@ describe("runExport", () => {
     expect(outcome.type).toBe("exported");
     expect(outcome.type === "exported" ? outcome.warnings : []).toContainEqual({
       code: "item-left-out",
-      page: "index",
+      page: "",
+      place: "header",
       detail: "",
     });
     expect(existsSync(join(destination, "index.html"))).toBe(true);

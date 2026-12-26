@@ -68,6 +68,24 @@ type RenderInputs = {
 };
 
 /**
+ * Whether a warning isn't in the report yet (#2791), `reported` being what is: one of the Header or
+ * Footer, which each page showing it gives, or of a picture gone from Media, which can be a page's
+ * share picture as well as on it. Every other warning is always new.
+ */
+function onceEach(reported: readonly BuildWarning[]): (warning: BuildWarning) => boolean {
+  const lineOf = ({ code, page, place, detail }: BuildWarning) =>
+    JSON.stringify([code, page, place, detail]);
+  const lines = new Set(reported.map(lineOf));
+  return (warning) => {
+    if (warning.place === undefined && warning.code !== "missing-image") return true;
+    const line = lineOf(warning);
+    if (lines.has(line)) return false;
+    lines.add(line);
+    return true;
+  };
+}
+
+/**
  * The pages stage: each page's Header, content and Footer, drawn by the one static renderer, or
  * taken from the page cache when nothing it reads has changed; with the regions to keep.
  */
@@ -86,9 +104,9 @@ export async function* renderStage(
   const renderSite = renderSiteOf(site);
   /** Renders `page`'s regions: its Header, content and Footer, as `pageRender` sets them up. */
   const render = (page: SitePage, prefix: string): RenderedRegions => {
-    const { context, regions, warnings } = pageRender(renderSite, page, prefix, files);
+    const { context, regions, imageIn, warnings } = pageRender(renderSite, page, prefix, files);
     // The one static renderer (ADR 0005), whose render functions the canvas draws with too.
-    return { ...renderPage(regions, library, context), warnings };
+    return { ...renderPage(regions, library, context, imageIn), warnings };
   };
   // No page cache (a picture's build, #2129): no keys to work out.
   const sharedKey = pageCache === undefined ? "" : renderKeyOf(renderSite, library, files);
@@ -99,6 +117,9 @@ export async function* renderStage(
   // path of its own.
   const rootPrefix = preview ? "" : "/";
   const prefixOf = (page: SitePage) => pagePrefix(page, rootPrefix);
+  // After the page cache, whose pages keep their own warnings, so a build that draws none again
+  // reports the same.
+  const isNewLine = onceEach(warnings);
   const keptPages = new Map<string, RenderedRegions>();
   const rendered: DrawnPage[] = [];
   for (const [done, page] of pages.entries()) {
@@ -111,7 +132,9 @@ export async function* renderStage(
         : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
     const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
     if (key !== undefined) keptPages.set(key, regions);
-    warnings.push(...regions.warnings, ...warningsOf(page));
+    for (const warning of [...regions.warnings, ...warningsOf(page)]) {
+      if (isNewLine(warning)) warnings.push(warning);
+    }
     rendered.push({ ...regions, page, prefix });
   }
   return { rendered, keptPages };

@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Elements
@@ -163,7 +163,7 @@ Your own HTML, for things like a booking widget a service gave you. It's only in
 
 A site made or changed in a newer version of {appName} can hold a section or an element this version doesn't have. On the page it's a box saying this version can't show it, in its place, and in [Layers](layers.md) it's an **Item that can't be shown**. You can select it, move it or delete it, and undo that, but the Edit panel has nothing in it to edit. What it holds is kept in your site, as it was, so opening the site in the newer version shows it again.
 
-It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one; publishing leaves it out without a message.
+It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one, or says it's in the Header or Footer; publishing leaves it out without a message.
 
 ## A section or element made for your site
 
@@ -178,4 +178,4 @@ When {appName} can't show one, a box in its place gives its name and says why:
 - **It was made for a newer version of {appName}.** It shows again in that version.
 - **It has nothing to show.** Fill in its fields in the Edit panel. An image it takes from another website doesn't show either: ask whoever made it to put the image in it.
 
-{appName} can't put these in a website yet. Like [an item that can't be shown](#an-item-that-cant-be-shown), each is left out when you preview, export or publish your website, and an export's list of things **worth a look** names it and its page.
+{appName} can't put these in a website yet. Like [an item that can't be shown](#an-item-that-cant-be-shown), each is left out when you preview, export or publish your website, and an export's list of things **worth a look** names it, and its page or the Header or Footer.

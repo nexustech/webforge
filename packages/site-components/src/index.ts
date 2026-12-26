@@ -92,6 +92,7 @@ export {
   mediaUsedBy,
   pageContexts,
   postPicturesShownBy,
+  type RegionImages,
   renderNodesToHtml,
   renderPage,
   walkNodes,

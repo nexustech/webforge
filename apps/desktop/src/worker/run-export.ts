@@ -64,6 +64,7 @@ export async function runExport(
           code: warning.code,
           page: warning.page.slice(0, 1024),
           detail: warning.detail.slice(0, 2048),
+          ...(warning.place === undefined ? {} : { place: warning.place }),
         })),
         warningCount: warnings.length,
         durationMs: Math.round(performance.now() - started),

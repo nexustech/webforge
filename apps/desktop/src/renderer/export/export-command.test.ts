@@ -228,6 +228,38 @@ describe("exportReport", () => {
     ]);
   });
 
+  it.each([
+    ["missing-image", "header", "In the Header, an image deleted from Media was left out."],
+    ["missing-image", "footer", "In the Footer, an image deleted from Media was left out."],
+    [
+      "item-left-out",
+      "header",
+      "In the Header, an item this version of Webforge can’t show was left out.",
+    ],
+    [
+      "item-left-out",
+      "footer",
+      "In the Footer, an item this version of Webforge can’t show was left out.",
+    ],
+    [
+      "item-not-ready",
+      "header",
+      "In the Header, “Price card” was left out: Webforge can’t put it in a website yet.",
+    ],
+    [
+      "item-not-ready",
+      "footer",
+      "In the Footer, “Price card” was left out: Webforge can’t put it in a website yet.",
+    ],
+  ] as const)("says %s in the %s, naming no page (#2791)", (code, place, line) => {
+    const report = exportReport(
+      { ...exported, warnings: [{ code, page: "", place, detail: "Price card" }], warningCount: 1 },
+      bakery(),
+    );
+
+    expect(report.issues).toEqual([line]);
+  });
+
   it("says on which line the site's custom.js has a mistake (3.9)", () => {
     const report = exportReport(
       {

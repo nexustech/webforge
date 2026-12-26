@@ -86,7 +86,32 @@ const WARNING_TEXTS = {
   "item-not-ready": "export.report.itemNotReady",
 } as const;
 
-/** The report of `result`, an export of `site` (07): each warning by the title of its page. */
+/** What it says instead of one in the Header or Footer, which pages share (#2791). */
+const PLACED_TEXTS = {
+  header: {
+    "missing-image": "export.report.missingImageInHeader",
+    "item-left-out": "export.report.itemLeftOutInHeader",
+    "item-not-ready": "export.report.itemNotReadyInHeader",
+  },
+  footer: {
+    "missing-image": "export.report.missingImageInFooter",
+    "item-left-out": "export.report.itemLeftOutInFooter",
+    "item-not-ready": "export.report.itemNotReadyInFooter",
+  },
+} as const;
+
+type PlacedTexts = (typeof PLACED_TEXTS)[keyof typeof PLACED_TEXTS];
+type ExportWarning = Extract<ExportResult, { status: "exported" }>["warnings"][number];
+
+/** The text for a warning: its place's, where it has one of its own there. */
+function warningText({ code, place }: ExportWarning) {
+  const placed: Partial<Record<ExportWarning["code"], PlacedTexts[keyof PlacedTexts]>> =
+    place === undefined ? {} : PLACED_TEXTS[place];
+  return placed[code] ?? WARNING_TEXTS[code];
+}
+
+/** The report of `result`, an export of `site` (07): each warning by the title of its page, or
+ * as the Header's or Footer's. */
 export function exportReport(
   result: Extract<ExportResult, { status: "exported" }>,
   site: SiteDoc,
@@ -106,7 +131,7 @@ export function exportReport(
       size: formatFileSize(result.bytes),
     }),
     issues: result.warnings.map((warning) =>
-      t(WARNING_TEXTS[warning.code], {
+      t(warningText(warning), {
         page: titles.get(warning.page) ?? warning.page,
         // The line of custom.js's mistake, the name of a missing kept file, the name of a site's
         // own component left out; the other warnings' texts use none of them.

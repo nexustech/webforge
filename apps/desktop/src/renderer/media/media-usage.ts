@@ -19,14 +19,15 @@ import { kindIn } from "@webforge/site-components/catalogue-data";
  * The files `value` holds where its field is unknown, in an item of a component the list lacks
  * (#2158): at any depth, whatever else beside them, any value's Media id (a picture's or a file
  * link's) and rich text linking to files. The item is kept as it was, so none of its files may be
- * counted as unused and removed without a question. Its slots' elements are counted as elements.
+ * counted as unused and removed without a question. An element in it is read the same way, as one in
+ * a list's items is met nowhere else (#2791): one in a slot is counted again as an element.
  */
 function anyFileIn(value: unknown, into: Set<string>): void {
   if (typeof value === "string") {
     for (const each of richTextFileLinks(value)) into.add(each.mediaId);
   } else if (Array.isArray(value)) {
     for (const each of value) anyFileIn(each, into);
-  } else if (typeof value === "object" && value !== null && !isNodeDoc(value)) {
+  } else if (typeof value === "object" && value !== null) {
     const mediaId = mediaIdSchema.safeParse((value as { mediaId?: unknown }).mediaId);
     if (mediaId.success) into.add(mediaId.data);
     for (const each of Object.values(value)) anyFileIn(each, into);

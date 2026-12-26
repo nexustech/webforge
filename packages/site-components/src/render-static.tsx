@@ -341,11 +341,17 @@ export function pageContexts(
   };
 }
 
+/** How each of a page's regions gets its pictures' files, where they differ ({@link renderPage}). */
+export type RegionImages = {
+  readonly [Region in "header" | "content" | "footer"]: RenderContext["image"];
+};
+
 /**
  * Renders a page to static HTML (ADR 0005): its `content`, and the `header` and `footer` it shows
  * (none where its Page Settings hide them), each with {@link renderNodesToHtml} and its context
  * from {@link pageContexts}. The one static renderer: the export builds every page with it, from
- * the same render functions the canvas draws with, so the two never differ.
+ * the same render functions the canvas draws with, so the two never differ. `images`, where given,
+ * is each region's `image` in place of `context`'s, so the export knows which one asked.
  */
 export function renderPage(
   regions: {
@@ -355,12 +361,19 @@ export function renderPage(
   },
   library: ComponentLibrary,
   context: RenderContext,
+  images?: RegionImages,
 ): RenderedPage {
   const contexts = pageContexts(regions, library, context);
+  const draw = (region: keyof RegionImages) =>
+    renderNodesToHtml(
+      regions[region],
+      library,
+      images === undefined ? contexts[region] : { ...contexts[region], image: images[region] },
+    );
   return {
-    header: renderNodesToHtml(regions.header, library, contexts.header),
-    main: renderNodesToHtml(regions.content, library, contexts.content),
-    footer: renderNodesToHtml(regions.footer, library, contexts.footer),
+    header: draw("header"),
+    main: draw("content"),
+    footer: draw("footer"),
     mainColumn: contexts.content.spareHeight !== undefined,
   };
 }
