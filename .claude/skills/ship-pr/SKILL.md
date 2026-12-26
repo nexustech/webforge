@@ -17,10 +17,12 @@ Each of these is a heavy run and takes its turn by itself. `pnpm machine-busy` s
 
 - `pnpm check:quick`, before the PR is opened, and again after a fix while it is a draft.
 - The E2E specs the change touches: `pnpm e2e app/<name>.spec.ts`, with `WEBFORGE_EXPORTED_SITE_DIR` set to a folder of your own **outside the repository**.
-- When stories were added or changed: `pnpm visual:docker --update`, and commit the screenshots.
+- When stories were added or changed, redraw them and commit the screenshots:
+  - **A few stories:** here, with `pnpm visual:docker --update -- --grep X`.
+  - **Many (30 or more), or you can't tell which:** `pnpm visual:github`, in the background, on the pushed branch. GitHub draws them, and the shared computer stays free (#2951). Do it before the PR is opened or while it's a draft: on a ready PR, the push it needs starts a full CI run and the screenshots' push starts another.
   - `--update` goes before any `--`: `pnpm visual:docker --update -- --grep X`.
-  - A PR that rewords strings in `packages/i18n` redraws **every** story, not a `--grep` (PR 1799 failed on ten stories it hadn't redrawn).
-  - A small change within the tolerance keeps the old screenshot. Delete that story's PNGs and draw them again, then look at the image.
+  - A PR that rewords strings in `packages/i18n` redraws **every** story (`pnpm visual:github`), not a `--grep` (PR 1799 failed on ten stories it hadn't redrawn).
+  - A small change within the tolerance keeps the old screenshot. Delete that story's PNGs and draw them again, then look at the image. For `visual:github`, commit and push the deletion first.
 - When the change touches a scaffold or a file one edits: `pnpm try-scaffolds`. Commit first: it tries HEAD, not the working tree. CI's Scaffolds job runs it on those PRs and a few more (ones that touch the quick check, the lint configuration, or what the scaffolds' code imports); `ci.yml`'s `scaffolds` lists the files.
 - A failure on a missing file inside `node_modules/.pnpm/` is a broken install, not the change: see `ci-failure`.
 

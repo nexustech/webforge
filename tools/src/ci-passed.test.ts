@@ -5,6 +5,7 @@ import { type Decided, EXPECTED, readNeeds, wrong } from "./ci-passed.js";
 import { CI_PASSED, FULL_JOB } from "./full-pass.js";
 import { ciJobs, needsOf } from "./lib/ci-jobs.test-helper.js";
 import { WINDOWS_JOB } from "./queue-run.js";
+import { ARTIFACT, LAST_JOB } from "./visual-github.js";
 
 const read = (path: string) =>
   readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8");
@@ -167,15 +168,57 @@ describe("a quick run, from Run workflow", () => {
 
   it("never cancels a full run of its branch, or the nightly one", () => {
     expect(ci).toContain(
-      `\n  group: ci-\${{ github.ref }}\${{ inputs.only == 'quick' && '-quick' || '' }}\n`,
+      `\n  group: ci-\${{ github.ref }}\${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || '' }}\n`,
     );
   });
 
   it("never gives `CI passed`: a skipped check of that name could count too", () => {
     expect(jobs.get("passed")).toContain(
-      `\n    name: \${{ inputs.only == 'quick' && 'Quick checks passed' || 'CI passed' }}\n`,
+      `\n    name: \${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && '${LAST_JOB}' || 'CI passed' }}\n`,
     );
     expect(jobs.get("passed")).toContain("\n    if: always()\n");
+  });
+});
+
+describe("a redraw of the screenshots, from Run workflow (#2951)", () => {
+  // Its group and its last job's name are in the quick run's tests above.
+  const visual = jobs.get("visual") ?? "";
+  /** The step of the Storybook job called `name`. */
+  const step = (name: string) =>
+    visual.split("\n      - name: ").find((text) => text.startsWith(`${name}\n`)) ?? "";
+
+  it("runs the Storybook shards, and nothing else but what decides and what sums up", () => {
+    const run = decided(["storybook"]);
+    const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(run));
+    expect(needed).toEqual(["changes", "visual"]);
+    expect(wrong(asDecided(run), run)).toEqual([]);
+  });
+
+  it("rewrites changed screenshots, where any other run only writes missing ones", () => {
+    expect(step("Axe and screenshots")).toContain(
+      ` --update-snapshots=\${{ inputs.only == 'screenshots' && 'changed' || 'missing' }} `,
+    );
+  });
+
+  it("leaves any other run its check of what's committed and its artifact", () => {
+    const other = "inputs.only != 'screenshots'\n";
+    expect(step("Require committed screenshots")).toContain(`\n        if: ${other}`);
+    expect(step("Upload screenshots")).toContain(`\n        if: always() && ${other}`);
+  });
+
+  it("hands back what changed, only from a shard that passed", () => {
+    // No always() or failure(): a shard that failed gathers and uploads nothing.
+    for (const name of ["Gather the redrawn screenshots", "Upload the redrawn screenshots"]) {
+      expect(step(name)).toContain("\n        if: inputs.only == 'screenshots'\n");
+    }
+    const upload = step("Upload the redrawn screenshots");
+    expect(upload).toContain(`\n          name: ${ARTIFACT}-\${{ matrix.shard }}\n`);
+    expect(upload).toContain("\n          if-no-files-found: error\n");
+  });
+
+  it("changes nothing on GitHub: the workflow and the job only read", () => {
+    expect(ci).toContain("\npermissions:\n  contents: read\n\n");
+    expect(visual).not.toContain("permissions:");
   });
 });
 

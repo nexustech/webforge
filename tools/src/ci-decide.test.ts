@@ -123,6 +123,12 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     expect(outputs).toEqual({ run: "false", check: "true" });
   });
 
+  it("runs the Storybook shards alone when Run workflow asks for the screenshots (#2951)", () => {
+    // No `full`: a pull request's three presets, the only ones with committed screenshots.
+    const { outputs } = decide("workflow_dispatch", { only: "screenshots" });
+    expect(outputs).toEqual({ run: "false", storybook: "true" });
+  });
+
   it("runs everything for the release pull request", () => {
     const branch = "release-please--branches--main--components--webforge";
     const run = decide("pull_request", { files: ["CHANGELOG.md", "package.json"], branch });

@@ -1,5 +1,6 @@
 // Reading CI's runs, jobs and logs through GitHub's CLI within a budget of API calls (#1903), for
-// the scripts that read CI's logs: `ci-openings.ts` and `e2e-durations.ts` (#2133).
+// the scripts that read CI's logs: `ci-openings.ts`, `e2e-durations.ts` (#2133),
+// `report-nightly-failures.ts` and `visual-github.ts` (#2951).
 //
 // The account's API calls, 5,000 an hour, are shared by every session on the machine. A script
 // counts every call against its budget ({@link counted}), a retry and each page included, checks
@@ -252,4 +253,29 @@ export function logLineText(line: string): string {
   return plain
     .slice(plain.lastIndexOf("\t") + 1)
     .replace(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?/, "");
+}
+
+/**
+ * The tests a job's log says failed: Playwright's list under its "N failed" line, and Vitest's
+ * `FAIL` lines, in order, each once.
+ */
+export function failedTests(log: string): string[] {
+  const lines = log.split("\n").map(logLineText);
+  const tests: string[] = [];
+  let playwright = false;
+  for (const line of lines) {
+    if (/^\s+\d+ failed\s*$/.test(line)) {
+      playwright = true;
+      continue;
+    }
+    const listed = /^\s+(\[[^\]]+\] › .+?)\s*$/.exec(line);
+    if (playwright && listed?.[1] !== undefined) {
+      tests.push(listed[1]);
+      continue;
+    }
+    playwright = false;
+    const vitest = /^\s*FAIL\s+(.+?)\s*$/.exec(line);
+    if (vitest?.[1] !== undefined) tests.push(vitest[1].replace(/\s{2,}/g, " "));
+  }
+  return [...new Set(tests)];
 }

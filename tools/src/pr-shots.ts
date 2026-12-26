@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { commitSha, type Gh, gh } from "@webforge/tools/lib/gh";
+import { type Git, git } from "@webforge/tools/lib/git";
 import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
@@ -29,9 +29,6 @@ const SHOTS_REF = "refs/pr-screenshots";
 
 /** The kinds of file a description can show. */
 const IMAGE = /^\.(png|jpe?g|webp)$/i;
-
-/** Runs git with `args` (and `env` over the process's), giving what it printed; throws if it fails. */
-export type Git = (args: readonly string[], env?: Readonly<Record<string, string>>) => string;
 
 /** What {@link publish} works with: the real ones, or a test's. */
 export interface Io {
@@ -145,14 +142,6 @@ export function publish(io: Io, request: Request): string {
     )
     .join("\n");
 }
-
-/** {@link Git} on the real `git`, never through a shell. */
-const git: Git = (args, env) =>
-  execFileSync("git", args, {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, ...env },
-  });
 
 if (import.meta.main) {
   try {
