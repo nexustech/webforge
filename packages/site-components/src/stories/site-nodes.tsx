@@ -5,6 +5,7 @@ import {
   type SiteCollection,
 } from "@webforge/model";
 import { siteLibrary } from "../catalogue/index.js";
+import type { ComponentLibrary } from "../component-def.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml, renderPage } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
@@ -197,12 +198,15 @@ export function SitePage({
 export function SiteNodes({
   nodes,
   context,
+  library = siteLibrary,
 }: {
   readonly nodes: readonly NodeDoc[];
+  /** For an example that's in no library of Webforge's (#1640); else Webforge's own components. */
+  readonly library?: ComponentLibrary;
   /** Beside the stories' own: a post's fields, for a Blog's design (6.10b). */
   readonly context?: Partial<RenderContext>;
 }) {
-  const html = renderNodesToHtml(nodes, siteLibrary, { ...storyContext, ...context });
+  const html = renderNodesToHtml(nodes, library, { ...storyContext, ...context });
   return (
     <div
       className="bg-base-100 text-base-content"

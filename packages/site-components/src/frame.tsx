@@ -10,6 +10,7 @@ import {
   appearanceTextClasses,
   DIALOG_FIELDS,
   DIALOG_TITLE_FIELDS,
+  hasOwnBackground,
 } from "./appearance.js";
 import {
   BACKGROUND_DEFAULTS,
@@ -30,6 +31,7 @@ import {
   SECTION_ENTRANCE_FIELDS,
   sectionEntrance,
 } from "./motion.js";
+import { drawsPictureBehind } from "./picture-behind.js";
 import type {
   DefaultsOf,
   FieldDef,
@@ -42,6 +44,8 @@ import {
   PageHeadingHere,
   SectionSubtitleAppearance,
   SectionTitleAppearance,
+  type TextGround,
+  TextGroundContext,
 } from "./typography.js";
 
 /** A section's own padding (`px-4 py-16`), for the sides left unset (1.32). */
@@ -85,6 +89,19 @@ export const PLAIN_TEXT_FIELD = {
   label: t("field.text"),
   inline: true,
 } as const satisfies FieldDef;
+
+/**
+ * One small line of plain text (#1640), drawn with `SmallLine`: a note under a button, a line above
+ * a title. `label` says which. It's typed in the Edit panel, as a button's label is, not on the
+ * canvas, where an empty text would still take its line; so while it's empty it draws nothing, and
+ * a section that gains one changes no saved site.
+ */
+export const smallLineField = (label: string, help?: string) =>
+  ({
+    kind: "text",
+    label,
+    ...(help === undefined ? {} : { help }),
+  }) as const satisfies FieldDef;
 
 /**
  * A section's padding, per side and device (1.32): *Space inside*, its CSS name in its help and
@@ -325,6 +342,10 @@ function frameGround(classes: string): string | undefined {
   )?.[1];
 }
 
+/** Whether a frame's ground is one of the page's surfaces, or none, which shows the page's. */
+const onSurface = (ground: string | undefined) =>
+  ground === undefined || ground.startsWith("base-");
+
 /** Where a section is on its page, for its frame (`SectionSpec.frame`). */
 type SectionPlace = {
   /**
@@ -495,6 +516,14 @@ export function defineSection<const F extends Fields, const Variant extends stri
           ? spareHeightClasses(props.context.spareHeight)
           : "",
       ].filter((part) => part !== "");
+      // What its small lines sit on, and so whether they fade (#1640).
+      const textGround: TextGround =
+        drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
+        hasOwnBackground(stored)
+          ? "other"
+          : onSurface(frameGround(frame(values, place)))
+            ? "surface"
+            : "band";
       const theme = stored.colors === "inverse" ? { "data-theme": INVERSE_THEME } : {};
       const framed = (
         <section
@@ -516,7 +545,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
               {/* Its title is the page's main heading where it has none of its own (#1173). */}
               <PageHeadingHere value={props.id === props.context.pageHeading}>
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
-                  {render(props)}
+                  <TextGroundContext value={textGround}>{render(props)}</TextGroundContext>
                 </SectionWidthContext>
               </PageHeadingHere>
             </SectionSubtitleAppearance.Provider>

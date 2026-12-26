@@ -41,6 +41,15 @@ export const SectionSubtitleAppearance = createContext("");
  */
 export const PageHeadingHere = createContext(false);
 
+/**
+ * What small text sits on, for {@link SmallLine} (#1640): one of the page's `surface`s; a `band` in
+ * a theme colour (a Call to action's banner), where the main colour can't be read; or `other`,
+ * whose colours can't be known or leave no room to fade: a picture, a background of the person's
+ * own, a card in one of the brand colours (#1641). `defineSection` says it for a section.
+ */
+export type TextGround = "surface" | "band" | "other";
+export const TextGroundContext = createContext<TextGround>("surface");
+
 /** The heading level of each title size: a page has one h1. */
 const TITLE_TAG = { page: "h1", section: "h2", small: "h3" } as const;
 
@@ -149,6 +158,47 @@ export function SectionIntro({
   return (
     <BodyText className={look === "" ? className : `${className} ${look}`}>{children}</BodyText>
   );
+}
+
+/** Each look of a {@link SmallLine}, on each ground: faded, or in the main colour, where it reads. */
+const SMALL_LINE_CLASSES = {
+  note: {
+    surface: "text-small opacity-80",
+    band: "text-small opacity-80",
+    other: "text-small",
+  },
+  eyebrow: {
+    surface: "font-accent text-small text-primary",
+    band: "font-accent text-small",
+    other: "font-accent text-small",
+  },
+} as const satisfies Readonly<Record<string, Readonly<Record<TextGround, string>>>>;
+
+/**
+ * One small line of plain text in a section or a card (#1640), its field a `smallLineField`: a
+ * `note`, under a button or a row of plans, or an `eyebrow`, over a title. A paragraph, never a
+ * heading, aligned as what it's in; `className` places it ("mt-4"). It draws nothing when it's
+ * empty. A note is faded, and an eyebrow in the main colour, only on a {@link TextGround} where
+ * every theme's can then be read; elsewhere each is in the colour of the text around it.
+ *
+ * The fade is `opacity`, as a stat's label has it, which would fade a link and its focus ring too:
+ * the line is plain text, so it holds neither.
+ */
+export function SmallLine({
+  text,
+  look = "note",
+  className,
+}: {
+  /** The field's value: none for a section stored before it had the field. */
+  readonly text: string | undefined;
+  readonly look?: keyof typeof SMALL_LINE_CLASSES;
+  readonly className?: string;
+}) {
+  const ground = useContext(TextGroundContext);
+  const line = text?.trim() ?? "";
+  if (line === "") return null;
+  const classes = SMALL_LINE_CLASSES[look][ground];
+  return <p className={className === undefined ? classes : `${className} ${classes}`}>{line}</p>;
 }
 
 /** Where a {@link SectionHeader} puts its title and intro: the wrapper's classes. */
