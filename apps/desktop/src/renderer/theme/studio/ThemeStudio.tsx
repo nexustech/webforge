@@ -9,7 +9,7 @@ import {
   toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, colourUseOf } from "@webforge/site-components";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -118,7 +118,20 @@ export function ThemeStudio({
   // A look's colours are the theme's (ADR 0009): the colour field without another colour.
   const [renderers] = useState<FieldRenderers>(() => ({
     color: (props: FieldRendererProps<"color">) => (
-      <ColourField {...props} session={session} themeOnly />
+      <ColourField
+        {...props}
+        session={session}
+        themeOnly
+        // What the colour is of on the kind shown, as the Edit panel has it (#2945).
+        use={(name) => {
+          const { kind: chosen, draft: edited } = studio.getState();
+          const type = shownKind(lookKinds(session.library), chosen)?.type ?? "";
+          const component = session.catalogue()[type];
+          const { theme: now } = session.history.document.getState();
+          const { looks } = edited === undefined ? now : themeWithDraft(now, edited);
+          return colourUseOf(component, name, { ...component?.defaults, ...looks?.[type] });
+        }}
+      />
     ),
   }));
   const [FontField] = useState(() => fontField(fonts));

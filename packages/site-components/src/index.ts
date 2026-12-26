@@ -120,4 +120,4 @@ export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { withStoredComponents } from "./stored-component.js";
 export { storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
-export { TEXT_COLOUR_FIELDS } from "./text-colour-fields.js";
+export { type ColourUse, colourUseOf } from "./text-colour-fields.js";

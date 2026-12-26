@@ -335,6 +335,58 @@ describe("contrast on what the text is drawn on (#670)", () => {
   });
 });
 
+describe("which colours are measured (#2945)", () => {
+  /** What the rule finds on the elements of a page of `nodes`, in the passing theme. */
+  const foundOn = (nodes: Parameters<typeof testSite>[0], theme = themeWithLightAccent().passing) =>
+    findIn(contrastRule, testSite(nodes, { theme }))
+      .filter(({ place }) => place.kind === "element")
+      .map(({ key, values }) => ({
+        field: key.split("/").at(-1),
+        required: values?.required,
+      }));
+
+  it("finds a section's subtitle that's hard to read, by the size it's given", () => {
+    const { passing } = themeWithLightAccent();
+    // Accent at about 4:1 on the page: enough for large text only.
+    const mid = { ...passing, colors: { ...passing.colors, secondary: { l: 0.6, c: 0, h: 0 } } };
+    const story = (props: Record<string, unknown>) => [
+      testNode("TextSection", "story", { lookSubtitleColor: "secondary", ...props }),
+    ];
+    expect(foundOn(story({}), mid)).toEqual([{ field: "lookSubtitleColor", required: 4.5 }]);
+    expect(foundOn(story({ lookSubtitleSize: "h1" }), mid)).toEqual([]);
+    // An FAQ draws no subtitle: a colour stored for one is no text.
+    expect(foundOn([testNode("Faq", "faq", { lookSubtitleColor: "secondary" })], mid)).toEqual([]);
+  });
+
+  it("holds a title to what the size it's given needs", () => {
+    const { passing } = themeWithLightAccent();
+    const mid = { ...passing, colors: { ...passing.colors, secondary: { l: 0.6, c: 0, h: 0 } } };
+    const story = (props: Record<string, unknown>) => [
+      testNode("TextSection", "story", { lookTitleColor: "secondary", ...props }),
+    ];
+    expect(foundOn(story({}), mid)).toEqual([]);
+    expect(foundOn(story({ lookSize: "body" }), mid)).toEqual([
+      { field: "lookTitleColor", required: 4.5 },
+    ]);
+  });
+
+  it("says nothing of a background, a gradient's ends, a border or a hover colour", () => {
+    expect(
+      foundOn([
+        testNode("TextSection", "story", {
+          lookBackground: "base-200",
+          lookGradientDirection: "toRight",
+          lookGradientFrom: "base-100",
+          lookGradientTo: "base-300",
+          lookBorder: "thin",
+          lookBorderColor: "base-300",
+          lookHoverColor: "base-200",
+        }),
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe("contrast on a gradient (CT-13)", () => {
   it("measures text on the end it's hardest to read on", () => {
     const { passing } = themeWithLightAccent();

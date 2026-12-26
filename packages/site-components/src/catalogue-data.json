@@ -3663,6 +3663,7 @@
       "mainHeading": {
         "field": "title"
       },
+      "subtitleField": "text",
       "opensPage": true
     },
     "TextSection": {
@@ -3873,7 +3874,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "TextImage": {
       "label": "Text + Image",
@@ -4103,7 +4105,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "CallToAction": {
       "label": "Call to action",
@@ -4339,7 +4342,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Faq": {
       "label": "FAQ",
@@ -5297,6 +5301,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "embedsThirdParty": true
     },
     "Map": {
@@ -5533,6 +5538,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "embedsThirdParty": true
     },
     "EmbedVideo": {
@@ -6006,6 +6012,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "showsBusiness": [
         {
           "fact": "hours",
@@ -6265,6 +6272,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "collects": {
         "what": "message"
       }
@@ -6569,6 +6577,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "collects": {
         "what": "signup",
         "addressField": "action"
@@ -7142,7 +7151,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Feature": {
       "label": "Feature",
@@ -7908,7 +7918,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "TeamMember": {
       "label": "Team member",
@@ -8306,6 +8317,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "listsPrices": true
     },
     "PricingPlan": {
@@ -9279,7 +9291,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Stat": {
       "label": "Stat",
@@ -10283,7 +10296,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Step": {
       "label": "Step",
@@ -10708,7 +10722,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "MenuItem": {
       "label": "Dish or drink",

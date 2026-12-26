@@ -167,6 +167,12 @@ export type ComponentDef = {
    */
   readonly titleField?: string;
   /**
+   * The field its subtitle is in, the line under its title that *Style this ‹component›…*'s
+   * subtitle settings style: a titled section's `text`, set by `defineSection`. The colour field
+   * and Site Check measure the subtitle's colour only on a component with one (#2945).
+   */
+  readonly subtitleField?: string;
+  /**
    * Nothing in it writes the page's main heading (`pageHeadings`): a Footer column (5.39), whose
    * large Heading is an `<h2>` at the same size. What it holds draws so through
    * `FooterColumnContext`.

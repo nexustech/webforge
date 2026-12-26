@@ -403,6 +403,12 @@ export function defineSection<const F extends Fields, const Variant extends stri
     titled !== false && rest.mainHeading === undefined && declared.title?.kind === "text"
       ? "title"
       : undefined;
+  // The line under it, in the section's subtitle look (3.13b): its `text`, as `SectionLead` and
+  // `SectionIntro` draw it. A test draws each section and checks its subtitle's colour shows (#2945).
+  const subtitleField =
+    titled !== false && (declared.text?.kind === "text" || declared.text?.kind === "richtext")
+      ? "text"
+      : undefined;
   // The Style tab shows its groups in the order of their first fields (F23, #1180): the section's
   // own options (its layout among them), then Appearance with its background first, then its
   // text, then Spacing.
@@ -436,6 +442,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
     ...rest,
     ...(pictureBehind.length === 0 ? {} : { pictureBehind }),
     ...(titleField === undefined ? {} : { titleField }),
+    ...(subtitleField === undefined ? {} : { subtitleField }),
     ...(columnHides === undefined ? {} : { columnHides }),
     place: "section",
     // Its corners, left to the theme, are a box's (product/11, 3.12 note 7).
