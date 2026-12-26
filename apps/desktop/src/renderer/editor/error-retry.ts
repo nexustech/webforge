@@ -3,12 +3,13 @@ import type { EditorSession } from "./editor-session.js";
 /** The shortest wait between a try that failed and the next, for a change that isn't tried at once. */
 export const MIN_WAIT_MS = 500;
 /**
- * How long the canvas must stay up, in steps the window has to be free to take, before a try has
- * worked: its frame comes first and the page's elements after, so a page that still fails takes the
- * message away and brings it back. Time the window is busy drawing counts as one step.
+ * How long a part must stay up before a try has worked, in steps the window has to be free to take:
+ * time it's busy drawing counts as one. A part that still fails takes the message away and brings
+ * it back: the canvas draws its frame first and the page's elements after, and a panel can fail in
+ * an effect, which React runs in a task of its own once the panel shows.
  */
 const SETTLE_STEP_MS = 100;
-const SETTLE_STEPS = 10;
+const SETTLE_STEPS = { canvas: 10, panel: 2 } as const;
 
 /**
  * When a part of the editor that failed to draw is tried again (#2841, #2870): what its message
@@ -44,17 +45,16 @@ export function createErrorRetry(
   /** When the last try failed, and how long to wait from then. */
   let failed = Number.NEGATIVE_INFINITY;
   let wait = MIN_WAIT_MS;
-  let showing = false;
   /** Forgets the try under way if its message stays away: it worked, and the next failure is new. */
+  let settling: ReturnType<typeof setTimeout> | undefined;
   const settle = (steps: number) => {
-    if (showing) return;
     if (steps === 0) began = null;
-    else setTimeout(() => settle(steps - 1), SETTLE_STEP_MS);
+    else settling = setTimeout(() => settle(steps - 1), SETTLE_STEP_MS);
   };
 
   return {
     follow(retry) {
-      showing = true;
+      clearTimeout(settling);
       if (began !== null) {
         failed = performance.now();
         wait = Math.max(MIN_WAIT_MS, failed - began);
@@ -95,9 +95,7 @@ export function createErrorRetry(
       return () => {
         stopWaiting();
         for (const stop of stops) stop();
-        showing = false;
-        // A panel is drawn in one go: one that fails has its message back before this runs.
-        queueMicrotask(() => settle(part === "panel" ? 0 : SETTLE_STEPS));
+        settle(SETTLE_STEPS[part]);
       };
     },
     pressed() {

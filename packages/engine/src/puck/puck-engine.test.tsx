@@ -32,6 +32,25 @@ vi.mock("./page-actions.js", async (importOriginal) => {
   return { ...actual, pageActions: vi.fn(actual.pageActions) };
 });
 
+/** The elements the canvas was asked to bring into view. */
+const reveals = vi.hoisted(() => vi.fn());
+vi.mock("./canvas-scroll.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./canvas-scroll.js")>();
+  return {
+    ...actual,
+    createCanvasScroll: (...args: Parameters<typeof actual.createCanvasScroll>) => {
+      const scroll = actual.createCanvasScroll(...args);
+      return {
+        ...scroll,
+        reveal: (...at: Parameters<typeof scroll.reveal>) => {
+          reveals(...at);
+          scroll.reveal(...at);
+        },
+      };
+    },
+  };
+});
+
 /** How often each counted component was drawn (#727). */
 const drawn = { counted: 0, photo: 0 };
 
@@ -1807,6 +1826,62 @@ describe("createPuckEngine's error boundary (R3)", () => {
     await act(async () => tryAgain());
     await settle();
     expect(selections.mock.calls).toEqual([[null, false]]);
+
+    engine.destroy();
+    await settle();
+    element.remove();
+  });
+
+  it("brings the selected element into view in the canvas's new frame, and nothing without one (#2841)", async () => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    const engine = createPuckEngine();
+    const throwing: ComponentLibrary = {
+      components: {
+        ...library.components,
+        Broken: {
+          label: "Broken",
+          fields: {},
+          defaults: {},
+          render: () => {
+            throw new Error("A broken element");
+          },
+        },
+      },
+    };
+    const broken = { ...page, content: [...page.content, { type: "Broken", props: { id: "x" } }] };
+    await act(async () => {
+      engine.mount(element, {
+        library: throwing,
+        theme: { ...DEFAULT_THEME, preset: "test" },
+        errorBoundary: Boundary,
+        onError: () => undefined,
+      });
+      engine.loadPage(page, NO_LAYOUT);
+      engine.select("b");
+    });
+    await settle();
+    const failThenRecover = async () => {
+      const frame = element.querySelector("iframe");
+      expect(frame).not.toBeNull();
+      await act(async () => engine.applyChange({ page: broken }));
+      await settle();
+      expect(element.querySelector(".t-fallback")).not.toBeNull();
+      reveals.mockClear();
+      await act(async () => {
+        engine.applyChange({ page });
+        tryAgain();
+      });
+      await settle();
+      expect(element.querySelector("iframe")).not.toBe(frame);
+    };
+
+    await failThenRecover();
+    expect(reveals.mock.calls).toEqual([["b"]]);
+
+    await act(async () => engine.select(null));
+    await failThenRecover();
+    expect(reveals).not.toHaveBeenCalled();
 
     engine.destroy();
     await settle();

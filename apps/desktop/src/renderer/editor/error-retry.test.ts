@@ -168,7 +168,7 @@ describe("createErrorRetry (#2841, #2870)", () => {
 
   it("takes a failure after a try that worked for a new one, tried at the next change", async () => {
     for (const [part, up] of [
-      ["panel", 0],
+      ["panel", 300],
       ["canvas", 1_100],
     ] as const) {
       const { count, edit, show } = showing(part, 2_800);

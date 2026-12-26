@@ -11,6 +11,12 @@ import { CanvasErrorBoundary } from "./CanvasErrorBoundary.js";
 import { PanelErrorBoundary } from "./PanelErrorBoundary.js";
 import { RetrySessionContext } from "./RetryingBoundary.js";
 
+/** Lets React's own tasks run, which the made-up clock doesn't hold. */
+const task = globalThis.setImmediate;
+const tasks = async () => {
+  for (let turn = 0; turn < 5; turn += 1) await new Promise<void>((resolve) => task(resolve));
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -67,8 +73,11 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 describe("a panel that fails to draw (#2870)", () => {
   it("shows itself for another element, and its message again for the one that fails", async () => {
     const { session } = setUp((nodeId) => nodeId === "bad");
-    // Each choice is a turn of its own, as a person's are.
-    const choose = (id: string | null) => act(async () => session.select(id));
+    // A person's choices, each with the time to see what it showed.
+    const choose = async (id: string | null) => {
+      act(() => session.select(id));
+      await pass(MIN_WAIT_MS);
+    };
     await choose("bad");
     expect(failed()).toBe(true);
     await choose("good");
@@ -102,6 +111,36 @@ describe("a panel that fails to draw (#2870)", () => {
     await pass(60_000);
     expect(reports).toHaveBeenCalledTimes(3);
     expect(failed()).toBe(true);
+  });
+
+  it("waits as well for a panel that fails in an effect, changed outside an event", async () => {
+    const { session, reports } = setUp(
+      () => false,
+      () => {
+        useEffect(() => {
+          throw new Error("A broken effect");
+        });
+      },
+    );
+    expect(reports).toHaveBeenCalledTimes(1);
+    // As an AI app's edits come: React draws, and runs effects, in tasks of its own.
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+    try {
+      for (let edit = 0; edit < 20; edit += 1) {
+        session.edit("props", "Renamed", (draft) => {
+          draft.settings.general.name = `Name ${edit}`;
+        });
+        await tasks();
+        await vi.advanceTimersByTimeAsync(60);
+        await tasks();
+      }
+      expect(reports).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await tasks();
+      expect(reports).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("tries nothing once it has gone, its tab changed or its column folded, with a try waiting", async () => {

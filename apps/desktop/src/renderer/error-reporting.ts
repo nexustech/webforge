@@ -1,4 +1,4 @@
-import { createRecentlyUsed } from "@webforge/model";
+import { createRecentlyUsed } from "@webforge/model/recently-used";
 import type { RootOptions } from "react-dom/client";
 import {
   type ErrorDetails,
@@ -9,7 +9,7 @@ import {
 /** Reports an error the renderer met (R3): see {@link createErrorReporter}. */
 export type ReportError = (kind: RendererErrorKind, error: unknown) => void;
 
-/** How many different errors met while drawing a window remembers: as many as main keeps reports. */
+/** How many different errors met while drawing a reporter remembers: as many as main keeps. */
 const REMEMBERED = 20;
 
 /**
@@ -17,7 +17,8 @@ const REMEMBERED = 20;
  * writes a local crash report (`window.webforge.app.reportError`). Nothing is sent anywhere else,
  * and a report that fails is dropped: reporting must never cause another error.
  *
- * An error met while drawing is sent once, however often it comes back: a panel or the canvas that
+ * An error met while drawing isn't sent again while it's among the last {@link REMEMBERED} different
+ * ones, however often it comes back. The window and the canvas each have a reporter of their own: a panel or the canvas that
  * fails is tried again by itself (#2841, #2870), and main keeps only the newest reports, so its
  * repeats would push out every other. What's lost is how often it failed. The others are all sent.
  */
