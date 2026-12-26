@@ -149,6 +149,32 @@ describe("sanitizeCustomCode (2.11)", () => {
       'font-size="9" font-style="italic" font-weight="700" letter-spacing="1">Rosa</text></svg>';
     expect(sanitizeCustomCode(code)).toBe(code);
   });
+
+  it.each([
+    ["with other styles", "fill:url(#a);stroke:red", "fill:url(#a);stroke:red"],
+    ["in capitals, spaced and quoted", "FILL : URL( '#a' ) red", "FILL:URL( '#a' ) red"],
+    [
+      "on new lines",
+      "\n stroke: url(#a);\n clip-path: url(#c);\n",
+      "stroke:url(#a);clip-path:url(#c)",
+    ],
+    [
+      "beside a colour in brackets and a quoted font",
+      "fill:url(#a) rgb(1 2 3);font-family:'Open Sans, Arial'",
+      "fill:url(#a) rgb(1 2 3);font-family:'Open Sans, Arial'",
+    ],
+  ])("keeps a gradient or clip set in a style, %s (#2892)", (_name, style, expected) => {
+    expect(sanitizeCustomCode(`<svg><rect style="${style}"></rect></svg>`)).toBe(
+      `<svg><rect style="${expected}"></rect></svg>`,
+    );
+  });
+
+  it("keeps a gradient's link to another in the same code (#2892)", () => {
+    const code =
+      '<svg><linearGradient id="a" href="#b"></linearGradient>' +
+      '<radialGradient id="c" xlink:href="#b"></radialGradient></svg>';
+    expect(sanitizeCustomCode(code)).toBe(code);
+  });
 });
 
 /** A value for each attribute that keeps only some; any other keeps "1". */
@@ -157,6 +183,9 @@ const KEPT_VALUES: Readonly<Record<string, string>> = {
   target: "_blank",
   rel: "noopener noreferrer",
 };
+
+/** The same for a gradient's `href`s, which a link of the page's shares its name with. */
+const GRADIENT_LINK = "#a";
 
 // A name written as the parser never hands it over would match nothing, and say nothing (#2833).
 describe("Custom Code's lists hold only names that can match", () => {
@@ -179,7 +208,8 @@ describe("Custom Code's lists hold only names that can match", () => {
       names.map((name) => [name.replace("*", "label"), tag === "*" ? "svg" : tag] as const),
     ),
   )("keeps %s on <%s>", (name, tag) => {
-    const value = KEPT_VALUES[name] ?? "1";
+    const isGradientLink = tag.endsWith("Gradient") && name.endsWith("href");
+    const value = isGradientLink ? GRADIENT_LINK : (KEPT_VALUES[name] ?? "1");
     // A link says how it opens in both or neither.
     const others = name === "rel" ? ' target="_blank"' : "";
     expect(

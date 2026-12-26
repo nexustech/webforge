@@ -76,6 +76,105 @@ it.each([
   ).toBe("<svg><text>a</text></svg>");
 });
 
+describe("url(#id) in a style, only where it loads nothing (#2892)", () => {
+  const cleaned = (style: string) =>
+    sanitizeCustomCode(`<svg><rect style="${style.replaceAll('"', "&quot;")}"></rect></svg>`);
+
+  it.each([
+    // A second address after the safe one.
+    "fill:url(#a) url(https://evil.example/x)",
+    "clip-path:url(#a) url(https://evil.example/x)",
+    "fill:url(#a);background:url(https://evil.example/x)",
+    "fill:url(#a);background:image-set('https://evil.example/x' 1x)",
+    // Properties in which the browser asks for the page's own address, or may.
+    "background:url(#a)",
+    "BACKGROUND-IMAGE:URL(#a)",
+    "list-style-image:url(#a)",
+    "content:url(#a)",
+    "cursor:url(#a),auto",
+    "mask:url(#a)",
+    // Through a variable.
+    "--x:url(#a);background:var(--x)",
+    "--fill:url(#a);background:var(--fill)",
+    "--x:{;fill:url(#a);};background:var(--x)",
+    // Escapes.
+    String.raw`fi\6cl:url(#a)`,
+    String.raw`fill:u\72l(https://evil.example/x#a)`,
+    String.raw`fill:url(\2f/evil.example/x#a)`,
+    // Comments, around the safe one or hiding the property.
+    "fill:/**/url(#a)",
+    "fill:url(#a/**/)",
+    "background:/*;fill:*/url(#a)",
+    "background:url(#a)/*;fill:url(#a)*/",
+    "background:u/*;fill:url(#a);*/rl(https://evil.example/x)",
+    "fill:url(#a);background:u/**/rl(https://evil.example/x)",
+    // A `;` inside quotes or brackets.
+    "content:';fill:url(#a);background:url(https://evil.example/x)'",
+    "background:image(;fill:url(#a);)",
+    "background:image(a(b);fill:url(#a);)",
+    'background:image(")";fill:url(#a);"(")',
+    // Not only an id.
+    "fill:url(x.svg#a)",
+    "fill:url(//evil.example#a)",
+    "fill:url(#a\nhttps://evil.example/x)",
+    "fill:url(#a",
+    "fill:url(#)",
+    // src(), the newer spelling of url().
+    "background-image:src('https://evil.example/x')",
+    "fill:SRC ('https://evil.example/x')",
+    "fill:url(#a);background:src('https://evil.example/x')",
+    "fill:url(#a) src('https://evil.example/x')",
+  ])("drops %j", (style) => {
+    expect(cleaned(style)).toBe("<svg><rect></rect></svg>");
+  });
+
+  it("drops src() in an SVG attribute too", () => {
+    expect(
+      sanitizeCustomCode(`<svg><rect fill="url(#a) src('https://evil.example/x')"></rect></svg>`),
+    ).toBe("<svg><rect></rect></svg>");
+  });
+});
+
+describe("a gradient's link, only to something in the same code (#2892)", () => {
+  const TAGS = ["linearGradient", "radialGradient"];
+  const NAMES = ["href", "xlink:href", "HREF", "XLINK:HREF"];
+
+  it.each([
+    "https://evil.example/#b",
+    "//evil.example/#b",
+    "javascript:x()",
+    "&#106;avascript:x()",
+    "data:image/svg+xml,x",
+    "x.svg#b",
+    "",
+    "#",
+    "# b",
+    " #b",
+    "\t#b",
+    "#b\n",
+    "#b https://evil.example",
+    "#b/../x",
+  ])("drops %j", (value) => {
+    for (const tag of TAGS) {
+      for (const name of NAMES) {
+        expect(sanitizeCustomCode(`<svg><${tag} ${name}="${value}"></${tag}></svg>`)).toBe(
+          `<svg><${tag}></${tag}></svg>`,
+        );
+      }
+    }
+  });
+
+  it.each([
+    ['<use href="#b"></use>', ""],
+    ['<use xlink:href="#b"></use>', ""],
+    ['<rect href="#b"></rect>', "<rect></rect>"],
+    ['<clipPath xlink:href="#b"></clipPath>', "<clipPath></clipPath>"],
+    ['<a xlink:href="#b"></a>', "<a></a>"],
+  ])("lets no other SVG tag have one: %s", (code, expected) => {
+    expect(sanitizeCustomCode(`<svg>${code}</svg>`)).toBe(`<svg>${expected}</svg>`);
+  });
+});
+
 it("drops a web address after a same-document one in clip-path (#2833)", () => {
   expect(
     sanitizeCustomCode('<svg><rect clip-path="url(#c) url(https://evil.example/c)"></rect></svg>'),

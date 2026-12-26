@@ -35,8 +35,12 @@ const SVG_ATTRIBUTES = [
   ...["font-weight", "letter-spacing"],
 ];
 
-/** A style that could load or run something: a URL (an image from the web), or a CSS escape. */
-const RISKY_STYLE = /url\s*\(|image-set|expression\s*\(|@import|\\|javascript:|behaviou?r/i;
+/**
+ * A style that could load or run something: a URL (an image from the web), as `url()` or its newer
+ * spelling `src()`, or a CSS escape.
+ */
+const RISKY_STYLE =
+  /url\s*\(|src\s*\(|image-set|expression\s*\(|@import|\\|javascript:|behaviou?r/i;
 
 /** A reference to something in the same code, such as a gradient: `url(#grad)`. */
 const SAME_DOCUMENT_URL = /url\(\s*(["']?)#[\w.:-]+\1\s*\)/gi;
@@ -47,6 +51,55 @@ const SAME_DOCUMENT_URL = /url\(\s*(["']?)#[\w.:-]+\1\s*\)/gi;
  */
 const riskyAttribute = (value: string): boolean =>
   RISKY_STYLE.test(value.replace(SAME_DOCUMENT_URL, ""));
+
+/**
+ * A declaration that paints or clips with something in the same code: `fill: url(#grad)`. Only
+ * these three properties: in others, such as `background-image`, the browser asks for the page's
+ * own address (#2892).
+ */
+const SAME_DOCUMENT_PAINT =
+  /^(\s*(?:fill|stroke|clip-path)\s*:\s*)url\(\s*(["']?)#[\w.:-]+\2\s*\)/i;
+
+/**
+ * Whether `part`, from between two of a style's `;`, is a whole declaration: no comment or block
+ * in it, and its quotes and brackets closed. If not, that `;` was inside one of them, and a
+ * browser reads the style some other way.
+ */
+const isWhole = (part: string): boolean => {
+  const unquoted = part.replace(/"[^"]*"|'[^']*'/g, "");
+  return (
+    !/\/\*|["'[\]{}]/.test(unquoted) && unquoted.split("(").length === unquoted.split(")").length
+  );
+};
+
+/**
+ * Whether a style could load or run something. One with a `url()` is kept only if every part is a
+ * whole declaration, and none is risky but for a same-document `url(#id)` it paints with.
+ */
+const riskyStyle = (style: string): boolean =>
+  RISKY_STYLE.test(style) &&
+  !style
+    .split(";")
+    .every((part) => isWhole(part) && !RISKY_STYLE.test(part.replace(SAME_DOCUMENT_PAINT, "$1")));
+
+/** The attributes a gradient takes its colours from another by. */
+const GRADIENT_LINKS = ["href", "xlink:href"];
+
+/** Something in the same code, and nothing else: `#grad`. */
+const SAME_DOCUMENT_ID = /^#[\w.:-]+$/;
+
+/**
+ * A gradient, linked to another in the same code or to nothing (#2892). This is the only check of
+ * `xlink:href`: `allowedSchemesAppliedToAttributes` doesn't cover it.
+ */
+const gradient: sanitizeHtml.Transformer = (tagName, attribs) => ({
+  tagName,
+  attribs: Object.fromEntries(
+    Object.entries(attribs).filter(
+      ([name, value]) => !GRADIENT_LINKS.includes(name) || SAME_DOCUMENT_ID.test(value),
+    ),
+  ),
+});
 
 /** Each attribute a shape is drawn with, as its value is checked. */
 const SVG_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set(SVG_ATTRIBUTES);
@@ -60,6 +113,8 @@ export const CUSTOM_CODE_ATTRIBUTES: Readonly<Record<string, string[]>> = {
   td: ["colspan", "rowspan"],
   th: ["colspan", "rowspan", "scope"],
   time: ["datetime"],
+  linearGradient: GRADIENT_LINKS,
+  radialGradient: GRADIENT_LINKS,
 };
 
 const OPTIONS: sanitizeHtml.IOptions = {
@@ -88,9 +143,11 @@ const OPTIONS: sanitizeHtml.IOptions = {
       );
       return {
         tagName,
-        attribs: style === undefined || RISKY_STYLE.test(style) ? kept : { ...kept, style },
+        attribs: style === undefined || riskyStyle(style) ? kept : { ...kept, style },
       };
     },
+    linearGradient: gradient,
+    radialGradient: gradient,
     // A link to a new tab can't reach back into the page that opened it.
     a: (tagName, attribs) => {
       const { target, rel: _rel, ...rest } = attribs;
