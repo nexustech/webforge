@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { plural, reason, t } from "@webforge/i18n";
 import { type PageId, pagePath, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
@@ -8,10 +8,12 @@ import type {
   PageFileKind,
   PreviewApi,
   PreviewPage,
+  SavePageProgress,
   SavePageResult,
 } from "../../shared/ipc/preview.js";
 import type { SiteContent } from "../../shared/ipc/site.js";
 import { callMain } from "../call-main.js";
+import { buildProgressText, followOperation, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -77,6 +79,17 @@ export function contentToDraw(
   pageId: PageId,
 ): { readonly content: SiteContent; readonly page: PreviewPage } {
   return { content: siteContentFor(site, library), page: previewPageOf(site, pageId) };
+}
+
+/** What saving a page has reached, under the notice's "Saving the page…" (#2909). */
+function saveProgressText(progress: SavePageProgress): string {
+  switch (progress.stage) {
+    case "starting":
+    case "drawing":
+      return t(`preview.save.${progress.stage}`);
+    default:
+      return buildProgressText(progress);
+  }
 }
 
 /**
@@ -264,7 +277,9 @@ export function registerPreviewCommands(
   };
 
   /**
-   * Saves the page shown as `kind`; both saves are off while one runs. No question about the
+   * Saves the page shown as `kind`; both saves are off while one runs. Once a file is chosen, and
+   * after the editor's one delay, a notice says how far it has come, with Cancel, which writes no
+   * file (#2909); the outcome takes its place. No question about the
    * site's code first (#649): none of it runs in the window that draws the page, which loads
    * nothing but the preview's own server, and the build has only the code that's trusted.
    */
@@ -278,23 +293,50 @@ export function registerPreviewCommands(
     const { pageId } = session.ui.getState();
     // As it's sent: an image may have gone from Media by the time the build names it.
     const sent = site();
-    void callMain(
-      () =>
-        api.savePage(sessionId(), content(), {
-          page: page(),
-          name: sent.pages[pageId]?.title ?? "",
-          width,
-          kind,
-        }),
-      { context: "preview.savePage", failed: t("preview.save.drawFailed") },
-    )
-      .then((result) => {
-        if (result === undefined) return;
-        const words = savedWords(result, width, kind, sent);
+    // The notice, once there may be one: what the outcome replaces.
+    let notice: string | number | undefined;
+    const save = (operationId: string) =>
+      callMain(
+        () =>
+          api.savePage(
+            sessionId(),
+            content(),
+            { page: page(), name: sent.pages[pageId]?.title ?? "", width, kind },
+            operationId,
+          ),
+        { context: "preview.savePage" },
+      );
+    void followOperation<SavePageProgress, SavePageResult | undefined>({
+      listen: api.onSavePageProgress,
+      request: save,
+      cancel: api.cancelSavePage,
+      show: async (work) => {
+        const { result, progress } = await runWithProgress({
+          ...work,
+          working: t("preview.save.working"),
+          describe: saveProgressText,
+          cancelLabel: t("preview.save.cancel"),
+          cancelling: t("preview.save.cancelling"),
+          failed: undefined,
+          failureKey: "preview.savePage",
+          after: LOADING_DELAY_MS,
+        });
+        notice = progress;
+        return result;
+      },
+    })
+      .then(({ result }) => {
+        // A notice updated in place keeps what it isn't given: the progress line and Cancel go.
+        const inPlace = notice === undefined ? {} : { id: notice, action: null };
+        const words =
+          result === undefined
+            ? t("preview.save.drawFailed")
+            : savedWords(result, width, kind, sent);
         if (typeof words !== "string") {
           const [message, description] = words;
-          toast.success(message, { description });
-        } else if (words !== "") toast.error(words);
+          toast.success(message, { ...inPlace, description });
+        } else if (words !== "") toast.error(words, { ...inPlace, description: null });
+        else if (notice !== undefined) toast.dismiss(notice);
       })
       .finally(() => {
         for (const id of ids) registry.update(id, { enabled: true });

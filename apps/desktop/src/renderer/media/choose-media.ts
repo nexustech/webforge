@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n";
 import type { MediaMeta } from "@webforge/model";
 import type { ClipboardApi, ClipboardReadResult } from "../../shared/ipc/clipboard.js";
 import type { ChangedImage, MediaApi, MediaWanted } from "../../shared/ipc/media.js";
-import { runWithProgress } from "../editor/build-flow.js";
+import { followOperation, runWithProgress } from "../editor/build-flow.js";
 import { siteSession } from "../storage/index.js";
 import {
   type ImportOutcome,
@@ -69,35 +69,13 @@ async function followImport<Result>(
   request: (operationId: string) => Promise<Result>,
   failed: Result,
 ): Promise<{ readonly result: Result; readonly stopped: boolean; readonly total?: number }> {
-  const operationId = crypto.randomUUID();
-  const started = Promise.withResolvers<ImportProgress>();
-  // The first count starts the notice; the notice's own count takes the rest.
-  let counted: (progress: ImportProgress) => void = started.resolve;
-  const stopListening = media.onImportProgress((id, progress) => {
-    if (id === operationId) counted(progress);
+  const { first, ...followed } = await followOperation<ImportProgress, Result>({
+    listen: media.onImportProgress,
+    request,
+    cancel: media.cancelImport,
+    show: (work) => addWithProgress({ ...work, failed }),
   });
-  try {
-    const answer = request(operationId);
-    // A dialog may be open until the first count: no notice over it, and none if nothing comes in.
-    const first = await Promise.race([started.promise, answer.then(() => undefined)]);
-    if (first === undefined) return { result: await answer, stopped: false };
-    let stopped = false;
-    const result = await addWithProgress({
-      cancel: () => {
-        stopped = true;
-        return media.cancelImport(operationId);
-      },
-      run: (onProgress) => {
-        counted = onProgress;
-        onProgress(first);
-        return answer;
-      },
-      failed,
-    });
-    return { result, stopped, total: first.total };
-  } finally {
-    stopListening();
-  }
+  return first === undefined ? followed : { ...followed, total: first.total };
 }
 
 /**

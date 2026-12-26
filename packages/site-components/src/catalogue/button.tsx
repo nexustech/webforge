@@ -65,6 +65,7 @@ const OUTLINE_HELD =
 /** A link drawn as a button: its text, where it goes, its style and size. */
 const button = defineComponent({
   label: t("element.button"),
+  icon: "mouse-pointer-click",
   themeControls: ["buttons"],
   category: t("category.basic"),
   fields: {
@@ -100,6 +101,7 @@ const button = defineComponent({
     {
       id: "booking",
       label: t("element.bookingButton"),
+      icon: "calendar-check",
       values: { label: t("starter.bookingLabel") },
     },
   ],

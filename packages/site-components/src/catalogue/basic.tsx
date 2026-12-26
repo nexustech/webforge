@@ -47,6 +47,7 @@ const COLOURS = ["default", "primary", "secondary", "accent"] as const;
 /** A page band holding elements. Keeps the `site-section` hook for tests and developers. */
 const section = defineSection({
   label: t("section.section"),
+  icon: "rectangle-horizontal",
   name: "section",
   category: t("category.basic"),
   // No title of its own: no Text controls in its Appearance group (2.22b).
@@ -96,6 +97,7 @@ function paddedColumn(values: { readonly contentWidth: string; readonly colors: 
 /** A heading; its size also sets the heading level. */
 const heading = defineComponent({
   label: t("element.heading"),
+  icon: "letter-h",
   // A large Heading is the page's `<h1>` (`HEADING_TAG`), except in the Footer.
   mainHeading: { field: "text", when: { size: "large" } },
   category: t("category.text"),
@@ -156,6 +158,7 @@ const heading = defineComponent({
 /** Formatted text (paragraphs, bold, links, lists). */
 const text = defineComponent({
   label: t("element.text"),
+  icon: "text-align-start",
   category: t("category.text"),
   fields: {
     // A Blog's design can show each post's summary or date here (6.10a).

@@ -146,6 +146,7 @@ function ImagePicture({
  */
 const image = defineComponent({
   label: t("element.image"),
+  icon: "image",
   category: t("category.media"),
   fields: {
     // A Blog's design can show each post's picture here (6.10a).

@@ -60,7 +60,7 @@ What each one builds, checks and writes, and how CI runs it, is in `docs/command
 - `pnpm bench`: run it when touching the hot paths of the history, autosave's commit, the export, the preview's builds or Site Check.
 - `pnpm e2e:perf`: run it before and after performance work and when upgrading Puck.
 - `pnpm pr-shots <PR number> <files…>`: run it for a PR's screenshots that no story shows (see _Show what people will see_).
-- `pnpm scaffold area|panel|commands|field-kind|ipc-domain <Name>` and `pnpm new-component <Name> --place section|element|child --help-page <page> [--category <group>]`: run one to add a part of the editor, or a site component (`docs/extending.md`, `docs/components.md`).
+- `pnpm scaffold area|panel|commands|field-kind|ipc-domain <Name>` and `pnpm new-component <Name> --place section|element|child --help-page <page> --icon <icon> [--category <group>]`: run one to add a part of the editor, or a site component (`docs/extending.md`, `docs/components.md`).
 - `pnpm try-scaffolds`: run it after changing a scaffold or a file one edits, before the PR; it's a heavy run. CI runs it on such PRs and nightly.
 - Generated files: run the command after the change it names and commit the result.
   - `pnpm behaviours`: after adding or renaming a behaviour file.

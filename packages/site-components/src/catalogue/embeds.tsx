@@ -87,6 +87,7 @@ function EmbedSection({
  */
 const video = defineSection({
   label: t("section.video"),
+  icon: "video",
   // From another site: it may set cookies once it loads, which the privacy page says (#1995).
   embedsThirdParty: true,
   name: "video",
@@ -137,6 +138,7 @@ function mapAddress(values: Readonly<Record<string, unknown>>, context: RenderCo
  */
 const map = defineSection({
   label: t("section.map"),
+  icon: "map",
   // From another site: it may set cookies once it loads, which the privacy page says (#1995).
   embedsThirdParty: true,
   name: "map",
@@ -264,6 +266,7 @@ function embedElement({
  */
 const embedVideo = defineComponent({
   label: t("element.embedVideo"),
+  icon: "square-play",
   // From another site: it may set cookies once it loads, which the privacy page says (#1995).
   embedsThirdParty: true,
   category: t("category.media"),
@@ -298,6 +301,7 @@ const embedVideo = defineComponent({
  */
 const embedMap = defineComponent({
   label: t("element.embedMap"),
+  icon: "map-pin",
   // From another site: it may set cookies once it loads, which the privacy page says (#1995).
   embedsThirdParty: true,
   category: t("category.contact"),

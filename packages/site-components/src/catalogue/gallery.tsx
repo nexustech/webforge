@@ -232,6 +232,7 @@ function opensAnyLarger(values: Readonly<Record<string, unknown>>): boolean {
  */
 const gallery = defineSection({
   label: t("section.gallery"),
+  icon: "images",
   name: "gallery",
   category: t("category.galleries"),
   variants: [
@@ -356,6 +357,7 @@ function GalleryPicture({
  */
 const galleryImage = defineComponent({
   label: t("element.galleryImage"),
+  icon: "file-image",
   place: "child",
   fields: {
     image: pictureField(t("field.image")),

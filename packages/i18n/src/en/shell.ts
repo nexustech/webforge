@@ -188,6 +188,12 @@ export const shell = {
   "preview.save.imageType": "PNG image",
   "preview.save.pdfType": "PDF file",
   "preview.save.untitled": "Page",
+  // Its progress, in a notice with Cancel (#2909); a build's stages are Export's (build.progress).
+  "preview.save.working": "Saving the page…",
+  "preview.save.starting": "Getting ready",
+  "preview.save.drawing": "Drawing the page",
+  "preview.save.cancel": "Cancel",
+  "preview.save.cancelling": "Cancelling…",
   "preview.save.saved": "Saved “{name}”",
   "preview.save.savedDescription": "The page as Preview shows it, {width} pixels wide.",
   "preview.save.cut":

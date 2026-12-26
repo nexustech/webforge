@@ -1,8 +1,9 @@
 import { QUIET_ACTION_TOAST, toast } from "@webforge/editor-ui";
-import type { RefusalText } from "@webforge/i18n";
+import { type RefusalText, t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { blockingCount, type CheckMode, checkSite } from "@webforge/site-check";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import type { BuildProgress } from "../../shared/ipc/site.js";
 import { reportFailure } from "../log.js";
 
 /**
@@ -141,5 +142,81 @@ export async function runWithProgress<Progress, Result>(
   } finally {
     quiet = true;
     clearTimeout(timer);
+  }
+}
+
+/** Which one a stage is at, as the person counts them: main counts those done, from 0. */
+export const countedFromOne = ({ done, total }: { done: number; total: number }) => ({
+  done: Math.min(done + 1, total),
+  total,
+});
+
+/** What a build of the site has reached, under the toast's title: "Preparing image 3 of 12". */
+export function buildProgressText(progress: BuildProgress): string {
+  switch (progress.stage) {
+    case "images":
+    case "pages":
+      return t(`build.progress.${progress.stage}`, countedFromOne(progress));
+    default:
+      return t(`build.progress.${progress.stage}`);
+  }
+}
+
+/** What {@link followOperation} runs, and how the caller shows its progress. */
+type FollowedOperation<Progress, Result> = {
+  /** Listens to every operation's progress, by its id. Returns a stop function. */
+  readonly listen: (listener: (operationId: string, progress: Progress) => void) => () => void;
+  /** Asks main for the work, as operation `operationId`. */
+  readonly request: (operationId: string) => Promise<Result>;
+  /** Asks main to stop operation `operationId`. */
+  readonly cancel: (operationId: string) => Promise<unknown>;
+  /** Shows the work's notice once it has started (`runWithProgress`), and gives its outcome. */
+  readonly show: (
+    work: Pick<ProgressOptions<Progress, Result>, "cancel" | "run">,
+  ) => Promise<Result>;
+};
+
+/**
+ * Runs `request` as an operation of its own (A14) whose first step may be a system dialog: once
+ * main tells its first progress, and not before, `show` puts up the notice, so none covers the
+ * dialog, and none shows if nothing follows it. `first` is that progress, if any came, and
+ * `stopped` whether the notice's Cancel was pressed.
+ */
+export async function followOperation<Progress, Result>({
+  listen,
+  request,
+  cancel,
+  show,
+}: FollowedOperation<Progress, Result>): Promise<{
+  readonly result: Result;
+  readonly stopped: boolean;
+  readonly first?: Progress;
+}> {
+  const operationId = crypto.randomUUID();
+  const started = Promise.withResolvers<Progress>();
+  // The first progress starts the notice; the notice's own listener takes the rest.
+  let reached: (progress: Progress) => void = started.resolve;
+  const stopListening = listen((id, progress) => {
+    if (id === operationId) reached(progress);
+  });
+  try {
+    const answer = request(operationId);
+    const first = await Promise.race([started.promise, answer.then(() => undefined)]);
+    if (first === undefined) return { result: await answer, stopped: false };
+    let stopped = false;
+    const result = await show({
+      cancel: () => {
+        stopped = true;
+        return cancel(operationId);
+      },
+      run: (onProgress) => {
+        reached = onProgress;
+        onProgress(first);
+        return answer;
+      },
+    });
+    return { result, stopped, first };
+  } finally {
+    stopListening();
   }
 }

@@ -13,7 +13,7 @@ updated: 2026-12-26
 
 ## On this computer
 
-Click **Preview** in the title bar (the eye, in a narrow window), choose **File › Preview**, or press Ctrl+I (Cmd+I on a Mac) when you're not typing text. Your browser opens at the page you're editing, and {appName} says **Opened in your browser**. If you don't see it, it may have opened behind the {appName} window.
+Click **Preview** in the title bar (a play triangle, in a narrow window), choose **File › Preview**, or press Ctrl+I (Cmd+I on a Mac) when you're not typing text. Your browser opens at the page you're editing, and {appName} says **Opened in your browser**. If you don't see it, it may have opened behind the {appName} window.
 
 The preview follows you as you work:
 
@@ -39,7 +39,7 @@ An item (a section or an element) this version of {appName} can't show, such as 
 
 Choose **File › Preview on Phone…**, then point your phone's camera at the code that appears. Or type the address shown into your phone's browser. Your phone needs to be on the same Wi-Fi as your computer.
 
-While it's on, the title bar shows **Phone preview on**, with **Stop**. In a narrower window it shows a phone with a green dot instead: click it to see the code and the address again, and to stop the preview. **Stop Phone Preview** is also in the dialog, and in the **File** menu. Anyone on your Wi-Fi who has the address can see the preview, so stop it when you're done. It also stops by itself after 10 minutes without use, or if your computer leaves the Wi-Fi. If {appName} can't stop it, it says so: try again, or choose **File › Close Site**, which stops it.
+While it's on, the title bar shows **Phone preview on**, with **Stop**. In a narrower window it shows a screen sending out waves, with a green dot, instead: click it to see the code and the address again, and to stop the preview. **Stop Phone Preview** is also in the dialog, and in the **File** menu. Anyone on your Wi-Fi who has the address can see the preview, so stop it when you're done. It also stops by itself after 10 minutes without use, or if your computer leaves the Wi-Fi. If {appName} can't stop it, it says so: try again, or choose **File › Close Site**, which stops it.
 
 Phone preview needs a home or office Wi-Fi. It may not work on public Wi-Fi.
 
@@ -51,6 +51,7 @@ To show someone a page before it's published, choose **File › Save Page as Ima
 - **An image is the whole page,** top to bottom, not only the part you can see. A very long page stops short at the end of what one image can hold, and {appName} says so: save a PDF to have all of it.
 - **A PDF keeps its backgrounds,** as wide as the device, and runs on to more pages if it's long.
 - Animations show as they end, and a slideshow shows its first slide. Nothing is put on the internet, and nothing is kept but the file you save.
+- **A large site can take a few minutes.** {appName} shows how far it has come, and you can go on editing meanwhile. Click **Cancel** to stop it: nothing is saved.
 - If an image that's too tall or damaged stops the page being saved, {appName} names it and says what to do. See [On your website](media.md#on-your-website).
 - If drawing the page stalls, {appName} tries once more by itself. If a PDF still can't be made, it says so: try again, or save the page as an image instead.
 

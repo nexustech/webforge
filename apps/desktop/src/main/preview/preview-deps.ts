@@ -1,6 +1,7 @@
 import type { SiteSnapshot } from "@webforge/model";
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../../shared/ipc/preview.js";
+import type { BuildProgress } from "../../shared/ipc/site.js";
 import type { SessionSite } from "../session-site.js";
 import type { PreviewBuilder } from "./preview-builder.js";
 import type { PreviewServer } from "./preview-server.js";
@@ -16,12 +17,13 @@ export type PreviewDeps = {
   /** A new preview server, not yet listening. */
   readonly startServer: () => PreviewServer;
   /**
-   * A new preview builder, reading the site's Media with `readMedia` and telling `onBuilt` each
-   * build's outcome.
+   * A new preview builder, reading the site's Media with `readMedia`, telling `onBuilt` each
+   * build's outcome, and `onProgress` each step of a build whose job asks for them (#2909).
    */
   readonly startBuilder: (
     onBuilt: (outcome: PreviewOutcome) => void,
     readMedia: PreviewSite["readMedia"],
+    onProgress?: (progress: BuildProgress) => void,
   ) => PreviewBuilder;
   /** The open site for a call from a renderer loaded for opening `sessionId` (R6). */
   readonly site: (sessionId: string) => PreviewSite;

@@ -126,6 +126,7 @@ const JOINED_SHRINK_HEADER =
  */
 const header = defineComponent({
   label: t("layout.header"),
+  icon: "panel-top",
   place: "layout",
   variants: optionsOf("field.headerLayout.", HEADER_LAYOUTS),
   fields: {

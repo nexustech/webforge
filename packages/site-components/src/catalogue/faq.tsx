@@ -21,6 +21,7 @@ const [FaqItems, useFaqItems] = createItemsContext<FaqLayout>("accordion");
  */
 const faq = defineSection({
   label: t("section.faq"),
+  icon: "message-circle-question-mark",
   name: "faq",
   category: t("category.questions"),
   variants: optionsOf("field.faqLayout.", FAQ_LAYOUTS),
@@ -95,6 +96,7 @@ function FaqItemView({
 /** One question of an FAQ. */
 const faqItem = defineComponent({
   label: t("element.faqItem"),
+  icon: "message-circle",
   place: "child",
   fields: {
     question: { kind: "text", label: t("field.question"), inline: true },

@@ -55,6 +55,7 @@ describe("the areas that draw over the canvas (#2006)", () => {
     renaming.open({
       id: "heading-1",
       kind: "Heading",
+      icon: "letter-h",
       name: undefined,
       hidden: false,
       children: [],

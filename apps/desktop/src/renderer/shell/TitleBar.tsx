@@ -3,10 +3,10 @@ import { t } from "@webforge/i18n";
 import {
   CloudUploadIcon,
   DownloadIcon,
-  EyeIcon,
   FilePlusIcon,
   FolderOpenIcon,
   ListChecksIcon,
+  PlayIcon,
   Redo2Icon,
   Undo2Icon,
 } from "lucide-react";
@@ -144,7 +144,7 @@ export function TitleBar({
           <CommandButton commandId={COMMAND_IDS.siteCheck} icon={<ListChecksIcon />} alwaysText />
           <CommandButton
             commandId={COMMAND_IDS.preview}
-            icon={<EyeIcon className="text-info" />}
+            icon={<PlayIcon className="text-info" />}
             text={t("shell.preview")}
           />
           <CommandButton

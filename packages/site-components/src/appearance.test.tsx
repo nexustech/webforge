@@ -240,6 +240,7 @@ describe("the Appearance group (2.22, ST-1)", () => {
   it("finds the marked part among several children, at any depth", () => {
     const card = defineComponent({
       label: "Card",
+      icon: "star",
       fields: {},
       defaults: {},
       lookTarget: true,
@@ -271,6 +272,7 @@ describe("the Appearance group (2.22, ST-1)", () => {
       renderToStaticMarkup(
         defineComponent({
           label: "Card",
+          icon: "star",
           fields: {},
           defaults: {},
           lookTarget: true,
@@ -302,6 +304,7 @@ describe("the Appearance group (2.22, ST-1)", () => {
     const html = renderToStaticMarkup(
       defineComponent({
         label: "Card",
+        icon: "star",
         fields: {},
         defaults: {},
         render: () => (
@@ -327,6 +330,7 @@ describe("the Appearance group (2.22, ST-1)", () => {
     try {
       const card = defineComponent({
         label: "Card",
+        icon: "star",
         fields: {},
         defaults: {},
         render: () => (
@@ -445,6 +449,7 @@ describe("the Appearance group (2.22, ST-1)", () => {
     expect(() =>
       defineComponent({
         label: "Card",
+        icon: "star",
         fields: { lookShadow: { kind: "toggle", label: "Shadow" } },
         defaults: {},
         render: () => <div />,

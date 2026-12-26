@@ -41,6 +41,7 @@ const STARTER_ICONS = ["sparkles", "heart-handshake", "clock"] as const;
  */
 const features = defineSection({
   label: t("section.features"),
+  icon: "layout-grid",
   studioSample: 2,
   // Its features are cards: Theme Studio draws it for the theme's card style.
   themeControls: ["cardStyle"],
@@ -137,6 +138,7 @@ function FeatureView({
 /** One feature of a Features section: an icon, a title and a few words. */
 const feature = defineComponent({
   label: t("element.feature"),
+  icon: "badge-check",
   place: "child",
   fields: {
     icon: { kind: "icon", label: t("field.icon") },

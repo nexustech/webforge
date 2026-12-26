@@ -4,12 +4,14 @@
 // Storybook as it is; then fill it in (docs/components.md).
 //
 // Usage:
-//   pnpm new-component <Name> --place section|element|child --help-page <page> [--category <name>]
+//   pnpm new-component <Name> --place section|element|child --help-page <page> --icon <icon> [--category <name>]
 //
 //   <Name>        the component type, in PascalCase, stored in every site file: never renamed later
 //   --place       a page band (section), something inside one (element), or an item of another's
 //                 repeating list (child)
 //   --help-page   the page in docs/help that explains it, such as sections or elements (HP-4)
+//   --icon        the Lucide icon it is known by in the Add panel and Layers, such as megaphone, by
+//                 its current name at lucide.dev/icons; no other component's (#1753)
 //   --category    the Add panel's group it joins, one there is already, such as text or media
 //                 (`category.text`); a section's or an element's, not a child's (#979)
 //
@@ -19,6 +21,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { optionIn } from "@webforge/tools/lib/args";
+import { componentKinds } from "@webforge/tools/lib/component-kinds";
+import { lucideNames } from "@webforge/tools/lib/lucide";
 import { type Names, namesOf } from "@webforge/tools/lib/names";
 import { formatWritten } from "@webforge/tools/lib/run";
 import { addEntry, addImportLine } from "@webforge/tools/lib/text-edits";
@@ -57,7 +61,7 @@ export function stringsFile(names: Names, place: Place): string {
  * The family's module: the component, defined by its place, drawn with the primitives; a section or
  * an element in the Add panel's `category` (`text`, for `category.text`).
  */
-export function moduleFile(names: Names, place: Place, category = ""): string {
+export function moduleFile(names: Names, place: Place, icon: string, category = ""): string {
   const { camel, file, pascal } = names;
   const doc = `/** The ${names.label}. Say in a sentence what it shows, and how (docs/components.md). */`;
   const family = [
@@ -78,6 +82,7 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
       doc,
       `const ${camel} = defineSection({`,
       `  label: t("${labelKey(names, place)}"),`,
+      `  icon: "${icon}",`,
       `  name: "${file}",`,
       `  category: t("category.${category}"),`,
       "  fields: {",
@@ -111,6 +116,7 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
       doc,
       `const ${camel} = defineComponent({`,
       `  label: t("${labelKey(names, place)}"),`,
+      `  icon: "${icon}",`,
       `  category: t("category.${category}"),`,
       "  fields: {",
       "    text: TEXT_FIELD,",
@@ -135,6 +141,7 @@ export function moduleFile(names: Names, place: Place, category = ""): string {
     `/** One item of another component's repeating list: add "${pascal}" to that slot's \`allow\`. */`,
     `const ${camel} = defineComponent({`,
     `  label: t("${labelKey(names, place)}"),`,
+    `  icon: "${icon}",`,
     '  place: "child",',
     "  fields: {",
     "    text: PLAIN_TEXT_FIELD,",
@@ -306,6 +313,8 @@ export type NewComponentRequest = {
   readonly place: Place;
   /** The help page that explains it, by its id: `sections` (`docs/help/sections.md`). */
   readonly helpPage: string;
+  /** Its Lucide icon, by its current name, no other component's: `megaphone` (#1753). */
+  readonly icon: string;
   /** The Add panel's group it joins, one there is already: `text`. Not for a child. */
   readonly category?: string | undefined;
 };
@@ -349,12 +358,21 @@ export function newComponent(
   root = ".",
   steps: Partial<NewComponentSteps> = {},
 ): NewComponentResult {
-  const { place, helpPage } = request;
+  const { place, helpPage, icon } = request;
   const { format, catalogueData, today } = { ...STEPS, ...steps };
   const names = namesOf(request.type, COMPONENT_TYPE);
   if (typeof names === "string") throw new Error(names);
   if (catalogueTypes(root).has(names.pascal)) {
     throw new Error(`The catalogue has a ${names.pascal} already: pick another name`);
+  }
+  if (!lucideNames().has(icon)) {
+    throw new Error(`--icon must be a Lucide icon's name now (lucide.dev/icons): no ${icon}`);
+  }
+  const taken = componentKinds(root).find((kind) => kind.icon === icon);
+  if (taken !== undefined) {
+    throw new Error(
+      `--icon ${icon} is ${taken.label}'s already: pick another (docs/extending.md, Icons)`,
+    );
   }
   const category = request.category ?? "";
   if (place === "child" && category !== "") {
@@ -372,7 +390,7 @@ export function newComponent(
   const catalogue = `${CATALOGUE}/index.ts`;
   const strings = `${STRINGS}/index.ts`;
   const files: Record<string, string> = {
-    [`${CATALOGUE}/${names.file}.tsx`]: moduleFile(names, place, category),
+    [`${CATALOGUE}/${names.file}.tsx`]: moduleFile(names, place, icon, category),
     [`${CATALOGUE}/${names.file}.stories.tsx`]: storyFile(names),
     [`${CATALOGUE}/${names.file}.test.tsx`]: testFile(names),
     [`${STRINGS}/${names.camel}.ts`]: stringsFile(names, place),
@@ -413,7 +431,7 @@ function placeIn(args: readonly string[]): Place | undefined {
 }
 
 const USAGE =
-  "Usage: pnpm new-component <Name> --place section|element|child --help-page <page> [--category <name>]\n";
+  "Usage: pnpm new-component <Name> --place section|element|child --help-page <page> --icon <icon> [--category <name>]\n";
 
 /** The command: writes the component `args` describe, setting the exit code when it fails. */
 export function main(
@@ -423,14 +441,15 @@ export function main(
   const [type] = args;
   const place = placeIn(args);
   const helpPage = optionIn(args, "--help-page");
-  if (type === undefined || type.startsWith("--") || place === undefined || !helpPage) {
+  const icon = optionIn(args, "--icon");
+  if (type === undefined || type.startsWith("--") || place === undefined || !helpPage || !icon) {
     process.stderr.write(USAGE);
     process.exitCode = 1;
     return;
   }
   try {
     const category = optionIn(args, "--category");
-    const result = newComponent({ type, place, helpPage, category }, root, steps);
+    const result = newComponent({ type, place, helpPage, icon, category }, root, steps);
     for (const path of result.written) process.stdout.write(`wrote ${path}\n`);
     if (!result.formatted) process.stderr.write("formatting failed: run pnpm format\n");
     if (!result.catalogueData) process.stderr.write("its data failed: run pnpm catalogue-data\n");

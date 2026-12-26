@@ -24,12 +24,14 @@ export const EXTRA_ENQUIRY_TYPE = "TestEnquiry";
 export const extraLibrary: ComponentLibrary = withComponents(siteLibrary, {
   [EXTRA_TYPE]: defineComponent({
     label: EXTRA_LABEL,
+    icon: "clock-3",
     fields: { note: { kind: "text", label: "Note" } },
     defaults: { note: "Open every day" },
     render: () => null,
   }),
   [EXTRA_ENQUIRY_TYPE]: defineComponent({
     label: "Booking enquiry",
+    icon: "calendar-heart",
     fields: { heading: { kind: "text", label: "Heading" } },
     defaults: { heading: "Book a table" },
     collects: { what: "message" },

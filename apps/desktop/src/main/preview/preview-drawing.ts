@@ -1,6 +1,6 @@
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../../shared/ipc/preview.js";
-import type { SiteContent } from "../../shared/ipc/site.js";
+import type { BuildProgress, SiteContent } from "../../shared/ipc/site.js";
 import type { NamedBuildFailure } from "../../shared/what-to-fix.js";
 import { snapshotOf } from "../export/export-ipc.js";
 import { createTurns } from "../in-turn.js";
@@ -58,6 +58,8 @@ export type Drawing = {
 export type RenderOptions = {
   readonly signal?: AbortSignal | undefined;
   readonly forPicture?: boolean | undefined;
+  /** Told each step of the site's build, for a person waiting on it (#2909). */
+  readonly onProgress?: ((progress: BuildProgress) => void) | undefined;
 };
 
 /** How {@link buildOnce} builds. */
@@ -66,6 +68,8 @@ export type BuildOnceOptions = {
   readonly pictureOnly?: PreviewJob["pictureOnly"];
   /** Told as the build is asked for: from here its builder's own limit holds (#2849). */
   readonly building?: (() => void) | undefined;
+  /** Told each step of the build, which is then asked for every one (`everyStep`, #2909). */
+  readonly onProgress?: ((progress: BuildProgress) => void) | undefined;
 };
 
 /**
@@ -78,16 +82,20 @@ export async function buildOnce(
   sessionId: string,
   site: SiteContent,
   stopped: AbortSignal,
-  { pictureOnly, building }: BuildOnceOptions = {},
+  { pictureOnly, building, onProgress }: BuildOnceOptions = {},
 ): Promise<PreviewOutcome | undefined> {
   const made = await unlessStopped(deps.jobFor(snapshotOf(site)), stopped);
   // Stopped while the job was made: an abort's listener added from here on would never be called.
   if (made === undefined || stopped.aborted) return undefined;
-  const job = { ...made, ...(pictureOnly === undefined ? {} : { pictureOnly }) };
+  const job = {
+    ...made,
+    ...(pictureOnly === undefined ? {} : { pictureOnly }),
+    ...(onProgress === undefined ? {} : { everyStep: true }),
+  };
   const media = deps.site(sessionId);
   building?.();
   const { promise: built, resolve } = Promise.withResolvers<PreviewOutcome>();
-  const builder = deps.startBuilder(resolve, (hash) => media.readMedia(hash));
+  const builder = deps.startBuilder(resolve, (hash) => media.readMedia(hash), onProgress);
   try {
     builder.request(job);
     return await unlessStopped(built, stopped);
@@ -118,7 +126,7 @@ export function createDrawing(
     site: SiteContent,
     page: PreviewPage,
     draw: DrawPage<T>,
-    { signal, forPicture = false }: RenderOptions,
+    { signal, forPicture = false, onProgress }: RenderOptions,
   ): Promise<Drawn<T>> {
     if (!isCurrent(deps, sessionId)) return {};
     const late = new AbortController();
@@ -154,7 +162,7 @@ export function createDrawing(
           forPicture
             ? // The page alone, by its path in the build (`about/team` for `about/team.html`).
               { pictureOnly: { page: page.slice(0, -".html".length) } }
-            : { building: time.stop },
+            : { building: time.stop, onProgress },
         );
         if (!forPicture) time.restart();
         if (built?.type !== "previewed") {

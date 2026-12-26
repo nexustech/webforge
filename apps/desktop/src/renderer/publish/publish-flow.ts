@@ -5,7 +5,12 @@ import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
 import { callMain } from "../call-main.js";
-import { gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
+import {
+  buildProgressText,
+  countedFromOne,
+  gateOnSiteCheck,
+  runWithProgress,
+} from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
@@ -13,15 +18,13 @@ import type { VersionToRepublish } from "../editor/publish-requests.js";
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
 export function publishProgressText(progress: PublishProgress): string {
   switch (progress.stage) {
-    case "images":
-    case "pages":
     case "uploading":
-      return t(`publish.progress.${progress.stage}`, {
-        done: Math.min(progress.done + 1, progress.total),
-        total: progress.total,
-      });
-    default:
+      return t("publish.progress.uploading", countedFromOne(progress));
+    case "preparing":
+    case "verifying":
       return t(`publish.progress.${progress.stage}`);
+    default:
+      return buildProgressText(progress);
   }
 }
 

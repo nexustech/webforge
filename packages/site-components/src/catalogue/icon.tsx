@@ -30,6 +30,7 @@ export const ICON_COLOURS = ["default", "primary", "secondary", "accent"] as con
  */
 const icon = defineComponent({
   label: t("element.icon"),
+  icon: "star",
   category: t("category.basic"),
   fields: {
     icon: { kind: "icon", label: t("field.icon") },

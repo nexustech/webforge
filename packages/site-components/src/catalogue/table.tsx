@@ -79,6 +79,7 @@ const rowsNamed = (headings: readonly string[]) => headings.length > 0 && headin
  */
 const table = defineComponent({
   label: t("element.table"),
+  icon: "table",
   category: t("category.layout"),
   fields: {
     columns: {
@@ -207,6 +208,7 @@ function TableRowView({ cells }: { readonly cells: readonly ReactNode[] }) {
 /** One row of a Table: a text for each column, edited on the canvas. */
 const tableRow = defineComponent({
   label: t("element.tableRow"),
+  icon: "rows-3",
   place: "child",
   fields: {
     cell1: { kind: "text", label: t("field.tableCell", { number: 1 }), inline: true },

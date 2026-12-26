@@ -17,6 +17,7 @@ const SOCIAL_SIZE_CLASS = { small: "size-5", medium: "size-6", large: "size-8" }
  */
 const socialLinks = defineComponent({
   label: t("element.socialLinks"),
+  icon: "at-sign",
   category: t("category.basic"),
   fields: {
     size: {

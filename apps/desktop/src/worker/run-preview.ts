@@ -19,7 +19,10 @@ export type PreviewReads = {
   readonly readMedia: (hash: string) => Promise<StoredMedia | undefined>;
   /** The components the site is made of, which it's built with (#2158). */
   readonly library: ComponentLibrary;
-  /** Told that the build is moving, at most once a second: nobody is shown it (#2842). */
+  /**
+   * Told how far the build has come: every step when the job asks (`everyStep`, #2909), as the
+   * person is shown them, else at most once a second, only to say that it's moving (#2842).
+   */
   readonly onProgress: (progress: JobProgress) => void;
 };
 
@@ -42,7 +45,7 @@ export function createPreviewBuilds(
 ): (job: PreviewJob, reads: PreviewReads) => Promise<PreviewOutcome> {
   let last: ReadonlyMap<string, Uint8Array> | undefined;
   return async (job, reads) => {
-    const moving = atMostOnceASecond(reads.onProgress);
+    const tell = job.everyStep === true ? reads.onProgress : atMostOnceASecond(reads.onProgress);
     try {
       const resources = await resourcesFor(job, loadResources, reads.readMedia);
       for await (const event of channel.pipeline.build(job.snapshot, reads.library, resources, {
@@ -52,7 +55,7 @@ export function createPreviewBuilds(
         pictureOnly: job.pictureOnly,
       })) {
         if (event.stage !== "done") {
-          moving(event);
+          tell(event);
           continue;
         }
         const { files } = event.site;
