@@ -1,0 +1,104 @@
+import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+
+// A stand-in for a model on this computer (#2657, 6.37c), at @webforge/test-utils/model-server: an
+// OpenAI-style server as LM Studio's is, which the app reaches by the assistant's own setting for
+// one, and Copilot's runtime as an own-key provider, so nothing in either is there for tests. It
+// lists one model, and answers every message with the same words, streamed, never a tool call,
+// unless a test gives it answers of its own. It keeps what it was sent, for a test to read.
+
+/** The only model it has. */
+export const STAND_IN_MODEL = "stand-in-model";
+
+/** What it answers every message with, unless told otherwise. */
+export const MODEL_REPLY =
+  "I can help with that. Tell me which page you'd like to start with, and what it should say.";
+
+/** One answer of the model's: words, tool calls, or both. */
+export type ModelAnswer = {
+  readonly text?: string;
+  readonly calls?: readonly { readonly name: string; readonly input?: unknown }[];
+};
+
+/** A request for an answer, as it came. */
+type ModelRequest = { readonly headers: IncomingHttpHeaders; readonly body: unknown };
+
+/** The stand-in, running. */
+export type ModelServer = {
+  /** Its address up to `/v1`, as the assistant's LM Studio setting takes it. */
+  readonly baseUrl: string;
+  /** Every message it has answered, oldest first. */
+  readonly requests: readonly ModelRequest[];
+  close(): Promise<void>;
+};
+
+export type ModelServerOptions = {
+  /**
+   * Has the server listen on a free port of 127.0.0.1, and gives the port: `listenOnUsablePort` of
+   * `@webforge/publish/ports`, which this can't import, as publishing's own tests use this package.
+   */
+  readonly listen: (server: Server, host: string) => Promise<number>;
+  /** Its answers, one after another: once they've run out, {@link MODEL_REPLY}. */
+  readonly answers?: readonly ModelAnswer[];
+};
+
+/** An answer as an OpenAI-style server streams it. */
+function streamed(id: number, { text, calls = [] }: ModelAnswer): string {
+  const chunk = (delta: object, finish: string | null) =>
+    `data: ${JSON.stringify({
+      id: `answer-${id}`,
+      object: "chat.completion.chunk",
+      created: 1,
+      model: STAND_IN_MODEL,
+      choices: [{ index: 0, delta, finish_reason: finish }],
+    })}\n\n`;
+  const toolCalls = calls.map(({ name, input = {} }, index) => ({
+    index,
+    id: `call-${id}-${index}`,
+    type: "function",
+    function: { name, arguments: JSON.stringify(input) },
+  }));
+  return [
+    text === undefined ? "" : chunk({ role: "assistant", content: text }, null),
+    toolCalls.length === 0 ? "" : chunk({ role: "assistant", tool_calls: toolCalls }, null),
+    chunk({}, toolCalls.length === 0 ? "stop" : "tool_calls"),
+    "data: [DONE]\n\n",
+  ].join("");
+}
+
+/** Starts it. */
+export async function startModelServer({
+  listen,
+  answers = [],
+}: ModelServerOptions): Promise<ModelServer> {
+  const requests: ModelRequest[] = [];
+  const server = createServer(async (request, response) => {
+    const parts: Buffer[] = [];
+    for await (const part of request) parts.push(part);
+    if (request.method === "GET" && request.url === "/v1/models") {
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ data: [{ id: STAND_IN_MODEL }] }));
+      return;
+    }
+    if (request.method === "POST" && request.url === "/v1/chat/completions") {
+      const body: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
+      requests.push({ headers: request.headers, body });
+      const answer = answers[requests.length - 1] ?? { text: MODEL_REPLY };
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      response.end(streamed(requests.length, answer));
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+  const port = await listen(server, "127.0.0.1");
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    requests,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+        // The app keeps its connection open for a next request, which `close` would wait for.
+        server.closeAllConnections();
+      }),
+  };
+}

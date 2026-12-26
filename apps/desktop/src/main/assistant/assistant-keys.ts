@@ -5,7 +5,12 @@ import type { AssistantService } from "../assistant-ipc.js";
 import { ASSISTANT_KEYS, type FileCredentialStore } from "../credential-store.js";
 import { createTurns } from "../in-turn.js";
 import { logFailure, logFailures } from "../log.js";
-import { COPILOT_KEY, OPENROUTER_KEY, PROVIDER_KEYS, providerOf } from "./assistant-providers.js";
+import {
+  COPILOT_KEY,
+  OPENROUTER_KEY,
+  PROVIDER_KEYS,
+  type ProviderOf,
+} from "./assistant-providers.js";
 import { type AssistantSettings, type KeysForSettings, listFor } from "./assistant-settings.js";
 import {
   createGitHubAccount,
@@ -29,11 +34,16 @@ export type AssistantKeysOptions = {
   /** Its `has` tells a key that's kept but can't be read, as in a locked keychain, from none. */
   readonly credentials: FileCredentialStore;
   readonly signIn: OpenRouterSignIn;
-  /** GitHub's sign-in (6.37b): whether Copilot is offered, and the app's Client ID. */
-  readonly gitHub: Pick<GitHubAccountOptions, "offered" | "clientId">;
+  /**
+   * GitHub's sign-in (6.37b): whether Copilot is offered, the app's Client ID, and what hears that
+   * the sign-in has gone.
+   */
+  readonly gitHub: Pick<GitHubAccountOptions, "offered" | "clientId" | "signedOut">;
   /** Electron's `net.fetch`, for the system's proxy. */
   readonly fetchFn: typeof fetch;
   readonly settings: Pick<AssistantSettings, "read" | "preselect" | "keyKept">;
+  /** The provider a kept setting names, Copilot's where it's offered. */
+  readonly providerOf: ProviderOf;
   /** Tells the window the status after a change, and gives it. */
   readonly changed: () => Promise<AssistantStatus>;
 };
@@ -58,6 +68,7 @@ const isUnknown = (name: string) => !PROVIDER_KEYS.some((known) => known === nam
 
 /** The assistant's keys, kept in `options.credentials`. */
 export function createAssistantKeys(options: AssistantKeysOptions): AssistantKeys {
+  const { providerOf } = options;
   /**
    * The models last listed for the provider chosen now, for `update({ modelId })` to keep the
    * chosen one's details: let go when the provider changes, never another provider's (#2532).
@@ -258,8 +269,8 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
         turnedOff,
       }));
       const provider = providerOf(asked.provider);
-      // A local server takes no key.
-      if (provider.key === null) return { status: "failed" };
+      // A local server takes no key, and no one types Copilot's sign-in.
+      if (!provider.key?.checkUrl) return { status: "failed" };
       // A key for a server over plain http that isn't on this computer is never kept (#976).
       if (!provider.keySafe) return { status: "insecure-server" };
       const checked = await checkKey(provider.key.checkUrl, key);

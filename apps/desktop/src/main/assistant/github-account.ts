@@ -12,7 +12,7 @@ import { createOneAtATime } from "./one-at-a-time.js";
  * a cancel, a turn-off and quitting load neither.
  */
 
-export type GitHubAccountOptions = Omit<GitHubTokensOptions, "changes"> & {
+export type GitHubAccountOptions = Omit<GitHubTokensOptions, "changes" | "removed"> & {
   /** Whether Copilot is offered (`COPILOT_OFFERED`): until it is, nothing here is asked or read. */
   readonly offered: boolean;
   /**
@@ -25,6 +25,11 @@ export type GitHubAccountOptions = Omit<GitHubTokensOptions, "changes"> & {
     still: () => Promise<boolean>,
     kept: () => void,
   ) => Promise<GitHubSignedInResult>;
+  /**
+   * The sign-in has gone, however it went: signed out, turned off, or refused by GitHub for good.
+   * Called in the keys' turn, so it isn't waited for.
+   */
+  readonly signedOut: () => void;
   /** Tells the window the status after a change, and gives it. */
   readonly changed: () => Promise<AssistantStatus>;
 };
@@ -40,6 +45,8 @@ export type GitHubAccount = Pick<
   gitHubPairForgotten(): void;
   /** The token for Copilot's runtime (6.37c), its pair replaced first if it's near its end. */
   freshGitHubToken: GitHubTokens["fresh"];
+  /** Why a call with that token was refused, its pair replaced or removed if GitHub says so. */
+  gitHubTokenRefused: GitHubTokens["refused"];
 };
 
 const NOT_OFFERED = { status: "not-offered" } as const;
@@ -55,6 +62,20 @@ export function createGitHubAccount(options: GitHubAccountOptions): GitHubAccoun
   let changes = 0;
   const pairChanged = () => {
     changes += 1;
+  };
+  const pairGone = () => {
+    pairChanged();
+    options.signedOut();
+  };
+
+  const keeper = async () => {
+    const { createGitHubTokens } = await import("./github-tokens.js");
+    tokens ??= createGitHubTokens({
+      ...options,
+      changes: () => changes,
+      removed: options.signedOut,
+    });
+    return tokens;
   };
 
   return {
@@ -87,7 +108,7 @@ export function createGitHubAccount(options: GitHubAccountOptions): GitHubAccoun
       ending = undefined;
       try {
         // Counted whether or not it could be deleted: a pair on its way isn't kept after this.
-        await options.turn(() => options.credentials.delete(COPILOT_KEY).finally(pairChanged));
+        await options.turn(() => options.credentials.delete(COPILOT_KEY).finally(pairGone));
       } catch (error) {
         logFailure("Webforge could not sign out of GitHub", error);
         return { status: "failed" };
@@ -96,12 +117,14 @@ export function createGitHubAccount(options: GitHubAccountOptions): GitHubAccoun
       return { status: "signed-out" };
     },
     endGitHubSignIn: signIns.end,
-    gitHubPairForgotten: pairChanged,
+    gitHubPairForgotten: pairGone,
     freshGitHubToken: async () => {
       if (!options.offered) return { status: "not-signed-in" };
-      const { createGitHubTokens } = await import("./github-tokens.js");
-      tokens ??= createGitHubTokens({ ...options, changes: () => changes });
-      return tokens.fresh();
+      return (await keeper()).fresh();
+    },
+    gitHubTokenRefused: async (token, failure) => {
+      if (!options.offered) return "not-signed-in";
+      return (await keeper()).refused(token, failure);
     },
   };
 }

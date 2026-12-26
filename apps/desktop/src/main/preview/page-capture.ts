@@ -3,6 +3,7 @@ import { z } from "zod";
 import { SITE_PICTURE } from "../../shared/site-picture.js";
 import type { AppElectron } from "../app-parts.js";
 import { hiddenWindows } from "../hidden-windows.js";
+import { inTime } from "../in-time.js";
 import { log } from "../log.js";
 import { createSecureWebPreferences, hardenSession } from "../security.js";
 
@@ -107,19 +108,8 @@ export function createPageCapture(
     const window = createWindow(width, viewHeight, new URL(url).origin);
     const { webContents } = window;
     /** Runs `step`, failing with a {@link CaptureTimeout} once it has taken `stepMs`. */
-    const within = async <T>(step: CaptureStep, work: () => Promise<T>): Promise<T> => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        return await Promise.race([
-          work(),
-          new Promise<never>((_resolve, reject) => {
-            timer = setTimeout(() => reject(new CaptureTimeout(step)), stepMs);
-          }),
-        ]);
-      } finally {
-        clearTimeout(timer);
-      }
-    };
+    const within = <T>(step: CaptureStep, work: () => Promise<T>): Promise<T> =>
+      inTime(stepMs, work(), () => new CaptureTimeout(step));
     const send = (method: string, params?: object) =>
       webContents.debugger.sendCommand(method, params);
     try {
