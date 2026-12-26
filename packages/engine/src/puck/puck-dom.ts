@@ -9,7 +9,12 @@
  * `@webforge/engine/puck-dom` (A20).
  */
 
-import { HIDDEN_ATTRIBUTE, OWN_DRAWING_CLASS } from "@webforge/model";
+import {
+  HIDDEN_ATTRIBUTE,
+  OWN_DRAWING_CLASS,
+  TURNED_CARD_CLASS,
+  UNPUBLISHED_BADGE_CLASS,
+} from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
 export { drawnHintBox } from "./canvas-hint.js";
@@ -47,6 +52,16 @@ export const SECTIONS_ZONE_CLASS = "wf-sections";
  * keep their stripes as its drawing comes.
  */
 export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}], .${OWN_DRAWING_CLASS}))) > section`;
+
+/**
+ * A child of a row on the canvas that holds a card taking its turn of the theme's colours (#1641),
+ * for the canvas's CSS (`themeCss`'s `turningCards`): Puck's wrapper of one that a visitor would
+ * see, so a card set to *Don't Publish* leaves the colours after it as the export has them. It's
+ * told by its badge, which is in the wrapper of any card, as {@link HIDDEN_ATTRIBUTE} is only on one
+ * whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
+ * being dragged: so while it's held, that card and the rest have the colours they'd drop in.
+ */
+export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS}):not(:has(> .${UNPUBLISHED_BADGE_CLASS}), [data-dnd-placeholder])`;
 
 /** Any component's wrapper on the canvas. */
 export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;

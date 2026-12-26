@@ -1,5 +1,6 @@
 import { testNode, testSite } from "@webforge/model/testing";
-import { inverseColors, themePreset } from "@webforge/themes";
+import { CATALOGUE, type CatalogueComponent } from "@webforge/site-components/catalogue-data";
+import { contrastRatio, inverseColors, themePreset } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { findIn } from "../test-site.test-helper.js";
 import { contrastRule, underlinedTextRule } from "./look.js";
@@ -460,5 +461,83 @@ describe("contrast on a gradient (CT-13)", () => {
         .filter(({ place }) => place.kind === "element")
         .map(({ values }) => values?.on),
     ).toEqual(["gradient"]);
+  });
+});
+
+describe("contrast on what a card draws itself on (#1641)", () => {
+  // Features, as if its cards took turns, as `card-colours.example.tsx`'s do: no section of
+  // Webforge's has such cards yet, and the rule knows components as data only.
+  const ownSurface: NonNullable<CatalogueComponent["ownSurface"]> = [
+    { draws: "flipped", when: { featured: true } },
+    { draws: "turns", whenParent: { variant: "cards" } },
+  ];
+  const { Feature } = CATALOGUE;
+  if (Feature === undefined) throw new Error("No Feature in the catalogue");
+  const catalogue = { ...CATALOGUE, Feature: { ...Feature, ownSurface } };
+  /** What the rule finds of the words in `cards`, each with a mark in a theme colour, in one row. */
+  function foundOn(
+    cards: readonly (readonly [id: string, props?: Readonly<Record<string, unknown>>])[],
+    row: Readonly<Record<string, unknown>> = {},
+  ) {
+    const { passing } = themeWithLightAccent();
+    const site = testSite(
+      [
+        testNode("Features", "row", {
+          ...row,
+          items: cards.map(([id, props = {}]) =>
+            testNode("Feature", id, {
+              text: '<p><span class="text-primary">Fresh</span></p>',
+              ...props,
+            }),
+          ),
+        }),
+      ],
+      { theme: passing },
+    );
+    return Object.fromEntries(
+      findIn(contrastRule, site, { catalogue }).flatMap(({ place, values }) =>
+        place.kind === "element" ? [[place.nodeId, values?.ratio]] : [],
+      ),
+    );
+  }
+
+  it("measures words in Brand on each card's own colour, by its turn", () => {
+    const { passing } = themeWithLightAccent();
+    const found = foundOn([["a"], ["b"], ["c"], ["d"]]);
+    // On Brand they can't be seen; on the others, by the theme's colours.
+    expect(found).toMatchObject({ a: 1, d: 1 });
+    expect(found.b).not.toBe(1);
+    expect(found.b).toBeCloseTo(
+      Math.floor(contrastRatio(passing.colors.primary, passing.colors.secondary) * 100) / 100,
+    );
+    // In a layout whose cards take no turn, they're on the page's colours, where Brand reads.
+    expect(foundOn([["a"], ["b"]], { variant: "list" })).toEqual({});
+  });
+
+  it("gives a card the turn it has on the site, past an unpublished or a featured one", () => {
+    const [first, second] = [foundOn([["a"]]).a, foundOn([["x"], ["a"]]).a];
+    expect(first).not.toBe(second);
+    expect(foundOn([["x", { hidden: true }], ["a"]]).a).toBe(first);
+    expect(foundOn([["x", { featured: true }], ["a"]]).a).toBe(first);
+  });
+
+  it("measures a card in the other palette on that one, on the page and in a Reversed section", () => {
+    const { passing } = themeWithLightAccent();
+    const inverse = inverseColors(passing);
+    const same = { ...passing, inverse: { ...inverse, primary: inverse["base-100"] } };
+    const card = testNode("Feature", "plan", {
+      featured: true,
+      text: '<p><span class="text-primary">Fresh</span></p>',
+    });
+    const found = (colors: string) =>
+      findIn(
+        contrastRule,
+        testSite([testNode("Features", "row", { colors, items: [card] })], { theme: same }),
+        { catalogue },
+      ).filter(({ place }) => place.kind === "element");
+    // Brand is the reversed page's own colour here: unseen on the page's flipped card, and read on
+    // a Reversed section's, which is in the page's colours.
+    expect(found("page")).toHaveLength(1);
+    expect(found("inverse")).toEqual([]);
   });
 });

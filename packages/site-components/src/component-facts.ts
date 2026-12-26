@@ -23,6 +23,15 @@ export function fieldValue(values: Values, field: string, defaults: Values = {})
   return Object.hasOwn(defaults, field) ? defaults[field] : undefined;
 }
 
+/** Values some fields must have for a component's declaration to hold: a text's, or a toggle's. */
+export type When = { readonly [field: string]: string | boolean | undefined };
+
+/** Whether each field in `when` has its value in `values`, one not set counting as `defaults` has it. */
+export const matchesWhen = (when: When | undefined, values: Values, defaults: Values = {}) =>
+  Object.entries(when ?? {}).every(
+    ([field, value]) => value === undefined || fieldValue(values, field, defaults) === value,
+  );
+
 /**
  * Which of Site Settings' business facts a component shows (#1995), by its own fields, which the
  * export's structured data reads, never the component's name (only what a page shows goes in its

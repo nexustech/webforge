@@ -153,6 +153,16 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 - **Running text:** `<BodyText>` for paragraphs (`BODY_TEXT_CLASSES`), with a placing class if needed (`className="mt-4"`).
 - **Buttons:** `<ButtonLink label link context kind>` for a link drawn as a button (nothing when its label is empty), or `BUTTON_CLASSES` for other buttons: `primary`, `primarySmall`, `primaryLarge`, and the icon buttons `icon`, `iconSmall` and `menu`. Placing classes come after them (`` `${BUTTON_CLASSES.primary} hidden md:inline-flex` ``).
 
+### Cards that take turns
+
+A row's cards can take the theme's three colours in turn: Brand, Accent, Second accent and again, each with the text colour the theme pairs with it (#1641). `src/card-colours.example.tsx` is a section that has them.
+
+- **The row** has the class `CARD_TURNS_CLASS` (from `@webforge/model`) on its slot, while its setting is on.
+- **Each card that takes a turn** draws with `cardColours(true)` from `src/card-colours.ts`, and any other with `cardColours(false)`, which is how cards draw today. It gives the classes for the card's root, a mark in the main colour (an icon, stars), fainter text and an outlined button, and what to give `TextGroundContext` around the card's contents. The card's root must be the row's own child.
+- **The colours are the row's to give**, in the site's stylesheet (`cardTurnRules` in `@webforge/themes`), as a card doesn't know its place. Only cards that take a turn are counted, so a featured plan, or a card that isn't published, moves no other card's colour.
+- **It declares `ownSurface`** with `draws: "turns"`, for the same values.
+- **A card with colours of its own sets its background and its text together:** the theme promises that text can be read on a colour only with the text colour it pairs with it.
+
 ### What the editor and Site Check read from it
 
 Code outside the catalogue never names a component type (#982), so a new component is counted and shown as its definition says:
@@ -165,6 +175,9 @@ Code outside the catalogue never names a component type (#982), so a new compone
 - **`titleField`:** set by `defineSection` for a titled section with a `title` text field and no `mainHeading`; nothing to add. On a page with no main heading of its own, the first section with a title draws it as the page's `<h1>` in a section title's look (#1173): `SectionTitle`'s default size does it, from the render context's `pageHeading`. One function, `pageHeadings`, chooses that section for the canvas, the export and Site Check. A test fails for a section whose `title` doesn't become the `<h1>` that way, so draw a section's title with `SectionTitle`.
 - **`subtitleField`:** set by `defineSection` for a titled section with a `text` field, which `SectionIntro` or `SectionLead` draws under its title; nothing to add. The colour field and Site Check measure the subtitle's colour only on a section that has one. A test draws each section and fails when it shows a subtitle it doesn't say it has (#2945).
 - **What a colour field colours** (#2945) is in one list, `COLOUR_FIELDS` in `text-colour-fields.ts`: the element's own text or drawing, a section's title, its subtitle, or neither (a background, a border). `colourUseOf` reads it, for the colour field's warning and Site Check alike. A test fails on a colour field that isn't in it.
+- **`ownSurface`:** a component that draws itself on a colour of its own, besides its Appearance's, says which, by its own fields (`when`) and, for a child, its parent's (`whenParent`); the first that matches counts, and a field not set counts as its default (#1641). Site Check and the colour field then measure text in it on that colour (`ownSurfaceOf`). `draws` is one of:
+  - `"turns"`: a card that takes the theme's colours in turn, drawn with `cardColours` (_Cards that take turns_, below).
+  - `"flipped"`: a card in the other palette, reversed on the page and in the page's colours in a _Reversed_ section.
 - **`collects`:** a component that collects anything from a visitor says what, by its own fields: `{ what: "message" }` for a message posted through Site Settings' form service (the Contact form, Form), or `{ what: "signup", addressField }` for an email address posted to the person's own service's address in that field (the Newsletter's `action`). With `when`, only while those fields have those values; a field not set counts as its default. Site Check's forms and privacy-page checks find forms by it (`collectsOf`), never by a component's name (#1643), so a new form is checked as soon as it declares itself. `pnpm catalogue-data` carries it into the catalogue as data. A `when` value can be text or a toggle's `true` or `false`.
 - **What else Site Check and the export read** (#1995), each by the component's own fields, carried into the catalogue as data by `pnpm catalogue-data` and read through `component-facts.ts`, never by its name. `pipeline/src/component-names.test.ts` fails on a component's type name in Site Check's rules or the export:
   - **`embedsThirdParty: true`:** it shows something from another site that may set cookies (the Video and Map, as sections and elements). The cookie policy says so.

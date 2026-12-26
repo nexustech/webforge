@@ -1,5 +1,6 @@
 import type { FieldRenderer } from "@webforge/editor-ui";
-import { colourUseOf, drawsPictureBehind, withLook } from "@webforge/site-components";
+import type { NodeDoc } from "@webforge/model";
+import { colourUseOf, drawsPictureBehind, ownSurfaceOf, withLook } from "@webforge/site-components";
 import { surfaceAt, surfaceOf } from "@webforge/themes";
 import { fieldTarget } from "../../editor/field-target.js";
 import type { FieldRendererContext } from "../field-context.js";
@@ -38,9 +39,20 @@ export const colourField = ({
       if (target === undefined) return surfaceOf(site.theme, []);
       const on = target.region ?? target.inCopy?.shared.id ?? pageId;
       // A picture behind the content, as its component draws one: nothing is measured on it.
-      return surfaceAt(site, on, target.node.props.id, (node, values) => {
-        const def = session.library.components[node.type];
-        return def !== undefined && drawsPictureBehind(def, values);
-      });
+      const facts = {
+        componentOf: (type: string) => session.catalogue()[type],
+        valuesOf: (node: NodeDoc) => withLook(node.props, node.type, site.theme.looks),
+      };
+      return surfaceAt(
+        site,
+        on,
+        target.node.props.id,
+        (node, values) => {
+          const def = session.library.components[node.type];
+          return def !== undefined && drawsPictureBehind(def, values);
+        },
+        // Nor on its parent's colour, where it draws itself on one of its own (#1641).
+        (node, parent) => ownSurfaceOf(facts, node, parent),
+      );
     },
   });

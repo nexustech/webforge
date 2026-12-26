@@ -4,6 +4,7 @@ import type { Collects } from "./collects.js";
 import type { ShowsBusiness } from "./component-facts.js";
 import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
 import type { MainHeading } from "./main-heading.js";
+import type { OwnSurface } from "./own-surface.js";
 import type { PictureBehind } from "./picture-behind.js";
 import type {
   BehaviourName,
@@ -142,6 +143,12 @@ export type ComponentDef = {
    * a component's name. None for a component that collects nothing.
    */
   readonly collects?: Collects;
+  /**
+   * The surfaces it draws itself on, besides its Appearance's (#1641), by its fields: a card that
+   * takes the theme's colours in turn, or one in the other palette's. The colour field and Site
+   * Check measure text in it on them (`ownSurfaceOf`). None for a component that sits on its parent's.
+   */
+  readonly ownSurface?: readonly OwnSurface[];
   /** It shows something from another site, a video or a map, which may set cookies (#1995). */
   readonly embedsThirdParty?: true;
   /** The field holding its own HTML, CSS and script (#1995), which Site Check and the export read. */

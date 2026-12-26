@@ -81,6 +81,7 @@ export {
   OWN_DRAWING_MAX,
   type OwnDrawing,
 } from "./own-drawing.js";
+export { ownSurfaceOf } from "./own-surface.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";

@@ -13,6 +13,7 @@ import {
   COLOUR_FIELDS,
   colourUseOf,
   drawsPictureBehind,
+  ownSurfaceOf,
 } from "@webforge/site-components/catalogue-data";
 import {
   AA_LARGE,
@@ -75,7 +76,8 @@ function onGradient(
 
 /**
  * What `placed`'s text is drawn on: its section's colours and the nearest background, or a picture
- * one of them draws behind its content, as the catalogue says (#670).
+ * one of them draws behind its content, or what one draws itself on, as the catalogue says (#670,
+ * #1641).
  */
 function surfaceUnder(
   { site, catalogue }: CheckInput,
@@ -84,11 +86,25 @@ function surfaceUnder(
   const { looks } = site.theme;
   const nodes: readonly NodeDoc[] = [...placed.ancestors, placed.node];
   const chain = nodes.map((node) => valuesWithLook(node.props, looks?.[node.type]));
-  return surfaceOf(site.theme, chain, (at) => {
-    const component = catalogue[nodes[at]?.type ?? ""];
-    const values = chain[at];
-    return component !== undefined && values !== undefined && drawsPictureBehind(component, values);
-  });
+  const facts = {
+    componentOf: (type: string) => catalogue[type],
+    valuesOf: (node: NodeDoc) => valuesWithLook(node.props, looks?.[node.type]),
+  };
+  return surfaceOf(
+    site.theme,
+    chain,
+    (at) => {
+      const component = catalogue[nodes[at]?.type ?? ""];
+      const values = chain[at];
+      return (
+        component !== undefined && values !== undefined && drawsPictureBehind(component, values)
+      );
+    },
+    (at) => {
+      const node = nodes[at];
+      return node === undefined ? undefined : ownSurfaceOf(facts, node, nodes[at - 1]);
+    },
+  );
 }
 
 /**

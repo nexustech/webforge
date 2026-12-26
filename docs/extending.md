@@ -2,7 +2,7 @@
 
 The editor is put together from **areas**: folders under `apps/desktop/src/renderer/` (`site/`, `layers/`, `media/`…), each adding panels, commands, toolbars or connections to the canvas through a few registries. This page says where each kind of addition goes, how it's registered, and what checks it. It comes from plan item 2.20 (#322) and the extensibility review in `docs/reviews/`.
 
-A site component (a Hero, a Heading) is a different thing: it's what people place on their pages, and [docs/components.md](components.md) is its guide.
+A site component (a Hero, a Heading) is a different thing: it's what people place on their pages, and [docs/components.md](components.md) is its guide, down to a section's small lines of text and its cards that take the theme's colours in turn.
 
 Before writing either, read [docs/anti-patterns.md](anti-patterns.md): the mistakes reviews keep finding here that no check catches.
 
@@ -258,6 +258,8 @@ Every setting a theme has is described once, in `THEME_SETTINGS` (`packages/them
 - **The groups** are `THEME_SETTING_GROUPS`, in the tab's order, each with whether it starts `folded` (TS-20). One that shows codes, sizes in px or what few people change starts folded: add its id to `FOLDED_GROUPS`. The tab keeps what the person opens and folds until the window closes (`theme-tab-state.ts`), and a reveal opens its field's group first.
 
 ## Site Check rules
+
+What a rule needs to know of a component, its title, its subtitle, the colour it draws itself on, the component's definition says ([docs/components.md](components.md#what-the-editor-and-site-check-read-from-it)); a rule never names a component.
 
 A rule (`packages/site-check`, [ADR 0016](adr/0016-site-check-in-the-renderer.md)) is:
 

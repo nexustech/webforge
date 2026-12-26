@@ -55,6 +55,8 @@ export {
 } from "./hidden-fields.js";
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
+// What a component draws itself on (#1641).
+export { ownSurfaceOf } from "./own-surface.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 // Rich text from outside the editor is cleaned as the editor's is (4.8).
 export { sanitizeStoredRichText } from "./rich-text-html.js";
@@ -150,6 +152,16 @@ export const catalogueComponentSchema = z.strictObject({
         when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
       }),
     ])
+    .optional(),
+  /** The surfaces it draws itself on, besides its Appearance's (#1641): see `ownSurfaceOf`. */
+  ownSurface: z
+    .array(
+      z.strictObject({
+        draws: z.enum(["turns", "flipped"]),
+        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+        whenParent: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+      }),
+    )
     .optional(),
   /** It shows something from another site, a video or a map, which may set cookies (#1995). */
   embedsThirdParty: z.literal(true).optional(),

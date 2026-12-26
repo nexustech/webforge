@@ -20,9 +20,10 @@ import {
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { textValue } from "./bindings.js";
 import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
-import type { BusinessFact } from "./component-facts.js";
+import type { BusinessFact, When } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
 import { iconNameOf, isIconName } from "./icons.js";
+import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
@@ -58,6 +59,7 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   | "behaviours"
   | "mainHeading"
   | "collects"
+  | "ownSurface"
   | "ownCode"
   | "sells"
   | "expires"
@@ -93,6 +95,15 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
         readonly addressField: keyof F & string;
         readonly when?: { readonly [name in keyof F & string]?: string | boolean };
       };
+  /**
+   * The surfaces it draws itself on (#1641), the first that matches its fields (`when`) and, a
+   * child's, its parent's (`whenParent`): see `OwnSurface`.
+   */
+  readonly ownSurface?: readonly {
+    readonly draws: OwnSurface["draws"];
+    readonly when?: { readonly [name in (keyof F & string) | "variant"]?: string | boolean };
+    readonly whenParent?: When;
+  }[];
   /** The field holding its own HTML, CSS and script (#1995): Site Check reads it, and the export. */
   readonly ownCode?: { readonly field: keyof F & string };
   /** The field holding its payment link: it sells something (#1995), which Site Check checks. */
@@ -415,6 +426,15 @@ function build<const F extends Fields, const Variant extends string = never>(
       if (!(variants ?? []).some((variant) => variant.value === layout)) {
         fail(`draws "${pictureField}" behind its content in "${layout}", which isn't a layout`);
       }
+    }
+  }
+  for (const { draws, when, whenParent } of def.ownSurface ?? []) {
+    const drawn = `draws its own surface ("${draws}")`;
+    for (const by of Object.keys(when ?? {})) {
+      if (!Object.hasOwn(fields, by)) fail(`${drawn} by "${by}", which isn't a field`);
+    }
+    if (def.place !== "child" && (draws === "turns" || whenParent !== undefined)) {
+      fail(`${drawn} by its parent, but only a child has a parent of one kind`);
     }
   }
   for (const [shown, { field: by, of }] of Object.entries(def.shownAtLeast ?? {})) {

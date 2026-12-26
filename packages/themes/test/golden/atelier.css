@@ -406,6 +406,25 @@
 @utility wf-second-button {
   @apply btn-link;
 }
+@utility wf-card-turns {
+  & > :nth-child(3n + 1 of .wf-turned-card) {
+    --wf-turn: var(--color-primary);
+    --wf-turn-text: var(--color-primary-content);
+  }
+  & > :nth-child(3n + 2 of .wf-turned-card) {
+    --wf-turn: var(--color-secondary);
+    --wf-turn-text: var(--color-secondary-content);
+  }
+  & > :nth-child(3n + 3 of .wf-turned-card) {
+    --wf-turn: var(--color-accent);
+    --wf-turn-text: var(--color-accent-content);
+  }
+}
+@utility wf-turned-card {
+  --wf-link-color: currentColor;
+  background-color: var(--wf-turn, var(--color-base-200)) !important;
+  color: var(--wf-turn-text, var(--color-base-content));
+}
 @layer utilities {
   :is(h1, h2, h3, h4, h5, h6).font-heading {
     text-transform: uppercase;
