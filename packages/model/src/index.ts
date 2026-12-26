@@ -1,3 +1,5 @@
+export type { ImageConversion } from "./added-image.js";
+export { addedImage, looksLikeWebp } from "./added-image.js";
 export type { BindableSetting, Bindings } from "./bindings.js";
 export {
   bindableSettingSchema,
@@ -186,9 +188,10 @@ export {
   exportedFit,
   heightAtWidth,
   MAX_EXPORTED_IMAGE_HEIGHT,
-  MAX_IMAGE_PIXELS,
   pngOrientation,
   sniffImage,
+  u16le,
+  u32le,
   WIDEST_IMAGE,
 } from "./image-size.js";
 export { isRecord } from "./is-record.js";
@@ -473,6 +476,7 @@ export {
   OPACITY_STEPS,
   OWN_COLOR_NAME_MAX,
   OWN_COLORS_MAX,
+  OWN_DRAWING_CLASS,
   oklchSchema,
   SHADE_STEPS,
   SHADED_ROLES,

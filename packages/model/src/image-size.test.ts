@@ -10,6 +10,7 @@ import {
 } from "./image-size.js";
 import {
   EXIF_LENGTH,
+  jpegHeader,
   orientationExif,
   PNG_HEADER_END,
   pngChunk,
@@ -18,33 +19,6 @@ import {
   withPngChunks,
   withPngOrientation,
 } from "./testing.js";
-
-/** The first bytes of a JPEG of `width` × `height`: a comment segment, then its frame header. */
-const jpegHeader = (width: number, height: number) =>
-  new Uint8Array([
-    0xff,
-    0xd8,
-    0xff,
-    0xfe,
-    0x00,
-    0x04,
-    0x68,
-    0x69,
-    0xff,
-    0xc2,
-    0x00,
-    0x11,
-    0x08,
-    height >> 8,
-    height & 0xff,
-    width >> 8,
-    width & 0xff,
-    0x03,
-    0,
-    0,
-    0,
-    0,
-  ]);
 
 const sizeOf = (bytes: Uint8Array) => {
   const image = sniffImage(bytes);

@@ -1,10 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { MediaId, SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { clickOnCanvas } from "./canvas-click.js";
+import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
 import { launchSecondInstance, waitForCanvas } from "./launch.js";
 import { saveStatus } from "./save-status.js";
@@ -224,11 +224,7 @@ test.describe(() => {
   }) => {
     const file = join(dir, "Shop front.jpg");
     writeFileSync(file, heroPhoto());
-    await app.evaluate(async ({ clipboard, ClipboardItem }, uri) => {
-      await clipboard.write([
-        new ClipboardItem({ "text/uri-list": new Blob([uri], { type: "text/uri-list" }) }),
-      ]);
-    }, pathToFileURL(file).href);
+    await copyFile(app, file);
 
     await page.keyboard.press("ControlOrMeta+v");
 

@@ -71,7 +71,7 @@ export const WINDOW_TOOLS = [
     name: "requestMedia",
     kind: "command",
     input: requestMediaInput,
-    description: `Asks the person to add pictures or files to the site's Media, with your reason ("Photos of your workshop and team"), through Webforge's own Add files dialog. You never give a path or a web address, and nothing is downloaded: the person chooses the files on their computer, or adds none. Answers with the id, file name and kind of each one added, which updateFields takes as { "mediaId": id }. Choosing takes a person minutes: if they are still at it after ${WAITS}, it answers waiting with a requestId. Then ask mediaStatus with it a little later, rather than asking requestMedia again.`,
+    description: `Asks the person to add pictures or files to the site's Media, with your reason ("Photos of your workshop and team"), through Webforge's own Add files dialog. You never give a path or a web address, and nothing is downloaded: the person chooses the files on their computer, or adds none. Answers with the id, file name and kind of each one added, which updateFields takes as { "mediaId": id }, and changed where a picture was converted or made smaller to suit a site. Choosing takes a person minutes: if they are still at it after ${WAITS}, it answers waiting with a requestId. Then ask mediaStatus with it a little later, rather than asking requestMedia again.`,
     answeredBy: "window",
     savesVersionFirst: true,
     // It asks for files: the assistant works with the site's Media as it is.

@@ -1,5 +1,6 @@
 import { componentsChannels, type DrawResult } from "../../shared/ipc/components.js";
 import type { AppFeature } from "../app-feature.js";
+import { firstUse } from "../first-use.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
 import { type OpenProject, withProject } from "../with-site.js";
@@ -18,31 +19,15 @@ export function componentViewFeature(
   { session, ...deps }: ComponentViewFeatureDeps,
   load = () => import("./drawing-in-views.js"),
 ): AppFeature {
-  let drawing: ComponentDrawing | undefined;
-  let loading: Promise<ComponentDrawing> | undefined;
+  const drawing = firstUse(async () => (await load()).drawingInViews(deps));
   /** A new one as the site or the window goes: a draw that was still loading is no longer wanted. */
   let run = {};
-
-  /** The drawing, loaded once, however many wait for it; one that can't be may be at the next draw. */
-  const loaded = (): Promise<ComponentDrawing> => {
-    loading ??= load().then(
-      ({ drawingInViews }) => {
-        drawing = drawingInViews(deps);
-        return drawing;
-      },
-      (error: unknown) => {
-        loading = undefined;
-        throw error;
-      },
-    );
-    return loading;
-  };
 
   const draw = async (...asked: Parameters<ComponentDrawing["draw"]>): Promise<DrawResult> => {
     const mine = run;
     const isClosed = () => mine !== run || !deps.mayStart();
     try {
-      const { draw: drawNow } = drawing ?? (await loaded());
+      const { draw: drawNow } = await drawing.get();
       if (isClosed()) return { status: "failed", reason: "closed" };
       return drawNow(...asked);
     } catch (error) {
@@ -60,13 +45,13 @@ export function componentViewFeature(
     site: {
       closed: () => {
         run = {};
-        drawing?.forget();
+        drawing.loaded()?.forget();
       },
     },
     page: {
       gone: () => {
         run = {};
-        drawing?.stop();
+        drawing.loaded()?.stop();
       },
     },
   };

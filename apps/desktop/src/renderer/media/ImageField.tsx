@@ -23,6 +23,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import type { ImagePickRequests } from "../editor/image-picks.js";
 import { useDocument } from "../editor/use-document.js";
 import { addedSomeNotice, chooseAndImport } from "./choose-media.js";
+import type { Notify } from "./import-media.js";
 import { addMedia } from "./media-commands.js";
 import { useRunning } from "./use-running.js";
 
@@ -30,8 +31,8 @@ import { useRunning } from "./use-running.js";
 export type ImageFieldContext = {
   readonly session: EditorSession;
   /** The preload API's Media calls; injectable for tests and stories. */
-  readonly media?: Pick<MediaApi, "choose" | "cancelChoose" | "onChooseProgress">;
-  readonly notify?: (message: string) => void;
+  readonly media?: Pick<MediaApi, "choose" | "cancelImport" | "onImportProgress">;
+  readonly notify?: Notify;
   readonly imageUrl?: (item: ImageMeta, size: "thumbnail") => string;
   /** Requests to open the picker from the canvas (*Edit* on an image, F-ED-25). */
   readonly picks?: ImagePickRequests;

@@ -13,13 +13,14 @@
     "apps/desktop": {
       // The export worker and the component compiler are main-process inputs too, in
       // electron.vite.config.ts, and the Help
-      // window (5.4b) a second preload and renderer page. The hidden view's page script (6.23) is
-      // built with the preloads.
+      // window (5.4b) a second preload and renderer page. The hidden windows' page scripts (6.23,
+      // #2861) are built with the preloads.
       "entry": [
         "src/worker/export-worker.ts",
         "src/worker/component-compiler.ts",
         "src/preload/help.ts",
         "src/component-view/index.ts",
+        "src/picture-view/index.ts",
         "src/renderer/help/main.tsx"
       ],
       // Imported by @webforge/publish, which is bundled from source. Listed as a dependency so

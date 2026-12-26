@@ -13,7 +13,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { AddItem } from "../editor/add-item.js";
-import { type CompileCanvasCss, classesOfHtml, SITE_CSS_DEBOUNCE_MS } from "../editor/site-css.js";
+import {
+  type CompileCanvasCss,
+  classesOfHtml,
+  cssCandidates,
+  SITE_CSS_DEBOUNCE_MS,
+} from "../editor/site-css.js";
 import type { ThemePreviewStore } from "../editor/theme-preview.js";
 import { reportFailure } from "../log.js";
 import {
@@ -197,7 +202,7 @@ export async function drawNode(
           .map((sample) => sample.detail);
   const result = await source.compileCss({
     theme,
-    candidates: [...new Set(classesOfHtml(html))].sort(),
+    candidates: cssCandidates(classesOfHtml(html)),
   });
   if (result.status === "failed") return undefined;
   const { css } = result;

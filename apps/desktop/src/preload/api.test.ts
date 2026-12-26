@@ -196,11 +196,11 @@ describe("createWebforgeApi site export", () => {
     const api = apiWith(invoke);
     const files = [{ fileName: "shop.jpg", data: new Uint8Array([0xff, 0xd8]) }];
 
-    await expect(api.media.import(SESSION, files)).resolves.toEqual(result);
+    await expect(api.media.import(SESSION, OPERATION, files)).resolves.toEqual(result);
     await expect(
       api.media.choose(SESSION, OPERATION, { files: "one", kind: "image" }),
     ).resolves.toEqual(result);
-    expect(invoke).toHaveBeenNthCalledWith(1, "media:import", SESSION, files);
+    expect(invoke).toHaveBeenNthCalledWith(1, "media:import", SESSION, OPERATION, files);
     expect(invoke).toHaveBeenNthCalledWith(2, "media:choose", SESSION, OPERATION, {
       files: "one",
       kind: "image",
@@ -235,14 +235,16 @@ describe("createWebforgeApi site export", () => {
       { name: "made.png" } as File,
     ];
 
-    const imported = await api.media.importFiles(SESSION, files);
+    const imported = await api.media.importFiles(SESSION, OPERATION, files);
 
     expect(imported).toEqual({ result, withoutPath: [1, 2] });
     // No path comes back to the renderer.
     expect(JSON.stringify(imported)).not.toContain("Photos");
-    expect(invoke).toHaveBeenCalledWith("media:import-paths", SESSION, ["C:\\Photos\\shop.jpg"]);
+    expect(invoke).toHaveBeenCalledWith("media:import-paths", SESSION, OPERATION, [
+      "C:\\Photos\\shop.jpg",
+    ]);
     invoke.mockClear();
-    await expect(api.media.importFiles(SESSION, [files[1] as File])).resolves.toEqual({
+    await expect(api.media.importFiles(SESSION, OPERATION, [files[1] as File])).resolves.toEqual({
       result,
       withoutPath: [0],
     });
@@ -265,11 +267,11 @@ describe("createWebforgeApi site export", () => {
       new File([], "/etc/passwd"),
     ] as unknown as File[];
 
-    const imported = await api.media.importFiles(SESSION, [...forged, dropped]);
+    const imported = await api.media.importFiles(SESSION, OPERATION, [...forged, dropped]);
 
     expect(imported.withoutPath).toEqual([0, 1, 2]);
     expect(invoke).toHaveBeenCalledTimes(1);
-    expect(invoke).toHaveBeenCalledWith("media:import-paths", SESSION, [
+    expect(invoke).toHaveBeenCalledWith("media:import-paths", SESSION, OPERATION, [
       "/home/sam/Photos/shop.jpg",
     ]);
     // Every path sent is getPathForFile's own answer, for the very File passed.
@@ -401,17 +403,17 @@ describe("createWebforgeApi app events", () => {
   it("passes on a choose's progress with its operation, ignoring malformed messages, and cancels it (#2748)", async () => {
     const { api, invoke, listeners } = withEvents();
     const listener = vi.fn();
-    const stop = api.media.onChooseProgress(listener);
+    const stop = api.media.onImportProgress(listener);
 
-    listeners.get("media:choose-progress")?.(OPERATION, { done: 1, total: 2 });
-    listeners.get("media:choose-progress")?.(OPERATION, { done: 1, total: 2, path: "/home/sam" });
-    listeners.get("media:choose-progress")?.({ done: 1, total: 2 });
-    await api.media.cancelChoose(OPERATION);
+    listeners.get("media:import-progress")?.(OPERATION, { done: 1, total: 2 });
+    listeners.get("media:import-progress")?.(OPERATION, { done: 1, total: 2, path: "/home/sam" });
+    listeners.get("media:import-progress")?.({ done: 1, total: 2 });
+    await api.media.cancelImport(OPERATION);
 
     expect(listener.mock.calls).toEqual([[OPERATION, { done: 1, total: 2 }]]);
-    expect(invoke).toHaveBeenCalledWith("media:cancel-choose", OPERATION);
+    expect(invoke).toHaveBeenCalledWith("media:cancel-import", OPERATION);
     stop();
-    expect(listeners.has("media:choose-progress")).toBe(false);
+    expect(listeners.has("media:import-progress")).toBe(false);
   });
 });
 

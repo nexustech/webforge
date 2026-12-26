@@ -1,11 +1,6 @@
 import { FILE_MIME_TYPES, IMAGE_MIME_TYPES, type MediaMeta } from "@webforge/model";
 import type { BlobAsset, NewBlob, StoredBlob } from "@webforge/storage";
 import type { StaleReason } from "../../shared/ipc/project.js";
-import type {
-  ImportSource,
-  PreparedImport,
-  PrepareOutcome,
-} from "../../shared/storage-writer-protocol.js";
 import { BUNDLE_MIME_TYPES } from "../bundle/bundle-download.js";
 import { log } from "../log.js";
 import type { SiteStore } from "./site-store.js";
@@ -23,18 +18,6 @@ export type StoreBlobsResult =
   | { readonly status: "stored"; readonly hashes: readonly string[] }
   | { readonly status: "failed"; readonly reason: StaleReason | "read-only" | "unknown" };
 
-/**
- * What came of importing a file into the open site (R13b): stored, with what the storage writer
- * learnt of it; not a file Media takes; not a file at all; or why it couldn't be stored.
- */
-export type ImportFileResult =
-  | ({ readonly status: "stored" } & Omit<PreparedImport, "status" | "token">)
-  | Extract<PrepareOutcome, { status: "rejected" | "skipped" }>
-  | Extract<StoreAssetResult, { status: "failed" }>;
-
-/** Where an imported file's bytes come from: a file the main process found, or bytes. */
-export type { ImportSource };
-
 /** The bytes of a Media file in the site, by hash: Media's files and the site code's (3.9), never a document. */
 export function readMedia(site: SiteStore, hash: string): Promise<StoredBlob | undefined> {
   return site.withStore(
@@ -48,50 +31,6 @@ export function readMedia(site: SiteStore, hash: string): Promise<StoredBlob | u
     },
     () => undefined,
   );
-}
-
-function importFailed(): ImportFileResult {
-  log.error("Webforge could not store an imported file");
-  return { status: "failed", reason: "unknown" };
-}
-
-/** Imports a file as Media item `mediaId`'s asset (1.16, R13b), of `kind` only if one is given. */
-export async function importFile(
-  site: SiteStore,
-  mediaId: string,
-  fileName: string,
-  source: ImportSource,
-  kind?: MediaMeta["kind"],
-): Promise<ImportFileResult> {
-  // Asked per file, after the call may have waited, as well as before it (R6, R13b).
-  const stale = site.staleReason();
-  if (stale !== undefined) return { status: "failed", reason: stale };
-  // First read, check and hash it, outside the gate: saves go on meanwhile, however slow the
-  // file is to read (a network share), and a file that never opens holds up only its import.
-  const prepared = await site.writer.ask("prepare", { fileName, source, kind });
-  if (prepared.status === "failed") return importFailed();
-  if (prepared.status !== "prepared") return prepared;
-  // Then store it alone, the bytes and the asset together: the main process's reads and saves
-  // wait at the gate, as promises, and nothing of the import is written on its thread.
-  const stored = await site.writerTurn<ImportFileResult | "stored" | "not-stored">(
-    async (sitePath, writer) => {
-      const outcome = await writer.ask("store", {
-        prepared: prepared.token,
-        sitePath,
-        mediaId,
-        originalName: fileName,
-      });
-      return outcome.status === "stored" ? "stored" : "not-stored";
-    },
-    (reason) => {
-      site.writer.discard(prepared);
-      return { status: "failed", reason };
-    },
-  );
-  if (stored === "not-stored") return importFailed();
-  if (stored !== "stored") return stored;
-  const { token: _token, status: _status, ...facts } = prepared;
-  return { status: "stored", ...facts };
 }
 
 /**

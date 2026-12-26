@@ -76,7 +76,7 @@ export {
 } from "./navigation.js";
 export {
   cleanedDrawing,
-  OWN_DRAWING_CLASS,
+  OWN_DRAWING_CLASSES,
   OWN_DRAWING_MAX,
   type OwnDrawing,
 } from "./own-drawing.js";

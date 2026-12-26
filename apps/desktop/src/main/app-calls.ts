@@ -5,7 +5,6 @@ import { appChannels, appEvents } from "../shared/ipc/app.js";
 import type { AppFeature, CallsFeature } from "./app-feature.js";
 import { applicationMenu, runMenuCommand } from "./app-menu.js";
 import { reportFeature } from "./diagnostics/report-ipc.js";
-import type { ReportCalls } from "./diagnostics/report-problem.js";
 import { failureLogFeature } from "./failure-ipc.js";
 import { guidesFeature } from "./guides.js";
 import { helpFeature } from "./help-ipc.js";
@@ -80,9 +79,6 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
       );
       deps.crashReports.registerHandlers(ipc, isTrustedSender);
       const openExternal = (url: string) => deps.shell().openExternal(url);
-      // Help › Report a Problem (OL-10): opened in the browser or mail app; nothing sent from here.
-      // Its code is loaded when first used, never with main at start-up (#892).
-      let report: Promise<ReportCalls> | undefined;
       // Calls only (`CallsFeature`): what this registers is all any of them does.
       const parts: readonly CallsFeature[] = [
         spellCheckFeature({
@@ -105,17 +101,19 @@ export function appCallsFeature(deps: AppCallsDeps): AppFeature {
           openPath: (path) => deps.shell().openPath(path),
         }),
         helpFeature({ help: deps.helpWindows, openExternal }),
+        // Help › Report a Problem (OL-10): opened in the browser or mail app; nothing sent from here.
+        // Its code is loaded when first used, never with main at start-up (#892).
         reportFeature({
-          calls: () => {
-            report ??= import("./diagnostics/report-problem.js").then((loaded) =>
-              loaded.createReportCalls({
-                ...loaded.reportParts(deps.mainWindow, deps.reportDialogs),
-                version: deps.app.getVersion(),
-                email: loaded.REPORT_EMAIL,
-                openExternal,
-              }),
+          calls: async () => {
+            const { createReportCalls, REPORT_EMAIL, reportParts } = await import(
+              "./diagnostics/report-problem.js"
             );
-            return report;
+            return createReportCalls({
+              ...reportParts(deps.mainWindow, deps.reportDialogs),
+              version: deps.app.getVersion(),
+              email: REPORT_EMAIL,
+              openExternal,
+            });
           },
         }),
       ];

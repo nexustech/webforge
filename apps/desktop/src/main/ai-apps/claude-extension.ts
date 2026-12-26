@@ -2,7 +2,6 @@ import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { t } from "@webforge/i18n/main";
 import { BRIDGE_ENV, type BridgeConfig } from "@webforge/mcp-bridge";
-import { strToU8, zipSync } from "fflate";
 
 /** The MCPB manifest version written: the one Claude Desktop has taken longest. */
 const MANIFEST_VERSION = "0.3";
@@ -132,6 +131,8 @@ export function createClaudeExtensions(options: ClaudeExtensionsOptions) {
     async install(
       pairing: ExtensionPairing,
     ): Promise<{ readonly file: string; readonly outcome: InstallOutcome }> {
+      // Loaded at its first use: only this uses this build of it (#2884).
+      const { strToU8, zipSync } = await import("fflate");
       const manifest = extensionManifest(pairing, options.version);
       const archive = zipSync({
         "manifest.json": strToU8(`${JSON.stringify(manifest, null, 2)}\n`),
