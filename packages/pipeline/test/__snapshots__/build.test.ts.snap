@@ -116,7 +116,7 @@ exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > w
 exports[`buildSite: golden output (X4: byte-stable, readable) > writes the expected files 1`] = `
 [
   "about.html",
-  "assets/css/site.9701bdc7ea.css",
+  "assets/css/site.b9c39a5908.css",
   "assets/fonts/inter-latin-ext-wght-italic.woff2",
   "assets/fonts/inter-latin-ext-wght-normal.woff2",
   "assets/fonts/inter-latin-wght-italic.woff2",
