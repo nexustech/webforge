@@ -54,6 +54,7 @@ const NOT_AT_START = [
   "basic-ftp",
   "ssh2",
   "@modelcontextprotocol/sdk",
+  "@microsoft/copilot-sdk",
 ] as const;
 
 /**
