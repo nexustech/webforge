@@ -73,6 +73,21 @@ describe("sitePosts (#2856)", () => {
     expect(now()?.()?.items).toHaveLength(1);
   });
 
+  it("follows two posts of one day that swap places in the Pages panel's order", () => {
+    const { session, postId } = withBlog();
+    const now = sitePostsOf(session);
+    const [blog] = Object.values(session.history.document.getState().collections);
+    if (blog === undefined) throw new Error("no blog");
+    const added = addPost(session, blog.id);
+    const ids = () => now()?.()?.items.map((item) => item.pageId);
+    expect(ids()).toEqual([postId, added]);
+
+    session.edit("props", "Moved", (draft) => {
+      draft.pageOrder.reverse();
+    });
+    expect(ids()).toEqual([added, postId]);
+  });
+
   it("works the lists out once for everything that reads a session's posts", () => {
     const { session, editPost } = withBlog();
     const canvas = sitePostsOf(session);
