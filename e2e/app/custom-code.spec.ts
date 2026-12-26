@@ -93,35 +93,44 @@ test.describe(() => {
       ],
     });
 
+    // What the canvas asks for from here, and the web addresses its content policy refuses.
     const requests: string[] = [];
-    page.on("request", (request) => requests.push(request.url()));
-    /** Draws `html` anew on the canvas: what it made the browser refuse, and what it asked for. */
-    const asked = async (html: string) => {
-      requests.length = 0;
-      const refused = await canvas.locator("body").evaluate(async (body, code) => {
-        const document = body.ownerDocument;
-        const blocked: string[] = [];
-        const listen = (event: SecurityPolicyViolationEvent) => blocked.push(event.blockedURI);
-        document.addEventListener("securitypolicyviolation", listen);
-        const holder = document.createElement("div");
+    page.on("request", (request) => {
+      if (request.frame() !== page.mainFrame()) requests.push(request.url());
+    });
+    const body = canvas.locator("body");
+    await body.evaluate(({ ownerDocument }) => {
+      ownerDocument.addEventListener("securitypolicyviolation", ({ blockedURI }) => {
+        ownerDocument.body.dataset.refused = `${ownerDocument.body.dataset.refused ?? ""}${blockedURI} `;
+      });
+    });
+    /** Puts `html` at the end of the canvas's page, and waits until it's drawn. */
+    const draw = (html: string) =>
+      body.evaluate(async (element, code) => {
+        const holder = element.ownerDocument.createElement("div");
         holder.innerHTML = code;
-        body.append(holder);
-        // Drawn, and a while for a request or a refusal to be told of.
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        holder.remove();
-        document.removeEventListener("securitypolicyviolation", listen);
-        return blocked;
+        element.append(holder);
+        for (const _ of [1, 2]) await new Promise((drawn) => requestAnimationFrame(drawn));
       }, html);
-      return { refused, requests: [...requests] };
-    };
+    const picture = (address: string) =>
+      draw(`<div style="height:20px;background-image:url(${address})"></div>`);
 
-    // Both ways of noticing work: the page's own address asked for, and a web address refused.
-    const styled = (style: string) => `<div style="height:20px;${style}"></div>`;
-    expect((await asked(styled("background-image:url(#a)"))).requests).toHaveLength(1);
-    const web = await asked(styled("background-image:url(https://example.com/a.png)"));
-    expect(web.refused).toEqual(["https://example.com/a.png"]);
+    // Drawn afresh, then a picture of the app's own and one on the web: once those are told of,
+    // anything the drawing asked for would have been too.
+    await draw(await drawing.evaluate((svg) => svg.outerHTML));
+    await picture("after-the-drawing.png");
+    await picture("https://example.com/a.png");
+    await expect(body).toHaveAttribute("data-refused", "https://example.com/a.png ");
+    const controls = [
+      expect.stringMatching(/after-the-drawing\.png$/),
+      // Told of though it's refused.
+      "https://example.com/a.png",
+    ];
+    await expect.poll(() => requests).toEqual(controls);
 
-    const cleaned = await drawing.evaluate((svg) => svg.outerHTML);
-    expect(await asked(cleaned)).toEqual({ refused: [], requests: [] });
+    // Where `url(#a)` does ask, for the page's own address, it's told of: the reason a style may
+    // have one only in what paints and clips.
+    await picture("#a");
+    await expect.poll(() => requests).toEqual([...controls, expect.any(String)]);
   });
 });
