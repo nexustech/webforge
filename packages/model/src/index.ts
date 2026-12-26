@@ -202,7 +202,6 @@ export {
   pageFile,
   tidyKeptAddresses,
 } from "./kept-addresses.js";
-export type { NodeLeftOut } from "./left-out-nodes.js";
 export { siteWithout, snapshotWithout } from "./left-out-nodes.js";
 export type { LinkValue } from "./link.js";
 export {

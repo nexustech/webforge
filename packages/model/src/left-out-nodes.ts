@@ -77,7 +77,7 @@ export function siteWithout(site: SiteDoc, leaves: Leaves): SiteDoc {
 }
 
 /** An element taken out of a {@link SiteSnapshot}, and where it was: on a page, by its path. */
-export type NodeLeftOut = {
+type NodeLeftOut = {
   readonly node: NodeDoc;
   readonly on: "header" | "footer" | { readonly page: string };
 };
