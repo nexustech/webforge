@@ -20,7 +20,7 @@ import {
   useForm,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
-import { formatFacts, plural, t } from "@webforge/i18n";
+import { formatFacts, plural, reason, t } from "@webforge/i18n";
 import { DEFAULT_THEME, SITE_DESCRIPTION_MAX, SITE_NAME_MAX, sameJson } from "@webforge/model";
 import { type BusinessDetails, TEMPLATE_CATEGORIES } from "@webforge/templates";
 import { hexOf, type ImageColour, imageColours } from "@webforge/themes";
@@ -526,7 +526,7 @@ function PagesStep({
                 key={page.id}
                 label={page.home ? t("quickStart.homePage", { title: page.title }) : page.title}
                 checked={page.home || !answers.leaveOut.includes(page.id)}
-                disabled={page.home}
+                disabledReason={page.home ? reason("quickStart.homePage.stays") : undefined}
                 onChange={(checked) => leaveOut(page.id, !checked)}
               />
             ))

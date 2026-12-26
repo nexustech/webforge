@@ -3,7 +3,7 @@ import { appChannels, appEvents } from "./ipc/app.js";
 import { assistantChannels, assistantEvents } from "./ipc/assistant.js";
 import { canvasChannels } from "./ipc/canvas.js";
 import { clipboardChannels } from "./ipc/clipboard.js";
-import { componentsChannels } from "./ipc/components.js";
+import { componentsChannels, componentsEvents } from "./ipc/components.js";
 import { fontsChannels } from "./ipc/fonts.js";
 import { helpChannels, helpEvents, helpWindowChannels } from "./ipc/help.js";
 import { mcpChannels } from "./ipc/mcp.js";
@@ -109,6 +109,7 @@ export const ipcEvents = {
   ai: aiEvents,
   app: appEvents,
   assistant: assistantEvents,
+  components: componentsEvents,
   help: helpEvents,
   media: mediaEvents,
   preview: previewEvents,

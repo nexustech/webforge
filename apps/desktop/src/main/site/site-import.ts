@@ -1,4 +1,4 @@
-import type { ImageConversion, MediaMeta } from "@webforge/model";
+import { type ImageConversion, lighterSize, type MediaMeta } from "@webforge/model";
 import type {
   ImportSource,
   PreparedImport,
@@ -79,8 +79,14 @@ async function prepareFile(
   if (prepared.status === "failed") return importFailed();
   if (prepared.status === "prepared") return { ...prepared, fileName };
   if (prepared.status !== "convert") return prepared;
-  const { data, to } = prepared;
-  const converted = await site.pictures.convert(data, to, signal);
+  const { data } = prepared;
+  let { to } = prepared;
+  let converted = await site.pictures.convert(data, to, signal);
+  // Over Media's 50 MB once made: the picture is tried once more, at a smaller size.
+  if (converted.status === "failed" && converted.reason === "too-heavy") {
+    to = { ...to, ...lighterSize(to), why: { size: "large", ...to.why } };
+    converted = await site.pictures.convert(data, to, signal);
+  }
   // The site may have closed, which stops it too.
   const stale = site.staleReason();
   if (stale !== undefined) return { status: "failed", reason: stale };
@@ -105,7 +111,7 @@ async function prepareFile(
     }
     site.writer.discard(made);
   }
-  // Not what was asked for: one is never converted twice.
+  // Not what was asked for, and what was made is never converted again.
   return { status: "rejected", reason: "not-converted" };
 }
 

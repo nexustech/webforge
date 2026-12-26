@@ -127,8 +127,8 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
   const keys = createAssistantKeys({
     credentials: options.credentials,
     signIn: options.signIn,
-    // Its sign-in gone, Copilot's runtime stops at once.
-    gitHub: { ...options.gitHub, signedOut: () => void copilot.stop() },
+    // Its sign-in gone, Copilot's runtime stops at once, and what it wrote of the person goes.
+    gitHub: { ...options.gitHub, signedOut: () => void copilot.clear() },
     fetchFn: options.fetchFn,
     settings,
     providerOf,
@@ -218,7 +218,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     // so a model chosen before they were kept has them once its list is read again.
     const pricesUsd =
       keys.listed().find((each) => each.id === file.model?.id)?.pricesUsd ?? file.model?.pricesUsd;
-    return found.status === "ok" && pricesUsd !== undefined
+    return "endpoint" in found && pricesUsd !== undefined
       ? { ...found, endpoint: { ...found.endpoint, pricesUsd } }
       : found;
   }

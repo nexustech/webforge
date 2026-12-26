@@ -14,6 +14,7 @@ export const ownDrawingsArea: Area<EditorContext> = {
         session,
         sessionId: siteSession,
         onTrusted: use(TrustedCode).onTrusted,
+        onSpoiled: api.components.onSpoiled,
       }),
     ),
   ],
