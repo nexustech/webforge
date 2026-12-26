@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
+import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { ExportDialogs } from "./ExportDialogs.js";
 import { createExportDialogs, type ExportReport } from "./export-dialogs.js";
 
@@ -65,7 +66,7 @@ export const HeaderAndFooter: Story = {
         t("export.report.itemLeftOutIn", { region: t("canvas.sharedRegion.footer") }),
         t("export.report.itemNotReadyIn", {
           region: t("canvas.sharedRegion.footer"),
-          name: "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops",
+          name: LONGEST_COMPONENT_NAME,
         }),
         t("export.report.itemNotReady", { page: "About us", name: "Price card" }),
       ],

@@ -22,6 +22,7 @@ import {
   pastAnnouncementRule,
   placeholdersRule,
   sampleDetailsRule,
+  unpublishedLinksRule,
 } from "./content.js";
 
 const media = (...items: MediaMeta[]) => Object.fromEntries(items.map((item) => [item.id, item]));
@@ -89,6 +90,12 @@ describe("broken links", () => {
     expect(findIn(brokenLinksRule, shared([copy])).map((finding) => finding.place)).toEqual([
       { kind: "element", on: "hours", nodeId: "in" },
     ]);
+    // Set to Don't publish, the copy isn't on the website, so neither is the link (#2872).
+    const hidden = testNode(SHARED_COPY_TYPE, "c1", { sharedSectionId: "hours", hidden: true });
+    expect(findIn(brokenLinksRule, shared([hidden]))).toEqual([]);
+    // One copy shown is enough, whatever the others are.
+    const shownToo = { ...copy, props: { ...copy.props, id: "c2" } };
+    expect(findIn(brokenLinksRule, shared([hidden, shownToo]))).toHaveLength(1);
   });
 
   it("keys a missing document by its id, so each broken target is its own finding", () => {
@@ -638,5 +645,69 @@ describe("sample contact details (#1254)", () => {
     // The same text, not bound, is the element's own.
     const own = testSite([testNode("Footer", "footer", { text: "+44 1632 960 123" })]);
     expect(findIn(sampleDetailsRule, own)).toHaveLength(1);
+  });
+});
+
+describe("links to sections that aren't published (#2872)", () => {
+  const toSoups = { kind: "page", pageId: "winter", anchor: "soups" };
+  const linking = [testNode("Button", "link", { label: "Soups", link: toSoups })];
+  const soups = (more: object = { hidden: true }) => [
+    testNode("Section", "soups", { advanced: { anchorId: "soups" }, content: [], ...more }),
+  ];
+
+  it("lists the link, with the page and the section it goes to, until that's published", () => {
+    const site = withPage(testSite(linking), "winter", soups(), false);
+
+    expect(findIn(unpublishedLinksRule, site)).toEqual([
+      {
+        key: `${site.homePageId}/link/link#0/winter#soups`,
+        place: { kind: "element", on: site.homePageId, nodeId: "link" },
+        values: { pageId: "winter", hiddenOn: "winter", hiddenId: "soups" },
+      },
+    ]);
+    expect(findIn(brokenLinksRule, site)).toEqual([]);
+    expect(
+      findIn(unpublishedLinksRule, withPage(testSite(linking), "winter", soups({}), false)),
+    ).toEqual([]);
+  });
+
+  it("leaves a link to a draft page to that rule, and a draft page's own links out", () => {
+    const toDraft = withPage(testSite(linking), "winter", soups());
+    expect(findIn(unpublishedLinksRule, toDraft)).toEqual([]);
+    expect(findIn(draftLinksRule, toDraft)).toHaveLength(1);
+    expect(
+      findIn(unpublishedLinksRule, withPage(testSite(), "winter", [...linking, ...soups()])),
+    ).toEqual([]);
+  });
+
+  it("lists a link visitors see to a shared section whose every copy is set so, once", () => {
+    const hours = "hours" as SharedSectionId;
+    const section = testNode("Section", "s", { advanced: { anchorId: "times" }, content: [] });
+    const copy = (id: string, more: object = {}) =>
+      testNode(SHARED_COPY_TYPE, id, { sharedSectionId: hours, hidden: true, ...more });
+    const site = testSite([copy("c1"), copy("c2", { anchorSuffix: "2" })], {
+      sharedSections: { [hours]: { id: hours, name: "Hours", section } },
+    });
+    const link = { kind: "page", pageId: site.homePageId, anchor: "times" };
+    site.pages[site.homePageId]?.doc.content.push(testNode("Button", "to", { label: "Go", link }));
+
+    expect(findIn(unpublishedLinksRule, site)).toEqual([
+      expect.objectContaining({
+        place: { kind: "element", on: site.homePageId, nodeId: "to" },
+        values: { pageId: site.homePageId, hiddenOn: site.homePageId, hiddenId: "c1" },
+      }),
+    ]);
+    expect(findIn(brokenLinksRule, site)).toEqual([]);
+  });
+
+  it("lists a menu item's too", () => {
+    const site = withPage(testSite(), "winter", soups(), false);
+    const items = [
+      { id: "m" as never, hidden: false, kind: "section" as const, label: "Soups", link: toSoups },
+    ];
+
+    expect(
+      findIn(unpublishedLinksRule, { ...site, menu: { follows: "custom", items: items as never } }),
+    ).toEqual([expect.objectContaining({ place: { kind: "menu", itemId: "m" } })]);
   });
 });

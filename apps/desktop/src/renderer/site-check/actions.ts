@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import {
   clearExample,
   designAt,
+  type ElementPlace,
   elementsAt,
   exampleFields,
   exampleKey,
@@ -239,7 +240,8 @@ function giveTitle({ session }: SiteCheckActions, pageId: PageId, title: string)
  * The *Fix* for `finding` of `rule`, if it has one (F-CHK-1): a page's Windows device name renamed
  * (R16), a missing title taken from the page's first heading, the web address asked for in Site
  * Settings, a file from another website kept with the site, Page Settings opened on a page
- * without a description or on a draft page a link goes to, Site Settings opened where a search engine's setting or a business
+ * without a description or on a draft page a link goes to, the section a link goes to that isn't
+ * published selected, Site Settings opened where a search engine's setting or a business
  * detail goes. `undefined` when Site Check can only show where it is.
  */
 export function fixFor(
@@ -269,11 +271,26 @@ export function fixFor(
   }
   // A link to a draft page (G37, #864): its Page Settings, where the page is published: Draft is
   // on General.
-  const draftPage = finding.values?.pageId;
-  if (rule === "draftLinks" && typeof draftPage === "string" && isPageIn(site.pages, draftPage)) {
+  const linkedPage = finding.values?.pageId;
+  if (rule === "draftLinks" && typeof linkedPage === "string" && isPageIn(site.pages, linkedPage)) {
     return () => {
-      actions.session.showPage(draftPage);
+      actions.session.showPage(linkedPage);
       actions.pageSettings.show("general");
+    };
+  }
+  // A link to a section set to Don't publish (#2872): the section, on the page the link opens,
+  // where Show on its Not published badge publishes it again. It changes nothing by itself.
+  const { hiddenOn, hiddenId } = finding.values ?? {};
+  if (
+    rule === "unpublishedLinks" &&
+    typeof hiddenOn === "string" &&
+    typeof hiddenId === "string" &&
+    typeof linkedPage === "string" &&
+    isPageIn(site.pages, linkedPage)
+  ) {
+    return () => {
+      actions.session.showPage(linkedPage);
+      showElement(actions.session, hiddenOn as ElementPlace, hiddenId);
     };
   }
   // The description is on Search engines, with the search result it makes (#1443).

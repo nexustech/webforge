@@ -19,8 +19,12 @@ export const REFUSED_PORTS: ReadonlySet<number> = new Set([
   6669, 6679, 6697, 10080,
 ]);
 
-/** How many ports the system is asked for before giving up: one refused in 3,400 at worst. */
-const TRIES = 5;
+/**
+ * How many ports the system is asked for before giving up: one more than there are refused ports, so
+ * a system that gives a different one each time, in any order, must give a usable one by then. Five
+ * weren't enough: Windows can give ports in order, and 6665 to 6669 are all refused (#2931).
+ */
+const TRIES = REFUSED_PORTS.size + 1;
 
 /** A listener: anything that listens on a port the system picks and can be closed again. */
 type Listening = { readonly port: number; readonly close: () => Promise<void> | void };

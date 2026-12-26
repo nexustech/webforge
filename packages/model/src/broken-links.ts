@@ -1,11 +1,11 @@
 import { collectionById, collectionOf } from "./collections.js";
-import { anchorsIn, isNodeDoc } from "./documents.js";
+import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { CollectionId, MediaId, PageId } from "./ids.js";
 import { linkValueSchema } from "./link.js";
 import { richTextFileLinks, richTextListLinks, richTextPageLinks } from "./rich-text-links.js";
-import { expandSharedCopies } from "./shared-sections.js";
+import { expandSharedCopies, isSharedCopy, nodeIdInShared } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
-import { type ElementPlace, eachElement } from "./site-elements.js";
+import { type ElementPlace, eachElement, walk } from "./site-elements.js";
 
 /**
  * Where a broken link is: the page it is on (or the Header, Footer or menu), and its element; and
@@ -25,6 +25,14 @@ export type BrokenLink = {
       readonly pageId: PageId;
       /** The section it points at, when that is what is missing. */
       readonly anchor?: string;
+    }
+  | {
+      readonly pageId: PageId;
+      readonly anchor: string;
+      /** The element holding the section it points at, which is there but a build leaves out (#2791). */
+      readonly leftOut: KeptElement;
+      /** Which of its element's links it is, as {@link eachLink} tells them apart. */
+      readonly at: string;
     }
   | {
       /** The document it points at, deleted from Media. */
@@ -82,67 +90,156 @@ function walkLinks(value: unknown, visit: (link: SiteTarget) => void): void {
  * Calls `visit` for every link in `site` to one of its pages (or a section of one) or documents,
  * with where it is: the navigation menu's items (dropdowns included), then each element's links,
  * in {@link eachElement}'s order. An element's links are its own, not those of the elements in its
- * slots, which are visited as themselves. `skipHidden` leaves out elements hidden in Layers.
+ * slots, which are visited as themselves. `at` tells an element's links apart: the field, and which
+ * of the links in it, from 0 (`text#1`). `skipHidden` leaves out elements hidden in
+ * Layers and menu items hidden in the menu, with those in a hidden dropdown: none are exported.
  */
 export function eachLink(
   site: SiteDoc,
-  visit: (on: BrokenLink["on"], nodeId: string, link: SiteTarget) => void,
+  visit: (on: BrokenLink["on"], nodeId: string, link: SiteTarget, at: string) => void,
   { skipHidden = false }: { readonly skipHidden?: boolean } = {},
 ): void {
   // The navigation menu's page and section items (F-ED-17), dropdowns included.
-  for (const item of site.menu.items.flatMap((entry) =>
-    entry.kind === "group" ? [entry, ...entry.children] : [entry],
-  )) {
-    if (item.kind === "page") visit("menu", item.id, { kind: "page", pageId: item.pageId });
-    else if (item.kind !== "group") walkLinks(item.link, (link) => visit("menu", item.id, link));
+  const kept = (item: { readonly hidden: boolean }) => !(skipHidden && item.hidden);
+  const items = site.menu.items
+    .filter(kept)
+    .flatMap((entry) =>
+      entry.kind === "group" ? [entry, ...entry.children.filter(kept)] : [entry],
+    );
+  for (const item of items) {
+    if (item.kind === "page") {
+      visit("menu", item.id, { kind: "page", pageId: item.pageId }, "link#0");
+    } else if (item.kind !== "group") {
+      walkLinks(item.link, (link) => visit("menu", item.id, link, "link#0"));
+    }
   }
   eachElement(
     site,
     (node, on) => {
       for (const [name, value] of Object.entries(node.props)) {
-        if (name !== "advanced") walkLinks(value, (link) => visit(on, node.props.id, link));
+        if (name === "advanced") continue;
+        let nth = 0;
+        walkLinks(value, (link) => visit(on, node.props.id, link, `${name}#${nth++}`));
       }
     },
     { skipHidden },
   );
 }
 
+/** An element, by its id, and where it's kept. */
+type KeptElement = { readonly on: ElementPlace; readonly nodeId: string };
+
+/** An element off the website: set to Don't publish (`hidden`), or left out of it by a build. */
+type OffElement = KeptElement & { readonly hidden: boolean };
+
+/** Anchors: those in no element that is off the website, and each other with the one that is. */
+type Anchors = { readonly shown: Set<string>; readonly off: Map<string, OffElement> };
+
+/** What an anchor on a page is: see {@link anchorFinder}. */
+type AnchorFinder = (pageId: PageId, anchor: string) => "shown" | OffElement | undefined;
+
+/** Whether a build leaves an element out, with everything in it. */
+type IsLeftOut = (node: NodeDoc) => boolean;
+
+const isHidden = (node: NodeDoc): boolean => node.props.hidden === true;
+
+/** Of two elements off the website with one anchor, one set to Don't publish: it can be brought back. */
+const offFirst = (one?: OffElement, other?: OffElement): OffElement | undefined =>
+  one?.hidden === false && other?.hidden === true ? other : (one ?? other);
+
+/**
+ * Adds to `found` the anchors of `nodes`, kept `on`, and everything in them. One off the website goes
+ * with the outermost element holding it set to Don't publish, or, with none, the outermost that
+ * `isLeftOut`, as `placeOf` says it's kept. Only what holds an anchor is asked, as few have one.
+ */
+function addAnchors(
+  nodes: readonly NodeDoc[],
+  on: ElementPlace,
+  isLeftOut: IsLeftOut,
+  found: Anchors,
+  placeOf = (nodeId: string): KeptElement => ({ on, nodeId }),
+): void {
+  walk(
+    nodes,
+    on,
+    (node, _on, ancestors) => {
+      const anchor = node.props.advanced?.anchorId;
+      if (anchor === undefined || anchor === "") return;
+      const holders = [...ancestors, node];
+      const off = holders.find(isHidden) ?? holders.find(isLeftOut);
+      if (off === undefined) {
+        found.shown.add(anchor);
+        return;
+      }
+      const element = { ...placeOf(off.props.id), hidden: isHidden(off) };
+      found.off.set(anchor, offFirst(found.off.get(anchor), element) ?? element);
+    },
+    false,
+  );
+}
+
+/**
+ * What an anchor on a page of `site` is: `"shown"`; the element holding it that is off the
+ * website, set to Don't publish or one that `isLeftOut` (none, unless given); or `undefined` when
+ * nothing on the page has it. The Header's and Footer's count as on every page,
+ * a collection's design's on each of its items (#936), and copies of shared sections with the
+ * anchors they have there. On an element that's shown and one that's off, it's shown. Each page is
+ * read once.
+ */
+export function anchorFinder(site: SiteDoc, isLeftOut: IsLeftOut = () => false): AnchorFinder {
+  const empty = (): Anchors => ({ shown: new Set(), off: new Map() });
+  const everywhere = empty();
+  addAnchors(site.layout.header, "header", isLeftOut, everywhere);
+  addAnchors(site.layout.footer, "footer", isLeftOut, everywhere);
+  const byPage = new Map<PageId, Anchors>();
+  const read = (pageId: PageId): Anchors => {
+    const found = empty();
+    const page = site.pages[pageId];
+    for (const node of page?.doc.content ?? []) {
+      if (!isSharedCopy(node)) {
+        addAnchors([node], pageId, isLeftOut, found);
+        continue;
+      }
+      // A copy set to Don't publish is the page's own; anything else off is the shared section's.
+      const { id, sharedSectionId, hidden } = node.props;
+      const shown = expandSharedCopies([node], site.sharedSections);
+      addAnchors(shown, sharedSectionId, isLeftOut, found, (nodeId) =>
+        hidden === true
+          ? { on: pageId, nodeId: id }
+          : { on: sharedSectionId, nodeId: nodeIdInShared(id, nodeId) },
+      );
+    }
+    const design = page === undefined ? undefined : collectionOf(site, page);
+    if (design !== undefined) {
+      addAnchors([...design.design.before, ...design.design.after], design.id, isLeftOut, found);
+    }
+    byPage.set(pageId, found);
+    return found;
+  };
+  return (pageId, anchor) => {
+    const page = byPage.get(pageId) ?? read(pageId);
+    if (page.shown.has(anchor) || everywhere.shown.has(anchor)) return "shown";
+    return offFirst(page.off.get(anchor), everywhere.off.get(anchor));
+  };
+}
+
 /**
  * The links to pages, sections of pages or documents that don't exist any more (F-ED-18, 1.28):
  * the page was deleted, or the section with that anchor was, or the document was deleted from
- * Media. Site Check lists them (3.6), leaving out those in hidden elements (`skipHidden`), which
- * aren't exported. Links to the Header or Footer's anchors count as found on every page, and to a
- * collection's design's on each of its items (#936).
+ * Media. Site Check lists them (3.6), leaving out those in hidden elements and menu items
+ * (`skipHidden`), which aren't exported. A section set to Don't publish is still there: links to it are
+ * {@link findUnpublishedLinks}'. One to an element a build leaves out, which `anchorAt` knows, is
+ * listed with that element (`leftOut`).
  */
 export function findBrokenLinks(
   site: SiteDoc,
   options: { readonly skipHidden?: boolean } = {},
+  anchorAt: AnchorFinder = anchorFinder(site),
 ): BrokenLink[] {
-  const shared = anchorsIn([...site.layout.header, ...site.layout.footer]);
-  const anchorsOf = new Map<PageId, Set<string>>();
-  const anchorsOn = (pageId: PageId) => {
-    let anchors = anchorsOf.get(pageId);
-    if (anchors === undefined) {
-      // Copies of shared sections included, with the anchors they have on this page.
-      const page = site.pages[pageId];
-      const content = page?.doc.content ?? [];
-      const design = page === undefined ? undefined : collectionOf(site, page)?.design;
-      anchors = anchorsIn(
-        [
-          ...expandSharedCopies(content, site.sharedSections),
-          ...(design === undefined ? [] : [...design.before, ...design.after]),
-        ],
-        new Set(shared),
-      );
-      anchorsOf.set(pageId, anchors);
-    }
-    return anchors;
-  };
-
   const broken: BrokenLink[] = [];
   eachLink(
     site,
-    (on, id, link) => {
+    (on, id, link, at) => {
       if (link.kind === "file") {
         const item = Object.hasOwn(site.media, link.mediaId) ? site.media[link.mediaId] : undefined;
         if (item?.kind !== "file") broken.push({ on, nodeId: id, mediaId: link.mediaId });
@@ -153,11 +250,59 @@ export function findBrokenLinks(
         }
       } else if (site.pages[link.pageId] === undefined) {
         broken.push({ on, nodeId: id, pageId: link.pageId });
-      } else if (link.anchor !== undefined && !anchorsOn(link.pageId).has(link.anchor)) {
-        broken.push({ on, nodeId: id, pageId: link.pageId, anchor: link.anchor });
+      } else if (link.anchor !== undefined) {
+        const { pageId, anchor } = link;
+        const target = anchorAt(pageId, anchor);
+        if (target === undefined) broken.push({ on, nodeId: id, pageId, anchor });
+        else if (target !== "shown" && !target.hidden) {
+          const leftOut = { on: target.on, nodeId: target.nodeId };
+          broken.push({ on, nodeId: id, pageId, anchor, leftOut, at });
+        }
       }
     },
     options,
   );
   return broken;
+}
+
+/** A link visitors get to a section they don't: one set to Don't publish (#2872). */
+export type UnpublishedLink = {
+  /** Where the link is, as a {@link BrokenLink}'s. */
+  readonly on: BrokenLink["on"];
+  /** The element holding the link, or the menu item. */
+  readonly nodeId: string;
+  /** Which of its links it is, as {@link eachLink} tells them apart: an element may have two alike. */
+  readonly at: string;
+  readonly pageId: PageId;
+  readonly anchor: string;
+  /** The element to publish again: the outermost set to Don't publish that holds the anchor. */
+  readonly hidden: KeptElement;
+};
+
+/**
+ * The links in `site` to a section set to Don't publish, or to something in one (#2872): the page
+ * is there, but not the place on it. Not one from an element or a menu item that is itself hidden,
+ * nor to an anchor something shown on the page has too. `anchorAt` says what a link goes to, from
+ * the whole site when `site` is that with something taken out (`siteWithout`): a linked copy set to
+ * Don't publish still says why something taken out of its shared section isn't there.
+ */
+export function findUnpublishedLinks(
+  site: SiteDoc,
+  anchorAt: AnchorFinder = anchorFinder(site),
+): UnpublishedLink[] {
+  const found: UnpublishedLink[] = [];
+  eachLink(
+    site,
+    (on, nodeId, link, at) => {
+      if (link.kind !== "page" || link.anchor === undefined) return;
+      if (site.pages[link.pageId] === undefined) return;
+      const { pageId, anchor } = link;
+      const target = anchorAt(pageId, anchor);
+      if (target === undefined || target === "shown" || !target.hidden) return;
+      const hidden = { on: target.on, nodeId: target.nodeId };
+      found.push({ on, nodeId, at, pageId, anchor, hidden });
+    },
+    { skipHidden: true },
+  );
+  return found;
 }

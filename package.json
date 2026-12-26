@@ -23,6 +23,7 @@
     "visual": "node tools/src/heavy-run.ts visual",
     "visual:run": "pnpm --filter @webforge/editor-ui --filter @webforge/site-components build-storybook && pnpm --filter @webforge/e2e e2e:visual",
     "visual:docker": "node tools/src/heavy-run.ts visual:docker",
+    "visual:github": "node tools/src/visual-github.ts",
     "visual:docker:run": "node tools/src/visual-docker.ts",
     "template-thumbnails": "node tools/src/heavy-run.ts template-thumbnails",
     "template-thumbnails:run": "node tools/src/visual-docker.ts --update -- --project=template-thumbnails",

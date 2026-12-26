@@ -4,6 +4,7 @@ import {
   BudgetSpent,
   counted,
   cutShort,
+  failedTests,
   isE2eJob,
   logArgs,
   logLineText,
@@ -52,6 +53,17 @@ describe("retryable (#1903)", () => {
     expect(retryable(failure("API rate limit exceeded (HTTP 403)"))).toBe(false);
     expect(retryable(failure("Gone (HTTP 410)"))).toBe(false);
     expect(retryable(new Error("something else"))).toBe(false);
+  });
+
+  // The first two as gh 2.97 printed them, with no such host and with nothing listening.
+  it.each([
+    "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com",
+    'Get "https://api.github.com/user": proxyconnect tcp: dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it.',
+    'Get "https://api.github.com/user": read tcp 10.0.0.2:50000->140.82.121.6:443: i/o timeout',
+    'Get "https://api.github.com/user": net/http: TLS handshake timeout',
+    'Get "https://api.github.com/user": read tcp 10.0.0.2:50000->140.82.121.6:443: wsarecv: An existing connection was forcibly closed by the remote host.',
+  ])("knows gh's own words for a dropped connection: %s", (words) => {
+    expect(retryable(new Error(`Command failed: gh api x\n${words}`))).toBe(true);
   });
 });
 
@@ -137,5 +149,36 @@ describe("logLineText", () => {
       "ok 3",
     );
     expect(logLineText("plain")).toBe("plain");
+  });
+});
+
+describe("failedTests", () => {
+  it("lists Playwright's failed tests, under its N failed line, with time stamps taken off", () => {
+    const log = [
+      "2026-12-08T20:54:04.7336190Z     Error: expect(locator).toHaveText(expected) failed",
+      "2026-12-08T20:54:04.7357660Z   2 failed",
+      "2026-12-08T20:54:04.7358660Z     [app] › app/type-to-edit.spec.ts:99:1 › types ? into selected text ",
+      "2026-12-08T20:54:04.7359640Z     [app] › app/type-to-edit.spec.ts:139:1 › starts editing ─────────",
+      "2026-12-08T20:54:04.7360870Z   115 passed (17.5m)",
+      "2026-12-08T20:54:04.7360870Z     [app] › app/not-listed.spec.ts:1:1 › after the list",
+    ].join("\n");
+    expect(failedTests(log)).toEqual([
+      "[app] › app/type-to-edit.spec.ts:99:1 › types ? into selected text",
+      "[app] › app/type-to-edit.spec.ts:139:1 › starts editing",
+    ]);
+  });
+
+  it("lists Vitest's FAIL lines once each, with their colours taken off", () => {
+    const fail =
+      "2026-12-05T02:46:49.8684569Z \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[43m @webforge/test-utils \u001b[49m\u001b[39m src/sources.test.ts\u001b[2m > \u001b[22mfinds files";
+    expect(failedTests([fail, "\r", fail].join("\n"))).toEqual([
+      "@webforge/test-utils src/sources.test.ts > finds files",
+    ]);
+  });
+
+  it("names none in a log without either", () => {
+    expect(failedTests("The action 'Install browsers' has timed out after 10 minutes.")).toEqual(
+      [],
+    );
   });
 });
