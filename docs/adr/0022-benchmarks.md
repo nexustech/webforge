@@ -31,8 +31,20 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
 3. **CI's Benchmarks job compares two commits on one runner, in interleaved rounds.**
    - It runs when a PR changes what the benchmarks measure (the `changes` job's `bench` output), and "CI passed" needs it.
    - The base is `main` as the PR would merge into it: the merge commit's first parent, checked out as a worktree. Each side is installed once.
-   - Then two rounds run: base, head, base, head.
-   - `tools/src/compare-bench.ts` fails a benchmark only when the head is **more than 20% slower in both rounds, and at its best** (each side's lowest median). A difference under 0.1 ms never counts: sub-millisecond benchmarks move more than that with noise alone. So one lucky-fast base run, or a drift between runs minutes apart, can't fail CI alone (coordinator's review, 7 Nov 2026).
+   - Then three rounds run: base, head, three times over (two until #2798).
+   - `tools/src/compare-bench.ts` fails a benchmark only when the head is **more than 20% slower in every round, and at its best** (each side's best round). A difference under 0.1 ms never counts. So one lucky-fast base run, or a drift between runs minutes apart, can't fail CI alone (coordinator's review, 7 Nov 2026).
+   - **What it compares is each run's fastest sample, not its median (#2798).** From 23 to 26 Dec 2026 the median failed six of Site Check's rules on four PRs whose code didn't reach them.
+     - **Why:** a rule under about 1 ms is measured for some 15 ms, and its speed isn't steady over that time. Timed for 1.25 s in twelve processes (run 51935061502), the same code ran in stretches of up to 600 ms about a sixth slower, with no garbage collection to explain them, and V8 settled some rules at speeds over a quarter apart from one process to the next. The median shows whichever speed most of its 30 samples met.
+     - **Why three rounds:** `outdatedYear` once ran slowly in both rounds from its first sample to its last. No reading of those two rounds passes it; another process does. Timing each rule for longer was tried on those figures and didn't help: it narrowed the spread on one runner and widened it on the other.
+     - **What it changed,** on the logs of 40 jobs whose head and base ran at the same speed (887 comparisons of a rule over 0.25 ms). The last three columns multiply the head's recorded times. The jobs had two rounds, so the third is drawn from the same job's four figures for that rule:
+
+       | Judged by                    | False failures | ×1.3 slower is caught | ×1.5  | ×2    |
+       | ---------------------------- | -------------- | --------------------- | ----- | ----- |
+       | Median, two rounds (before)  | 6              | 76.4%                 | 96.7% | 98.6% |
+       | Fastest sample, two rounds   | 1              | 79.3%                 | 99.4% | 99.9% |
+       | Fastest sample, three rounds | 0.2 expected   | 75.7%                 | 99.0% | 99.8% |
+     - **What the fastest sample can't see** is work that only some of a benchmark's runs do, as SQLite's now and then in `autosave-commit`. So the table shows the medians too, and one over its limit in every round, while its fastest sample isn't, puts a warning on the run's page. It doesn't fail the job.
+     - A result without its fastest sample fails the job, naming the file.
    - `bench/thresholds.json` gives a benchmark more room, with the spread that needed it.
    - Nightly, and from "Run workflow", the base is the commit itself, so the job measures the runner's own spread.
    - When the base has no `bench/` yet, the head runs once and nothing is compared.
@@ -61,23 +73,25 @@ Vitest 5 changed its benchmarks. They are tests in `*.bench.ts` files, run by `v
 ## Consequences
 
 - A PR that makes the history, a commit, an export, the preview's build or Site Check more than 20% slower fails CI, whatever runner it lands on. A slowdown spread over several PRs, each under 20%, passes. The nightly run's printed medians show that drift.
-- The job takes two installs and four runs, about 10 minutes. It runs only when measured code changes.
-- **The spread, measured on CI before relying on the gate.** Three "Run workflow" runs on 7 Nov 2026 (42397545174, 42398191584, 42399753720) compared a commit with itself, on three different runners:
+- The job takes two installs and six runs, about 4 to 5 minutes. It runs only when measured code changes.
+- **The spread, measured on CI at the gate's own terms (26 Dec 2026, #2798).** One "Run workflow" run (51937362529) compared a commit with itself in five jobs, each on a runner of its own, three rounds each:
 
-  | Benchmark            | Each round's ratio, all three runs |
-  | -------------------- | ---------------------------------- |
-  | autosave-commit      | ×0.97 to ×1.12                     |
-  | export-full          | ×0.86 to ×1.07                     |
-  | history-jump         | ×0.98 to ×1.00                     |
-  | history-keystroke    | ×0.96 to ×1.06                     |
-  | history-undo-redo    | ×0.98 to ×1.02                     |
-  | preview-page         | ×0.98 to ×1.02                     |
-  | preview-theme-colour | ×0.95 to ×1.01                     |
-  | site-check-publish   | ×0.96 to ×1.05                     |
-  - No round went past ×1.12, and no benchmark past ×1.07 in both rounds of a run. That leaves the 20% threshold with room in every case, so `bench/thresholds.json` gave none more. Since 24 Dec 2026 it gives two of Site Check's rules, `outdatedYear` and `unusedCssRules`, a floor of 0.5 ms in place of 0.1: each failed once on a PR that didn't change the rule's code (#2798). Until that issue's fix removes the entries, `unusedCssRules` can be more than twice as slow, and `outdatedYear` up to about ×1.8, before CI fails. Since 25 Dec 2026 two more have a floor of 1 ms, `buyButtonLinks` and `externalResources`, which both ran about twice as slow in one run, and since 26 Dec 2026 so do `missingImages` and `notes`, which failed the same way. #2791 has since made all four faster, so until the fix a slowdown has to be large before CI fails: about ×6 for `missingImages`, `buyButtonLinks` and `externalResources`, and ×10 for `notes`. `site-check-publish`, the whole check, wouldn't show one either.
-  - Between runners, the same commit's absolute times differed by up to 25%: the export's best median was 128 ms on one and 161 ms on another. That is why the base and the head run on one runner.
+  | Benchmark                       | A round's ratio, fastest samples | Medians        | The most it was slower in every round of a job |
+  | ------------------------------- | -------------------------------- | -------------- | ---------------------------------------------- |
+  | autosave-commit                 | ×0.90 to ×1.05                   | ×0.88 to ×1.04 | ×0.97                                          |
+  | export-full                     | ×0.90 to ×1.04                   | ×0.90 to ×1.08 | ×0.99                                          |
+  | history-jump                    | ×0.96 to ×1.04                   | ×0.98 to ×1.05 | ×1.00                                          |
+  | history-keystroke               | ×0.97 to ×1.04                   | ×0.97 to ×1.04 | ×1.00                                          |
+  | history-undo-redo               | ×0.98 to ×1.04                   | ×0.99 to ×1.04 | ×1.01                                          |
+  | preview-page                    | ×0.97 to ×1.04                   | ×0.96 to ×1.05 | ×1.01                                          |
+  | preview-theme-colour            | ×0.99 to ×1.05                   | ×0.98 to ×1.05 | ×1.00                                          |
+  | site-check-publish              | ×0.97 to ×1.03                   | ×0.99 to ×1.05 | ×1.00                                          |
+  | Site Check's rules over 0.05 ms | ×0.78 to ×1.31                   | ×0.73 to ×1.49 | ×1.03                                          |
+  | theme-contrast-whole-palette    | ×0.98 to ×1.02                   | ×0.98 to ×1.03 | ×1.00                                          |
+  - The ×1.31 is one round of `outdatedYear`. It is why there are three rounds: the job's other rounds didn't all repeat it. So `bench/thresholds.json` gives no benchmark more room.
+  - Between runners, the same commit's absolute times differed by up to twice: the export's best was 71 ms on one and 137 ms on another. That is why the base and the head run on one runner.
 - A benchmark new in a PR has no baseline, so it can't fail until it is on `main`.
-- **Bundled, the benchmarks time less (#2226).** The runner's getters are gone, so each benchmark is faster than before. The PR that brought the bundling wasn't gated on its own run, as its base predated it (decision 3). After the change merged, three "Run workflow" runs measure the bundled spread again, and the table above gets a second column. If any round goes past ×1.12, `bench/thresholds.json` is reconsidered, in the same PR as the new column.
+- **Bundled, the benchmarks time less (#2226).** The runner's getters are gone, so each benchmark is faster than before. The PR that brought the bundling wasn't gated on its own run, as its base predated it (decision 3). The spread above is the bundled one.
 - A benchmark that reaches a native package, or a package that reads its files from its own path, adds it to `build.ts`'s external list, with a comment saying why.
 - **Bundled against unbundled, every benchmark (16 Dec 2026, one machine, two interleaved rounds, each side's best median):**
 
