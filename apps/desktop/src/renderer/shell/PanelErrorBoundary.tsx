@@ -1,7 +1,6 @@
-import { ErrorBoundary } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { type ReactNode, useContext, useState } from "react";
-import { PanelRetryContext, RetryingError } from "./RetryingError.js";
+import type { ReactNode } from "react";
+import { RetryingBoundary } from "./RetryingBoundary.js";
 
 /**
  * Keeps an error inside one panel (R3): the panel shows what happened in its tab, with *Reload
@@ -9,20 +8,9 @@ import { PanelRetryContext, RetryingError } from "./RetryingError.js";
  * shows the panel again by itself once another element is chosen, say (#2870).
  */
 export function PanelErrorBoundary({ children }: { readonly children: ReactNode }) {
-  const makeRetry = useContext(PanelRetryContext);
-  const [retry] = useState(() => makeRetry?.());
   return (
-    <ErrorBoundary
-      fallback={(reset) => (
-        <RetryingError
-          message={t("panels.error.message")}
-          actionLabel={t("panels.error.reload")}
-          reset={reset}
-          retry={retry}
-        />
-      )}
-    >
+    <RetryingBoundary message={t("panels.error.message")} actionLabel={t("panels.error.reload")}>
       {children}
-    </ErrorBoundary>
+    </RetryingBoundary>
   );
 }

@@ -1670,20 +1670,21 @@ describe("createPuckEngine before mount", () => {
 });
 
 describe("createPuckEngine's error boundary (R3)", () => {
+  let tryAgain: () => void = () => {};
+  class Boundary extends Component<{ readonly children: ReactNode }, { failed: boolean }> {
+    override state = { failed: false };
+    static getDerivedStateFromError() {
+      return { failed: true };
+    }
+    override render(): ReactNode {
+      if (!this.state.failed) return this.props.children;
+      tryAgain = () => this.setState({ failed: false });
+      return <p className="t-fallback">Something went wrong</p>;
+    }
+  }
+
   it("shows the boundary's fallback when an element throws, tells onError, and recovers", async () => {
     let broken = true;
-    let tryAgain: () => void = () => {};
-    class Boundary extends Component<{ readonly children: ReactNode }, { failed: boolean }> {
-      override state = { failed: false };
-      static getDerivedStateFromError() {
-        return { failed: true };
-      }
-      override render(): ReactNode {
-        if (!this.state.failed) return this.props.children;
-        tryAgain = () => this.setState({ failed: false });
-        return <p className="t-fallback">Something went wrong</p>;
-      }
-    }
     const throwing: ComponentLibrary = {
       components: {
         ...library.components,
@@ -1734,18 +1735,6 @@ describe("createPuckEngine's error boundary (R3)", () => {
   });
 
   it("keeps the selection as it recovers, and still reports one let go or gone (#2841)", async () => {
-    let tryAgain: () => void = () => {};
-    class Boundary extends Component<{ readonly children: ReactNode }, { failed: boolean }> {
-      override state = { failed: false };
-      static getDerivedStateFromError() {
-        return { failed: true };
-      }
-      override render(): ReactNode {
-        if (!this.state.failed) return this.props.children;
-        tryAgain = () => this.setState({ failed: false });
-        return <p className="t-fallback">Something went wrong</p>;
-      }
-    }
     const throwing: ComponentLibrary = {
       components: {
         ...library.components,

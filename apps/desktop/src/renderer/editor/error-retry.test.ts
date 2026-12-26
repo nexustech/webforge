@@ -1,5 +1,5 @@
 import type { PageId } from "@webforge/model";
-import { testSite } from "@webforge/model/testing";
+import { testNode, testSite } from "@webforge/model/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import { createErrorRetry, MIN_WAIT_MS } from "./error-retry.js";
@@ -25,10 +25,7 @@ let busy = 0;
  * `works` is set; `tries` counts them.
  */
 function showing(part: "canvas" | "panel", took = 0) {
-  const site = testSite([
-    { type: "Heading", props: { id: "a", text: "A" } },
-    { type: "Heading", props: { id: "b", text: "B" } },
-  ]);
+  const site = testSite([testNode("Heading", "a"), testNode("Heading", "b")]);
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("No home page");
   site.pages[ABOUT] = { ...structuredClone(home), id: ABOUT, slug: "about", title: "About" };

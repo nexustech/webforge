@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { type CanvasEngine, createPuckEngine } from "@webforge/engine";
-import type { NodeDoc, PageId } from "@webforge/model";
-import { testSite } from "@webforge/model/testing";
+import type { PageId } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { act } from "react";
@@ -46,7 +46,7 @@ const library: ComponentLibrary = {
     },
   },
 };
-const note = (id: string, text: string): NodeDoc => ({ type: "Note", props: { id, text } });
+const note = (id: string, text: string) => testNode("Note", id, { text });
 
 let container: HTMLDivElement;
 let root: Root;

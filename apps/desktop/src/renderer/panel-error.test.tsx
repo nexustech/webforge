@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { NodeDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { createFakeEngine, scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
@@ -47,7 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const heading = (id: string, text: string): NodeDoc => ({ type: "Heading", props: { id, text } });
+const heading = (id: string, text: string) => testNode("Heading", id, { text });
 
 function open(): EditorSession {
   const site = structuredClone(starterSite());

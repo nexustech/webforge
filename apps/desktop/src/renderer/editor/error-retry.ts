@@ -12,7 +12,7 @@ const SETTLE_STEPS = 10;
 
 /**
  * When a part of the editor that failed to draw is tried again (#2841, #2870): what its message
- * (`RetryingError`) follows while it shows. A part that's fine follows nothing.
+ * (`RetryingBoundary`) follows while it shows. A part that's fine follows nothing.
  */
 export type ErrorRetry = {
   /**

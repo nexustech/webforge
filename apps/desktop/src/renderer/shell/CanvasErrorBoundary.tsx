@@ -1,13 +1,13 @@
-import { ErrorBoundary } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { ComponentType, ReactNode } from "react";
 import type { ErrorRetry } from "../editor/error-retry.js";
-import { RetryingError } from "./RetryingError.js";
+import { RetryingBoundary } from "./RetryingBoundary.js";
 
 /**
  * Keeps an error inside the canvas (R3): it shows what happened, with *Reload page*, and the panels
- * keep working. Both the canvas's own React root and the window's report the error. With `retry`, it
- * shows the page again by itself once what's wrong is undone, say (#2841).
+ * keep working. Both the canvas's own React root and the window's report the error. It
+ * shows the page again by itself once what's wrong is undone, say (#2841): the engine's as its
+ * `retry` says, and the window's, round the canvas and its toolbars, as a panel is.
  */
 export function CanvasErrorBoundary({
   retry,
@@ -17,18 +17,13 @@ export function CanvasErrorBoundary({
   readonly children: ReactNode;
 }) {
   return (
-    <ErrorBoundary
-      fallback={(reset) => (
-        <RetryingError
-          message={t("canvas.error.message")}
-          actionLabel={t("canvas.error.reload")}
-          reset={reset}
-          retry={retry}
-        />
-      )}
+    <RetryingBoundary
+      message={t("canvas.error.message")}
+      actionLabel={t("canvas.error.reload")}
+      retry={retry}
     >
       {children}
-    </ErrorBoundary>
+    </RetryingBoundary>
   );
 }
 

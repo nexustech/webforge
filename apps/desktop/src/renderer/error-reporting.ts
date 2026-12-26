@@ -1,3 +1,4 @@
+import { createRecentlyUsed } from "@webforge/model/recently-used";
 import type { RootOptions } from "react-dom/client";
 import {
   type ErrorDetails,
@@ -23,16 +24,14 @@ const REMEMBERED = 20;
 export function createErrorReporter(
   send: (kind: RendererErrorKind, error: ErrorDetails) => Promise<unknown>,
 ): ReportError {
-  /** The errors met while drawing sent so far, oldest first. */
-  const drawn = new Set<string>();
+  /** The errors met while drawing sent so far; those that keep coming back are kept. */
+  const drawn = createRecentlyUsed<true>(REMEMBERED, () => 1);
   return (kind, error) => {
     const details = errorDetailsOf(error);
     if (kind === "render-error") {
       const key = JSON.stringify(details);
-      if (drawn.has(key)) return;
-      drawn.add(key);
-      const [oldest] = drawn;
-      if (drawn.size > REMEMBERED && oldest !== undefined) drawn.delete(oldest);
+      if (drawn.get(key) === true) return;
+      drawn.set(key, true);
     }
     // silent: this is the reporter, and a report that fails must never cause another error.
     send(kind, details).catch(() => undefined);

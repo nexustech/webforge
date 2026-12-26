@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { testSite } from "@webforge/model/testing";
-import { Profiler, useEffect } from "react";
+import { testNode, testSite } from "@webforge/model/testing";
+import { type ComponentType, Profiler, type ReactNode, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Gesture } from "../editor/editor-session.js";
-import { createErrorRetry, MIN_WAIT_MS } from "../editor/error-retry.js";
+import { MIN_WAIT_MS } from "../editor/error-retry.js";
 import { useDocument, useUi } from "../editor/use-document.js";
 import { sessionWith } from "../testing/fixtures.js";
+import { CanvasErrorBoundary } from "./CanvasErrorBoundary.js";
 import { PanelErrorBoundary } from "./PanelErrorBoundary.js";
-import { PanelRetryContext } from "./RetryingError.js";
+import { RetrySessionContext } from "./RetryingBoundary.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,12 +23,16 @@ afterEach(() => {
 
 const site = () =>
   testSite([
-    { type: "Heading", props: { id: "bad", text: "Bad" } },
-    { type: "Heading", props: { id: "good", text: "Good" } },
+    testNode("Heading", "bad", { text: "Bad" }),
+    testNode("Heading", "good", { text: "Good" }),
   ]);
 
 /** A panel over a site that fails while `fails` says so of the element chosen and the site's name. */
-function setUp(fails: (nodeId: string | null, name: string) => boolean, inPanel = () => {}) {
+function setUp(
+  fails: (nodeId: string | null, name: string) => boolean,
+  inPanel = () => {},
+  Boundary: ComponentType<{ readonly children: ReactNode }> = PanelErrorBoundary,
+) {
   const session = sessionWith(site());
   const reports = vi.fn();
   const drawings = vi.fn();
@@ -39,13 +44,13 @@ function setUp(fails: (nodeId: string | null, name: string) => boolean, inPanel 
     return <p>Shows {nodeId}</p>;
   }
   const { unmount } = render(
-    <PanelRetryContext value={() => createErrorRetry(session, "panel")}>
+    <RetrySessionContext value={session}>
       <Profiler id="panel" onRender={drawings}>
-        <PanelErrorBoundary>
+        <Boundary>
           <Panel />
-        </PanelErrorBoundary>
+        </Boundary>
       </Profiler>
-    </PanelRetryContext>,
+    </RetrySessionContext>,
     { onCaughtError: reports },
   );
   const rename = (name: string) =>
@@ -71,6 +76,18 @@ describe("a panel that fails to draw (#2870)", () => {
     await choose("bad");
     expect(failed()).toBe(true);
     await choose(null);
+    expect(failed()).toBe(false);
+  });
+
+  it("goes the same way round the canvas and its toolbars, in the window (#2841)", async () => {
+    const { session, rename } = setUp(
+      (_id, name) => name === "Bad",
+      undefined,
+      CanvasErrorBoundary,
+    );
+    rename("Bad");
+    expect(failed()).toBe(true);
+    await act(async () => session.history.undo());
     expect(failed()).toBe(false);
   });
 
