@@ -192,6 +192,8 @@ export const panels = {
   // Layers tools (1.35): the tree, its filter and what a drag may drop where.
   "layers.expand": "Expand {item}",
   "layers.collapse": "Collapse {item}",
+  // Why a row's arrow is off while the list is filtered (#2801).
+  "layers.arrow.filtering": "Layers filtered: clear the filter to open or close them.",
   "layers.expandAll": "Expand all",
   "layers.collapseAll": "Collapse all",
   // The same in the toolbar's "…" menu, in a menu item's Title Case (T5, #2729).

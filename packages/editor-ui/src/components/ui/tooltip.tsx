@@ -144,8 +144,9 @@ export function useTooltipRoot(whenCut: boolean) {
  * menu item's `reasonAs="tooltip"`) is its tooltip's trigger as any other is, with no wrapper
  * (#2266). It's described by the tooltip's text before it opens too, from a hidden copy.
  *
- * - `disableable`: the element is a control that can be natively `disabled`. A disabled one gets no
- *   pointer events, so the tooltip hangs on a wrapper, enabled or not: a wrapper that came and went
+ * - `disableable`: the element is a control that can be natively `disabled`, with
+ *   `disabled:pointer-events-none`: then it gets no pointer events (without that, Chromium sends
+ *   them, #2049), so the tooltip hangs on a wrapper, enabled or not: a wrapper that came and went
  *   would remount the control, closing a menu it had open. Radix describes the wrapper by the
  *   tooltip, so the control gets the description itself while it's open, as a control under the
  *   trigger would, and for as long as it's disabled, when the keyboard can't reach it to open the

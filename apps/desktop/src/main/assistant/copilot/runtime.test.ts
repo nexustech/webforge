@@ -23,7 +23,7 @@ function setUp(plan?: RuntimePlan, swept: Promise<void> = Promise.resolve()) {
   const dir = tempDir();
   const userData = join(dir, "user-data");
   const fake = fakeRuntime(join(dir, "program"), plan);
-  const runtime = createCopilotRuntime({ userData, path: fake.path, swept });
+  const runtime = createCopilotRuntime({ userData, path: fake.path, swept: () => swept });
   open.push(runtime);
   const folders = () =>
     existsSync(join(userData, "copilot-runs")) ? readdirSync(join(userData, "copilot-runs")) : [];
@@ -91,12 +91,16 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     const swept = Promise.withResolvers<void>();
     const { fake, runtime, folders } = setUp({}, swept.promise);
     const asked = runtime.hold();
-    const stopped = runtime.stop();
+    const over = vi.fn();
+    const stopped = runtime.stop().then(over);
+    await new Promise((resolve) => setImmediate(resolve));
+    // Its folder is still to be made, and removed: quitting waits for no more than the stop.
+    expect(over).not.toHaveBeenCalled();
     swept.resolve();
     await stopped;
+    expect(folders()).toEqual([]);
     expect(await asked).toEqual({ status: "stopped" });
     expect(fake.starts()).toEqual([]);
-    await expect.poll(folders).toEqual([]);
   });
 
   it("starts none after it's told to stop, though someone found the one before it hung", async () => {
@@ -204,7 +208,7 @@ describe("the life of Copilot's runtime (6.37c)", () => {
     const lines = loggedLines();
     const { fake, userData, folders } = setUp(plan);
     const path = vi.fn(where === undefined ? fake.path : () => where(userData));
-    const runtime = createCopilotRuntime({ userData, path, swept: Promise.resolve() });
+    const runtime = createCopilotRuntime({ userData, path, swept: async () => undefined });
     open.push(runtime);
     stopClock();
     expect(await runtime.hold()).toEqual({ status: "start-failed" });
@@ -265,7 +269,7 @@ describe("a run's folder and environment (6.37c)", () => {
     mkdirSync(join(userData, "copilot-runs", "left", "home"), { recursive: true });
     writeFileSync(join(userData, "copilot-runs", "left", "home", "state"), "x");
     const swept = sweepRunFolders(userData);
-    const runtime = createCopilotRuntime({ userData, path: fake.path, swept });
+    const runtime = createCopilotRuntime({ userData, path: fake.path, swept: () => swept });
     open.push(runtime);
     await held(runtime);
     expect(folders()).toHaveLength(1);

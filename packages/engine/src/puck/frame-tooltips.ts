@@ -1,3 +1,4 @@
+import type { DisabledReasonText } from "@webforge/i18n";
 import { ACTION_BAR, ACTIONS, RICH_TEXT_MENU } from "./puck-dom.js";
 
 /**
@@ -5,6 +6,23 @@ import { ACTION_BAR, ACTIONS, RICH_TEXT_MENU } from "./puck-dom.js";
  * browser's `title`, which is slow, unstyled and never shown on focus.
  */
 export const TIP_ATTRIBUTE = "data-wf-tip";
+
+/**
+ * Why a canvas control is off (UR-11, #2801), shown under its name in its tooltip. On the control,
+ * or on an element round one that passes no attributes on (Puck's rich-text controls).
+ */
+export const WHY_ATTRIBUTE = "data-wf-why";
+
+/**
+ * A canvas control's props while it's off, with why, or none while it's on (`undefined`). Natively
+ * `disabled`: Chromium sends such a control the pointer, so its tooltip opens.
+ */
+export function canvasOff(why: DisabledReasonText | undefined): {
+  readonly disabled?: true;
+  readonly [WHY_ATTRIBUTE]?: DisabledReasonText;
+} {
+  return why === undefined ? {} : { disabled: true, [WHY_ATTRIBUTE]: why };
+}
 
 /** Puck's controls that carry a `title` of their own: the element's bar and the text toolbar. */
 const PUCK_TITLED = `${ACTIONS} [title], ${ACTION_BAR} [title], ${RICH_TEXT_MENU} [title]`;
@@ -15,7 +33,7 @@ const DELAY = 400;
 /** Within this long of one tooltip hiding, the next shows at once, as along the editor's toolbars. */
 const SKIP_DELAY = 300;
 
-/** The gap between a control and its tooltip. */
+/** The gap between a control and its tooltip, and between the tooltip and the page's edges. */
 const GAP = 4;
 
 /**
@@ -30,7 +48,8 @@ export const FRAME_TOOLTIP_CSS = `
   box-sizing: border-box;
   position: fixed;
   z-index: 2147483647;
-  max-width: calc(320px / var(--wf-zoom, 1));
+  width: max-content;
+  max-width: min(calc(320px / var(--wf-zoom, 1)), calc(100% - ${2 * GAP}px));
   padding: calc(4px / var(--wf-zoom, 1)) calc(8px / var(--wf-zoom, 1));
   border: calc(1px / var(--wf-zoom, 1)) solid var(--wf-tip-border);
   border-radius: calc(4px / var(--wf-zoom, 1));
@@ -41,7 +60,53 @@ export const FRAME_TOOLTIP_CSS = `
   white-space: normal;
   pointer-events: none;
 }
+/* Why it's off, under its name, as the editor's \`DisabledReason\` looks: a mark, then muted text. */
+.wf-tip-why {
+  all: initial;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(4px / var(--wf-zoom, 1));
+  margin-top: calc(2px / var(--wf-zoom, 1));
+  color: var(--wf-tip-muted);
+  font: 400 calc(12px / var(--wf-zoom, 1)) / 1.4 system-ui, sans-serif;
+}
+.wf-tip-mark {
+  all: initial;
+  display: block;
+  flex: none;
+  width: calc(12px / var(--wf-zoom, 1));
+  height: calc(12px / var(--wf-zoom, 1));
+  margin-top: calc(2px / var(--wf-zoom, 1));
+  fill: none;
+  stroke: var(--wf-tip-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 `;
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The line saying why a control is off: the ⓘ mark, then `why`. Its mark is Lucide's `Info`. */
+function whyLine(document: Document, why: string): HTMLElement {
+  const line = Object.assign(document.createElement("div"), { className: "wf-tip-why" });
+  const mark = document.createElementNS(SVG, "svg");
+  mark.setAttribute("class", "wf-tip-mark");
+  mark.setAttribute("viewBox", "0 0 24 24");
+  const ring = document.createElementNS(SVG, "circle");
+  for (const [name, value] of [
+    ["cx", "12"],
+    ["cy", "12"],
+    ["r", "10"],
+  ] as const) {
+    ring.setAttribute(name, value);
+  }
+  const letter = document.createElementNS(SVG, "path");
+  letter.setAttribute("d", "M12 16v-4M12 8h.01");
+  mark.append(ring, letter);
+  line.append(mark, why);
+  return line;
+}
 
 /**
  * Puck's `title` on `element`, if it's one of Puck's controls, as a tooltip: moved to
@@ -95,14 +160,24 @@ export function showFrameTooltips(document: Document): () => void {
   /** Pressed: no tooltip over a control being used, until the pointer leaves it. */
   let pressed: HTMLElement | null = null;
 
+  /** Why `target` is off, on it or on an element round it, or nothing while it's on. */
+  const whyOf = (target: HTMLElement) =>
+    target.closest(`[${WHY_ATTRIBUTE}]`)?.getAttribute(WHY_ATTRIBUTE) ?? "";
+  // A control turned on or off under a still pointer, as Select All does Link…: said as it is now.
+  const changes = new view.MutationObserver(() => {
+    if (current !== null) show(current);
+  });
+
   const place = (target: HTMLElement, element: HTMLElement) => {
+    // The page's own box, without its scrollbars, which the tooltip can't reach under.
+    const { clientWidth, clientHeight } = document.documentElement;
     const box = target.getBoundingClientRect();
     const width = element.offsetWidth;
     const height = element.offsetHeight;
     const below = box.bottom + GAP;
-    const top = below + height > view.innerHeight ? box.top - GAP - height : below;
+    const top = below + height > clientHeight ? box.top - GAP - height : below;
     const centred = box.left + box.width / 2 - width / 2;
-    const left = Math.max(GAP, Math.min(centred, view.innerWidth - width - GAP));
+    const left = Math.max(GAP, Math.min(centred, clientWidth - width - GAP));
     element.style.top = `${Math.max(GAP, top)}px`;
     element.style.left = `${left}px`;
   };
@@ -113,14 +188,20 @@ export function showFrameTooltips(document: Document): () => void {
     tip ??= Object.assign(document.createElement("div"), { className: "wf-tip" });
     // The control's own name says the same: not read twice.
     tip.setAttribute("aria-hidden", "true");
-    tip.textContent = text;
+    const why = whyOf(target);
+    tip.replaceChildren(text, ...(why === "" ? [] : [whyLine(document, why)]));
     document.body.append(tip);
     place(target, tip);
+    changes.observe(document.body, {
+      subtree: true,
+      attributeFilter: [TIP_ATTRIBUTE, WHY_ATTRIBUTE],
+    });
   };
 
   const hide = () => {
     clearTimeout(timer);
     timer = undefined;
+    changes.disconnect();
     if (tip?.isConnected === true) {
       tip.remove();
       hiddenAt = Date.now();
@@ -161,7 +242,10 @@ export function showFrameTooltips(document: Document): () => void {
     if (current !== null && from !== null && current.contains(from)) hide();
   };
   const onPointerDown = (event: PointerEvent) => {
-    pressed = tipped(element(event.target));
+    const target = tipped(element(event.target));
+    // A press on one that's off does nothing, so its tooltip stays, or still comes, to say why.
+    if (target !== null && whyOf(target) !== "") return;
+    pressed = target;
     hide();
   };
   const onKeyDown = (event: KeyboardEvent) => {

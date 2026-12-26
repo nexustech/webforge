@@ -26,7 +26,7 @@ Each file can be up to 50 MB, and each image up to 200 megapixels. {appName} cou
 
 {appName} keeps your images exactly as you add them, except those a website can't use as they are. It changes these as it adds them, and a message says which:
 
-- **A WebP** is converted to a JPEG, or to a PNG if it's transparent or was saved without losing detail.
+- **A WebP** is converted to a JPEG, or to a PNG if it's transparent or was saved without losing detail. If its file would then be over 50 MB, it's made smaller too, and left out if it's still over 50 MB.
 - **A very large image,** over 50 megapixels, is made smaller: 24 megapixels at most, still far more than a page shows.
 - **A very tall image,** over 16,383 pixels, such as a screenshot of a whole web page, is made smaller until it fits. Its writing may then be hard to read: to keep it sharper, crop it in another program first, or add it in parts.
 

@@ -9,6 +9,9 @@ name: Release
 # - The same run then builds the installers from the tag on Windows (NSIS) and macOS (DMG and zip),
 #   and uploads them to the draft with electron-updater's feed files (`latest.yml`,
 #   `latest-mac.yml`). Nobody gets the release until someone publishes the draft.
+# - It builds only from a commit that has had a full CI pass, every job on every system
+#   (`tools/src/full-pass.ts`, #2910): the release pull request's own run is one. Without it,
+#   `prepare` fails, nothing is built, and the run's summary says how to get one.
 # - "Run workflow" (`gh workflow run release.yml`) is a dry run: it builds the branch as
 #   `<version>-dry-run.<run number>` into a draft release of its own, which is never published:
 #   delete it once checked.
@@ -64,6 +67,10 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      # Whether the release's commit has had a full CI pass, and its pull request's (#2910).
+      checks: read
+      actions: read
+      pull-requests: read
     outputs:
       ref: ${{ steps.release.outputs.ref }}
       tag: ${{ steps.release.outputs.tag }}
@@ -75,6 +82,31 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.release-please.outputs.tag || github.sha }}
+
+      # A release is built only from a commit whose run of every job, on Windows, macOS and Linux,
+      # has passed (#2910; product owner, 26 Dec 2026). A dry run needs none: it's never published.
+      - name: Set up pnpm
+        if: needs.release-please.outputs.created == 'true'
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node
+        if: needs.release-please.outputs.created == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install the tools' dependencies
+        if: needs.release-please.outputs.created == 'true'
+        run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
+
+      - name: The commit has had a full CI pass
+        if: needs.release-please.outputs.created == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: node tools/src/full-pass.ts "$(git rev-parse HEAD)" "$TAG"
 
       - name: Find or make the draft release
         id: release

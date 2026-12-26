@@ -35,6 +35,7 @@ function setUp(options: { draw?: Draw } & Partial<ComponentDrawingDeps> = {}) {
     trust: { trusted: async () => (text) => text !== "untrusted" },
     compiler: { compile },
     mayStart: () => true,
+    onSpoiled: () => undefined,
     makeView: () => {
       let ended: ViewEnd | undefined;
       let settle: ((outcome: DrawOutcome) => void) | undefined;

@@ -25,7 +25,7 @@ const optionsFor = (ask: Partial<SessionAsk> = {}) =>
     system: "Our text.",
     message: "Our message.",
     tools: [tool("outline"), tool("suggestNext")],
-    call: async () => ({ text: "done", failed: false }),
+    call: async () => "done",
     token: async () => ({ status: "ok", token: "made-up", secondsLeft: 7_200 }),
     onEvent: () => undefined,
     ...ask,
@@ -47,23 +47,15 @@ describe("a session with Copilot's runtime (6.37c)", () => {
     expect(optionsFor({ tools: [] }).tools).toEqual({ availableTools: [], definitions: [] });
   });
 
-  it("ends the turn with the ending tool alone, and says when a call failed", async () => {
-    const call = vi.fn<SessionAsk["call"]>(async ({ name }) => ({
-      text: `${name}'s answer`,
-      failed: name === "suggestNext",
-    }));
-    const [outline, suggest] = optionsFor({ endingTool: "suggestNext", call }).tools.definitions;
-    expect(outline).not.toHaveProperty("isTerminal");
-    expect(suggest).toMatchObject({ isTerminal: true });
+  it("gives the model our answer to a call, whole", async () => {
+    const call = vi.fn<SessionAsk["call"]>(async ({ name }) => `${name}'s answer`);
+    const [outline] = optionsFor({ call }).tools.definitions;
     expect(await outline?.handler({ a: 1 }, { toolCallId: "1" })).toEqual({
       textResultForLlm: "outline's answer",
       resultType: "success",
       skipLargeOutputProcessing: true,
     });
     expect(call).toHaveBeenCalledWith({ id: "1", name: "outline", input: { a: 1 } });
-    expect(await suggest?.handler({}, { toolCallId: "2" })).toMatchObject({
-      resultType: "failure",
-    });
   });
 
   it("is given up when the runtime says nothing, even to its closing", async () => {
@@ -71,19 +63,23 @@ describe("a session with Copilot's runtime (6.37c)", () => {
     const never = () => new Promise<never>(() => undefined);
     const session = {
       rpc: { tools: { initializeAndValidate: never, getCurrentMetadata: never } },
+      abort: vi.fn(never),
       disconnect: vi.fn(never),
     };
     const held = { client: { createSession: async () => session } } as unknown as RuntimeHold;
-    const opened = openSession(held, optionsFor(), []);
-    await vi.advanceTimersByTimeAsync(35_000);
-    expect(await opened).toBe("not-ours");
+    const opened = expect(openSession(held, optionsFor(), [])).rejects.toThrow("Out of time");
+    await vi.advanceTimersByTimeAsync(40_000);
+    await opened;
     expect(session.disconnect).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 
   it("isn't waited for over half a minute, and one that opens after all is closed", async () => {
     vi.useFakeTimers();
-    const session = { disconnect: vi.fn(async () => undefined) };
+    const session = {
+      abort: async () => undefined,
+      disconnect: vi.fn(async () => undefined),
+    };
     const { promise: opening, resolve } = Promise.withResolvers<typeof session>();
     const held = { client: { createSession: () => opening } } as unknown as RuntimeHold;
     const opened = expect(openSession(held, optionsFor(), [])).rejects.toThrow("Out of time");
