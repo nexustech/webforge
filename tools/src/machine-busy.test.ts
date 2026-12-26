@@ -126,7 +126,7 @@ describe("report", () => {
     expect(text).toBe(
       [
         before.text,
-        "2 heavy runs are waiting, in the order they asked:",
+        "2 heavy runs are waiting, in the order asked:",
         "  1. e2e in stream-b (since 14:11, process 11)",
         "  2. visual in stream-b (since 14:12, process 12, stuck for 2 minutes, so passed over)",
       ].join("\n"),
@@ -137,7 +137,7 @@ describe("report", () => {
     expect(report([], STREAM_C, undefined, [], [waiting("e2e", 11)])).toEqual({
       text: [
         "No heavy run is going on this machine, but one that's waiting is about to start.",
-        "1 heavy run is waiting:",
+        "1 heavy run is waiting, in the order asked:",
         "  1. e2e in stream-b (since 14:11, process 11)",
       ].join("\n"),
       exitCode: 1,

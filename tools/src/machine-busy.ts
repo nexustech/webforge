@@ -61,31 +61,36 @@ function isHolders(run: HeavyRun, holder: Holder): boolean {
   );
 }
 
-/** A listed run's line: its name, its worktree's folder, and what else is known of it. */
+/** A listed run: its name, its worktree's folder, and what else is known of it. */
 function line(run: string, where: string, notes: readonly string[]): string {
-  return `  ${run} in ${where}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`;
+  return `${run} in ${where}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`;
+}
+
+/** "1 heavy run is", "2 heavy runs are". */
+function counted(count: number): string {
+  return count === 1 ? "1 heavy run is" : `${count} heavy runs are`;
 }
 
 /** The waiting runs' lines, in the order they'll go, or none. */
 function waitingLines(waiting: readonly Place[]): readonly string[] {
   if (waiting.length === 0) return [];
-  const count = waiting.length === 1 ? "1 heavy run is" : `${waiting.length} heavy runs are`;
   return [
-    `${count} waiting${waiting.length === 1 ? "" : ", in the order they asked"}:`,
+    `${counted(waiting.length)} waiting, in the order asked:`,
     ...waiting.map((each, index) => {
       const idle = Math.floor(each.idleMs / 60_000);
       const stuck = isStuck(each) ? [`stuck for ${idle} minutes, so passed over`] : [];
       const notes = [`since ${clock(each.since)}`, `process ${each.pid}`, ...stuck];
-      return `  ${index + 1}. ${line(each.run, each.worktree, notes).trimStart()}`;
+      return `  ${index + 1}. ${line(each.run, each.worktree, notes)}`;
     }),
   ];
 }
 
 /**
  * What to print, and the exit code: 1 while a heavy run is going (the lock's holder, or one the
- * scan found) or about to (none is, and one waiting is moving), 0 when none is. The holder's run, if the scan found it too, is listed once, and a
- * port that didn't answer in time after the runs. The runs in the queue follow, but for the holder,
- * which keeps its place there until it starts.
+ * scan found) or about to (none is, and one waiting is moving), 0 when none is.
+ * The holder's run, if the scan found it too, is listed once, and a port that didn't answer in time
+ * after the runs. The runs in the queue follow, but for the holder, which keeps its place there
+ * until it starts.
  */
 export function report(
   runs: readonly HeavyRun[],
@@ -125,11 +130,10 @@ export function report(
       : "No heavy run is going on this machine.";
     return { text: [none, ...waitingLines(waiting)].join("\n"), exitCode: starting ? 1 : 0 };
   }
-  const count = lines.length === 1 ? "1 heavy run is" : `${lines.length} heavy runs are`;
   return {
     text: [
-      `${count} going on this machine:`,
-      ...lines,
+      `${counted(lines.length)} going on this machine:`,
+      ...lines.map((each) => `  ${each}`),
       ...unanswered.map(
         (port) =>
           `  port ${port} of the heavy-run lock's didn't answer in time, as a heavy run's may ` +

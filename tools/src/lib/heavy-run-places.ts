@@ -1,4 +1,13 @@
-import { type AskTimes, askPort, listenOn, portSchema } from "@webforge/tools/lib/heavy-run-port";
+import {
+  type AskTimes,
+  answerText,
+  answerTime,
+  askPort,
+  listenOn,
+  portSchema,
+  readAnswer,
+  runLine,
+} from "@webforge/tools/lib/heavy-run-port";
 import { z } from "zod";
 
 // The queue for the machine's heavy-run lock (#2906): the runs waiting for it, in the order they
@@ -57,45 +66,28 @@ export const SILENT_PLACE_MS = 60_000;
 export const STUCK_PLACE_MS = 120_000;
 
 /**
- * The queue's ports: `WEBFORGE_HEAVY_RUN_PLACES`, comma-separated, when it's set. Otherwise
- * {@link HEAVY_RUN_PLACES}, or none beside a lock on a port of its own (`WEBFORGE_HEAVY_RUN_PORT`,
- * as the tests set it), whose runs mustn't wait for the machine's real ones.
+ * The queue's ports: {@link HEAVY_RUN_PLACES}, or the ones `WEBFORGE_HEAVY_RUN_PLACES` names,
+ * comma-separated. "0" is none, for the tests, whose runs mustn't wait for the machine's real ones.
  */
 export function heavyRunPlaces(env: NodeJS.ProcessEnv): readonly number[] {
   const given = env.WEBFORGE_HEAVY_RUN_PLACES;
-  if (given === undefined || given === "") {
-    return (env.WEBFORGE_HEAVY_RUN_PORT ?? "") === "" ? HEAVY_RUN_PLACES : [];
-  }
+  if (given === undefined || given === "") return HEAVY_RUN_PLACES;
+  if (given === "0") return [];
   const parsed = z.array(portSchema).safeParse(given.split(","));
   if (!parsed.success) {
     throw new Error(
-      `WEBFORGE_HEAVY_RUN_PLACES must be port numbers (1 to 65535), comma-separated, not ${given}.`,
+      `WEBFORGE_HEAVY_RUN_PLACES must be port numbers (1 to 65535), comma-separated, or 0 for none, not ${given}.`,
     );
   }
   return parsed.data;
 }
 
-const placeLine = z.object({
-  run: z.string().min(1).max(200),
-  worktree: z
-    .string()
-    .max(260)
-    .regex(/^[^\\/]*$/, "a folder name, not a path"),
-  pid: z.number().int().nonnegative(),
-  since: z.iso.datetime({ offset: true }),
-  idleMs: z.number().nonnegative(),
-});
+const placeLine = runLine.extend({ since: answerTime, idleMs: z.number().nonnegative() });
 
 /** The waiting run an answer names, or undefined when it's something else's. */
 export function parsePlace(text: string): Place | undefined {
-  const [greeting, line, ...rest] = text.split("\n");
-  if (greeting !== PLACE_GREETING || line === undefined || rest.length === 0) return undefined;
-  try {
-    const parsed = placeLine.safeParse(JSON.parse(line));
-    return parsed.success ? { ...parsed.data, since: new Date(parsed.data.since) } : undefined;
-  } catch {
-    return undefined;
-  }
+  const said = readAnswer(text, PLACE_GREETING, placeLine);
+  return typeof said === "string" ? undefined : said;
 }
 
 /** Sorts waiting runs into the order they go. */
@@ -153,8 +145,7 @@ export function joinQueue(me: Waiter, options: QueueOptions): Queue {
   /** What each port's run last answered, and when. */
   const seen = new Map<number, { readonly place: Place; readonly at: number }>();
 
-  const answer = () =>
-    `${PLACE_GREETING}\n${JSON.stringify({ ...me, since: me.since.toISOString(), idleMs: Math.round(now() - movedAt) })}\n`;
+  const answer = () => answerText(PLACE_GREETING, { ...me, idleMs: Math.round(now() - movedAt) });
 
   const takePlace = async () => {
     for (const port of ports) {

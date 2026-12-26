@@ -1,6 +1,7 @@
 // What each heavy script in the root package.json runs (#2131): it claims the machine, waiting
-// its turn (runs go in the order they asked, #2906) while another heavy run holds it, then runs the script's own command, `<script>:run`,
-// and lets go when that ends (CLAUDE.md, _One heavy run at a time on a shared machine_).
+// its turn while another heavy run holds it (runs go in the order they asked, #2906), then runs the
+// script's own command, `<script>:run`, and lets go when that ends (CLAUDE.md, _One heavy run at a
+// time on a shared machine_).
 //
 // Usage (the root "check", "check:quick", "e2e", "e2e:packaged", "e2e:perf", "visual",
 // "visual:docker", "template-thumbnails" and "bench" scripts; "try-scaffolds" claims for itself):

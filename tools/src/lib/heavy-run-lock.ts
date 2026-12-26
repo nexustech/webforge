@@ -10,7 +10,16 @@ import {
   type Queue,
   type Waiter,
 } from "@webforge/tools/lib/heavy-run-places";
-import { type AskTimes, askPort, listenOn, portSchema } from "@webforge/tools/lib/heavy-run-port";
+import {
+  type AskTimes,
+  answerText,
+  answerTime,
+  askPort,
+  listenOn,
+  portSchema,
+  readAnswer,
+  runLine,
+} from "@webforge/tools/lib/heavy-run-port";
 import { type HeavyRun, scanMachine } from "@webforge/tools/lib/heavy-run-scan";
 import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
@@ -148,8 +157,7 @@ export class StrangerOnPortError extends Error {
     super(
       `${found} On Windows, \`netsh int ipv4 show excludedportrange protocol=tcp\` lists the ` +
         "ports the system has reserved. Set WEBFORGE_HEAVY_RUN_PORT to a free port, the same one " +
-        "in every session on this machine (and WEBFORGE_HEAVY_RUN_PLACES to a few more, " +
-        "comma-separated, for waiting runs to keep their order).",
+        "in every session on this machine.",
     );
     this.strangers = strangers;
   }
@@ -276,14 +284,21 @@ export function waitingLine(waiting: Waiting): string {
   }
 }
 
+/**
+ * {@link waitingKey} for a wait behind others. Not by the lock's holder: a slow answer from one, or
+ * the moment between two, is no news.
+ */
+function behindKey(ahead: readonly Waiter[]): string {
+  return `behind ${ahead.map((each) => each.pid).join(" ")}`;
+}
+
 /** What a wait is told again only when it changes, or as a reminder. */
 function waitingKey(waiting: Waiting): string {
   switch (waiting.kind) {
     case "held":
       return `held ${waiting.holder.pid} ${waiting.holder.started.toISOString()}`;
-    // Not by the holder: a slow answer from one, or the moment between two, is no news.
     case "behind":
-      return `behind ${waiting.ahead.map((each) => each.pid).join(" ")}`;
+      return behindKey(waiting.ahead);
     case "unanswered":
     case "skipping":
       return `${waiting.kind} ${waiting.port}`;
@@ -296,34 +311,14 @@ function waitingKey(waiting: Waiting): string {
   }
 }
 
-const holderLine = z.object({
-  run: z.string().min(1).max(200),
-  worktree: z
-    .string()
-    .max(260)
-    .regex(/^[^\\/]*$/, "a folder name, not a path"),
-  pid: z.number().int().nonnegative(),
-  started: z.iso.datetime({ offset: true }),
-  checking: z.boolean().optional(),
-});
+const holderLine = runLine.extend({ started: answerTime, checking: z.boolean().optional() });
 
 /** What an answer (the bytes a connection got, all of them) says about the port. */
 export function parseAnswer(text: string): Holding {
-  const lines = text.split("\n");
-  if (lines.length < 3) return { kind: "stranger", why: "it didn't answer as a heavy run does" };
-  if (lines[0] !== GREETING) return { kind: "stranger", why: "it answered something else" };
-  try {
-    const parsed = holderLine.safeParse(JSON.parse(lines[1] ?? ""));
-    if (!parsed.success) return { kind: "stranger", why: "its answer named no heavy run" };
-    const { checking, ...holder } = parsed.data;
-    return {
-      kind: "held",
-      holder: { ...holder, started: new Date(holder.started) },
-      ...(checking === true ? { checking } : {}),
-    };
-  } catch {
-    return { kind: "stranger", why: "its answer named no heavy run" };
-  }
+  const said = readAnswer(text, GREETING, holderLine);
+  if (typeof said === "string") return { kind: "stranger", why: said };
+  const { checking, ...holder } = said;
+  return { kind: "held", holder, ...(checking === true ? { checking } : {}) };
 }
 
 /**
@@ -403,11 +398,7 @@ type Listening = { readonly lock: Lock; readonly passed: () => void };
 /** Listens on the port as `holder`, or gives the error code that stopped it. */
 async function listen(holder: Holder, port: number): Promise<Listening | string> {
   let checking = true;
-  const listening = await listenOn(
-    port,
-    () =>
-      `${GREETING}\n${JSON.stringify({ ...holder, started: holder.started.toISOString(), checking })}\n`,
-  );
+  const listening = await listenOn(port, () => answerText(GREETING, { ...holder, checking }));
   if (typeof listening === "string") return listening;
   return {
     lock: { holder, port, release: listening.release },
@@ -600,12 +591,7 @@ export async function waitAndClaim(claimant: Claimant, options: WaitOptions): Pr
   const { run, worktree, pid } = claimant;
   const queue = joinQueue(
     { run, worktree: folderName(worktree), pid, since: new Date() },
-    {
-      ports: options.places,
-      connectMs: options.connectMs,
-      answerMs: options.answerMs,
-      ...(options.queuePollMs === undefined ? {} : { pollMs: options.queuePollMs }),
-    },
+    { ...options, ports: options.places, pollMs: options.queuePollMs ?? QUEUE_POLL_MS },
   );
   try {
     return await claimInTurn(claimant, queue, options);
@@ -639,18 +625,20 @@ async function claimInTurn(claimant: Claimant, queue: Queue, options: WaitOption
     }
   };
   let told: { readonly key: string; readonly at: number } | undefined;
+  const isNews = (key: string) =>
+    told === undefined || told.key !== key || Date.now() - told.at >= remindMs;
   const tell = (waiting: Waiting) => {
     const key = waitingKey(waiting);
-    if (told === undefined || told.key !== key || Date.now() - told.at >= remindMs) {
-      onWait(waiting);
-      told = { key, at: Date.now() };
-    }
+    if (!isNews(key)) return;
+    onWait(waiting);
+    told = { key, at: Date.now() };
   };
   const [least, most] = backOffMs;
   for (;;) {
     const ahead = await queue.ahead();
     if (ahead.length > 0) {
-      tell(await behind(ahead, options));
+      // The lock's holder is asked only when it will be named.
+      if (isNews(behindKey(ahead))) tell(await behind(ahead, options));
       await sleep(queuePollMs);
       continue;
     }

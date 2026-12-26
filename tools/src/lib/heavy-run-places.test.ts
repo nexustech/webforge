@@ -1,6 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import type { ChildProcess } from "node:child_process";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
@@ -12,7 +10,13 @@ import {
   waitAndClaim,
   waitingLine,
 } from "./heavy-run-lock.js";
-import { claimingEnv, freePort, freePorts, serverFactory } from "./heavy-run-lock.test-helper.js";
+import {
+  claimingEnv,
+  freePort,
+  freePorts,
+  serverFactory,
+  waiterFactory,
+} from "./heavy-run-lock.test-helper.js";
 import {
   HEAVY_RUN_PLACES,
   heavyRunPlaces,
@@ -161,13 +165,13 @@ describe("a place's answer and settings", () => {
     expect(parsePlace(said(place).replace(PLACE_GREETING, "webforge-heavy-run 1"))).toBeUndefined();
   });
 
-  it("takes the machine's places, the ones given, or none beside a lock on a port of its own", () => {
+  it("takes the machine's places, the ones given, or none", () => {
     expect(heavyRunPlaces({})).toBe(HEAVY_RUN_PLACES);
     expect(HEAVY_RUN_PLACES).toHaveLength(24);
-    expect(heavyRunPlaces({ WEBFORGE_HEAVY_RUN_PORT: "4000" })).toEqual([]);
-    expect(
-      heavyRunPlaces({ WEBFORGE_HEAVY_RUN_PORT: "4000", WEBFORGE_HEAVY_RUN_PLACES: "4001,4002" }),
-    ).toEqual([4001, 4002]);
+    // A lock on a port of its own keeps the queue.
+    expect(heavyRunPlaces({ WEBFORGE_HEAVY_RUN_PORT: "4000" })).toBe(HEAVY_RUN_PLACES);
+    expect(heavyRunPlaces({ WEBFORGE_HEAVY_RUN_PLACES: "0" })).toEqual([]);
+    expect(heavyRunPlaces({ WEBFORGE_HEAVY_RUN_PLACES: "4001,4002" })).toEqual([4001, 4002]);
     expect(() => heavyRunPlaces({ WEBFORGE_HEAVY_RUN_PLACES: "4001,x" })).toThrow(
       /WEBFORGE_HEAVY_RUN_PLACES must be port numbers/,
     );
@@ -187,32 +191,11 @@ describe("a place's answer and settings", () => {
   });
 });
 
-const LIB = pathToFileURL(join(import.meta.dirname, "heavy-run-lock.ts")).href;
-
-/** A process that waits its turn, prints "waiting" at its first wait and "claimed", and holds on. */
-const WAITER = `
-const { waitAndClaim } = await import(process.env.LIB);
-let told = false;
-await waitAndClaim(
-  { run: process.env.RUN, worktree: "tree", pid: process.pid },
-  {
-    ports: JSON.parse(process.env.PORTS),
-    places: JSON.parse(process.env.PLACES),
-    pollMs: 20,
-    queuePollMs: 40,
-    onWait: () => { if (!told) console.log("waiting"); told = true; },
-  },
-);
-console.log("claimed");
-setInterval(() => {}, 60_000);
-`;
-
 describe("waitAndClaim, in the order runs asked", () => {
   const server = serverFactory();
-  const children: ChildProcess[] = [];
+  const startWaiter = waiterFactory();
   const locks: Lock[] = [];
   afterEach(async () => {
-    for (const child of children.splice(0)) child.kill("SIGKILL");
     for (const lock of locks.splice(0)) await lock.release();
   });
 
@@ -225,23 +208,13 @@ describe("waitAndClaim, in the order runs asked", () => {
 
   /** Starts a waiting process, and gives it once it waits, in the queue. */
   async function waiting(run: string, port: number, places: readonly number[], order: string[]) {
-    const child = spawn(process.execPath, ["--input-type=module", "-e", WAITER], {
-      env: {
-        ...process.env,
-        LIB,
-        RUN: run,
-        PORTS: JSON.stringify([port]),
-        PLACES: JSON.stringify(places),
+    const { child, lines } = startWaiter([port], run, {
+      places,
+      onLine: ({ kind }) => {
+        if (kind === "claimed") order.push(run);
       },
-      stdio: ["ignore", "pipe", "inherit"],
     });
-    children.push(child);
-    let text = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      text += chunk.toString();
-      if (text.includes("claimed") && !order.includes(run)) order.push(run);
-    });
-    await expect.poll(() => text, POLL).toContain("waiting");
+    await expect.poll(() => lines.length, POLL).toBeGreaterThan(0);
     return child;
   }
 
@@ -412,7 +385,10 @@ describe("waitAndClaim, in the order runs asked", () => {
     void running.finally(() => {
       over = true;
     });
-    while (!over) seen.push(...(await waitingRuns(places)));
+    while (!over) {
+      seen.push(...(await waitingRuns(places)));
+      await new Promise((done) => setTimeout(done, POLL.interval));
+    }
     expect(await running).toBe(1);
     expect(seen).toEqual([]);
     expect(log.at(-1)).toBe("The static checks failed, so check never claimed the machine.");

@@ -9,6 +9,42 @@ import { z } from "zod";
 /** A port number, given as text or a number. */
 export const portSchema = z.coerce.number().int().min(1).max(65_535);
 
+/** What a heavy run's answer says of it, whether it holds the lock or waits: never a path. */
+export const runLine = z.object({
+  run: z.string().min(1).max(200),
+  worktree: z
+    .string()
+    .max(260)
+    .regex(/^[^\\/]*$/, "a folder name, not a path"),
+  pid: z.number().int().nonnegative(),
+});
+
+/** A time in an answer, read as a Date. */
+export const answerTime = z.iso.datetime({ offset: true }).transform((text) => new Date(text));
+
+/** An answer: its greeting line, then `said` as a line of JSON, its dates in ISO form. */
+export function answerText(greeting: string, said: object): string {
+  return `${greeting}\n${JSON.stringify(said)}\n`;
+}
+
+/** What an answer (the bytes a connection got, all of them) says, or why it isn't one. */
+export function readAnswer<Said extends object>(
+  text: string,
+  greeting: string,
+  schema: z.ZodType<Said>,
+): Said | string {
+  const lines = text.split("\n");
+  if (lines.length < 3) return "it didn't answer as a heavy run does";
+  if (lines[0] !== greeting) return "it answered something else";
+  try {
+    const parsed = schema.safeParse(JSON.parse(lines[1] ?? ""));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // Not JSON.
+  }
+  return "its answer named no heavy run";
+}
+
 /**
  * What an asker sends once connected. A heavy run ignores it; a program that waits for its client
  * to speak first (a web server, say) then answers it, and is known for something else.
@@ -20,8 +56,8 @@ const MOST_ANSWER = 1024;
 
 /** How long {@link askPort} waits: to connect (10 seconds), then for the answer (2 seconds). */
 export type AskTimes = {
-  readonly connectMs?: number | undefined;
-  readonly answerMs?: number | undefined;
+  readonly connectMs?: number;
+  readonly answerMs?: number;
 };
 
 /**
