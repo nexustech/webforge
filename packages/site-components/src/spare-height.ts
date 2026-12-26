@@ -11,11 +11,11 @@ import { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { marginClasses } from "./frame.js";
 import { onAnyDevice } from "./hidden-fields.js";
+import { leftOutBy } from "./left-out.js";
 import { withLook } from "./looks.js";
 import type { RenderContext, SpareHeight } from "./schema.js";
 import { sectionGroundOf } from "./section-ground.js";
 import { isShown } from "./shown-header.js";
-import { drawableIn } from "./stored-component.js";
 
 /** Whether `on` holds for the size a section's `box` (Space inside or outside) has on `side`, on any device. */
 const sizeOn = (box: unknown, side: "top" | "bottom", on: (size: BoxSize) => boolean) =>
@@ -44,13 +44,17 @@ const setsMargins = (code: string): boolean => SETS_MARGINS.test(code.replace(IN
 export const codeSetsMargins = (code: SiteCode | undefined): boolean =>
   code !== undefined && [code.css, code.js, code.head, code.bodyEnd].some(setsMargins);
 
-/** Whether a Custom Code element shown in `nodes`, at any depth, can change the sections' margins. */
-const elementSetsMargins = (nodes: readonly NodeDoc[]): boolean =>
+/**
+ * Whether a Custom Code element shown in `nodes`, at any depth, can change the sections' margins:
+ * not one in an item a build leaves out, which the canvas has too.
+ */
+const elementSetsMargins = (nodes: readonly NodeDoc[], library: ComponentLibrary): boolean =>
   nodes.some(
     (node) =>
       isShown(node) &&
+      leftOutBy(library.components, node) === undefined &&
       (setsMargins(ownCodeIn(node)?.code ?? "") ||
-        childListsOf(node).some(([, children]) => elementSetsMargins(children))),
+        childListsOf(node).some(([, children]) => elementSetsMargins(children, library))),
   );
 
 /**
@@ -88,12 +92,14 @@ export const keepsFlow = (
   page: SpareHeightPage,
   library: ComponentLibrary,
   context: SpareHeightContext,
-): boolean => sectionsKeepFlow(sectionsOf(page.content, library, context.looks), page, context);
+): boolean =>
+  sectionsKeepFlow(sectionsOf(page.content, library, context.looks), page, library, context);
 
 /** {@link keepsFlow}, of `page`'s sections already found. */
 const sectionsKeepFlow = (
   sections: ReturnType<typeof sectionsOf>,
   { content, header = [], footer = [] }: SpareHeightPage,
+  library: ComponentLibrary,
   { ownMargins }: SpareHeightContext,
 ): boolean =>
   ownMargins === true ||
@@ -106,7 +112,7 @@ const sectionsKeepFlow = (
       (sizeOn(values.margin, "top", leavesSpace) &&
         sizeOn(sections[at - 1]?.values.margin, "bottom", leavesSpace)),
   ) ||
-  [header, content, footer].some(elementSetsMargins);
+  [header, content, footer].some((nodes) => elementSetsMargins(nodes, library));
 
 /** Whether `margin` gives a section a top margin that `mt-auto` would replace, or lose to. */
 const holdsTop = (margin: unknown) =>
@@ -126,7 +132,7 @@ function sectionsOf(
   looks: RenderContext["looks"],
 ) {
   return content
-    .filter((node) => isShown(node) && drawableIn(library, node.type))
+    .filter((node) => isShown(node) && leftOutBy(library.components, node) === undefined)
     .flatMap((node, at) => {
       const def = library.components[node.type];
       if (def === undefined || BELOW_THE_FOOTER.has(node.type)) return [];
@@ -166,7 +172,7 @@ export function spareHeightOf(
   const last = sections.at(-1);
   const first = sections[lastPlain + 1];
   if (last === undefined || first === undefined) return undefined;
-  if (sectionsKeepFlow(sections, page, context)) return undefined;
+  if (sectionsKeepFlow(sections, page, library, context)) return undefined;
   if (lastPlain === -1) return { section: last.id, grows: true };
   return holdsTop(first.values.margin) ? undefined : { section: first.id, grows: false };
 }

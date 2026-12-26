@@ -8,6 +8,7 @@ import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
 import type { Assistant } from "./assistant-service.js";
 import { ACCOUNT_FILE } from "./copilot/fake-runtime-process.test-helper.js";
+import type { CopilotHolder } from "./copilot-holder.js";
 import { COPILOT_TOKEN, copilotService } from "./copilot-service.test-helper.js";
 import { noNetwork } from "./fake-github.test-helper.js";
 
@@ -65,9 +66,9 @@ describe("Copilot's models (6.37c)", () => {
   });
 
   it("start the runtime at the first need, and not with the service", async () => {
-    const { service, runtime } = await setUp();
+    const { service, copilot, runtime } = await setUp();
     await service.status();
-    await service.copilot.sweep();
+    await copilot.sweep();
     expect(runtime.starts()).toEqual([]);
     await Promise.all([service.models(), service.models()]);
     await service.models();
@@ -188,38 +189,38 @@ describe("Copilot's models (6.37c)", () => {
 });
 
 describe("the end of Copilot's runtime (6.37c)", () => {
-  it.each<[string, (service: Assistant) => unknown]>([
+  it.each<[string, (service: Assistant, copilot: CopilotHolder) => unknown]>([
     ["a sign-out", (service) => service.gitHubSignOut()],
     ["a turn-off", (service) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION)],
     ["another provider", (service) => service.update({ provider: { kind: "openrouter" } })],
-    ["quitting", (service) => service.copilot.stop()],
+    ["quitting", (_service, copilot) => copilot.stop()],
   ])("comes at once with %s, and takes its folder", async (_what, ending) => {
-    const { service, runtime, dir } = await setUp();
+    const { service, copilot, runtime, dir } = await setUp();
     await service.models();
     expect(runtime.running()).toHaveLength(1);
-    await ending(service);
+    await ending(service, copilot);
     await expect.poll(runtime.running).toEqual([]);
     await expect.poll(() => readdirSync(join(dir, "copilot-runs"))).toEqual([]);
   });
 
   it("loads none of the runtime's code when none was started", async () => {
-    const { service, runtime } = await setUp();
+    const { service, copilot, runtime } = await setUp();
     const before = loaded.runtime;
     vi.resetModules();
     await service.update({ provider: { kind: "openrouter" } });
     await service.gitHubSignOut();
     await service.setEnabled(false, ASSISTANT_CONSENT_VERSION);
-    await service.copilot.stop();
+    await copilot.stop();
     expect(loaded.runtime).toBe(before);
     expect(runtime.starts()).toEqual([]);
   });
 
   it("has removed who was signed in by the time a quit goes on", async () => {
-    const { service, dir } = await setUp();
+    const { service, copilot, dir } = await setUp();
     await service.models();
     const [run = ""] = readdirSync(join(dir, "copilot-runs"));
     expect(existsSync(accountIn(dir, run))).toBe(true);
-    await service.copilot.stop();
+    await copilot.stop();
     // Not waited for here: Webforge ends as the stop does (`app-lifecycle.ts`).
     expect(readdirSync(join(dir, "copilot-runs"))).toEqual([]);
   });
@@ -249,10 +250,10 @@ describe("what a crash left of Copilot's runtime (6.37c)", () => {
     ],
     ["the assistant turned off", { signedIn: false, consent: false }, () => undefined],
   ])("goes at Webforge's next start with %s, starting nothing", async (_what, given, before) => {
-    const { service, runtime, dir } = await setUp(given);
+    const { service, copilot, runtime, dir } = await setUp(given);
     await before(service);
     crashLeft(dir);
-    await service.copilot.sweep();
+    await copilot.sweep();
     expect(readdirSync(join(dir, "copilot-runs"))).toEqual([]);
     expect(runtime.starts()).toEqual([]);
   });
@@ -261,8 +262,8 @@ describe("what a crash left of Copilot's runtime (6.37c)", () => {
     ["a sign-out", (service) => service.gitHubSignOut()],
     ["a turn-off", (service) => service.setEnabled(false, ASSISTANT_CONSENT_VERSION)],
   ])("goes at once with %s, though the start's own removal has been", async (_what, ending) => {
-    const { service, dir } = await setUp();
-    await service.copilot.sweep();
+    const { service, copilot, dir } = await setUp();
+    await copilot.sweep();
     // As one Windows held at the start: still there after it.
     crashLeft(dir);
     await service.models();

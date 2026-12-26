@@ -5,17 +5,18 @@ import { afterEach } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
 import { MARKER } from "../log-capture.test-helper.js";
 import { COPILOT_KEY } from "./assistant-providers.js";
-import type { Assistant, AssistantServiceOptions } from "./assistant-service.js";
+import type { AssistantServiceOptions } from "./assistant-service.js";
 import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
 import type { RuntimePlan } from "./copilot/fake-runtime-process.test-helper.js";
 import { fakeGitHub, gitHubService } from "./fake-github.test-helper.js";
 import { keptAs } from "./github-tokens.js";
+import type { ServiceWithCopilot } from "./service-with-copilot.test-helper.js";
 
 // Before the hook below, so each service has stopped by the time its folder goes.
 const tempDir = tempDirFactory("webforge-copilot-");
-const open: Assistant[] = [];
+const open: ServiceWithCopilot["copilot"][] = [];
 afterEach(async () => {
-  await Promise.all(open.splice(0).map((service) => service.copilot.stop()));
+  await Promise.all(open.splice(0).map((copilot) => copilot.stop()));
 });
 
 /** The token to use of the pair {@link signInToCopilot} keeps. */
@@ -80,10 +81,10 @@ export async function copilotService(
   const gitHub = fakeGitHub();
   const runtime = fakeRuntime(join(root, "program"), plan);
   const given = { offered, copilotPath: runtime.path };
-  const { service, events } = gitHubService(dir, credentials, gitHub, given, replies);
-  open.push(service);
+  const { service, copilot, events } = gitHubService(dir, credentials, gitHub, given, replies);
+  open.push(copilot);
   await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
   chooseCopilot(dir, consent);
   if (signedIn) await signInToCopilot(credentials, hoursLeft);
-  return { service, events, credentials, gitHub, runtime, dir };
+  return { service, copilot, events, credentials, gitHub, runtime, dir };
 }

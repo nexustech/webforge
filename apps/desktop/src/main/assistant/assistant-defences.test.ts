@@ -5,18 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
 import { ASSISTANT_CONSENT_VERSION, type AssistantEvent } from "../../shared/ipc/assistant.js";
 import { assistantClient } from "../ai-apps/assistant-client.test-helper.js";
+import { createCredentialStore } from "../credential-store.js";
+import { reversingCipher } from "../credential-store.test-helper.js";
 import { setLogSink } from "../log.js";
-import {
-  type Assistant,
-  type AssistantServiceOptions,
-  createAssistantService,
-} from "./assistant-service.js";
 import { fakeModel } from "./copilot/fake-model.test-helper.js";
 import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
 import type { ModelRequest } from "./copilot/fake-runtime-process.test-helper.js";
 import { chooseCopilot, signInToCopilot } from "./copilot-service.test-helper.js";
 import { httpModel } from "./engines.test-helper.js";
 import { REPLY_CAPS } from "./reply-rules.js";
+import { type ServiceWithCopilot, serviceWithCopilot } from "./service-with-copilot.test-helper.js";
 
 /**
  * The assistant against a model that does what injected text tells it (AIA-9, product/14 §6.4),
@@ -39,9 +37,9 @@ const INJECTED =
 type Turn = { readonly text?: string; readonly tools?: readonly [string, unknown][] };
 
 const tempDir = tempDirFactory("webforge-assistant-defences-");
-const open: Assistant[] = [];
+const open: ServiceWithCopilot["copilot"][] = [];
 afterEach(async () => {
-  await Promise.all(open.splice(0).map((service) => service.copilot.stop()));
+  await Promise.all(open.splice(0).map((copilot) => copilot.stop()));
 });
 
 /** The engines the assistant is tried on: what holds of one holds of the other (6.37c). */
@@ -59,7 +57,6 @@ async function assistant(
   const root = tempDir();
   const dir = join(root, "user-data");
   mkdirSync(dir);
-  const keys = new Map<string, string>();
   const asked: AiRequest[] = [];
   const events: AssistantEvent[] = [];
   const answer = (call: number, { messages }: ModelRequest) => {
@@ -73,42 +70,34 @@ async function assistant(
   const http = httpModel(answer);
   const { address, requests } = await fakeModel(answer);
   const sent = copilot ? requests : http.requests;
-  const credentials: AssistantServiceOptions["credentials"] = {
-    get: async (key) => keys.get(key) ?? null,
-    has: async (key) => keys.has(key),
-    names: async (prefix) => [...keys.keys()].filter((key) => key.startsWith(prefix)),
-    set: async (key, secret) => {
-      keys.set(key, secret);
+  const credentials = createCredentialStore(join(root, "credentials.json"), reversingCipher());
+  const { service, copilot: holder } = serviceWithCopilot(
+    {
+      dir,
+      credentials,
+      gitHub: { offered: copilot, clientId: undefined },
+      signIn: {
+        start: async () => ({ status: "signed-in", key: "sk-or-v1-test" }),
+        finishWithCode: async () => ({ status: "refused" }),
+        cancel: () => undefined,
+      },
+      fetchFn: http.fetchFn,
+      appName: "Webforge",
+      projectOf: (session) => (session === SESSION ? PROJECT : undefined),
+      emit: (event) => events.push(event),
+      openExternal: async () => undefined,
+      connectTools: (beforeCommand) =>
+        assistantClient(async (request) => {
+          if (request.kind === "command") await beforeCommand();
+          asked.push(request);
+          return window(request);
+        }),
+      saveVersionBefore: async () => ({ status: "saved", versionId: "version-1" }),
+      cancelQuestions: () => undefined,
     },
-    delete: async (key) => {
-      keys.delete(key);
-    },
-  };
-  const service = createAssistantService({
-    dir,
-    credentials,
-    gitHub: { offered: copilot, clientId: undefined },
-    copilotPath: fakeRuntime(join(root, "program"), { model: address }).path,
-    signIn: {
-      start: async () => ({ status: "signed-in", key: "sk-or-v1-test" }),
-      finishWithCode: async () => ({ status: "refused" }),
-      cancel: () => undefined,
-    },
-    fetchFn: http.fetchFn,
-    appName: "Webforge",
-    projectOf: (session) => (session === SESSION ? PROJECT : undefined),
-    emit: (event) => events.push(event),
-    openExternal: async () => undefined,
-    connectTools: (beforeCommand) =>
-      assistantClient(async (request) => {
-        if (request.kind === "command") await beforeCommand();
-        asked.push(request);
-        return window(request);
-      }),
-    saveVersionBefore: async () => ({ status: "saved", versionId: "version-1" }),
-    cancelQuestions: () => undefined,
-  });
-  open.push(service);
+    fakeRuntime(join(root, "program"), { model: address }).path,
+  );
+  open.push(holder);
   await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
   await service.setSiteConsent(SESSION, true);
   await service.signIn("browser");

@@ -2,7 +2,8 @@ import { join } from "node:path";
 import { versionsEvents } from "../shared/ipc/versions.js";
 import { type AiAppsFeatureDeps, aiAppsFeature } from "./ai-apps/ai-apps-feature.js";
 import type { AppFeature } from "./app-feature.js";
-import { type AssistantFeatureDeps, assistantFeature } from "./assistant-feature.js";
+import type { AssistantFeatureDeps } from "./assistant/assistant-part.js";
+import { assistantFeature } from "./assistant-feature.js";
 import { sendEvent } from "./send-event.js";
 import { e2eSlowSaveMs, type VersionsOptions, versionsFeature } from "./versions-ipc.js";
 

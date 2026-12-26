@@ -155,6 +155,24 @@ export function removeNode(nodes: NodeDoc[], id: string): boolean {
 }
 
 /**
+ * `node` with each list of nodes in its slots ({@link childListsOf}) as `change` makes it, which
+ * gives a list back itself when nothing in it changes. `node` itself when none does.
+ */
+export function withChildLists(
+  node: NodeDoc,
+  change: (nodes: readonly NodeDoc[]) => readonly NodeDoc[],
+): NodeDoc {
+  let props: Record<string, unknown> | undefined;
+  for (const [name, children] of childListsOf(node)) {
+    const next = change(children);
+    if (next === children) continue;
+    props ??= { ...node.props };
+    props[name] = next;
+  }
+  return props === undefined ? node : { ...node, props: props as NodeDoc["props"] };
+}
+
+/**
  * `nodes` as `change` makes each of them, the nodes in their slots ({@link childListsOf}) changed
  * first, or left out, with everything in it, where `change` gives `undefined`. Only what changes is
  * new: a node `change` gives back as it was, with nothing below it changed, is kept, and so are
@@ -168,15 +186,7 @@ export function mapNodes(
   let changed = false;
   const next: NodeDoc[] = [];
   for (const node of nodes) {
-    let props: Record<string, unknown> | undefined;
-    for (const [name, children] of childListsOf(node)) {
-      const mapped = mapNodes(children, change);
-      if (mapped === children) continue;
-      props ??= { ...node.props };
-      props[name] = mapped;
-    }
-    const given = props === undefined ? node : { ...node, props: props as NodeDoc["props"] };
-    const result = change(given);
+    const result = change(withChildLists(node, (children) => mapNodes(children, change)));
     if (result !== node) changed = true;
     if (result !== undefined) next.push(result);
   }

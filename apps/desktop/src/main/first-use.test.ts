@@ -42,4 +42,41 @@ describe("firstUse (#2884)", () => {
     expect(await used.get()).toBe(part);
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it("runs work in the order it was asked for, its load's own way of asking or not", async () => {
+    const arriving = Promise.withResolvers<string>();
+    const used = firstUse(() => arriving.promise);
+    const order: string[] = [];
+    const note = (name: string) => () => void order.push(name);
+    used.runIfAsked(note("before anything was asked for"));
+    const all = [
+      used.run(note("a call")),
+      used.runIfAsked(note("its end")),
+      used.get().then(note("a wait")),
+      used.run(note("the next call")),
+    ];
+    arriving.resolve("part");
+    await Promise.all(all);
+    expect(order).toEqual(["a call", "its end", "a wait", "the next call"]);
+
+    // Loaded: each runs at once.
+    expect(used.run((part) => part.length)).toBe(4);
+    used.runIfAsked(note("at once"));
+    expect(order.at(-1)).toBe("at once");
+  });
+
+  it("does nothing once a load fails for work that only follows one, and starts none", async () => {
+    const load = vi.fn<() => Promise<object>>().mockRejectedValue(new Error("No file"));
+    const used = firstUse(load);
+    const work = vi.fn();
+    used.runIfAsked(work);
+    expect(load).not.toHaveBeenCalled();
+    const asked = used.run(work);
+    used.runIfAsked(work);
+    await expect(asked).rejects.toThrow("No file");
+    used.runIfAsked(work);
+    await new Promise((done) => setImmediate(done));
+    expect(work).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledOnce();
+  });
 });

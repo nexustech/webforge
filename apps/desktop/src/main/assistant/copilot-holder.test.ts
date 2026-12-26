@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeRuntime } from "./copilot/fake-runtime.test-helper.js";
+import type { TokenSource } from "./copilot/token-source.js";
 import { madeUpTokens } from "./copilot/token-source.test-helper.js";
 import { type CopilotHolder, createCopilotHolder } from "./copilot-holder.js";
 import { replyRequest, toolLayer } from "./tool-layer.test-helper.js";
@@ -36,14 +37,19 @@ afterEach(async () => {
 });
 
 describe("Copilot's holder (6.37c)", () => {
-  it.each<[string, (holder: CopilotHolder) => Promise<{ readonly status: string }>]>([
-    ["a list", (holder) => holder.models()],
-    ["a reply", (holder) => holder.engine("a").runReply(replyRequest(toolLayer({}).client))],
+  it.each<
+    [string, (holder: CopilotHolder, tokens: TokenSource) => Promise<{ readonly status: string }>]
+  >([
+    ["a list", (holder, tokens) => holder.models(tokens)],
+    [
+      "a reply",
+      (holder, tokens) => holder.engine("a", tokens).runReply(replyRequest(toolLayer({}).client)),
+    ],
     [
       "a draft",
-      (holder) =>
+      (holder, tokens) =>
         holder
-          .engine("a")
+          .engine("a", tokens)
           .runDraft(
             { kind: "rewrite", how: "shorter", text: "We bake every day." },
             { signal: new AbortController().signal, countCutCost: async () => undefined },
@@ -57,17 +63,15 @@ describe("Copilot's holder (6.37c)", () => {
     const asked = Promise.withResolvers<void>();
     const { promise: token, resolve } =
       Promise.withResolvers<Awaited<ReturnType<typeof madeUpTokens.token>>>();
-    const holder = createCopilotHolder({
+    const holder = createCopilotHolder({ userData, path: runtime.path });
+    open.push(holder);
+    const answer = ask(holder, {
       ...madeUpTokens,
-      userData,
-      path: runtime.path,
       token: () => {
         asked.resolve();
         return token;
       },
     });
-    open.push(holder);
-    const answer = ask(holder);
     await asked.promise;
     await holder.stop();
     resolve(await madeUpTokens.token());
@@ -75,17 +79,19 @@ describe("Copilot's holder (6.37c)", () => {
     expect(runtime.starts()).toEqual([]);
   });
 
-  it.each<[string, (holder: CopilotHolder, signal: AbortSignal) => Promise<unknown>]>([
+  it.each<
+    [string, (holder: CopilotHolder, tokens: TokenSource, signal: AbortSignal) => Promise<unknown>]
+  >([
     [
       "a reply",
-      (holder, signal) =>
-        holder.engine("a").runReply(replyRequest(toolLayer({}).client, { signal })),
+      (holder, tokens, signal) =>
+        holder.engine("a", tokens).runReply(replyRequest(toolLayer({}).client, { signal })),
     ],
     [
       "a draft",
-      (holder, signal) =>
+      (holder, tokens, signal) =>
         holder
-          .engine("a")
+          .engine("a", tokens)
           .runDraft(
             { kind: "rewrite", how: "shorter", text: "We bake every day." },
             { signal, countCutCost: async () => undefined },
@@ -97,26 +103,42 @@ describe("Copilot's holder (6.37c)", () => {
     const { promise: fetched, resolve } = Promise.withResolvers<void>();
     const asked = vi.fn();
     const holder = createCopilotHolder({
-      ...{ ...madeUpTokens, userData: join(dir, "user-data"), path: runtime.path },
+      userData: join(dir, "user-data"),
+      path: runtime.path,
+    });
+    const tokens: TokenSource = {
+      ...madeUpTokens,
       token: async () => {
         asked();
         await fetched;
         return madeUpTokens.token();
       },
-    });
+    };
     open.push(holder);
     folders.order.length = 0;
     const stop = new AbortController();
-    const answer = ask(holder, stop.signal);
+    const answer = ask(holder, tokens, stop.signal);
     await vi.waitFor(() => expect(asked).toHaveBeenCalled());
     stop.abort();
     await answer;
     resolve();
     // A start makes its folder first, within a turn of the token: a second list shows it's past.
-    await holder.models();
+    await holder.models(tokens);
     expect(folders.order.filter((each) => each === "made")).toHaveLength(1);
     expect(runtime.starts()).toHaveLength(1);
     expect(asked).toHaveBeenCalledTimes(3);
+  });
+
+  it("starts nothing for a list asked for as Webforge quits", async () => {
+    const dir = tempDir();
+    const runtime = fakeRuntime(join(dir, "program"));
+    const holder = createCopilotHolder({
+      userData: join(dir, "user-data"),
+      path: runtime.path,
+    });
+    await holder.stop();
+    expect((await holder.models(madeUpTokens)).status).not.toBe("ok");
+    expect(runtime.starts()).toEqual([]);
   });
 
   it("starts the next run only once a sign-out has removed every folder, and keeps its own", async () => {
@@ -124,15 +146,18 @@ describe("Copilot's holder (6.37c)", () => {
     const userData = join(dir, "user-data");
     const left = join(userData, "copilot-runs", "left");
     const runtime = fakeRuntime(join(dir, "program"));
-    const holder = createCopilotHolder({ ...madeUpTokens, userData, path: runtime.path });
+    const holder = createCopilotHolder({
+      userData,
+      path: runtime.path,
+    });
     open.push(holder);
-    await holder.models();
+    await holder.models(madeUpTokens);
     mkdirSync(left);
     folders.order.length = 0;
     folders.removalMs = 300;
     // Signed in again before the removal is over.
     const cleared = holder.clear();
-    const list = await holder.models();
+    const list = await holder.models(madeUpTokens);
     expect(list.status).toBe("ok");
     await cleared;
     expect(folders.order).toEqual(["left ones removed", "made"]);

@@ -1,13 +1,16 @@
 // The benchmarks' regression gate (5.1, ADR 0022): compares the results `pnpm bench` wrote for two
-// commits, run in interleaved rounds on one machine (base, head, base, head).
+// commits, run in interleaved rounds on one machine (base, head, base, head, and so on).
 //
 // Usage (CI's Benchmarks job):
 //   node tools/src/compare-bench.ts --thresholds bench/thresholds.json \
-//     --base <round 1's results> <round 2's results> --head <round 1's results> <round 2's results>
+//     --base <each round's results> --head <each round's results>
 //
-// A benchmark regressed only when the head is too slow against the base in every round, and its
-// best median is too slow against the base's best: one lucky-fast base run, or a drift between
-// runs, can't fail CI alone.
+// A benchmark is judged by its fastest sample, not its median: the same code runs at more than one
+// speed on a shared runner, and which one a short benchmark's median shows is chance (#2798). It
+// regressed only when the head is too slow against the base in every round, and its best round is
+// too slow against the base's best: one lucky-fast base run, or a process that ran slowly from
+// start to end, can't fail CI alone. A benchmark whose medians alone are too slow in every round
+// gets a warning, as the fastest sample leaves out work that only some of its runs do.
 //
 // Only like is compared with like (#2226): runs whose benchmarks were bundled (ADR 0022 decision
 // 5), or runs that weren't. The one mix that passes is a base through vitest's module runner
@@ -26,8 +29,8 @@ import { z } from "zod";
 /** How much slower a benchmark may be, and the slowdown in milliseconds under which it never counts. */
 export type Threshold = { readonly regression: number; readonly noiseMs: number };
 
-/** The default: more than 20% slower (standards §5), and by at least 0.1 ms. */
-export const DEFAULT_THRESHOLD: Threshold = { regression: 0.2, noiseMs: 0.1 };
+/** The default: more than 20% slower (standards §5), and by at least 0.05 ms. */
+export const DEFAULT_THRESHOLD: Threshold = { regression: 0.2, noiseMs: 0.05 };
 
 const thresholdsSchema = z.record(
   z.string(),
@@ -48,20 +51,35 @@ export function parseThresholds(json: string): Thresholds {
   return (name) => own[name] ?? DEFAULT_THRESHOLD;
 }
 
-/** Each result in a run's results folder, by its benchmark's name (the file's, less `.json`). */
+/**
+ * Each result in a run's results folder, by its benchmark's name (the file's, less `.json`). One
+ * without the figures the gate reads throws, naming its file, so it can't pass as a fast one.
+ */
 function results(dir: string): [string, z.infer<typeof benchResultSchema>][] {
   return readdirSync(dir)
     .filter((file) => file.endsWith(".json"))
     .sort()
-    .map((file) => [
-      basename(file, ".json"),
-      benchResultSchema.parse(JSON.parse(readFileSync(join(dir, file), "utf8"))),
-    ]);
+    .map((file) => {
+      const path = join(dir, file);
+      const result = benchResultSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+      if (!result.success) {
+        throw new Error(`${path} isn't a benchmark's result: ${z.prettifyError(result.error)}`);
+      }
+      return [basename(file, ".json"), result.data];
+    });
 }
 
-/** The median of each benchmark in a run's results folder, by its name. */
-export function readRun(dir: string): Map<string, number> {
-  return new Map(results(dir).map(([name, { latency }]) => [name, latency.p50 ?? latency.mean]));
+/** One run's figures for a benchmark, in milliseconds. */
+export type Timing = { readonly fastest: number; readonly median: number };
+
+/** The timing of each benchmark in a run's results folder, by its name. */
+export function readRun(dir: string): Map<string, Timing> {
+  return new Map(
+    results(dir).map(([name, { latency }]) => [
+      name,
+      { fastest: latency.min, median: latency.p50 ?? latency.mean },
+    ]),
+  );
 }
 
 /**
@@ -78,23 +96,42 @@ export function slower(head: number, base: number, threshold: Threshold): boolea
   return head > base * (1 + threshold.regression) && head - base >= threshold.noiseMs;
 }
 
-/** One benchmark compared across the rounds. */
+/** One figure of a benchmark, its fastest sample or its median, compared across the rounds. */
+type Figure = {
+  /** Each round's base and head, in milliseconds. */
+  readonly rounds: readonly { readonly base: number; readonly head: number }[];
+  /** The best (lowest) round of each side. */
+  readonly best: { readonly base: number; readonly head: number };
+  /** Whether the head is too slow in every round, and at its best. */
+  readonly slower: boolean;
+};
+
+/** One benchmark compared across the rounds: `fastest` is the gate, `median` only a warning. */
 export type Comparison = {
   readonly name: string;
-  /** Each round's base and head medians, in milliseconds. */
-  readonly rounds: readonly { readonly base: number; readonly head: number }[];
-  /** The best (lowest) median of each side. */
-  readonly best: { readonly base: number; readonly head: number };
-  readonly regressed: boolean;
+  readonly fastest: Figure;
+  readonly median: Figure;
 };
+
+function compareFigure(rounds: Figure["rounds"], threshold: Threshold): Figure {
+  const best = {
+    base: Math.min(...rounds.map((round) => round.base)),
+    head: Math.min(...rounds.map((round) => round.head)),
+  };
+  return {
+    rounds,
+    best,
+    slower: [best, ...rounds].every((each) => slower(each.head, each.base, threshold)),
+  };
+}
 
 /**
  * Compares the head's runs with the base's, round by round (`base[i]` was run just before
  * `head[i]`). A benchmark only one side has is left out: a new one has no baseline yet.
  */
 export function compareRuns(
-  base: readonly Map<string, number>[],
-  head: readonly Map<string, number>[],
+  base: readonly Map<string, Timing>[],
+  head: readonly Map<string, Timing>[],
   thresholds: Thresholds,
 ): Comparison[] {
   if (base.length !== head.length || base.length === 0) {
@@ -104,33 +141,31 @@ export function compareRuns(
     [...base, ...head].every((run) => run.has(name)),
   );
   return names.map((name) => {
-    const rounds = base.map((run, index) => ({
-      base: run.get(name) ?? 0,
-      head: head[index]?.get(name) ?? 0,
-    }));
-    const best = {
-      base: Math.min(...rounds.map((round) => round.base)),
-      head: Math.min(...rounds.map((round) => round.head)),
-    };
-    const threshold = thresholds(name);
-    const regressed =
-      slower(best.head, best.base, threshold) &&
-      rounds.every((round) => slower(round.head, round.base, threshold));
-    return { name, rounds, best, regressed };
+    const compare = (figure: keyof Timing) =>
+      compareFigure(
+        base.map((run, index) => ({
+          base: run.get(name)?.[figure] ?? 0,
+          head: head[index]?.get(name)?.[figure] ?? 0,
+        })),
+        thresholds(name),
+      );
+    return { name, fastest: compare("fastest"), median: compare("median") };
   });
 }
 
 /**
- * The comparison as a table for the log: each round's ratio, and the verdict. Runs that can't be
- * compared (`gated` false) are shown as timed, with no verdict.
+ * The comparison as a table for the log: the verdict, then the fastest samples' and the medians'
+ * best rounds and each round's ratio. Runs that can't be compared (`gated` false) are shown as
+ * timed, with no verdict.
  */
 export function formatComparison(comparisons: readonly Comparison[], gated = true): string {
   const ms = (value: number) => `${value.toFixed(value < 1 ? 3 : 1)} ms`;
   const ratio = (head: number, base: number) => (base === 0 ? "–" : `×${(head / base).toFixed(2)}`);
-  const lines = comparisons.map((each) => {
-    const rounds = each.rounds.map((round) => ratio(round.head, round.base)).join(" ");
-    const verdict = !gated ? "timed" : each.regressed ? "REGRESSED" : "ok";
-    return `${verdict.padEnd(9)} ${each.name.padEnd(24)} best ${ms(each.best.head)} against ${ms(each.best.base)}, rounds ${rounds}`;
+  const figure = ({ best, rounds }: Figure) =>
+    `${ms(best.head)} against ${ms(best.base)}, rounds ${rounds.map((round) => ratio(round.head, round.base)).join(" ")}`;
+  const lines = comparisons.map(({ name, fastest, median }) => {
+    const verdict = !gated ? "timed" : fastest.slower ? "REGRESSED" : "ok";
+    return `${verdict.padEnd(9)} ${name.padEnd(24)} fastest ${figure(fastest)}; median ${figure(median)}`;
   });
   return lines.join("\n");
 }
@@ -151,7 +186,7 @@ function foldersAfter(args: readonly string[], flag: string): string[] {
 export function compareFromArgs(args: readonly string[]): {
   readonly ok: boolean;
   readonly report: string;
-  /** Said on the run's page as well: the gate was skipped. */
+  /** Said on the run's page as well: the gate was skipped, or only medians were too slow. */
   readonly warning?: string;
 } {
   const [thresholdsFile] = foldersAfter(args, "--thresholds");
@@ -187,14 +222,21 @@ export function compareFromArgs(args: readonly string[]): {
         `written without measure() isn't marked bundled (#2226, ADR 0022 decision 5).\n\n${table}`,
     };
   }
-  const regressed = comparisons.filter((each) => each.regressed);
-  const report = formatComparison(comparisons);
-  return regressed.length === 0
-    ? { ok: true, report }
-    : {
-        ok: false,
-        report: `${report}\n\n${regressed.length} benchmark(s) slower than the base in every round (ADR 0022): ${regressed.map((each) => each.name).join(", ")}`,
-      };
+  const names = (some: readonly Comparison[]) => some.map((each) => each.name).join(", ");
+  const regressed = comparisons.filter((each) => each.fastest.slower);
+  const byMedian = comparisons.filter((each) => each.median.slower && !each.fastest.slower);
+  const warning =
+    byMedian.length === 0
+      ? undefined
+      : `${byMedian.length} benchmark(s) slower than the base in every round by the median, though not by the fastest sample, so not failed (ADR 0022): ${names(byMedian)}`;
+  const failure =
+    regressed.length === 0
+      ? undefined
+      : `${regressed.length} benchmark(s) slower than the base in every round (ADR 0022): ${names(regressed)}`;
+  const report = [formatComparison(comparisons), warning, failure]
+    .filter((part) => part !== undefined)
+    .join("\n\n");
+  return { ok: regressed.length === 0, report, ...(warning === undefined ? {} : { warning }) };
 }
 
 if (import.meta.main) {

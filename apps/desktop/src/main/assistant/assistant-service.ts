@@ -28,7 +28,7 @@ import {
   monthOf,
 } from "./assistant-settings.js";
 import { consentedTokens } from "./copilot/token-source.js";
-import { type CopilotHolder, createCopilotHolder } from "./copilot-holder.js";
+import type { CopilotHolder } from "./copilot-holder.js";
 import { endpointFor } from "./endpoint.js";
 import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
 
@@ -41,7 +41,7 @@ import type { OpenRouterSignIn } from "./openrouter-sign-in.js";
  */
 
 /**
- * What the service is built with: in the app, `assistant-feature.ts` gives Electron's. What the
+ * What the service is built with: in the app, `assistant-part.ts` gives Electron's. What the
  * replies are built with is documented on `AssistantRepliesOptions`.
  */
 export type AssistantServiceOptions = Pick<
@@ -59,8 +59,8 @@ export type AssistantServiceOptions = Pick<
   readonly signIn: OpenRouterSignIn;
   /** GitHub's sign-in (6.37b), documented on `AssistantKeysOptions`. */
   readonly gitHub: Omit<AssistantKeysOptions["gitHub"], "signedOut">;
-  /** Where Copilot's runtime is, for a test's stand-in: its own place, without one. */
-  readonly copilotPath?: () => string;
+  /** Copilot's runtime (6.37c), which `assistantFeature` makes and stops. */
+  readonly copilot: Pick<CopilotHolder, "models" | "engine" | "chosen" | "clear">;
   /** The app's name, for OpenRouter's title header: it carries no content. */
   readonly appName: string;
   readonly now?: () => Date;
@@ -74,8 +74,6 @@ export type AssistantServiceOptions = Pick<
 export type Assistant = AssistantService &
   Pick<AssistantReplies, "endAll"> &
   Pick<AssistantKeys, "endGitHubSignIn" | "freshGitHubToken" | "gitHubTokenRefused"> & {
-    /** Copilot's runtime (6.37c): its left folders swept once the window is open, and its stop. */
-    readonly copilot: Pick<CopilotHolder, "sweep" | "stop">;
     /** Each site's conversation, by its project id, in memory only (§6): the replies keep it. */
     readonly conversations: Map<string, ConversationTurn[]>;
     /**
@@ -96,15 +94,21 @@ const consentedTo = (file: AssistantFile, reach: ConsentReach) =>
 
 /** The assistant's service in main (see the top of this file). */
 export function createAssistantService(options: AssistantServiceOptions): Assistant {
-  const copilot = createCopilotHolder({
-    userData: options.dir,
-    ...(options.copilotPath === undefined ? {} : { path: options.copilotPath }),
-    ...consentedTokens(gitHubConsented, {
-      fresh: () => keys.freshGitHubToken(),
-      refused: (token, failure) => keys.gitHubTokenRefused(token, failure),
-    }),
+  const { copilot } = options;
+  // The person's GitHub tokens, for Copilot's runtime: given only once the consent is read (6.37c).
+  const tokens = consentedTokens(gitHubConsented, {
+    fresh: () => keys.freshGitHubToken(),
+    refused: (token, failure) => keys.gitHubTokenRefused(token, failure),
   });
-  const providerOf = providersWith(options.gitHub.offered ? copilot : undefined);
+  const providerOf = providersWith(
+    options.gitHub.offered
+      ? {
+          models: () => copilot.models(tokens),
+          engine: (model) => copilot.engine(model, tokens),
+          chosen: copilot.chosen,
+        }
+      : undefined,
+  );
   const settings = createAssistantSettings({
     dir: options.dir,
     now: options.now ?? (() => new Date()),
@@ -238,7 +242,6 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
     endGitHubSignIn: keys.endGitHubSignIn,
     freshGitHubToken: keys.freshGitHubToken,
     gitHubTokenRefused: keys.gitHubTokenRefused,
-    copilot,
     setKey: keys.setKey,
     models: keys.models,
     siteConsent: settings.siteConsent,
