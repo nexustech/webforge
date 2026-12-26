@@ -370,7 +370,9 @@ export async function startReply(
         // the model is asked for them, so the person isn't left with buttons under an empty reply.
         const onlySuggests = calls.every((each) => each.function.name === SUGGEST_TOOL);
         const wordless = onlySuggests && text.trim().length === 0;
+        let nth = 0;
         return async (asked) => {
+          nth += 1;
           const now = over();
           if (now !== undefined) return ended(now);
           if (answeredHere) return { status: "answered", text: NOT_RUN };
@@ -383,7 +385,7 @@ export async function startReply(
               text: wordless ? SUGGESTED_WITHOUT_WORDS : SUGGESTED,
               // All the model call asked for, beside its last words: the reply has ended, with no
               // model call more to say so.
-              ...(onlySuggests && !wordless && asked === calls.at(-1) ? { ends: done("end") } : {}),
+              ...(onlySuggests && !wordless && nth === calls.length ? { ends: done("end") } : {}),
             };
           }
           const answer = await run(asked);

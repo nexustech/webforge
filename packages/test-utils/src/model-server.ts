@@ -4,7 +4,8 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 // OpenAI-style server as LM Studio's is, which the app reaches by the assistant's own setting for
 // one, and Copilot's runtime as an own-key provider, so nothing in either is there for tests. It
 // lists one model, and answers every message with the same words, streamed, never a tool call,
-// unless a test gives it answers of its own. It keeps what it was sent, for a test to read.
+// unless a test gives it answers of its own. It keeps what it was sent, for a test to read. Asked
+// through OpenAI's Responses API, it answers with the same words and calls in that form.
 
 /** The only model it has. */
 export const STAND_IN_MODEL = "stand-in-model";
@@ -20,6 +21,15 @@ export type ModelAnswer = {
   /** Why it stopped, where that isn't its words' or its calls' end; null for one left unfinished. */
   readonly finish?: string | null;
 };
+
+/**
+ * An answer through the Responses API: its thoughts, words and calls in the order the model gave
+ * them, each an item of its own there.
+ */
+export type ModelItem =
+  | { readonly thought: string }
+  | { readonly text: string }
+  | { readonly call: string; readonly input?: unknown };
 
 /** A request for an answer, as it came. */
 type ModelRequest = { readonly headers: IncomingHttpHeaders; readonly body: unknown };
@@ -41,6 +51,8 @@ export type ModelServerOptions = {
   readonly listen: (server: Server, host: string) => Promise<number>;
   /** Its answers, one after another: once they've run out, {@link MODEL_REPLY}. */
   readonly answers?: readonly ModelAnswer[];
+  /** Its answers to those who ask through the Responses API, as {@link answers} are given. */
+  readonly items?: readonly (readonly ModelItem[])[];
 };
 
 /** An answer as an OpenAI-style server streams it. */
@@ -71,10 +83,52 @@ export function streamedAnswer(id: number, { text, calls = [], finish }: ModelAn
   ].join("");
 }
 
+/** An answer as OpenAI's Responses API streams it. */
+function streamedItems(id: number, items: readonly ModelItem[]): string {
+  const response = { id: `answer-${id}`, object: "response", model: STAND_IN_MODEL };
+  const output = items.map((item, index) => {
+    const own = { id: `item-${id}-${index}`, status: "completed" };
+    if ("thought" in item) {
+      const summary = [{ type: "summary_text", text: item.thought }];
+      return { ...own, type: "reasoning", summary, encrypted_content: "made-up" };
+    }
+    if ("text" in item) {
+      const content = [{ type: "output_text", text: item.text, annotations: [] }];
+      return { ...own, type: "message", role: "assistant", content };
+    }
+    return {
+      ...{ ...own, type: "function_call", call_id: `call-${id}-${index}`, name: item.call },
+      arguments: JSON.stringify(item.input ?? {}),
+    };
+  });
+  const events = [
+    { type: "response.created", response: { ...response, status: "in_progress", output: [] } },
+    ...items.flatMap((item, output_index) => {
+      const done = output[output_index];
+      const at = { item_id: done?.id, output_index };
+      return [
+        { type: "response.output_item.added", output_index, item: done },
+        ...("text" in item
+          ? [{ type: "response.output_text.delta", ...at, content_index: 0, delta: item.text }]
+          : []),
+        { type: "response.output_item.done", output_index, item: done },
+      ];
+    }),
+    { type: "response.completed", response: { ...response, status: "completed", output } },
+  ];
+  return events
+    .map(
+      (event, sequence_number) =>
+        `event: ${event.type}\ndata: ${JSON.stringify({ ...event, sequence_number })}\n\n`,
+    )
+    .join("");
+}
+
 /** Starts it. */
 export async function startModelServer({
   listen,
   answers = [],
+  items = [],
 }: ModelServerOptions): Promise<ModelServer> {
   const requests: ModelRequest[] = [];
   const server = createServer(async (request, response) => {
@@ -85,12 +139,16 @@ export async function startModelServer({
       response.end(JSON.stringify({ data: [{ id: STAND_IN_MODEL }] }));
       return;
     }
-    if (request.method === "POST" && request.url === "/v1/chat/completions") {
+    const asItems = request.url === "/v1/responses";
+    if (request.method === "POST" && (asItems || request.url === "/v1/chat/completions")) {
       const body: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
-      requests.push({ headers: request.headers, body });
-      const answer = answers[requests.length - 1] ?? { text: MODEL_REPLY };
+      const nth = requests.push({ headers: request.headers, body });
       response.writeHead(200, { "Content-Type": "text/event-stream" });
-      response.end(streamedAnswer(requests.length, answer));
+      response.end(
+        asItems
+          ? streamedItems(nth, items[nth - 1] ?? [{ text: MODEL_REPLY }])
+          : streamedAnswer(nth, answers[nth - 1] ?? { text: MODEL_REPLY }),
+      );
       return;
     }
     response.writeHead(404);

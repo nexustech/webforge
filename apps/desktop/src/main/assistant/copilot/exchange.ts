@@ -1,7 +1,7 @@
 import type { CopilotSession, SessionEvent } from "@microsoft/copilot-sdk";
 import type { AssistantErrorCode } from "../../../shared/ipc/assistant.js";
 import { begin, type CopilotUse } from "./begin.js";
-import { exited, type Failure, failureOf, notOpened, notOurs } from "./failures.js";
+import { exited, type Failure, failureOf, modelGone, notOpened, notOurs } from "./failures.js";
 import type { RuntimeHold } from "./runtime.js";
 import {
   closeSession,
@@ -12,6 +12,7 @@ import {
 } from "./session.js";
 import { errorOf } from "./token-source.js";
 import { createWatch } from "./watch.js";
+import { createWholeAnswer } from "./whole-answer.js";
 
 /**
  * One message to Copilot and all that comes of it, a reply's or a draft's (6.37c): the runtime held
@@ -41,9 +42,10 @@ export type ExchangeAsk = Pick<SessionAsk, "model" | "system" | "message" | "too
   /** The model's words as they come: whole, for a message that didn't come in pieces. */
   readonly onText: (text: string) => void;
   /**
-   * Hears each event but the one that ends it. `ours` gives whether all it was offered is still
-   * ours: before any call of the model's is answered, as a name that isn't ours has the list read
-   * again. False once the exchange has ended early.
+   * Hears each event but the one that ends it, a model call's answer as one message however many
+   * it came in. `ours` gives whether all it was offered is still ours: before any call of the
+   * model's is answered, as a name that isn't ours has the list read again. False once the exchange
+   * has ended early.
    */
   readonly onEvent: (event: SessionEvent, ours: () => Promise<boolean>) => void;
 };
@@ -130,8 +132,8 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
 
   /** How much of its message under way the model has written. */
   let written = 0;
-  /** The last message to come in pieces. */
-  let inPieces = "";
+  /** The messages of the model call under way that came in pieces: an answer may be several. */
+  const inPieces = new Set<string>();
   const say = (text: string) => {
     if (text === "") return;
     written += text.length;
@@ -148,15 +150,18 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
         return;
       case "assistant.turn_start":
         written = 0;
+        inPieces.clear();
+        // A model may give an id to another call later, or to two of one message.
+        called.clear();
         return;
       case "assistant.message_delta":
-        inPieces = event.data.messageId;
+        inPieces.add(event.data.messageId);
         say(event.data.deltaContent);
         return;
       case "assistant.message":
         look(event.data.toolRequests ?? []);
         // An answer that wasn't streamed comes whole.
-        if (event.data.messageId !== inPieces) say(event.data.content);
+        if (!inPieces.has(event.data.messageId)) say(event.data.content);
         return;
       case "assistant.usage":
         // The model's own limit: the runtime would ask it to go on.
@@ -170,12 +175,12 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
         if (event.data.success && !names.has(called.get(event.data.toolCallId) ?? "")) {
           fail(notOurs("call"));
         }
-        // A model may give the id to another call later.
-        called.delete(event.data.toolCallId);
         return;
       case "model.call_failure":
         // The runtime would wait and try again, several times over.
         if (event.data.statusCode === 429) fail("rate-limited");
+        // Said here only: the error that ends the session has no such code.
+        else if (modelGone(event.data.errorCode)) fail("model-unavailable");
         // Cut part way through its words, which the runtime would ask for again from the first.
         else if (written > 0) fail("offline");
         return;
@@ -188,17 +193,22 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
     }
   };
 
+  const answer = createWholeAnswer();
   const hear = (event: SessionEvent) => {
     if (over) return;
     watch.heard(event);
     heed(event);
-    if (!over) ask.onEvent(event, stillOurs);
+    if (over) return;
+    for (const each of answer.take(event)) ask.onEvent(each, stillOurs);
   };
 
   const talk = async (held: RuntimeHold) => {
     const options = sessionOptions(held.folder, {
       ...ask,
-      call: (call) => watch.during(ask.call(call)),
+      call: async (call) => {
+        await answer.known();
+        return watch.during(ask.call(call));
+      },
       token: async () => {
         const now = await copilot.tokens.token();
         if (now.status === "ok") given = now.token;
@@ -229,7 +239,12 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
   };
 
   const run = async () => {
-    const begun = await begin(copilot);
+    if (over) return;
+    const begun = await begin({
+      ...copilot,
+      // Stopped while its token was fetched: nothing is started for it.
+      hold: async () => (over ? { status: "stopped" } : copilot.hold()),
+    });
     if (begun.status !== "held") return fail(begun.status);
     given = begun.token;
     try {

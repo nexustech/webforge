@@ -290,6 +290,67 @@ describe("what a reply through Copilot makes of its events (6.37c)", () => {
     expect(onText.mock.calls).toEqual([["In pieces. "], ["Whole."]]);
   });
 
+  it("ends with suggestions the runtime refused itself, as over HTTP", async () => {
+    const stub = stubSession();
+    const ended = await replying(stub);
+    await stub.say("assistant.turn_start");
+    await stub.say("assistant.message", {
+      content: "All done.",
+      toolRequests: [{ toolCallId: "call-1", name: "suggestNext", arguments: {} }],
+    });
+    await completes(stub, false);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ stop: "end", suggestions: [] }));
+  });
+
+  it.each([
+    ["model.call_failure", { statusCode: 400, errorCode: "model_not_supported" }],
+    ["session.error", { errorType: "query", statusCode: 404 }],
+  ] as const)("says a model that's gone is gone, by its %s", async (type, data) => {
+    const stub = stubSession();
+    const ended = await replying(stub);
+    await stub.say("assistant.turn_start");
+    await stub.say(type, data);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "model-unavailable" }));
+  });
+
+  it("answers both of two calls the model gave one id, with the last's answer", async () => {
+    const lines = loggedLines();
+    const stub = stubSession();
+    const ended = vi.fn();
+    let read = 0;
+    const { client } = toolLayer({
+      outline: () => {
+        read += 1;
+        return { status: "done", data: `outline ${read}` };
+      },
+    });
+    void copilotReply(stub.copilot, "model-a", replyRequest(client)).then(ended);
+    await vi.advanceTimersByTimeAsync(0);
+    await stub.say("assistant.turn_start");
+    const twice = { toolCallId: "call-1", name: "outline", arguments: {} };
+    await stub.say("assistant.message", { content: "", toolRequests: [twice, twice] });
+    const answers = [stub.call("outline", "call-1"), stub.call("outline", "call-1")];
+    for (const answer of answers) {
+      expect(await answer).toMatchObject({
+        textResultForLlm: expect.stringContaining("outline 2"),
+      });
+      await completes(stub);
+    }
+    expect(ended).not.toHaveBeenCalled();
+    expect(lines).toEqual([]);
+  });
+
+  it("notices a call nothing asked for, done under the number of one that was", async () => {
+    loggedLines();
+    const stub = stubSession();
+    const ended = await replying(stub);
+    await (await asks(stub, "outline")).answered;
+    await completes(stub);
+    await stub.say("assistant.turn_start");
+    await completes(stub);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "provider-error" }));
+  });
+
   it("lets the runtime go when the consent can't be read as it starts", async () => {
     const stub = stubSession();
     const token = vi
@@ -300,6 +361,128 @@ describe("what a reply through Copilot makes of its events (6.37c)", () => {
     const ended = await replying({ ...stub, copilot });
     expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "failed" }));
     expect(stub.release).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * One answer of the model's in several messages, as the runtime gives one that came through
+ * OpenAI's Responses API: its words first, in pieces, then each message, a call started before the
+ * messages after it. Gives each call's answer.
+ */
+describe("a model's answer in several messages (6.37c)", () => {
+  type Part = { readonly text: string } | { readonly call: string; readonly input?: object };
+  const saysIn = async (stub: ReturnType<typeof stubSession>, parts: readonly Part[]) => {
+    await stub.say("assistant.turn_start");
+    for (const [index, part] of parts.entries()) {
+      if (!("text" in part)) continue;
+      const messageId = `part-${index}`;
+      await stub.say("assistant.message_delta", { messageId, deltaContent: part.text });
+    }
+    const answers: (Promise<unknown> | undefined)[] = [];
+    for (const [chunkIndex, part] of parts.entries()) {
+      const id = `call-${chunkIndex}`;
+      const { call = undefined, input = {} } = "call" in part ? part : {};
+      await stub.say("assistant.message", {
+        ...{ messageId: `part-${chunkIndex}`, chunkIndex, chunkCount: parts.length },
+        content: "text" in part ? part.text : "",
+        toolRequests: call === undefined ? [] : [{ toolCallId: id, name: call, arguments: input }],
+      });
+      if (call === undefined) continue;
+      await stub.say("tool.execution_start", { toolCallId: id, toolName: call });
+      answers.push(Promise.resolve(stub.call(call, id, input)));
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    return answers;
+  };
+  const step = () => ({
+    status: "done",
+    label: "Edited",
+    entryId: "h1",
+    target: { pageId: "home" },
+  });
+  /** A reply whose site has one change to make, `editText`. */
+  const editing = async (
+    stub: ReturnType<typeof stubSession>,
+    more: Partial<ReplyRequest> = {},
+  ) => {
+    const ended = vi.fn();
+    const { client, called } = toolLayer({ editText: step });
+    void copilotReply(stub.copilot, "model-a", replyRequest(client, more)).then(ended);
+    await vi.advanceTimersByTimeAsync(0);
+    return { ended, called };
+  };
+
+  it("says each of its texts once", async () => {
+    const stub = stubSession();
+    const onText = vi.fn();
+    const { ended } = await editing(stub, { onText });
+    await Promise.all(await saysIn(stub, [{ text: "First. " }, { text: "Second." }]));
+    stub.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onText.mock.calls).toEqual([["First. "], ["Second."]]);
+    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ status: "done", stop: "end" }));
+  });
+
+  it("makes no change it asked for beside a question", async () => {
+    const stub = stubSession();
+    const { called } = await editing(stub, { ask: async () => ({ answer: "Blue" }) });
+    const question = { topic: "Colour", question: "Which colour?", answers: ["Blue", "Red"] };
+    const [asked, changed] = await saysIn(stub, [
+      { call: "askPerson", input: question },
+      { text: "Making it blue." },
+      { call: "editText" },
+    ]);
+    expect(await asked).toMatchObject({ textResultForLlm: expect.stringContaining("Blue") });
+    expect(await changed).toMatchObject({ textResultForLlm: expect.stringContaining("not-run") });
+    expect(called).toEqual([]);
+  });
+
+  it("ends the reply with its suggestions, when its last words came before them", async () => {
+    const stub = stubSession();
+    const { ended } = await editing(stub);
+    await Promise.all(await saysIn(stub, [{ call: "editText" }]));
+    // Not answered: the reply has ended.
+    void (await saysIn(stub, [
+      { text: "All done." },
+      { call: "suggestNext", input: { suggestions: ["Add a photo"] } },
+    ]));
+    expect(ended).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "done", stop: "end", suggestions: ["Add a photo"] }),
+    );
+  });
+
+  it("goes on when the runtime answers one of its calls before the rest has come", async () => {
+    const stub = stubSession();
+    const { called } = await editing(stub);
+    await stub.say("assistant.turn_start");
+    const message = (chunkIndex: number, id: string, name: string) =>
+      stub.say("assistant.message", {
+        ...{ messageId: id, chunkIndex, chunkCount: 2, content: "" },
+        toolRequests: [{ toolCallId: id, name, arguments: {} }],
+      });
+    await message(0, "a", "editText");
+    // Its input wasn't JSON: it never reaches us.
+    await stub.say("tool.execution_complete", { toolCallId: "a", success: false });
+    await message(1, "b", "editText");
+    expect(await stub.call("editText", "b")).toMatchObject({
+      textResultForLlm: expect.stringContaining("h1"),
+    });
+    expect(called).toHaveLength(1);
+  });
+
+  it("is given up when the rest never comes, though a call of it waits", async () => {
+    const stub = stubSession();
+    const { ended, called } = await editing(stub);
+    await stub.say("assistant.turn_start");
+    await stub.say("assistant.streaming_delta");
+    await stub.say("assistant.message", {
+      ...{ messageId: "a", chunkIndex: 0, chunkCount: 2, content: "" },
+      toolRequests: [{ toolCallId: "a", name: "editText", arguments: {} }],
+    });
+    void stub.call("editText", "a");
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(ended).toHaveBeenCalledWith(OFFLINE);
+    expect(called).toEqual([]);
   });
 });
 
@@ -331,6 +514,23 @@ describe("a draft through Copilot (6.37c)", () => {
     const ended = await drafting(stub);
     await stub.say("assistant.turn_start");
     await stub.say("assistant.message", { messageId: "a", content: "We bake daily." });
+    stub.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledWith({ status: "ok", text: "We bake daily.", costUsd: null });
+  });
+
+  it("has each text of an answer in several messages once", async () => {
+    const stub = stubSession();
+    const ended = await drafting(stub);
+    await stub.say("assistant.turn_start");
+    const parts = ["We bake ", "daily."];
+    for (const [index, deltaContent] of parts.entries()) {
+      await stub.say("assistant.message_delta", { messageId: `part-${index}`, deltaContent });
+    }
+    for (const [chunkIndex, content] of parts.entries()) {
+      const messageId = `part-${chunkIndex}`;
+      await stub.say("assistant.message", { messageId, content, chunkIndex, chunkCount: 2 });
+    }
     stub.finish();
     await vi.advanceTimersByTimeAsync(0);
     expect(ended).toHaveBeenCalledWith({ status: "ok", text: "We bake daily.", costUsd: null });

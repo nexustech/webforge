@@ -71,13 +71,15 @@ afterAll(async () => {
  * The assistant's own options, with only where the model is replaced: the stand-in for GitHub's
  * service and the token it takes.
  */
-const atStandIn = (options: CreateSessionOptions, baseUrl: string): CreateSessionOptions => ({
+const atStandIn = (
+  options: CreateSessionOptions,
+  baseUrl: string,
+  wireApi: "completions" | "responses" = "completions",
+): CreateSessionOptions => ({
   ...options,
   model: `standin/${STAND_IN_MODEL}`,
   inference: {
-    providers: [
-      { name: "standin", type: "openai", wireApi: "completions", baseUrl, apiKey: "made-up-key" },
-    ],
+    providers: [{ name: "standin", type: "openai", wireApi, baseUrl, apiKey: "made-up-key" }],
     models: [{ id: STAND_IN_MODEL, provider: "standin" }],
   },
   github: { telemetryEnabled: false, capi: { enabled: false } },
@@ -275,23 +277,68 @@ describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
     { text: "All done." },
   ] as const;
 
+  /** The runtime itself, with only where the model is replaced. */
+  const engineAt = (...at: [baseUrl: string, wireApi?: "responses"]): CopilotUse => ({
+    hold: async () => ({
+      ...{ status: "held", folder: held.folder, release: () => undefined },
+      client: {
+        createSession: (options: CreateSessionOptions) =>
+          held.client.createSession(atStandIn(options, ...at)),
+      } as unknown as RuntimeHold["client"],
+    }),
+    tokens: madeUpTokens,
+  });
+
+  it(
+    "takes an answer that comes in several messages for one, as over HTTP",
+    async () => {
+      const question = { topic: "Colour", question: "Which colour?", answers: ["Blue", "Red"] };
+      server = await startModelServer({
+        listen: listenOnUsablePort,
+        items: [
+          [
+            { thought: "What colour?" },
+            { text: "One thing. " },
+            { call: "askPerson", input: question },
+            { thought: "And the pages." },
+            { text: "Then the pages. " },
+            { call: "outline" },
+          ],
+          [{ text: "Blue. " }, { call: "suggestNext", input: { suggestions: ["Add a photo"] } }],
+        ],
+      });
+      const { baseUrl, requests } = server;
+      const asked: string[] = [];
+      const { client } = await assistantClient(async (request) => {
+        asked.push(request.name);
+        return { status: "done", data: {} };
+      });
+      const said: string[] = [];
+      const ask = vi.fn(async () => {
+        // Long enough for the runtime to have started every call.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return { answer: "Blue" };
+      });
+      const outcome = await copilotReply(
+        engineAt(baseUrl, "responses"),
+        "any",
+        replyRequest(client, { message: MESSAGE, ask, onText: (delta) => said.push(delta) }),
+      );
+      expect(outcome).toMatchObject({ status: "done", stop: "end" });
+      expect(said.join("")).toBe("One thing. Then the pages. Blue. ");
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(asked).toEqual([]);
+      expect(requests).toHaveLength(2);
+      expect(JSON.stringify(requests[1]?.body)).toContain("not-run");
+    },
+    scaledTestTimeout(60_000),
+  );
+
   it(
     "runs a reply from its first word to its end",
     async () => {
       server = await startModelServer({ listen: listenOnUsablePort, answers: SCRIPT });
       const { baseUrl, requests } = server;
-      const real = held.client;
-      const copilot: CopilotUse = {
-        // The runtime itself, with only where the model is replaced.
-        hold: async () => ({
-          ...{ status: "held", folder: held.folder, release: () => undefined },
-          client: {
-            createSession: (options: CreateSessionOptions) =>
-              real.createSession(atStandIn(options, baseUrl)),
-          } as unknown as RuntimeHold["client"],
-        }),
-        tokens: madeUpTokens,
-      };
       const asked: string[] = [];
       const { client } = await assistantClient(async (request) => {
         asked.push(request.name);
@@ -300,7 +347,7 @@ describe("the assistant's engine on Copilot's own runtime (6.37c)", () => {
       const said: string[] = [];
       const states: string[] = [];
       const outcome = await copilotReply(
-        copilot,
+        engineAt(baseUrl),
         "any",
         replyRequest(client, {
           message: MESSAGE,

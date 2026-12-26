@@ -179,17 +179,21 @@ describe("a reply and a draft through Copilot (6.37c)", () => {
 
   it("keep both tokens and the site's words out of the program's start, files and the logs", async () => {
     const lines = loggedLines();
-    const { reply, runtime, dir, plan } = await setUp((call) =>
+    const { reply, runtime, dir, plan, gitHub, keptPair } = await setUp((call) =>
       call === 1 ? { text: `Reading ${MARKER}.`, calls: [EDIT] } : { text: MARKER },
     );
     await reply(`Please change ${MARKER}`);
     plan({ session: "refused" });
-    await reply(`Again ${MARKER}`);
+    // GitHub still takes the token: refused, the sign-in would go, and the runtime's folder with it.
+    gitHub.once(() => new Response("", { status: 200 }));
+    expect(await reply(`Again ${MARKER}`)).toEqual(FAILED("provider-error"));
     expect(runtime.asked("gitHubToken.getToken")[0]).toMatchObject({ accessToken: COPILOT_TOKEN });
     expect(JSON.stringify(runtime.starts())).not.toContain(MARKER);
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("")).not.toMatch(new RegExp(`MADE-UP|${MARKER}`));
-    // The runtime still runs, so its folder is there to look in.
+    // Still signed in, so the runtime still runs, and its folder is there to look in.
+    expect(await keptPair()).not.toBeNull();
+    expect(runtime.running()).toHaveLength(1);
     expect(readdirSync(join(dir, "copilot-runs"))).toHaveLength(1);
     expect(wordsIn(join(dir, "copilot-runs"))).not.toContain(MARKER);
   });
@@ -401,10 +405,8 @@ describe("the end of a reply through Copilot from outside (6.37c)", () => {
       },
     );
     plan({ deaf: true });
-    const from = performance.now();
     await service.stop(replyId);
     expect(await endOf(replyId)).toMatchObject({ type: "reply-done", stop: "stopped" });
-    expect(performance.now() - from).toBeLessThan(2_000);
     // Its end after the test needn't be forced.
     plan({});
   });

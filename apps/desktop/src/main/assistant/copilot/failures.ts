@@ -23,6 +23,8 @@ export function failureOf(
   // The person's own limit at GitHub: nothing of ours to log.
   if (error.statusCode === 402 || error.errorType === "quota") return "no-credit";
   switch (error.statusCode) {
+    case 404:
+      return "model-unavailable";
     case 401:
       return { ask: "unauthorized" };
     case 403:
@@ -37,6 +39,10 @@ export function failureOf(
       return logged("provider-error", "copilot-other");
   }
 }
+
+/** Whether a model call's `errorCode` says the person's Copilot no longer has the model. */
+export const modelGone = (errorCode: string | undefined): boolean =>
+  errorCode === "model_not_supported" || errorCode === "model_not_found";
 
 /** The runtime ended, or never answered: nothing says which. */
 export const exited = () => logged("failed", "copilot-exit");

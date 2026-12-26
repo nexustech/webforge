@@ -75,6 +75,50 @@ describe("Copilot's holder (6.37c)", () => {
     expect(runtime.starts()).toEqual([]);
   });
 
+  it.each<[string, (holder: CopilotHolder, signal: AbortSignal) => Promise<unknown>]>([
+    [
+      "a reply",
+      (holder, signal) =>
+        holder.engine("a").runReply(replyRequest(toolLayer({}).client, { signal })),
+    ],
+    [
+      "a draft",
+      (holder, signal) =>
+        holder
+          .engine("a")
+          .runDraft(
+            { kind: "rewrite", how: "shorter", text: "We bake every day." },
+            { signal, countCutCost: async () => undefined },
+          ),
+    ],
+  ])("starts nothing for %s cancelled while its token was fetched", async (_what, ask) => {
+    const dir = tempDir();
+    const runtime = fakeRuntime(join(dir, "program"));
+    const { promise: fetched, resolve } = Promise.withResolvers<void>();
+    const asked = vi.fn();
+    const holder = createCopilotHolder({
+      ...{ ...madeUpTokens, userData: join(dir, "user-data"), path: runtime.path },
+      token: async () => {
+        asked();
+        await fetched;
+        return madeUpTokens.token();
+      },
+    });
+    open.push(holder);
+    folders.order.length = 0;
+    const stop = new AbortController();
+    const answer = ask(holder, stop.signal);
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    stop.abort();
+    await answer;
+    resolve();
+    // A start makes its folder first, within a turn of the token: a second list shows it's past.
+    await holder.models();
+    expect(folders.order.filter((each) => each === "made")).toHaveLength(1);
+    expect(runtime.starts()).toHaveLength(1);
+    expect(asked).toHaveBeenCalledTimes(3);
+  });
+
   it("starts the next run only once a sign-out has removed every folder, and keeps its own", async () => {
     const dir = tempDir();
     const userData = join(dir, "user-data");

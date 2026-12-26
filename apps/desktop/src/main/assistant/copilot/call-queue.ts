@@ -101,7 +101,8 @@ export function createCallQueue(names: ReadonlySet<string>, signal: AbortSignal)
       );
       if (text === undefined) return;
       if (slot === undefined || refused) continue;
-      last?.slot.answered.resolve(last.text);
+      // Two calls a model gave one id have one answer: the last's, with what goes with it.
+      if (last?.slot !== slot) last?.slot.answered.resolve(last.text);
       last = { slot, text };
     }
     const more = await turn.after();
