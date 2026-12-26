@@ -1157,13 +1157,9 @@ jobs:
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          changed=$(git ls-files --modified --others --exclude-standard -- e2e/visual/__screenshots__ ':(glob)packages/templates/templates/*/thumbnail.png')
           mkdir redrawn-screenshots
-          : > redrawn-screenshots/changed.txt
-          if [ -n "$changed" ]; then
-            printf '%s\n' "$changed" | tee redrawn-screenshots/changed.txt
-            xargs -d '\n' cp --parents -t redrawn-screenshots <<< "$changed"
-          fi
+          git ls-files --modified --others --exclude-standard -- e2e/visual/__screenshots__ ':(glob)packages/templates/templates/*/thumbnail.png' | tee redrawn-screenshots/changed.txt
+          xargs -r -d '\n' cp --parents -t redrawn-screenshots < redrawn-screenshots/changed.txt
 
       - name: Upload the redrawn screenshots
         if: inputs.only == 'screenshots'

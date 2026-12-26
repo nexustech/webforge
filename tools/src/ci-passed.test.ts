@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { type Decided, EXPECTED, readNeeds, wrong } from "./ci-passed.js";
 import { CI_PASSED, FULL_JOB } from "./full-pass.js";
-import { ciJobs, needsOf } from "./lib/ci-jobs.test-helper.js";
+import { ciJobs, needsOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 import { WINDOWS_JOB } from "./queue-run.js";
 import { ARTIFACT, LAST_JOB } from "./visual-github.js";
 
@@ -180,12 +180,27 @@ describe("a quick run, from Run workflow", () => {
   });
 });
 
+describe("each choice Run workflow gives, but everything", () => {
+  const options = /\n {8}options: \[(.+)\]\n/.exec(ci)?.[1]?.split(", ") ?? [];
+  const partial = options.filter((option) => option !== "everything");
+
+  // Without its own, a choice would get `CI passed` and cancel its branch's full run.
+  it.each(partial)("%s has a group and a last job's name of its own", (option) => {
+    const chosen = `inputs.only == '${option}' && '`;
+    expect(/\n {2}group: (.+)\n/.exec(ci)?.[1]).toContain(chosen);
+    expect(/\n {4}name: (.+)\n/.exec(jobs.get("passed") ?? "")?.[1]).toContain(chosen);
+  });
+
+  it("is one of the two there are", () => {
+    expect(partial).toEqual(["quick", "screenshots"]);
+  });
+});
+
 describe("a redraw of the screenshots, from Run workflow (#2951)", () => {
   // Its group and its last job's name are in the quick run's tests above.
   const visual = jobs.get("visual") ?? "";
   /** The step of the Storybook job called `name`. */
-  const step = (name: string) =>
-    visual.split("\n      - name: ").find((text) => text.startsWith(`${name}\n`)) ?? "";
+  const step = (name: string) => stepOf(visual, name);
 
   it("runs the Storybook shards, and nothing else but what decides and what sums up", () => {
     const run = decided(["storybook"]);

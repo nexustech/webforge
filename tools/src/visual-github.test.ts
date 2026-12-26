@@ -2,19 +2,17 @@ import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { counted } from "@webforge/tools/lib/ci-runs";
 import { git } from "@webforge/tools/lib/git";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ciJobs } from "./lib/ci-jobs.test-helper.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { ciJobs, scriptOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 import {
   API_VERSION,
   ARTIFACT,
@@ -34,11 +32,11 @@ const STORY = "e2e/visual/__screenshots__/tabs--a--dark.png";
 const NEW_STORY = "e2e/visual/__screenshots__/tabs--b--dark.png";
 const THUMBNAIL = "packages/templates/templates/cafe/thumbnail.png";
 
+const tempDir = tempDirFactory("webforge-visual-github-");
 let folder = "";
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), "webforge-visual-github-"));
+  folder = tempDir();
 });
-afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
 function write(path: string, content: string | Buffer): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -65,7 +63,7 @@ const shard = (number: number, conclusion: string | null = "success"): FakeJob =
 const last = (conclusion: string | null = "success"): FakeJob => ({ name: LAST_JOB, conclusion });
 const PASSED = [shard(1), shard(2), shard(3), last()];
 
-/** A git and a GitHub: a pushed branch, and a run that ends at its second look. */
+/** A git and a GitHub: a pushed branch, and a run whose jobs have ended at their second look. */
 function world(
   given: {
     branch?: string;
@@ -88,7 +86,8 @@ function world(
   write(join(root, STORY), "old");
   const calls: string[][] = [];
   const lines: string[] = [];
-  const asked = { here: 0, pushed: 0, run: 0 };
+  const asked = { here: 0, pushed: 0, jobs: 0 };
+  const ended = () => given.endless !== true && asked.jobs > 1;
   let clock = 0;
   const next = (answers: readonly string[], at: number) => answers[at] ?? answers.at(-1) ?? "";
   const io = {
@@ -129,23 +128,21 @@ function world(
         if (path.endsWith("/dispatches")) return JSON.stringify({ workflow_run_id: 7 });
         if (path.endsWith("/cancel")) return "";
         if (path.endsWith("/logs")) return given.log ?? "";
-        const ended = given.endless !== true && asked.run > 1;
         if (path.includes("/jobs?")) {
+          asked.jobs++;
           return JSON.stringify(
             jobs.map(({ name, conclusion }, id) => ({
               id,
               name,
-              status: ended ? "completed" : "in_progress",
-              conclusion: ended ? conclusion : null,
+              status: ended() ? "completed" : "in_progress",
+              conclusion: ended() ? conclusion : null,
               html_url: `https://github.com/o/r/job/${id}`,
             })),
           );
         }
-        asked.run++;
-        const done = given.endless !== true && asked.run > 1;
         return JSON.stringify({
-          status: done ? "completed" : "in_progress",
-          conclusion: done ? (given.conclusion ?? "success") : null,
+          status: ended() ? "completed" : "in_progress",
+          conclusion: ended() ? (given.conclusion ?? "success") : null,
           head_sha: given.runOf ?? COMMIT,
           html_url: "https://github.com/o/r/actions/runs/7",
         });
@@ -184,6 +181,9 @@ describe("a redraw", () => {
         ...["ref=feat/a", "inputs[only]=screenshots"],
       ]),
     ]);
+    expect(did("download").map((args) => args[args.indexOf("--name") + 1])).toEqual(
+      [1, 2, 3].map((number) => `${ARTIFACT}-${number}`),
+    );
     for (const path of [STORY, NEW_STORY, THUMBNAIL]) expect(read(root, path)).toEqual(PNG);
     expect(lines).toContain(
       "Done: 1 changed and 2 new. Look at them (git status, git diff), then commit them.",
@@ -195,7 +195,7 @@ describe("a redraw", () => {
   it("says so when nothing changed, and nothing of the jobs a redraw leaves out", async () => {
     const { io, lines } = world({ jobs: [...PASSED, { name: "Check", conclusion: "skipped" }] });
     await redraw(io, {});
-    expect(lines.at(-1)).toBe("Every screenshot matches the one committed: nothing to commit.");
+    expect(lines.at(-1)).toBe("Every screenshot GitHub drew matches the one committed.");
     expect(lines).toContain("  Storybook (axe and screenshots, 1/3): success");
     expect(lines).not.toContain("  Check: skipped");
   });
@@ -208,7 +208,16 @@ describe("a redraw", () => {
     await redraw(io, { run: "7" });
     expect(did("/dispatches")).toEqual([]);
     expect(read(root, STORY)).toEqual(PNG);
-    expect(lines.at(-1)).toBe("They show aaaaaaaaa, without the changes made here since.");
+    expect(lines.at(-1)).toBe("GitHub drew aaaaaaaaa, without the changes made here since.");
+  });
+
+  it("names the uncommitted screenshots GitHub didn't send back, as they're out of date", async () => {
+    const status = [` M ${STORY}`, `?? ${NEW_STORY}`];
+    const { io, lines } = world({ status, artifacts: { 1: { [NEW_STORY]: PNG } } });
+    await redraw(io, {});
+    expect(lines.at(-1)).toContain("aren't what GitHub drew");
+    expect(lines.at(-1)).toContain(STORY);
+    expect(lines.at(-1)).not.toContain(NEW_STORY);
   });
 
   it("warns when the branch's pull request is ready, as each push starts its CI", async () => {
@@ -256,7 +265,7 @@ describe("it writes nothing when", () => {
   });
 
   it("the branch moved on while the files came down", async () => {
-    const { io, root, did } = world({ here: [COMMIT, COMMIT, COMMIT, OTHER], artifacts });
+    const { io, root, did } = world({ here: [COMMIT, COMMIT, OTHER], artifacts });
     await expect(redraw(io, {})).rejects.toThrow("The checkout has moved on");
     expect(did("download")).toHaveLength(3);
     expect(read(root, STORY).toString()).toBe("old");
@@ -314,7 +323,7 @@ describe("it writes nothing when", () => {
     const wait = world({ pushed: [COMMIT, "offline", COMMIT], artifacts });
     await redraw(wait.io, {});
     expect(read(wait.root, STORY)).toEqual(PNG);
-    const end = world({ pushed: [COMMIT, COMMIT, COMMIT, "offline"], artifacts });
+    const end = world({ pushed: [COMMIT, COMMIT, "offline"], artifacts });
     await expect(redraw(end.io, {})).rejects.toThrow("Could not resolve host");
     expect(read(end.root, STORY).toString()).toBe("old");
   });
@@ -401,13 +410,7 @@ describe("the root script", () => {
 // The step runs in CI's Linux container only, and uses GNU cp and xargs.
 describe.skipIf(process.platform !== "linux")("what a shard gathers", () => {
   const ci = readFileSync(join(import.meta.dirname, "../../.github/workflows/ci.yml"), "utf8");
-  const step = (ciJobs(ci).get("visual") ?? "").split("- name: Gather the redrawn screenshots")[1];
-  const lines = (step?.split("        run: |\n")[1] ?? "").split("\n");
-  const end = lines.findIndex((line) => line !== "" && !line.startsWith(" ".repeat(10)));
-  const script = lines
-    .slice(0, end)
-    .map((line) => line.slice(10))
-    .join("\n");
+  const script = scriptOf(stepOf(ciJobs(ci).get("visual"), "Gather the redrawn screenshots"));
 
   /** Runs the step as it stands in ci.yml, in a checkout where `drawn` was written. */
   function gather(drawn: Readonly<Record<string, string | Buffer>>): string {
@@ -437,15 +440,5 @@ describe.skipIf(process.platform !== "linux")("what a shard gathers", () => {
 
   it("is an empty list when nothing changed, a file written again as it was included", () => {
     expect(checkedFiles(gather({ [STORY]: "old" }))).toEqual([]);
-  });
-});
-
-describe("a call made", () => {
-  it("names the artifact as ci.yml does", async () => {
-    const { io, did } = world();
-    await redraw(io, {});
-    expect(did("download").map((args) => args[args.indexOf("--name") + 1])).toEqual(
-      [1, 2, 3].map((number) => `${ARTIFACT}-${number}`),
-    );
   });
 });

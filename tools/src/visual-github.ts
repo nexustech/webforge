@@ -35,7 +35,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs as parseNodeArgs } from "node:util";
 import { BUDGET, type Counted, counted, failedTests, readLog } from "@webforge/tools/lib/ci-runs";
 import { commitSha, ghAsync } from "@webforge/tools/lib/gh";
-import { type Git, git } from "@webforge/tools/lib/git";
+import { type Git, git, remoteCommit } from "@webforge/tools/lib/git";
 import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
@@ -65,7 +65,8 @@ const SHARD_JOB = /^Storybook \(axe and screenshots, (\d+)\/(\d+)\)$/;
  */
 export const API_VERSION = "2026-03-10";
 
-const POLL_MS = 30_000;
+/** How often it asks how the jobs go: a call of the 5,000 an hour that every session shares. */
+const POLL_MS = 60_000;
 
 /** How long it waits: a queue as long as the worst seen (26 minutes) and a shard's limit (30). */
 const WAIT_MS = 90 * 60_000;
@@ -116,17 +117,22 @@ export function parseArgs(argv: readonly string[]): { readonly run?: string } {
   return { run: values.run };
 }
 
-/** What the worktree has that isn't committed: files outside the screenshots, and deleted ones. */
-function uncommitted(io: Pick<Io, "git">): { others: string[]; deleted: string[] } {
+/** What the worktree has that isn't committed: screenshots written, ones deleted, other files. */
+function uncommitted(io: Pick<Io, "git">): {
+  written: string[];
+  deleted: string[];
+  others: string[];
+} {
   const status = io.git(["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]);
-  const others: string[] = [];
+  const written: string[] = [];
   const deleted: string[] = [];
+  const others: string[] = [];
   for (const entry of status.split("\0").filter((line) => line !== "")) {
     const path = entry.slice(3);
     if (!SCREENSHOT.test(path)) others.push(path);
-    else if (entry.slice(0, 2).includes("D")) deleted.push(path);
+    else (entry.slice(0, 2).includes("D") ? deleted : written).push(path);
   }
-  return { others, deleted };
+  return { written, deleted, others };
 }
 
 /** The first few of `paths`, a line each. */
@@ -137,11 +143,9 @@ function listed(paths: readonly string[]): string {
 
 const head = (io: Pick<Io, "git">) => commitSha.parse(io.git(["rev-parse", "HEAD"]).trim());
 
-/** The commit `branch` is at on `origin`, asked of `origin` itself, or undefined without one. */
-function pushedHead(io: Pick<Io, "git">, branch: string): string | undefined {
-  const line = io.git(["ls-remote", "origin", `refs/heads/${branch}`]).trim();
-  return line === "" ? undefined : commitSha.parse(line.split(/\s+/)[0]);
-}
+/** The commit `branch` is at on GitHub, or undefined when it isn't there. */
+const pushedHead = (io: Pick<Io, "git">, branch: string) =>
+  remoteCommit(io.git, `refs/heads/${branch}`);
 
 /** The branch checked out and its commit, once nothing is missing from what GitHub would draw. */
 function branchToDraw(io: Io, pickingUp: boolean): { branch: string; commit: string } {
@@ -256,16 +260,16 @@ async function wait(
   on: { branch: string; commit: string; started: boolean },
 ): Promise<{ run: Run; jobs: Job[] }> {
   const until = io.now() + WAIT_MS;
+  const drawn = await readRun(io, id);
+  if (drawn.head_sha !== on.commit) {
+    if (on.started) await cancel(io, id);
+    throw new Stopped(
+      `Run ${id} draws ${drawn.head_sha.slice(0, 9)}, not ${on.commit.slice(0, 9)}, which is checked out. Nothing was written.`,
+    );
+  }
+  io.log(`Drawing ${on.commit.slice(0, 9)} on GitHub: ${drawn.html_url}`);
   const seen = new Map<string, string>();
-  for (let first = true; ; first = false) {
-    const run = await readRun(io, id);
-    if (run.head_sha !== on.commit) {
-      if (on.started) await cancel(io, id);
-      throw new Stopped(
-        `Run ${id} draws ${run.head_sha.slice(0, 9)}, not ${on.commit.slice(0, 9)}, which is checked out. Nothing was written.`,
-      );
-    }
-    if (first) io.log(`Drawing ${on.commit.slice(0, 9)} on GitHub: ${run.html_url}`);
+  for (;;) {
     const jobs = await readJobs(io, id);
     for (const job of jobs) {
       const state = job.conclusion ?? job.status.replaceAll("_", " ");
@@ -273,12 +277,17 @@ async function wait(
       if (state !== "skipped" && seen.get(job.name) !== state) io.log(`  ${job.name}: ${state}`);
       seen.set(job.name, state);
     }
+    // Only once its jobs have ended is the run itself worth asking about: its last job may be
+    // yet to come, so the jobs are read again when it has ended.
+    if (jobs.every((job) => job.status === "completed")) {
+      const run = await readRun(io, id);
+      if (run.status === "completed") return { run, jobs: await readJobs(io, id) };
+    }
     const moved = movedOnSoFar(io, on.branch, on.commit);
     if (moved !== undefined) {
-      if (on.started && run.status !== "completed") await cancel(io, id);
+      if (on.started) await cancel(io, id);
       throw new Stopped(`${moved} Nothing was written: run this again for the new commit.`);
     }
-    if (run.status === "completed") return { run, jobs };
     if (io.now() >= until) {
       throw new Stopped(
         `Run ${id} hasn't ended after ${WAIT_MS / 60_000} minutes. It goes on without this; to bring it back: pnpm visual:github --run ${id}`,
@@ -293,18 +302,14 @@ function shardsOf(id: string, jobs: readonly Job[]): number[] {
   if (!jobs.some((job) => job.name === LAST_JOB)) {
     throw new Stopped(`Run ${id} isn't a redraw of the screenshots (only=screenshots).`);
   }
-  const shards = jobs.flatMap((job) => {
-    const [, shard, of] = SHARD_JOB.exec(job.name) ?? [];
-    return shard === undefined || job.conclusion !== "success"
-      ? []
-      : [{ shard: Number(shard), of: Number(of) }];
-  });
-  const of = shards[0]?.of ?? 0;
-  const numbers = Array.from({ length: of }, (_, at) => at + 1);
-  if (of === 0 || numbers.some((number) => !shards.some(({ shard }) => shard === number))) {
+  const passed = jobs
+    .filter((job) => job.conclusion === "success")
+    .map((job) => SHARD_JOB.exec(job.name))
+    .filter((found) => found !== null);
+  if (passed.length === 0 || passed.length !== Number(passed[0]?.[2])) {
     throw new Stopped(`Run ${id} passed without every Storybook shard. Nothing was written.`);
   }
-  return numbers;
+  return passed.map(([, shard]) => Number(shard));
 }
 
 /** Every file under `folder`, by its path from it, slashes forward; a link or the like stops it. */
@@ -394,13 +399,14 @@ async function warnIfReady(io: Io, branch: string): Promise<void> {
 
 /** Redraws the branch checked out, or picks up `options.run`, and brings the files in. */
 export async function redraw(io: Io, options: { readonly run?: string }): Promise<void> {
-  const { branch, commit } = branchToDraw(io, options.run !== undefined);
+  const started = options.run === undefined;
+  const { branch, commit } = branchToDraw(io, !started);
   await warnIfReady(io, branch);
   const id = options.run ?? (await start(io, branch));
-  if (options.run === undefined) {
+  if (started) {
     io.log(`Started run ${id}. If this is stopped: pnpm visual:github --run ${id}`);
   }
-  const { run, jobs } = await wait(io, id, { branch, commit, started: options.run === undefined });
+  const { run, jobs } = await wait(io, id, { branch, commit, started });
   if (run.conclusion !== "success") throw new Stopped(await failure(io, id, run, jobs));
   const names = shardsOf(id, jobs).map((shard) => `${ARTIFACT}-${shard}`);
 
@@ -416,15 +422,23 @@ export async function redraw(io: Io, options: { readonly run?: string }): Promis
       io.root,
       names.map((name) => join(folder, name)),
     );
-    if (added.length + changed.length === 0) {
-      io.log("Every screenshot matches the one committed: nothing to commit.");
-      return;
-    }
     io.log(
-      `Done: ${changed.length} changed and ${added.length} new. Look at them (git status, git diff), then commit them.`,
+      added.length + changed.length === 0
+        ? "Every screenshot GitHub drew matches the one committed."
+        : `Done: ${changed.length} changed and ${added.length} new. Look at them (git status, git diff), then commit them.`,
     );
-    if (uncommitted(io).others.length > 0) {
-      io.log(`They show ${commit.slice(0, 9)}, without the changes made here since.`);
+    const { written, others } = uncommitted(io);
+    if (others.length > 0) {
+      io.log(`GitHub drew ${commit.slice(0, 9)}, without the changes made here since.`);
+    }
+    // Left from an earlier redraw, say, of a change since taken back: only what differs from the
+    // commit comes back, so nothing has replaced them.
+    const brought = new Set([...added, ...changed]);
+    const stale = written.filter((path) => !brought.has(path));
+    if (stale.length > 0) {
+      io.log(
+        `These uncommitted screenshots aren't what GitHub drew, so don't commit them. Put back the committed ones (git restore), and delete any that's new:\n${listed(stale)}`,
+      );
     }
   } finally {
     rmSync(folder, { recursive: true, force: true });
