@@ -22,6 +22,7 @@ import {
   pastAnnouncementRule,
   placeholdersRule,
   sampleDetailsRule,
+  unpublishedLinksRule,
 } from "./content.js";
 
 const media = (...items: MediaMeta[]) => Object.fromEntries(items.map((item) => [item.id, item]));
@@ -638,5 +639,49 @@ describe("sample contact details (#1254)", () => {
     // The same text, not bound, is the element's own.
     const own = testSite([testNode("Footer", "footer", { text: "+44 1632 960 123" })]);
     expect(findIn(sampleDetailsRule, own)).toHaveLength(1);
+  });
+});
+
+describe("links to sections that aren't published (#2872)", () => {
+  const toSoups = { kind: "page", pageId: "winter", anchor: "soups" };
+  const linking = [testNode("Button", "link", { label: "Soups", link: toSoups })];
+  const soups = (more: object = { hidden: true }) => [
+    testNode("Section", "soups", { advanced: { anchorId: "soups" }, content: [], ...more }),
+  ];
+
+  it("lists the link, with the page and the section it goes to, until that's published", () => {
+    const site = withPage(testSite(linking), "winter", soups(), false);
+
+    expect(findIn(unpublishedLinksRule, site)).toEqual([
+      {
+        key: `${site.homePageId}/link/link/winter#soups`,
+        place: { kind: "element", on: site.homePageId, nodeId: "link" },
+        values: { pageId: "winter", hiddenOn: "winter", hiddenId: "soups" },
+      },
+    ]);
+    expect(findIn(brokenLinksRule, site)).toEqual([]);
+    expect(
+      findIn(unpublishedLinksRule, withPage(testSite(linking), "winter", soups({}), false)),
+    ).toEqual([]);
+  });
+
+  it("leaves a link to a draft page to that rule, and a draft page's own links out", () => {
+    const toDraft = withPage(testSite(linking), "winter", soups());
+    expect(findIn(unpublishedLinksRule, toDraft)).toEqual([]);
+    expect(findIn(draftLinksRule, toDraft)).toHaveLength(1);
+    expect(
+      findIn(unpublishedLinksRule, withPage(testSite(), "winter", [...linking, ...soups()])),
+    ).toEqual([]);
+  });
+
+  it("lists a menu item's too", () => {
+    const site = withPage(testSite(), "winter", soups(), false);
+    const items = [
+      { id: "m" as never, hidden: false, kind: "section" as const, label: "Soups", link: toSoups },
+    ];
+
+    expect(
+      findIn(unpublishedLinksRule, { ...site, menu: { follows: "custom", items: items as never } }),
+    ).toEqual([expect.objectContaining({ place: { kind: "menu", itemId: "m" } })]);
   });
 });

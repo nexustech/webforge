@@ -28,7 +28,7 @@ export {
   SPACING_TOKENS,
   sidesFor,
 } from "./box.js";
-export { eachLink, findBrokenLinks } from "./broken-links.js";
+export { eachLink, findBrokenLinks, findUnpublishedLinks } from "./broken-links.js";
 export type { CopiedElements } from "./clipboard.js";
 export {
   clipboardPayload,

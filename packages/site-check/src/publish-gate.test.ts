@@ -2,7 +2,7 @@ import { type NodeDoc, pageId, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
-import { blockingCount, checkSite } from "./check.js";
+import { blockingCount, checkSite, ignoreKey } from "./check.js";
 import { publishGate } from "./publish-gate.js";
 
 /** `site` with a web address in Site Settings. */
@@ -10,6 +10,15 @@ const addressed = (site: SiteDoc): SiteDoc => ({
   ...site,
   settings: { ...site.settings, address: { url: "https://rosas.example" } },
 });
+
+/** A site, with a web address, whose home page has a button to its own `prices` and `sections`. */
+function linkingToPrices(sections: readonly NodeDoc[]): SiteDoc {
+  const site = addressed(testSite());
+  const link = { kind: "page", pageId: site.homePageId, anchor: "prices" };
+  const button = testNode("Button", "to-prices", { label: "Prices", link });
+  site.pages[site.homePageId]?.doc.content.push(button, ...sections);
+  return site;
+}
 
 describe("publishGate (ADR 0018 §4)", () => {
   it("counts what must be fixed to publish: stricter than an export", () => {
@@ -83,6 +92,38 @@ describe("publishGate (ADR 0018 §4)", () => {
       // In a slot of a section that is exported too.
       const inside = testNode(type, "in", { content: held, text, link });
       expect(gateOf([testNode("Section", "s", { content: [inside] })])).toBe(clear);
+    });
+
+    it("stops no publish for a link to one that is set to Don't publish too (#2872)", () => {
+      const item = (more: object) =>
+        testNode(own.type, "own", { content: held, advanced: { anchorId: "prices" }, ...more });
+
+      expect(publishGate(linkingToPrices([item({ hidden: true })]), catalogue)).toBe(clear);
+      // Not hidden, it's gone from the website all the same: the link is a broken one.
+      expect(publishGate(linkingToPrices([item({})]), catalogue)).toBe(clear + 1);
+    });
+  });
+
+  it("stops no publish for a link to a section set to Don't publish, which can be ignored (#2872)", () => {
+    const hidden = testNode("Section", "s", {
+      hidden: true,
+      advanced: { anchorId: "prices" },
+      content: [],
+    });
+    const site = linkingToPrices([hidden]);
+    const rule = "unpublishedLinks";
+    const resultOf = (ignored?: ReadonlySet<string>) =>
+      checkSite({ site, catalogue: CATALOGUE }, "publish", ignored).results.find(
+        (result) => result.rule === rule,
+      );
+
+    // The same link, its section deleted, stops one.
+    expect(publishGate(linkingToPrices([]), CATALOGUE) - publishGate(site, CATALOGUE)).toBe(1);
+    const [finding] = resultOf()?.findings ?? [];
+    expect(resultOf()?.level).toBe("should");
+    expect(resultOf(new Set([ignoreKey(rule, finding?.key ?? "")]))).toMatchObject({
+      findings: [],
+      ignored: 1,
     });
   });
 });

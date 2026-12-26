@@ -6,6 +6,7 @@ import {
   exampleKey,
   factDetailsIn,
   findBrokenLinks,
+  findUnpublishedLinks,
   hasLink,
   imageValueSchema,
   isDraftPage,
@@ -118,6 +119,27 @@ export const draftLinksRule: CheckRule = {
       { skipHidden: true },
     );
     return found;
+  },
+};
+
+/**
+ * Links on the published site to a section set to **Don't publish** (#2872): the link opens its
+ * page, but not at the section, which isn't there. *Should fix* on export and publish alike, so it
+ * never blocks publishing (product owner, 25 Dec 2026), unlike a link to something gone. A link to
+ * a draft page is {@link draftLinksRule}'s, once, whatever is hidden on it.
+ */
+export const unpublishedLinksRule: CheckRule = {
+  id: "unpublishedLinks",
+  level: "should",
+  check: ({ site }) => {
+    const exported = exportedPlaces(site);
+    return findUnpublishedLinks(site)
+      .filter((link) => exported(link.on))
+      .map(({ on, nodeId, at, pageId, anchor, hidden }) => ({
+        key: `${on}/${nodeId}/${at}/${pageId}#${anchor}`,
+        place: on === "menu" ? { kind: "menu", itemId: nodeId } : { kind: "element", on, nodeId },
+        values: { pageId, hiddenOn: hidden.on, hiddenId: hidden.nodeId },
+      }));
   },
 };
 

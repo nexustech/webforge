@@ -1,9 +1,9 @@
 import { collectionById, collectionOf } from "./collections.js";
-import { anchorsIn, isNodeDoc } from "./documents.js";
+import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { CollectionId, MediaId, PageId } from "./ids.js";
 import { linkValueSchema } from "./link.js";
 import { richTextFileLinks, richTextListLinks, richTextPageLinks } from "./rich-text-links.js";
-import { expandSharedCopies } from "./shared-sections.js";
+import { copiedNodeId, expandSharedCopies, isSharedCopy } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
 import { type ElementPlace, eachElement } from "./site-elements.js";
 
@@ -47,19 +47,28 @@ export type SiteTarget =
 
 /**
  * Calls `visit` for every link to a page or a document in `value`, a field's value, but not in
- * elements inside it: link values, and links in rich text's HTML.
+ * elements inside it: link values, and links in rich text's HTML. With where each is, from `at`,
+ * the field: `buttonLink`, `items.2.link`, or, in rich text, `text#0` for its first link to a page.
  */
-function walkLinks(value: unknown, visit: (link: SiteTarget) => void): void {
+function walkLinks(
+  value: unknown,
+  at: string,
+  visit: (link: SiteTarget, at: string) => void,
+): void {
   if (typeof value === "string") {
     // Most strings are plain text or ids: only one with a link in it is worth the patterns.
     if (!value.includes("href=")) return;
-    for (const link of richTextPageLinks(value)) visit({ kind: "page", ...link });
-    for (const { mediaId } of richTextFileLinks(value)) visit({ kind: "file", mediaId });
-    for (const { collectionId } of richTextListLinks(value)) visit({ kind: "list", collectionId });
+    for (const [index, link] of richTextPageLinks(value).entries()) {
+      visit({ kind: "page", ...link }, `${at}#${index}`);
+    }
+    for (const { mediaId } of richTextFileLinks(value)) visit({ kind: "file", mediaId }, at);
+    for (const { collectionId } of richTextListLinks(value)) {
+      visit({ kind: "list", collectionId }, at);
+    }
     return;
   }
   if (Array.isArray(value)) {
-    for (const item of value) walkLinks(item, visit);
+    for (const [index, item] of value.entries()) walkLinks(item, `${at}.${index}`, visit);
     return;
   }
   if (typeof value !== "object" || value === null || isNodeDoc(value)) {
@@ -68,77 +77,143 @@ function walkLinks(value: unknown, visit: (link: SiteTarget) => void): void {
   // Every link value has a kind; anything else (a padding, a list item) is only looked inside.
   const link = "kind" in value ? linkValueSchema.safeParse(value) : undefined;
   if (link?.success === true) {
-    if (link.data.kind === "page") visit(link.data);
-    if (link.data.kind === "file") visit({ kind: "file", mediaId: link.data.mediaId });
+    if (link.data.kind === "page") visit(link.data, at);
+    if (link.data.kind === "file") visit({ kind: "file", mediaId: link.data.mediaId }, at);
     if (link.data.kind === "list") {
-      visit({ kind: "list", collectionId: link.data.collectionId });
+      visit({ kind: "list", collectionId: link.data.collectionId }, at);
     }
     return;
   }
-  for (const item of Object.values(value)) walkLinks(item, visit);
+  for (const [name, item] of Object.entries(value)) walkLinks(item, `${at}.${name}`, visit);
 }
 
 /**
  * Calls `visit` for every link in `site` to one of its pages (or a section of one) or documents,
  * with where it is: the navigation menu's items (dropdowns included), then each element's links,
  * in {@link eachElement}'s order. An element's links are its own, not those of the elements in its
- * slots, which are visited as themselves. `skipHidden` leaves out elements hidden in Layers.
+ * slots, which are visited as themselves. `at` is the link's place in its element: its field, or a
+ * place in it. `skipHidden` leaves out elements hidden in Layers.
  */
 export function eachLink(
   site: SiteDoc,
-  visit: (on: BrokenLink["on"], nodeId: string, link: SiteTarget) => void,
+  visit: (on: BrokenLink["on"], nodeId: string, link: SiteTarget, at: string) => void,
   { skipHidden = false }: { readonly skipHidden?: boolean } = {},
 ): void {
   // The navigation menu's page and section items (F-ED-17), dropdowns included.
   for (const item of site.menu.items.flatMap((entry) =>
     entry.kind === "group" ? [entry, ...entry.children] : [entry],
   )) {
-    if (item.kind === "page") visit("menu", item.id, { kind: "page", pageId: item.pageId });
-    else if (item.kind !== "group") walkLinks(item.link, (link) => visit("menu", item.id, link));
+    if (item.kind === "page") {
+      visit("menu", item.id, { kind: "page", pageId: item.pageId }, "link");
+    } else if (item.kind !== "group") {
+      walkLinks(item.link, "link", (link, at) => visit("menu", item.id, link, at));
+    }
   }
   eachElement(
     site,
     (node, on) => {
       for (const [name, value] of Object.entries(node.props)) {
-        if (name !== "advanced") walkLinks(value, (link) => visit(on, node.props.id, link));
+        if (name === "advanced") continue;
+        walkLinks(value, name, (link, at) => visit(on, node.props.id, link, at));
       }
     },
     { skipHidden },
   );
 }
 
+/** An element set to Don't publish, and where it's kept. */
+type HiddenElement = { readonly on: ElementPlace; readonly nodeId: string };
+
+/** Anchors, by whether visitors get them: the hidden ones by the outermost hidden element. */
+type Anchors = { readonly shown: Set<string>; readonly hidden: Map<string, HiddenElement> };
+
+/**
+ * Adds to `found` the anchors of `nodes` and everything in them (as `anchorsIn` finds them), each
+ * hidden one with the outermost element hiding it, `hiddenBy`, or as `placeOf` says one is kept.
+ */
+function addAnchors(
+  nodes: readonly unknown[],
+  placeOf: (nodeId: string) => HiddenElement,
+  found: Anchors,
+  hiddenBy?: HiddenElement,
+): void {
+  for (const node of nodes) {
+    if (typeof node !== "object" || node === null) continue;
+    const props = (node as { props?: Record<string, unknown> }).props ?? {};
+    const hidden = hiddenBy ?? (props.hidden === true ? placeOf(String(props.id)) : undefined);
+    const anchor = (props.advanced as { anchorId?: unknown } | undefined)?.anchorId;
+    if (typeof anchor === "string" && anchor !== "") {
+      if (hidden === undefined) found.shown.add(anchor);
+      else if (!found.hidden.has(anchor)) found.hidden.set(anchor, hidden);
+    }
+    for (const value of Object.values(props)) {
+      if (Array.isArray(value)) addAnchors(value, placeOf, found, hidden);
+    }
+  }
+}
+
+/**
+ * What an anchor on a page of `site` is: `"shown"`, the element set to Don't publish that holds it,
+ * or `undefined` when nothing on the page has it. The Header's and Footer's count as on every page,
+ * a collection's design's on each of its items (#936), and copies of shared sections with the
+ * anchors they have there. On a shown element and a hidden one, it's shown. Each page is read once.
+ */
+function anchorFinder(
+  site: SiteDoc,
+): (pageId: PageId, anchor: string) => "shown" | HiddenElement | undefined {
+  const empty = (): Anchors => ({ shown: new Set(), hidden: new Map() });
+  const kept = (on: ElementPlace) => (nodeId: string) => ({ on, nodeId });
+  const everywhere = empty();
+  addAnchors(site.layout.header, kept("header"), everywhere);
+  addAnchors(site.layout.footer, kept("footer"), everywhere);
+  const byPage = new Map<PageId, Anchors>();
+  const read = (pageId: PageId): Anchors => {
+    const found = empty();
+    const page = site.pages[pageId];
+    for (const node of page?.doc.content ?? []) addPageAnchors(site, pageId, node, found);
+    const collection = page === undefined ? undefined : collectionOf(site, page);
+    if (collection !== undefined) {
+      const { before, after } = collection.design;
+      addAnchors([...before, ...after], kept(collection.id), found);
+    }
+    byPage.set(pageId, found);
+    return found;
+  };
+  return (pageId, anchor) => {
+    const page = byPage.get(pageId) ?? read(pageId);
+    if (page.shown.has(anchor) || everywhere.shown.has(anchor)) return "shown";
+    return page.hidden.get(anchor) ?? everywhere.hidden.get(anchor);
+  };
+}
+
+/** Adds to `found` the anchors of `node`, at the top level of page `pageId`'s content. */
+function addPageAnchors(site: SiteDoc, pageId: PageId, node: NodeDoc, found: Anchors): void {
+  if (!isSharedCopy(node)) {
+    addAnchors([node], (nodeId) => ({ on: pageId, nodeId }), found);
+    return;
+  }
+  const { id, sharedSectionId, hidden } = node.props;
+  // In a copy, ids start with the copy's: the shared section keeps the element by the rest.
+  const prefix = copiedNodeId(id, "");
+  const placeOf = (nodeId: string): HiddenElement =>
+    hidden === true
+      ? { on: pageId, nodeId: id }
+      : { on: sharedSectionId, nodeId: nodeId.slice(prefix.length) };
+  addAnchors(expandSharedCopies([node], site.sharedSections), placeOf, found);
+}
+
 /**
  * The links to pages, sections of pages or documents that don't exist any more (F-ED-18, 1.28):
  * the page was deleted, or the section with that anchor was, or the document was deleted from
  * Media. Site Check lists them (3.6), leaving out those in hidden elements (`skipHidden`), which
- * aren't exported. Links to the Header or Footer's anchors count as found on every page, and to a
- * collection's design's on each of its items (#936).
+ * aren't exported. A section set to Don't publish is still there: links to it are
+ * {@link findUnpublishedLinks}'.
  */
 export function findBrokenLinks(
   site: SiteDoc,
   options: { readonly skipHidden?: boolean } = {},
 ): BrokenLink[] {
-  const shared = anchorsIn([...site.layout.header, ...site.layout.footer]);
-  const anchorsOf = new Map<PageId, Set<string>>();
-  const anchorsOn = (pageId: PageId) => {
-    let anchors = anchorsOf.get(pageId);
-    if (anchors === undefined) {
-      // Copies of shared sections included, with the anchors they have on this page.
-      const page = site.pages[pageId];
-      const content = page?.doc.content ?? [];
-      const design = page === undefined ? undefined : collectionOf(site, page)?.design;
-      anchors = anchorsIn(
-        [
-          ...expandSharedCopies(content, site.sharedSections),
-          ...(design === undefined ? [] : [...design.before, ...design.after]),
-        ],
-        new Set(shared),
-      );
-      anchorsOf.set(pageId, anchors);
-    }
-    return anchors;
-  };
-
+  const anchorAt = anchorFinder(site);
   const broken: BrokenLink[] = [];
   eachLink(
     site,
@@ -153,11 +228,57 @@ export function findBrokenLinks(
         }
       } else if (site.pages[link.pageId] === undefined) {
         broken.push({ on, nodeId: id, pageId: link.pageId });
-      } else if (link.anchor !== undefined && !anchorsOn(link.pageId).has(link.anchor)) {
+      } else if (link.anchor !== undefined && anchorAt(link.pageId, link.anchor) === undefined) {
         broken.push({ on, nodeId: id, pageId: link.pageId, anchor: link.anchor });
       }
     },
     options,
   );
   return broken;
+}
+
+/** A link visitors get to a section they don't: one set to Don't publish (#2872). */
+export type UnpublishedLink = {
+  /** Where the link is, as a {@link BrokenLink}'s. */
+  readonly on: BrokenLink["on"];
+  /** The element holding the link, or the menu item. */
+  readonly nodeId: string;
+  /** The link's place in it: its field, or a place in that, as an element may have two alike. */
+  readonly at: string;
+  readonly pageId: PageId;
+  readonly anchor: string;
+  /** The element to publish again: the outermost set to Don't publish that holds the anchor. */
+  readonly hidden: HiddenElement;
+};
+
+/**
+ * The links in `site` to a section set to Don't publish, or to something in one (#2872): the page
+ * is there, but not the place on it. Not one from an element or a menu item that is itself hidden,
+ * nor to an anchor something shown on the page has too.
+ */
+export function findUnpublishedLinks(site: SiteDoc): UnpublishedLink[] {
+  const anchorAt = anchorFinder(site);
+  const hiddenItems = new Set<string>(
+    site.menu.items.flatMap((item) => [
+      ...(item.hidden ? [item.id] : []),
+      ...(item.kind === "group"
+        ? item.children.filter((child) => item.hidden || child.hidden).map(({ id }) => id)
+        : []),
+    ]),
+  );
+  const found: UnpublishedLink[] = [];
+  eachLink(
+    site,
+    (on, nodeId, link, at) => {
+      if (link.kind !== "page" || link.anchor === undefined) return;
+      if (site.pages[link.pageId] === undefined) return;
+      if (on === "menu" && hiddenItems.has(nodeId)) return;
+      const { pageId, anchor } = link;
+      const target = anchorAt(pageId, anchor);
+      if (target === undefined || target === "shown") return;
+      found.push({ on, nodeId, at, pageId, anchor, hidden: target });
+    },
+    { skipHidden: true },
+  );
+  return found;
 }

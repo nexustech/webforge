@@ -178,10 +178,33 @@ describe("describePlace", () => {
 });
 
 /** What the panel says of `finding` in Advanced mode, and in Simple mode (#1738). */
-const inAdvanced = (finding: Finding) => describeDetail(finding, site(), true);
-const inSimple = (finding: Finding) => describeDetail(finding, site(), false);
+const inAdvanced = (finding: Finding) => describeDetail(finding, site(), siteLibrary, true);
+const inSimple = (finding: Finding) => describeDetail(finding, site(), siteLibrary, false);
 
 describe("describeDetail", () => {
+  it("names the section that isn't published, by its name in Layers if it has one (#2872)", () => {
+    const doc = site();
+    const hiddenIn = (props: object): SiteDoc => ({
+      ...doc,
+      layout: {
+        header: [],
+        footer: [{ type: "Section", props: { id: "times", hidden: true, ...props } }],
+      },
+    });
+    const finding: Finding = {
+      key: "k",
+      place: { kind: "menu", itemId: "home" },
+      values: { pageId: doc.homePageId, hiddenOn: "footer", hiddenId: "times" },
+    };
+    const inWords = (of: SiteDoc) => describeDetail(finding, of, siteLibrary, false);
+
+    expect(inWords(hiddenIn({ layerName: "Opening times" }))).toBe(
+      "Goes to “Opening times”, which isn't published",
+    );
+    expect(inWords(hiddenIn({}))).toBe("Goes to “Section”, which isn't published");
+    expect(inWords(doc)).toBeUndefined();
+  });
+
   it("says a linked picture without alt text is a link with no name (#1541)", () => {
     const place = { kind: "element", on: "home" as PageId, nodeId: "logo" } as const;
     expect(inAdvanced(at(place, { image: "logo.png", mediaId: "logo", linked: 1 }))).toBe(
@@ -263,7 +286,7 @@ describe("describeDetail", () => {
       inSimple(at(theme, { ratio: 2.48, required: 3, drawn: "graphic" })),
       inSimple(at(theme, { ratio: 1, required: 4.5, on: "gradient" })),
       inSimple(at(theme, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" })),
-      describeDetail(same, doc, false),
+      describeDetail(same, doc, siteLibrary, false),
     ];
     expect(details).toEqual([
       undefined,
@@ -275,6 +298,6 @@ describe("describeDetail", () => {
     ]);
     expect(simpleModeCodes(details.filter((each) => each !== undefined))).toEqual([]);
     // Advanced mode names the file, as before.
-    expect(describeDetail(same, doc, true)).toBe("The same as “index.html”");
+    expect(describeDetail(same, doc, siteLibrary, true)).toBe("The same as “index.html”");
   });
 });
