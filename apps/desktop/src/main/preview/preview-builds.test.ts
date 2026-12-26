@@ -608,6 +608,7 @@ describe("a browser already open, and a page that isn't in the last build (#2881
     const typed = await tabAt(preview, port, HOME, "open");
     // The same for one whose page reloads as the move waits, with no build left to wait for.
     preview.show("gone.html");
+    await expect.poll(() => typed.told).toEqual([SHOW("gone.html")]);
     await edit("Three");
     await asked(3);
     preview.show(NEW);

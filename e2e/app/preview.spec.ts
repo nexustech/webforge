@@ -151,6 +151,18 @@ test("a hidden browser is up to date once shown, a page added and the editor bac
   context,
 }) => {
   const site = await context.newPage();
+  // The pages this one is told to go to, heard beside its script.
+  await site.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, { told });
+    window.EventSource = class extends EventSource {
+      constructor(address: string | URL) {
+        super(address);
+        this.addEventListener("show", (event) => told.push(JSON.parse(event.data).page));
+      }
+    };
+  });
+  const lastTold = () => site.evaluate(() => (window as unknown as { told: string[] }).told.at(-1));
   const url = await previewAddress(app, page);
   const connected = site.waitForResponse(/__webforge\/events/);
   await openPreview(site, url);
@@ -164,10 +176,10 @@ test("a hidden browser is up to date once shown, a page added and the editor bac
   await setHidden(true);
   await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
   await addBlankPage(page, "Catering");
-  const added = url.replace("index.html", "catering.html");
-  await expect.poll(async () => (await context.request.get(added)).status()).toBe(200);
-  await page.getByRole("combobox", { name: "Page shown" }).selectOption({ label: "Home" });
-  await expect(editor(page).canvas.locator("h1")).toHaveText("Welcome to our business");
+  // Once a build has the page.
+  await expect.poll(lastTold, { timeout: 15_000 }).toBe("catering.html");
+  await page.getByRole("combobox", { name: "Page shown" }).selectOption({ index: 0 });
+  await expect.poll(lastTold, { timeout: 15_000 }).toBe("index.html");
   const link = site.getByRole("link", { name: "Catering" });
   await expect(link).toHaveCount(0);
 
