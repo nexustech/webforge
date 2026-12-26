@@ -65,6 +65,11 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     "[body:has(&)]:hidden",
     "md:[html:has(&)]:hidden",
     "[&_p]:[body]:hidden",
+    "[&[title='[']]:[body:has(&)]:hidden",
+    "[&[title=']']]:[body]:hidden",
+    "[&_p]]:p-4",
+    "[&:is(a]):p-4",
+    "content-['a]",
     "modal-open",
     "md:drawer-open",
   ])("drops the class %s, and keeps the others", (name) => {
@@ -86,6 +91,8 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     "w-[calc(100%-1rem)]",
     "card-body",
     "group-hover:p-4",
+    "[&[title='a:b[']]:p-4",
+    "before:content-[':)']",
     "!p-4",
   ])("keeps the class %s", (name) => {
     expect(isOwnClass(name)).toBe(true);

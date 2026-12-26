@@ -284,11 +284,10 @@ fixture.describe("What a component has only a place for", () => {
       await expect(card("Second").getByText("No image yet")).toBeVisible();
       await expect(card("Second").getByText("Read more")).not.toHaveAttribute("href", /./);
 
-      // The Edit panel changes them, and what's drawn follows.
-      await clickOnCanvas(card("Second").getByRole("heading"));
-      const blurb = right.getByRole("textbox", { name: "Blurb" });
-      await blurb.fill("Closed on Mondays");
-      await expect(card("Second").getByText("Closed on Mondays")).toBeVisible();
+      // A change to another of its fields draws it again, with its picture still in its place.
+      await clickOnCanvas(card("First").getByRole("heading"));
+      await right.getByLabel("Title").fill("Changed");
+      await expect(card("Changed").getByRole("img", { name: "Rosa at the counter" })).toBeVisible();
     },
   );
 });

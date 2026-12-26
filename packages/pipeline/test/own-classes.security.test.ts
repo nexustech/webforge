@@ -114,6 +114,12 @@ describe("a class in a component's drawing (#2163)", () => {
     "data-[a],body]:hidden",
     "in-[a),body,(b]:p-3",
     "[&:not(a)),body]:hidden",
+    "[&[title='[']]:[body:has(&)]:hidden",
+    "[&:not([title='('])]:[body:has(&)]:hidden",
+    "in-[[title='[']]:[body:has(&)]:hidden",
+    "group-data-[x='[']:[body:has(&)]:hidden",
+    "[@media_print{body:has(&)}]:hidden",
+    "[color:red;}body{display:none]",
   ])("is refused, or styles nothing but the component: %s", (name) => {
     const [css = ""] = cssOf([name]);
 

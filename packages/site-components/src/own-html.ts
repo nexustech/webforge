@@ -37,17 +37,29 @@ export const PAGE_CLASSES: ReadonlySet<string> = new Set([
   "modal-toggle",
 ]);
 
-/** The parts of a class between its colons, but those inside brackets: `md:[&_a]:p-4`'s three. */
-function partsOf(name: string): string[] {
+/**
+ * The parts of a class between its colons, but those inside brackets or quotes, as Tailwind reads
+ * it: `md:[&_a]:p-4`'s three. Undefined when its brackets or quotes don't pair, which Tailwind may
+ * read some other way.
+ */
+function partsOf(name: string): string[] | undefined {
   const parts = [""];
-  let depth = 0;
+  const open: string[] = [];
+  let quote: string | undefined;
   for (const character of name) {
-    if (character === "[" || character === "(") depth += 1;
-    if (character === "]" || character === ")") depth -= 1;
-    if (character === ":" && depth === 0) parts.push("");
-    else parts[parts.length - 1] += character;
+    if (character === ":" && open.length === 0 && quote === undefined) {
+      parts.push("");
+      continue;
+    }
+    parts[parts.length - 1] += character;
+    if (quote !== undefined) {
+      if (character === quote) quote = undefined;
+    } else if (character === '"' || character === "'") quote = character;
+    else if (character === "[") open.push("]");
+    else if (character === "(") open.push(")");
+    else if ((character === "]" || character === ")") && open.pop() !== character) return undefined;
   }
-  return parts;
+  return open.length === 0 && quote === undefined ? parts : undefined;
 }
 
 /**
@@ -56,8 +68,8 @@ function partsOf(name: string): string[] {
  * or be an at-rule: `[body:has(&)]:hidden` would hide the page.
  */
 export function isOwnClass(name: string): boolean {
-  if (RISKY_CLASS.test(name)) return false;
-  const parts = partsOf(name);
+  const parts = RISKY_CLASS.test(name) ? undefined : partsOf(name);
+  if (parts === undefined) return false;
   const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
   return (
     !PAGE_CLASSES.has(utility) &&
