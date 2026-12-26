@@ -66,6 +66,16 @@ describe.each(["linearGradient", "radialGradient", "clipPath"])("a hostile <%s> 
   });
 });
 
+it.each([
+  ...["stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit", "preserveaspectratio"],
+  ...["text-anchor", "dominant-baseline", "dx", "dy", "font-family", "font-size", "font-style"],
+  ...["font-weight", "letter-spacing"],
+])("drops a web address in %s (#2892)", (name) => {
+  expect(
+    sanitizeCustomCode(`<svg><text ${name}="url(https://evil.example/a)">a</text></svg>`),
+  ).toBe("<svg><text>a</text></svg>");
+});
+
 it("drops a web address after a same-document one in clip-path (#2833)", () => {
   expect(
     sanitizeCustomCode('<svg><rect clip-path="url(#c) url(https://evil.example/c)"></rect></svg>'),

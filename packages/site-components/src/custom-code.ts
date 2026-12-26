@@ -30,6 +30,9 @@ const SVG_ATTRIBUTES = [
   ...["cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "width", "height"],
   ...["offset", "stop-color", "stop-opacity", "gradientunits", "gradienttransform", "clip-path"],
   ...["spreadmethod", "fx", "fy", "fr", "clippathunits", "clip-rule"],
+  ...["stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit", "preserveaspectratio"],
+  ...["text-anchor", "dominant-baseline", "dx", "dy", "font-family", "font-size", "font-style"],
+  ...["font-weight", "letter-spacing"],
 ];
 
 /** A style that could load or run something: a URL (an image from the web), or a CSS escape. */

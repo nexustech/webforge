@@ -140,6 +140,15 @@ describe("sanitizeCustomCode (2.11)", () => {
     );
     expect(sanitizeCustomCode(code)).toBe(lowerCased);
   });
+
+  it("keeps a dashed line, and a drawing's text where and as it's set (#2892)", () => {
+    const code =
+      '<svg preserveaspectratio="none"><path d="M0 0h9" stroke-dasharray="2 1" ' +
+      'stroke-dashoffset="1" stroke-miterlimit="2"></path>' +
+      '<text dx="1" dy="2" text-anchor="middle" dominant-baseline="central" font-family="serif" ' +
+      'font-size="9" font-style="italic" font-weight="700" letter-spacing="1">Rosa</text></svg>';
+    expect(sanitizeCustomCode(code)).toBe(code);
+  });
 });
 
 /** A value for each attribute that keeps only some; any other keeps "1". */
