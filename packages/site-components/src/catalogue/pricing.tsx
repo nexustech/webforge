@@ -37,6 +37,7 @@ const STARTER_PLANS = [
  */
 const pricing = defineSection({
   label: t("section.pricing"),
+  icon: "coins",
   // A price list: a restaurant's menu, which its structured data links to (#1995).
   listsPrices: true,
   name: "pricing",
@@ -173,6 +174,7 @@ function PricingPlanView({
 /** One plan of a Pricing section: a name, a price, what's included and a button. */
 const pricingPlan = defineComponent({
   label: t("element.pricingPlan"),
+  icon: "credit-card",
   place: "child",
   fields: {
     name: { kind: "text", label: t("field.planName"), inline: true },

@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Themes, colours and fonts
@@ -98,7 +98,7 @@ When you click _Same as theme (Text size: Heading 2)_ in the Edit panel, the The
 - _Subtle_: sections fade in.
 - _Lively_: sections slide up.
 
-A section's own **Entrance animation** always wins, and _None_ keeps a section still whatever Animations says. Only a page's own sections follow it, never a section inside a Section, nor the Header or Footer. What's already on screen when a page opens shows at once, and nothing moves for visitors whose device asks for less motion. Layers marks with sparkles each section set to move in, the first one too.
+A section's own **Entrance animation** always wins, and _None_ keeps a section still whatever Animations says. Only a page's own sections follow it, never a section inside a Section, nor the Header or Footer. What's already on screen when a page opens shows at once, and nothing moves for visitors whose device asks for less motion. Layers marks with a gust of wind each section set to move in, the first one too.
 
 Animations belongs to your site rather than its look. Choosing it doesn't save your own version of a built-in theme, and switching to another theme keeps it. The page in the editor stays still while you work: open **Preview** to see the sections move. It's in Theme Studio's **Styles** too. See [Entrance animation](styling.md#entrance-animation) for a section's own.
 

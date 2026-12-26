@@ -20,6 +20,7 @@ import { TITLE_CLASSES } from "../typography.js";
  */
 const tabs = defineComponent({
   label: t("element.tabs"),
+  icon: "app-window",
   category: t("category.layout"),
   fields: {
     tabs: { kind: "slot", label: t("field.tabs"), allow: ["Tab"] },
@@ -68,6 +69,7 @@ const tabs = defineComponent({
 /** One panel of Tabs: its label, and elements one under another. */
 const tab = defineComponent({
   label: t("element.tab"),
+  icon: "bookmark",
   place: "child",
   fields: {
     label: { kind: "text", label: t("field.tabLabel"), inline: true },

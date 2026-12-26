@@ -32,6 +32,7 @@ const COLUMN_GAP_CLASS = { small: "gap-4", medium: "gap-8", large: "gap-12" } as
  */
 const columns = defineComponent({
   label: t("element.columns"),
+  icon: "columns-2",
   category: t("category.layout"),
   fields: {
     columns: { kind: "slot", label: t("field.columns"), allow: ["Column"], max: MAX_COLUMNS },
@@ -109,6 +110,7 @@ const columns = defineComponent({
 /** One column of a Columns element: elements one under another. */
 const column = defineComponent({
   label: t("element.column"),
+  icon: "rectangle-vertical",
   place: "child",
   fields: {
     content: { kind: "slot", label: t("field.content"), accepts: "element" },

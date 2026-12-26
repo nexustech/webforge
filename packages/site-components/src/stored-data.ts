@@ -53,9 +53,13 @@ function storedField(data: FieldData): FieldData {
   return field as FieldData;
 }
 
+/** The icon of every one of a site's own components (#1753): its file names none (ADR 0028). */
+const OWN_COMPONENT_ICON = "puzzle";
+
 /** What the list and the catalogue hold of a site's own component. */
 export type StoredData = {
   readonly label: string;
+  readonly icon: string;
   readonly place: "section" | "element";
   readonly category?: string;
   readonly fields: Readonly<Record<string, FieldData>>;
@@ -87,6 +91,7 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
   }
   return {
     label,
+    icon: OWN_COMPONENT_ICON,
     place,
     ...(category === undefined ? {} : { category }),
     fields,

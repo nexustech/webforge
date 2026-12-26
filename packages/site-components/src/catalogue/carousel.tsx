@@ -40,6 +40,7 @@ const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
  */
 const carousel = defineComponent({
   label: t("element.carousel"),
+  icon: "gallery-horizontal",
   category: t("category.media"),
   variants: optionsOf("field.carouselLayout.", CAROUSEL_LAYOUTS),
   fields: {
@@ -151,6 +152,7 @@ function SlidePicture({ placed, context, ...props }: Omit<PlacedPictureProps, "s
  */
 const carouselSlide = defineComponent({
   label: t("element.carouselSlide"),
+  icon: "gallery-horizontal-end",
   place: "child",
   fields: {
     image: pictureField(t("field.image")),

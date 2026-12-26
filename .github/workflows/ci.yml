@@ -260,7 +260,8 @@ jobs:
             echo "Only docs changed."
             echo "run=false" >> "$GITHUB_OUTPUT"
             # The help pages are checked whenever they change (pnpm help-check, HP-5).
-            if matches '^docs/help/'; then help=true; else help=false; fi
+            # So is the table of icons in docs/extending.md (pnpm icons-check, #1753).
+            if matches '^docs/(help/|extending\.md$)'; then help=true; else help=false; fi
             echo "help=$help" | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -293,7 +294,7 @@ jobs:
           # imports or new-component reads. The two docs/help pages count only in a PR that isn't
           # docs-only, which runs nothing but the help check. A change elsewhere that breaks what
           # one writes, such as a new lint rule, is found nightly.
-          scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run|heavy-run-[a-z-]+|check-quick-args))\.ts$)|^packages/site-components/src/((frame|typography|catalogue/[^/]+|stories/site-nodes)\.tsx|(component-def|component-test-kit\.test-helper)\.ts)$|^packages/i18n/src/en/components/[^/]+\.ts$|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|editing/edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
+          scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run|lucide|component-kinds|heavy-run-[a-z-]+|check-quick-args))\.ts$)|^packages/site-components/src/((frame|typography|catalogue/[^/]+|stories/site-nodes)\.tsx|(component-def|component-test-kit\.test-helper)\.ts)$|^packages/i18n/src/en/components/[^/]+\.ts$|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|editing/edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
           { echo "run=true"; echo "check=true"; echo "light=$LIGHT"; } | tee -a "$GITHUB_OUTPUT"
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
@@ -384,7 +385,8 @@ jobs:
 
   help:
     # The help pages in docs/help (5.4b, HP-5): their front matter, links, anchors and component
-    # types, checked on every run with code, and on a docs-only PR that changes them.
+    # types, checked on every run with code, and on a docs-only PR that changes them; and the table
+    # of icons in docs/extending.md, the same way (#1753).
     name: Help pages
     needs: changes
     if: needs.changes.outputs.help == 'true'
@@ -408,6 +410,11 @@ jobs:
 
       - name: Help pages (pnpm help-check)
         run: pnpm help-check
+
+      # The Check job runs it when code changes.
+      - name: The table of icons (pnpm icons-check)
+        if: needs.changes.outputs.check != 'true'
+        run: pnpm icons-check
 
   secrets:
     # The pre-push hook's secret scan (5.24, OL-13) on each OS: the pinned Gitleaks downloaded and
@@ -484,6 +491,9 @@ jobs:
 
       - name: No hard-coded UI strings
         run: pnpm ui-strings
+
+      - name: One icon, one meaning (docs/extending.md, Icons)
+        run: pnpm icons-check
 
       - name: React Compiler compiles every component (ADR 0010)
         run: pnpm react-compiler

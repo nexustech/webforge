@@ -24,6 +24,7 @@ const [LogosItems, useLogosItems] = createItemsContext<LogosLayout>("row");
  */
 const logos = defineSection({
   label: t("section.logos"),
+  icon: "shapes",
   name: "logos",
   category: t("category.logos"),
   variants: optionsOf("field.logosLayout.", LOGOS_LAYOUTS),
@@ -131,6 +132,7 @@ function LogoView({
 /** One logo of a Logos section: an image, the company's name and an optional link. */
 const logo = defineComponent({
   label: t("element.logo"),
+  icon: "hexagon",
   place: "child",
   fields: {
     image: pictureField(t("field.image")),

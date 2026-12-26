@@ -43,6 +43,8 @@ export const SharedSections: Story = {
       ...(["Opening hours", "Testimonials"] as const).map((label, index) => ({
         type: `shared-${index}`,
         label,
+        // Its section's own icon, before the mark that says it's shared (#1753).
+        icon: index === 0 ? "clock" : "message-square-quote",
         category: t("add.sharedSections"),
         sharedSectionId: `shared-${index}` as SharedSectionId,
       })),

@@ -126,6 +126,7 @@ const HERO_CONTENT_WIDTH_CLASS: Readonly<Record<ContentWidth, string>> = {
  */
 const hero = defineSection({
   label: t("section.hero"),
+  icon: "layout-template",
   // Made to open a page: as the first section, it leads to the Header's Background (HH-1).
   opensPage: true,
   // Its title is the page's `<h1>` (`SectionTitle size="page"`).

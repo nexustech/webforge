@@ -14,6 +14,8 @@ The **Add** panel, the first tab of the left column (the square with a plus), li
 - **Sections:** full-width bands such as a Hero or a Gallery. See [Sections](sections.md).
 - **Elements:** what goes inside a section, such as a Heading, an Image or a Button. See [Elements](elements.md).
 
+Each has an icon of its own, and shows it in [Layers](layers.md) too once it's on your page. A [shared section](header-and-footer.md#shared-sections) has its section's icon, then a link.
+
 ## Adding something
 
 - **Click** a section to add it after the selected section.

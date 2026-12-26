@@ -4,7 +4,7 @@ id: layers
 title: Layers
 summary: See everything on the page as a list, and select, reorder, hide, leave off your website and rename it.
 related: [editing-on-the-page, header-and-footer, blog, keyboard-shortcuts]
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Layers
@@ -17,9 +17,13 @@ It's the easiest way to reach something small or hidden, or to see how a page is
 
 ## What the icons mean
 
+Each row starts with an icon for the kind of item it is, the same one as in the [Add panel](add-panel.md): a megaphone for a Call to action, a star for an Icon. An item this version of {appName} can't show has an empty dashed square.
+
+After it, a row can have:
+
 - **Link:** a linked copy of a [shared section](header-and-footer.md#shared-sections). On the Header and Footer, it means they're on every page; on a blog's design, on every post.
 - **Lock:** the item can't be moved or deleted, only changed: the blog design's own sections.
-- **Sparkles:** the item is set to move in as visitors scroll to it: it has an entrance animation, or it's a section following the theme's [Animations](themes.md#animations). What's already on screen as a page opens shows at once, without moving in.
+- **Wind:** the item is set to move in as visitors scroll to it: it has an entrance animation, or it's a section following the theme's [Animations](themes.md#animations). What's already on screen as a page opens shows at once, without moving in.
 - **Crossed-out name and a crossed-out eye:** the item isn't published. It's dimmed on the page, with a [Not published](editing-on-the-page.md#not-published) badge.
 - **Dimmed row:** the item is inside one that isn't published, so it isn't on your website either. Its own eye still says how it shows by itself, for when the item around it is shown again.
 - **Name in italics:** the item is hidden while you edit. It isn't on the page in the editor, but it's on your website.
@@ -37,7 +41,7 @@ It's the easiest way to reach something small or hidden, or to see how a page is
 - **Open and close:** the arrow beside a name, or **Expand all** and **Collapse all**.
 - **Filter:** type in the box at the bottom to find items by name or kind. Esc clears it. While the list is filtered, every match shows and the arrows beside the names are off.
 
-The toolbar at the bottom has **Move up**, **Move down**, **Duplicate**, **Don't publish**, **Rename** and **Delete**. When the panel is narrow, Rename and the two Expand and Collapse buttons move into the **…** menu at the toolbar's end, as **Rename**, **Expand All** and **Collapse All**. Hover over a greyed-out one to see why: nothing is selected, or Content mode is locking the layout. Right-click a row for the same menu as on the page.
+The toolbar at the bottom has **Move up**, **Move down**, **Duplicate**, **Don't publish**, **Rename** and **Delete**. On an item that isn't published, **Don't publish** becomes **Show**: its eye shows what pressing it does, open to show the item or crossed out to stop publishing it. When the panel is narrow, Rename and the two Expand and Collapse buttons move into the **…** menu at the toolbar's end, as **Rename**, **Expand All** and **Collapse All**. Hover over a greyed-out one to see why: nothing is selected, or Content mode is locking the layout. Right-click a row for the same menu as on the page.
 
 ## Keys in Layers
 

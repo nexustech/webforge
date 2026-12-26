@@ -134,6 +134,7 @@ function PostCard({
  */
 const latestPosts = defineSection({
   label: t("section.latestPosts"),
+  icon: "newspaper",
   name: "latest-posts",
   category: t("category.blog"),
   variants: optionsOf("field.latestPostsLayout.", LAYOUTS),
