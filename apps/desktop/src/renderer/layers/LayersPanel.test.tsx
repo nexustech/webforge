@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { isMac, QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
+import { LucideIcon } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +40,7 @@ afterEach(cleanup);
 const layer = (id: string, extra: Partial<Layer> = {}): Layer => ({
   id,
   kind: "Heading",
+  icon: "letter-h",
   name: undefined,
   hidden: false,
   children: [],
@@ -811,6 +813,56 @@ describe("LayersPanel (F-ED-12)", () => {
       const field = screen.getByRole("textbox", { name: "Name for this Heading" });
       await new Promise((resolve) => requestAnimationFrame(resolve));
       expect(document.activeElement).toBe(field);
+    });
+
+    it("draws each layer's own icon, hidden from screen readers, one being renamed's too (#1753)", async () => {
+      const { container } = render(
+        <LayersPanel
+          canvas={canvasPointerForTest()}
+          layers={[layer("s", { kind: "Hero", icon: "layout-template" }), layer("a")]}
+          selectedId="a"
+          actions={setUpActions()}
+        />,
+      );
+      const { container: drawn } = render(
+        <>
+          <LucideIcon name="layout-template" />
+          <LucideIcon name="letter-h" />
+        </>,
+      );
+      const [hero, heading] = [...drawn.querySelectorAll("svg")].map((svg) => svg.innerHTML);
+      const icons = () =>
+        [...container.querySelectorAll("[role=treeitem]")].map((row) => {
+          // After the arrow, or the room for one: what comes before the name.
+          const icon = row.querySelector(":scope > svg");
+          expect(icon?.getAttribute("aria-hidden")).toBe("true");
+          return icon?.innerHTML;
+        });
+
+      expect(icons()).toEqual([hero, heading]);
+      await userEvent.dblClick(screen.getAllByRole("treeitem")[1] as HTMLElement);
+      expect(screen.getByRole("textbox", { name: "Name for this Heading" })).toBeDefined();
+      expect(icons()).toEqual([hero, heading]);
+    });
+
+    it("shows in the toolbar what Show and Don't Publish do, as the canvas's bar does (#1753)", () => {
+      const toolbarEye = (hidden: boolean) => {
+        const { container, unmount } = render(
+          <LayersPanel
+            canvas={canvasPointerForTest()}
+            layers={[layer("a", { hidden })]}
+            selectedId="a"
+            actions={setUpActions()}
+          />,
+        );
+        const eye = container.querySelector("[role=toolbar] [class*='lucide-eye']");
+        const drawn = eye?.classList.contains("lucide-eye-off") === true ? "crossed" : "open";
+        unmount();
+        return drawn;
+      };
+
+      expect(toolbarEye(false)).toBe("crossed");
+      expect(toolbarEye(true)).toBe("open");
     });
 
     it("marks locked and animated layers, as it marks linked and hidden ones", async () => {

@@ -233,7 +233,7 @@ test("leaves the bar of an element scrolled out of view with it", async () => {
 
 test("acts on the element from its bar where it has moved", async () => {
   const rows = await layers();
-  // After its sparkles' words: a template's site starts on Subtle (5.47), and Layers marks the
+  // After its animated mark's words: a template's site starts on Subtle (5.47), and Layers marks the
   // sections that follow it (5.46).
   const heroes = rows.filter({ hasText: /^(?:Animated )?Hero/ });
   await expect(heroes).toHaveCount(1);

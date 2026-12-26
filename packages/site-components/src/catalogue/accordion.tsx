@@ -24,6 +24,7 @@ const AccordionGroupContext = createContext<string | undefined>(undefined);
  */
 const accordion = defineComponent({
   label: t("element.accordion"),
+  icon: "list-collapse",
   category: t("category.layout"),
   fields: {
     items: { kind: "slot", label: t("field.accordionItems"), allow: ["AccordionItem"] },
@@ -67,6 +68,7 @@ const accordion = defineComponent({
 /** One item of an Accordion: a title, and the text it opens to show. */
 const accordionItem = defineComponent({
   label: t("element.accordionItem"),
+  icon: "square-chevron-down",
   place: "child",
   fields: {
     title: TITLE_FIELD,

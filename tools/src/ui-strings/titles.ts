@@ -5,7 +5,7 @@
 // `document.title`), for code that writes the canvas frame's elements itself; elsewhere `.title`
 // is mostly a page's.
 
-import { checkFolders as checkEach } from "@webforge/tools/lib/files";
+import { checkFolders as checkEach, isSourceFile } from "@webforge/tools/lib/files";
 import {
   type AstNode,
   attributeName,
@@ -135,7 +135,7 @@ export function findTitleAttributes(
 
 /** Whether a file's `title`s are checked: sources, TS or TSX, not their tests or stories. */
 export function isTitleCheckedFile(path: string): boolean {
-  return /\.tsx?$/.test(path) && !/\.(test|stories|d)\.tsx?$/.test(path);
+  return isSourceFile(path);
 }
 
 /**

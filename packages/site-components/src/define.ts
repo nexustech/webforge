@@ -22,7 +22,7 @@ import { textValue } from "./bindings.js";
 import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
 import type { BusinessFact } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
-import { isIconName } from "./icons.js";
+import { iconNameOf, isIconName } from "./icons.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
@@ -51,6 +51,7 @@ type Fields = Readonly<Record<string, FieldDef>>;
 export type ComponentSpec<F extends Fields, Variant extends string = never> = Omit<
   ComponentDef,
   | "fields"
+  | "icon"
   | "defaults"
   | "render"
   | "textStyle"
@@ -62,6 +63,11 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   | "expires"
   | "showsBusiness"
 > & {
+  /**
+   * The Lucide icon it is known by in the Add panel and Layers, by its current name ("megaphone").
+   * No other kind has the same (#1753): `pnpm icons-check` checks it.
+   */
+  readonly icon: string;
   readonly fields: F;
   /**
    * How it writes the page's main heading, `<h1>` (#982), by its own fields: from the text in
@@ -319,6 +325,7 @@ function withAppearance(output: ReactNode, classes: string, lookTarget: boolean)
  * whatever the document holds (see `FieldValue`). Checked as the module loads, so a mistake fails
  * every test that loads the library instead of reaching a site:
  * - a display name (D2), already translated;
+ * - an icon Lucide has, by its current name, for it and each of its presets (#1753);
  * - style fields, and fields that may differ per device (F-ED-4), are design tokens only (C4);
  * - every choice field offers choices, each once, and its default is one of them;
  * - every default is for a field;
@@ -353,6 +360,11 @@ function build<const F extends Fields, const Variant extends string = never>(
     throw new Error(`${name} ${problem}`);
   }
   if (def.label.trim() === "") fail("needs a display name");
+  for (const icon of [def.icon, ...(def.presets ?? []).map((preset) => preset.icon)]) {
+    const current = iconNameOf(icon);
+    if (current === undefined) fail(`has the icon "${icon}", which Lucide doesn't have`);
+    if (current !== icon) fail(`has the icon "${icon}", which Lucide now calls "${current}"`);
+  }
   // Every section is drawn in the same frame, with the same colours, padding and margin (2.19).
   if (def.place === "section" && !framed) {
     fail("is a section: define it with defineSection, which adds its frame, padding and margin");

@@ -30,6 +30,7 @@ const CONTAINED = { position: "relative", contain: "paint" } as const;
  */
 const customCode = defineComponent({
   label: t("element.customCode"),
+  icon: "square-code",
   // Its own HTML may hold the page's `<h1>`, or several.
   mainHeading: { field: "code", html: true },
   // Its HTML, CSS and script, which Site Check reads and the export writes as they are (#1995).

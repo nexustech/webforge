@@ -853,6 +853,7 @@ describe("EditPanelHost", () => {
           ...siteLibrary.components,
           Ratings: {
             label: "Ratings",
+            icon: "star",
             fields: {
               items: {
                 kind: "list",

@@ -10,6 +10,7 @@ import { MARGIN_FIELD, marginClasses } from "../frame.js";
  */
 const postTags = defineComponent({
   label: t("element.postTags"),
+  icon: "tags",
   category: t("category.blog"),
   fields: {
     margin: MARGIN_FIELD,

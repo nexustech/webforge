@@ -188,7 +188,10 @@ export function registerAddPanel(
     ) {
       const { favourites, recent } = current;
       const { sections, elements } = components;
-      const all = [...sharedSectionItems(history.document.getState()), ...sections];
+      const all = [
+        ...sharedSectionItems(history.document.getState(), session.library),
+        ...sections,
+      ];
       listed = {
         components,
         shared,

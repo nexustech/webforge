@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n";
-import { MousePointerClickIcon, PaletteIcon } from "lucide-react";
+import { PaintRollerIcon, SquareDashedMousePointerIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import { ActionField } from "../form/form-fields.js";
@@ -91,7 +91,7 @@ export function EditPanel({
   const advanced = useEditorLevel() === "advanced";
   if (heading === undefined) {
     return (
-      <EmptyState icon={MousePointerClickIcon} className="h-full justify-center">
+      <EmptyState icon={SquareDashedMousePointerIcon} className="h-full justify-center">
         {t("editPanel.empty")}
       </EmptyState>
     );
@@ -243,7 +243,7 @@ export function EditPanel({
                       className="w-full"
                       onClick={styleAction.onSelect}
                     >
-                      <PaletteIcon aria-hidden />
+                      <PaintRollerIcon aria-hidden />
                       {styleAction.label}
                     </Button>
                   </div>

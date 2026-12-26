@@ -266,6 +266,9 @@ describe("ci.yml's scaffolds", () => {
     "tools/src/lib/heavy-run-port.ts",
     "tools/src/lib/heavy-run-scan.ts",
     "tools/src/lib/check-quick-args.ts",
+    // How new-component checks its icon (#1753).
+    "tools/src/lib/lucide.ts",
+    "tools/src/lib/component-kinds.ts",
     // What the code they write imports, or new-component reads.
     "packages/site-components/src/frame.tsx",
     "packages/site-components/src/component-def.ts",

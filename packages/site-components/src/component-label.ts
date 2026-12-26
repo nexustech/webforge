@@ -14,6 +14,21 @@ export function componentLabel(components: Named, type: string): string {
   return kindIn(components, type)?.label ?? t("canvas.cantShow.name");
 }
 
+/** The icon of a kind the list lacks, as from a newer version: a box with nothing sure in it. */
+const UNKNOWN_ICON = "square-dashed";
+
+/**
+ * The Lucide icon, by name, the editor knows a component of type `type` by (Add, Layers; #1753):
+ * its own in `components`. A type the list lacks has one that says so, as {@link componentLabel}
+ * does in words.
+ */
+export function componentIcon(
+  components: Readonly<Record<string, { readonly icon?: string | undefined } | undefined>>,
+  type: string,
+): string {
+  return kindIn(components, type)?.icon ?? UNKNOWN_ICON;
+}
+
 /**
  * `label`, from {@link componentLabel}, as a sentence names it (D2, T5): "Deleted item that can’t
  * be shown", in lower case, where a component's own label, a name, stays as it is ("Deleted

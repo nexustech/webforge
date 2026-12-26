@@ -10,7 +10,7 @@ import {
 import { isMessageKey, type MessageKey, plural, reason, refusal, t } from "@webforge/i18n";
 import { type FontRef, fontRefSchema } from "@webforge/model";
 import { FONT_CATALOGUE, previewFileOf } from "@webforge/themes";
-import { DownloadIcon } from "lucide-react";
+import { CloudDownloadIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { BrowsableFont, FontsApi, InstalledFont } from "../../../shared/ipc/fonts.js";
 import { reportFailure } from "../../log.js";
@@ -269,7 +269,7 @@ export function FontField({
               {t("fonts.picker.tile")}
             </span>
           ) : (
-            <DownloadIcon aria-hidden className="size-4 text-muted-foreground" />
+            <CloudDownloadIcon aria-hidden className="size-4 text-muted-foreground" />
           )
         }
         renderPreview={(item) =>

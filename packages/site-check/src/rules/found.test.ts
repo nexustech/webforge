@@ -244,6 +244,7 @@ describe("main headings (3.17)", () => {
       ...CATALOGUE,
       PageBanner: {
         label: "Page banner",
+        icon: "star",
         place: "section" as const,
         fields: {},
         defaults: {},

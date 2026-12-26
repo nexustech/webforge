@@ -25,6 +25,7 @@ import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS, ITEMS_ALIGN_CLASS } from "./button
  */
 const buyButton = defineComponent({
   label: t("element.buyButton"),
+  icon: "shopping-cart",
   // Its payment link, which Site Check checks (#1995).
   sells: { linkField: "link" },
   category: t("category.shop"),

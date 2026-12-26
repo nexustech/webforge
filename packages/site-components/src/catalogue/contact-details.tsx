@@ -133,6 +133,7 @@ function Contact({ context }: { readonly context: RenderContext }) {
  */
 const contactDetails = defineSection({
   label: t("section.contactDetails"),
+  icon: "clock",
   // Site Settings' opening hours and contact details, each part while it's on: the page's
   // structured data says what the page shows (#1995).
   showsBusiness: [

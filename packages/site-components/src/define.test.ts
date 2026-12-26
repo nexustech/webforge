@@ -18,6 +18,7 @@ type LooseSpec = ComponentSpec<Readonly<Record<string, FieldDef>>, string>;
 /** A plain component to vary in each test. */
 const base: LooseSpec = {
   label: "Card",
+  icon: "star",
   fields: {
     title: { kind: "text", label: "Title" },
     size: {
@@ -68,6 +69,21 @@ describe("defineComponent (2.5)", () => {
 
   it.each([
     ["no display name (D2)", { label: "  " }, "A component needs a display name"],
+    [
+      "an icon Lucide doesn't have (#1753)",
+      { icon: "no-such-icon" },
+      `'Card' has the icon "no-such-icon", which Lucide doesn't have`,
+    ],
+    [
+      "an icon by the name Lucide used to give it",
+      { icon: "heading" },
+      `'Card' has the icon "heading", which Lucide now calls "letter-h"`,
+    ],
+    [
+      "a preset's icon Lucide doesn't have",
+      { presets: [{ id: "one", label: "One", icon: "no-such-icon", values: {} }] },
+      `'Card' has the icon "no-such-icon", which Lucide doesn't have`,
+    ],
     [
       "a free value as a style (C4)",
       { fields: { ...base.fields, colour: { kind: "text", label: "Colour", group: "style" } } },
@@ -306,6 +322,7 @@ describe("defineComponent's types (R7)", () => {
     expect(() =>
       defineComponent({
         label: "Card",
+        icon: "star",
         fields,
         // @ts-expect-error: no field "colour".
         defaults: { colour: "red" },
@@ -315,6 +332,7 @@ describe("defineComponent's types (R7)", () => {
     expect(() =>
       defineComponent({
         label: "Card",
+        icon: "star",
         fields,
         // @ts-expect-error: "huge" isn't a choice of "size".
         defaults: { size: "huge" },
@@ -322,13 +340,20 @@ describe("defineComponent's types (R7)", () => {
       }),
     ).toThrow(`'Card' defaults "size" to "huge"`);
     expect(() =>
-      defineComponent({ label: "Card", fields, defaults: { size: "large" }, render: () => null }),
+      defineComponent({
+        label: "Card",
+        icon: "star",
+        fields,
+        defaults: { size: "large" },
+        render: () => null,
+      }),
     ).not.toThrow();
   });
 
   it("gives render its values typed by its fields, its slots as components", () => {
     defineComponent({
       label: "Card",
+      icon: "star",
       fields,
       defaults: {},
       variants: [
@@ -353,6 +378,7 @@ describe("defineComponent's types (R7)", () => {
     const seen: unknown[] = [];
     const card = defineComponent({
       label: "Card",
+      icon: "star",
       fields,
       defaults: { size: "large", wide: false },
       render: ({ values, slots }) => {
@@ -404,6 +430,7 @@ describe("defineComponent's types (R7)", () => {
     let size: unknown;
     const card = defineComponent({
       label: "Card",
+      icon: "star",
       fields,
       defaults: { size: "small" },
       render: ({ values }) => {

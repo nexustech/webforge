@@ -40,7 +40,9 @@ describe("createSectionPreviews (UX-10)", () => {
   it("draws a section with its defaults and the CSS its classes need, in a shadow root", async () => {
     const { previews, compileCss } = setUp();
 
-    const root = await shown(previews({ type: "Hero", label: "Hero", category: "Heroes" }));
+    const root = await shown(
+      previews({ type: "Hero", label: "Hero", category: "Heroes", icon: "star" }),
+    );
 
     expect(root?.querySelector("style")?.textContent).toContain(".wf-hero{color:red}");
     // In the site's theme, with the page's colours and font but not its whole-page layout.
@@ -63,6 +65,7 @@ describe("createSectionPreviews (UX-10)", () => {
       type: HOURS,
       label: "Hours",
       category: "Shared sections",
+      icon: "star",
       sharedSectionId: HOURS,
     };
 
@@ -94,6 +97,7 @@ describe("createSectionPreviews (UX-10)", () => {
       type: HOURS,
       label: "Hours",
       category: "Shared sections",
+      icon: "star",
       sharedSectionId: HOURS,
     };
     await shown(previews(item));
@@ -125,7 +129,7 @@ describe("createSectionPreviews (UX-10)", () => {
       sharedContext: () => EDITOR_RENDER_CONTEXT,
       compileCss,
     });
-    const hero = { type: "Hero", label: "Hero", category: "Heroes" };
+    const hero = { type: "Hero", label: "Hero", category: "Heroes", icon: "star" };
 
     await shown(previews(hero));
     cleanup();
@@ -141,16 +145,21 @@ describe("createSectionPreviews (UX-10)", () => {
   it("has none for an element, a shared section gone, or CSS that failed", async () => {
     const { previews } = setUp("failed");
 
-    expect(previews({ type: "Heading", label: "Heading", category: "Text" })).toBeNull();
+    expect(
+      previews({ type: "Heading", label: "Heading", category: "Text", icon: "star" }),
+    ).toBeNull();
     expect(
       previews({
         type: "shared-gone",
         label: "Gone",
         category: "Shared sections",
+        icon: "star",
         sharedSectionId: "shared-gone" as SharedSectionId,
       }),
     ).toBeNull();
-    expect(await shown(previews({ type: "Hero", label: "Hero", category: "Heroes" }))).toBeNull();
+    expect(
+      await shown(previews({ type: "Hero", label: "Hero", category: "Heroes", icon: "star" })),
+    ).toBeNull();
   });
 });
 
@@ -169,19 +178,27 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
     });
 
     expect(
-      previews({ type: empty, label: "Empty", category: "Shared", sharedSectionId: empty }),
+      previews({
+        type: empty,
+        label: "Empty",
+        category: "Shared",
+        icon: "star",
+        sharedSectionId: empty,
+      }),
     ).toBeNull();
     expect(compileCss).not.toHaveBeenCalled();
     // A Gallery's is drawn with its sample images.
     const root = await shown(
-      previews({ type: "Gallery", label: "Gallery", category: "Galleries" }),
+      previews({ type: "Gallery", label: "Gallery", category: "Galleries", icon: "star" }),
     );
     expect(root?.querySelectorAll(".site-gallery-image")).toHaveLength(6);
   });
 
   it("draws a section a third of its size, and at least 120 px tall", async () => {
     const { previews } = setUp();
-    const root = await shown(previews({ type: "Hero", label: "Hero", category: "Heroes" }));
+    const root = await shown(
+      previews({ type: "Hero", label: "Hero", category: "Heroes", icon: "star" }),
+    );
     const css = root?.querySelector("style")?.textContent ?? "";
     expect(css).toContain(".wf-preview { width: 960px; min-height: 360px;");
     expect(css).toContain("transform: scale(0.3333333333333333)");
@@ -207,6 +224,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
       type: "ContactButtons",
       label: "Contact buttons",
       category: "Contact",
+      icon: "star",
     });
     expect(own).toContain(".wf-preview { width: 320px; min-height: 120px;");
     expect(own).toContain("transform: scale(1)");
@@ -216,6 +234,7 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
       type: shared,
       label: "Buttons",
       category: "Shared",
+      icon: "star",
       sharedSectionId: shared,
     });
     expect(page).toContain(".wf-preview { width: 960px;");
@@ -224,8 +243,14 @@ describe("the Add panel's previews as the section looks once filled in (#1175)",
 
 describe("the Add panel's previews of shared sections, with the site's own pictures and details (#2837)", () => {
   const { settings } = starterSite();
-  const HERO = { type: "Hero", label: "Hero", category: "Heroes" };
-  const shared = { type: HOURS, label: "Shop", category: "Shared", sharedSectionId: HOURS };
+  const HERO = { type: "Hero", label: "Hero", category: "Heroes", icon: "star" };
+  const shared = {
+    type: HOURS,
+    label: "Shop",
+    category: "Shared",
+    icon: "star",
+    sharedSectionId: HOURS,
+  };
   /** The previews as the Add area makes them, of a site whose shared section is `section`. */
   function ofSite(section: NodeDoc, contact: Partial<typeof settings.contact> = {}) {
     const { compileCss } = setUp();
@@ -315,7 +340,13 @@ describe("the Add panel's previews of shared sections, with the site's own pictu
 });
 
 describe("the Add panel's previews of shared sections, with the site's own posts (#2856)", () => {
-  const card = { type: HOURS, label: "News", category: "Shared", sharedSectionId: HOURS };
+  const card = {
+    type: HOURS,
+    label: "News",
+    category: "Shared",
+    icon: "star",
+    sharedSectionId: HOURS,
+  };
   /** The previews as the Add area makes them, of `session`'s site, whose shared section is `section`. */
   function ofSession(session: ReturnType<typeof sessionWith>, section: NodeDoc) {
     const { document } = session.history;

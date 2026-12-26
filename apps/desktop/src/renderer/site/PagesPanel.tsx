@@ -38,11 +38,11 @@ import {
 } from "@webforge/model";
 import { recipesFor, TEMPLATE_CATEGORIES } from "@webforge/templates";
 import {
-  EyeOffIcon,
   FileIcon,
   FileQuestionIcon,
   FolderIcon,
   HouseIcon,
+  ListXIcon,
   NewspaperIcon,
   PlusIcon,
 } from "lucide-react";
@@ -262,7 +262,7 @@ export function PagesPanel({
           )}
           {page.settings.hideFromNavigation && !notFound && (
             <>
-              <EyeOffIcon
+              <ListXIcon
                 aria-hidden
                 className={cn(
                   "mt-px size-3.5 shrink-0 text-muted-foreground",
