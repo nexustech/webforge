@@ -48,6 +48,7 @@ export const FRAME_TOOLTIP_CSS = `
   box-sizing: border-box;
   position: fixed;
   z-index: 2147483647;
+  width: max-content;
   max-width: calc(320px / var(--wf-zoom, 1));
   padding: calc(4px / var(--wf-zoom, 1)) calc(8px / var(--wf-zoom, 1));
   border: calc(1px / var(--wf-zoom, 1)) solid var(--wf-tip-border);
@@ -159,14 +160,24 @@ export function showFrameTooltips(document: Document): () => void {
   /** Pressed: no tooltip over a control being used, until the pointer leaves it. */
   let pressed: HTMLElement | null = null;
 
+  /** Why `target` is off, on it or on an element round it, or nothing while it's on. */
+  const whyOf = (target: HTMLElement) =>
+    target.closest(`[${WHY_ATTRIBUTE}]`)?.getAttribute(WHY_ATTRIBUTE) ?? "";
+  // A control turned on or off under a still pointer, as Select All does Link…: said as it is now.
+  const changes = new view.MutationObserver(() => {
+    if (current !== null) show(current);
+  });
+
   const place = (target: HTMLElement, element: HTMLElement) => {
+    // The page's own box, without its scrollbars, which the tooltip can't reach under.
+    const { clientWidth, clientHeight } = document.documentElement;
     const box = target.getBoundingClientRect();
     const width = element.offsetWidth;
     const height = element.offsetHeight;
     const below = box.bottom + GAP;
-    const top = below + height > view.innerHeight ? box.top - GAP - height : below;
+    const top = below + height > clientHeight ? box.top - GAP - height : below;
     const centred = box.left + box.width / 2 - width / 2;
-    const left = Math.max(GAP, Math.min(centred, view.innerWidth - width - GAP));
+    const left = Math.max(GAP, Math.min(centred, clientWidth - width - GAP));
     element.style.top = `${Math.max(GAP, top)}px`;
     element.style.left = `${left}px`;
   };
@@ -177,15 +188,20 @@ export function showFrameTooltips(document: Document): () => void {
     tip ??= Object.assign(document.createElement("div"), { className: "wf-tip" });
     // The control's own name says the same: not read twice.
     tip.setAttribute("aria-hidden", "true");
-    const why = target.closest(`[${WHY_ATTRIBUTE}]`)?.getAttribute(WHY_ATTRIBUTE) ?? "";
+    const why = whyOf(target);
     tip.replaceChildren(text, ...(why === "" ? [] : [whyLine(document, why)]));
     document.body.append(tip);
     place(target, tip);
+    changes.observe(document.body, {
+      subtree: true,
+      attributeFilter: [TIP_ATTRIBUTE, WHY_ATTRIBUTE],
+    });
   };
 
   const hide = () => {
     clearTimeout(timer);
     timer = undefined;
+    changes.disconnect();
     if (tip?.isConnected === true) {
       tip.remove();
       hiddenAt = Date.now();
@@ -226,7 +242,10 @@ export function showFrameTooltips(document: Document): () => void {
     if (current !== null && from !== null && current.contains(from)) hide();
   };
   const onPointerDown = (event: PointerEvent) => {
-    pressed = tipped(element(event.target));
+    const target = tipped(element(event.target));
+    // A press on one that's off does nothing, so its tooltip stays, or still comes, to say why.
+    if (target !== null && whyOf(target) !== "") return;
+    pressed = target;
     hide();
   };
   const onKeyDown = (event: KeyboardEvent) => {

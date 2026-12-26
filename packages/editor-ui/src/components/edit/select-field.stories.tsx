@@ -28,11 +28,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The right column at its narrowest, where a select is too narrow for a long choice. */
-const narrowest: Decorator = (Story) => (
-  <div className="h-40 w-48 bg-panel">
-    <Story />
-  </div>
-);
+const narrowest =
+  (height: "h-40" | "h-80"): Decorator =>
+  (Story) => (
+    <div className={`${height} w-48 bg-panel`}>
+      <Story />
+    </div>
+  );
 
 /** Points at the select named `label`, cut short, and waits for its tooltip to say `choice`. */
 async function showsWhole(canvasElement: HTMLElement, label: string, choice: string) {
@@ -80,7 +82,7 @@ export const Overridden: Story = {
  * shows whole in a tooltip, here opened by pointing at it (#1781).
  */
 export const CutShort: Story = {
-  decorators: [narrowest],
+  decorators: [narrowest("h-40")],
   args: {
     field: {
       name: "colors",
@@ -102,7 +104,8 @@ export const CutShort: Story = {
  * that, as the line under it says why it's off.
  */
 export const DisabledCutShort: Story = {
-  decorators: [narrowest],
+  // Tall enough for the line under it.
+  decorators: [narrowest("h-80")],
   args: {
     field: {
       name: "hoverEasing",

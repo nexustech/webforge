@@ -120,6 +120,27 @@ describe("showFrameTooltips", () => {
     expect(tip()?.textContent).toBe("Move up");
   });
 
+  it("says it's on or off as that changes under a still pointer (#2801)", async () => {
+    const link = control("Link…");
+    over(link);
+    vi.advanceTimersByTime(400);
+    link.setAttribute(WHY_ATTRIBUTE, "No text selected: select some words first.");
+    await Promise.resolve();
+    expect(tip()?.textContent).toBe("Link…No text selected: select some words first.");
+    link.removeAttribute(WHY_ATTRIBUTE);
+    await Promise.resolve();
+    expect(tip()?.textContent).toBe("Link…");
+  });
+
+  it("still says why after a press on a control that's off (#2801)", () => {
+    const up = control("Move up");
+    up.setAttribute(WHY_ATTRIBUTE, "Already first.");
+    over(up);
+    up.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    vi.advanceTimersByTime(400);
+    expect(tip()?.textContent).toBe("Move upAlready first.");
+  });
+
   it("finds why on an element round a control that takes no attributes of its own (#2801)", () => {
     const link = control("Link…");
     const round = document.createElement("span");

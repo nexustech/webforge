@@ -9,6 +9,7 @@ import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
+import { sizeWindow } from "./fits.js";
 import { hoverUntilShown } from "./hover.js";
 import { waitForCanvas } from "./launch.js";
 import { settled } from "./settled.js";
@@ -140,4 +141,36 @@ test("says why a canvas control is off, under its name (#2801)", async () => {
   // Off it onto the right panels: the quick-action bar covers the text.
   await hoverUntilShown(link, frameTip(), editor(page).right);
   await expect(frameTip()).toHaveText("Link…");
+});
+
+test("places a canvas tooltip by the width it's drawn at, whichever showed before (#2801)", async ({
+  app,
+}) => {
+  // At 125% the text toolbar's Link… is near the page's right edge, by its scrollbar.
+  await sizeWindow(app, page, { width: 960, height: 600, zoom: 1.25 });
+  await waitForCanvas(page);
+  await canvas().getByText("Tell visitors what you do and why they will love it.").click();
+  await placeCaret(canvas().locator(`.site-text ${RICH_TEXT}`), "end");
+  const action = (name: string) =>
+    canvas()
+      .locator(ACTION_BAR_ACTION)
+      .and(canvas().getByRole("button", { name, exact: true }));
+  await settled(action("Delete"), "Delete");
+  for (const name of ["Link…", "Move down"]) {
+    // From the bar's right end each time: the tooltip's last place was there.
+    await action("Delete").hover();
+    await expect(frameTip()).toHaveText("Delete");
+    await action(name).hover();
+    await expect(frameTip()).toHaveText(new RegExp(`^${name}.+`));
+    const { left, width, middle, page } = await frameTip().evaluate((tip, name) => {
+      const control = tip.ownerDocument.querySelector(`[data-wf-tip="${name}"]`) as Element;
+      const box = control.getBoundingClientRect();
+      const middle = box.left + box.width / 2;
+      const { left, width } = tip.getBoundingClientRect();
+      return { left, width, middle, page: tip.ownerDocument.documentElement.clientWidth };
+    }, name);
+    // Centred on its control, or as near as the page's edge lets it, 4 px in.
+    const centred = Math.min(middle - width / 2, page - width - 4);
+    expect(Math.abs(left - Math.max(4, centred))).toBeLessThan(1);
+  }
 });
