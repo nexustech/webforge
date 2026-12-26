@@ -27,6 +27,11 @@ name: CI
 #   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 41, and
 #   as there no coverage or compiled code. It gives no full pass, nor "CI passed": its last job has
 #   another name, as `main` takes the check by its name on the commit.
+# - `gh workflow run ci.yml --ref <branch> -f only=screenshots` redraws the story screenshots and the
+#   templates' thumbnails (#2951), in place of a long `pnpm visual:docker --update` on a shared
+#   computer: the three Storybook shards alone, 5 jobs. Each hands back only the files that changed;
+#   `pnpm visual:github` starts it and puts them in the worktree. Nothing is pushed from here, and it
+#   too gives no "CI passed".
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
 #   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
@@ -68,18 +73,18 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "quick: Check and Linux's unit tests alone"
+        description: "quick: Check and Linux's unit tests alone; screenshots: redraw the stories"
         type: choice
-        options: [everything, quick]
+        options: [everything, quick, screenshots]
         default: everything
 
 permissions:
   contents: read
 
 concurrency:
-  # A new push cancels the run it replaces. A quick run has a group of its own, so it never cancels
-  # a full run, or the nightly one, on its branch.
-  group: ci-${{ github.ref }}${{ inputs.only == 'quick' && '-quick' || '' }}
+  # A new push cancels the run it replaces. A quick run and a redraw of the screenshots have
+  # groups of their own, so neither cancels a full run, or the nightly one, on its branch.
+  group: ci-${{ github.ref }}${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -231,6 +236,11 @@ jobs:
               if [ "$ONLY" = quick ]; then
                 echo "The quick checks alone: Check and Linux's unit tests."
                 { echo "run=false"; echo "check=true"; } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if [ "$ONLY" = screenshots ]; then
+                echo "The Storybook shards alone, redrawing the screenshots that changed."
+                { echo "run=false"; echo "storybook=true"; } >> "$GITHUB_OUTPUT"
                 exit 0
               fi
               everything true
@@ -1128,25 +1138,50 @@ jobs:
 
       - name: Axe and screenshots
         # A story or template without a committed screenshot gets one written, and the next step
-        # fails. Playwright splits the stories and pages across the shards one by one.
-        run: pnpm --filter @webforge/e2e e2e:visual --update-snapshots=missing --shard=${{ matrix.shard }}/${{ matrix.shards }}
+        # fails; a redraw (#2951) also rewrites the changed ones, as `pnpm visual:docker --update`
+        # does. Playwright splits the stories and pages across the shards one by one.
+        run: pnpm --filter @webforge/e2e e2e:visual --update-snapshots=${{ inputs.only == 'screenshots' && 'changed' || 'missing' }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
         env:
           VISUAL_SCREENSHOTS: "1"
           VISUAL_ALL_THEMES: ${{ needs.changes.outputs.full == 'true' && '1' || '0' }}
 
       - name: Require committed screenshots
+        if: inputs.only != 'screenshots'
         shell: bash
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           new=$(git status --porcelain --untracked-files=all -- e2e/visual/__screenshots__ packages/templates/templates)
           if [ -n "$new" ]; then
             echo "$new"
-            echo "::error::New stories or templates have no screenshots yet. Run pnpm visual:docker (or pnpm template-thumbnails) and commit what it writes, or download the 'visual-screenshots-${{ matrix.shard }}' artifact."
+            echo "::error::New stories or templates have no screenshots yet. Run pnpm visual:docker (or pnpm template-thumbnails; pnpm visual:github for many) and commit what it writes, or download the 'visual-screenshots-${{ matrix.shard }}' artifact."
             exit 1
           fi
 
+      - name: Gather the redrawn screenshots
+        # Only the files that changed, their paths kept, and a list of them that's there even when
+        # none did. A shard that failed gathers nothing, so it can't pass for a finished redraw.
+        if: inputs.only == 'screenshots'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir redrawn-screenshots
+          git ls-files --modified --others --exclude-standard -- e2e/visual/__screenshots__ ':(glob)packages/templates/templates/*/thumbnail.png' | tee redrawn-screenshots/changed.txt
+          xargs -r -d '\n' cp --parents -t redrawn-screenshots < redrawn-screenshots/changed.txt
+
+      - name: Upload the redrawn screenshots
+        if: inputs.only == 'screenshots'
+        uses: actions/upload-artifact@v7
+        with:
+          name: redrawn-screenshots-${{ matrix.shard }}
+          path: redrawn-screenshots/
+          if-no-files-found: error
+          # A re-run's take the first ones' place.
+          overwrite: true
+          retention-days: 7
+
       - name: Upload screenshots
-        if: always()
+        if: always() && inputs.only != 'screenshots'
         uses: actions/upload-artifact@v7
         with:
           name: visual-screenshots-${{ matrix.shard }}
@@ -1492,8 +1527,8 @@ jobs:
     # #2910), so a job skipped by mistake fails it too. A draft PR runs nothing, so it fails here: a draft can't merge,
     # and an earlier draft run never stands in for the run that starts when it's marked ready.
     # A job missing from `needs` could fail unseen: tools/src/ci-needs.test.ts checks it has them all.
-    # A quick run's has another name, so it can't stand in for a pull request's.
-    name: ${{ inputs.only == 'quick' && 'Quick checks passed' || 'CI passed' }}
+    # A quick run's and a redraw's have other names, so they can't stand in for a pull request's.
+    name: ${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && 'Screenshots drawn' || 'CI passed' }}
     needs:
       [
         changes,

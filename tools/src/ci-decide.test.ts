@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ciJobs } from "./lib/ci-jobs.test-helper.js";
+import { ciJobs, scriptOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 
 // The script `changes` decides with, run as it stands in ci.yml (#2910), with a `gh` that gives a
 // pull request's files. The job runs on Linux only, and so does this: the script needs GNU grep
@@ -16,13 +16,7 @@ const ci = readFileSync(
 );
 
 /** The decide step's script. */
-function script(): string {
-  const step = (ciJobs(ci).get("changes") ?? "").split("- name: Decide which jobs to run")[1];
-  const lines = (step?.split("        run: |\n")[1] ?? "").split("\n");
-  const end = lines.findIndex((line) => line !== "" && !line.startsWith(" ".repeat(10)));
-  const own = end === -1 ? lines : lines.slice(0, end);
-  return own.map((line) => line.slice(10)).join("\n");
-}
+const script = scriptOf(stepOf(ciJobs(ci).get("changes"), "Decide which jobs to run"));
 
 const runs =
   process.platform === "linux" &&
@@ -50,7 +44,7 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     chmodSync(gh, 0o755);
     const output = join(folder, "output");
     writeFileSync(output, "");
-    const ran = spawnSync("bash", ["-c", script()], {
+    const ran = spawnSync("bash", ["-c", script], {
       encoding: "utf8",
       env: {
         PATH: `${folder}${delimiter}${process.env.PATH ?? ""}`,
@@ -121,6 +115,12 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
   it("runs the quick checks alone when Run workflow asks for them", () => {
     const { outputs } = decide("workflow_dispatch", { only: "quick" });
     expect(outputs).toEqual({ run: "false", check: "true" });
+  });
+
+  it("runs the Storybook shards alone when Run workflow asks for the screenshots (#2951)", () => {
+    // No `full`: a pull request's three presets, the only ones with committed screenshots.
+    const { outputs } = decide("workflow_dispatch", { only: "screenshots" });
+    expect(outputs).toEqual({ run: "false", storybook: "true" });
   });
 
   it("runs everything for the release pull request", () => {

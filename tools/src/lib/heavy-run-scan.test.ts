@@ -681,6 +681,9 @@ describe("classify", () => {
     "pnpm --filter",
     "vitest run packages/model",
     "node tools/src/machine-busy.ts",
+    // GitHub draws the stories, not this machine (#2951).
+    "pnpm visual:github",
+    "node tools/src/visual-github.ts --run 7",
     // It waits for the machine; the run is the `pnpm run <name>:run` it starts then.
     "node D:/w/tools/src/heavy-run.ts e2e app/x.spec.ts",
     "docker run --rm hello-world",

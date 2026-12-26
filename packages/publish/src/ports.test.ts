@@ -40,12 +40,37 @@ describe("onUsablePort (#1492)", () => {
     expect(listen).toHaveBeenCalledTimes(3);
   });
 
-  it("gives up after five refused ports, closing each", async () => {
+  it("gets past five refused ports in a row, from a system that gives them in order (#2931)", async () => {
+    const closed: number[] = [];
+    let next = 6665;
+    const listen = async () => {
+      const port = next++;
+      return { port, close: () => void closed.push(port) };
+    };
+
+    expect((await onUsablePort(listen)).port).toBe(6670);
+    expect(closed).toEqual([6665, 6666, 6667, 6668, 6669]);
+  });
+
+  it("reaches a usable port even when every refused one is given first (#2931)", async () => {
+    const closed: number[] = [];
+    const ports = [...REFUSED_PORTS, 50_123];
+    const listen = async () => {
+      const port = ports.shift() ?? 0;
+      return { port, close: () => void closed.push(port) };
+    };
+
+    expect((await onUsablePort(listen)).port).toBe(50_123);
+    expect(closed).toEqual([...REFUSED_PORTS]);
+  });
+
+  it("gives up on a system that only gives refused ports, closing each", async () => {
     const close = vi.fn();
+    const tries = REFUSED_PORTS.size + 1;
     await expect(onUsablePort(async () => ({ port: 10080, close }))).rejects.toThrow(
-      "Only ports browsers refuse after 5 tries, the last 10080",
+      `Only ports browsers refuse after ${tries} tries, the last 10080`,
     );
-    expect(close).toHaveBeenCalledTimes(5);
+    expect(close).toHaveBeenCalledTimes(tries);
   });
 });
 
