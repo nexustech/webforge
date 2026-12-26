@@ -1,11 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
 import {
   answerWithin,
-  crashReportFiles,
+  crashReportLines,
   mainLogPath,
   outputTail,
   sayingInError,
@@ -99,7 +98,7 @@ export async function startOverCdp(
         `Its browser: ${browser.isConnected() ? `connected, ${await targets(browser)}` : "disconnected"}`,
         `main's stderr, its last part: ${written === "" ? "(nothing)" : `\n${written}`}`,
         `main.log, its last ${LOG_LINES} lines: ${logTail(userData)}`,
-        `Crash reports: ${crashReports(userData)}`,
+        `Crash reports: ${crashReportLines(userData).join("\n") || "(none)"}`,
       ].join("\n");
     };
     return { child, browser, howFarItGot };
@@ -156,29 +155,6 @@ function logTail(userData: string): string {
   if (!existsSync(log)) return "(none)";
   const lines = readFileSync(log, "utf8").trimEnd().split(/\r?\n/);
   return `\n${lines.slice(-LOG_LINES).join("\n")}`;
-}
-
-/**
- * The crash reports in `userData`, each with its process, kind, error name and first stack frame:
- * an uncaught exception in main ends the app and writes one.
- */
-function crashReports(userData: string): string {
-  const files = crashReportFiles(userData);
-  if (files.length === 0) return "(none)";
-  return files
-    .map((file) => {
-      try {
-        const report = JSON.parse(readFileSync(file, "utf8")) as {
-          process?: string;
-          kind?: string;
-          error?: { name?: string; stack?: readonly string[] };
-        };
-        return `\n${basename(file)}: ${report.process} ${report.kind} ${report.error?.name ?? ""} ${report.error?.stack?.[0] ?? ""}`;
-      } catch {
-        return `\n${basename(file)}: (unreadable)`;
-      }
-    })
-    .join("");
 }
 
 /**

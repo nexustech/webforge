@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { crashReportFiles } from "../app-output.js";
+import { crashReportLines } from "../app-output.js";
 import { editor } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { expect, test as fixture } from "./test.js";
@@ -95,5 +95,5 @@ test("compiles a component, and a hostile one ends its own process alone", async
   await expect(editor(page).canvas.locator(".hero").first()).toHaveCSS("display", "grid");
   expect(await compileInNewProcess(app, CARD)).toMatchObject({ type: "component-compiled" });
 
-  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
 });

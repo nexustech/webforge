@@ -15,6 +15,7 @@ import {
   listPathOf,
   navigationFor,
   pageLinksFor,
+  type RegionImages,
   type RenderContext,
   type ResolvedImage,
 } from "@webforge/site-components";
@@ -63,9 +64,14 @@ export type BuildWarning = {
     | "missing-kept-file"
     | "item-left-out"
     | "item-not-ready";
-  /** The page path the problem is on; "" for the whole site (the icon's). */
+  /** The page path the problem is on; "" for the whole site (the icon's), or for a `place`. */
   readonly page: string;
   readonly detail: string;
+  /**
+   * The Header or Footer the problem is in, which pages share, so the report says it once and not
+   * for each page (#2791): of a picture gone from Media, or an item left out.
+   */
+  readonly place?: keyof RegionImages;
 };
 
 /** Collection `id` of `collections`, or the first one: what Latest posts lists (6.10b). */
@@ -177,6 +183,11 @@ export type PageRender = {
     readonly content: readonly NodeDoc[];
     readonly footer: readonly NodeDoc[];
   };
+  /**
+   * The Header's and Footer's own `image`, which says a picture gone from Media is there:
+   * `context`'s says it's on the page.
+   */
+  readonly imageIn: RegionImages;
   /** Filled as the page renders: broken links, missing images, forms with nowhere to send. */
   readonly warnings: readonly BuildWarning[];
 };
@@ -196,8 +207,6 @@ export function pageRender(
   const { images, missing, documentPaths, bundled, thanksPage, cookieSettings, netlifyForms } =
     files;
   const warnings: BuildWarning[] = [];
-  /** The pictures gone from Media that this page has said so of: once each, however often asked. */
-  const reportedMissing = new Set<string>();
   const address = siteAddress(site);
   const paths = new Set(site.pages.map((each) => each.path));
   const pathById = new Map(site.pages.map((each) => [each.id as string, each.path]));
@@ -208,6 +217,24 @@ export function pageRender(
     (detail) => warnings.push({ code: "broken-link", page: page.path, detail }),
     (id) => documentPaths.get(id),
   );
+  /** A picture's files, or a warning `where` it was if Media no longer has it: at each asking. */
+  const imageFor =
+    (where: Pick<BuildWarning, "page" | "place">): RenderContext["image"] =>
+    (id) => {
+      const image = images.get(id);
+      if (image !== undefined) return imageAt(image, prefix);
+      // The logos' are the site's one `missing-logo` (HF-1) and `missing-logo-on-dark` (HH-2),
+      // not a warning for a page or a region.
+      const isLogo = id === site.logo || id === site.logoOnDark;
+      if (missing.has(id) && !isLogo) {
+        warnings.push({ code: "missing-image", ...where, detail: id });
+      }
+      return null;
+    };
+  const imageIn: RegionImages = {
+    header: imageFor({ page: "", place: "header" }),
+    footer: imageFor({ page: "", place: "footer" }),
+  };
   const context: RenderContext = {
     navigation,
     // What a Footer's Menu links can add (HF-8).
@@ -258,20 +285,7 @@ export function pageRender(
       }
       return href;
     },
-    image: (id) => {
-      const image = images.get(id);
-      if (image === undefined) {
-        // The logos' are the site's one `missing-logo` (HF-1) and `missing-logo-on-dark` (HH-2),
-        // not a warning on every page.
-        const isLogo = id === site.logo || id === site.logoOnDark;
-        if (missing.has(id) && !isLogo && !reportedMissing.has(id)) {
-          reportedMissing.add(id);
-          warnings.push({ code: "missing-image", page: page.path, detail: id });
-        }
-        return null;
-      }
-      return imageAt(image, prefix);
-    },
+    image: imageFor({ page: page.path }),
     // An empty binding has no emptySetting here: the export leaves it out (1.17).
     setting: (key) => site.settings?.[key],
     // The Header's logo (HF-1), resolved through `image` as any other picture.
@@ -326,6 +340,7 @@ export function pageRender(
       content: own(page.doc.content),
       footer: page.hideFooter === true ? [] : own(site.layout.footer),
     },
+    imageIn,
     warnings,
   };
 }

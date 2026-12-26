@@ -6,15 +6,15 @@ import type {
 } from "../../shared/export-worker-protocol.js";
 import { type PublishProgress, publishProgressSchema } from "../../shared/ipc/publish.js";
 import { type ExportProgress, exportProgressSchema } from "../../shared/ipc/site.js";
-import { BUILD_IDLE_MS, createWorkerChannel, type ReadMedia } from "../worker-channel.js";
+import { createTurns } from "../in-turn.js";
+import {
+  BUILD_IDLE_MS,
+  createWorkerChannel,
+  type JobFailure,
+  type JobResult,
+  type ReadMedia,
+} from "../worker-channel.js";
 import type { WorkerProcess } from "../worker-process.js";
-
-/**
- * How long a publish may take: the build, then every file sent over a slow connection (4.5). Over
- * the whole job on purpose, though it tells its progress: one large file is a long quiet stretch,
- * so an idle limit needs choosing for that first (#2850).
- */
-const PUBLISH_TIMEOUT_MS = 60 * 60_000;
 
 /** What the export worker can ask of the main process during one export, and how it's cancelled. */
 export type ExportOptions = {
@@ -23,11 +23,28 @@ export type ExportOptions = {
    * reached (R15): read one at a time, as the worker asks, so main never holds them all.
    */
   readonly readMedia: ReadMedia;
-  /** Cancels the export: the worker stops before its next image or page and writes nothing. */
+  /**
+   * Cancels the export: the worker stops before its next image or page and writes nothing. One
+   * still waiting its turn ends at once, and the worker never hears of it (#2850).
+   */
   readonly signal?: AbortSignal | undefined;
   /** Told how far the export has come, as the worker reaches each stage (3.1). */
   readonly onProgress?: ((progress: ExportProgress) => void) | undefined;
 };
+
+/** An export the worker gave no outcome for. */
+const exportFailed = (detail: JobFailure): ExportOutcome => ({
+  type: "failed",
+  code: "build-failed",
+  detail,
+});
+
+/** A publish the worker gave no outcome for. */
+const publishFailed = (detail: JobFailure): PublishOutcome => ({
+  type: "failed",
+  code: "failed",
+  detail,
+});
 
 /** Runs exports of the open site in one utility process; see {@link createExportRunner}. */
 export type ExportRunner = {
@@ -43,7 +60,10 @@ export type ExportRunner = {
       readonly onProgress?: ((progress: PublishProgress) => void) | undefined;
     },
   ): Promise<PublishOutcome>;
-  /** Stops the worker, and its images cached in memory go with it: the site is closing (R15). */
+  /**
+   * Stops the worker, and its images cached in memory go with it: the site is closing (R15). The
+   * jobs waiting their turn end as the one under way does, and start no worker (#2850).
+   */
   close(): void;
   /**
    * Resolves once no export or publish is running or waiting, at once if none is: work that can
@@ -55,76 +75,94 @@ export type ExportRunner = {
 /**
  * Runs exports in a utility process kept while the site is open, so the images it encoded stay
  * cached in its memory for the next export (R15), and nothing about them is kept on disk. Exports
- * run one at a time, through a {@link createWorkerChannel}. A worker that exits, answers with
- * anything unexpected or stops moving for `idleMs` (e.g. a codec stuck on a corrupt image) fails
- * that export and is replaced for the next, so the main process never trusts its messages
+ * and publishes run one at a time, through a {@link createWorkerChannel}. A worker that exits,
+ * answers with anything unexpected or stops moving for `idleMs` (e.g. a codec stuck on a corrupt
+ * image) fails that job and is replaced for the next, so the main process never trusts its messages
  * blindly and an export never hangs forever.
  */
 export function createExportRunner(
   startWorker: () => WorkerProcess,
   limits: {
-    /** How long an export may go without progress. */
+    /** How long an export or a publish may go without moving. */
     readonly idleMs?: number;
-    /** How long a publish may take in all. */
-    readonly publishTimeoutMs?: number;
   } = {},
 ): ExportRunner {
-  const { idleMs = BUILD_IDLE_MS, publishTimeoutMs = PUBLISH_TIMEOUT_MS } = limits;
+  const { idleMs = BUILD_IDLE_MS } = limits;
   const channel = createWorkerChannel(startWorker);
-  let queue: Promise<unknown> = Promise.resolve();
-  /** Exports and publishes running or waiting. */
-  let pending = 0;
+  const inTurn = createTurns();
+  /** How many jobs have been asked for: whether another came while one waited. */
+  let asked = 0;
+  /** Aborted as the site closes, then a new one: it ends the jobs waiting by then. */
+  let open = new AbortController();
 
-  const runOne = async (job: ExportJob, options: ExportOptions): Promise<ExportOutcome> => {
-    const result = await channel.run(job, {
-      idleMs,
-      signal: options.signal,
-      // An export's own stages: the worker sends nothing else for an export.
-      onProgress: (progress) => {
-        const own = exportProgressSchema.safeParse(progress);
-        if (own.success) options.onProgress?.(own.data);
+  /**
+   * Runs `start` once the jobs before it are done, and answers its outcome, or `failed` with why it
+   * has none. Until its turn, `signal` ends it as cancelled and {@link ExportRunner.close} as
+   * `closed`: at once, and never started (#2850).
+   */
+  const queued = <O>(
+    start: () => Promise<JobResult<O>>,
+    signal: AbortSignal | undefined,
+    failed: (detail: JobFailure) => O,
+  ): Promise<O | { readonly type: "cancelled" }> => {
+    asked += 1;
+    return inTurn<O | { readonly type: "cancelled" }>(
+      async () => {
+        const result = await start();
+        return result.ok ? result.outcome : failed(result.reason);
       },
-      readMedia: options.readMedia,
-    });
-    return result.ok
-      ? result.outcome
-      : { type: "failed", code: "build-failed", detail: result.reason };
-  };
-
-  /** Runs `start` once the jobs before it are done; the next waits for it, however it ends. */
-  const queued = <T>(start: () => Promise<T>): Promise<T> => {
-    pending += 1;
-    const outcome = queue.then(start).finally(() => {
-      pending -= 1;
-    });
-    queue = outcome.catch(() => undefined);
-    return outcome;
+      {
+        signal: signal === undefined ? open.signal : AbortSignal.any([open.signal, signal]),
+        answer: () => (signal?.aborted === true ? { type: "cancelled" } : failed("closed")),
+      },
+    );
   };
 
   return {
-    run: (job, options) => queued(() => runOne(job, options)),
-    publish: (job, options) =>
-      queued(async (): Promise<PublishOutcome> => {
-        const result = await channel.run(job, {
-          timeoutMs: publishTimeoutMs,
-          signal: options.signal,
-          // A publish's own stages: the worker sends nothing else for a publish.
-          onProgress: (progress) => {
-            const own = publishProgressSchema.safeParse(progress);
-            if (own.success) options.onProgress?.(own.data);
-          },
-          readMedia: options.readMedia,
-        });
-        return result.ok
-          ? result.outcome
-          : { type: "failed", code: "failed", detail: result.reason.slice(0, 200) };
-      }),
+    run: (job, { readMedia, signal, onProgress }) =>
+      queued(
+        () =>
+          channel.run(job, {
+            idleMs,
+            signal,
+            readMedia,
+            // An export's own stages: the worker sends nothing else for an export.
+            onProgress: (progress) => {
+              const own = exportProgressSchema.safeParse(progress);
+              if (own.success) onProgress?.(own.data);
+            },
+          }),
+        signal,
+        exportFailed,
+      ),
+    publish: (job, { readMedia, signal, onProgress }) =>
+      queued(
+        () =>
+          channel.run(job, {
+            idleMs,
+            signal,
+            readMedia,
+            // A publish's own stages: the worker sends nothing else for a publish.
+            onProgress: (progress) => {
+              const own = publishProgressSchema.safeParse(progress);
+              if (own.success) onProgress?.(own.data);
+            },
+          }),
+        signal,
+        publishFailed,
+      ),
     close() {
+      open.abort();
+      open = new AbortController();
       channel.close();
     },
     async whenIdle() {
-      // A job queued while waiting extends the queue: wait for that one too.
-      while (pending > 0) await queue;
+      let seen: number;
+      do {
+        seen = asked;
+        await inTurn(async () => undefined);
+        // A job asked for while waiting: wait for that one too.
+      } while (seen !== asked);
     },
   };
 }

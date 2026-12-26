@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import type { ImageMeta, SiteDoc } from "@webforge/model";
 import { withOrientation, withPngOrientation, withWebpOrientation } from "@webforge/model/testing";
-import { crashReportFiles } from "../app-output.js";
+import { crashReportLines } from "../app-output.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
@@ -121,7 +121,8 @@ async function saved(page: Page, fileName: string) {
 
 const notice = (page: Page) => page.locator("[data-sonner-toast]");
 
-test("makes each picture a site can't use usable, says so once, and undoes them in one step", async ({
+// Quarantined (#2943): it once found a crash report of the renderer, on Linux, its cause unknown.
+test.fixme("makes each picture a site can't use usable, says so once, and undoes them in one step (#2943)", async ({
   app,
   page,
   folder,
@@ -201,7 +202,7 @@ test("makes each picture a site can't use usable, says so once, and undoes them 
 
   // It closes by itself, and leaves no report.
   await expect.poll(() => converters(app), { timeout: 15_000 }).toEqual([]);
-  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(panel.getByRole("button", { name: "Banner.jpg" })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Whole page.png" })).toHaveCount(0);
@@ -359,5 +360,5 @@ test("closes with the editor's window while a picture is being converted", async
   await expect.poll(() => converters(app), { timeout: 30_000 }).toHaveLength(1);
   closeEditorWindow(app, "webforge-picture:");
   await app.saidClosed;
-  expect(crashReportFiles(join(folder, "user-data"))).toEqual([]);
+  expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
 });

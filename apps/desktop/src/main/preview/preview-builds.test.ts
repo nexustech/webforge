@@ -89,9 +89,9 @@ function opened() {
   /** *Preview* pressed with `name`'s site. */
   const press = async (name: string, tall = false) => {
     await opening.take(SITE_A, siteOf(name, tall));
-    const { port } = await opening.listen(SITE_A, "local");
-    if (server === undefined) throw new Error("No server started");
-    return { preview: server, port };
+    const listening = await opening.listen(SITE_A, "local");
+    if (listening === undefined) throw new Error("No server started");
+    return { preview: listening.server, port: listening.port };
   };
   /** An edit, built at once only while a browser shows the preview. */
   const edit = (name: string, tall = false) => opening.take(SITE_A, siteOf(name, tall));

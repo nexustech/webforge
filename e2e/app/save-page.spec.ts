@@ -15,7 +15,7 @@ import { expect, test } from "./test.js";
  * Waits for the save's own words: "Saved …", or the app's message that it couldn't, which fails
  * the test with the steps the app's log names as having taken too long (#1508), never a bare
  * timeout. Each step has 20 s and one more go in a fresh window, so a save that hangs twice still
- * says so within its 3 minutes.
+ * says so within the 3 minutes drawing has: these tests' small site is built in seconds.
  */
 async function savedOrFailed(app: WebforgeApp, page: Page, name: string): Promise<void> {
   const saved = page.getByText(`Saved “${name}”`);

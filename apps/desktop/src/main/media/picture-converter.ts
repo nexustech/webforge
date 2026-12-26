@@ -1,6 +1,7 @@
 import type { ImageConversion } from "@webforge/model";
 import { createTurns } from "../in-turn.js";
 import type { ConvertedPicture, Pictures } from "../site/pictures.js";
+import { unlessStopped } from "../unless-stopped.js";
 import { createPictureView, type PictureView, type PictureViewDeps } from "./picture-view.js";
 
 /** How long the window stays open with nothing to do: an import's next picture finds it open. */
@@ -71,16 +72,11 @@ export function createPictureConverter(deps: PictureConverterDeps): PictureConve
   };
 
   return {
-    convert(picture, to, signal) {
+    async convert(picture, to, signal) {
       const stop = signal === undefined ? open.signal : AbortSignal.any([open.signal, signal]);
       const turn = inTurn(() => run(picture, to, stop));
       // One still waiting for its turn is stopped at once too.
-      return new Promise((resolve, reject) => {
-        const canceled = () => resolve({ status: "canceled" });
-        if (stop.aborted) canceled();
-        stop.addEventListener("abort", canceled, { once: true });
-        turn.finally(() => stop.removeEventListener("abort", canceled)).then(resolve, reject);
-      });
+      return (await unlessStopped(turn, stop)) ?? { status: "canceled" };
     },
     close() {
       open.abort();

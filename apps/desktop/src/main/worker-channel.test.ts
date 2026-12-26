@@ -73,6 +73,14 @@ describe("createWorkerChannel (A14)", () => {
     });
   });
 
+  it("cancels a job whose signal was aborted before it was sent, once the worker has it", async () => {
+    const { channel, latest } = channelOf();
+    const stopped = channel.run(thumbnail, { ...options, signal: AbortSignal.abort() });
+    expect(latest().sent.map(({ message }) => message)).toEqual(["job", "cancel"]);
+    latest().answer({ id: latest().jobs[0]?.id, type: "thumbnail-failed" });
+    expect(await stopped).toMatchObject({ ok: true });
+  });
+
   it("gives each job's reads and progress to that job alone", async () => {
     const { channel, latest } = channelOf();
     const photo = { data: new Uint8Array([0xff]), mime: "image/png" };
@@ -186,6 +194,26 @@ describe("createWorkerChannel (A14)", () => {
       message: "progress" as const,
       id: id ?? -1,
       progress: { stage: "writing" as const },
+    });
+
+    it("starts an idle limit again when a job says it's moving, telling nobody (#2850)", async () => {
+      vi.useFakeTimers();
+      const { channel, latest } = channelOf();
+      const ended = vi.fn();
+      const onProgress = vi.fn();
+
+      void channel.run(thumbnail, { ...idle, onProgress }).then(ended);
+      const id = latest().jobs[0]?.id ?? -1;
+      for (let at = 0; at < 5; at++) {
+        await vi.advanceTimersByTimeAsync(900);
+        latest().send({ message: "moving", id });
+      }
+      await vi.advanceTimersByTimeAsync(999);
+      expect(ended).not.toHaveBeenCalled();
+      expect(onProgress).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: "timeout" });
     });
 
     it("starts an idle limit again at each progress and each read, then ends a silent job (#2842)", async () => {

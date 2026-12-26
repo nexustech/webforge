@@ -83,6 +83,10 @@ for (const [width, height] of [
   test(`opens from the title bar's count at a height to read, problems first, at ${width} × ${height} (#1164)`, async ({
     app,
   }) => {
+    // Enough to find: the starter's sample text, and an FAQ's three sample questions.
+    await editor(page).left.getByRole("button", { name: "FAQ", exact: true }).click();
+    await expect(rule("placeholders").getByRole("button", { name: /^Show / })).toHaveCount(4);
+
     // The drawer closed, as a new person's is, and the window this size.
     await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
     await expect(drawer()).toBeHidden();

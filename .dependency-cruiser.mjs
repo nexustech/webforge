@@ -386,6 +386,10 @@ export default {
           // Declared subpath export: @webforge/model/emitter (one kind of event and its listeners,
           // with no imports), for the engine's canvas events and the editor's registries (#1973).
           "^packages/model/src/emitter\\.ts$",
+          // Declared subpath export: @webforge/model/recently-used (values kept up to a size, with no
+          // imports), for the error reporter, which the start screen loads before anything else and
+          // without the whole model (#2841).
+          "^packages/model/src/recently-used\\.ts$",
         ],
       },
     },
