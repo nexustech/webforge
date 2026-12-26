@@ -194,6 +194,20 @@ describe("addedImage (#2861)", () => {
     });
   });
 
+  it("says how small to make one whose file comes out too heavy, unless it's as small already", () => {
+    const lossless = (width: number, height: number) =>
+      becomes(webpOf(webpPicture(width, height, { lossless: true })));
+    expect(lossless(8000, 6000)).toEqual({
+      mimeType: "image/png",
+      ...size(8000, 6000),
+      lighter: size(5656, 4242),
+      orientation: 1,
+      why: { type: true },
+    });
+    expect(lossless(6000, 4000)).not.toHaveProperty("lighter");
+    expect(lossless(12_000, 9000)).not.toHaveProperty("lighter");
+  });
+
   it("refuses one over 200 megapixels, too thin for any size, or moving", () => {
     const tooLarge = { status: "refused", reason: "too-large" };
     expect(MAX_ADDED_PIXELS).toBe(200_000_000);
