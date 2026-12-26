@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./model-server": "./src/model-server.ts",
     "./netlify": "./src/netlify.ts",
     "./renderer": "./src/renderer.ts",
     "./sources": "./src/sources.ts",

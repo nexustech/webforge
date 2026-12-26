@@ -13,9 +13,10 @@ import { type ModelList, openRouterModels, serverModels } from "./models.js";
 /**
  * The assistant's providers (ADR 0026 §2), by kind: all the assistant does differently for
  * OpenRouter, a local server (Ollama, LM Studio) and another server (#2004). The rest of
- * `main/assistant` asks {@link providerOf} and never reads a provider's kind, so what a new kind
- * does is added here: {@link PROVIDERS} won't compile without its entry, nor `KEYS` without its
- * key (or none). Its settings are also in the IPC's schemas and the assistant's file.
+ * `main/assistant` asks what {@link providersWith} gives and never reads a provider's kind, so what
+ * a new kind does is added here: {@link PROVIDERS} won't compile without its entry, nor `KEYS`
+ * without its key (or none). Its settings are also in the IPC's schemas and the assistant's file.
+ * Copilot has neither entry until it's offered (6.37d): {@link providersWith} adds it.
  */
 
 /** OpenRouter's API, up to `/api/v1`. */
@@ -98,7 +99,7 @@ const isKnown = (settings: KeptProvider): settings is ProviderSettings =>
 type ProviderChoice = NonNullable<Parameters<AssistantApi["update"]>[0]["provider"]>;
 
 /** Where requests go (§4): this computer, OpenRouter, or a named server by its host. */
-type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
+export type ConsentReach = NonNullable<AssistantStatus["consentReach"]>;
 
 /** An endpoint ready for `streamChat`, and the model to ask; or why there's none. */
 export type EndpointResult =
@@ -114,15 +115,15 @@ type CallSettings = {
 };
 
 /** A provider with its settings: what the assistant asks of it. */
-export type Provider = {
+type Provider = {
   /**
-   * The key Settings takes for it: where it's kept, the address that checks it, and whether it
-   * was given for that address alone, so it's forgotten when the provider changes, and whether
+   * The key Settings takes for it: where it's kept, the address that checks it (null for one that
+   * isn't typed: Copilot's sign-in), whether it was given for that address alone, so it's forgotten when the provider changes, and whether
    * nothing is sent without it (OpenRouter's, which one signs in for). None for a local server.
    */
   readonly key: {
     readonly name: string;
-    readonly checkUrl: string;
+    readonly checkUrl: string | null;
     readonly forAddress: boolean;
     readonly required: boolean;
   } | null;
@@ -145,6 +146,8 @@ export type Provider = {
     allowRetaining: boolean,
     credentials: Pick<CredentialStore, "get">,
   ) => Promise<ModelList>;
+  /** Hears that it's the provider chosen now, or no longer is. */
+  readonly chosen?: (isChosen: boolean) => void;
   /** Its endpoint for a model call, with its key if it takes one. */
   readonly endpoint: (
     credentials: Pick<CredentialStore, "get">,
@@ -261,6 +264,46 @@ const newerVersion: Provider = {
   endpoint: async () => ({ status: "consent-needed" }),
 };
 
+/** What Copilot's entry asks of its runtime (`copilot-holder.ts`). */
+type CopilotUse = Required<Pick<Provider, "chosen">> & {
+  readonly models: () => Promise<ModelList>;
+};
+
+/** Where Copilot's requests go. 6.37d gives it a reach of its own, with its own consent. */
+const COPILOT_REACH: ConsentReach = { reach: "server", host: "github.com" };
+
+/**
+ * A person's own Copilot subscription (6.37c, ADR 0030), its models listed through
+ * `copilot`. In use only where it's offered ({@link providersWith}): 6.37d gives it its status, for
+ * Settings to show.
+ */
+const copilotWith = ({ models, chosen }: CopilotUse): Provider => ({
+  key: { name: COPILOT_KEY, checkUrl: null, forAddress: false, required: true },
+  // OpenRouter's sign-in isn't its own: `github-account.ts` is.
+  signsIn: false,
+  keySafe: true,
+  listsZdr: false,
+  reach: COPILOT_REACH,
+  status: () => ({ kind: "newer-version" }),
+  models,
+  chosen,
+  // Its replies and drafts come with its engine, 6.37c's second part.
+  endpoint: async () => ({ status: "failed" }),
+});
+
+/** The provider each kept setting names. */
+export type ProviderOf = (settings: KeptProvider) => Provider;
+
+/**
+ * The providers, with Copilot where it's offered. Where it isn't, `copilot` is undefined, and its
+ * settings read as those of a provider only a newer version knows.
+ */
+export function providersWith(copilot: CopilotUse | undefined): ProviderOf {
+  if (copilot === undefined) return alwaysOffered;
+  const provider = copilotWith(copilot);
+  return (settings) => (settings.kind === "copilot" ? provider : alwaysOffered(settings));
+}
+
 /** Each kind's provider, from its settings. */
 const PROVIDERS = {
   openrouter: () => openRouter,
@@ -269,8 +312,8 @@ const PROVIDERS = {
   server,
 } satisfies { readonly [K in ProviderKind]: (settings: SettingsOf[K]) => Provider };
 
-/** The provider `settings` names. */
-export function providerOf(settings: KeptProvider): Provider {
+/** The provider `settings` names, of those always offered. */
+function alwaysOffered(settings: KeptProvider): Provider {
   if (!isKnown(settings)) return newerVersion;
   switch (settings.kind) {
     case "openrouter":

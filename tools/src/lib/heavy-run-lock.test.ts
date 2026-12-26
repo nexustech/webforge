@@ -2,7 +2,6 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
@@ -38,14 +37,14 @@ import {
   firstLine,
   freePort,
   freePorts,
+  LIB,
   PROBE_PNPM,
   readProbe,
   readProbes,
   serverFactory,
+  waiterFactory,
 } from "./heavy-run-lock.test-helper.js";
 import type { HeavyRun } from "./heavy-run-scan.js";
-
-const LIB = pathToFileURL(join(import.meta.dirname, "heavy-run-lock.ts")).href;
 
 /** A process that claims `port` as `run` at `goAt`, prints what it found, and holds on. */
 const CLAIMER = `
@@ -58,34 +57,6 @@ const result = await claim(
 console.log(JSON.stringify(result.kind === "held" ? { kind: "held", holder: result.holder } : { kind: result.kind }));
 if (result.kind === "claimed") setInterval(() => {}, 60_000);
 `;
-
-/**
- * A process that waits its turn over the ports in PORTS from GO_AT, printing each holder it waits
- * for and then its own claim, a line of JSON each, and holds on.
- */
-const WAITER = `
-const { waitAndClaim } = await import(process.env.LIB);
-await new Promise((go) => setTimeout(go, Math.max(0, Number(process.env.GO_AT) - Date.now())));
-const print = (line) => console.log(JSON.stringify(line));
-const lock = await waitAndClaim(
-  { run: process.env.RUN, worktree: process.env.RUN + "-tree", pid: process.pid },
-  {
-    ports: JSON.parse(process.env.PORTS),
-    pollMs: 50,
-    backOffMs: [20, 200],
-    onWait: (waiting) =>
-      print(waiting.kind === "held" ? { kind: "waiting", holder: waiting.holder } : { kind: waiting.kind }),
-  },
-);
-print({ kind: "claimed", holder: lock.holder });
-setInterval(() => {}, 60_000);
-`;
-
-/** A line a WAITER printed. */
-type Printed = {
-  readonly kind: string;
-  readonly holder?: { readonly run: string; readonly pid: number; readonly started: string };
-};
 
 const children: ChildProcess[] = [];
 const locks: Lock[] = [];
@@ -103,23 +74,7 @@ function claimer(port: number, run: string, goAt: number): ChildProcess {
   return child;
 }
 
-function waiter(ports: readonly number[], run: string, goAt: number) {
-  const child = spawn(process.execPath, ["--input-type=module", "-e", WAITER], {
-    env: { ...process.env, LIB, RUN: run, GO_AT: String(goAt), PORTS: JSON.stringify(ports) },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  children.push(child);
-  const lines: Printed[] = [];
-  let text = "";
-  child.stdout.on("data", (chunk: Buffer) => {
-    text += chunk.toString();
-    for (let end = text.indexOf("\n"); end >= 0; end = text.indexOf("\n")) {
-      lines.push(JSON.parse(text.slice(0, end)) as Printed);
-      text = text.slice(end + 1);
-    }
-  });
-  return { child, lines };
-}
+const waiter = waiterFactory();
 
 const claimant = (run: string, worktree = "stream-b"): Claimant => ({
   run,
@@ -167,8 +122,8 @@ describe("claim, across processes", () => {
     const [first = 0, second = 0] = await freePorts(2);
     const goAt = Date.now() + 1_500;
     // Each starts on a different port, as a passing stranger could send them.
-    const one = waiter([first, second], "check", goAt);
-    const other = waiter([second, first], "e2e", goAt);
+    const one = waiter([first, second], "check", { goAt });
+    const other = waiter([second, first], "e2e", { goAt });
     const running = () =>
       [one, other].filter((each) => each.lines.some((l) => l.kind === "claimed"));
     await expect.poll(() => running().length, { timeout: 20_000 }).toBe(1);
@@ -312,6 +267,7 @@ describe("claim and waitAndClaim, in this process", () => {
       strangers: [{ port }],
     });
     const waiting = waitAndClaim(claimant("check"), {
+      places: [],
       ports: [port],
       onWait: () => {},
       pollMs: 10,
@@ -325,6 +281,7 @@ describe("claim and waitAndClaim, in this process", () => {
     const holding = await claimed("e2e", port);
     const told: Waiting[] = [];
     const waiting = waitAndClaim(claimant("check:quick"), {
+      places: [],
       ports: [port],
       onWait: (each) => told.push(each),
       pollMs: 20,
@@ -349,6 +306,7 @@ describe("claim and waitAndClaim, in this process", () => {
     });
     const told: Waiting[] = [];
     const waiting = waitAndClaim(claimant("check"), {
+      places: [],
       ports: [port],
       onWait: (each) => told.push(each),
       pollMs: 20,
@@ -405,6 +363,7 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     expect(holding.port).toBe(second);
     const told: Waiting[] = [];
     const waiting = waitAndClaim(claimant("check"), {
+      places: [],
       ports: [first, second],
       onWait: (each) => told.push(each),
       pollMs: 20,
@@ -522,8 +481,11 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
       };
       // Odd rounds start them on different ports, as a passing stranger could.
       const claims = [
-        waitAndClaim(claimant("check"), { ...options, ports: [first, second] }).then(take),
+        waitAndClaim(claimant("check"), { ...options, places: [], ports: [first, second] }).then(
+          take,
+        ),
         waitAndClaim(claimant("e2e"), {
+          places: [],
           ...options,
           ports: round % 2 === 0 ? [first, second] : [second, first],
         }).then(take),
@@ -578,7 +540,12 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
       kind: "stranger",
       strangers: all.map((port) => ({ port })),
     });
-    const waiting = waitAndClaim(claimant("check"), { ports: all, onWait: () => {}, pollMs: 10 });
+    const waiting = waitAndClaim(claimant("check"), {
+      places: [],
+      ports: all,
+      onWait: () => {},
+      pollMs: 10,
+    });
     await expect(waiting).rejects.toThrow(StrangerOnPortError);
     const error: unknown = await waiting.catch((caught: unknown) => caught);
     if (!(error instanceof StrangerOnPortError)) throw new Error("not a StrangerOnPortError");
@@ -621,6 +588,7 @@ describe("a port that accepts connections but never answers", () => {
     await server(first, undefined);
     const told = notices();
     const lock = await waitAndClaim(claimant("check"), {
+      places: [],
       ports: [first, second],
       onWait: told.onWait,
       pollMs: 20,
@@ -638,6 +606,7 @@ describe("a port that accepts connections but never answers", () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     const lock = await waitAndClaim(claimant("check"), {
+      places: [],
       ports: [first, second],
       onWait: () => {},
       pollMs: 20,
@@ -659,6 +628,7 @@ describe("a port that accepts connections but never answers", () => {
     const told = notices();
     let lock: Lock | undefined;
     const waiting = waitAndClaim(claimant("check"), {
+      places: [],
       ports: [first, second],
       onWait: told.onWait,
       pollMs: 20,
@@ -711,6 +681,7 @@ describe("a port that accepts connections but never answers", () => {
     const told: Waiting[] = [];
     const started = Date.now();
     const lock = await waitAndClaim(claimant("check"), {
+      places: [],
       ports: [first, second],
       onWait: (each) => told.push(each),
       pollMs: 20,
@@ -732,6 +703,7 @@ describe("a port that accepts connections but never answers", () => {
     const port = await freePort();
     await server(port, undefined);
     const waiting = waitAndClaim(claimant("check"), {
+      places: [],
       ports: [port],
       onWait: () => {},
       pollMs: 20,
@@ -783,6 +755,7 @@ describe("waiting on the process scan", () => {
     let busy = true;
     const told: Waiting[] = [];
     const waiting = waitAndClaim(claimant("check"), {
+      places: [],
       ports: [port],
       onWait: (each) => told.push(each),
       pollMs: 20,
@@ -818,6 +791,7 @@ describe("waiting on the process scan", () => {
     let scans = 0;
     const told: Waiting[] = [];
     const lock = await waitAndClaim(claimant("check"), {
+      places: [],
       ports: [port],
       onWait: (each) => told.push(each),
       scanPollMs: 10,

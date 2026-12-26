@@ -49,6 +49,12 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "Copilot's SDK on its own, with the runtime it brings, and only once approved on the Dependency Dashboard: the runtime is a program of GitHub's that ships new tools and text of its own, and copilot-guard.test.ts reads what it sends (6.37c, ADR 0030). A pull request runs that on Linux alone, so before it merges, run the whole of CI on its branch (gh workflow run ci.yml --ref <branch>): green on Linux, Windows and macOS.",
+      "matchPackageNames": ["@microsoft/copilot-sdk"],
+      "groupName": "Copilot's SDK",
+      "dependencyDashboardApproval": true
+    },
+    {
       "description": "Playwright stays on 1.64 until it bundles a Firefox that doesn't crash the exported tabs test (#839). Remove this rule then.",
       "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
       "allowedVersions": "/^v?1\\.64\\./"

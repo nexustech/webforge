@@ -77,7 +77,7 @@ export const modelPricesSchema = z.strictObject({
 export type ModelPrices = z.infer<typeof modelPricesSchema>;
 
 /** A model the person can choose (§2). */
-const modelSchema = z.strictObject({
+export const assistantModelSchema = z.strictObject({
   /** As the provider names it: `anthropic/claude-sonnet-4.5`. */
   id: z.string().min(1).max(200),
   name: z.string().min(1).max(200),
@@ -95,8 +95,8 @@ const modelSchema = z.strictObject({
   pricesUsd: modelPricesSchema.exactOptional(),
 });
 
-/** See {@link modelSchema}. */
-export type AssistantModel = z.infer<typeof modelSchema>;
+/** See {@link assistantModelSchema}. */
+export type AssistantModel = z.infer<typeof assistantModelSchema>;
 
 const monthSchema = z.strictObject({
   spentUsd: z.number().nonnegative(),
@@ -118,7 +118,7 @@ const statusSchema = z.strictObject({
     .nullable(),
   provider: providerSchema,
   reach: reachSchema,
-  model: modelSchema.nullable(),
+  model: assistantModelSchema.nullable(),
   month: monthSchema.extend({
     /** The 80% warning has been given this month. */
     warned: z.boolean(),
@@ -148,7 +148,7 @@ const settingsSchema = z.strictObject({
       z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema }),
     ])
     .optional(),
-  modelId: modelSchema.shape.id.optional(),
+  modelId: assistantModelSchema.shape.id.optional(),
   monthlyLimitUsd: z.number().min(MONTHLY_LIMIT_MIN_USD).max(MONTHLY_LIMIT_MAX_USD).optional(),
   reviewBeforeApplying: z.boolean().optional(),
   allowRetainingModels: z.boolean().optional(),
@@ -249,8 +249,14 @@ const sendResultSchema = z.union([
   z.strictObject({ status: errorSchema }),
 ]);
 
+/** The most models a list has. */
+export const MODELS_MAX = 1000;
+
 const modelsResultSchema = z.union([
-  z.strictObject({ status: z.literal("ok"), models: z.array(modelSchema).max(1000) }),
+  z.strictObject({
+    status: z.literal("ok"),
+    models: z.array(assistantModelSchema).max(MODELS_MAX),
+  }),
   z.strictObject({ status: errorSchema }),
 ]);
 
