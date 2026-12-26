@@ -313,7 +313,7 @@ describe("what a reply through Copilot makes of its events (6.37c)", () => {
     expect(ended).toHaveBeenCalledWith(expect.objectContaining({ error: "model-unavailable" }));
   });
 
-  it("answers both of two calls the model gave one id, with the last's answer", async () => {
+  it("answers both of two calls the model gave one id, with both answers", async () => {
     const lines = loggedLines();
     const stub = stubSession();
     const ended = vi.fn();
@@ -332,7 +332,7 @@ describe("what a reply through Copilot makes of its events (6.37c)", () => {
     const answers = [stub.call("outline", "call-1"), stub.call("outline", "call-1")];
     for (const answer of answers) {
       expect(await answer).toMatchObject({
-        textResultForLlm: expect.stringContaining("outline 2"),
+        textResultForLlm: expect.stringMatching(/outline 1.*outline 2/s),
       });
       await completes(stub);
     }
