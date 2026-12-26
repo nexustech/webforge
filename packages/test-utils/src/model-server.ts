@@ -26,7 +26,7 @@ export type ModelAnswer = {
  * An answer through the Responses API: its thoughts, words and calls in the order the model gave
  * them, each an item of its own there.
  */
-export type ModelItem =
+type ModelItem =
   | { readonly thought: string }
   | { readonly text: string }
   | { readonly call: string; readonly input?: unknown };
