@@ -62,13 +62,15 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 describe("a panel that fails to draw (#2870)", () => {
   it("shows itself for another element, and its message again for the one that fails", async () => {
     const { session } = setUp((nodeId) => nodeId === "bad");
-    act(() => session.select("bad"));
+    // Each choice is a turn of its own, as a person's are.
+    const choose = (id: string | null) => act(async () => session.select(id));
+    await choose("bad");
     expect(failed()).toBe(true);
-    act(() => session.select("good"));
+    await choose("good");
     expect(screen.getByText("Shows good")).toBeTruthy();
-    act(() => session.select("bad"));
+    await choose("bad");
     expect(failed()).toBe(true);
-    act(() => session.select(null));
+    await choose(null);
     expect(failed()).toBe(false);
   });
 
