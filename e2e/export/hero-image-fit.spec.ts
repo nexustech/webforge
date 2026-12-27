@@ -70,8 +70,8 @@ for (const [width, height] of [
       ] as const) {
         const at = await open(page, folder);
         expect(at.image.left, folder).toBeCloseTo(at.width / 2, 0);
-        // The text's own box, whose lines can be full, and the gap an even padding leaves it.
-        expect(at.text.right, folder).toBeLessThanOrEqual(at.image.left - 39);
+        // The text's own box, whose lines can be full: 24 px away, and the right Space inside.
+        expect(at.text.right, folder).toBeLessThanOrEqual(at.image.left - 23);
         expect(at.titleCut, folder).toBe(false);
         expect(at.sideways, folder).toBe(false);
       }
