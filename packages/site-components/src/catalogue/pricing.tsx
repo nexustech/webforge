@@ -303,8 +303,8 @@ function PricingPlanView({
   const box = useBox();
   /** The card's edge and background, `highlighted` those of an outlined highlighted plan. */
   const edge = (highlighted: string) => {
-    // A see-through border where the other plans have one, so what's in it lines up with theirs.
-    if (reversed !== undefined) return `border border-transparent ${reversed.card}`;
+    // Faint, in its own text's colour: on a Background as dark as the plan it still has an edge.
+    if (reversed !== undefined) return `border border-current/30 ${reversed.card}`;
     return featured ? box(highlighted) : "border border-base-300";
   };
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour

@@ -124,14 +124,15 @@ describe("the Pricing section", () => {
           // Its background and its text together: the section's Text colour stops at it.
           classes: each.className
             .split(" ")
-            .filter((name) => /^(bg|text)-|palette|primary|ring/.test(name)),
+            .filter((name) => /^(bg|text)-|palette|primary|ring|border-current/.test(name)),
           button: each.querySelector("a")?.className,
         }));
       const other = { theme: null, classes: [], button: expect.stringContaining("btn-outline") };
       expect(drawn("page"), variant).toEqual([
         {
           theme: INVERSE_THEME,
-          classes: ["bg-base-100", "text-base-content"],
+          // Its edge in its own text's colour, or it would be lost on a Background as dark as it is.
+          classes: ["border-current/30", "bg-base-100", "text-base-content"],
           button: expect.not.stringContaining("btn-outline"),
         },
         other,
@@ -139,7 +140,7 @@ describe("the Pricing section", () => {
       expect(drawn("inverse"), variant).toEqual([
         {
           theme: null,
-          classes: ["bg-base-100", "text-base-content", PAGE_PALETTE_CLASS],
+          classes: ["border-current/30", "bg-base-100", "text-base-content", PAGE_PALETTE_CLASS],
           button: expect.not.stringContaining("btn-outline"),
         },
         other,
