@@ -114,6 +114,19 @@ describe("an image that fills its half (#1587)", () => {
     expect(section?.lastElementChild?.className).toContain("pt-[24px]");
   });
 
+  it("keeps the text off the image where the left Space inside is wider (#1587)", () => {
+    const text = (padding: unknown) =>
+      drawn({ ...half, padding }).querySelector("h1")?.parentElement?.parentElement?.className;
+    expect(text(undefined)).toContain("md:w-1/2 md:pr-10");
+    expect(text({ right: 200 })).toContain("md:w-1/2 md:pr-10");
+    // Half of what the left has over the right's 16 px, besides the gap of 40.
+    expect(text({ left: 200 })).toContain("md:w-1/2 md:pr-[132px]");
+    expect(text({ left: "xl", right: "none" })).toContain("md:pr-[104px]");
+    expect(text({ $responsive: { desktop: { left: 300 }, tablet: { left: "s" } } })).toContain(
+      "md:pr-[48px] lg:pr-[182px]",
+    );
+  });
+
   it("gives the text the whole width once its image has gone from Media", () => {
     expect(html(half, null)).not.toContain("md:w-1/2");
     expect(html(half)).toContain("md:w-1/2");

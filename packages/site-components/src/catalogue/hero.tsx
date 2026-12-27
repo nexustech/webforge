@@ -1,7 +1,8 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { PADDED_COLUMN_CLASS } from "@webforge/model";
+import { PADDED_COLUMN_CLASS, resolveResponsive, responsiveBoxOf } from "@webforge/model";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
+import { boxTokenPixels } from "../box-classes.js";
 import { SectionBoxText } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import {
@@ -10,6 +11,7 @@ import {
   contentWidthClass,
   defineSection,
   PLAIN_TEXT_FIELD,
+  SECTION_PADDING,
   sectionPadding,
   smallLineField,
   TITLE_FIELD,
@@ -69,6 +71,32 @@ const HALF_UNDER_HEADER = "md:top-(--wf-header-h) md:h-[calc(100%-var(--wf-heade
  * the image, and in an inset one's card it would be cut at the edge.
  */
 const LONG_WORDS = "wrap-anywhere";
+
+/** Between the text and the image that fills the other half (#1587), in pixels: `pr-10`. */
+const HALF_GAP_PX = 40;
+
+/**
+ * The text's half of its column, beside an image that fills the section's other half (#1587), and
+ * the gap between them. The column's middle is off the section's, to the right, by half of what its
+ * left padding has over its right, so the gap is that much wider and the text never runs under the
+ * image. In px, which the canvas draws at once while a handle is dragged.
+ */
+function halfTextClasses(padding: unknown): string {
+  const stored = responsiveBoxOf(padding);
+  const sizes = boxTokenPixels("padding");
+  const gap = (device: "tablet" | "desktop") => {
+    const box = resolveResponsive(stored, device);
+    const px = (side: "left" | "right") => {
+      const size = box[side];
+      if (size === undefined) return SECTION_PADDING[side] * 4;
+      return typeof size === "number" ? size : sizes[size];
+    };
+    const past = Math.ceil((px("left") - px("right")) / 2);
+    return past > 0 ? `pr-[${HALF_GAP_PX + past}px]` : "pr-10";
+  };
+  const [tablet, desktop] = [gap("tablet"), gap("desktop")];
+  return `md:w-1/2 md:${tablet}${desktop === tablet ? "" : ` lg:${desktop}`}`;
+}
 
 /** The `sizes` of an inset image (#1588): the window less its margins, `m-4` and `lg:m-6`. */
 const INSET_SIZES = "(min-width: 1024px) calc(100vw - 48px), calc(100vw - 32px)";
@@ -480,7 +508,9 @@ const hero = defineSection({
           >
             {/* The left half of the content's width, so the text starts where other sections' does. */}
             <div className={`mx-auto w-full ${width} ${LONG_WORDS}`}>
-              <div className={image === null ? box : `${box} md:w-1/2 md:pr-10`}>{copy}</div>
+              <div className={image === null ? box : `${box} ${halfTextClasses(values.padding)}`}>
+                {copy}
+              </div>
             </div>
           </div>
         </>

@@ -23,6 +23,14 @@ const inset = { variant: "background", imageFit: "inset" };
 const VARIANTS = {
   half: ["own", half],
   "half-screen": ["own", { ...half, height: "screen" }],
+  // Space inside far wider on one side than the other: a size, and px as a dragged handle sets it.
+  "half-left-xl": ["own", { ...half, padding: { left: "xl", right: "none" } }],
+  "half-left-200": ["own", { ...half, padding: { left: 200 } }],
+  "half-left-computer": [
+    "own",
+    { ...half, padding: { $responsive: { desktop: { left: 300 }, tablet: { left: "s" } } } },
+  ],
+  "half-right-200": ["own", { ...half, padding: { right: 200 } }],
   "half-joined": ["section", { ...half, height: "screen" }],
   "inset-screen": ["section", { ...inset, height: "screen" }],
   "inset-reversed": ["section", { ...inset, height: "screen", colors: "inverse" }],

@@ -19,6 +19,7 @@ const placed = (page: Page) =>
       section: box(".site-hero"),
       image: box(".site-hero img"),
       title: box(".site-hero h1"),
+      text: box(".site-hero h1 + *"),
       titleCut: (() => {
         const title = document.querySelector(".site-hero h1");
         return title === null || title.scrollWidth > title.clientWidth;
@@ -56,6 +57,22 @@ for (const [width, height] of [
         expect(at.title.right, folder).toBeLessThan(at.image.left);
         expect(at.titleCut, folder).toBe(false);
         expect(at.title.left, folder).toBeCloseTo(at.after.left, 0);
+        expect(at.sideways, folder).toBe(false);
+      }
+    });
+
+    test("keeps the text clear of its half with any Space inside", async ({ page }) => {
+      for (const folder of [
+        "half-left-xl",
+        "half-left-200",
+        "half-left-computer",
+        "half-right-200",
+      ] as const) {
+        const at = await open(page, folder);
+        expect(at.image.left, folder).toBeCloseTo(at.width / 2, 0);
+        // The text's own box, whose lines can be full, and the gap an even padding leaves it.
+        expect(at.text.right, folder).toBeLessThanOrEqual(at.image.left - 39);
+        expect(at.titleCut, folder).toBe(false);
         expect(at.sideways, folder).toBe(false);
       }
     });
