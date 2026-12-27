@@ -49,7 +49,10 @@ export type HidesWhen = (
  */
 export const FOOTER_COLUMN = "FooterColumn";
 
-/** The element holding another, as {@link hiddenFieldsOf} reads it: its type and its values. */
+/**
+ * The element holding another, as {@link hiddenFieldsOf} reads it: its type, and its values with
+ * its defaults in them, which every caller puts there.
+ */
 export type HidingParent = {
   readonly type: string;
   readonly values: Readonly<Record<string, unknown>>;

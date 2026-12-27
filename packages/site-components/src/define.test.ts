@@ -267,12 +267,17 @@ describe("defineComponent (2.5)", () => {
     const hiding = (hidesWhen: ComponentDef["hidesWhen"]) => () =>
       defineComponent({ ...base, ...(hidesWhen === undefined ? {} : { hidesWhen }) });
 
-    expect(hiding({ title: { when: { size: "large" } } })).not.toThrow();
-    expect(hiding({ note: { when: { size: "large" } } })).toThrow(
+    expect(hiding({ title: { when: { title: "Untitled" } } })).not.toThrow();
+    expect(hiding({ note: { when: { title: "Untitled" } } })).toThrow(
       `'Card' hides "note" by its values, which isn't a field`,
     );
     expect(hiding({ title: { unless: { shape: "round" } } })).toThrow(
       `'Card' hides "title" by "shape", which isn't a field`,
+    );
+    expect(hiding({ title: { when: {} } })).toThrow(`'Card' hides "title" by no field's value`);
+    expect(hiding({ title: { unless: {} } })).toThrow(`'Card' hides "title" by no field's value`);
+    expect(hiding({ title: { when: { size: "large" } } })).toThrow(
+      `'Card' hides "title" by "size", which can have a value for each device`,
     );
     expect(hiding({ title: { unless: { layout: "rows" }, of: "parent" } })).toThrow(
       `'Card' hides "title" by its parent's values, but only a child has a parent of one kind`,

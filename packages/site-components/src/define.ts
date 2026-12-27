@@ -466,9 +466,16 @@ function build<const F extends Fields, const Variant extends string = never>(
   }
   for (const [name, { when, unless, of }] of Object.entries(def.hidesWhen ?? {})) {
     if (!Object.hasOwn(fields, name)) fail(`hides "${name}" by its values, which isn't a field`);
-    for (const by of Object.keys(when ?? unless ?? {})) {
-      if (of === undefined && !Object.hasOwn(fields, by)) {
+    const names = Object.keys(when ?? unless ?? {});
+    // Every element matches no condition at all, so the field would always be hidden, or never.
+    if (names.length === 0) fail(`hides "${name}" by no field's value`);
+    for (const by of of === undefined ? names : []) {
+      const field = fields[by];
+      if (!Object.hasOwn(fields, by) || field === undefined) {
         fail(`hides "${name}" by "${by}", which isn't a field`);
+      } else if (field.responsive === true) {
+        // A value set for one device is no one value to match, so the field would never be hidden.
+        fail(`hides "${name}" by "${by}", which can have a value for each device`);
       }
     }
     if (of === "parent" && def.place !== "child") {
