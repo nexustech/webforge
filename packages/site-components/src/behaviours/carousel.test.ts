@@ -19,12 +19,11 @@ const slide = (n: number): NodeDoc => ({
   props: { id: `slide-${n}`, text: `Slide ${n}`, name: "" },
 });
 
-/** A page of its own with a Carousel of `count` slides, with `attributes` set on it and its strip laid out by `before`, and `carousel.js` run. */
+/** A page of its own with a Carousel of `count` slides, and `carousel.js` run on it after `before`. */
 function page(
   props: Record<string, unknown> = {},
   count = 3,
   reducedMotion = false,
-  attributes: Readonly<Record<string, string>> = {},
   before: (track: HTMLElement) => void = () => {},
 ) {
   const happy = openWindow({ width: 1024, height: 768 });
@@ -51,9 +50,6 @@ function page(
   });
   const track = document.querySelector<HTMLElement>("[data-wf-carousel-track]");
   if (track === null) throw new Error("No track");
-  for (const [name, value] of Object.entries(attributes)) {
-    document.querySelector("[data-wf-carousel]")?.setAttribute(name, value);
-  }
   const scrolled = vi.fn();
   track.scrollTo = scrolled as typeof track.scrollTo;
   before(track);
@@ -142,16 +138,10 @@ describe("the carousel behaviour (2.10)", () => {
   });
 
   it("moves logos a page of what's in view at a time, the last page full", () => {
-    const { root, track, document, button, status, scrolled } = page({ variant: "logos" }, 10);
-    // Four in view: slides 100 px apart (84 px and a 16 px gap) in a 384 px strip, 984 px long,
-    // which scrolls 600 px at most: slide 7 is the last a page can start at.
-    const slides = [...document.querySelectorAll<HTMLElement>(".site-carousel-slide")];
-    slides.forEach((slide, index) => {
-      Object.defineProperty(slide, "offsetLeft", { value: index * 100 });
-      Object.defineProperty(slide, "offsetWidth", { value: 84 });
-    });
-    Object.defineProperty(track, "clientWidth", { value: 384 });
-    Object.defineProperty(track, "scrollWidth", { value: 984 });
+    const { root, track, button, status, scrolled } = page({ variant: "logos" }, 10);
+    // Four in view, in a strip 984 px long, which scrolls 600 px at most: slide 7 is the last a page
+    // can start at.
+    layOut(track, 100, 384);
 
     button("next").click();
     expect(root.dataset.current).toBe("4");
@@ -431,10 +421,10 @@ describe("the carousel behaviour (2.10)", () => {
     });
 
     it("moves by one slide when asked, with several in view and the next peeking in", () => {
-      const { root, track, button, status, scrolled } = page({ variant: "logos" }, 20, false, {
-        "data-wf-carousel-step": "item",
+      const { root, button, status, scrolled } = page({ variant: "logos" }, 20, false, (track) => {
+        track.closest("[data-wf-carousel]")?.setAttribute("data-wf-carousel-step", "item");
+        layOut(track, 269, 1_152);
       });
-      layOut(track, 269, 1_152);
 
       button("next").click();
       expect(root.dataset.current).toBe("1");
@@ -498,7 +488,7 @@ describe("the carousel behaviour (2.10)", () => {
     });
 
     it("has one for each page of logos, and the buttons go from dot to dot", () => {
-      const { root, button } = page({ variant: "logos", dots: "above" }, 10, false, {}, (track) =>
+      const { root, button } = page({ variant: "logos", dots: "above" }, 10, false, (track) =>
         layOut(track, 304, 1_152),
       );
       const { all, names, marked } = dotsOf(root);
@@ -516,7 +506,7 @@ describe("the carousel behaviour (2.10)", () => {
     });
 
     it("has none while every logo is in view", () => {
-      const { root } = page({ variant: "logos", dots: "above" }, 3, false, {}, (track) =>
+      const { root } = page({ variant: "logos", dots: "above" }, 3, false, (track) =>
         layOut(track, 304, 1_152),
       );
 
@@ -524,7 +514,7 @@ describe("the carousel behaviour (2.10)", () => {
     });
 
     it("marks the nearest one after a swipe", () => {
-      const { root, track, window } = page({ dots: "under" }, 3, false, {}, (strip) =>
+      const { root, track, window } = page({ dots: "under" }, 3, false, (strip) =>
         layOut(strip, 416, 400),
       );
 
@@ -539,7 +529,6 @@ describe("the carousel behaviour (2.10)", () => {
         { variant: "logos", dots: "above" },
         10,
         false,
-        {},
         // Two in view, on a phone.
         (strip) => layOut(strip, 196, 375),
       );
@@ -547,7 +536,6 @@ describe("the carousel behaviour (2.10)", () => {
       expect(names()).toHaveLength(5);
 
       all()[4]?.focus();
-      track.scrollLeft = track.scrollWidth - 375;
       layOut(track, 304, 1_152);
       track.scrollLeft = 1_872;
       resize();
@@ -587,7 +575,7 @@ describe("the carousel behaviour (2.10)", () => {
     });
 
     it("keeps slides not reached yet waiting, and loads a slide's pictures as it's brought in", () => {
-      const { track, button } = page({ change: "fade", dots: "under" }, 6, false, {}, (strip) => {
+      const { track, button } = page({ change: "fade", dots: "under" }, 6, false, (strip) => {
         for (const slide of strip.children) slide.innerHTML = '<img loading="lazy" alt="">';
       });
       const loading = (index: number) =>
@@ -603,7 +591,7 @@ describe("the carousel behaviour (2.10)", () => {
     });
 
     it("moves the focus to the strip when the slide it's in goes out of reach", () => {
-      const { track, document, window } = page({ change: "fade" }, 3, false, {}, (strip) => {
+      const { track, document, window } = page({ change: "fade" }, 3, false, (strip) => {
         for (const slide of strip.children) slide.innerHTML = '<a href="#more">More</a>';
       });
       const link = track.querySelector("a");
@@ -636,7 +624,7 @@ describe("the carousel behaviour (2.10)", () => {
     describe("a swipe", () => {
       /** A carousel that fades with a link and a button in each slide, and a swipe across it. */
       const swipeable = () => {
-        const opened = page({ change: "fade" }, 3, false, {}, (strip) => {
+        const opened = page({ change: "fade" }, 3, false, (strip) => {
           for (const slide of strip.children) {
             slide.innerHTML = '<a href="#more">More</a><button type="button">Play</button>';
           }

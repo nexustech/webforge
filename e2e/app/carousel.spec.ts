@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
-import type { SiteDoc } from "@webforge/model";
 import { cutSelects, cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
 import { narrowestColumn, openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
 import { saveStatus } from "./save-status.js";
+import { readSite } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // The Carousel on the canvas (2.10): its slides are a repeating list in the Edit panel, and the
@@ -52,21 +52,20 @@ test.beforeEach(({ page: window }) => {
 const canvas = () => editor(page).canvas;
 const left = () => editor(page).left;
 const panel = () => editor(page).right;
-/** The Carousel's Style tab, with it selected in Layers. */
-const openStyle = async () => {
-  await left()
+const selectCarousel = () =>
+  left()
     .getByRole("tree", { name: "Layers" })
     .getByRole("treeitem", { name: /^Carousel/ })
     .click();
+/** The Carousel's Style tab, with it selected in Layers. */
+const openStyle = async () => {
+  await selectCarousel();
   await panel().getByRole("tab", { name: "Style", exact: true }).click();
 };
 const slides = () => canvas().locator(".site-carousel-slide");
 
 test("adds slides from the Edit panel's list, and shows each one on the canvas", async () => {
-  await left()
-    .getByRole("tree", { name: "Layers" })
-    .getByRole("treeitem", { name: /^Carousel/ })
-    .click();
+  await selectCarousel();
   const list = panel().getByRole("group", { name: "Slides" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
 
@@ -123,12 +122,7 @@ test("sets where its dots go and how it changes, each one undo step, and keeps a
   ]);
 
   await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
-  const site = await page.evaluate(async () => {
-    const { project } = (
-      window as unknown as { webforge: { project: { readSite(): Promise<{ site?: SiteDoc }> } } }
-    ).webforge;
-    return (await project.readSite()).site;
-  });
+  const site = await readSite(page);
   const saved = JSON.stringify(site?.pages[site.homePageId]?.doc.content);
   expect(saved).toContain('"dots":"above"');
   expect(saved).toContain('"change":"fade"');

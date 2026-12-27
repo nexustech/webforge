@@ -18,10 +18,12 @@ export const CAROUSEL_CHANGES = ["slide", "fade"] as const;
  * one place, as tall as the tallest, and those out of view (`inert`) see-through. Without the script
  * it stays a strip that scrolls. A slide not reached yet waits far to the left (`data-waiting`), so
  * its pictures aren't loaded with the first one's. Nothing fades until the first move
- * (`data-current`), or the other slides would be seen fading out as the page opens. Aimed at the strip's children, whatever they are.
+ * (`data-current`), or the other slides would be seen fading out as the page opens. A finger still
+ * scrolls the page and pinches to zoom; sideways is the script's swipe. Aimed at the strip's
+ * children, whatever they are.
  */
 const FADING_CLASSES =
-  "data-fading:grid data-fading:touch-pan-y data-fading:grid-cols-[minmax(0,1fr)] data-fading:overflow-hidden data-fading:*:col-start-1 data-fading:*:row-start-1 data-fading:*:inert:opacity-0 data-fading:*:data-waiting:-translate-x-[9999px] motion-safe:group-data-[current]/carousel:*:transition-opacity motion-safe:group-data-[current]/carousel:*:duration-500";
+  "data-fading:grid data-fading:touch-pan-y data-fading:touch-pinch-zoom data-fading:grid-cols-[minmax(0,1fr)] data-fading:overflow-hidden data-fading:*:col-start-1 data-fading:*:row-start-1 data-fading:*:inert:opacity-0 data-fading:*:data-waiting:-translate-x-[9999px] motion-safe:group-data-[current]/carousel:*:transition-opacity motion-safe:group-data-[current]/carousel:*:duration-500";
 
 /**
  * What a slide as wide as the strip needs, on the strip's own child. That child must be a `<div>`:

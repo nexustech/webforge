@@ -10,13 +10,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A Carousel of `slides` in `variant`'s layout, set in a Section as on a page. */
-const carousel = (variant: string, label: string, slides: Record<string, unknown>[]) => [
+/** A Carousel of `slides` in `variant`'s layout, set in a Section as on a page; `props` and `section` add to theirs. */
+const carousel = (
+  variant: string,
+  label: string,
+  slides: readonly Record<string, unknown>[],
+  props: Record<string, unknown> = {},
+  section: Record<string, unknown> = {},
+) => [
   {
     type: "Section",
     props: {
       id: "section",
       contentWidth: "medium",
+      ...section,
       content: [
         {
           type: "Carousel",
@@ -24,9 +31,10 @@ const carousel = (variant: string, label: string, slides: Record<string, unknown
             id: `carousel-${variant}`,
             label,
             variant,
-            slides: slides.map((props, index) => ({
+            ...props,
+            slides: slides.map((slide, index) => ({
               type: "CarouselSlide",
-              props: { id: `slide-${index + 1}`, name: "", text: "", ...props },
+              props: { id: `slide-${index + 1}`, name: "", text: "", ...slide },
             })),
           },
         },
@@ -81,38 +89,25 @@ const withDots = (
   section: Record<string, unknown> = {},
 ): Story => ({
   args: {
-    nodes: ["above", "under"].map((dots) => ({
-      type: "Section",
-      props: {
-        id: `section-${dots}`,
-        contentWidth: "medium",
-        ...section,
-        content: [
-          {
-            type: "Carousel",
-            props: {
-              id: `carousel-${dots}`,
-              label: `Dots ${dots} the slides`,
-              variant,
-              dots,
-              slides: slides.map((props, index) => ({
-                type: "CarouselSlide",
-                props: { id: `${dots}-${index + 1}`, name: "", text: "", ...props },
-              })),
-            },
-          },
-        ],
-      },
-    })),
+    nodes: ["above", "under"].flatMap((dots) =>
+      carousel(
+        variant,
+        `Dots ${dots} the slides`,
+        slides.map((slide, index) => ({ id: `${dots}-${index + 1}`, ...slide })),
+        { id: `carousel-${dots}`, dots },
+        { id: `section-${dots}`, ...section },
+      ),
+    ),
   },
   play: () => runBehaviours("carousel"),
 });
 
-const CAKES = [
-  { image: { mediaId: "landscape", alt: "The hills behind the bakery" }, text: "Our view." },
-  { image: { mediaId: "photo", alt: "Cakes in the window" }, text: "Cakes to order." },
-  { image: { mediaId: "photo", alt: "The shop at night" }, text: "Open until 6pm." },
-];
+const CAKES: readonly [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>] =
+  [
+    { image: { mediaId: "landscape", alt: "The hills behind the bakery" }, text: "Our view." },
+    { image: { mediaId: "photo", alt: "Cakes in the window" }, text: "Cakes to order." },
+    { image: { mediaId: "photo", alt: "The shop at night" }, text: "Open until 6pm." },
+  ];
 
 /** Dots, a slide each, with the first marked by its shape as well as its colour (#1543). */
 export const ImagesWithDots: Story = withDots("images", CAKES);
@@ -139,31 +134,11 @@ export const LogosWithDots: Story = withDots(
 /** One that fades, on its second slide: in the first one's place, its dot marked (#1543). */
 export const Fading: Story = {
   args: {
-    nodes: [
-      {
-        type: "Section",
-        props: {
-          id: "section",
-          contentWidth: "medium",
-          content: [
-            {
-              type: "Carousel",
-              props: {
-                id: "carousel-fading",
-                label: "Our bakery",
-                variant: "images",
-                dots: "under",
-                change: "fade",
-                slides: [CAKES[1], CAKES[0], CAKES[2]].map((props, index) => ({
-                  type: "CarouselSlide",
-                  props: { id: `slide-${index + 1}`, name: "", ...props },
-                })),
-              },
-            },
-          ],
-        },
-      },
-    ],
+    nodes: carousel("images", "Our bakery", [CAKES[1], CAKES[0], CAKES[2]], {
+      id: "carousel-fading",
+      dots: "under",
+      change: "fade",
+    }),
   },
   play: async ({ canvasElement }) => {
     runBehaviours("carousel");

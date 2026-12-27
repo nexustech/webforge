@@ -45,7 +45,7 @@ for (const [name, place] of [
   test(`has a dot for each slide ${place} the slides, which goes there and keeps the focus`, async ({
     page,
   }) => {
-    const { carousel, dots, marked, status, track, button } = await open(page, name);
+    const { dots, marked, status, track, button } = await open(page, name);
 
     await expect(dots.getByRole("button")).toHaveCount(5);
     await expect(marked).toHaveAccessibleName("Slide 1 of 5");
@@ -60,9 +60,10 @@ for (const [name, place] of [
     await expect(status).toHaveText("3 of 5");
     await expect(marked).toHaveAccessibleName("Slide 3 of 5");
     await expect.poll(() => track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(1);
-    // The focus, the page and the dots all stay where they were.
+    // The focus stays on the dot, and the page doesn't jump (Firefox can settle a pixel away).
     await expect(third).toBeFocused();
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    const jumped = Math.abs((await page.evaluate(() => window.scrollY)) - scrolled);
+    expect(jumped).toBeLessThanOrEqual(1);
 
     // The arrow keys work from a dot too, and the buttons go round past the end.
     await page.keyboard.press("ArrowRight");
@@ -74,7 +75,6 @@ for (const [name, place] of [
     expect(
       (await new AxeBuilder({ page }).include("[data-wf-carousel]").analyze()).violations,
     ).toEqual([]);
-    await expect(carousel).toBeVisible();
   });
 }
 
@@ -140,16 +140,19 @@ test("shows dots above the slides on the first screen, however tall the picture"
 });
 
 test.describe("the order of Tab", () => {
+  const dotNames = (total: number) =>
+    Array.from({ length: total }, (_, index) => `Slide ${index + 1} of ${total}`);
+
   for (const [name, order] of [
-    ["index", ["Previous slide", "Slide 1 of 5", "Slide 5 of 5", "Next slide", "Slides"]],
-    ["under", ["Previous slide", "Next slide", "Slides", "Slide 1 of 5", "Slide 5 of 5"]],
-    ["fading-above", ["Previous slide", "Slide 1 of 5", "Slide 5 of 5", "Next slide"]],
-    ["fading-under", ["Previous slide", "Next slide", "Slide 1 of 10", "Slide 10 of 10"]],
+    ["index", ["Previous slide", ...dotNames(5), "Next slide", "Slides"]],
+    ["under", ["Previous slide", "Next slide", "Slides", ...dotNames(5)]],
+    ["fading-above", ["Previous slide", ...dotNames(5), "Next slide"]],
+    ["fading-under", ["Previous slide", "Next slide", ...dotNames(10)]],
   ] as const) {
     test(`is the order on screen (${name})`, async ({ page }) => {
       const { carousel, button } = await open(page, name);
       await button("Previous slide").focus();
-      const reached: (string | null)[] = [];
+      const reached: string[] = [];
       for (;;) {
         const label = await carousel.evaluate((root) => {
           const at = document.activeElement;
@@ -159,12 +162,7 @@ test.describe("the order of Tab", () => {
         reached.push(label);
         await page.keyboard.press("Tab");
       }
-      // The first and the last dot stand for the rest.
-      expect(
-        reached.filter(
-          (label) => !/^Slide ([2-9]) of (5|10)$/.test(label ?? "") || label === "Slide 5 of 5",
-        ),
-      ).toEqual([...order]);
+      expect(reached).toEqual(order);
     });
   }
 });
@@ -179,9 +177,14 @@ test.describe("fading", () => {
     const { slides, track, button, status, marked } = await open(page, "fading-above");
     const [first, second] = [slides.nth(0), slides.nth(1)];
     await expect(track).toHaveAttribute("data-fading", "");
+    // A swipe across is the script's; scrolling the page and pinching to zoom stay the browser's.
+    expect(await track.evaluate((strip) => getComputedStyle(strip).touchAction)).toBe(
+      "pan-y pinch-zoom",
+    );
     // Nothing fades as the page opens.
-    expect((await ended(second, ["opacity"])).transitions).toEqual([]);
-    expect((await ended(second, ["opacity"])).style.opacity).toBe("0");
+    const atRest = await ended(second, ["opacity"]);
+    expect(atRest.transitions).toEqual([]);
+    expect(atRest.style.opacity).toBe("0");
 
     // Read as it starts, in one go: both are part-way.
     const during = await carouselMove(page);
@@ -206,6 +209,10 @@ test.describe("fading", () => {
 
     expect((await carouselMove(page)).transitions).toEqual([]);
     expect(await slides.nth(1).evaluate((slide) => getComputedStyle(slide).opacity)).toBe("1");
+    // In reversed colours, with nothing part-way through a fade.
+    expect(
+      (await new AxeBuilder({ page }).include("[data-wf-carousel]").analyze()).violations,
+    ).toEqual([]);
   });
 
   test("plays by itself, and pauses while the pointer or the focus is on it, dots included", async ({

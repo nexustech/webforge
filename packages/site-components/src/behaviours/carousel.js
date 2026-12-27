@@ -50,16 +50,15 @@
       return step > 0 ? Math.max(1, Math.round((track.clientWidth + gap) / step)) : 1;
     };
     /**
-     * What shows from slide `index`: "2 of 5", or "5 to 8 of 10" when several do; from the last
-     * place the strip can stop, everything to the end. In the carousel's own wording, or a dot's.
+     * What shows from slide `index`: "2 of 5", or "5 to 8 of 10" when several do. In the carousel's
+     * own wording, or a dot's.
      */
     const showing = (
       /** @type {number} */ index,
-      /** @type {boolean} */ atEnd,
       one = root.dataset.slideOf,
       several = root.dataset.slidesOf,
     ) => {
-      const to = atEnd ? total : Math.min(index + inView(), total);
+      const to = Math.min(index + inView(), total);
       if (to === index + 1) return position(index, one);
       return (several ?? "{from} to {to} of {total}")
         .replace("{from}", String(index + 1))
@@ -107,9 +106,7 @@
       const step = oneByOne ? 1 : inView();
       const found = [0];
       const from = dots === null ? Math.min(current, last) % step : 0;
-      for (let at = from; at < last; at += step) {
-        if (at > 0) found.push(at);
-      }
+      for (let at = from || step; at < last; at += step) found.push(at);
       if (last > 0) found.push(last);
       return found;
     };
@@ -126,10 +123,14 @@
     let heading = null;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let arriving;
+    /** Which stop of `list` it's at, or past: a resize can leave it between two. */
+    const stopAt = (/** @type {number[]} */ list) =>
+      list.filter((stop) => stop <= current).length - 1;
     /** Marks the dot of the stop it's at. */
     const markDot = () => {
-      const at = stops().filter((stop) => stop <= current).length - 1;
-      [...(dots?.children ?? [])].forEach((dot, index) => {
+      if (dots === null) return;
+      const at = stopAt(stops());
+      [...dots.children].forEach((dot, index) => {
         if (index === at) dot.setAttribute("aria-current", "true");
         else dot.removeAttribute("aria-current");
       });
@@ -150,16 +151,17 @@
         gone?.remove();
       }
       list.forEach((stop, index) => {
-        const name = showing(
-          stop,
-          stop === lastStart(),
-          dots.dataset.labelOne,
-          dots.dataset.labelSeveral,
-        );
+        const name = showing(stop, dots.dataset.labelOne, dots.dataset.labelSeveral);
         dots.children[index]?.setAttribute("aria-label", name);
       });
       // One stop (logos that all fit): nowhere to go.
       dots.hidden = list.length < 2;
+      markDot();
+    };
+    /** Slide `index` is now the current one, for the carousel's styles and its dots too. */
+    const setCurrent = (/** @type {number} */ index) => {
+      current = index;
+      root.dataset.current = String(index);
       markDot();
     };
     /**
@@ -183,11 +185,9 @@
     };
     /** Goes to slide `index`, one of the `stops`. `announce` says what shows if asked. */
     const goTo = (/** @type {number} */ index, /** @type {boolean} */ announce) => {
-      current = index;
-      root.dataset.current = String(current);
-      markDot();
+      setCurrent(index);
       if (announce && status !== null) {
-        status.textContent = showing(current, current === lastStart());
+        status.textContent = showing(current);
       }
       if (fades) {
         fadeTo(current);
@@ -212,9 +212,7 @@
     /** Goes `by` stops on (back if negative), and round past either end. */
     const move = (/** @type {1 | -1} */ by, /** @type {boolean} */ announce) => {
       const list = stops();
-      // The stop it's at, or past: a resize can leave it between two.
-      const at = list.filter((stop) => stop <= current).length - 1;
-      goTo(list[(at + by + list.length) % list.length] ?? 0, announce);
+      goTo(list[(stopAt(list) + by + list.length) % list.length] ?? 0, announce);
     };
     /**
      * The slide it's at with the strip scrolled to `left`: the nearest one a move can go to, or
@@ -222,8 +220,7 @@
      */
     const nearestTo = (/** @type {number} */ left) => {
       let nearest = 0;
-      const all = Array.from({ length: lastStart() + 1 }, (_, index) => index);
-      for (const index of dots === null ? all : stops()) {
+      for (const index of dots === null ? slides.keys() : stops()) {
         if (Math.abs(place(index) - left) < Math.abs(place(nearest) - left)) nearest = index;
       }
       return nearest;
@@ -246,9 +243,7 @@
             if (Math.abs(left - heading) <= 1) heading = null;
             return;
           }
-          current = nearestTo(left);
-          root.dataset.current = String(current);
-          markDot();
+          setCurrent(nearestTo(left));
         }, REST);
       },
       { passive: true },
@@ -287,8 +282,7 @@
       new ResizeObserver(() => {
         if (track.clientWidth === width) return;
         width = track.clientWidth;
-        current = heading === null ? nearestTo(track.scrollLeft) : Math.min(current, lastStart());
-        root.dataset.current = String(current);
+        setCurrent(heading === null ? nearestTo(track.scrollLeft) : Math.min(current, lastStart()));
         drawDots();
       }).observe(track);
     }

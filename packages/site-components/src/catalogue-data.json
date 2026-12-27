@@ -5075,6 +5075,11 @@
         "change": "slide",
         "autoplay": false,
         "interval": "7"
+      },
+      "variantHides": {
+        "logos": [
+          "change"
+        ]
       }
     },
     "CarouselSlide": {

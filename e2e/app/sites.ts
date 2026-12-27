@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import type { SiteDoc } from "@webforge/model";
 import { timeForRun } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
@@ -32,6 +33,13 @@ export type RendererWindow = {
     };
   };
 };
+
+/** The open site as last saved. */
+export const readSite = (page: Page) =>
+  page.evaluate(async () => {
+    const { project } = (window as unknown as RendererWindow).webforge;
+    return ((await project.readSite()) as { site?: SiteDoc }).site;
+  });
 
 /**
  * Makes the main process's native save and open dialogs answer with `filePath` instead of

@@ -54,21 +54,21 @@ describe("the carousel's frame (#1646)", () => {
   });
 
   it.each([
-    ["none", undefined],
     ["above", "data-wf-carousel-previous"],
     ["under", "data-wf-carousel-track"],
-  ] as const)("draws one hidden dot for its script, or none: %s", (dots, after) => {
+  ] as const)("draws one hidden dot for its script, %s the strip", (dots, after) => {
     const { document } = frame({ dots });
     const group = document.querySelector("[data-wf-carousel-dots]");
 
     // Straight after the previous button, or after the strip.
-    expect(group?.previousElementSibling?.hasAttribute(after ?? "")).toBe(
-      after === undefined ? undefined : true,
-    );
-    if (after === undefined) return;
+    expect(group?.previousElementSibling?.hasAttribute(after)).toBe(true);
     expect(group?.hasAttribute("hidden")).toBe(true);
     expect(group?.querySelectorAll("button")).toHaveLength(1);
     expect(group?.getAttribute("aria-label")).toBe("Choose a slide");
+  });
+
+  it("draws no dots unless asked", () => {
+    expect(frame().document.querySelector("[data-wf-carousel-dots]")).toBeNull();
   });
 
   it("has a fading strip's classes only when it fades", () => {

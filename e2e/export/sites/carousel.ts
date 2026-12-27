@@ -67,8 +67,8 @@ export const CAROUSEL_SITE: FixtureSite = {
           id: `photo-${index}`,
           name: `photo-${index}`,
           mimeType: "image/png",
-          // Each a different size: the same bytes would be one file.
-          data: blackPng(1600 + index, 900),
+          // Each a different size, as the same bytes would be one file; small, to export fast.
+          data: blackPng(320 + index, 180),
         })),
         documents: [],
         pages: Object.entries(PAGES).map(([name, content], index) => ({

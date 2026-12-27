@@ -34,15 +34,19 @@ const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
  * Slides of images, testimonials or logos (2.10, G9): one image after another in a strip that
  * swipes and scrolls by itself without JavaScript, its slides snapping into place. `webforge.js`'s
  * "carousel" behaviour adds the previous and next buttons, the arrow keys, the dots and the fade if
- * it has them (#1543) and, if it is set to play automatically, a button to stop it (WCAG 2.2.2); it never plays when the visitor prefers reduced
- * motion, and pauses while the pointer or the focus is on it. On the canvas each slide shows, one
+ * it has them (#1543) and, if it is set to play automatically, a button to stop it (WCAG 2.2.2); it
+ * never plays when the visitor prefers reduced motion, and pauses while the pointer or the focus is on it. On the canvas each slide shows, one
  * under another, to be edited.
  */
 const carousel = defineComponent({
   label: t("element.carousel"),
   icon: "gallery-horizontal",
   category: t("category.media"),
-  variants: optionsOf("field.carouselLayout.", CAROUSEL_LAYOUTS),
+  variants: optionsOf("field.carouselLayout.", CAROUSEL_LAYOUTS).map((layout) => ({
+    ...layout,
+    // Logos always slide: several are in view at once, and fading shows one slide.
+    ...(layout.value === "logos" ? { hides: ["change"] as const } : {}),
+  })),
   fields: {
     label: { kind: "text", label: t("field.carouselLabel") },
     slides: { kind: "slot", label: t("field.slides"), allow: ["CarouselSlide"] },
@@ -52,13 +56,11 @@ const carousel = defineComponent({
       help: t("field.carouselDots.help"),
       options: optionsOf("field.carouselDots.", CAROUSEL_DOTS),
     },
-    // Logos always slide: several are in view at once, and fading shows one slide.
     change: {
       kind: "select",
       label: t("field.carouselChange"),
       help: t("field.carouselChange.help"),
       options: optionsOf("field.carouselChange.", CAROUSEL_CHANGES),
-      shownWhen: (values) => values.variant !== "logos",
     },
     autoplay: {
       kind: "toggle",
