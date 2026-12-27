@@ -15,7 +15,8 @@ export const pricing = {
   "field.planDescription.help": "One short line, such as who the plan is for.",
   "field.planDetails": "What's included",
   "field.featuredPlan": "Highlight this plan",
-  "field.featuredPlan.help": "Shows it in your brand colour, for the plan most customers choose.",
+  "field.featuredPlan.help":
+    "Makes it stand out from the others, for the plan most customers choose.",
   "field.planIcon.unavailable": "The image takes its place: remove the image to show an icon.",
   "field.planBadge": "Badge",
   "field.planBadge.help": "Says why it's highlighted, beside its name: empty for none.",

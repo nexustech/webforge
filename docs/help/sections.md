@@ -88,7 +88,7 @@ Your plans or a price list. Each **Plan** has a name, a price, what it's per ("a
 - **Layouts:** _Cards_ or _Price list_. As cards, one or two plans are centred, each as wide as one of three.
 - **Full width for one plan** (in _Cards_): a single plan fills the section's width, with what's included beside its price. On a phone it's a card like any other.
 - **List style:** _Bullets_ or _Ticks_, for the lists in **What's included**. Numbered lists keep their numbers.
-- Turn on **Highlight this plan** to show one plan in your brand colour. Only a highlighted plan shows its **Badge** ("Most popular"). The section's **Highlighted plan** then sets its look: _Outlined_, or _Reversed_, in your theme's opposite colours.
+- Turn on **Highlight this plan** to make one plan stand out from the others. Only a highlighted plan shows its **Badge** ("Most popular"). The section's **Highlighted plan** then sets its look: _Outlined_, in your brand colour, or _Reversed_, in your theme's opposite colours.
 - **Icon** and **Image:** at the top of a card, or beside the name in a price list. A plan with both shows its image. Give every plan one, or none, so their prices line up.
 - **Note under the plans:** one small line for all of them, such as "Prices include VAT".
 - For a café's or a restaurant's dishes and drinks, or any list of prices without buttons, use the [Food and drink menu](#food-and-drink-menu).

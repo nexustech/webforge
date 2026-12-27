@@ -8512,7 +8512,7 @@
         "featured": {
           "kind": "toggle",
           "label": "Highlight this plan",
-          "help": "Shows it in your brand colour, for the plan most customers choose."
+          "help": "Makes it stand out from the others, for the plan most customers choose."
         },
         "badge": {
           "kind": "text",
