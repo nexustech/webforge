@@ -29,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 /** An empty picture says so in the shape its component gave it: words, or an icon in a small one. */
 export const EmptyPictures: Story = {
   args: {
-    html: `<div class="flex items-center gap-6 p-8">
+    html: `<div class="flex flex-wrap items-center gap-6 p-8">
       <img data-wf-field="photo" class="h-40 w-64 rounded-box object-cover">
       <img data-wf-field="photo" class="h-12 w-12 rounded-full object-cover">
       <img data-wf-field="photo" class="size-16 rounded-box object-cover">
