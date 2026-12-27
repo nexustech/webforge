@@ -149,7 +149,10 @@ export const buttonLinksRule: CheckRule = {
     eachElement(
       site,
       (node, on) => {
-        if (!exported(on) || catalogue[node.type]?.drewUnlinkedButton?.(node.props) !== true)
+        if (
+          !exported(on) ||
+          kindIn(catalogue, node.type)?.drewUnlinkedButton?.(node.props) !== true
+        )
           return;
         found.push({ key: `${on}/${node.props.id}`, place: elementPlace({ on, node }) });
       },

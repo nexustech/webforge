@@ -198,6 +198,15 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawings.count.getState()).toBeGreaterThan(before);
     expect(reasons()).toEqual(["loose-in-table", "values"]);
 
+    // The same again, as each opening of Publish has it, is no news (#2937); fewer is.
+    const known = [drawings.count.getState(), drawings.catalogue()];
+    drawings.told({ ...told("Cakes", "loose-in-table"), ...told("Buns", "values") });
+    expect([drawings.count.getState(), drawings.catalogue()]).toEqual(known);
+    expect(drawings.catalogue()).toBe(known[1]);
+    drawings.told(told("Cakes", "loose-in-table"));
+    expect(reason("Buns")).toBeUndefined();
+    drawings.told({ ...told("Cakes", "loose-in-table"), ...told("Buns", "values") });
+
     // Not of other values, nor once what main drew no longer holds.
     setTitle("a", "Pies");
     expect(reason("Pies")).toBeUndefined();

@@ -17,7 +17,7 @@ import { catalogueWith, drawnForBuild } from "@webforge/site-components/catalogu
 import type { ProjectStore, VersionManifest } from "@webforge/storage";
 import type { StaleReason } from "../../shared/ipc/project.js";
 import type { PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
-import type { DrawForBuild, OwnSources } from "../component-view/site-drawings.js";
+import type { DrawForBuild, DrawOptions, OwnSources } from "../component-view/site-drawings.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
 import { failedRunResult } from "../failed-run.js";
 import { logFailure } from "../log.js";
@@ -129,12 +129,11 @@ const sourcesOf = (site: SiteDoc): OwnSources =>
 export async function drawFor(
   { drawOwn, runner }: PublishCheckDeps,
   { site, signal, onProgress }: Pick<PublishToCheck, "site" | "signal" | "onProgress">,
-  { goesOn = false }: { readonly goesOn?: boolean } = {},
+  how: Pick<DrawOptions, "goesOn" | "triesAgain"> = {},
 ): Promise<Drawn | Stopped> {
   // Without the pictures' bytes, a snapshot has none of its Media.
   const media = Object.values(site.media).filter(isImageMeta);
   const shown = { ...siteToSnapshot(publishedSite(site), new Map()), media };
-  const how = goesOn ? { goesOn, triesAgain: true } : {};
   const drawn = await drawOwn(shown, sourcesOf(site), { signal, onProgress, ...how });
   if (drawn.status === "cancelled") return { stop: { status: "cancelled" } };
   if (drawn.status === "not-drawn") return { stop: failedRunResult(drawn.problem) };

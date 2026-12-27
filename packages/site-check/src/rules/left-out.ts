@@ -1,6 +1,7 @@
 import { leftOutRoots } from "@webforge/model";
 import { leftOutBy } from "@webforge/site-components/catalogue-data";
 import { elementPlace } from "../fields.js";
+import { withoutLeftOut } from "../left-out.js";
 import type { CheckRule } from "../types.js";
 
 /**
@@ -17,9 +18,13 @@ export const leftOutRule: CheckRule = {
   id: "leftOut",
   level: "should",
   onlyWhenFound: true,
+  // Draft pages too, which `leftOutRoots` passes over, so `withoutLeftOut` is the other rules' own.
+  drafts: true,
   leftOut: true,
-  check: ({ site, catalogue }) =>
-    leftOutRoots(site, (node) => leftOutBy(catalogue, node) !== undefined).flatMap(
+  check: ({ site, catalogue }) => {
+    // With nothing left out, as in most sites, no walk of its elements for it.
+    if (withoutLeftOut(site, catalogue) === site) return [];
+    return leftOutRoots(site, (node) => leftOutBy(catalogue, node) !== undefined).flatMap(
       ({ node, on }) => {
         const reason = leftOutBy(catalogue, node);
         return reason === undefined || reason === "untrusted"
@@ -32,5 +37,6 @@ export const leftOutRule: CheckRule = {
               },
             ];
       },
-    ),
+    );
+  },
 };

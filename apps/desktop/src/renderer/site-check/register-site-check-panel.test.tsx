@@ -109,9 +109,8 @@ function setUp(
     commands,
     pageSettings,
     openGuide,
-    ignored,
+    ignored: ignoredNow,
     saveIgnored,
-    ignoredNow,
     ...(publishedYear === undefined ? {} : { publishedYear }),
   });
   const panel = panels.list()[0];
@@ -180,7 +179,7 @@ describe("Site Check's first-time tip (5.4a, OB-4)", () => {
       commands: { run: vi.fn(() => true) },
       pageSettings: { show: vi.fn() },
       openGuide: vi.fn(),
-      ignored: [],
+      ignored: createStore<ReadonlySet<string>>(() => new Set()),
       saveIgnored: vi.fn(async () => true),
       onMustFixSeen,
     });
@@ -658,7 +657,7 @@ describe("Site Check's title-bar button (#1009)", () => {
       titleBar,
       pageSettings: { show: vi.fn() },
       openGuide: vi.fn(),
-      ignored: [],
+      ignored: createStore<ReadonlySet<string>>(() => new Set()),
       saveIgnored: vi.fn(),
     });
 
@@ -694,7 +693,7 @@ describe("Site Check's title-bar button (#1009)", () => {
       titleBar,
       pageSettings: { show: vi.fn() },
       openGuide: vi.fn(),
-      ignored: [],
+      ignored: createStore<ReadonlySet<string>>(() => new Set()),
       saveIgnored: vi.fn(),
       toFix,
     });

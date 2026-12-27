@@ -295,7 +295,11 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               );
               if (read === undefined || signal.aborted) return unknown;
               const site = withKeptCode(read.site, await deps.trusted(read.projectId));
-              const drawn = await drawFor(deps, { site, signal }, { goesOn: true });
+              const drawn = await drawFor(
+                deps,
+                { site, signal },
+                { goesOn: true, triesAgain: true },
+              );
               if ("stop" in drawn || signal.aborted) return unknown;
               return { status: "drawn", drawings: drawn.drawings ?? {} };
             } catch (error) {

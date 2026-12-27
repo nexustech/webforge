@@ -77,6 +77,7 @@ export {
   componentDescriptorSchema,
   gonePictures,
   isStoredComponentType,
+  OWN_DRAWING_PROBLEMS,
   type OwnDrawing,
   type OwnDrawingProblem,
   type OwnDrawingsByKey,

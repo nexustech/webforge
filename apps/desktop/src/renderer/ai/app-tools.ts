@@ -4,11 +4,12 @@ import {
   type FormUnset,
   type ImageMeta,
   mediaItem,
+  OWN_DRAWING_PROBLEMS,
   parseColorRef,
   type SiteDoc,
 } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
-import type { Catalogue, LeftOutReason } from "@webforge/site-components/catalogue-data";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { hexOf, imageColours, oklchCss } from "@webforge/themes";
 import { z } from "zod";
@@ -56,19 +57,6 @@ const oneOf =
 /** Why a form can't send, as Site Check says it (`@webforge/model`'s `FormUnset`). */
 const FORM_UNSET: readonly FormUnset[] = ["noService", "netlify", "insecure", "noAddress"];
 
-/** Why an item is left out of the website, as Site Check says it (`LeftOutReason`). */
-const LEFT_OUT: readonly LeftOutReason[] = [
-  "unknown",
-  "newer",
-  "values",
-  "empty",
-  "code",
-  "loose-list-item",
-  "loose-table-part",
-  "loose-in-table",
-  "too-many-classes",
-];
-
 /**
  * The strings a finding's values may pass on to an AI app as facts (#1253), by key, each checked to
  * be one of a fixed list's names, a colour reference or an id: never a name, a title, an address, a
@@ -87,8 +75,8 @@ const STRING_FACTS: Readonly<Record<string, (value: string) => boolean>> = {
   kind: oneOf("script", "style", "font", "image", "media", "frame", "other"),
   form: oneOf("service", "newsletter"),
   reason: oneOf(...FORM_UNSET),
-  // Why an item is left out of the website (#2937).
-  leftOut: oneOf(...LEFT_OUT),
+  // Why an item is left out of the website (#2937), as `LeftOutReason` has it.
+  leftOut: oneOf("unknown", "empty", ...OWN_DRAWING_PROBLEMS),
   // The page or Media item a finding points to, by id.
   pageId: (value) => /^[A-Za-z0-9_-]{1,64}$/.test(value),
   mediaId: (value) => /^[A-Za-z0-9_-]{1,64}$/.test(value),

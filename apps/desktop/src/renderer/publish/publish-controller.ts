@@ -130,10 +130,8 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   // What a publish of the open site would leave out (#2937): main draws its own components, those on
   // pages the canvas hasn't shown too, and what's known of them is Site Check's as well. Each
   // opening asks again, as main keeps what it drew; one overtaken, or closed on, hands over nothing.
-  const checks = createGenerations(state);
   let checking: string | undefined;
   const stopChecking = () => {
-    checks.end();
     if (checking === undefined) return;
     api.publish
       .cancel(checking)
@@ -144,8 +142,8 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   const check = async () => {
     stopChecking();
     if (Object.keys(session.history.document.getState().components).length === 0) return;
-    const { live } = checks.setter();
     const operationId = crypto.randomUUID();
+    const live = () => checking === operationId;
     checking = operationId;
     set({ checking: true });
     try {

@@ -1,6 +1,6 @@
 import { formatFileSize, plural } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
-import { type ColorRole, elementAt, type MenuItem, type SiteDoc } from "@webforge/model";
+import { type ColorRole, elementAt, isKeyOf, type MenuItem, type SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import { type ComponentLibrary, type LeftOutReason, leftOutBy } from "@webforge/site-components";
 import { COLOUR_ROLE_KEYS } from "@webforge/themes";
@@ -197,8 +197,8 @@ export function describeDetail(
           section: elementName(target, library, site.sharedSections),
         });
   }
-  if (typeof values.leftOut === "string" && Object.hasOwn(LEFT_OUT_WORDS, values.leftOut)) {
-    return t(LEFT_OUT_WORDS[values.leftOut as keyof typeof LEFT_OUT_WORDS]);
+  if (typeof values.leftOut === "string" && isKeyOf(LEFT_OUT_WORDS, values.leftOut)) {
+    return t(LEFT_OUT_WORDS[values.leftOut]);
   }
   // The section a link goes to that is set to Don't publish (#2872), by its name in Layers.
   if (typeof values.hiddenOn === "string" && typeof values.hiddenId === "string") {

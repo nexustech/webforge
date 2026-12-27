@@ -32,7 +32,7 @@ export const siteCheckArea: Area<WindowContext> = {
       // Whether the person has been told this site is read-only: once a window (#2077).
       let toldReadOnly = false;
       return {
-        initial: siteUiState?.siteCheckIgnored ?? [],
+        now: createStore<ReadonlySet<string>>()(() => new Set(siteUiState?.siteCheckIgnored)),
         // Not remembered, the change is logged, and Site Check puts the list back and says so
         // (`putBack`), unless a later change holding it is saved instead (#2077).
         save: async (ignored: readonly string[]) => {
@@ -60,7 +60,6 @@ export const siteCheckArea: Area<WindowContext> = {
           return true;
         },
         putBack: () => toast.error(t("siteCheck.ignore.failed")),
-        now: createStore<ReadonlySet<string>>()(() => new Set(siteUiState?.siteCheckIgnored)),
       };
     }),
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
@@ -95,10 +94,9 @@ export const siteCheckArea: Area<WindowContext> = {
           failed: t("siteCheck.guide.failed"),
         });
       },
-      ignored: siteCheckIgnored.initial,
+      ignored: siteCheckIgnored.now,
       saveIgnored: siteCheckIgnored.save,
       onIgnoredPutBack: siteCheckIgnored.putBack,
-      ignoredNow: siteCheckIgnored.now,
       allowListConfirmed: codeTrust.allowListConfirmed,
       publishedYear,
       onNetlify,

@@ -93,11 +93,15 @@ export const TourShowing = defineService<StoreApi<boolean>>("tourShowing");
 export const SiteCheckToFix = defineService<StoreApi<number>>("siteCheckToFix");
 
 /**
- * What the person ignored in Site Check for the open site (3.6), as the window opened with it, and
- * how to remember a change. Site Check provides it.
+ * What the person ignored in Site Check for the open site (3.6), and how to remember a change. Site
+ * Check provides it.
  */
 export const SiteCheckIgnored = defineService<{
-  readonly initial: readonly string[];
+  /**
+   * What's ignored now, as Site Check keeps it: what Publish counts, and the AI apps are told, leave
+   * it out too (#2937).
+   */
+  readonly now: StoreApi<ReadonlySet<string>>;
   /**
    * Remembers `ignored` with the site; answers whether the change stands: `false` when it wasn't
    * remembered, so the site would open without it.
@@ -105,8 +109,6 @@ export const SiteCheckIgnored = defineService<{
   readonly save: (ignored: readonly string[]) => Promise<boolean>;
   /** Says a change wasn't remembered, once Site Check has put the list back as it was (#2077). */
   readonly putBack: () => void;
-  /** What's ignored now, as Site Check keeps it: what Publish counts leaves it out too (#2937). */
-  readonly now: StoreApi<ReadonlySet<string>>;
 }>("siteCheckIgnored");
 
 /**

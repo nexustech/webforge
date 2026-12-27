@@ -1,5 +1,5 @@
 import type { BuildWarning, Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
-import { runsTrustedCode } from "@webforge/pipeline/light";
+import { isLeftOutWarning, runsTrustedCode } from "@webforge/pipeline/light";
 import {
   type BuildOutput,
   PublishError,
@@ -86,7 +86,7 @@ export async function runPublish(
       if (event.stage === "done") {
         const { files, htaccess, report } = event.site;
         // Of all it warns of, what isn't on the website: Site Check has listed the rest (#2937).
-        leftOut = report.warnings.filter(({ code }) => code.startsWith("item-"));
+        leftOut = report.warnings.filter(isLeftOutWarning);
         built = { files, ...(htaccess === undefined ? {} : { htaccess }) };
       } else progress(event);
     }

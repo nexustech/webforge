@@ -148,7 +148,7 @@ function setUp({
       [Publishing, publishing],
       [TrustedCode, codeTrust],
       [SiteCheckToFix, createStore<number>(() => 0)],
-      [SiteCheckIgnored, { initial: [], save: async () => true, putBack: () => {}, now: ignored }],
+      [SiteCheckIgnored, { save: async () => true, putBack: () => {}, now: ignored }],
     ),
   } as unknown as WindowContext;
   const remove = publishArea.register(context);

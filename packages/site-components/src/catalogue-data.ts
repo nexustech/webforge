@@ -63,7 +63,7 @@ export {
   hiddenFieldsOf,
   hideableFieldsOf,
 } from "./hidden-fields.js";
-export { type LeftOutReason, leftOutBy } from "./left-out.js";
+export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 // What a component draws itself on (#1641).
