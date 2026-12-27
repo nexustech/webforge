@@ -376,3 +376,21 @@ describe.each([
     expect(sent).toContain("It's red.");
   });
 });
+
+it("asks its own test's model to the end of a reply through Copilot, though the next test has begun", async () => {
+  // A reply that has ended may leave one model call behind it: the next test's model once took it
+  // for its own first, and that test's change was never asked for.
+  let next: Awaited<ReturnType<typeof engines.open.copilot>> | undefined;
+  const { engine, requests } = await engines.open.copilot((call) =>
+    call === 1 ? { calls: [{ name: "editText" }] } : { text: "Done." },
+  );
+  const { client } = toolLayer({
+    editText: async () => {
+      next = await engines.open.copilot(() => ({ refused: 402 }));
+      return step("h1");
+    },
+  });
+  expect(await engine.runReply(replyRequest(client, {}))).toMatchObject({ status: "done" });
+  expect(requests).toHaveLength(2);
+  expect(next?.requests).toEqual([]);
+});
