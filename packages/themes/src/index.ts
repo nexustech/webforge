@@ -1,3 +1,4 @@
+export type { Srgb } from "./colors.js";
 export {
   AA_LARGE,
   AA_TEXT,
@@ -9,6 +10,7 @@ export {
   resolveColorRef,
   shadeOf,
   shownColors,
+  srgbContrast,
 } from "./colors.js";
 export type { ContrastIssue, OwnColorIssue } from "./contrast.js";
 export {
