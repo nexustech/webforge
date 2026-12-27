@@ -36,8 +36,14 @@ const NOTED_BYTES = BUDGET_BYTES - 50_000;
 
 /**
  * The packages main may load as it starts, npm's and Webforge's own, each with what needs it before
- * the window. Any other fails by name, whatever its size: load it at its first use (`firstUse` in
+ * the window. Any other fails: load it at its first use (`firstUse` in
  * `apps/desktop/src/main/first-use.ts`), or add it here with the reason.
+ *
+ * It's named in nearly every case, not all. The bundler drops a module's path comment when it drops
+ * the module's first statement (a constant it inlined, say), and that module then counts with the
+ * one before it. So a small package can load unnamed, another of the package's own may be named in
+ * its place, and the sizes by package are approximate. The total is exact, and catches anything
+ * large. If something real is ever missed, take the modules from the bundler in a build plugin.
  */
 const ALLOWED_AT_START: Readonly<Record<string, string>> = {
   "apps/desktop": "main's own code",
@@ -54,17 +60,18 @@ const ALLOWED_AT_START: Readonly<Record<string, string>> = {
   "@webforge/model": "the site's schemas and migrations",
   // Their light entries only. Either's index brings packages that aren't here, and fails by those.
   "@webforge/pipeline": "`/light`: the hash trusted code is known by, and the preview's stylesheet",
-  "@webforge/publish": "`/codes`, `/error` and `/ports`: the failures the calls' schemas name",
+  "@webforge/publish":
+    "`/codes` and `/error`: the failures the calls' schemas name; `/ports`: the preview's server",
   "@webforge/storage": "a site's file",
   "@webforge/templates": "the templates' ids, which the calls' schemas name, and New Site",
-  "@webforge/themes": "the theme's schemas and presets",
+  "@webforge/themes": "the theme's schemas and presets, and the list of fonts, the largest part",
 };
 
 /**
  * The most of the graph that may be in no package: what comes before a file's first path comment,
- * its imports mostly. It was 2.0% on 27 Dec 2026. Past this, a large file without a comment (a JSON
- * file has none) has come in, or the bundler has changed how it names its modules: either way a new
- * package could load unseen.
+ * its imports mostly, and the bundler's own runtime. It was 2.2% on 27 Dec 2026. Past this, a file
+ * starts with a large module that has no comment, or the bundler no longer writes them: either way a
+ * new package could load unseen. A module without one later in a file isn't seen here.
  */
 const MOST_UNNAMED = 0.04;
 
@@ -119,16 +126,22 @@ const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
 /** A module of the bundle, by the path the bundler's own comment gives it. */
 const MODULE_PATH = /^\/\/ (\S+\/\S+)$/gm;
 
-/** What is in no package, in {@link StaticGraph.packages}: no path comment, or one of another kind. */
+/** In {@link StaticGraph.packages}, what has no path comment before it, and {@link RUNTIME}. */
 const UNNAMED = "(no path)";
 
-/** The package the module at `path` is in: an npm one, Webforge's own, or the app itself. */
+/** The bundler's own helpers, the one path that is no file's. */
+const RUNTIME = "\\0rolldown/runtime.js";
+
+/**
+ * The package the module at `path` is in: an npm one, Webforge's own, or the app itself. Any other
+ * path is its own name, so it isn't in {@link ALLOWED_AT_START} and fails.
+ */
 function packageAt(path: string): string {
   const [, npm] = /.*\bnode_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path) ?? [];
   if (npm !== undefined) return npm;
   const [, own] = /^(?:\.\.\/)+packages\/([^/]+)\//.exec(path) ?? [];
   if (own !== undefined) return `@webforge/${own}`;
-  return path.startsWith("src/") ? "apps/desktop" : UNNAMED;
+  return path.startsWith("src/") ? "apps/desktop" : path === RUNTIME ? UNNAMED : path;
 }
 
 /** Which of {@link AT_FIRST_USE} are in `code`, each by its module's comment. */
@@ -142,7 +155,8 @@ type StaticGraph = {
   readonly files: ReadonlySet<string>;
   /**
    * The bytes of every package bundled into those files, with {@link UNNAMED}'s: together, all
-   * they weigh. One they import from `node_modules` has 0: it loads as well, but isn't in the build.
+   * they weigh. Approximate for each ({@link ALLOWED_AT_START}). One they import from
+   * `node_modules` has 0: it loads as well, but isn't in the build.
    */
   readonly packages: ReadonlyMap<string, number>;
   /** The first of the site components' own strings in those files, if any. */
@@ -203,14 +217,14 @@ test("main's start-up loads only the packages it may, within its limit (#892, #2
   expect
     .soft(
       (packages.get(UNNAMED) ?? 0) / bytes,
-      "The share of main's start-up in no package: a large file with no path comment has come in, or the bundler's comments have changed, so a package could load unseen",
+      "The share of main's start-up in no package: a file starts with a large module that has no path comment, or the bundler no longer writes them, so a package could load unseen",
     )
     .toBeLessThanOrEqual(MOST_UNNAMED);
   const loaded = [...packages.keys()].filter((name) => name !== UNNAMED);
   expect
     .soft(
       loaded.filter((name) => !Object.hasOwn(ALLOWED_AT_START, name)),
-      "Main loads these as it starts, and they aren't in ALLOWED_AT_START. Load each at its first use (`firstUse`), or add it there with what needs it before the window",
+      "Main loads these as it starts, and they aren't in ALLOWED_AT_START. Load each at its first use (`firstUse`), or add it there with what needs it before the window. One named by a path is in no package this check knows. Another package may have come with them unnamed: see ALLOWED_AT_START's comment",
     )
     .toEqual([]);
   expect
@@ -223,12 +237,13 @@ test("main's start-up loads only the packages it may, within its limit (#892, #2
   expect.soft(editorString, "the editor's own strings, at main's start-up").toBeUndefined();
   if (bytes >= NOTED_BYTES && bytes <= BUDGET_BYTES) {
     reportOverBudget(
-      `${size}, near its limit of ${BUDGET_BYTES}: the Monday look back sets it again\n${byPackage}`,
+      `${size}, under its limit of ${BUDGET_BYTES}, which the Monday look back sets again\n${byPackage}`,
+      "Near its limit",
     );
   }
   expect(
     bytes,
-    `${size}, over BUDGET_BYTES. If main needs all of it before the window, raise the limit to about 100 KB over this size and say so in the pull request; don't rearrange code to fit. By package:\n${byPackage}`,
+    `${size}, over BUDGET_BYTES. If main needs all of it before the window, raise the limit to about 100 KB over this size and say so in the pull request; don't rearrange code to fit. By package, roughly (a module with no path comment counts with the one before it):\n${byPackage}`,
   ).toBeLessThanOrEqual(BUDGET_BYTES);
 });
 

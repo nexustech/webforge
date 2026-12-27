@@ -184,4 +184,7 @@ test("escapes a note for GitHub's warning, so its lines and percents survive", (
   expect(overBudgetWarning("redo: 100% over\nsteps\r")).toBe(
     "::warning title=Over budget::redo: 100%25 over%0Asteps%0D",
   );
+  expect(overBudgetWarning("1 of 2", "Near its limit")).toBe(
+    "::warning title=Near its limit::1 of 2",
+  );
 });
