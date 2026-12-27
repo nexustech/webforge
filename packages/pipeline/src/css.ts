@@ -41,6 +41,11 @@ export type SiteCssOptions = {
    */
   readonly turningCards?: readonly string[];
   /**
+   * More selectors of a row's child that a visitor sees, besides the exported page's: the canvas's,
+   * for the canvas's CSS only (`themeCss`'s `shownCards`, #1589).
+   */
+  readonly shownCards?: readonly string[];
+  /**
    * The custom properties the site's own `custom.css` reads (6.8, `cssVariablesUsed`): the theme's
    * that no class uses are kept for it, as a look moved to CSS needs them (`--text-xl`).
    */
@@ -125,6 +130,7 @@ export function siteStylesheetSource(
     themeCss(options.theme, {
       ...(options.evenSections === undefined ? {} : { evenSections: options.evenSections }),
       ...(options.turningCards === undefined ? {} : { turningCards: options.turningCards }),
+      ...(options.shownCards === undefined ? {} : { shownCards: options.shownCards }),
     }),
     keptVariablesRule(options.keptVariables ?? []),
     // The accent font's files only when something is set in it (3.22, C8).

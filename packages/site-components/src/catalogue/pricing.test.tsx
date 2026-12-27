@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { INVERSE_THEME, PAGE_PALETTE_CLASS } from "@webforge/model";
+import { INVERSE_THEME, ONE_PLAN_CLASS, PAGE_PALETTE_CLASS, TICKS_CLASS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
@@ -140,6 +140,83 @@ describe("the Pricing section", () => {
       t("field.highlightStyle.unavailable"),
     );
     expect(style?.unavailable?.({})).toBe(t("field.highlightStyle.unavailable"));
+  });
+
+  it("marks the plans' lists with ticks, in the brand colour only where it can be sure to show (#1589)", () => {
+    const items = [plan("one", { featured: true }), plan("two")];
+    const BRAND = "[--wf-tick:var(--color-primary)]";
+    /** Whether each plan has ticks, and whether they're in the brand colour. */
+    const ticks = (props: Record<string, unknown>) =>
+      [
+        ...pageOf(render({ items, listStyle: "ticks", ...props })).querySelectorAll(
+          ".site-pricing-plan .text-body",
+        ),
+      ].map((each) => [each.classList.contains(TICKS_CLASS), each.classList.contains(BRAND)]);
+
+    for (const variant of ["cards", "list"]) {
+      expect(ticks({ variant, listStyle: "bullets" }), variant).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      for (const colors of ["page", "inverse"]) {
+        expect(ticks({ variant, colors }), `${variant}, ${colors}`).toEqual([
+          [true, true],
+          [true, true],
+        ]);
+      }
+      // On a Background or a Text colour of the section's own, a brand tick could be lost; but
+      // not on a reversed plan, which has a ground of its own.
+      for (const own of [
+        { lookBackground: "primary" },
+        { lookBackground: "secondary" },
+        { lookBackground: "neutral" },
+        { lookColor: "accent" },
+        { backgroundImage: { mediaId: "photo" } },
+      ]) {
+        expect(ticks({ variant, ...own }), JSON.stringify(own)).toEqual([
+          [true, false],
+          [true, false],
+        ]);
+        expect(ticks({ variant, highlightStyle: "reversed", ...own }), "reversed").toEqual([
+          [true, true],
+          [true, false],
+        ]);
+      }
+    }
+  });
+
+  it("draws a single plan as wide as the section in Cards, when it says so (#1589)", () => {
+    const wide = (props: Record<string, unknown>) => {
+      const doc = pageOf(render({ items: [plan("one")], onePlanWide: true, ...props }));
+      return [
+        doc.querySelector(`.${ONE_PLAN_CLASS} > .site-pricing-plan`) !== null,
+        doc.querySelector(".site-pricing-plan > .site-pricing-details") !== null,
+      ];
+    };
+    expect(wide({})).toEqual([true, true]);
+    expect(wide({ onePlanWide: false })).toEqual([false, false]);
+    expect(wide({ variant: "list" })).toEqual([false, false]);
+  });
+
+  it("offers Full width for one plan in Cards with one published plan, saying why not (#1589)", () => {
+    const field = siteLibrary.components.Pricing?.fields.onePlanWide;
+    const why = t("field.onePlanWide.unavailable");
+
+    expect(field?.unavailable?.({ items: [plan("one")] })).toBeUndefined();
+    expect(field?.unavailable?.({ items: [plan("one"), plan("two")] })).toBe(why);
+    expect(
+      field?.unavailable?.({ items: [plan("one"), plan("two", { hidden: true })] }),
+    ).toBeUndefined();
+    const site = {} as Parameters<NonNullable<NonNullable<typeof field>["shownWhen"]>>[1];
+    expect(field?.shownWhen?.({ variant: "cards" }, site)).toBe(true);
+    expect(field?.shownWhen?.({ variant: "list" }, site)).toBe(false);
+  });
+
+  it("starts a new plan with a list, so List style has something to change (#1589)", () => {
+    const [item, ...more] = pageOf(render()).querySelectorAll(".site-pricing-plan:first-child li");
+
+    expect(item?.textContent).toBe(t("starter.planLineOne"));
+    expect(more).toHaveLength(2);
   });
 
   it("leaves the button out when its text is empty", () => {

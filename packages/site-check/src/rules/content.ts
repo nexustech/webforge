@@ -281,7 +281,11 @@ const STARTER_PROMPTS = [
   "starter.tabText",
   "starter.videoText",
   "starter.mapText",
+  // A new plan's list; sites made before it have the sentence.
   "starter.planDetails",
+  "starter.planLineOne",
+  "starter.planLineTwo",
+  "starter.planLineThree",
   "starter.teamMemberName",
   "starter.teamMemberRole",
   "starter.teamMemberText",
@@ -303,6 +307,11 @@ const PROMPT_START =
 const LOREM = /\blorem ipsum\b/i;
 /** The domains kept for examples: a link or e-mail address there goes nowhere. */
 const EXAMPLE_DOMAIN = /(^|[@./])example\.(com|org|net)(?=$|[/:?#"'\s])/i;
+
+/** Whether rich text's `html` has a paragraph or a line of a list that is still a starter text. */
+const hasStarterLine = (html: string, prompts: ReadonlySet<string>) =>
+  html.includes("<") &&
+  html.split(/<\/(?:p|li|h[1-6])>/i).some((line) => prompts.has(plainText(line)));
 
 /** Whether `text`, a field's plain text, is placeholder text. */
 function isPlaceholderText(text: string, prompts: ReadonlySet<string>): boolean {
@@ -460,6 +469,7 @@ export const placeholdersRule: CheckRule = {
         text === undefined
           ? isExampleLink(value)
           : isPlaceholderText(text, prompts) ||
+            hasStarterLine(value as string, prompts) ||
             isNamingDefault(text, placed, input.catalogue) ||
             linksToExample(value as string);
       if (placeholder) found.push({ key: fieldKey(placed), place: elementPlace(placed) });

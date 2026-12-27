@@ -17,6 +17,14 @@ export const pricing = {
   "field.planBadge": "Badge",
   "field.planBadge.help": "Says why it's highlighted, beside its name: empty for none.",
   "field.planBadge.unavailable": "Shown on a highlighted plan only: highlight this plan first.",
+  "field.pricingListStyle": "List style",
+  "field.pricingListStyle.help": "What marks each line of the lists in What's included.",
+  "field.pricingListStyle.bullets": "Bullets",
+  "field.pricingListStyle.ticks": "Ticks",
+  "field.onePlanWide": "Full width for one plan",
+  "field.onePlanWide.help":
+    "A single plan is as wide as the section, with what's included beside its price.",
+  "field.onePlanWide.unavailable": "For a single plan only: this section has more than one.",
   "field.highlightStyle": "Highlighted plan",
   "field.highlightStyle.help":
     "Reversed shows it in your theme's opposite colours: dark on a light page, light on a dark one.",
@@ -35,5 +43,8 @@ export const pricing = {
   "starter.planPricePremium": "£50",
   "starter.planPeriod": "a visit",
   "starter.planDetails": "Say what's included, so customers can compare.",
+  "starter.planLineOne": "Say what's included",
+  "starter.planLineTwo": "Put one thing on each line",
+  "starter.planLineThree": "Keep each line short",
   "starter.planButton": "Book now",
 } as const;

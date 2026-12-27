@@ -750,6 +750,23 @@ describe("themeCss (2.1)", () => {
     );
   });
 
+  it("widens a single plan on the site, and Puck's wrapper of one only when asked (#1589)", () => {
+    const wrapper = "[data-wrapper]";
+    const site = themeCss(DEFAULT_THEME);
+    const canvas = themeCss(DEFAULT_THEME, { shownCards: [wrapper] });
+    const alone = `& > :nth-child(1 of ${wrapper}):nth-last-child(1 of ${wrapper})`;
+
+    for (const css of [site, canvas]) {
+      expect(css).toContain("    & > .site-pricing-plan:only-child {\n      width: 100%;");
+    }
+    expect(canvas).toContain(`    ${alone} {\n      width: 100%;`);
+    expect(canvas).toContain(`    ${alone} > .site-pricing-plan {\n      display: grid;`);
+    expect(site).not.toContain("nth-last-child(1 of");
+    // Its gaps follow the theme's Spacing, which a size in rem wouldn't.
+    const [, rules = ""] = site.split("@utility wf-one-plan {");
+    expect(rules.split("\n}")[0]).not.toMatch(/(?:gap|margin)[\w-]*:[^;]*rem/);
+  });
+
   it("gives a card in a Reversed section the page's own palette, whole and alone (#1592)", () => {
     /** What the block opened by `opener` declares. */
     const block = (css: string, opener: string) => {

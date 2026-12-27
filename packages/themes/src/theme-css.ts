@@ -6,6 +6,7 @@ import {
   type FontRef,
   INVERSE_THEME,
   type Oklch,
+  ONE_PLAN_CLASS,
   OWN_COLOR_PREFIX,
   PAGE_PALETTE_CLASS,
   SHADE_STEPS,
@@ -13,6 +14,7 @@ import {
   TEXT_SIZES,
   TEXT_STYLES,
   type ThemeTokens,
+  TICKS_CLASS,
   TURNED_CARD_CLASS,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
@@ -484,6 +486,104 @@ function cardTurnRules(turningCards: readonly string[]): string[] {
   ];
 }
 
+/** Lucide's tick (ISC), as a mask: only its shape counts, so it's in whatever colour is behind it. */
+const TICK =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")";
+
+/**
+ * Bulleted lists with ticks for bullets (#1589), at any depth in the text it's on; a numbered list
+ * keeps its numbers. A utility, so only a site that uses it has it.
+ * - An empty `::before` with a mask, so a screen reader reads an item's text alone, in `--wf-tick`,
+ *   else the text's colour.
+ * - An empty marker, never `list-style: none`, with which Safari no longer says it's a list.
+ * - A visitor's own high-contrast colours, and a printer, leave out a background: the tick is one,
+ *   so it takes the system's text colour in the first and is kept in the second.
+ */
+const TICK_RULES: readonly string[] = [
+  `@utility ${TICKS_CLASS} {`,
+  // The class twice, to outweigh running text's own list classes.
+  `  &.${TICKS_CLASS} ul {`,
+  '    list-style-type: "";',
+  "    padding: 0;",
+  "  }",
+  "  & ul > li {",
+  "    position: relative;",
+  "    padding-inline-start: 1.75em;",
+  "  }",
+  "  & ul > li::before {",
+  '    content: "";',
+  "    position: absolute;",
+  "    inset-inline-start: 0;",
+  // In the middle of the first line, whatever the theme's line height.
+  "    top: calc((var(--text-body--line-height, 1.5) - 1) * 0.5em);",
+  "    width: 1em;",
+  "    height: 1em;",
+  "    background-color: var(--wf-tick, currentColor);",
+  `    mask: ${TICK} center / contain no-repeat;`,
+  "    print-color-adjust: exact;",
+  "  }",
+  "  @media (forced-colors: active) {",
+  "    & ul > li::before {",
+  "      background-color: CanvasText;",
+  "      forced-color-adjust: none;",
+  "    }",
+  "  }",
+  "}",
+];
+
+/** The most parts of a plan beside its details: its image or icon, name, price, description, button and a canvas hint. */
+const PLAN_PARTS = 6;
+
+/**
+ * A single plan as wide as its section (#1589), as a utility on its row, so only a site that uses
+ * it has it. From where cards sit side by side: its details take two thirds, their lists in two
+ * columns, and the rest of it one third; below that it's a card as any other. `shownCards` are more
+ * selectors of a row's child, besides the site's own: the canvas's, where the child is Puck's
+ * wrapper, and one a visitor wouldn't see doesn't count.
+ */
+function onePlanRules(shownCards: readonly string[]): string[] {
+  const rule = (selector: string, ...declarations: readonly string[]) => [
+    `    ${selector} {`,
+    ...declarations.map((each) => `      ${each};`),
+    "    }",
+  ];
+  const gap = "calc(var(--spacing) * 10)";
+  const alone = [
+    { child: "& > .site-pricing-plan:only-child", plan: "& > .site-pricing-plan:only-child" },
+    ...shownCards.map((card) => {
+      const child = `& > :nth-child(1 of ${card}):nth-last-child(1 of ${card})`;
+      return { child, plan: `${child} > .site-pricing-plan` };
+    }),
+  ];
+  return [
+    `@utility ${ONE_PLAN_CLASS} {`,
+    `  @media (width >= ${PHONE_WIDTH}) {`,
+    ...alone.flatMap(({ child, plan }) => {
+      const details = `${plan} > .site-pricing-details`;
+      return [
+        ...rule(child, "width: 100%"),
+        // The gaps between the parts are margins: a row with none would leave a gap of its own.
+        ...rule(
+          plan,
+          "display: grid",
+          "grid-template-columns: minmax(0, 1fr) minmax(0, 2fr)",
+          `grid-template-rows: repeat(${PLAN_PARTS}, auto) 1fr`,
+          `gap: 0 ${gap}`,
+        ),
+        ...rule(`${plan} > *`, "grid-column: 1"),
+        ...rule(`${plan} > * + *`, "margin-top: calc(var(--spacing) * 4)"),
+        ...rule(details, "grid-area: 1 / 2 / -1", "margin-top: 0"),
+        ...rule(`${details} :is(ul, ol):not(li *)`, "columns: 2", `column-gap: ${gap}`),
+        // Level with the image or the name beside it.
+        ...rule(`${details} :is(ul, ol):not(li *):first-child`, "margin-top: 0"),
+        ...rule(`${details} li`, "break-inside: avoid"),
+      ];
+    }),
+    "  }",
+    "}",
+  ];
+}
+
 /**
  * What comes in one after another on a Lively theme (5.45, MO-1): the cards of Features, Stats,
  * Team and Testimonials (`wf-card`, in their card layouts) and Pricing's plans, by its own class so
@@ -623,6 +723,11 @@ export type ThemeCssOptions = {
    * (`CANVAS_TURNING_CARD`), as {@link evenSections} does, so no export carries it.
    */
   readonly turningCards?: readonly string[];
+  /**
+   * More selectors of a row's child that a visitor sees (#1589), besides the site's own, whose
+   * every child is one: the canvas's CSS gives the engine's (`CANVAS_SHOWN_CARD`).
+   */
+  readonly shownCards?: readonly string[];
 };
 
 /**
@@ -703,6 +808,8 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "}",
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
+    ...TICK_RULES,
+    ...onePlanRules(options.shownCards ?? []),
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens),

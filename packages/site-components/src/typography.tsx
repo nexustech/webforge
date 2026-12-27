@@ -1,4 +1,4 @@
-import { hasLink } from "@webforge/model";
+import { hasLink, TICKS_CLASS } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { linkAttributes } from "./bindings.js";
 import type { RenderContext } from "./schema.js";
@@ -200,6 +200,20 @@ export function SmallLine({
   const classes = SMALL_LINE_CLASSES[look][ground];
   return <p className={className === undefined ? classes : `${className} ${classes}`}>{line}</p>;
 }
+
+/** The classes of a mark in the main colour, and of one in the text's. */
+const MARK_CLASSES = {
+  main: { icon: "text-primary", ticks: `${TICKS_CLASS} [--wf-tick:var(--color-primary)]` },
+  text: { icon: "", ticks: TICKS_CLASS },
+} as const;
+
+/**
+ * The colour of a small mark in running content (#1589, #1593), as classes for an `icon` and for
+ * text whose lists have `ticks`: the main colour on one of the page's surfaces, and the text's own
+ * where the main colour can't be sure to show ({@link TextGround}). The one place that says so.
+ */
+export const useMark = (): (typeof MARK_CLASSES)[keyof typeof MARK_CLASSES] =>
+  MARK_CLASSES[useContext(TextGroundContext) === "surface" ? "main" : "text"];
 
 /** Where a {@link SectionHeader} puts its title and intro: the wrapper's classes. */
 const HEADER_CLASSES = {

@@ -1,5 +1,5 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
-import { nodesIn } from "@webforge/model";
+import { nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
 import { type ReactNode, useContext } from "react";
 import { flippedCard } from "../card-colours.js";
 import { CARD_ROWS } from "../card-rows.js";
@@ -15,6 +15,7 @@ import {
   SectionHeader,
   SectionTitle,
   TextGroundContext,
+  useMark,
 } from "../typography.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
@@ -32,16 +33,33 @@ const [PricingItems, usePricingItems] = createItemsContext<PricingLayout>("cards
 /** How the section draws its highlighted plans (#1592). */
 const HIGHLIGHT_STYLES = ["outlined", "reversed"] as const;
 
+/** What marks each line of the lists in the plans' details (#1589). */
+const LIST_STYLES = ["bullets", "ticks"] as const;
+
 /** What the section tells each plan besides its layout. */
 type PlanFacts = {
+  readonly listStyle: (typeof LIST_STYLES)[number];
+  /** Whether a single plan is as wide as the section, its details beside the rest of it (#1589). */
+  readonly onePlanWide: boolean;
   readonly highlight: (typeof HIGHLIGHT_STYLES)[number];
   /** The section's Colours, which say what a reversed plan reverses to. */
   readonly colors: "page" | "inverse";
 };
 const [PlanFactsProvider, usePlanFacts] = createFactsContext<PlanFacts>({
+  listStyle: "bullets",
+  onePlanWide: false,
   highlight: "outlined",
   colors: "page",
 });
+
+/** What a new plan includes: a list, so *List style* has something to change. */
+const STARTER_DETAILS = `<ul>${[
+  t("starter.planLineOne"),
+  t("starter.planLineTwo"),
+  t("starter.planLineThree"),
+]
+  .map((line) => `<li><p>${line}</p></li>`)
+  .join("")}</ul>`;
 
 /** The starter plans: three steps up, the middle one highlighted. */
 const STARTER_PLANS = [
@@ -69,6 +87,24 @@ const pricing = defineSection({
     title: TITLE_FIELD,
     text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.plans"), allow: ["PricingPlan"] },
+    listStyle: {
+      kind: "select",
+      label: t("field.pricingListStyle"),
+      help: t("field.pricingListStyle.help"),
+      options: optionsOf("field.pricingListStyle.", LIST_STYLES),
+    },
+    onePlanWide: {
+      kind: "toggle",
+      label: t("field.onePlanWide"),
+      help: t("field.onePlanWide.help"),
+      // A price list's plans are all as wide as each other.
+      shownWhen: (values) => values.variant === "cards",
+      // One that isn't published doesn't count, as neither the site nor the canvas counts it.
+      unavailable: ({ items }) =>
+        nodesIn(items).filter((plan) => plan.props.hidden !== true).length > 1
+          ? componentReason("field.onePlanWide.unavailable")
+          : undefined,
+    },
     highlightStyle: {
       kind: "select",
       label: t("field.highlightStyle"),
@@ -84,6 +120,8 @@ const pricing = defineSection({
   },
   defaults: {
     contentWidth: "wide",
+    listStyle: "bullets",
+    onePlanWide: false,
     highlightStyle: "outlined",
     title: t("starter.pricingTitle"),
     text: `<p>${t("starter.pricingText")}</p>`,
@@ -94,7 +132,7 @@ const pricing = defineSection({
         name: t(plan.name),
         price: t(plan.price),
         period: t("starter.planPeriod"),
-        details: `<p>${t("starter.planDetails")}</p>`,
+        details: STARTER_DETAILS,
         buttonLabel: t("starter.planButton"),
         featured: plan.featured,
         badge: t("starter.planBadge"),
@@ -103,14 +141,22 @@ const pricing = defineSection({
   },
   render: ({ values, slots }) => {
     const Items = slots.items;
+    const onePlanWide = values.variant === "cards" && values.onePlanWide === true;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
         <PricingItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <PlanFactsProvider
-            facts={{ highlight: values.highlightStyle ?? "outlined", colors: values.colors }}
+            facts={{
+              listStyle: values.listStyle,
+              onePlanWide,
+              highlight: values.highlightStyle,
+              colors: values.colors,
+            }}
           >
-            <Items className={GRID_CLASS[values.variant]} />
+            <Items
+              className={`${GRID_CLASS[values.variant]}${onePlanWide ? ` ${ONE_PLAN_CLASS}` : ""}`}
+            />
           </PlanFactsProvider>
         </PricingItems>
       </div>
@@ -171,6 +217,17 @@ function PricingPlanView({
     "data-featured": featured ? "" : undefined,
     ...reversed?.attributes,
   };
+  const mark = useMark();
+  /** What's included, placed by `place`: its lists marked as the section says. */
+  const included = (place: string) => (
+    <BodyText
+      className={`${place}${facts.listStyle === "ticks" ? ` ${mark.ticks}` : ""}${
+        facts.onePlanWide ? " site-pricing-details" : ""
+      }`}
+    >
+      {details}
+    </BodyText>
+  );
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (
@@ -201,7 +258,7 @@ function PricingPlanView({
       >
         <div>
           {title}
-          <BodyText className="mt-2">{details}</BodyText>
+          {included("mt-2")}
         </div>
         <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
           {amount("text-2xl")}
@@ -228,7 +285,7 @@ function PricingPlanView({
     >
       {title}
       {amount("font-heading text-4xl")}
-      <BodyText className="flex-1">{details}</BodyText>
+      {included("flex-1")}
       <ButtonLink
         label={buttonLabel}
         link={link}
@@ -274,7 +331,7 @@ const pricingPlan = defineComponent({
     name: t("starter.planNameStandard"),
     price: t("starter.planPriceStandard"),
     period: t("starter.planPeriod"),
-    details: `<p>${t("starter.planDetails")}</p>`,
+    details: STARTER_DETAILS,
     buttonLabel: t("starter.planButton"),
     featured: false,
     badge: t("starter.planBadge"),

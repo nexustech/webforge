@@ -70,6 +70,14 @@ export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS}):not(:has(> .${
 export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;
 
 /**
+ * A child of a row on the canvas that a visitor would see (#1589), for the canvas's CSS
+ * (`themeCss`'s `shownCards`): Puck's wrapper of a card, unless it's unpublished or dnd-kit's
+ * placeholder, each told as {@link CANVAS_TURNING_CARD} tells it. So a single published plan is as
+ * wide as its section on the canvas, as on the site, with an unpublished one beside it.
+ */
+export const CANVAS_SHOWN_CARD = `${COMPONENT}:not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
+
+/**
  * The wrapper of the element `id` on the canvas. Inside the quoted value only `"` and `\` need
  * escaping, so it needs no `CSS.escape`, which the page has and Node, where the E2E specs build
  * their locators, hasn't (#1977).
