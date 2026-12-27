@@ -380,6 +380,19 @@ describe("publishArea (4.4a)", () => {
       expect(list.getByText("And 2 more.")).toBeTruthy();
     });
 
+    it("scrolls a long list by itself, which the keyboard can reach", async () => {
+      const warning = { code: "item-faulty", page: "index", detail: "Price card" } as const;
+      const { registries } = setUp({
+        published: { ...LIVE, leftOut: { warnings: Array(4).fill(warning), warningCount: 4 } },
+      });
+      await publishToRosas(registries);
+      const live = within(await screen.findByRole("dialog", { name: "Your Site Is Live" }));
+      const region = within(live.getByRole("region", { name: "Left out of your website" }));
+      const list = region.getByRole("list");
+      expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+      expect(list.parentElement?.tabIndex).toBe(0);
+    });
+
     it("says nothing on it when nothing was", async () => {
       await publishToRosas(setUp().registries);
       const live = within(await screen.findByRole("dialog", { name: "Your Site Is Live" }));
