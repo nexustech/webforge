@@ -111,7 +111,7 @@ export {
   UNSAFE_KEYS,
 } from "./documents.js";
 export { type EditorMode, editorModeSchema } from "./editor-mode.js";
-export { escapeHtml, escapeHtmlText, escapeRegExp } from "./escape.js";
+export { escapeHtml, escapeHtmlText, escapeRegExp, unescapeHtml } from "./escape.js";
 export {
   clearEditedExamples,
   clearExample,

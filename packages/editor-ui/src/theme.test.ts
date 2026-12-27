@@ -60,3 +60,9 @@ describe("where dialogs go (#1441)", () => {
     }
   });
 });
+
+describe("the classes theme.css has", () => {
+  it("are none of those a test makes up, which the app people run would have too (#2163)", () => {
+    expect(themeCss).toContain('@source "./";\n@source not "./**/*.test.{ts,tsx}";');
+  });
+});

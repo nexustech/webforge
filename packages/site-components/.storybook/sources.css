@@ -6,6 +6,13 @@
  */
 @source "../src";
 /*
+ * Not the security tests: a class theirs refuse for one of the site's own components (C5) would
+ * compile here, and one opens a comment that swallows the rest of the stylesheet. So a test holds
+ * such a class only in a file with that name, and no other file spells one out, a comment included
+ * (own-classes.security.test.ts in the pipeline checks them).
+ */
+@source not "../src/**/*.security.test.{ts,tsx}";
+/*
  * The spacing classes boxClasses builds from tokens (pt-32, max-md:mt-24…), which no source file
  * writes out: the export compiles the classes its pages use, this compiles them all. A test
  * (src/storybook-css.test.ts) checks every class boxClasses can give is here.

@@ -29,6 +29,27 @@ function compileCss(job: CompileCssJob, load: () => StyleResources | Promise<Sty
 
 describe("compileCss", () => {
   it(
+    "styles what the site's own components drew, but for a class that reaches past them (#2163)",
+    async () => {
+      const outcome = await compileCss(
+        {
+          type: "compile-css",
+          theme: DEFAULT_THEME,
+          candidates: ["btn"],
+          ownCandidates: ["pt-[13px]", "[a:1/theme(--zz,*)]", "[body:has(&)]:hidden"],
+          families: [],
+        },
+        loadNodeResources,
+      );
+
+      if (outcome.type !== "css") throw new Error(outcome.type);
+      expect(outcome.css).toContain("padding-top: 13px");
+      expect(outcome.css).not.toMatch(/1\/\*|body:has/);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
     "compiles the classes the site uses, the body's classes and the theme",
     async () => {
       const outcome = await compileCss(

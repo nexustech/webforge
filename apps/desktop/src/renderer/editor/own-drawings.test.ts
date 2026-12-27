@@ -20,6 +20,17 @@ const card = testComponent("pricecard0000000", {
   fields: { title: { kind: "text", label: "Title" } },
   defaults: { title: "Our price" },
 });
+/** One with a place for a picture, a link and rich text. */
+const placed = testComponent("placed0000000000", {
+  label: "Placed",
+  place: "section",
+  fields: {
+    photo: { kind: "media", label: "Photo" },
+    more: { kind: "link", label: "More" },
+    blurb: { kind: "richtext", label: "Blurb" },
+  },
+  defaults: {},
+});
 const badge = testComponent("badge00000000000", { label: "Badge", place: "section" });
 
 const of = (component: StoredComponent, id: string, props: Record<string, unknown> = {}) =>
@@ -43,7 +54,7 @@ const failed = (reason: Extract<DrawResult, { status: "failed" }>["reason"]): Dr
  */
 function setUp(nodes: readonly NodeDoc[], { unstyled = false, noCss = false } = {}) {
   const site = structuredClone(starterSite());
-  site.components = { [card.id]: card, [badge.id]: badge };
+  site.components = { [card.id]: card, [badge.id]: badge, [placed.id]: placed };
   contentOf(site).push(...nodes);
   const session = sessionWith(site);
   const engine = createFakeEngine({ unstyled });
@@ -190,6 +201,34 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     session.showPage(home);
     expect(shown("a")).toEqual({ html: "<p>1</p>" });
     edit((content) => content.unshift(testNode("Hero", "hero")));
+    expect(asks).toHaveLength(2);
+  });
+
+  it("asks for nothing as a picture, a link or a text changes for another, but as one comes or goes", async () => {
+    const { asks, shown, edit } = setUp([
+      of(placed, "a", {
+        photo: { mediaId: "cake", alt: "A" },
+        more: { kind: "url", href: "https://a.example" },
+        blurb: "<p>A</p>",
+      }),
+    ]);
+    const set = (props: Record<string, unknown>) =>
+      edit((content) => {
+        const node = content.find((each) => each.props.id === "a");
+        if (node !== undefined) Object.assign(node.props, props);
+      });
+    await asks[0]?.answer(drawn("<p>Hi</p>"));
+    const drawing = shown("a");
+    expect(drawing).toEqual({ html: "<p>Hi</p>" });
+
+    for (const alt of ["A c", "A ca", "A cake"]) set({ photo: { mediaId: "cake", alt } });
+    set({ photo: { mediaId: "bun" } });
+    set({ more: { kind: "url", href: "https://b.example" } });
+    set({ blurb: "<p>Another</p>" });
+    expect(asks).toHaveLength(1);
+    expect(shown("a")).toBe(drawing);
+
+    set({ blurb: "<p></p>" });
     expect(asks).toHaveLength(2);
   });
 

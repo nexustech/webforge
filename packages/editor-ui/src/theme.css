@@ -13,8 +13,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Scan editor-ui's components for classes; apps add their own @source. */
+/* Scan editor-ui's components for classes; apps add their own @source. Not its tests: the classes a
+   test makes up would be in the app people run. */
 @source "./";
+@source not "./**/*.test.{ts,tsx}";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

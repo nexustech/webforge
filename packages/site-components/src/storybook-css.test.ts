@@ -45,6 +45,10 @@ const stored = fc.oneof(
 );
 
 describe("the site Storybook's CSS", () => {
+  it("reads no class a security test refuses, as one could break every story's stylesheet (#2163)", () => {
+    expect(sourcesCss).toContain('@source not "../src/**/*.security.test.{ts,tsx}";');
+  });
+
   it("compiles every spacing class boxClasses can give, as the export does for its pages", () => {
     expect(inline.size).toBeGreaterThan(0);
     fc.assert(

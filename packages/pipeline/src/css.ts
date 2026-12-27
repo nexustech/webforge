@@ -1,4 +1,4 @@
-import type { ThemeTokens } from "@webforge/model";
+import { type ThemeTokens, unescapeHtml } from "@webforge/model";
 import {
   type CatalogueFont,
   type FontFace,
@@ -9,6 +9,7 @@ import {
   usesAccentFont,
 } from "@webforge/themes";
 import { compile } from "tailwindcss";
+import { createOwnClassGate, type OwnClassGate } from "./own-class-gate.js";
 import type { PipelineResources } from "./resources.js";
 
 /** The resources compiling CSS needs: no image codecs, and no font bytes. */
@@ -20,6 +21,11 @@ export type SiteCssOptions = {
   readonly theme: ThemeTokens;
   /** Classes found in the site's HTML. */
   readonly candidates: readonly string[];
+  /**
+   * Classes in what the site's own components drew (C5): someone else's code wrote them, so each
+   * joins the others only once it's checked by what it compiles to ({@link createOwnClassGate}).
+   */
+  readonly ownCandidates?: readonly string[];
   /** Path from the CSS file to the fonts folder, e.g. `../fonts/`. */
   readonly fontsUrl: string;
   /** The font families there are files for; see {@link PipelineResources.fonts}. */
@@ -124,13 +130,24 @@ export function siteStylesheetSource(
     // The accent font's files only when something is set in it (3.22, C8).
     fontFaces(
       fontFacesFor(options.theme, options.fonts, {
-        accent: usesAccentFont(options.candidates),
+        accent: usesAccentFont([...options.candidates, ...(options.ownCandidates ?? [])]),
       }),
       options.fontsUrl,
     ),
   ]
     .filter((part) => part !== "")
     .join("\n");
+}
+
+/** The classes the stylesheet `source` is compiled for: the site's, and its components' `gate` allows. */
+async function candidatesOf(
+  { candidates, ownCandidates = [] }: SiteCssOptions,
+  source: string,
+  gate: OwnClassGate,
+): Promise<string[]> {
+  const known = new Set(candidates);
+  const own = ownCandidates.filter((name) => !known.has(name));
+  return [...candidates, ...(await gate.allowed(source, own))];
 }
 
 /**
@@ -141,8 +158,10 @@ export async function buildSiteCss(
   resources: StyleResources,
   options: SiteCssOptions,
 ): Promise<string> {
-  const compiler = await compile(siteStylesheetSource(options), tailwindLoaders(resources));
-  return compiler.build([...options.candidates]);
+  const source = siteStylesheetSource(options);
+  const loaders = tailwindLoaders(resources);
+  const candidates = await candidatesOf(options, source, createOwnClassGate(loaders));
+  return (await compile(source, loaders)).build(candidates);
 }
 
 /**
@@ -184,13 +203,19 @@ type KeptCompiler = {
  */
 export function createStyleCompiler(resources: StyleResources): StyleCompiler {
   const kept: { grow?: KeptCompiler; exact?: KeptCompiler } = {};
+  // One each, as the two never have the same source either.
+  const gates = {
+    grow: createOwnClassGate(tailwindLoaders(resources)),
+    exact: createOwnClassGate(tailwindLoaders(resources)),
+  };
   return {
     async css(options, grow = false) {
       const source = siteStylesheetSource(
         grow ? { ...options, theme: themeShape(options.theme) } : options,
       );
-      const wanted = new Set(options.candidates);
       const slot = grow ? "grow" : "exact";
+      const candidates = await candidatesOf(options, source, gates[slot]);
+      const wanted = new Set(candidates);
       const last = kept[slot];
       // Checked and kept in one go, with no await between: another build can't change it meanwhile.
       const reusable =
@@ -215,7 +240,7 @@ export function createStyleCompiler(resources: StyleResources): StyleCompiler {
         if (kept[slot] === current) delete kept[slot];
         throw error;
       }
-      const css = compiler.build([...options.candidates]);
+      const css = compiler.build(candidates);
       return grow
         ? `${css}
 ${themeValuesCss(options.theme)}
@@ -262,15 +287,8 @@ export function classCandidates(html: string): string[] {
     for (const name of (match[1] ?? "").split(/\s+/)) {
       if (name !== "") {
         // React escapes `&`, `<`, `>` and quotes in attributes; Tailwind needs the raw class name
-        // (`[&:focus-within>ul]:block`). `&amp;` last, so `&amp;gt;` stays `&gt;`.
-        candidates.add(
-          name
-            .replaceAll("&lt;", "<")
-            .replaceAll("&gt;", ">")
-            .replaceAll("&quot;", '"')
-            .replaceAll("&#x27;", "'")
-            .replaceAll("&amp;", "&"),
-        );
+        // (`[&:focus-within>ul]:block`).
+        candidates.add(unescapeHtml(name));
       }
     }
   }

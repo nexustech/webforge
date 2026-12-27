@@ -13,6 +13,7 @@ import {
   OWN_DRAWING_MAX,
   type OwnDrawing,
 } from "@webforge/site-components";
+import { drawnValues } from "@webforge/site-components/catalogue-data";
 import { createStore } from "zustand/vanilla";
 import type { ComponentsApi, DrawFailure, DrawResult } from "../../shared/ipc/components.js";
 import { reportFailure } from "../log.js";
@@ -128,13 +129,40 @@ function wantedOn(
   return wanted;
 }
 
-/** `node` as it's asked for: only its component's own fields, so hiding it draws nothing again. */
+/**
+ * What each element is drawn from, by its props, which the document keeps while they're unchanged:
+ * working it out cleans its rich text, and every edit of the page asks for every element's.
+ */
+const drawnFrom = new WeakMap<
+  NodeDoc["props"],
+  { readonly descriptor: StoredComponent["descriptor"]; readonly values: string }
+>();
+
+/** The values `component` is given for an element with `props`, as main gives them, as text. */
+function valuesOf(props: NodeDoc["props"], { descriptor }: StoredComponent): string {
+  const known = drawnFrom.get(props);
+  if (known?.descriptor === descriptor) return known.values;
+  const values = JSON.stringify(drawnValues(descriptor, props));
+  drawnFrom.set(props, { descriptor, values });
+  return values;
+}
+
+/**
+ * `node` as it's asked for: only its component's own fields, so hiding it draws nothing again. Its
+ * key is what the component is given, which of a picture, a link or a text is only whether there is
+ * one, so changing one for another draws nothing again either.
+ */
 function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wanted {
   const own = Object.keys(component.descriptor.fields).filter((field) =>
     Object.hasOwn(node.props, field),
   );
   const props = Object.fromEntries(own.map((field) => [field, node.props[field]]));
-  return { nodeId: node.props.id, component, props, key: `${name}:${JSON.stringify(props)}` };
+  return {
+    nodeId: node.props.id,
+    component,
+    props,
+    key: `${name}:${valuesOf(node.props, component)}`,
+  };
 }
 
 /**
