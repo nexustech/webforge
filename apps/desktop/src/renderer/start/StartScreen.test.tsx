@@ -2,6 +2,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
+import { focusByKey } from "@webforge/editor-ui/testing";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -621,7 +622,10 @@ describe("StartScreen", () => {
     const pin = () => container.querySelector<HTMLButtonElement>('[aria-label="Pin “Florist”"]');
     // Its tooltip, shown on the keyboard's focus (#1011).
     const tip = async () => {
-      await act(async () => pin()?.focus());
+      await act(async () => {
+        const button = pin();
+        if (button !== null) focusByKey(button);
+      });
       const text = document.querySelector('[role="tooltip"]')?.textContent;
       await act(async () => pin()?.blur());
       return text;
