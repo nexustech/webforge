@@ -103,6 +103,17 @@ const CARDS = [
   "text-center",
 ];
 
+/** A Blog with the id `id`, its design a post's tags. */
+const blogCollection = (id: CollectionId) =>
+  newCollection({
+    id,
+    preset: "blog",
+    name: "Blog",
+    folder: "blog",
+    labels: { date: "Date", summary: "Summary", picture: "Picture", tags: "Tags" },
+    design: { before: [], after: [{ type: "PostTags", props: { id: "tags" } }] },
+  });
+
 /** A post of the Blog `blog`, at `slug`. */
 const postPage = (site: SiteDoc, blog: CollectionId, slug: string): PageEntry => {
   const home = site.pages[site.homePageId];
@@ -689,14 +700,7 @@ describe("connectSiteCss", () => {
   it("collects no list again as a post is added, or its picture chosen or removed (#2955)", () => {
     const BLOG = "blog" as CollectionId;
     const site = siteWithOnly({ type: "LatestPosts", props: { id: "latest", title: "News" } });
-    site.collections[BLOG] = newCollection({
-      id: BLOG,
-      preset: "blog",
-      name: "Blog",
-      folder: "blog",
-      labels: { date: "Date", summary: "Summary", picture: "Picture", tags: "Tags" },
-      design: { before: [], after: [{ type: "PostTags", props: { id: "tags" } }] },
-    });
+    site.collections[BLOG] = blogCollection(BLOG);
     const { session, compile, edit } = setup(undefined, { site });
     const compiles = compile.mock.calls.length;
     renderNodesToHtml.mockClear();
@@ -1145,6 +1149,23 @@ describe("siteSelectors (6.8)", () => {
     const unused = unusedCssRules(css, siteSelectors(site, sessionWith(site)));
 
     expect(unused.map((rule) => rule.selector)).toEqual(["#below", "#blog", "#post-0", "#logo"]);
+  });
+});
+
+describe("siteSelectors on a site with a Blog and no Latest posts of its own (#2955)", () => {
+  const BLOG = "blog" as CollectionId;
+  const css = ".site-post-card {} .site-latest-posts {} .justify-between {} .site-post-row {}";
+  const unused = (site: SiteDoc) =>
+    unusedCssRules(css, siteSelectors(site, sessionWith(site))).map((rule) => rule.selector);
+
+  it("has what the Blog's own pages show, which only the export writes", () => {
+    const site = siteWithOnly({ type: "Heading", props: { id: "heading", text: "Hello" } });
+    // Without a Blog, none of them is on any page.
+    expect(unused(site)).toContain(".site-post-card");
+    const withBlog = { ...site, collections: { [BLOG]: blogCollection(BLOG) } };
+
+    // Its pages list posts as cards, with links to the newer and older ones.
+    expect(unused(withBlog)).toEqual([".site-post-row"]);
   });
 });
 

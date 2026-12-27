@@ -22,6 +22,7 @@ import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
+  POSTS_PER_PAGE,
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
@@ -122,6 +123,9 @@ const PLACEHOLDER_POST: Readonly<Record<string, ItemValue>> = {
   tags: { kind: "tags", tags: [{ name: "Tag", path: "blog/tag/tag" }] },
 };
 
+/** How many posts the collected classes' Blog has: more than one of its pages lists. */
+const PLACEHOLDER_POSTS = POSTS_PER_PAGE + 1;
+
 /** A Blog of `count` posts, all {@link PLACEHOLDER_POST}. */
 const blogOf = (count: number): SiteCollection => ({
   id: "blog",
@@ -211,7 +215,7 @@ const PARTS: {
     empty: [],
   },
   pageLinks: { filled: [{ label: "Page", href: "#", current: true }] },
-  posts: { filled: () => blogOf(1), empty: () => blogOf(0) },
+  posts: { filled: () => blogOf(PLACEHOLDER_POSTS), empty: () => blogOf(0) },
   // On a post, and on a page that isn't one, where what is bound to a post shows its own text.
   item: { filled: (field) => PLACEHOLDER_POST[field] },
   emptyItem: { filled: () => "" },
@@ -432,10 +436,18 @@ const PAGE_SHELL = {
 } as const;
 
 /**
- * The classes and ids the site's pages, Header, Footer and shared sections have (6.8), and the page
- * template's, for
- * Site Check's rules of `custom.css` that match nothing. Renders what isn't collected yet, as
- * {@link siteClasses} does.
+ * What the pages the export writes for a Blog hold (6.10b, `withBlogPages`): the first page of its
+ * posts, with a link to the older ones. The others, and each tag's, are drawn with the same classes.
+ * The canvas shows none of them.
+ */
+const BLOG_PAGES: readonly NodeDoc[] = [
+  { type: "LatestPosts", props: { id: "blog-pages", page: 1 } },
+];
+
+/**
+ * The classes and ids the site's pages, Header, Footer and shared sections have (6.8), the pages
+ * the export writes for a Blog (#2955), and the page template's, for Site Check's rules of
+ * `custom.css` that match nothing. Renders what isn't collected yet, as {@link siteClasses} does.
  */
 export function siteSelectors(
   site: SiteDoc,
@@ -443,7 +455,8 @@ export function siteSelectors(
 ): UsedSelectors {
   const classes = new Set<string>([...PAGE_SHELL.classes, ...SPARE_HEIGHT_CLASSES]);
   const ids = new Set<string>(PAGE_SHELL.ids);
-  for (const nodes of siteLists(site)) {
+  const blogPages = Object.keys(site.collections).length === 0 ? [] : [BLOG_PAGES];
+  for (const nodes of [...siteLists(site), ...blogPages]) {
     const collected = listCollect(nodes, session, site.theme.looks);
     for (const name of collected.classes) classes.add(name);
     for (const id of collected.ids) ids.add(id);
