@@ -9,7 +9,7 @@ import {
 import { codeHash } from "@webforge/pipeline/light";
 import type { VersionManifest } from "@webforge/storage";
 import type { PublishJob } from "../../shared/export-worker-protocol.js";
-import type { PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
+import type { PublishDrawings, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import { publishChannels } from "../../shared/ipc/publish.js";
 import type { HOST_KINDS } from "../../shared/usage.js";
 import type { AppFeature } from "../app-feature.js";
@@ -78,7 +78,8 @@ type Read = {
 const LIVE_KEPT = 5;
 
 /**
- * Publish as a feature (4.5, A12, #2003, ADR 0018), its calls: `publish:publish` and its cancel,
+ * Publish as a feature (4.5, A12, #2003, ADR 0018), its calls: `publish:drawings`, what the dialog
+ * asks for to say what will be left out (#2937), and `publish:publish`, with a cancel for either,
  * each publish by the renderer's operation id (#665), its progress sent as it goes. A republish
  * (4.6b) is the same flow with a saved version's id: it reads that version rather than the working
  * copy (so nothing needs saving first), and records where it went on it rather than saving another.
@@ -264,6 +265,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 unchanged: outcome.unchanged,
                 removed: outcome.removed,
                 ...(outcome.restored === true ? { restored: true } : {}),
+                ...(outcome.leftOut === undefined ? {} : { leftOut: outcome.leftOut }),
                 versionSaved,
               };
             } catch (error) {
@@ -276,15 +278,45 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
         );
       };
 
+      /** What the open site's own components would draw for a publish of it now (#2937). */
+      const drawOnce = (sessionId: string, operationId: string): Promise<PublishDrawings> => {
+        const unknown: PublishDrawings = { status: "unknown" };
+        return operations.run(
+          operationId,
+          () => unknown,
+          async (signal) => {
+            try {
+              const { drawFor } = await import("./publish-steps.js");
+              await deps.flush();
+              const read = await deps.site(sessionId).withStore(
+                "shared",
+                (store) => ({ site: store.readSite(), projectId: store.info.projectId }),
+                () => undefined,
+              );
+              if (read === undefined || signal.aborted) return unknown;
+              const site = withKeptCode(read.site, await deps.trusted(read.projectId));
+              const drawn = await drawFor(deps, { site, signal }, { goesOn: true });
+              if ("stop" in drawn || signal.aborted) return unknown;
+              return { status: "drawn", drawings: drawn.drawings ?? {} };
+            } catch (error) {
+              logFailure("Webforge could not draw the site's own components for Publish", error);
+              return unknown;
+            }
+          },
+        );
+      };
+
       registerDomain(
         ipc,
         isTrustedSender,
         {
+          drawings: publishChannels.drawings,
           publish: publishChannels.publish,
           cancel: publishChannels.cancel,
           openLive: publishChannels.openLive,
         },
         {
+          drawings: drawOnce,
           publish: async (sessionId, destinationId, operationId, choices) => {
             let host: (typeof HOST_KINDS)[number] | undefined;
             const result = await publishOnce(

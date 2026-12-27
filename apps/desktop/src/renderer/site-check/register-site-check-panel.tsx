@@ -48,6 +48,8 @@ type SiteCheckPanelOptions = {
   readonly saveIgnored: (ignored: readonly string[]) => Promise<boolean>;
   /** Says a change wasn't remembered, once the list is put back as it was (#2077). */
   readonly onIgnoredPutBack?: () => void;
+  /** Kept at what's ignored now, for Publish (#2937). Left out, nothing is. */
+  readonly ignoredNow?: StoreApi<ReadonlySet<string>>;
   /** Download and bundle (3.9): its *Fix* for a file from another website. */
   readonly bundle?: BundleActions;
   /** Whether the owner has confirmed the addresses Settings allow (#649). */
@@ -85,6 +87,7 @@ export function registerSiteCheckPanel(
     ignored,
     saveIgnored,
     onIgnoredPutBack,
+    ignoredNow,
     bundle,
     allowListConfirmed,
     publishedYear,
@@ -106,7 +109,8 @@ export function registerSiteCheckPanel(
     usedSelectors: (site) => siteSelectors(site, session),
   });
   toFix?.setState(toFixCount(siteCheck.state.getState().report), true);
-  const stopToFix = siteCheck.state.subscribe(({ report }, before) => {
+  const stopToFix = siteCheck.state.subscribe(({ report, ignored: latest }, before) => {
+    if (latest !== before.ignored) ignoredNow?.setState(latest, true);
     if (report !== before.report) toFix?.setState(toFixCount(report), true);
   });
   const actions = {

@@ -152,6 +152,16 @@ export const operationIdSchema = z.uuid();
 /** At most this many warnings reach the report; it says how many more there were. */
 export const MAX_REPORTED_WARNINGS = 500;
 
+/** A build's warnings as a report has them: the first {@link MAX_REPORTED_WARNINGS}, and how many. */
+export const reportedWarningsSchema = z.strictObject({
+  warnings: z.array(exportWarningSchema).max(MAX_REPORTED_WARNINGS),
+  /** How many warnings there were, those left out of `warnings` included. */
+  warningCount: z.int().nonnegative(),
+});
+
+/** See {@link reportedWarningsSchema}. */
+export type ReportedWarnings = z.infer<typeof reportedWarningsSchema>;
+
 /** Outcome of exporting the site to a folder or a ZIP. */
 const exportResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
@@ -168,9 +178,7 @@ const exportResultSchema = z.discriminatedUnion("status", [
     files: z.int().nonnegative(),
     /** The site's size, before a ZIP compresses it. */
     bytes: z.int().nonnegative(),
-    warnings: z.array(exportWarningSchema).max(MAX_REPORTED_WARNINGS),
-    /** How many warnings there were, those left out of `warnings` included. */
-    warningCount: z.int().nonnegative(),
+    ...reportedWarningsSchema.shape,
   }),
   z.strictObject({ status: z.literal("canceled") }),
   z.strictObject({

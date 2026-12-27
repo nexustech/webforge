@@ -16,10 +16,11 @@ import {
   FormDialog,
   type FormSpec,
 } from "@webforge/editor-ui";
-import { plural, t } from "@webforge/i18n";
+import { t } from "@webforge/i18n";
 import { useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import type { ExportChoices } from "../../shared/ipc/site.js";
+import { BuildReportList } from "../editor/BuildReportList.js";
 import { HelpButton } from "../help/index.js";
 import { SiteCheckToFixNote } from "../site-check/index.js";
 import type { ExportDialogs as Dialogs, ExportReport } from "./export-dialogs.js";
@@ -156,19 +157,14 @@ function Report({
         {noIssues ? (
           <p className="text-muted-foreground text-sm">{t("export.report.allGood")}</p>
         ) : (
-          <section aria-labelledby="export-report-issues" className="space-y-2 text-sm">
-            <h3 id="export-report-issues" className="font-medium">
-              {t("export.report.issues")}
-            </h3>
-            <ul className="list-disc space-y-1 pl-5">
-              {report.noWebAddress ? <li>{t("export.report.noWebAddress")}</li> : null}
-              {report.issues.map((issue, at) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the same problem can be listed twice (two broken links on a page), and the list never reorders, so its place is its key.
-                <li key={at}>{issue}</li>
-              ))}
-            </ul>
-            {report.more > 0 ? <p>{plural("export.report.more", report.more)}</p> : null}
-          </section>
+          <BuildReportList
+            title={t("export.report.issues")}
+            issues={[
+              ...(report.noWebAddress ? [t("export.report.noWebAddress")] : []),
+              ...report.issues,
+            ]}
+            more={report.more}
+          />
         )}
         {/* As Your Site Is Live has them (#1444): its other actions, then Done, the primary. */}
         <DialogFooter>

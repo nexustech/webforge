@@ -2,9 +2,10 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { createSite, type PublishDestination } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { PublishResult } from "../../shared/ipc/publish.js";
+import type { PublishDrawings, PublishResult } from "../../shared/ipc/publish.js";
 import type { ReadVersionSiteResult } from "../../shared/ipc/versions.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import { setFailureLog } from "../log.js";
@@ -61,7 +62,14 @@ function siteOf(leftOut = false) {
   return site;
 }
 
-function setUp({ canSignIn = Promise.resolve(true) }: { canSignIn?: Promise<boolean> } = {}) {
+function setUp({
+  canSignIn = Promise.resolve(true),
+  own = false,
+}: {
+  canSignIn?: Promise<boolean>;
+  /** Whether the site has a component of its own. */
+  own?: boolean;
+} = {}) {
   const api = fakePreloadApi({ publish: { onProgress: vi.fn(() => () => undefined) } });
   vi.mocked(api.netlify.status).mockImplementation(async () => ({
     canSignIn: await canSignIn,
@@ -69,11 +77,18 @@ function setUp({ canSignIn = Promise.resolve(true) }: { canSignIn?: Promise<bool
   vi.mocked(api.versions.readSite).mockResolvedValue({ status: "ok", site: siteOf(true) });
   vi.mocked(api.publish.publish).mockResolvedValue(LIVE);
   const requests = createPublishRequests();
-  const session = sessionWith(siteOf());
+  const site = siteOf();
+  if (own) {
+    const card = testComponent("pricecard0000000");
+    site.components = { [card.id]: card };
+  }
+  const session = sessionWith(site);
+  const drawings = ownDrawingsForTest(session);
+  const told = vi.spyOn(drawings, "told");
   const controller = createPublishController({
     api,
     session,
-    drawings: ownDrawingsForTest(session),
+    drawings,
     codeTrust: {
       confirm: vi.fn(async () => ({ go: true, keeps: () => true, allowListConfirmed: true })),
     },
@@ -83,7 +98,7 @@ function setUp({ canSignIn = Promise.resolve(true) }: { canSignIn?: Promise<bool
     showSiteCheck: vi.fn(),
     sessionId: () => "session",
   });
-  return { api, requests, controller };
+  return { api, requests, controller, told };
 }
 
 describe("Publish's controller (#2007)", () => {
@@ -285,6 +300,78 @@ describe("Publish's controller (#2007)", () => {
           value: 0,
         }),
       );
+    });
+  });
+
+  describe("what a publish leaves out (#2937)", () => {
+    const DRAWN = { status: "drawn", drawings: { "a:1": { problem: "code" } } } as const;
+    /** A set-up whose `drawings` calls are answered by hand, in turn. */
+    const asked = () => {
+      const run = setUp({ own: true });
+      const answers: PromiseWithResolvers<PublishDrawings>[] = [];
+      vi.mocked(run.api.publish.drawings).mockImplementation(() => {
+        const next = Promise.withResolvers<PublishDrawings>();
+        answers.push(next);
+        return next.promise;
+      });
+      const idAt = (nth: number) => vi.mocked(run.api.publish.drawings).mock.calls[nth]?.[1];
+      return { ...run, answers, idAt };
+    };
+    const settled = () => new Promise((done) => setTimeout(done, 0));
+
+    it("is asked for as it opens, and handed on as it comes", async () => {
+      const { controller, answers, told } = asked();
+      controller.open();
+      expect(controller.state.getState().checking).toBe(true);
+      answers[0]?.resolve(DRAWN);
+      await vi.waitFor(() => expect(told).toHaveBeenCalledWith(DRAWN.drawings));
+      expect(controller.state.getState().checking).toBe(false);
+    });
+
+    it("is cancelled as Publish closes or starts a publish, whose late answer changes nothing", async () => {
+      for (const end of ["close", "publish"] as const) {
+        const { api, controller, answers, idAt, told } = asked();
+        controller.open();
+        if (end === "close") controller.close();
+        else controller.publish(ROSAS);
+        expect(api.publish.cancel).toHaveBeenCalledWith(idAt(0));
+        expect(controller.state.getState().checking).toBe(false);
+        if (end === "publish") {
+          await vi.waitFor(() => expect(api.publish.publish).toHaveBeenCalled());
+        }
+        answers[0]?.resolve(DRAWN);
+        await settled();
+        expect(told).not.toHaveBeenCalled();
+      }
+    });
+
+    it("goes by the latest opening's answer alone", async () => {
+      const { controller, answers, told } = asked();
+      controller.open();
+      controller.close();
+      controller.open();
+      answers[0]?.resolve({ status: "drawn", drawings: {} });
+      await settled();
+      expect(told).not.toHaveBeenCalled();
+      expect(controller.state.getState().checking).toBe(true);
+      answers[1]?.resolve(DRAWN);
+      await vi.waitFor(() => expect(told).toHaveBeenCalledExactlyOnceWith(DRAWN.drawings));
+    });
+
+    it("isn't asked for a saved version, and says nothing more when it fails", async () => {
+      const failures: string[] = [];
+      setFailureLog(async (context) => {
+        failures.push(context);
+      });
+      const { api, controller, requests, answers, told } = asked();
+      requests.republish(VERSION);
+      expect(api.publish.drawings).not.toHaveBeenCalled();
+      controller.open();
+      answers[0]?.reject(new Error("gone"));
+      await vi.waitFor(() => expect(controller.state.getState().checking).toBe(false));
+      expect(failures).toEqual(["publish.drawings"]);
+      expect(told).not.toHaveBeenCalled();
+      controller.dispose();
     });
   });
 

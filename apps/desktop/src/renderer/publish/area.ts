@@ -1,5 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { leftOutCount } from "@webforge/site-check";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -14,6 +15,7 @@ import {
   OwnDrawings,
   PublishedYear,
   Publishing,
+  SiteCheckIgnored,
   SiteCheckToFix,
   TrustedCode,
 } from "../editor/window-services.js";
@@ -49,14 +51,16 @@ export const publishArea: Area<WindowContext> = {
     ),
     provide(Publishing, () => createPublishRequests()),
   ],
-  uses: [TrustedCode, SiteCheckToFix, OwnDrawings],
+  uses: [TrustedCode, SiteCheckToFix, SiteCheckIgnored, OwnDrawings],
   register: ({ api, commands, session, windowDialogs, panels, use }) => {
     const onNetlify = use(OnNetlify);
     const showSiteCheck = () => panels.show(SITE_CHECK_PANEL_ID);
+    const drawings = use(OwnDrawings);
+    const ignored = use(SiteCheckIgnored).now;
     const publish = createPublishController({
       api,
       session,
-      drawings: use(OwnDrawings),
+      drawings,
       codeTrust: use(TrustedCode),
       publishedYear: use(PublishedYear),
       requests: use(Publishing),
@@ -88,8 +92,20 @@ export const publishArea: Area<WindowContext> = {
       const versionCount = useStore(publish.state, ({ versionUnpublished }) =>
         versionUnpublished.id === version?.id ? loadedOr(versionUnpublished.count, 0) : 0,
       );
+      // What a publish leaves out (#2937), as Site Check lists it: more is known as drawings come.
+      const checking = useStore(publish.state, (state) => state.checking);
+      useStore(drawings.count);
+      const ignoredNow = useStore(ignored);
+      const leftOut = useStore(session.history.document, (site) =>
+        open && version === undefined
+          ? leftOutCount({ site, catalogue: drawings.catalogue() }, ignoredNow)
+          : 0,
+      );
       return createElement(PublishDialog, {
         open,
+        ...(version === undefined
+          ? { leftOut: { count: leftOut, checking, show: showSiteCheck } }
+          : {}),
         unpublished:
           version === undefined
             ? { count: siteCount, show: publish.showUnpublished }

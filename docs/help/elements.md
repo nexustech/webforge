@@ -165,13 +165,13 @@ Your own HTML, for things like a booking widget a service gave you. It's only in
 
 A site made or changed in a newer version of {appName} can hold a section or an element this version doesn't have. On the page it's a box saying this version can't show it, in its place, and in [Layers](layers.md) it's an **Item that can't be shown**. You can select it, move it or delete it, and undo that, but the Edit panel has nothing in it to edit. What it holds is kept in your site, as it was, so opening the site in the newer version shows it again.
 
-It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one, or says it's in the Header or Footer; publishing leaves it out without a message.
+It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one, or says it's in the Header or Footer. [Site Check](site-check.md) lists it too, and so does the message that your site is live after you publish.
 
 ## A section or element made for your site
 
 A site can hold sections and elements made for it alone, kept in its file with a name of their own. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other. Your website has it too when you [preview](preview.md), [export](export.md) or [publish](publish.md), as plain HTML.
 
-If it has a button with no link yet, the page shows the button greyed, and your website leaves it out until you choose a link. An image you've deleted from Media counts as one you haven't chosen.
+If it has a button with no link yet, the page shows the button greyed, and your website leaves it out until you choose a link. [Site Check](site-check.md) lists it under **Buttons without a link**. An image you've deleted from Media counts as one you haven't chosen.
 
 When {appName} can't show one, a box in its place gives its name and says why:
 
@@ -182,6 +182,6 @@ When {appName} can't show one, a box in its place gives its name and says why:
 - **It was made for a newer version of {appName}.** It shows again in that version.
 - **It has nothing to show.** Fill in its fields in the Edit panel. An image it takes from another website doesn't show either: ask whoever made it to put the image in it.
 
-One that can't be shown is left out of your website. An export's list of things **worth a look** names it, says why, and gives its page, or says it's in the Header or Footer; publishing leaves it out without a message. One whose code takes too long or stops working gets one more try in an export or a publish before it's left out: on a very busy computer that can happen to one with nothing wrong, so look at your website after you publish.
+One that can't be shown is left out of your website. An export's list of things **worth a look** names it, says why, and gives its page, or says it's in the Header or Footer. [Site Check](site-check.md) lists it too, once {appName} has tried to show it, and so does the message that your site is live after you publish. One whose code takes too long or stops working gets one more try in an export or a publish before it's left out: on a very busy computer that can happen to one with nothing wrong, so check that list after you publish.
 
 If {appName} itself has trouble drawing one, the export, the publish or the page you're [saving as an image or a PDF](preview.md) stops and names it. Try again in a minute, or set it to **Don't publish** to go on without it.

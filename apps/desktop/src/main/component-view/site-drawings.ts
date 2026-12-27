@@ -41,6 +41,11 @@ export type DrawOptions = {
    * changes nothing that's live, and its next build draws it again.
    */
   readonly goesOn?: boolean;
+  /**
+   * Whether one that couldn't be drawn, or hung, gets its one more try, in a new view: as a build
+   * does unless it `goesOn`, when the next has another go. Said by itself where nothing follows.
+   */
+  readonly triesAgain?: boolean;
 };
 
 /** What {@link drawOwnComponents} gives. */
@@ -117,12 +122,13 @@ function wantedIn(site: DrawnSite): Map<string, Wanted> {
  * makes a sound one run out of time. Its component gets one more, alone in a new view after all the
  * rest, whatever the canvas found before. Failing that too, it has no drawing and the build goes on.
  *
- * A build that `goesOn` tries nothing afresh: it's drawn again at the next edit.
+ * A preview's build, which `goesOn`, tries nothing afresh: it's drawn again at the next edit. What
+ * Publish says before it starts goes on too, but `triesAgain`, so it agrees with the publish (#2937).
  */
 export async function drawOwnComponents(
   site: DrawnSite,
   sources: OwnSources,
-  { draw, signal, onProgress, goesOn = false }: DrawOptions,
+  { draw, signal, onProgress, goesOn = false, triesAgain = !goesOn }: DrawOptions,
 ): Promise<DrawnForBuild> {
   const wanted = wantedIn(site);
   const drawings: Record<string, OwnDrawing> = {};
@@ -159,9 +165,10 @@ export async function drawOwnComponents(
       const isLate = turn >= wanted.size;
       let result = await ask(one, isLate && !triedAgain.has(id));
       if (isLate) triedAgain.add(id);
-      if (result !== undefined && drawingOf(result) === undefined) result = await ask(one, !goesOn);
+      if (result !== undefined && drawingOf(result) === undefined)
+        result = await ask(one, triesAgain);
       if (result === undefined) return { status: "cancelled" };
-      if (hasDied(result) && !goesOn && !triedAgain.has(id)) {
+      if (hasDied(result) && triesAgain && !triedAgain.has(id)) {
         turns.push([key, one]);
         continue;
       }

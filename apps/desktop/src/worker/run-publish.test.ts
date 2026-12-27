@@ -1,5 +1,11 @@
-import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
-import { testComponent } from "@webforge/model/testing";
+import {
+  createSite,
+  type NodeDoc,
+  ownDrawingKey,
+  type PublishDestination,
+  type SiteDoc,
+} from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { codeHash, createPipeline, type PipelineResources } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { type DestinationPublisher, PublishError, type publisherFor } from "@webforge/publish";
@@ -7,6 +13,7 @@ import { siteLibrary } from "@webforge/site-components";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { fontFacesFor } from "@webforge/themes";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { componentsToBuild } from "../shared/component-list.js";
 import type { PublishJob } from "../shared/export-worker-protocol.js";
 import { type PublishChannel, runPublish } from "./run-publish.js";
 
@@ -269,6 +276,43 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
     );
     expect(drawn).toMatchObject({ type: "published" });
   });
+
+  it(
+    "says which items the build left out, and nothing else it warned of (#2937)",
+    async () => {
+      const card = testComponent("pricecard0000000");
+      const other = testComponent("openinghours0000");
+      const own = (home: NodeDoc[]): SiteDoc => {
+        const doc = { ...site(), components: { [card.id]: card, [other.id]: other } };
+        doc.pages[doc.homePageId]?.doc.content.push(...home);
+        return doc;
+      };
+      const publishOf = async (doc: SiteDoc) => {
+        const drawings = { [ownDrawingKey(card, {})]: { problem: "code" as const } };
+        return runPublish({ ...(await job(doc)), drawings }, loadResources, {
+          ...channel(fakePublisher().make),
+          library: componentsToBuild({ ...doc, drawings }),
+        });
+      };
+      const broken = testNode("Image", "picture", { image: { mediaId: "deleted" } });
+      const left = await publishOf(
+        own([testNode(card.type, "a"), testNode(other.type, "b"), broken]),
+      );
+
+      expect(left).toMatchObject({
+        type: "published",
+        leftOut: {
+          warningCount: 2,
+          warnings: [
+            { code: "item-faulty", page: "index", detail: card.descriptor.label },
+            { code: "item-nothing-shown", page: "index", detail: other.descriptor.label },
+          ],
+        },
+      });
+      expect(await publishOf(own([broken]))).not.toHaveProperty("leftOut");
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it(
     "builds for Netlify when the destination is Netlify's, so its forms can send (4.2)",

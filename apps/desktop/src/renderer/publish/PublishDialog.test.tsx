@@ -85,6 +85,7 @@ function setUp(
   webAddress?: string,
   help?: ComponentProps<typeof HelpProvider>["open"],
   unpublished?: ComponentProps<typeof PublishDialog>["unpublished"],
+  leftOut?: ComponentProps<typeof PublishDialog>["leftOut"],
 ) {
   const notify = vi.fn();
   const onSaved = vi.fn();
@@ -93,6 +94,7 @@ function setUp(
     <PublishDialog
       open
       unpublished={unpublished}
+      leftOut={leftOut}
       publish={publish}
       sessionId={() => SESSION}
       notify={notify}
@@ -139,6 +141,20 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(within(dialog).getByRole("button", { name: "Show" })).toBeTruthy();
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(document.activeElement?.textContent).not.toBe("Show");
+  });
+
+  it("starts its focus past the line of what's left out too (#2937)", async () => {
+    setUp([], undefined, undefined, undefined, undefined, {
+      count: 2,
+      checking: true,
+      show: vi.fn(),
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("2 items will be left out of your website.")).toBeTruthy();
+    // What's known is said: nothing says it's still being checked.
+    expect(within(dialog).queryByText("Checking what can be shown…")).toBeNull();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement?.textContent).not.toBe("Show in Site Check");
   });
 
   it("lists each destination by name, where it is, and whether its password is here", async () => {

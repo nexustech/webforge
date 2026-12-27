@@ -108,7 +108,7 @@ type PublishToCheck = {
   /** Whether the site's allowed addresses are confirmed on this computer. */
   readonly allowListConfirmed: boolean;
   readonly signal: AbortSignal;
-  readonly onProgress: (progress: PublishProgress) => void;
+  readonly onProgress?: (progress: PublishProgress) => void;
 };
 
 /** What the site's own components drew, by `ownDrawingKey`. */
@@ -123,16 +123,19 @@ const sourcesOf = (site: SiteDoc): OwnSources =>
 
 /**
  * What the site's own components draw, as the build will have it, or what stops the publish. Only
- * what goes live is drawn: a draft's section can't stop it.
+ * what goes live is drawn: a draft's section can't stop it. With `goesOn`, for what Publish says
+ * before it starts (#2937), one that couldn't be drawn just then has no drawing, and stops nothing.
  */
-async function drawFor(
+export async function drawFor(
   { drawOwn, runner }: PublishCheckDeps,
-  { site, signal, onProgress }: PublishToCheck,
+  { site, signal, onProgress }: Pick<PublishToCheck, "site" | "signal" | "onProgress">,
+  { goesOn = false }: { readonly goesOn?: boolean } = {},
 ): Promise<Drawn | Stopped> {
   // Without the pictures' bytes, a snapshot has none of its Media.
   const media = Object.values(site.media).filter(isImageMeta);
   const shown = { ...siteToSnapshot(publishedSite(site), new Map()), media };
-  const drawn = await drawOwn(shown, sourcesOf(site), { signal, onProgress });
+  const how = goesOn ? { goesOn, triesAgain: true } : {};
+  const drawn = await drawOwn(shown, sourcesOf(site), { signal, onProgress, ...how });
   if (drawn.status === "cancelled") return { stop: { status: "cancelled" } };
   if (drawn.status === "not-drawn") return { stop: failedRunResult(drawn.problem) };
   const { drawings = {} } = drawn;

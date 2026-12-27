@@ -18,14 +18,17 @@ export const unpublishedCount = (site: SiteDoc) => unpublishedRoots(site).length
 
 /**
  * What the Publish dialog shows: whether it's open, the saved version it'd republish, if one
- * (4.6b), whether this build can sign in to Netlify through its page (4.2), and how many elements of
- * the version being republished aren't published (#1512).
+ * (4.6b), whether this build can sign in to Netlify through its page (4.2), how many elements of
+ * the version being republished aren't published (#1512), and whether what a publish of the open
+ * site leaves out is still being found out.
  */
 type PublishState = {
   readonly open: boolean;
   readonly version: VersionToRepublish | undefined;
   readonly canSignIn: Loaded<boolean>;
   readonly versionUnpublished: { readonly id: string; readonly count: Loaded<number> };
+  /** Whether main is drawing the open site's own components, to say what's left out (#2937). */
+  readonly checking: boolean;
 };
 
 /** What the controller works with: main, the open site, and the services Publish uses. */
@@ -79,6 +82,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     version: undefined,
     canSignIn: { status: "loading" },
     versionUnpublished: { id: "", count: { status: "loading" } },
+    checking: false,
   }));
   // One setter, taken now and ended by `dispose` (#2499): nothing sets the state after it.
   const lifetime = createGenerations(state);
@@ -123,6 +127,44 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
       });
   };
 
+  // What a publish of the open site would leave out (#2937): main draws its own components, those on
+  // pages the canvas hasn't shown too, and what's known of them is Site Check's as well. Each
+  // opening asks again, as main keeps what it drew; one overtaken, or closed on, hands over nothing.
+  const checks = createGenerations(state);
+  let checking: string | undefined;
+  const stopChecking = () => {
+    checks.end();
+    if (checking === undefined) return;
+    api.publish
+      .cancel(checking)
+      .catch((error: unknown) => reportFailure("publish.drawings.cancel", error));
+    checking = undefined;
+    set({ checking: false });
+  };
+  const check = async () => {
+    stopChecking();
+    if (Object.keys(session.history.document.getState().components).length === 0) return;
+    const { live } = checks.setter();
+    const operationId = crypto.randomUUID();
+    checking = operationId;
+    set({ checking: true });
+    try {
+      const answer = await api.publish.drawings(sessionId(), operationId);
+      if (live() && answer.status === "drawn") deps.drawings.told(answer.drawings);
+    } catch (error) {
+      reportFailure("publish.drawings", error);
+    }
+    if (!live()) return;
+    checking = undefined;
+    set({ checking: false });
+  };
+  /** Opens the destinations for the open site, or for `version`, whose elements it has no list of. */
+  const show = (version: VersionToRepublish | undefined) => {
+    set({ open: true, version });
+    if (version === undefined) void check();
+    else stopChecking();
+  };
+
   const outcomes = createPublishOutcomes();
   // One publish at a time: another waits for none, it's simply not started.
   let publishing = false;
@@ -163,20 +205,23 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     // over a Publish the person has opened since, which is theirs (#2581): the toast says what to
     // do, Republish again included.
     showDestinations: () => {
-      if (!state.getState().open) set({ open: true, version: running });
+      if (!state.getState().open) show(running);
     },
   };
-  const close = () => set({ open: false });
+  const close = () => {
+    stopChecking();
+    set({ open: false });
+  };
   const stopRepublish = requests.onRepublish((version) => {
     countVersion(version);
-    set({ open: true, version });
+    show(version);
   });
 
   return {
     state,
     outcomes,
     netlify,
-    open: () => set({ open: true, version: undefined }),
+    open: () => show(undefined),
     close,
     publish(destination) {
       if (publishing) return;
@@ -198,6 +243,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
       if (first !== undefined) showElement(session, first.on, first.node.props.id);
     },
     dispose() {
+      stopChecking();
       lifetime.end();
       counts.end();
       stopRepublish();

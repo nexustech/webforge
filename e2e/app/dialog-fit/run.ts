@@ -49,7 +49,8 @@ const FIT_DESTINATION_ID = "6f1c2a7e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
 
 /**
  * A site with what the cases need: a Hero with a picture from Media placed on it, a heading set to
- * Don't Publish (Publish's line, #1512), a second page to delete, a web address (so Export doesn't
+ * Don't Publish (Publish's line, #1512), an item from a newer version, which its other line counts
+ * (#2937), a second page to delete, a web address (so Export doesn't
  * ask for one first), a version, and a destination to publish to, whose Remove asks (#2009).
  */
 export function seedSite(folder: string): string {
@@ -91,7 +92,8 @@ export function seedSite(folder: string): string {
       about.id = newId("page");
       about.slug = "about-us";
       about.title = "About us";
-      about.doc.content = [];
+      // Nothing this version can show, so Publish says it's left out (#2937).
+      about.doc.content = [{ type: "FromANewerVersion", props: { id: "later" } }];
       site.pages[about.id] = about;
       site.pageOrder.splice(1, 0, about.id);
     },

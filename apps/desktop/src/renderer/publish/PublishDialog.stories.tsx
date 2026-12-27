@@ -111,6 +111,29 @@ export const WithUnpublished: Story = {
   args: { unpublished: { count: 3, show: () => undefined } },
 };
 
+/** Items the website is published without (#2937): how many, and Site Check, which says why. */
+export const WithLeftOut: Story = {
+  args: { leftOut: { count: 2, checking: false, show: () => undefined } },
+};
+
+/** Both: elements set to Don't Publish over the destinations, and items left out under them. */
+export const WithUnpublishedAndLeftOut: Story = {
+  args: {
+    unpublished: { count: 3, show: () => undefined },
+    leftOut: { count: 1, checking: false, show: () => undefined },
+  },
+};
+
+/** What the site's own components draw still being found out, once that takes a while (#2937). */
+export const CheckingWhatIsLeftOut: Story = {
+  args: { leftOut: { count: 0, checking: true, show: () => undefined } },
+  play: async () => {
+    await screen.findByText("Checking what can be shown…", undefined, {
+      timeout: LOADING_DELAY_MS + 2_000,
+    });
+  },
+};
+
 /** Republishing a saved version (4.6b) with elements set to Don't Publish: no Show (#1512). */
 export const RepublishWithUnpublished: Story = {
   args: { republishing: "Before the menu", unpublished: { count: 1 } },

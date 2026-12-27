@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
+import { LONG_NAMES, LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { createPublishOutcomes, PublishOutcomeDialogs } from "./PublishOutcomeDialogs.js";
 import type { LivePublish } from "./publish-flow.js";
 
@@ -11,6 +13,9 @@ const LIVE: LivePublish = {
   removed: 1,
   versionSaved: true,
 };
+
+/** The line for the component `name` left out of the page `page`. */
+const leftOutOf = (name: string, page: string) => t("export.report.itemFaulty", { name, page });
 
 /** The publish's dialogs with *Your site is live* open for `live`, Site Check listing `toFix`. */
 const liveState = (live: LivePublish, toFix = 0) => {
@@ -47,6 +52,31 @@ export const LiveWithThingsToFix: Story = {
  */
 export const LiveWithNotes: Story = {
   args: { state: liveState({ ...LIVE, check: "different", versionSaved: false }) },
+};
+
+/** What the build left out (#2937), as Export's report says it: one of the site's own sections. */
+export const LiveWithOneLeftOut: Story = {
+  args: {
+    state: liveState(
+      { ...LIVE, leftOut: { issues: [leftOutOf("Price card", "Home")], more: 0 } },
+      1,
+    ),
+  },
+};
+
+/** Many left out, under the longest names, and more than are listed. */
+export const LiveWithManyLeftOut: Story = {
+  args: {
+    state: liveState({
+      ...LIVE,
+      leftOut: {
+        issues: Array.from({ length: 12 }, () =>
+          leftOutOf(LONGEST_COMPONENT_NAME, LONG_NAMES.page),
+        ),
+        more: 3,
+      },
+    }),
+  },
 };
 
 /** A version republished to Netlify, which put its earlier publish back: nothing sent (#70). */

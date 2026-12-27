@@ -1,4 +1,4 @@
-import type { Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
+import type { BuildWarning, Pipeline, PipelineResources, StoredMedia } from "@webforge/pipeline";
 import { runsTrustedCode } from "@webforge/pipeline/light";
 import {
   type BuildOutput,
@@ -12,6 +12,7 @@ import type { PublishJob, PublishOutcome } from "../shared/export-worker-protoco
 import type { PublishProgress } from "../shared/ipc/publish.js";
 import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
+import { reportedWarnings } from "./reported-warnings.js";
 
 /** What a publish reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
 export type PublishChannel = {
@@ -67,6 +68,7 @@ export async function runPublish(
     }
     const resources = await resourcesFor(job, loadResources, channel.readMedia);
     let built: BuildOutput | undefined;
+    let leftOut: readonly BuildWarning[] = [];
     const build = channel.pipeline.build(
       siteSnapshotFor(job.site, channel.library),
       channel.library,
@@ -82,7 +84,9 @@ export async function runPublish(
     for await (const event of build) {
       // The files, and the rules for old addresses an Apache host may take (5.15).
       if (event.stage === "done") {
-        const { files, htaccess } = event.site;
+        const { files, htaccess, report } = event.site;
+        // Of all it warns of, what isn't on the website: Site Check has listed the rest (#2937).
+        leftOut = report.warnings.filter(({ code }) => code.startsWith("item-"));
         built = { files, ...(htaccess === undefined ? {} : { htaccess }) };
       } else progress(event);
     }
@@ -95,7 +99,10 @@ export async function runPublish(
     const run = publisherOf().publish(built, target, channel.signal, {
       movedOn: channel.movedOn,
     });
-    return await outcomeOf(run, progress, started);
+    const outcome = await outcomeOf(run, progress, started);
+    return outcome.type === "published" && leftOut.length > 0
+      ? { ...outcome, leftOut: reportedWarnings(leftOut) }
+      : outcome;
   } catch (error) {
     return failureOf(error);
   }

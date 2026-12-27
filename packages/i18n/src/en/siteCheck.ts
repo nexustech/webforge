@@ -142,6 +142,11 @@ export const siteCheck = {
   "siteCheck.rule.missingImages.pass": "Every image is in Media",
   "siteCheck.rule.missingImages.fail.one": "1 image was deleted from Media",
   "siteCheck.rule.missingImages.fail.other": "{count} images were deleted from Media",
+  // An item a build leaves out (#2937): one of the site's own components, or from a newer version.
+  "siteCheck.rule.leftOut": "Won't be on your website",
+  "siteCheck.rule.leftOut.pass": "Every item can be shown on your website",
+  "siteCheck.rule.leftOut.fail.one": "1 item won't be on your website",
+  "siteCheck.rule.leftOut.fail.other": "{count} items won't be on your website",
   "siteCheck.rule.altText": "Alt text",
   "siteCheck.rule.altText.pass": "Every image has alt text",
   "siteCheck.rule.altText.fail.one": "1 image has no alt text",
@@ -341,6 +346,18 @@ export const siteCheck = {
     "Goes to “{section}”, which can't be shown on your website. Change or remove the link",
   "siteCheck.detail.unknownSection":
     "Goes to a section or element this version of {appName} can't show. Update {appName}, or change the link",
+  // Why an item is left out (#2937), as the export's report has it (`export.report.item…`).
+  "siteCheck.detail.leftOut.nothingShown": "It shows nothing with what's in its fields",
+  "siteCheck.detail.leftOut.code": "Its code has a mistake",
+  "siteCheck.detail.leftOut.looseListItem": "Its code has a list item that isn't in a list",
+  "siteCheck.detail.leftOut.looseTablePart":
+    "Its code has a table row or cell that isn't in a table",
+  "siteCheck.detail.leftOut.looseInTable": "Its code has something in a table that isn't in a cell",
+  "siteCheck.detail.leftOut.tooManyClasses": "Its code has more than 400 different classes",
+  "siteCheck.detail.leftOut.newer":
+    "It needs a newer version of {appName}. Update {appName}, or remove it",
+  "siteCheck.detail.leftOut.unknown":
+    "This version of {appName} can't show it. Update {appName}, or remove it",
   "siteCheck.detail.unpublishedSection": "Goes to “{section}”, which isn't published",
   // The first detail in a text marked as an example (#1228): "01632 960123 looks like an example".
   "siteCheck.detail.example": "{detail} looks like an example",

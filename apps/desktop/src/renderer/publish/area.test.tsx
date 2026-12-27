@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "@webforge/editor-ui";
 import { createSite, type OwnDrawingsByKey, ownDrawingKey, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
+import { ignoreKey } from "@webforge/site-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { PublishResult } from "../../shared/ipc/publish.js";
@@ -14,6 +15,7 @@ import {
   OwnDrawings,
   PublishedYear,
   Publishing,
+  SiteCheckIgnored,
   SiteCheckToFix,
   TrustedCode,
 } from "../editor/window-services.js";
@@ -60,11 +62,14 @@ function setUp({
   published = LIVE,
   address = true,
   leftOut = false,
+  faulty = false,
 }: {
   readonly published?: PublishResult;
   readonly address?: boolean;
   /** A heading on the home page set to Don't Publish, in the site and its saved version (#1512). */
   readonly leftOut?: boolean;
+  /** One of the site's own sections on the Not found page, which main draws with a fault (#2937). */
+  readonly faulty?: boolean;
 } = {}) {
   const registries = registriesForTest();
   const windowDialogs = createWindowDialogs();
@@ -82,6 +87,15 @@ function setUp({
       props: { id: "kept", text: "Opening soon", hidden: true },
     });
   }
+  const notFoundId = site.pageOrder.find((id) => id !== site.homePageId) ?? site.homePageId;
+  let faults: OwnDrawingsByKey = {};
+  if (faulty) {
+    const own = testComponent("pricecard0000000", { place: "section" });
+    const prices = testNode(own.type, "prices");
+    site.components = { [own.id]: own };
+    site.pages[notFoundId]?.doc.content.push(prices);
+    faults = { [ownDrawingKey(own, prices.props)]: { problem: "code" } };
+  }
   const session = sessionWith(site);
   const flush = vi.spyOn(session, "flush");
   const api = fakePreloadApi({
@@ -91,6 +105,7 @@ function setUp({
       cancel: vi.fn(async () => null),
       onProgress: vi.fn(() => () => undefined),
       openLive: vi.fn(async () => true),
+      drawings: vi.fn(async () => ({ status: "drawn" as const, drawings: faults })),
       saveDestination: vi.fn(async (_session, draft) => ({
         status: "saved" as const,
         destination: {
@@ -118,6 +133,8 @@ function setUp({
   const publishedYear = createStore<number | undefined>(() => new Date().getFullYear() - 2);
   const publishing = createPublishRequests();
   const onNetlify = createStore<boolean>(() => false);
+  const ignored = createStore<ReadonlySet<string>>(() => new Set());
+  const drawings = ownDrawingsForTest(session);
   // Only what the area uses of the window's context.
   const context = {
     ...registries,
@@ -127,10 +144,11 @@ function setUp({
     ...servicesForTest(
       [PublishedYear, publishedYear],
       [OnNetlify, onNetlify],
-      [OwnDrawings, ownDrawingsForTest(session)],
+      [OwnDrawings, drawings],
       [Publishing, publishing],
       [TrustedCode, codeTrust],
       [SiteCheckToFix, createStore<number>(() => 0)],
+      [SiteCheckIgnored, { initial: [], save: async () => true, putBack: () => {}, now: ignored }],
     ),
   } as unknown as WindowContext;
   const remove = publishArea.register(context);
@@ -146,6 +164,8 @@ function setUp({
     onNetlify,
     publishing,
     codeTrust,
+    ignored,
+    notFoundId,
   };
 }
 
@@ -296,6 +316,75 @@ describe("publishArea (4.4a)", () => {
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/rosasbakery/);
     setFailureLog(undefined);
     vi.restoreAllMocks();
+  });
+
+  describe("what a publish leaves out (#2937)", () => {
+    const open = (registries: ReturnType<typeof registriesForTest>) =>
+      act(() => {
+        registries.commands.run(COMMAND_IDS.publish);
+      });
+    const LINE = "1 item will be left out of your website.";
+
+    it("says how many once main has drawn them, less those ignored, and shows Site Check", async () => {
+      const { registries, notFoundId, ignored, showPanel } = setUp({ faulty: true });
+      open(registries);
+      const dialog = within(await screen.findByRole("dialog", { name: "Publish" }));
+      expect(await dialog.findByText(LINE)).toBeTruthy();
+
+      const key = ignoreKey("leftOut", `${notFoundId}/prices`);
+      act(() => ignored.setState(new Set([key]), true));
+      expect(dialog.queryByText(LINE)).toBeNull();
+      act(() => ignored.setState(new Set(), true));
+      await userEvent.click(dialog.getByRole("button", { name: "Show in Site Check" }));
+      expect(showPanel).toHaveBeenCalledWith("siteCheck");
+      expect(screen.queryByRole("dialog", { name: "Publish" })).toBeNull();
+    });
+
+    it("follows the site while it's open, as the AI assistant may change it", async () => {
+      const { registries, session, notFoundId } = setUp({ faulty: true });
+      open(registries);
+      const dialog = within(await screen.findByRole("dialog", { name: "Publish" }));
+      await dialog.findByText(LINE);
+      act(() => {
+        session.history.run("Deleted section", (site) => {
+          const page = site.pages[notFoundId];
+          if (page !== undefined) page.doc.content = [];
+        });
+      });
+      expect(dialog.queryByText(LINE)).toBeNull();
+    });
+
+    it("asks nothing for a site with none of its own", async () => {
+      const { registries, api } = setUp();
+      open(registries);
+      await screen.findByRole("dialog", { name: "Publish" });
+      expect(api.publish.drawings).not.toHaveBeenCalled();
+    });
+
+    it("names on Your site is live what the build left out, by its page", async () => {
+      const { registries } = setUp({
+        published: {
+          ...LIVE,
+          leftOut: {
+            warnings: [{ code: "item-faulty", page: "index", detail: "Price card" }],
+            warningCount: 3,
+          },
+        },
+      });
+      await publishToRosas(registries);
+      const live = within(await screen.findByRole("dialog", { name: "Your Site Is Live" }));
+      const list = within(live.getByRole("region", { name: "Left out of your website" }));
+      expect(list.getByRole("listitem").textContent).toBe(
+        "On “Home”, “Price card” was left out: its code has a mistake.",
+      );
+      expect(list.getByText("And 2 more.")).toBeTruthy();
+    });
+
+    it("says nothing on it when nothing was", async () => {
+      await publishToRosas(setUp().registries);
+      const live = within(await screen.findByRole("dialog", { name: "Your Site Is Live" }));
+      expect(live.queryByText("Left out of your website")).toBeNull();
+    });
   });
 
   it("still says the site is live when its version couldn't be kept, quietly", async () => {

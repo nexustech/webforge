@@ -16,7 +16,7 @@ import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { whatToFixSchema } from "../what-to-fix.js";
 import { STALE_REASONS, sessionIdSchema, siteFailure } from "./project.js";
-import { buildProgressSchema } from "./site.js";
+import { buildProgressSchema, reportedWarningsSchema } from "./site.js";
 
 /**
  * Why a connection test failed: the publisher's codes (`PUBLISH_ERROR_CODES`), each worded by the
@@ -224,6 +224,8 @@ const publishResultSchema = z.discriminatedUnion("status", [
     removed: z.int().nonnegative(),
     /** Netlify made the version's earlier deploy live again: nothing was sent (#70). */
     restored: z.literal(true).optional(),
+    /** The items the build left out, if any (#2937), for *Your site is live* to name. */
+    leftOut: reportedWarningsSchema.optional(),
     versionSaved: z.boolean(),
   }),
   z.strictObject({
@@ -246,6 +248,19 @@ const publishResultSchema = z.discriminatedUnion("status", [
 
 /** What became of a publish. */
 export type PublishResult = z.infer<typeof publishResultSchema>;
+
+/**
+ * What the open site's own components would draw for a publish now, by `ownDrawingKey` (#2937):
+ * without those that couldn't be drawn just then. `unknown` when it was cancelled, the site has
+ * closed, or they couldn't be checked.
+ */
+const publishDrawingsSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("drawn"), drawings: ownDrawingsByKeySchema }),
+  z.strictObject({ status: z.literal("unknown") }),
+]);
+
+/** See {@link publishChannels}' `drawings`. */
+export type PublishDrawings = z.infer<typeof publishDrawingsSchema>;
 
 /** IPC channels of the `publish` domain (`publish:*`). Each one's arguments are checked. */
 export const publishChannels = {
@@ -332,7 +347,17 @@ export const publishChannels = {
     ]),
     response: publishResultSchema,
   },
-  /** Cancels publish `operationId`: the previous site is left as it was. */
+  /**
+   * Draws the open site's own components as a publish would, from what the window has just saved,
+   * for the Publish dialog to say what will be left out (#2937). Runs only the code its owner
+   * trusts. As `operationId`, for `cancel`. It publishes, saves and stops nothing.
+   */
+  drawings: {
+    channel: "publish:drawings",
+    request: z.tuple([sessionIdSchema, operationIdSchema]),
+    response: publishDrawingsSchema,
+  },
+  /** Cancels publish `operationId`, the previous site left as it was, or a call to `drawings`. */
   cancel: {
     channel: "publish:cancel",
     request: z.tuple([operationIdSchema]),

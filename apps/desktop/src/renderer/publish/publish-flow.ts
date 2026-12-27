@@ -16,6 +16,7 @@ import {
   gateOnSiteCheck,
   runWithProgress,
 } from "../editor/build-flow.js";
+import { type ReportLines, reportLines } from "../editor/build-report.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
@@ -34,9 +35,14 @@ export function publishProgressText(progress: PublishProgress): string {
 }
 
 /** A publish that went live, for *Your site is live*. */
-export type LivePublish = Omit<Extract<PublishResult, { status: "published" }>, "status"> & {
+export type LivePublish = Omit<
+  Extract<PublishResult, { status: "published" }>,
+  "status" | "leftOut"
+> & {
   /** The publish's own name, which Open goes by: main opens only where it published. */
   readonly operationId: string;
+  /** What the build left out, if anything (#2937), as Export's report lists it. */
+  readonly leftOut?: ReportLines;
 };
 
 /**
@@ -180,8 +186,9 @@ async function publishChecked(
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);
-        const { status: _published, ...live } = result;
-        flow.showLive({ ...live, operationId }, destination);
+        const { status: _published, leftOut, ...live } = result;
+        const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
+        flow.showLive({ ...live, ...lines, operationId }, destination);
         return;
       }
       case "cancelled":

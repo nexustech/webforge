@@ -100,6 +100,19 @@ const LINKS: Readonly<Record<string, { place: string; detail: string }>> = {
   },
 };
 
+/** Items left out of the website, as the panel words them (#2937). */
+const LEFT_OUT: Readonly<Record<string, { place: string; detail: string }>> = {
+  own: {
+    place: `${LONGEST_COMPONENT_NAME} on “Home”`,
+    detail: t("siteCheck.detail.leftOut.looseInTable"),
+  },
+  empty: { place: "Price card in the Footer", detail: t("siteCheck.detail.leftOut.nothingShown") },
+  newer: {
+    place: "Item that can’t be shown on “Prices”",
+    detail: t("siteCheck.detail.leftOut.unknown"),
+  },
+};
+
 /** The rules with a *Fix* in these stories. */
 const FIXES = new Set(["deviceNames", "webAddress", "pageDescriptions", "searchConsole"]);
 
@@ -233,6 +246,26 @@ export const LinksToSectionsLeftOut: Story = {
       ],
     },
     describe: describeLink,
+    fixFor: () => undefined,
+  },
+};
+
+/** Items the website is published without, each with why (#2937). */
+export const ItemsLeftOut: Story = {
+  args: {
+    ignored: 0,
+    report: {
+      mode: "publish",
+      results: [
+        {
+          rule: "leftOut",
+          level: "should",
+          findings: [at("own"), at("empty"), at("newer")],
+          ignored: 0,
+        },
+      ],
+    },
+    describe: ({ key }) => LEFT_OUT[key] ?? { place: key },
     fixFor: () => undefined,
   },
 };

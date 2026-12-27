@@ -60,6 +60,7 @@ export const siteCheckArea: Area<WindowContext> = {
           return true;
         },
         putBack: () => toast.error(t("siteCheck.ignore.failed")),
+        now: createStore<ReadonlySet<string>>()(() => new Set(siteUiState?.siteCheckIgnored)),
       };
     }),
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
@@ -97,6 +98,7 @@ export const siteCheckArea: Area<WindowContext> = {
       ignored: siteCheckIgnored.initial,
       saveIgnored: siteCheckIgnored.save,
       onIgnoredPutBack: siteCheckIgnored.putBack,
+      ignoredNow: siteCheckIgnored.now,
       allowListConfirmed: codeTrust.allowListConfirmed,
       publishedYear,
       onNetlify,

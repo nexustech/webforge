@@ -98,6 +98,7 @@ function setUp(
   const showSettings = vi.spyOn(settings, "show").mockResolvedValue(true);
   const showPanel = vi.spyOn(panels, "show");
   const saveIgnored = vi.fn(async () => true);
+  const ignoredNow = createStore<ReadonlySet<string>>(() => new Set(ignored));
   const commands = { run: vi.fn(() => true) };
   const openGuide = vi.fn();
   const pageSettings = { show: vi.fn() };
@@ -110,6 +111,7 @@ function setUp(
     openGuide,
     ignored,
     saveIgnored,
+    ignoredNow,
     ...(publishedYear === undefined ? {} : { publishedYear }),
   });
   const panel = panels.list()[0];
@@ -127,6 +129,7 @@ function setUp(
     panels,
     remove,
     saveIgnored,
+    ignoredNow,
     showSettings,
     showPanel,
     commands,
@@ -462,14 +465,17 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
 
   it("ignores a finding for the site, and brings it back", async () => {
     const underlined = { type: "Text", props: { id: "t", text: "<p><u>Late</u></p>" } };
-    const { rule, saveIgnored } = setUp(siteWith({ content: [underlined] }));
+    const { rule, saveIgnored, ignoredNow } = setUp(siteWith({ content: [underlined] }));
 
     await userEvent.click(within(rule("underlinedText")).getByRole("button", { name: /^Ignore/ }));
 
     expect(saveIgnored).toHaveBeenLastCalledWith([`underlinedText:${ABOUT}/t`]);
+    // Publish counts without it too (#2937).
+    expect([...ignoredNow.getState()]).toEqual([`underlinedText:${ABOUT}/t`]);
     expect(rule("underlinedText").dataset.status).toBe("pass");
     await userEvent.click(screen.getByRole("button", { name: "Show 1 ignored item again" }));
     expect(saveIgnored).toHaveBeenLastCalledWith([]);
+    expect(ignoredNow.getState().size).toBe(0);
     expect(rule("underlinedText").dataset.status).toBe("warn");
   });
 

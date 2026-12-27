@@ -11,6 +11,7 @@ import {
 import { t } from "@webforge/i18n";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { BuildReportList } from "../editor/BuildReportList.js";
 import { SiteCheckToFixNote } from "../site-check/index.js";
 import type { LivePublish } from "./publish-flow.js";
 
@@ -154,6 +155,9 @@ export function PublishOutcomeDialogs({
                     showSiteCheck();
                   }}
                 />
+              )}
+              {live.leftOut !== undefined && (
+                <BuildReportList title={t("publish.live.leftOut")} {...live.leftOut} />
               )}
             </div>
           )}

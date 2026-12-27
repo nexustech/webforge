@@ -2,7 +2,7 @@ import { formatFileSize, plural } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import { type ColorRole, elementAt, type MenuItem, type SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
-import { type ComponentLibrary, leftOutBy } from "@webforge/site-components";
+import { type ComponentLibrary, type LeftOutReason, leftOutBy } from "@webforge/site-components";
 import { COLOUR_ROLE_KEYS } from "@webforge/themes";
 import { elementPlaceName, ON_PAGE, pageName, quotablePageName } from "../editor/element-place.js";
 import { imageFileName } from "../editor/image-file-name.js";
@@ -113,6 +113,19 @@ const DETAIL_WORDS: ShortfallWords = {
   },
 };
 
+/** Why an item won't be on the website (#2937), by its reason: `untrusted` is never a finding. */
+const LEFT_OUT_WORDS = {
+  values: "siteCheck.detail.leftOut.nothingShown",
+  empty: "siteCheck.detail.leftOut.nothingShown",
+  code: "siteCheck.detail.leftOut.code",
+  "loose-list-item": "siteCheck.detail.leftOut.looseListItem",
+  "loose-table-part": "siteCheck.detail.leftOut.looseTablePart",
+  "loose-in-table": "siteCheck.detail.leftOut.looseInTable",
+  "too-many-classes": "siteCheck.detail.leftOut.tooManyClasses",
+  newer: "siteCheck.detail.leftOut.newer",
+  unknown: "siteCheck.detail.leftOut.unknown",
+} as const satisfies Record<Exclude<LeftOutReason, "untrusted">, string>;
+
 /**
  * What else the panel says of `finding`, in `site`, whose components are `library`: a ratio (in Advanced mode), a size; `undefined`
  * when nothing. Simple mode shows no ratio and no file name (UI rules §8.3, #1738).
@@ -183,6 +196,9 @@ export function describeDetail(
       : t("siteCheck.detail.leftOutSection", {
           section: elementName(target, library, site.sharedSections),
         });
+  }
+  if (typeof values.leftOut === "string" && Object.hasOwn(LEFT_OUT_WORDS, values.leftOut)) {
+    return t(LEFT_OUT_WORDS[values.leftOut as keyof typeof LEFT_OUT_WORDS]);
   }
   // The section a link goes to that is set to Don't publish (#2872), by its name in Layers.
   if (typeof values.hiddenOn === "string" && typeof values.hiddenId === "string") {

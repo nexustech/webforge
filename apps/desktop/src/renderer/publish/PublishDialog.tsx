@@ -16,7 +16,7 @@ import {
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, plural, reason, t } from "@webforge/i18n";
 import { PUBLISH_DESTINATIONS_MAX, type PublishDestination } from "@webforge/model";
-import { ChevronDownIcon, EyeOffIcon } from "lucide-react";
+import { ChevronDownIcon, EyeOffIcon, type LucideIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { ConnectionResult, ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
@@ -57,10 +57,22 @@ export type PublishDialogApi = Pick<
  */
 type Unpublished = { readonly count: number; readonly show?: (() => void) | undefined };
 
+/**
+ * How many items of the open site its build will leave out (#2937), as far as is known, whether
+ * that's still being found out, and **Show in Site Check**, which lists them.
+ */
+type LeftOut = {
+  readonly count: number;
+  readonly checking: boolean;
+  readonly show: () => void;
+};
+
 export type PublishDialogProps = {
   readonly open: boolean;
   /** What won't be on the website (#1512): said under the description while there's any. */
   readonly unpublished?: Unpublished | undefined;
+  /** What the build will leave out (#2937): said under the destinations. None for a saved version. */
+  readonly leftOut?: LeftOut | undefined;
   /**
    * The name of the saved version the destinations republish (4.6b), shown in the title, each
    * one's Publish becoming Republish; the open site is published when left out.
@@ -99,38 +111,34 @@ const ADD_BUTTON = "[data-destination-add]";
 type ReturnTo = { readonly marks: readonly string[]; readonly after: number };
 
 /**
- * What won't be on the website (#1512): how many elements aren't published, and **Show**, which
- * closes the dialog and selects the first. A saved version's has no **Show**.
+ * A line on what won't be on the website: elements that aren't published (#1512), or items a build
+ * leaves out (#2937). Its button, if any, closes the dialog and shows them.
  */
-function UnpublishedLine({
-  unpublished,
-  version,
-  onShow,
+function NotOnWebsiteLine({
+  icon: Icon,
+  text,
+  show,
+  onClose,
 }: {
-  readonly unpublished: Unpublished;
-  readonly version: boolean;
-  readonly onShow: () => void;
+  readonly icon: LucideIcon;
+  readonly text: string;
+  readonly show: { readonly label: string; readonly run: () => void } | undefined;
+  readonly onClose: () => void;
 }) {
-  const { count, show } = unpublished;
   return (
-    <div
-      data-publish-unpublished=""
-      className="flex items-center gap-2 text-sm text-muted-foreground"
-    >
-      <EyeOffIcon className="size-4 shrink-0" aria-hidden />
-      <p className="min-w-0 flex-1">
-        {plural(version ? "publish.unpublished.version" : "publish.unpublished", count)}
-      </p>
+    <div data-not-on-website="" className="flex items-center gap-2 text-sm text-muted-foreground">
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1">{text}</p>
       {show === undefined ? null : (
         <Button
           variant="outline"
           size="sm"
           onClick={() => {
-            onShow();
-            show();
+            onClose();
+            show.run();
           }}
         >
-          {t("publish.unpublished.show")}
+          {show.label}
         </Button>
       )}
     </div>
@@ -142,16 +150,16 @@ const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Starts the dialog's focus where it started before the line about what isn't published (#1512):
- * on the first thing past it, so Enter as it opens never closes it with **Show**. Without the line,
- * the dialog's own first focus.
+ * Starts the dialog's focus where it started before the lines about what won't be on the website
+ * (#1512, #2937): on the first thing past them, so Enter as it opens never closes it with **Show**.
+ * Without either line, the dialog's own first focus.
  */
-function focusPastUnpublished(event: Event): void {
+function focusPastNotes(event: Event): void {
   const content = event.target;
   if (!(content instanceof HTMLElement)) return;
-  if (content.querySelector("[data-publish-unpublished]") === null) return;
+  if (content.querySelector("[data-not-on-website]") === null) return;
   const first = [...content.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
-    (element) => element.closest("[data-publish-unpublished]") === null,
+    (element) => element.closest("[data-not-on-website]") === null,
   );
   if (first === undefined) return;
   event.preventDefault();
@@ -203,6 +211,7 @@ function primaryOf(
 export function PublishDialog({
   open,
   unpublished,
+  leftOut,
   republishing,
   publish,
   netlify,
@@ -338,7 +347,7 @@ export function PublishDialog({
           onOpenAutoFocus={(event) => {
             const primary = content.current?.querySelector<HTMLElement>(PRIMARY);
             focusPrimary.current = primary === null || primary === undefined;
-            if (focusPrimary.current) return focusPastUnpublished(event);
+            if (focusPrimary.current) return focusPastNotes(event);
             event.preventDefault();
             primary?.focus();
           }}
@@ -411,10 +420,21 @@ export function PublishDialog({
                 </DialogDescription>
               </DialogHeader>
               {unpublished === undefined || unpublished.count === 0 ? null : (
-                <UnpublishedLine
-                  unpublished={unpublished}
-                  version={republishing !== undefined}
-                  onShow={onClose}
+                <NotOnWebsiteLine
+                  icon={EyeOffIcon}
+                  text={plural(
+                    republishing === undefined
+                      ? "publish.unpublished"
+                      : "publish.unpublished.version",
+                    unpublished.count,
+                  )}
+                  show={
+                    unpublished.show && {
+                      label: t("publish.unpublished.show"),
+                      run: unpublished.show,
+                    }
+                  }
+                  onClose={onClose}
                 />
               )}
               <Loading busy={listed.status === "loading"} className="items-start">
@@ -459,6 +479,20 @@ export function PublishDialog({
                     />
                   ))}
                 </ul>
+              )}
+              {/* Under the destinations, so none of their buttons moves when it comes. */}
+              {leftOut === undefined ? null : (
+                <Loading busy={leftOut.checking && leftOut.count === 0} className="items-start">
+                  {t("publish.leftOut.checking")}
+                </Loading>
+              )}
+              {leftOut === undefined || leftOut.count === 0 ? null : (
+                <NotOnWebsiteLine
+                  icon={TriangleAlertIcon}
+                  text={plural("publish.leftOut", leftOut.count)}
+                  show={{ label: t("siteCheck.report.show"), run: leftOut.show }}
+                  onClose={onClose}
+                />
               )}
               <DialogFooter>
                 {listed.status === "failed" || none ? null : (

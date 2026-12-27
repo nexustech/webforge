@@ -105,6 +105,8 @@ export const SiteCheckIgnored = defineService<{
   readonly save: (ignored: readonly string[]) => Promise<boolean>;
   /** Says a change wasn't remembered, once Site Check has put the list back as it was (#2077). */
   readonly putBack: () => void;
+  /** What's ignored now, as Site Check keeps it: what Publish counts leaves it out too (#2937). */
+  readonly now: StoreApi<ReadonlySet<string>>;
 }>("siteCheckIgnored");
 
 /**
