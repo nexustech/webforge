@@ -96,7 +96,7 @@ So:
 
 - **Each component's descriptor** (label, fields, defaults) **is stored in the site file** (point 6). The editor learns a component's shape without running its code.
 - **The editor shows at once, with a placeholder** for any component not drawn yet, or marked failing.
-- **No draw blocks start-up, the opening of a site, an export or a preview.** A component that can't be drawn when an export needs it is a failure in the export report, and its HTML is left out of the site.
+- **No draw blocks start-up, the opening of a site, an export or a preview.** A component that can't be drawn when an export needs it is a failure in the export report, and its HTML is left out of the site. _Amended 27 Dec 2026 (#2163): an export and a publish wait for their draws, and stop if one can't be made just then: see [the last amendment](#amendment-27-dec-2026-625-2163-a-drawing-in-an-export-a-preview-and-a-publish)._
 - **The descriptor is read when the source changes:** the hidden view evaluates `defineCustomComponent`'s result once, and the descriptor is stored with the source in the same history step.
 
 ### 5. The way back: a request to the view's own scheme
@@ -384,7 +384,7 @@ Measured in CI, on unpackaged Electron (24 Dec 2026):
 - **It's written in an element of its own,** a `<section>` or a `<div>`, which keeps in its margins and what it places (`relative isolate flow-root`). On the canvas `contain: layout` also keeps in a part fixed to the window, so it can't cover the editor's page.
 - **A drawing waits for the CSS its classes need,** a second at the most for each element, so it's never seen unstyled first. Its classes are compiled at once, or together with others' as soon as a compile under way ends.
 - **An element with nothing to show says why in its place:** not drawn yet, code not confirmed, values it can't be drawn with, its code at fault, a newer version's, or nothing left once cleaned. Main's own trouble (a view or the compiler that didn't start) is none of these: the last drawing stays, and it's asked for once more after a minute, then as the page changes.
-- **A website still leaves them out,** and an export's report says so, until C5 (#2163).
+- **A website has them since C5** (#2163): [the last amendment](#amendment-27-dec-2026-625-2163-a-drawing-in-an-export-a-preview-and-a-publish) says how.
 
 ## Amendment, 27 Dec 2026 (6.25, #2163): pictures, links and rich text in a drawing
 
@@ -408,3 +408,17 @@ Point 7 as built. It says how a value that needs the site's files or pages gets 
 - **Clips aren't supported.** `<clipPath>` stays out of the cleaning, as clips that clip each other keep Chromium drawing without end and no rule against that holds (PR 2962). A clipped shape shows uncut on the canvas and on the website, which the contract says and #2166's check names.
 - **`<button>` and the behaviours' `data-wf-*`** come with those behaviours (C6, #2164).
 - **A field in a list's item** will be named `list/item/field` (#2942), which no field's name can be, so today's names stay as they are.
+
+## Amendment, 27 Dec 2026 (6.25, #2163): a drawing in an export, a preview and a publish
+
+- **Main draws them before the build,** in the same hidden view as the canvas's, one element at a time and those alike once. A drawing is handed to the build's worker by what it was drawn from: the component and its fields' values. The worker runs none of the site's code, and takes no drawing from the editor.
+- **Main draws only what its owner trusts** (ADR 0019). A preview, an export and a publish each leave out one whose code isn't kept, and its source goes to no worker.
+- **Two ways of having no drawing are told apart:**
+  - **The component's own doing** (its code, its values, a newer contract, code not kept, or nothing to show) leaves it out, and the export's report says why.
+  - **Webforge's own trouble,** such as a view that didn't start, is tried twice. Then an export or a publish stops, so a live site never loses a section by accident, while a preview goes on without it.
+- **The worker checks each drawing again,** whatever main checked, before it's in a page:
+  - it's cleaned (point 7);
+  - its classes go through the check the canvas uses, by what each compiles to, and those refused are taken out;
+  - it's read as a browser reads it, with `parse5`, in a section, a list's item and a table's cell. One that doesn't stay in its own element is left out, as a browser moves such markup and could end the page's own element with it. `parse5` only checks: the HTML written is the cleaned text. It loads at the first build that has a component, never at start-up.
+- **A list's item in no list, or a table's part in no table, is refused wherever the component is,** though it does harm only inside a list or a table, as an element can be moved. The canvas and the report say which it is; the contract gives the fix.
+- **What reaches out of a component's place is cut on the website as on the canvas,** 40 px past its edge, so a shadow shows. Safari has no `overflow-clip-margin`, so a shadow is cut at the edge there.

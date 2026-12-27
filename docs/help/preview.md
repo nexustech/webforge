@@ -4,7 +4,7 @@ id: preview
 title: Preview
 summary: See your site in your web browser and on your phone, as visitors will, while you edit, and save a page as an image or a PDF.
 related: [export, site-check, custom-code, pages, layers]
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Preview
@@ -33,7 +33,7 @@ The preview shows your website as it will be published, but it shows your [draft
 
 Anything set to **Don't publish** in [Layers](layers.md#what-you-can-do) isn't in the preview, as it won't be on your website. When the page has any, **Opened in your browser** says how many items it leaves out, and stays until you close it. Click **Show** there to select the first on the page. Anything you **Hide while editing** is in the preview, as it is on your website.
 
-An item (a section or an element) this version of {appName} can't show, such as one added by a newer version, isn't in the preview either, as it won't be in an export. See [An item that can't be shown](elements.md#an-item-that-cant-be-shown).
+An item (a section or an element) this version of {appName} can't show, such as one added by a newer version, isn't in the preview either, as it won't be in an export. See [An item that can't be shown](elements.md#an-item-that-cant-be-shown). Nor is a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) that can't be shown. If one is missing from the preview but shows on the page, preview again: {appName} may not have been able to draw it just then.
 
 ## On your phone
 
