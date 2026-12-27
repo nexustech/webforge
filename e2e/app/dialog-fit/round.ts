@@ -237,8 +237,11 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
   return [title, check];
 }
 
-/** Rule 6: `context`'s title bar fits as it is now, or as {@link KNOWN_FAULTS} has it for `name`. */
-async function expectTitleBarFits(name: string, { page, round }: Context): Promise<void> {
+/**
+ * Rule 6: `context`'s title bar fits as it is now, or as {@link KNOWN_FAULTS} has it for `name`.
+ * Returns what its search box has over its least, in px.
+ */
+async function expectTitleBarFits(name: string, { page, round }: Context): Promise<number> {
   let faults: FitFault[] = [];
   let spare = 0;
   await expect
@@ -250,9 +253,8 @@ async function expectTitleBarFits(name: string, { page, round }: Context): Promi
     })
     .toBe(0)
     .catch(() => undefined);
-  // How near each fold is to its limit, which differs by system: its type is wider on Linux.
-  console.log(`[dialog-fit] ${name}: ${spare.toFixed(1)} px of the search box to spare`);
   expectFaults(name, round, faults);
+  return spare;
 }
 
 /**
@@ -387,17 +389,18 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   await connectAiApp(context);
 
   const widths = await foldWidths(page);
-  console.log(`[dialog-fit] ${round.name}: at ${widths.join(", ")} px`);
   const sweep = async (status: string, at: readonly number[]) => {
     for (const level of LEVELS) {
       await sizeWindow(app, page, round);
       await switchTo(context, level);
+      const spares: string[] = [];
       for (const width of at) {
         await sizeWindow(app, page, { ...round, width });
-        await expectTitleBarFits(
+        const spare = await expectTitleBarFits(
           `the title bar in ${level} mode, “${status}”, ${width} px wide`,
           context,
         );
+        spares.push(`${width}: ${spare.toFixed(1)}`);
         const banner = page.getByRole("banner");
         // macOS's menus are in the system's menu bar (LF-13).
         if (width === OPENS_AT && process.platform !== "darwin") {
@@ -409,6 +412,8 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
           await expect(banner.getByRole("button", { name: "Stop Phone Preview" })).toBeVisible();
         }
       }
+      // How near its limit each fold is, which differs by system: Linux's type is wider.
+      console.log(`[dialog-fit] ${level}, “${status}”, px to spare at ${spares.join(", ")}`);
     }
   };
   await sweep("Not saved", [round.width, ...widths]);
