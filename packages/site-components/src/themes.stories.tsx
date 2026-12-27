@@ -143,6 +143,37 @@ function ownColoursPage(): string {
   );
 }
 
+/**
+ * What a theme with outlined buttons draws on a Background someone chose (#2979): a List's icon and
+ * buttons on each theme colour, and a Call to action's banner on one and on a surface, which cover
+ * the dark band the theme colours it for.
+ */
+function onBackgroundsPage(): string {
+  const { header, footer } = starterLayout("Rosa's Bakery");
+  return laidOut(
+    header,
+    [
+      ...["primary", "secondary", "accent", "neutral"].map((lookBackground) =>
+        node("Section", `on-${lookBackground}`, {
+          lookBackground,
+          content: [
+            node("List", `list-${lookBackground}`, {
+              icon: "check",
+              items: [node("ListItem", `item-${lookBackground}`, { text: "Fresh every morning" })],
+            }),
+            node("Button", `main-${lookBackground}`, { label: "Book now" }),
+            node("Button", `filled-${lookBackground}`, { label: "Order bread", style: "filled" }),
+          ],
+        }),
+      ),
+      ...["primary", "base-200"].map((lookBackground) =>
+        node("CallToAction", `banner-${lookBackground}`, { variant: "banner", lookBackground }),
+      ),
+    ],
+    footer,
+  );
+}
+
 /** A small site for the page to be part of: its name in Site Settings, and a menu. */
 const SAMPLE_CONTEXT: RenderContext = {
   ...EDITOR_RENDER_CONTEXT,
@@ -232,6 +263,12 @@ export const Playground: Story = pageOf("playground");
 export const OwnColoursReversed: Story = {
   name: "Your colours, reversed",
   render: () => <ThemedPage preset={OWN_COLOURS_THEME.preset} page={ownColoursPage()} />,
+};
+
+/** Buttons and marks on a chosen Background, in a theme whose main buttons are outlined (#2979). */
+export const OutlinedOnBackgrounds: Story = {
+  name: "Outlined buttons on Backgrounds",
+  render: () => <ThemedPage preset="atelier" page={onBackgroundsPage()} />,
 };
 
 /**

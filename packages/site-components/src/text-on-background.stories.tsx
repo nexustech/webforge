@@ -108,25 +108,6 @@ export const ButtonsAndMarks: Story = {
   },
 };
 
-/** The same in a theme whose main buttons are outlined. */
-export const OutlinedButtonsAndMarks: Story = {
-  args: ButtonsAndMarks.args,
-  globals: { theme: "atelier" },
-};
-
-/** A Call to action's banner on a Background, which covers the dark band the theme colours it for. */
-export const Banners: Story = {
-  args: {
-    nodes: ["primary", "base-200"].map((lookBackground) =>
-      node("CallToAction", `banner-${lookBackground}`, {
-        lookBackground,
-        buttonLink: { kind: "url", href: "https://example.com/" },
-      }),
-    ),
-  },
-  globals: { theme: "atelier" },
-};
-
 /** The same over a picture with a Neutral overlay, whose text colour they take. */
 export const OverAPicture: Story = {
   args: {
