@@ -2,9 +2,8 @@ import type { Page } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { answerInMain } from "./main-answers.js";
 import { chooseFromMenu, findMenuItem, hasMenuItem } from "./menus.js";
-import { saveStatus } from "./save-status.js";
+import { failSaves, holdSaves, saveStatus } from "./save-status.js";
 import { clickSettled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -179,8 +178,7 @@ test.describe("Undo History and Undo toasts", () => {
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
     const saved = await places();
 
-    const COMMIT = "project:commit";
-    const letGo = await answerInMain(app, COMMIT, { held: true });
+    const letGo = await holdSaves(app);
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
     expect(await places()).toEqual(saved);
@@ -188,9 +186,7 @@ test.describe("Undo History and Undo toasts", () => {
     await letGo();
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
 
-    const savesAgain = await answerInMain(app, COMMIT, {
-      answer: { status: "failed", reason: "no-copy" },
-    });
+    const savesAgain = await failSaves(app);
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
     expect(await places()).toEqual(saved);

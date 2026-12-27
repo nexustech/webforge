@@ -26,29 +26,25 @@ export async function answerInMain(
       type Handler = (...args: unknown[]) => unknown;
       const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })
         ._invokeHandlers;
-      const global = globalThis as { e2eOwnHandlers?: Map<string, Handler> };
+      const global = globalThis as {
+        e2eOwnHandlers?: Map<string, Handler>;
+        e2eHeld?: { channel: string; resolve: () => void }[];
+      };
       const own = global.e2eOwnHandlers?.get(channel) ?? handlers?.get(channel);
       if (handlers === undefined || own === undefined) {
         throw new Error(`Electron's table of handlers has changed, or nothing answers ${channel}`);
       }
       global.e2eOwnHandlers = new Map([...(global.e2eOwnHandlers ?? []), [channel, own]]);
-      const released = globalThis as { e2eHeld?: { channel: string; resolve: () => void }[] };
-      handlers.set(
-        channel,
-        "held" in how
-          ? async (...args: unknown[]) => {
-              await new Promise<void>((resolve) => {
-                released.e2eHeld = [...(released.e2eHeld ?? []), { channel, resolve }];
-              });
-              return "answer" in how ? how.answer : own(...args);
-            }
-          : "answer" in how
-            ? () => how.answer
-            : async (...args: unknown[]) => {
-                await new Promise((resolve) => setTimeout(resolve, how.holdMs));
-                return own(...args);
-              },
-      );
+      handlers.set(channel, async (...args: unknown[]) => {
+        if ("held" in how) {
+          await new Promise<void>((resolve) => {
+            global.e2eHeld = [...(global.e2eHeld ?? []), { channel, resolve }];
+          });
+        } else if ("holdMs" in how) {
+          await new Promise((resolve) => setTimeout(resolve, how.holdMs));
+        }
+        return "answer" in how ? how.answer : own(...args);
+      });
     },
     { channel, how },
   );
@@ -61,14 +57,16 @@ export function mainAnswersAgain(app: WebforgeApp, channel: string): Promise<voi
     type Handler = (...args: unknown[]) => unknown;
     const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })
       ._invokeHandlers;
-    const global = globalThis as { e2eOwnHandlers?: Map<string, Handler> };
+    const global = globalThis as {
+      e2eOwnHandlers?: Map<string, Handler>;
+      e2eHeld?: { channel: string; resolve: () => void }[];
+    };
     const own = global.e2eOwnHandlers?.get(channel);
     if (handlers !== undefined && own !== undefined) handlers.set(channel, own);
     global.e2eOwnHandlers?.delete(channel);
     // Those held are answered now.
-    const released = globalThis as { e2eHeld?: { channel: string; resolve: () => void }[] };
-    const held = released.e2eHeld ?? [];
-    released.e2eHeld = held.filter((each) => each.channel !== channel);
+    const held = global.e2eHeld ?? [];
+    global.e2eHeld = held.filter((each) => each.channel !== channel);
     for (const each of held) if (each.channel === channel) each.resolve();
   }, channel);
 }

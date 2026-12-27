@@ -4,15 +4,13 @@ import { timeForRun } from "../budget.js";
 import { editor, sideTab } from "../editor.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "../fits.js";
 import { chooseFromMenu } from "../menus.js";
-import { pressSave, saveStatus } from "../save-status.js";
+import { failSaves, holdSaves, pressSave, saveStatus } from "../save-status.js";
 import {
   CASES,
   type Context,
   connectAiApp,
   type FitCase,
   type FitWindow,
-  failSaves,
-  holdSaves,
   nameIn,
 } from "./cases.js";
 import { ROUNDS, type Round } from "./rounds.js";

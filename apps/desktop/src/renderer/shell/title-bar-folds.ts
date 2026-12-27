@@ -27,6 +27,9 @@ export type TitleBarFold = {
   readonly folded: string;
 };
 
+/** One thing that folds away altogether: what it does is in a menu. */
+type Unfolding = Omit<TitleBarFold, "folded">;
+
 /** The phone preview's cue: its words and Stop, to its icon (#1438). Longer beside "Advanced". */
 const PHONE_CUE = {
   simple: {
@@ -74,19 +77,19 @@ const WORDS = {
 const NEW_AND_OPEN = {
   simple: { from: 818, whole: "hidden @min-[818px]/title-bar:contents" },
   advanced: { from: 1160, whole: "hidden @min-[1160px]/title-bar:contents" },
-} as const satisfies Record<EditorLevel, Omit<TitleBarFold, "folded">>;
+} as const satisfies Record<EditorLevel, Unfolding>;
 
 /** The three panel buttons, into the Panels menu (#1195). */
 const PANEL_BUTTONS = {
   from: 818,
   whole: "hidden @min-[818px]/title-bar:contents",
-} as const satisfies Omit<TitleBarFold, "folded">;
+} as const satisfies Unfolding;
 
 /** Undo's latest steps, into Undo History (#1749). */
 const UNDO_STEPS = {
   simple: { from: 720, whole: "hidden @min-[720px]/title-bar:contents" },
   advanced: { from: 760, whole: "hidden @min-[760px]/title-bar:contents" },
-} as const satisfies Record<EditorLevel, Omit<TitleBarFold, "folded">>;
+} as const satisfies Record<EditorLevel, Unfolding>;
 
 /**
  * The Panels menu itself, while the panel buttons are folded into it: in Advanced mode it goes
@@ -98,7 +101,7 @@ const PANELS_MENU = {
     from: 725,
     whole: "hidden @min-[725px]/title-bar:contents @min-[818px]/title-bar:hidden",
   },
-} as const satisfies Record<EditorLevel, Omit<TitleBarFold, "folded">>;
+} as const satisfies Record<EditorLevel, Unfolding>;
 
 /** The room from which Preview and Export have their words, and Site Check may have its tips. */
 export const WORDS_FROM = WORDS.from;

@@ -550,14 +550,9 @@ export function titleBarLayout(page: Page, count: string, whole = count) {
       const check = [...header.querySelectorAll("button")].find((button) =>
         (button.getAttribute("aria-label") ?? "").startsWith("Site Check:"),
       );
-      // The short count, then the whole one, which goes where the bar folds it by its measure. One
-      // alone is told by what the button is named by: what it found, whole.
+      // The short count, then the whole one, which goes where the bar folds it by its measure.
       const parts = [...(check?.querySelectorAll<HTMLElement>("span") ?? [])];
-      const found = (check?.getAttribute("aria-label") ?? "").replace("Site Check: ", "");
-      let oneCount = false;
       parts.forEach((part, index) => {
-        part.dataset.e2eOwn ??= part.textContent;
-        if (parts.length === 1 && part.dataset.e2eOwn === found) oneCount = true;
         part.textContent = index === 0 ? shown.count : shown.whole;
       });
       // The bar fits itself to them a frame or two later, and to a window just resized.
@@ -630,7 +625,10 @@ export function titleBarLayout(page: Page, count: string, whole = count) {
         furthest: furthest?.getAttribute("aria-label") ?? furthest?.textContent ?? "",
         overlaps,
         /** Whether Site Check has only one count here, so its longest can't be put in its place. */
-        oneCount: oneCount && shown.whole !== shown.count,
+        oneCount:
+          check !== undefined &&
+          shown.whole !== shown.count &&
+          !(check.getAttribute("aria-label") ?? "").includes(" · "),
         scrollWidth: header.scrollWidth,
         clientWidth: header.clientWidth,
       };

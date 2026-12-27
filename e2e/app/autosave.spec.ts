@@ -9,8 +9,7 @@ import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { type LargeSiteEdits, largeSiteEdits } from "./large-site.js";
 import type { WebforgeApp } from "./launch.js";
-import { answerInMain } from "./main-answers.js";
-import { IDLE_MS, pressSave, saveStatus } from "./save-status.js";
+import { failSaves, holdSaves, IDLE_MS, pressSave, saveStatus } from "./save-status.js";
 import { settled } from "./settled.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -435,8 +434,7 @@ test.describe("autosave", () => {
     page,
   }) => {
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", UNTIL_SAVED);
-    const failed = { answer: { status: "failed", reason: "no-copy" } };
-    const letGo = await answerInMain(app, "project:commit", { held: true, ...failed });
+    const letGo = await holdSaves(app, { thenRefused: true });
     await typeIntoHeading(page, " today");
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
     // In an edited heading the key is the page's: the button in the title bar opens the same box.
@@ -450,7 +448,7 @@ test.describe("autosave", () => {
 
     // Refused, and any save after it, which would show "Saved" again.
     await letGo();
-    await answerInMain(app, "project:commit", failed);
+    await failSaves(app);
     // Behind the dialog, which hides the title bar from a screen reader: found by its attribute.
     await expect(page.locator('[data-status="error"]')).toHaveCount(1, { timeout: 15_000 });
     expect(await search.boundingBox()).toEqual(before);

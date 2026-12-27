@@ -73,7 +73,7 @@ export function CommandButton({
       ? (command.fullLabel ?? command.label)
       : t("shell.withStatus", { name: command.label, status });
   const tip = withKeys(name, command.shortcut);
-  const shown = text ?? status;
+  const shown = text ?? (short ? command.shortStatus : undefined) ?? status;
   // On a narrow title bar, the part of the status that most needs doing (#1166): "12 to fix".
   const narrow = alwaysText && text === undefined ? command.shortStatus : undefined;
 
@@ -98,8 +98,8 @@ export function CommandButton({
       {icon}
       {narrow !== undefined && narrow !== shown ? (
         <>
-          <span className={short ? undefined : words.folded}>{narrow}</span>
-          {short ? null : <span className={words.whole}>{shown}</span>}
+          <span className={words.folded}>{narrow}</span>
+          <span className={words.whole}>{shown}</span>
         </>
       ) : shown === undefined ? null : (
         <span className={alwaysText ? undefined : words.whole}>{shown}</span>
