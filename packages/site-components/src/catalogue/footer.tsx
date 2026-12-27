@@ -40,7 +40,7 @@ const linksOf = (items: readonly NavItem[]): NavLink[] =>
   items.flatMap((item) => ("children" in item ? item.children : [item]));
 
 /** The page ids a pages field holds (HF-8), whatever a file holds there. */
-const pageIdsOf = (value: unknown): ReadonlySet<string> =>
+export const pageIdsOf = (value: unknown): ReadonlySet<string> =>
   new Set(Array.isArray(value) ? value.filter((id) => typeof id === "string") : []);
 
 /**

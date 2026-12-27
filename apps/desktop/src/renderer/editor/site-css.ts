@@ -1,4 +1,4 @@
-import type { CanvasEngine, Unsubscribe } from "@webforge/engine";
+import type { CanvasContextPart, CanvasEngine, Unsubscribe } from "@webforge/engine";
 import type { ReadonlyStore } from "@webforge/history";
 import {
   anchorsIn,
@@ -6,9 +6,12 @@ import {
   cssVariablesUsed,
   eachNode,
   expandSharedCopies,
+  type ItemValue,
   isSharedCopy,
+  mediaIdSchema,
   type NodeDoc,
   type PageId,
+  type SiteCollection,
   type SiteDoc,
   unescapeHtml,
 } from "@webforge/model";
@@ -21,6 +24,9 @@ import {
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
   fillClasses,
+  type NavLink,
+  POSTS_PER_PAGE,
+  pageIdsOf,
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
@@ -112,40 +118,135 @@ const PLACEHOLDER_IMAGE: ResolvedImage = {
   alt: "",
 };
 
+/** The post the collected classes' Blog holds, by field: one of each kind of value. */
+const PLACEHOLDER_POST: Readonly<Record<string, ItemValue>> = {
+  title: { kind: "text", text: "Post" },
+  date: { kind: "date", date: "2026-01-01" },
+  summary: { kind: "text", text: "Summary" },
+  picture: { kind: "image", mediaId: mediaIdSchema.parse("picture") },
+  tags: { kind: "tags", tags: [{ name: "Tag", path: "blog/tag/tag" }] },
+};
+
+/** A Blog of `count` posts, all {@link PLACEHOLDER_POST}. */
+const blogOf = (count: number): SiteCollection => ({
+  id: "blog",
+  name: "Blog",
+  folder: "blog",
+  items: Array.from({ length: count }, (_, index) => ({
+    pageId: `post-${index}`,
+    path: `blog/post-${index}`,
+    values: PLACEHOLDER_POST,
+  })),
+});
+
 /**
- * What classes are collected with (#371): the editor's context, rendered twice, once with every
- * placed image resolving and once with none, an Image without one showing its hint either way. The
- * canvas can show an element either way at any moment (an image picked, or removed from Media, or a
- * new Gallery image), so both are compiled before it does. With the editor's context alone, images
- * rendered nothing, so none of their classes were compiled. Only whether an image resolves changes
- * an element's classes, never which image or its alt text, so a change to Media collects nothing
- * again. The first has a logo too, for the Header's (HF-1), so choosing one collects nothing again,
- * and a logo for dark backgrounds on a joined Header over a dark colour (HH-2), which a Header that
- * stays at the top swaps for the logo once scrolled: its classes are collected with the logo's.
- * The second draws a Header joined to its first section (HH-1) as joined, with the classes of its
- * own it then has; the section's text colours it takes are the section's, and its room for the
- * Header is in `BOX_CLASS_SAFELIST`, so a page whose first section changes collects nothing again.
- * A top padding in px has no class there (C4a): each px top collected adds its own room for the
- * Header (`underHeaderPxClasses`), whichever section it is.
+ * Each part of what the canvas draws the site with, `filled` in and `empty`: what an element shows
+ * with it and without (#371, #2955). A side left out has the part as {@link EDITOR_RENDER_CONTEXT}
+ * has it, if at all; the last parts leave out both, with why they change no class here. A part added
+ * to what the canvas sets fails to compile until it's in this table.
  */
-const CLASS_CONTEXTS: readonly RenderContext[] = [
-  {
-    ...EDITOR_RENDER_CONTEXT,
-    image: () => PLACEHOLDER_IMAGE,
-    emptyImage: () => "",
-    logo: "logo",
-    logoOnDark: "logo",
-    darkGrounds: { colors: ["neutral"], inverse: [] },
-    joinedHeader: { section: "", inverse: false, text: "", grounds: ["neutral"] },
+export const PARTS: {
+  readonly [Part in CanvasContextPart]: {
+    readonly filled?: RenderContext[Part];
+    readonly empty?: RenderContext[Part];
+  };
+} = {
+  image: { filled: () => PLACEHOLDER_IMAGE, empty: () => null },
+  emptyImage: { filled: () => "", empty: () => "" },
+  // The Header's logo (HF-1), and the one for dark backgrounds on a joined Header over a dark
+  // colour (HH-2), which a Header that stays at the top swaps for the logo once scrolled.
+  logo: { filled: "logo" },
+  logoOnDark: { filled: "logo" },
+  darkGrounds: { filled: { colors: ["neutral"], inverse: [] } },
+  // A Header joined to its first section (HH-1), with the classes of its own it then has, and one
+  // on its own band above a section that fills the window (HH-4). The section's text colours it
+  // takes are the section's, and the section's room for it is in `BOX_CLASS_SAFELIST`.
+  joinedHeader: { filled: { section: "", inverse: false, text: "", grounds: ["neutral"] } },
+  belowHeader: { empty: "below" },
+  // A phone number and an email address that work, as Contact buttons draw only for those.
+  setting: {
+    filled: (key) => (key === "contact.email" ? "a@example.com" : "+441632960000"),
+    empty: () => undefined,
   },
-  // A Header joined to a first section (HH-1) has classes of its own: the section's are its own.
-  {
-    ...EDITOR_RENDER_CONTEXT,
-    image: () => null,
-    emptyImage: () => "",
-    joinedHeader: { section: "", inverse: false, text: "", grounds: [] },
+  emptySetting: { empty: () => "" },
+  openingHours: { filled: [{ days: ["mon"], opens: "09:00", closes: "17:00" }] },
+  socialProfiles: { filled: [{ network: "facebook", url: "https://example.com" }] },
+  socialHint: { empty: () => "" },
+  formService: { filled: { kind: "formspree", formId: "abcd" } },
+  formHint: { empty: () => "" },
+  elementHint: { empty: () => "" },
+  // A page, a button and a submenu, the page shown among each.
+  navigation: {
+    filled: [
+      { label: "Page", href: "#", current: true },
+      { label: "Button", href: "#", current: true, button: true },
+      {
+        label: "Submenu",
+        current: true,
+        children: [
+          { label: "Page", href: "#", current: true },
+          { label: "Other", href: "#", current: false },
+        ],
+      },
+    ],
+    empty: [],
   },
-];
+  // More posts than one of the Blog's own pages lists, so it links to the older ones.
+  posts: { filled: () => blogOf(POSTS_PER_PAGE + 1), empty: () => blogOf(0) },
+  // On a post, and on a page that isn't one, where what is bound to a post shows its own text.
+  item: { filled: (field) => PLACEHOLDER_POST[field] },
+  pageAddress: { filled: "https://example.com" },
+  // The hint for a field the post hasn't filled in, in the element that shows the field's value.
+  emptyItem: {},
+  // The pages a list's own fields choose, added as it is collected ({@link pageLinksOf}).
+  pageLinks: {},
+  // Words, and where a link goes: never how either looks.
+  siteText: {},
+  language: {},
+  link: {},
+  href: {},
+  // An attribute on an element, which the canvas's own CSS styles.
+  previews: {},
+  // A title's tag, not its classes.
+  pageHeading: {},
+  // The site's own, added as each list is collected (`listCollect`).
+  looks: {},
+  // Which section takes a short page's spare height, whose classes only the export draws.
+  striped: {},
+  ownMargins: {},
+  // The classes in what the site's own components drew come with it (`DrawnClasses`).
+  drawing: {},
+};
+
+/** The editor's context with {@link PARTS} as `side` has them. */
+export const contextWith = (side: "filled" | "empty"): RenderContext => ({
+  ...EDITOR_RENDER_CONTEXT,
+  // Each part under its own name, with a value of its type: `PARTS` is checked above.
+  ...(Object.fromEntries(
+    Object.entries(PARTS).flatMap(([part, values]) =>
+      values[side] === undefined ? [] : [[part, values[side]]],
+    ),
+  ) as Partial<RenderContext>),
+});
+
+/**
+ * What classes are collected with (#371, #2955): the editor's context, rendered twice, once with
+ * every part the canvas can fill in filled in, and once with none. The canvas can show an element
+ * either way at any moment (an image picked, or removed from Media, a first post added, a phone
+ * number typed), so both are compiled before it does. With the editor's context alone, an element
+ * without its images, posts or details rendered nothing, so none of its classes were compiled.
+ *
+ * They're constants, never the site's own: only whether a part is there changes an element's
+ * classes, never what it says, so a change to Media, the Blog or Site Settings collects nothing
+ * again. A page whose first section changes collects nothing again either, its Header collected
+ * joined and not. A top padding in px has no class in the safelist (C4a): each px top collected
+ * adds its own room for the Header (`underHeaderPxClasses`), whichever section it is.
+ *
+ * The canvas alone draws some of these classes (a hint's line, a button without its link), and a
+ * site may lack what others need, so {@link siteSelectors} counts a class as used that no exported
+ * page has: a rule in `custom.css` wrongly said to match nothing would be worse.
+ */
+const CLASS_CONTEXTS: readonly RenderContext[] = [contextWith("filled"), contextWith("empty")];
 
 /** The class names in static `html`, in order, repeats included. */
 export function classesOfHtml(html: string): string[] {
@@ -168,7 +269,7 @@ export const cssCandidates = (classes: readonly string[]): string[] =>
   [...new Set(classes)].filter((name) => name.length <= CANDIDATE_LENGTH_MAX).sort();
 
 /** The ids in static `html`, in order. */
-const idsOfHtml = (html: string): string[] =>
+export const idsOfHtml = (html: string): string[] =>
   [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
 
 /**
@@ -202,6 +303,20 @@ function classesOfOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): str
     .filter((name) => name !== "");
 }
 
+/**
+ * A link to each page the fields of `nodes` choose (a Footer's own small links, the pages its Menu
+ * links adds), as those draw only the links to them. From the nodes alone, whether the site has the
+ * page or not, so what's collected still changes only with the list.
+ */
+function pageLinksOf(nodes: readonly NodeDoc[], library: ComponentLibrary): NavLink[] {
+  const ids = [...eachNode(nodes)].flatMap(({ node }) =>
+    Object.entries(library.components[node.type]?.fields ?? {})
+      .filter(([, field]) => field.kind === "pages")
+      .flatMap(([name]) => [...pageIdsOf(node.props[name])]),
+  );
+  return [...new Set(ids)].map((pageId) => ({ pageId, label: "Page", href: "#", current: false }));
+}
+
 /** The classes and ids of `nodes` as they render, collected once for each list (see above). */
 function listCollect(
   nodes: readonly NodeDoc[],
@@ -214,10 +329,9 @@ function listCollect(
   const kept = keptCollect(nodes, library, looks);
   if (kept !== undefined) return kept;
   // Hidden elements too: the canvas shows them, dimmed, so it needs their styles (#142).
+  const own = { pageLinks: pageLinksOf(nodes, library), ...(looks === undefined ? {} : { looks }) };
   const html = CLASS_CONTEXTS.map((context) =>
-    renderNodesToHtml(nodes, library, looks === undefined ? context : { ...context, looks }, {
-      includeHidden: true,
-    }),
+    renderNodesToHtml(nodes, library, { ...context, ...own }, { includeHidden: true }),
   );
   const collected = {
     library,
@@ -327,10 +441,18 @@ const PAGE_SHELL = {
 } as const;
 
 /**
- * The classes and ids the site's pages, Header, Footer and shared sections have (6.8), and the page
- * template's, for
- * Site Check's rules of `custom.css` that match nothing. Renders what isn't collected yet, as
- * {@link siteClasses} does.
+ * What the pages the export writes for a Blog hold (6.10b, `withBlogPages`): the first page of its
+ * posts, with a link to the older ones. The others, and each tag's, are drawn with the same classes.
+ * The canvas shows none of them.
+ */
+const BLOG_PAGES: readonly NodeDoc[] = [
+  { type: "LatestPosts", props: { id: "blog-pages", page: 1 } },
+];
+
+/**
+ * The classes and ids the site's pages, Header, Footer and shared sections have (6.8), the pages
+ * the export writes for a Blog (#2955), and the page template's, for Site Check's rules of
+ * `custom.css` that match nothing. Renders what isn't collected yet, as {@link siteClasses} does.
  */
 export function siteSelectors(
   site: SiteDoc,
@@ -338,7 +460,8 @@ export function siteSelectors(
 ): UsedSelectors {
   const classes = new Set<string>([...PAGE_SHELL.classes, ...SPARE_HEIGHT_CLASSES]);
   const ids = new Set<string>(PAGE_SHELL.ids);
-  for (const nodes of siteLists(site)) {
+  const blogPages = Object.keys(site.collections).length === 0 ? [] : [BLOG_PAGES];
+  for (const nodes of [...siteLists(site), ...blogPages]) {
     const collected = listCollect(nodes, session, site.theme.looks);
     for (const name of collected.classes) classes.add(name);
     for (const id of collected.ids) ids.add(id);
