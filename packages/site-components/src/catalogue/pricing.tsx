@@ -1,12 +1,20 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
-import { nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
+import { type ImageValue, nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
 import { type ReactNode, useContext } from "react";
 import { flippedCard } from "../card-colours.js";
-import { CARD_ROWS } from "../card-rows.js";
+import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
+import {
+  contentWidthClass,
+  defineSection,
+  SectionWidthContext,
+  TEXT_FIELD,
+  TITLE_FIELD,
+} from "../frame.js";
+import { isIconName, LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
+import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createFactsContext, createItemsContext, starterItems } from "../section-items.js";
 import {
@@ -17,6 +25,7 @@ import {
   TextGroundContext,
   useMark,
 } from "../typography.js";
+import { IMAGE_SHAPE } from "./image-shapes.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
 type PricingLayout = (typeof PRICING_LAYOUTS)[number];
@@ -184,8 +193,55 @@ function PlanGround({
   return <TextGroundContext value={ground}>{children}</TextGroundContext>;
 }
 
+/**
+ * A plan's image, or its icon where it has none (#1593), as its layout draws it: across the top of a
+ * card, or small beside the name in a price list. Nothing without either.
+ */
+function usePlanMark(
+  image: ImageValue | undefined,
+  icon: string | undefined,
+  context: RenderContext,
+) {
+  const { layout } = usePricingItems();
+  const sectionPx = useContext(SectionWidthContext);
+  const mark = useMark();
+  const picture = pictureToDraw(image, context);
+  if (picture !== null) {
+    const shape = IMAGE_SHAPE.landscape;
+    const drawn =
+      layout === "list"
+        ? { className: "size-16 shrink-0", sizes: "64px" }
+        : {
+            className: `${shape.classes} w-full`,
+            // A single plan as wide as its section has it as wide as one of three.
+            sizes: cardPictureSizes({
+              across: [
+                [768, 3],
+                [0, 1],
+              ],
+              sectionPx,
+              shape: shape.ratio,
+              ratio: pictureRatio(picture.image),
+            }),
+          };
+    return (
+      <Picture
+        {...picture}
+        sizes={drawn.sizes}
+        className={`${drawn.className} rounded-box object-cover`}
+        shaped
+      />
+    );
+  }
+  return isIconName(icon) ? (
+    <LucideIcon name={icon} className={`size-8 shrink-0 ${mark.icon}`.trim()} />
+  ) : null;
+}
+
 /** A plan as its section's layout draws it. */
 function PricingPlanView({
+  image,
+  icon,
   name,
   price,
   period,
@@ -196,6 +252,8 @@ function PricingPlanView({
   badge,
   context,
 }: {
+  readonly image: ImageValue | undefined;
+  readonly icon: string | undefined;
   readonly name: ReactNode;
   readonly price: ReactNode;
   readonly period: ReactNode;
@@ -218,6 +276,7 @@ function PricingPlanView({
     ...reversed?.attributes,
   };
   const mark = useMark();
+  const picture = usePlanMark(image, icon, context);
   /** What's included, placed by `place`: its lists marked as the section says. */
   const included = (place: string) => (
     <BodyText
@@ -248,6 +307,12 @@ function PricingPlanView({
     </p>
   );
   if (layout === "list") {
+    const words = (
+      <div>
+        {title}
+        {included("mt-2")}
+      </div>
+    );
     return (
       <div
         className={`site-pricing-plan flex flex-col gap-4 rounded-box p-5 sm:flex-row sm:items-start sm:justify-between ${
@@ -256,10 +321,14 @@ function PricingPlanView({
         }${hover}`}
         {...root}
       >
-        <div>
-          {title}
-          {included("mt-2")}
-        </div>
+        {picture === null ? (
+          words
+        ) : (
+          <div className="flex items-start gap-4">
+            {picture}
+            {words}
+          </div>
+        )}
         <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
           {amount("text-2xl")}
           <ButtonLink
@@ -283,6 +352,7 @@ function PricingPlanView({
       }${hover}`}
       {...root}
     >
+      {picture}
       {title}
       {amount("font-heading text-4xl")}
       {included("flex-1")}
@@ -306,6 +376,16 @@ const pricingPlan = defineComponent({
     { draws: "flipped", when: { featured: true }, whenParent: { highlightStyle: "reversed" } },
   ],
   fields: {
+    image: pictureField(t("field.image")),
+    icon: {
+      kind: "icon",
+      label: t("field.icon"),
+      // The image is never off in turn: an app that set both would leave neither to change.
+      unavailable: ({ image }) =>
+        placedImage(image) === undefined
+          ? undefined
+          : componentReason("field.planIcon.unavailable"),
+    },
     name: { kind: "text", label: t("field.planName"), inline: true },
     price: { kind: "text", label: t("field.planPrice"), inline: true },
     period: { kind: "text", label: t("field.pricePeriod"), inline: true },
@@ -339,6 +419,8 @@ const pricingPlan = defineComponent({
   render: ({ values, context }) => (
     <PlanGround featured={values.featured}>
       <PricingPlanView
+        image={values.image}
+        icon={values.icon}
         name={values.name}
         price={values.price}
         period={values.period}

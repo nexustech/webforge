@@ -3,10 +3,27 @@ import { INVERSE_THEME, ONE_PLAN_CLASS, PAGE_PALETTE_CLASS, TICKS_CLASS } from "
 import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
+import type { RenderContext, ResolvedImage } from "../schema.js";
 import { siteLibrary } from "./index.js";
 
+const photo: ResolvedImage = {
+  src: "media/garden.jpg",
+  sources: [{ type: "image/webp", srcset: "media/garden.webp 1200w" }],
+  fallback: { type: "image/jpeg", srcset: "media/garden.jpg 1200w" },
+  width: 1200,
+  height: 800,
+  alt: "A garden",
+};
+
+/** What the export gives, with one photo in Media. */
+const context: RenderContext = {
+  ...EDITOR_RENDER_CONTEXT,
+  image: (id) => (id === "garden" ? photo : null),
+};
+
 /** The Pricing section with `props` over its defaults, as the export renders it. */
-const render = (props: Record<string, unknown> = {}) => renderComponent("Pricing", props);
+const render = (props: Record<string, unknown> = {}) => renderComponent("Pricing", props, context);
 
 /** A plan with `props`. */
 const plan = (id: string, props: Record<string, unknown> = {}) => ({
@@ -217,6 +234,63 @@ describe("the Pricing section", () => {
 
     expect(item?.textContent).toBe(t("starter.planLineOne"));
     expect(more).toHaveLength(2);
+  });
+
+  it("draws a plan's icon, or its image when it has one, above its name in a card and beside it in a list (#1593)", () => {
+    const image = { mediaId: "garden" };
+    const items = [
+      plan("icon", { icon: "sprout" }),
+      plan("image", { image }),
+      plan("both", { icon: "sprout", image }),
+      plan("neither"),
+      plan("lost", { icon: "sprout", image: { mediaId: "deleted" } }),
+      plan("unknown", { icon: "no-such-icon" }),
+    ];
+    for (const variant of ["cards", "list"]) {
+      const plans = [...pageOf(render({ variant, items })).querySelectorAll(".site-pricing-plan")];
+
+      expect(
+        plans.map((each) => [
+          each.querySelectorAll("svg").length,
+          each.querySelectorAll("img").length,
+        ]),
+        variant,
+      ).toEqual([
+        [1, 0],
+        [0, 1],
+        [0, 1],
+        [0, 0],
+        [1, 0],
+        [0, 0],
+      ]);
+      for (const each of plans.slice(0, 3)) {
+        const [mark, name] = [each.querySelector("svg, picture"), each.querySelector("h3")];
+        if (mark === null || name === null) throw new Error("No mark or no name");
+        expect(mark.compareDocumentPosition(name) & 4, "before the name").toBe(4);
+      }
+      expect(plans[1]?.querySelector("source")?.type, variant).toBe("image/webp");
+      expect(plans[1]?.querySelector("img")?.alt, variant).toBe("A garden");
+      expect(plans[1]?.querySelector("img")?.className, variant).toContain(
+        variant === "cards" ? "aspect-4/3" : "size-16",
+      );
+      // In the main colour on the page, and in the text's on a Background, as ticks are.
+      const icon = (props: Record<string, unknown>) =>
+        pageOf(render({ variant, items, ...props }))
+          .querySelector(".site-pricing-plan svg")
+          ?.classList.contains("text-primary");
+      expect(icon({}), variant).toBe(true);
+      expect(icon({ lookBackground: "primary" }), variant).toBe(false);
+    }
+  });
+
+  it("offers a plan's icon while it has no image, saying why not, and its image always (#1593)", () => {
+    const fields = siteLibrary.components.PricingPlan?.fields;
+
+    expect(fields?.icon?.unavailable?.({})).toBeUndefined();
+    expect(fields?.icon?.unavailable?.({ image: { mediaId: "garden" } })).toBe(
+      t("field.planIcon.unavailable"),
+    );
+    expect(fields?.image?.unavailable).toBeUndefined();
   });
 
   it("leaves the button out when its text is empty", () => {
