@@ -3387,6 +3387,29 @@
           "kind": "media",
           "label": "Image"
         },
+        "imageFit": {
+          "kind": "select",
+          "label": "Image fit",
+          "help": "When the image is cropped to fit, its focal point stays in view.",
+          "options": [
+            {
+              "label": "Its own shape",
+              "value": "own"
+            },
+            {
+              "label": "Fills its half",
+              "value": "half"
+            },
+            {
+              "label": "Edge to edge",
+              "value": "edge"
+            },
+            {
+              "label": "Inset",
+              "value": "inset"
+            }
+          ]
+        },
         "height": {
           "kind": "select",
           "label": "Height",
@@ -3640,6 +3663,7 @@
         "buttonLabel": "Get in touch",
         "secondButtonLabel": "",
         "alignment": "centre",
+        "imageFit": "own",
         "height": "fit",
         "textPlace": "middle",
         "textWidth": "narrow",
@@ -3652,10 +3676,12 @@
         ],
         "centred": [
           "alignment",
+          "imageFit",
           "textPlace"
         ],
         "minimal": [
           "image",
+          "imageFit",
           "textPlace"
         ]
       },
@@ -3664,7 +3690,10 @@
           "field": "image",
           "variants": [
             "background"
-          ]
+          ],
+          "inset": {
+            "imageFit": "inset"
+          }
         }
       ],
       "mainHeading": {

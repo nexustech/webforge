@@ -1,0 +1,118 @@
+import type { Page } from "@playwright/test";
+import { HERO_IMAGE_FIT_SITE, type HeroFit } from "./sites/hero-image-fit.js";
+import { expect, openSite, test } from "./test.js";
+
+// How a Hero's image fits (#1587, #1588) on an exported site, opened from disk: filling its half of
+// the section to the window's edge, above the text on a phone, below a Header joined to it; and
+// inset, a card with the page's colour round it, inside the window at Whole screen.
+
+/** Where the Header, the Hero, its image and its text are, once the page has them. */
+const placed = (page: Page) =>
+  page.evaluate(() => {
+    const box = (selector: string) => {
+      const found = document.querySelector(selector)?.getBoundingClientRect();
+      if (found === undefined) throw new Error(`No ${selector}`);
+      return { left: found.left, top: found.top, right: found.right, bottom: found.bottom };
+    };
+    return {
+      header: box("header.site-header"),
+      section: box(".site-hero"),
+      image: box(".site-hero img"),
+      title: box(".site-hero h1"),
+      after: box(".site-text h2"),
+      width: document.documentElement.clientWidth,
+      window: window.innerHeight,
+      sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+
+/** Opens `folder`'s page, once the script has measured its Header and the Hero has its height. */
+async function open(page: Page, folder: HeroFit) {
+  await openSite(page, HERO_IMAGE_FIT_SITE, `${folder}/index.html`);
+  let last = Number.NaN;
+  await expect
+    .poll(
+      async () => {
+        const { bottom } = (await placed(page)).section;
+        const still = bottom === last;
+        last = bottom;
+        return still;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  return placed(page);
+}
+
+for (const [width, height] of [
+  [768, 1024],
+  [960, 600],
+  [1366, 768],
+  [1920, 1080],
+] as const) {
+  test.describe(`${width} × ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("fills the half of the section beside the text, to its edges", async ({ page }) => {
+      for (const folder of ["half", "half-screen"] as const) {
+        const at = await open(page, folder);
+        expect(at.image.left, folder).toBeCloseTo(at.width / 2, 0);
+        expect(at.image.right, folder).toBeCloseTo(at.width, 0);
+        expect(at.image.top, folder).toBeCloseTo(at.section.top, 0);
+        expect(at.image.bottom, folder).toBeCloseTo(at.section.bottom, 0);
+        // The text keeps to its own half, starting where the next section's does.
+        expect(at.title.right, folder).toBeLessThan(at.image.left);
+        expect(at.title.left, folder).toBeCloseTo(at.after.left, 0);
+        expect(at.sideways, folder).toBe(false);
+      }
+    });
+
+    test("starts below a Header joined to the Hero, down to its foot", async ({ page }) => {
+      const at = await open(page, "half-joined");
+      expect(at.section.top).toBeCloseTo(at.header.top, 0);
+      expect(at.image.top).toBeCloseTo(at.header.bottom, 0);
+      expect(at.image.bottom).toBeCloseTo(at.section.bottom, 0);
+      expect(at.title.top).toBeGreaterThan(at.header.bottom);
+    });
+
+    test("insets the image inside the window, with the page all round it", async ({ page }) => {
+      const margin = width >= 1024 ? 24 : 16;
+      const at = await open(page, "inset-screen");
+      expect(at.section.bottom).toBeCloseTo(height, 0);
+      expect(at.section.top).toBeCloseTo(at.header.bottom, 0);
+      expect(at.image.left).toBeCloseTo(margin, 0);
+      expect(at.image.right).toBeCloseTo(at.width - margin, 0);
+      expect(at.image.top).toBeCloseTo(at.section.top + margin, 0);
+      expect(at.image.bottom).toBeCloseTo(at.section.bottom - margin, 0);
+      expect(at.sideways).toBe(false);
+      // Joined, on a Reversed section's colour: below the Header, and still inside the window.
+      const joined = await open(page, "inset-reversed");
+      expect(joined.section.top).toBeCloseTo(joined.header.top, 0);
+      expect(joined.section.bottom).toBeCloseTo(height, 0);
+      expect(joined.image.top).toBeCloseTo(joined.header.bottom + margin, 0);
+    });
+  });
+}
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("shows the image above the text at 4:3, and an inset one in its margin", async ({
+    page,
+  }) => {
+    const at = await open(page, "half");
+    expect(at.image.left).toBeCloseTo(0, 0);
+    expect(at.image.right).toBeCloseTo(375, 0);
+    expect(at.image.bottom - at.image.top).toBeCloseTo((375 * 3) / 4, 0);
+    expect(at.title.top).toBeGreaterThan(at.image.bottom);
+    expect(at.sideways).toBe(false);
+
+    const joined = await open(page, "half-joined");
+    expect(joined.image.top).toBeCloseTo(joined.header.bottom, 0);
+
+    const inset = await open(page, "inset-screen");
+    expect(inset.image.left).toBeCloseTo(16, 0);
+    expect(inset.image.right).toBeCloseTo(359, 0);
+    expect(inset.sideways).toBe(false);
+  });
+});

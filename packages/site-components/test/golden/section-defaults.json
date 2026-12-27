@@ -17,6 +17,7 @@
     "buttonLabel": "Get in touch",
     "secondButtonLabel": "",
     "alignment": "centre",
+    "imageFit": "own",
     "height": "fit",
     "textPlace": "middle",
     "textWidth": "narrow",

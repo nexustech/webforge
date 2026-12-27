@@ -44,6 +44,8 @@ const HIDDEN_UNTIL_USED = new Set([
   "lookGradientFrom",
   "lookGradientTo",
   "lookGradientOpacity",
+  // The Hero's, until it has an image to fit (#1587).
+  "imageFit",
 ]);
 
 /** The fields a layout hides: {@link fieldsHiddenBy}, without {@link HIDDEN_UNTIL_USED}. */
@@ -253,6 +255,12 @@ describe("defineComponent (2.5)", () => {
     expect(() =>
       defineComponent({ ...withPicture, pictureBehind: [{ field: "photo", variants: ["over"] }] }),
     ).toThrow(`'Card' draws "photo" behind its content in "over", which isn't a layout`);
+    expect(() =>
+      defineComponent({
+        ...withPicture,
+        pictureBehind: [{ field: "photo", inset: { fit: "in" } }],
+      }),
+    ).toThrow(`'Card' sets "photo" in from its edges by "fit", which isn't a field`);
   });
 
   it("refuses a field hidden by values that isn't one, or by a field or a parent it lacks (#1635)", () => {

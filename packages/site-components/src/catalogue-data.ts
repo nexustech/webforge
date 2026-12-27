@@ -98,7 +98,13 @@ export const catalogueComponentSchema = z.strictObject({
   graphic: z.literal(true).optional(),
   /** The pictures it draws behind its content, and in which layouts: see `drawsPictureBehind`. */
   pictureBehind: z
-    .array(z.strictObject({ field: z.string(), variants: z.array(z.string()).optional() }))
+    .array(
+      z.strictObject({
+        field: z.string(),
+        variants: z.array(z.string()).optional(),
+        inset: whenSchema.optional(),
+      }),
+    )
     .optional(),
   /** The fields each layout doesn't use (#311): its pictures aren't exported, nor checked (#670). */
   variantHides: z.record(z.string(), z.array(z.string())).optional(),
