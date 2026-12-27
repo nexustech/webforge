@@ -119,7 +119,7 @@ const ALL = [
 const EVERYTHING = {
   listStyle: "ticks",
   highlightStyle: "reversed",
-  note: "Prices include VAT and our own products.",
+  planNote: "Prices include VAT and our own products.",
 };
 
 /** Ticks for bullets, in lists in lists and beside other text; a numbered list keeps its numbers (#1589). */
@@ -150,7 +150,7 @@ export const IconsAndImages: Story = each({}, { icon: "house" }, { image: PHOTO 
 
 /** A description for each plan (#1590), and a note under them all (#1591). */
 export const DescriptionsAndNote: Story = each(
-  { note: EVERYTHING.note },
+  { planNote: EVERYTHING.planNote },
   { description: ALL[0].description },
   { description: ALL[1].description },
   {},
