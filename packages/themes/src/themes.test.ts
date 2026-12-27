@@ -775,7 +775,7 @@ describe("themeCss (2.1)", () => {
     expect(site).toContain("> .site-pricing-details > div:empty");
     expect(site).not.toContain(".blank");
     expect(emptied).toMatch(
-      /nth-last-child[^\n]*:has\([^\n]*> \.site-pricing-details \.blank\) \{/,
+      /nth-last-child[^\n]*:has\([^\n]*> \.site-pricing-details \.blank\):not\(:has\(> picture\)\) \{/,
     );
     // Its gaps follow the theme's Spacing, which a size in rem wouldn't.
     const [, rules = ""] = site.split("@utility wf-one-plan {");
