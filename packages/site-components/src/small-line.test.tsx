@@ -52,7 +52,7 @@ describe("SmallLine (#1640)", () => {
     for (const text of ["", "  \n ", undefined]) {
       expect(renderToStaticMarkup(<SmallLine text={text} className="mt-4" />)).toBe("");
     }
-    expect(drawn({ eyebrow: "", note: " " })).not.toContain('<p class="m');
+    expect(drawn({ eyebrow: "", smallNote: " " })).not.toContain('<p class="m');
   });
 
   it("draws its text as it's written, trimmed, with no links or marks", () => {

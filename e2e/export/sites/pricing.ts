@@ -46,7 +46,7 @@ const pricing = (
     variant: "cards",
     contentWidth: "wide",
     text: "<p>What it costs.</p>",
-    note: "Prices include VAT.",
+    planNote: "Prices include VAT.",
     title,
     items,
     ...props,
