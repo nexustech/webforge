@@ -433,7 +433,7 @@
 @utility wf-on-ground {
   @media not print {
     outline-color: var(--wf-ink) !important;
-    &:is(.btn-outline, .btn-primary:not(.wf-filled)):not(.btn-disabled, :disabled) {
+    &:is(.btn-outline, .btn-primary:not(.wf-filled)):not(.btn-disabled, :disabled, .wf-second-button) {
       --btn-color: var(--wf-ink) !important;
       --btn-fg: var(--wf-paper) !important;
       --btn-rest-fg: currentColor;

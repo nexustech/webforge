@@ -487,12 +487,17 @@ const LINKS_AS_TEXT_RULE = [
 function onGroundRule(tokens: ThemeTokens): string[] {
   const look = BUTTON_LOOK[tokens.buttons.style];
   const main = look === undefined ? "" : ", .btn-primary:not(.wf-filled)";
+  // Where the main button is outlined the second is a text link, which has no fill, hovered or not.
+  const others =
+    look === "btn-outline"
+      ? ".btn-disabled, :disabled, .wf-second-button"
+      : ".btn-disabled, :disabled";
   const fill = (state: string) => `      &:${state} { --btn-bg: var(--wf-ink) !important; }`;
   return [
     `@utility ${ON_GROUND_CLASS} {`,
     "  @media not print {",
     "    outline-color: var(--wf-ink) !important;",
-    `    &:is(.btn-outline${main}):not(.btn-disabled, :disabled) {`,
+    `    &:is(.btn-outline${main}):not(${others}) {`,
     "      --btn-color: var(--wf-ink) !important;",
     "      --btn-fg: var(--wf-paper) !important;",
     "      --btn-rest-fg: currentColor;",

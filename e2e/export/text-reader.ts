@@ -91,6 +91,13 @@ export async function readTexts(
         // A picture's layers are in a stacking context of the section's own.
         const picture = section.matches(".isolate");
         let fade = 1;
+        // A see-through Background, nearest first: it tints whatever solid one is behind it.
+        const tints: (readonly number[])[] = [];
+        const tinted = (ground: readonly number[]) =>
+          tints.reduceRight<readonly number[]>((under, tint) => {
+            const { r, g, b } = over(tint, under, (tint[3] ?? 0) / 255);
+            return [r * 255, g * 255, b * 255, 255];
+          }, ground);
         for (let box: Element | null = element; box !== null; box = box.parentElement) {
           const style = getComputedStyle(box);
           const ground = pixel(style.backgroundColor);
@@ -99,16 +106,20 @@ export async function readTexts(
             box === element && element.matches("[data-wf-carousel-dots] .border-current");
           if (ground[3] === 255 && !itself && !(picture && box === section)) {
             for (const selector of known) if (box.matches(selector)) found.add(selector);
-            add(ground, fade, box);
+            add(tinted(ground), fade, box);
             return;
           }
+          const covered = picture && box === section;
+          if (!itself && !covered && ground[3] !== 0 && ground[3] !== 255) tints.push(ground);
           // A fading Carousel's slides wait at no strength: each is read as it is on its turn.
           if (!box.matches(".site-carousel-slide")) fade *= Number(style.opacity);
-          if (box === section) {
-            add(neutralIn(section), fade, section);
+          if (box === section && picture) {
+            add(tinted(neutralIn(section)), fade, section);
             return;
           }
         }
+        // A page with no colour of its own is white.
+        add(tinted([255, 255, 255, 255]), fade, section);
       };
       const unseen = "script, style, noscript, template, option, [hidden], :disabled";
       for (const section of document.querySelectorAll("main > section")) {
