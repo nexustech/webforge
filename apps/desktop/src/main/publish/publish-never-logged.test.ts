@@ -86,7 +86,7 @@ describe("a publish's sign-in reaches no log (ADR 0018 §1)", () => {
       trusted: async () => () => false,
       fontsOf: async () => ({ fonts: [], families: [] }),
       drawOwn: async () => ({ status: "drawn" }),
-      runner: { publish: vi.fn() },
+      runner: { publish: vi.fn(), checkDrawings: vi.fn() },
       sendProgress: vi.fn(),
       versionsKept: () => 30,
       flush: async () => undefined,

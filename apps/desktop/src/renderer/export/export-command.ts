@@ -6,7 +6,8 @@ import {
   siteToSnapshot,
   withKeptCode,
 } from "@webforge/model";
-import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
+import type { ComponentLibrary } from "@webforge/site-components";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ExportChoices, ExportProgress, ExportRequest } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
@@ -153,6 +154,8 @@ export type ExportFlow = {
    * Site Check passes the list the export is drawn with.
    */
   readonly library: () => ComponentLibrary;
+  /** Those as data, with what's known to be left out (C5): what Site Check reads. */
+  readonly catalogue: () => Catalogue;
   /** Advanced mode: developer files are offered (T2). */
   readonly advanced: () => boolean;
   readonly exportSite: ExportSite;
@@ -231,7 +234,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
             blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
             showSiteCheck: flow.showSiteCheck,
             allowListConfirmed: code.allowListConfirmed,
-            catalogue: catalogueOf(library),
+            catalogue: flow.catalogue(),
           };
           if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
           // A site whose choices can't be read exports from the defaults.

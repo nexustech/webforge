@@ -9,6 +9,7 @@ import {
 } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { OWN_DRAWING_CLASSES, OWN_DRAWING_MAX } from "@webforge/site-components";
+import { leftOutBy } from "@webforge/site-components/catalogue-data";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
@@ -169,6 +170,40 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     // Never one drawn from other values.
     setTitle("a", "Buns");
     expect(drawnOn()).toEqual({});
+  });
+
+  it("tells Site Check what's left out, by what the canvas drew and what main did (#2163)", async () => {
+    const { session, asks, drawings, setTitle, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
+    const other = Object.keys(session.history.document.getState().pages).find(
+      (id) => id !== session.history.document.getState().homePageId,
+    );
+    session.history.run("Edited", (draft) => {
+      const page = Object.values(draft.pages).find(({ id }) => id === other);
+      page?.doc.content.push(of(card, "b", { title: "Buns" }));
+    });
+    const reason = (title: string) => leftOutBy(drawings.catalogue(), of(card, "any", { title }));
+    const reasons = () => ["Cakes", "Buns"].map(reason);
+    // Nothing is said of one not drawn yet, and the same is the same object.
+    expect(reasons()).toEqual([undefined, undefined]);
+    expect(drawings.catalogue()).toBe(drawings.catalogue());
+
+    await asks[0]?.answer(failed("threw"));
+    expect(reasons()).toEqual(["values", undefined]);
+
+    // The other page's, which only main has drawn, and more than the canvas finds in the first.
+    const before = drawings.count.getState();
+    const told = (title: string, problem: "values" | "loose-in-table") => ({
+      [ownDrawingKey(card, { title })]: { problem },
+    });
+    drawings.told({ ...told("Cakes", "loose-in-table"), ...told("Buns", "values") });
+    expect(drawings.count.getState()).toBeGreaterThan(before);
+    expect(reasons()).toEqual(["loose-in-table", "values"]);
+
+    // Not of other values, nor once what main drew no longer holds.
+    setTitle("a", "Pies");
+    expect(reason("Pies")).toBeUndefined();
+    spoil();
+    expect(reason("Buns")).toBeUndefined();
   });
 
   /** `count` cards' drawings, each with `each` classes that `name` gives, all different. */

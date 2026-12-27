@@ -1,6 +1,11 @@
 import { toast } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
-import { type PublishDestination, type SiteDoc, withKeptCode } from "@webforge/model";
+import {
+  type OwnDrawingsByKey,
+  type PublishDestination,
+  type SiteDoc,
+  withKeptCode,
+} from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { PublishApi, PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import type { VersionsApi } from "../../shared/ipc/versions.js";
@@ -87,8 +92,10 @@ export function publishFailure(
 export type PublishFlow = {
   /** The open site, as it is now. */
   readonly site: () => SiteDoc;
-  /** The site's components as data, its own included, as the session has them now (#2158). */
+  /** The site's components as data, its own included, with what's known to be left out (#2158, C5). */
   readonly catalogue: () => Catalogue;
+  /** Keeps what main had drawn of the site's own components when it refused, for Site Check. */
+  readonly drawingsTold: (drawings: OwnDrawingsByKey) => void;
   /** Ends the canvas's edit in progress, so the publish has what the person sees (A4). */
   readonly flushCanvas: () => void;
   /** Asks about the site's code its owner hasn't written here or confirmed (#649). */
@@ -182,7 +189,9 @@ async function publishChecked(
           fail(pluralRefusal("publish.republish.mustFix", result.count));
           return;
         }
-        // Main's own gate found what this window's didn't: the code it trusts may differ.
+        // Main's own gate found what this window's didn't: the code it trusts may differ, and it had
+        // the site's own components drawn on every page. Site Check lists it with those.
+        if (result.drawings !== undefined) flow.drawingsTold(result.drawings);
         fail(pluralRefusal("siteCheck.publishBlocked", result.count));
         flow.showSiteCheck();
         return;

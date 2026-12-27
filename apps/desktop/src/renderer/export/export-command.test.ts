@@ -1,5 +1,6 @@
 import { createSite, type MediaId, type SiteDoc } from "@webforge/model";
 import { OWN_CLASSES_MAX, siteLibrary } from "@webforge/site-components";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportChoices, ExportProgress } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
@@ -318,6 +319,7 @@ describe("registerExportCommand", () => {
     const flow = {
       site: () => site,
       library: () => siteLibrary,
+      catalogue: () => CATALOGUE,
       advanced: () => false,
       exportSite: vi.fn(async (): Promise<ExportResult> => exported),
       cancel: vi.fn(async () => null),

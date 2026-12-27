@@ -8,6 +8,7 @@ import {
   pageId,
   type SiteSnapshot,
   type SnapshotComponent,
+  sameJson,
   walk,
 } from "@webforge/model";
 import type { DrawnComponent, DrawResult } from "../../shared/ipc/components.js";
@@ -42,6 +43,12 @@ export type DrawnForBuild =
   | { readonly status: "not-drawn" }
   | { readonly status: "cancelled" };
 
+/**
+ * The most times a build asks for every drawing. The second finds them as they were, unless one
+ * broke another's view, and by the fourth the shared view has caught which.
+ */
+const PASSES_MAX = 4;
+
 /** The parts of a site that say which of its components a build shows, and with what. */
 type DrawnSite = Pick<SiteSnapshot, "components" | "layout" | "pages">;
 
@@ -75,6 +82,10 @@ function wantedIn(site: DrawnSite): Map<string, Wanted> {
  * once, from `sources`. The source is only text here: `draw` runs none its owner hasn't trusted on
  * this computer, and one that isn't there or is blank counts as not trusted.
  *
+ * Components share a view, so a later one can show that an earlier drawing was broken by another's
+ * doing. So they're all asked for again until nothing changes: `draw` gives one that still holds as
+ * it was, at once.
+ *
  * One that couldn't be drawn just then, for no fault of its own, is tried once more. If that fails
  * too, the build stops (ADR 0028 point 4): a section the owner did nothing to mustn't go from a
  * live site.
@@ -88,31 +99,46 @@ export async function drawOwnComponents(
   const drawings: Record<string, OwnDrawing> = {};
   /** The components that couldn't be drawn just then, in a build that goes on: asked for no more. */
   const given = new Set<string>();
-  let done = 0;
-  for (const [key, { component, props }] of wanted) {
-    if (isGivenUp(signal)) return { status: "cancelled" };
-    onProgress?.({ stage: "components", done, total: wanted.size });
-    done += 1;
+
+  /** Asks for `one`: its drawing, `undefined` for none just then, or `closed` with the site. */
+  const askFor = async ({
+    component,
+    props,
+  }: Wanted): Promise<OwnDrawing | "closed" | undefined> => {
     const { id, contract, descriptor } = component;
     const source = Object.hasOwn(sources, id) ? (sources[id] ?? "") : "";
-    if (source.trim() === "") {
-      drawings[key] = UNTRUSTED;
-      continue;
-    }
-    if (given.has(id)) continue;
+    if (source.trim() === "") return UNTRUSTED;
+    if (given.has(id)) return undefined;
     const ask = () => draw({ source, contract, descriptor }, props);
     let result = await ask();
-    let drawing = drawingOf(result);
-    if (drawing === undefined && !isClosed(result) && !isGivenUp(signal)) {
+    if (drawingOf(result) === undefined && !isClosed(result) && !isGivenUp(signal)) {
       result = await ask();
-      drawing = drawingOf(result);
     }
-    if (drawing !== undefined) drawings[key] = drawing;
-    else if (isClosed(result)) return { status: "cancelled" };
-    else if (goesOn) given.add(id);
-    else return { status: "not-drawn" };
+    return isClosed(result) ? "closed" : drawingOf(result);
+  };
+
+  for (let pass = 0; pass < PASSES_MAX; pass += 1) {
+    let changed = false;
+    let done = 0;
+    for (const [key, one] of wanted) {
+      if (isGivenUp(signal)) return { status: "cancelled" };
+      if (pass === 0) onProgress?.({ stage: "components", done, total: wanted.size });
+      done += 1;
+      const drawing = await askFor(one);
+      if (drawing === "closed") return { status: "cancelled" };
+      if (drawing === undefined) {
+        if (!goesOn) return isGivenUp(signal) ? { status: "cancelled" } : { status: "not-drawn" };
+        given.add(one.component.id);
+      }
+      if (sameJson(drawings[key], drawing)) continue;
+      changed = true;
+      if (drawing === undefined) delete drawings[key];
+      else drawings[key] = drawing;
+    }
+    if (isGivenUp(signal)) return { status: "cancelled" };
+    if (!changed) return { status: "drawn", drawings };
   }
-  return isGivenUp(signal) ? { status: "cancelled" } : { status: "drawn", drawings };
+  return goesOn ? { status: "drawn", drawings } : { status: "not-drawn" };
 }
 
 /** Asked again after each wait, as it can come at any time. */

@@ -14,6 +14,7 @@ import { starterSite } from "../../shared/starter-site.js";
 import { type AskFirst, announceSkipped, askFirstFor } from "../editor/ask-first.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
+import { createOwnDrawings, type OwnDrawings } from "../editor/own-drawings.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
 import { type CommandRegistry, createCommandRegistry } from "../shell/commands.js";
 import {
@@ -289,3 +290,13 @@ export function canvasPointerForTest(): CanvasPointerForTest {
     markDrop: (mark) => calls.push(["markDrop", mark]),
   };
 }
+
+/** What the site's own components drew for `session`'s window (C4): nothing yet, and none is asked for. */
+export const ownDrawingsForTest = (session: EditorSession): OwnDrawings =>
+  createOwnDrawings({
+    draw: () => Promise.reject(new Error("nothing is drawn in this test")),
+    session,
+    sessionId: () => "",
+    onTrusted: () => () => undefined,
+    onSpoiled: () => () => undefined,
+  });

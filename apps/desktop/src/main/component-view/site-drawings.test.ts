@@ -67,7 +67,7 @@ describe("what a site's own components draw for a build (C5, #2163)", () => {
         [keyOf("Open", badge)]: { html: "<p>Open</p>" },
       },
     });
-    expect(draw).toHaveBeenCalledTimes(4);
+    expect(new Set(draw.mock.calls.map(([, props]) => props.text)).size).toBe(4);
     expect(onProgress.mock.calls.map(([progress]) => progress)).toEqual(
       [0, 1, 2, 3].map((done) => ({ stage: "components", done, total: 4 })),
     );
@@ -78,7 +78,7 @@ describe("what a site's own components draw for a build (C5, #2163)", () => {
 
     const drawn = await run({}, { [card.id]: "card()", [badge.id]: " " });
 
-    expect(draw).toHaveBeenCalledOnce();
+    expect(new Set(draw.mock.calls.map(([, props]) => props.text))).toEqual(new Set(["Cakes"]));
     expect(draw.mock.calls[0]?.[0]).toMatchObject({ source: "card()" });
     expect(drawn).toMatchObject({ drawings: { [keyOf("New", badge)]: { problem: "untrusted" } } });
   });
@@ -102,6 +102,29 @@ describe("what a site's own components draw for a build (C5, #2163)", () => {
     expect(never.draw).toHaveBeenCalledTimes(2);
   });
 
+  it("asks for all of them again until none has changed, as one may have broken another's", async () => {
+    // "Buns" is drawn in the view "Cakes" broke, which only the draw after it shows.
+    const { draw, run, keyOf } = setUp(
+      [own(card, "a", "Buns"), own(badge, "b", "Cakes")],
+      (text, asked) => ({ status: "drawn", html: text === "Buns" && asked === 1 ? "" : `${text}` }),
+    );
+    const onProgress = vi.fn();
+    expect(await run({ onProgress })).toEqual({
+      status: "drawn",
+      drawings: { [keyOf("Buns")]: { html: "Buns" }, [keyOf("Cakes", badge)]: { html: "Cakes" } },
+    });
+    expect(draw).toHaveBeenCalledTimes(6);
+    // How far it has come is told once: it never goes back.
+    expect(onProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops a build whose drawings never settle, and a preview goes on", async () => {
+    const never = () =>
+      setUp([own(card, "a", "Cakes")], (_text, asked) => ({ status: "drawn", html: `${asked}` }));
+    expect(await never().run()).toEqual({ status: "not-drawn" });
+    expect(await never().run({ goesOn: true })).toMatchObject({ status: "drawn" });
+  });
+
   it("goes on without it in a preview, and asks for that component no more", async () => {
     const { draw, run, keyOf } = setUp(
       [own(card, "a", "Cakes"), own(card, "b", "Buns"), own(badge, "c", "New")],
@@ -111,7 +134,7 @@ describe("what a site's own components draw for a build (C5, #2163)", () => {
       status: "drawn",
       drawings: { [keyOf("New", badge)]: { html: "<p>New</p>" } },
     });
-    expect(draw).toHaveBeenCalledTimes(3);
+    expect(draw.mock.calls.filter(([, props]) => props.text === "Buns")).toEqual([]);
   });
 
   it("stops as it's cancelled, and when the site closes", async () => {

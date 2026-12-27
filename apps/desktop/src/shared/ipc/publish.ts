@@ -4,6 +4,7 @@ import {
   fileTransferTrustSchema,
   HOST_MAX,
   hostKeySchema,
+  ownDrawingSchema,
   publishCheckSchema,
   publishDestinationSchema,
   SECRET_MAX,
@@ -225,7 +226,15 @@ const publishResultSchema = z.discriminatedUnion("status", [
     restored: z.literal(true).optional(),
     versionSaved: z.boolean(),
   }),
-  z.strictObject({ status: z.literal("must-fix"), count: z.int().positive() }),
+  z.strictObject({
+    status: z.literal("must-fix"),
+    count: z.int().positive(),
+    /**
+     * What the site's own components drew, as the gate read it (C5, #2163): the window may not have
+     * had them all drawn, and Site Check has to show what the gate found.
+     */
+    drawings: z.record(z.string(), ownDrawingSchema).optional(),
+  }),
   z.strictObject({ status: z.literal("sign-in-needed") }),
   z.strictObject({ status: z.literal("cancelled") }),
   z.strictObject({

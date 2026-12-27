@@ -83,6 +83,11 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
         onProgress,
         movedOn,
       }),
+    // Before a publish, for its gate: the publish's own check then finds every class known.
+    "check-drawings": async ({ drawings, theme }) => ({
+      type: "drawings-checked",
+      drawings: await checkDrawings(drawings, theme, loadStyleResources()),
+    }),
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),
     "class-css": (job) => classes.css(job),

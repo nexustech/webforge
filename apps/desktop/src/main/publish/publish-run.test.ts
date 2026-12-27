@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { type PublishDestination, pageId, type SiteDoc } from "@webforge/model";
+import { ownDrawingKey, type PublishDestination, pageId, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
@@ -58,6 +58,7 @@ function handlers({
   to = destination,
   netlifyApi,
   drawOwn = async () => ({ status: "drawn" }),
+  checked = async ({ drawings }) => ({ type: "drawings-checked", drawings }),
 }: {
   readonly site?: SiteDoc;
   /** The destination published to; an SFTP host by default. */
@@ -73,6 +74,8 @@ function handlers({
   readonly saved?: SiteDoc;
   /** What the site's own components draw (C5); nothing by default. */
   readonly drawOwn?: PublishRunDeps["drawOwn"];
+  /** What the worker's check says of those; that they're as they were by default. */
+  readonly checked?: ExportRunner["checkDrawings"];
 } = {}) {
   const store = ProjectStore.create(join(tempDir(), "site.wforge"), { name: "Rosa's" });
   open.push(store);
@@ -88,6 +91,7 @@ function handlers({
       options.onProgress?.({ stage: "uploading", done: 1, total: 12 });
       return outcome(job, options.signal);
     }),
+    checkDrawings: vi.fn<ExportRunner["checkDrawings"]>(checked),
   };
   const sendProgress = vi.fn();
   const openExternal = vi.fn(async (_url: string) => undefined);
@@ -349,17 +353,79 @@ describe("Publish (4.5, ADR 0018)", () => {
       }
     });
 
-    it("draws a version its host may restore only once its deploy is gone", async () => {
+    /** `withCards`, its one on the home page drawn from `props`, and a button that links to it. */
+    const linkedCard = () => {
+      const site = withCards(publishable());
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      const props = { text: "home", advanced: { anchorId: "prices" } };
+      const target = testNode(card.type, "homecard00000000", props);
+      const link = testNode("Button", "button0000000000", {
+        label: "See our prices",
+        link: { kind: "page", pageId: site.homePageId, anchor: "prices" },
+      });
+      const content = [target, testNode("Section", "holder0000000000", { content: [link] })];
+      const linked: SiteDoc = {
+        ...site,
+        pages: { ...site.pages, [site.homePageId]: { ...home, doc: { ...home.doc, content } } },
+      };
+      return { site: linked, key: ownDrawingKey(card, props) };
+    };
+    const CAKES = { html: "<p>Cakes</p>" };
+
+    it("gates the site on what the worker's check leaves of them, and tells the window", async () => {
+      const { site, key } = linkedCard();
+      const drawOwn = async (): Promise<DrawnForBuild> => ({
+        status: "drawn",
+        drawings: { [key]: CAKES },
+      });
+      const shown = handlers({ site, drawOwn });
+      expect(await shown.publish()).toMatchObject({ status: "published" });
+      expect(shown.runner.checkDrawings.mock.calls[0]?.[0]).toMatchObject({
+        type: "check-drawings",
+        drawings: { [key]: CAKES },
+      });
+
+      // The link's section is left out, which only the worker's reading of its HTML shows.
+      const drawings = { [key]: { problem: "loose-in-table" as const } };
+      const leftOut = handlers({
+        site,
+        drawOwn,
+        checked: async () => ({ type: "drawings-checked", drawings }),
+      });
+      expect(await leftOut.publish()).toEqual({ status: "must-fix", count: 1, drawings });
+      expect(leftOut.runner.publish).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing when they couldn't be checked, or it's cancelled meanwhile", async () => {
+      for (const [answer, result] of [
+        [
+          { type: "failed", detail: "timeout" },
+          { status: "failed", reason: "failed" },
+        ],
+        [{ type: "cancelled" }, { status: "cancelled" }],
+      ] as const) {
+        const { publish, runner } = handlers({
+          site: withCards(publishable()),
+          drawOwn: draws({ status: "drawn", drawings: DRAWN }),
+          checked: async () => answer,
+        });
+        expect(await publish()).toEqual(result);
+        expect(runner.publish).not.toHaveBeenCalled();
+      }
+    });
+
+    /** A version of `saved` whose deploy Netlify no longer has, ready to republish. */
+    const goneFromNetlify = (saved: SiteDoc, drawOwn: PublishRunDeps["drawOwn"]) => {
       const netlify: PublishDestination = {
         id: "0b6a2c1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c",
         name: "Netlify",
         kind: "netlify",
         siteId: "3c9b6a2e-1d4f-4e8a-9b7c-5a6d7e8f9a0b",
       };
-      const drawOwn = draws({ status: "drawn", drawings: DRAWN });
       const run = handlers({
         to: netlify,
-        saved: withCards(publishable()),
+        saved,
         drawOwn,
         outcome: async (job) => (job.drawings === undefined ? { type: "drawings-needed" } : LIVE),
       });
@@ -369,6 +435,22 @@ describe("Publish (4.5, ADR 0018)", () => {
         check: "live",
         deploy: "deploy-7",
       });
+      return run;
+    };
+
+    it("gates a version again once it's drawn, its deploy gone", async () => {
+      const { site, key } = linkedCard();
+      const drawings = { [key]: { problem: "values" as const } };
+      const run = goneFromNetlify(site, draws({ status: "drawn", drawings }));
+
+      expect(await run.republish()).toEqual({ status: "must-fix", count: 1, drawings });
+      // Only the try at restoring it.
+      expect(run.runner.publish).toHaveBeenCalledOnce();
+    });
+
+    it("draws a version its host may restore only once its deploy is gone", async () => {
+      const drawOwn = draws({ status: "drawn", drawings: DRAWN });
+      const run = goneFromNetlify(withCards(publishable()), drawOwn);
 
       expect(await run.republish()).toMatchObject({ status: "published" });
       const [first, second] = run.runner.publish.mock.calls.map(([job]) => job);

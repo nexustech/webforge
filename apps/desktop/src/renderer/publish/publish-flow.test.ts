@@ -101,6 +101,7 @@ function flowOf({
   const flow = {
     site: () => site,
     catalogue: () => CATALOGUE,
+    drawingsTold: vi.fn(),
     flushCanvas: vi.fn(() => {
       order.push("flush");
     }),
@@ -189,12 +190,15 @@ describe("publishTo (4.5, F-PB-2)", () => {
   });
 
   it("says what main's gate found, and shows Site Check", async () => {
-    const { flow } = flowOf({ results: [{ status: "must-fix", count: 2 }] });
+    const drawings = { "a:1": { problem: "values" as const } };
+    const { flow } = flowOf({ results: [{ status: "must-fix", count: 2, drawings }] });
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "2 things must be fixed before publishing: fix them in Site Check, then publish.",
       expect.objectContaining({ id: "progress" }),
     );
+    // Site Check has what main found it with before it shows (#2163).
+    expect(flow.drawingsTold).toHaveBeenCalledWith(drawings);
     expect(flow.showSiteCheck).toHaveBeenCalled();
   });
 

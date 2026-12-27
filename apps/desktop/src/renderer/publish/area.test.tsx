@@ -10,6 +10,7 @@ import type { WindowContext } from "../editor/areas.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import {
   OnNetlify,
+  OwnDrawings,
   PublishedYear,
   Publishing,
   SiteCheckToFix,
@@ -18,7 +19,7 @@ import {
 import { setFailureLog } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
-import { registriesForTest, sessionWith } from "../testing/fixtures.js";
+import { ownDrawingsForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
 import { publishArea } from "./area.js";
@@ -125,6 +126,7 @@ function setUp({
     ...servicesForTest(
       [PublishedYear, publishedYear],
       [OnNetlify, onNetlify],
+      [OwnDrawings, ownDrawingsForTest(session)],
       [Publishing, publishing],
       [TrustedCode, codeTrust],
       [SiteCheckToFix, createStore<number>(() => 0)],

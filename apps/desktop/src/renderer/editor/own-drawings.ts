@@ -11,7 +11,12 @@ import {
   type StoredComponent,
 } from "@webforge/model";
 import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
-import { drawnValues } from "@webforge/site-components/catalogue-data";
+import {
+  type Catalogue,
+  catalogueWith,
+  drawnSoFar,
+  drawnValues,
+} from "@webforge/site-components/catalogue-data";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ComponentsApi } from "../../shared/ipc/components.js";
 import { drawingOf, UNTRUSTED } from "../../shared/own-drawing-answers.js";
@@ -61,7 +66,7 @@ function classesThatFit(drawings: readonly OwnDrawing[]): ReadonlySet<string> {
 /** What {@link createOwnDrawings} works with. */
 type OwnDrawingsOptions = {
   readonly draw: ComponentsApi["draw"];
-  readonly session: Pick<EditorSession, "history" | "ui">;
+  readonly session: Pick<EditorSession, "history" | "ui" | "catalogue">;
   /** This opening of the site, as main knows it (R6). */
   readonly sessionId: () => string;
   /** Calls `listener` each time main trusts more of the site's code. Returns how to stop. */
@@ -79,7 +84,18 @@ export type OwnDrawings = DrawnClasses & {
    * page's HTML as it's exported (3.14). Asks for none: the canvas has those of the page it shows.
    */
   drawnOn(site: SiteDoc, pageId: SiteDoc["homePageId"]): OwnDrawingsByKey;
-  /** How many drawings have come: `drawnOn` may say more each time it changes. */
+  /**
+   * The session's catalogue with which of the site's own components are left out of a website, as
+   * far as is known: what Site Check reads, and what stops an export or a publish, so the two agree.
+   * The same object while the site and the drawings are.
+   */
+  catalogue(): Catalogue;
+  /**
+   * Takes `drawings`, what main had drawn for a publish it refused: they may be of pages the canvas
+   * hasn't shown, and Site Check has to list what main found with them.
+   */
+  told(drawings: OwnDrawingsByKey): void;
+  /** How many drawings have come: `drawnOn` and `catalogue` may say more each time it changes. */
   readonly count: Pick<StoreApi<number>, "getState" | "getInitialState" | "subscribe">;
 };
 
@@ -209,10 +225,22 @@ export function createOwnDrawings({
   /** The versions of components that can't be drawn whatever their values, and why. */
   const byComponent = new WeakMap<StoredComponent, OwnDrawing>();
   let untrusted = new WeakSet<StoredComponent>();
+  /**
+   * What main drew for a publish, by {@link Wanted.key}: for {@link OwnDrawings.catalogue} alone,
+   * as a build checks more of a drawing than the canvas does. Gone once any of it may be out of date.
+   */
+  let toldByMain = new Map<string, OwnDrawing>();
   const known = ({ component, key }: Wanted): OwnDrawing | undefined =>
     untrusted.has(component)
       ? UNTRUSTED
       : (byComponent.get(component) ?? byValues.get(key)?.drawing);
+
+  const changed = () => count.setState((drawn) => drawn + 1, true);
+  const forgetTold = () => {
+    if (toldByMain.size === 0) return;
+    toldByMain = new Map();
+    changed();
+  };
 
   const keep = ({ component, key }: Wanted, drawing: OwnDrawing) => {
     if (!("problem" in drawing) || drawing.problem === "values") {
@@ -220,7 +248,7 @@ export function createOwnDrawings({
       byValues.set(key, { drawing, size });
     } else if (drawing.problem === "untrusted") untrusted.add(component);
     else byComponent.set(component, drawing);
-    count.setState((drawn) => drawn + 1, true);
+    changed();
   };
 
   /** Whether the canvas has the CSS `drawing` needs, as far as a compile takes its classes. */
@@ -408,10 +436,12 @@ export function createOwnDrawings({
       }),
       onTrusted(() => {
         untrusted = new WeakSet();
+        forgetTold();
         askAll();
       }),
       onSpoiled(() => {
         byValues = newByValues();
+        forgetTold();
         // One that waited in a place with nothing in it yet has to be asked for, however often.
         if ([...held.keys()].some((nodeId) => !shown.has(nodeId)) && askedSpoiled) {
           clearTimeout(again);
@@ -433,17 +463,63 @@ export function createOwnDrawings({
     };
   };
 
-  const drawnOn: OwnDrawings["drawnOn"] = (site, pageId) =>
-    Object.fromEntries(
-      wantedOn(site, pageId, nameOf).flatMap((one) => {
-        const drawing = known(one);
-        return drawing === undefined
-          ? []
-          : [[ownDrawingKey(one.component, one.props), drawing] as const];
-      }),
-    );
+  /** The drawings `drawingOfOne` has for page `pageId` of `site`, as a build is given them. */
+  const drawingsOn = (
+    site: SiteDoc,
+    pageId: SiteDoc["homePageId"],
+    drawingOfOne: (one: Wanted) => OwnDrawing | undefined,
+  ) =>
+    wantedOn(site, pageId, nameOf).flatMap((one) => {
+      const drawing = drawingOfOne(one);
+      return drawing === undefined
+        ? []
+        : [[ownDrawingKey(one.component, one.props), drawing] as const];
+    });
 
-  return { classes, styledWith: (names) => styled.setState(names, true), connect, drawnOn, count };
+  let last: { site: SiteDoc; from: Catalogue; count: number; catalogue: Catalogue } | undefined;
+  const catalogue = () => {
+    const site = session.history.document.getState();
+    const from = session.catalogue();
+    const own = Object.values(site.components);
+    if (own.length === 0) return from;
+    if (last?.site !== site || last.from !== from || last.count !== count.getState()) {
+      const drawings = Object.fromEntries(
+        site.pageOrder.flatMap((id) =>
+          drawingsOn(site, id, (one) => toldByMain.get(one.key) ?? known(one)),
+        ),
+      );
+      last = {
+        site,
+        from,
+        count: count.getState(),
+        catalogue: catalogueWith(own, drawnSoFar(drawings)),
+      };
+    }
+    return last.catalogue;
+  };
+
+  const told: OwnDrawings["told"] = (drawings) => {
+    const site = session.history.document.getState();
+    toldByMain = new Map(
+      site.pageOrder
+        .flatMap((id) => wantedOn(site, id, nameOf))
+        .flatMap(({ component, props, key }) => {
+          const drawing = drawings[ownDrawingKey(component, props)];
+          return drawing === undefined ? [] : [[key, drawing] as const];
+        }),
+    );
+    changed();
+  };
+
+  return {
+    classes,
+    styledWith: (names) => styled.setState(names, true),
+    connect,
+    drawnOn: (site, pageId) => Object.fromEntries(drawingsOn(site, pageId, known)),
+    catalogue,
+    told,
+    count,
+  };
 }
 
 /** Each drawing's classes, found once: it's asked about as it comes, and at each compile it waits for. */

@@ -132,6 +132,26 @@ const publishJobSchema = z.strictObject({
   restore: z.string().min(1).max(200).optional(),
 });
 
+/**
+ * Checks what a site's own components drew, before the gate reads it and a publish is built with it
+ * (C5, #2163): its classes by what they compile to, and its HTML as a browser reads it, need what
+ * only the worker has.
+ */
+const checkDrawingsJobSchema = z.strictObject({
+  type: z.literal("check-drawings"),
+  theme: themeSchema,
+  drawings: z.record(z.string(), ownDrawingSchema),
+});
+
+/** Checks what a site's own components drew. */
+export type CheckDrawingsJob = z.infer<typeof checkDrawingsJobSchema>;
+
+/** The drawings as a build may use them, one that can't be shown with why. */
+const checkDrawingsOutcomeSchema = z.strictObject({
+  type: z.literal("drawings-checked"),
+  drawings: z.record(z.string(), ownDrawingSchema),
+});
+
 /** Publishes a site to a destination. */
 export type PublishJob = z.infer<typeof publishJobSchema>;
 
@@ -460,6 +480,7 @@ export const WORKER_JOBS = {
   export: { job: exportJobSchema, outcome: exportOutcomeSchema },
   preview: { job: previewJobSchema, outcome: previewOutcomeSchema },
   publish: { job: publishJobSchema, outcome: publishOutcomeSchema },
+  "check-drawings": { job: checkDrawingsJobSchema, outcome: checkDrawingsOutcomeSchema },
   "compile-css": { job: compileCssJobSchema, outcome: compileCssOutcomeSchema },
   "class-catalogue": { job: classCatalogueJobSchema, outcome: classCatalogueOutcomeSchema },
   "class-css": { job: classCssJobSchema, outcome: classCssOutcomeSchema },
@@ -490,6 +511,7 @@ export const workerJobSchema = z.discriminatedUnion("type", [
   WORKER_JOBS.export.job,
   WORKER_JOBS.preview.job,
   WORKER_JOBS.publish.job,
+  WORKER_JOBS["check-drawings"].job,
   WORKER_JOBS["compile-css"].job,
   WORKER_JOBS["class-catalogue"].job,
   WORKER_JOBS["class-css"].job,
