@@ -547,7 +547,7 @@ const PLAN_PARTS = 6;
  * columns, and the rest of it one third; below that it's a card as any other. `shownCards` are more
  * selectors of a row's child, besides the site's own: the canvas's, where the child is Puck's
  * wrapper, and one a visitor wouldn't see doesn't count. With nothing under *What's included*, the
- * rest of the plan has the whole width: `emptyTexts` are more selectors of what's only in a text
+ * rest of the plan has the whole width, or what its image leaves: `emptyTexts` are more selectors of what's only in a text
  * with nothing in it, besides the site's own. A browser without `:has()` leaves the room empty.
  */
 function onePlanRules(shownCards: readonly string[], emptyTexts: readonly string[]): string[] {
@@ -575,6 +575,7 @@ function onePlanRules(shownCards: readonly string[], emptyTexts: readonly string
     `  @media (width >= ${PHONE_WIDTH}) {`,
     ...alone.flatMap(({ child, plan }) => {
       const details = `${plan} > .site-pricing-details`;
+      const bare = `${plan}:has(${empty})`;
       return [
         ...rule(child, "width: 100%"),
         // The gaps between the parts are margins: a row with none would leave a gap of its own.
@@ -592,8 +593,12 @@ function onePlanRules(shownCards: readonly string[], emptyTexts: readonly string
         // Level with the image or the name beside it.
         ...rule(`${details} :is(ul, ol):not(li *):first-child`, "margin-top: 0"),
         ...rule(`${details} li`, "break-inside: avoid"),
-        ...rule(`${plan}:has(${empty})`, "grid-template-columns: minmax(0, 1fr)"),
-        ...rule(`${plan}:has(${empty}) > .site-pricing-details`, "grid-area: auto / 1"),
+        ...rule(`${bare}:not(:has(> picture))`, "grid-template-columns: minmax(0, 1fr)"),
+        ...rule(`${bare}:not(:has(> picture)) > .site-pricing-details`, "grid-area: auto / 1"),
+        // An image keeps its third, the size it's fetched at, and the rest goes beside it.
+        ...rule(`${bare}:has(> picture) > *`, "grid-area: auto / 2"),
+        ...rule(`${bare} > picture`, "grid-area: 1 / 1 / -1"),
+        ...rule(`${bare} > picture + *`, "margin-top: 0"),
       ];
     }),
     "  }",

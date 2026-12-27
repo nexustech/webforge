@@ -541,11 +541,20 @@
     & > .site-pricing-plan:only-child > .site-pricing-details li {
       break-inside: avoid;
     }
-    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty) {
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty):not(:has(> picture)) {
       grid-template-columns: minmax(0, 1fr);
     }
-    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty) > .site-pricing-details {
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty):not(:has(> picture)) > .site-pricing-details {
       grid-area: auto / 1;
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty):has(> picture) > * {
+      grid-area: auto / 2;
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty) > picture {
+      grid-area: 1 / 1 / -1;
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty) > picture + * {
+      margin-top: 0;
     }
   }
 }

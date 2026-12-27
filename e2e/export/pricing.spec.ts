@@ -138,6 +138,16 @@ test("gives a single plan with nothing under What's included the whole width (#1
   const name = await boxOf(plan.locator("h2, h3").first());
   // As wide as the card, but for its padding and border.
   expect(card.width - name.width).toBeLessThan(60);
+
+  // Beside an image, which keeps the third it's fetched for, as wide as what it leaves.
+  const pictured = plansOf(section(page, "Only a picture"));
+  const image = await boxOf(pictured.getByRole("img", { name: "A garden" }));
+  const beside = await boxOf(pictured.locator("h2, h3").first());
+  const button = await boxOf(pictured.getByRole("link"));
+  expect(beside.width / image.width).toBeCloseTo(2, 1);
+  expect(beside.x).toBeGreaterThan(image.x + image.width);
+  expect(beside.y).toBeCloseTo(image.y, 0);
+  expect(button.x).toBeCloseTo(beside.x, 0);
 });
 
 test("draws a highlighted plan in the other palette, its colours alone (#1592)", async ({
