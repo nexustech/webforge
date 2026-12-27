@@ -1,5 +1,6 @@
 import type { SiteText } from "@webforge/i18n/site-text";
 import { renderToStaticMarkup } from "react-dom/server";
+import { useBox } from "./box-text.js";
 import { StrokeIcon } from "./stroke-icon.js";
 import { BUTTON_CLASSES } from "./typography.js";
 
@@ -23,6 +24,8 @@ export function Lightbox({
   /** The site's labels, in its language. */
   readonly siteText: SiteText;
 }) {
+  // A Gallery's is in its section, whose text colour daisyUI's `modal` takes.
+  const box = useBox();
   return (
     <dialog
       className="modal"
@@ -33,7 +36,7 @@ export function Lightbox({
         : // Its placeholders left in, for the script to fill.
           { "data-image-of": siteText("siteText.imageOf", { n: "{n}", total: "{total}" }) })}
     >
-      <div className="modal-box flex max-w-5xl flex-col items-center gap-3 p-4">
+      <div className={box("modal-box flex max-w-5xl flex-col items-center gap-3 p-4")}>
         <form method="dialog" className="self-end">
           <button
             type="submit"

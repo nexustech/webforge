@@ -1,5 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
+import { useBox } from "./box-text.js";
 import { defineComponent } from "./define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "./frame.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "./motion.js";
@@ -22,9 +23,13 @@ const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");
 /** A card, as its section's layout draws it. */
 function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
   const { layout, hover } = useCardsItems();
+  // Its text is in the page's colour, over a section's picture too (#2965).
+  const box = useBox();
   return (
     <div
-      className={`site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`}
+      className={box(
+        `site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`,
+      )}
     >
       <SectionTitle size="small">{title}</SectionTitle>
       <BodyText className="mt-2">{text}</BodyText>

@@ -169,10 +169,21 @@ export function backgroundClasses(values: BackgroundValues): string {
  * The text colour a section's background image gives its text, as a colour ref: over the neutral
  * colour, neutral's content colour; `undefined` without an image, or over the base colour.
  */
-export function backgroundText(values: BackgroundValues): "neutral-content" | undefined {
+function backgroundText(values: BackgroundValues): "neutral-content" | undefined {
   return hasBackground(values) && overlayOf(values).color === "neutral"
     ? "neutral-content"
     : undefined;
+}
+
+/**
+ * The colour a section draws its text in, as a colour ref: its frame's `own` (`sectionText`), else
+ * its picture's; `undefined` for the page's. For the boxes in it (#2965) and a Header joined to it.
+ */
+export function sectionTextColour(
+  own: string | undefined,
+  values: BackgroundValues,
+): string | undefined {
+  return own ?? backgroundText(values);
 }
 
 /**

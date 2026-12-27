@@ -1,6 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
 import type { ReactNode } from "react";
+import { useBox } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -106,6 +107,7 @@ function TestimonialView({
   readonly context: RenderContext;
 }) {
   const { layout, hover } = useTestimonialsItems();
+  const box = useBox();
   const caption = (
     <figcaption>
       <span className="block font-semibold">{name}</span>
@@ -141,7 +143,9 @@ function TestimonialView({
   }
   return (
     <figure
-      className={`site-testimonial wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6${hover}`}
+      className={box(
+        `site-testimonial wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6${hover}`,
+      )}
     >
       <LucideIcon name="quote" className="size-8 text-primary" />
       <blockquote className={`flex-1 ${BODY_TEXT_CLASSES}`}>
