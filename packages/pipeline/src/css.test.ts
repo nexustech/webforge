@@ -150,7 +150,7 @@ describe("buildSiteCss", () => {
 
   it("hides an entrance only once the page is marked, and only where motion is welcome (2.12)", async () => {
     const candidates =
-      `${entranceClasses({ entrance: "slideLeft", entranceDelay: "long" })}${hoverClasses({ hover: "lift", hoverSpeed: "slow", hoverEasing: "springy" })}`
+      `${entranceClasses({ entrance: "slideLeft", entranceDelay: "long" })}${hoverClasses({ hover: "lift", hoverSpeed: "slow", hoverEasing: "springy" }, "card")}`
         .trim()
         .split(" ");
     const css = await buildSiteCss(resources, {
@@ -173,7 +173,10 @@ describe("buildSiteCss", () => {
     );
     // Its delay only while it moves in: shown, not yet done.
     expect(motionSafe).toMatch(
-      /\.motion-safe\\:wf-entering\\:delay-600\[data-wf-shown\]:not\(\[data-wf-done\]\) \{\s*transition-delay: 600ms;/,
+      /\.motion-safe\\:wf-entering\\:\\\[--wf-entrance-delay\\:600ms\\\]\[data-wf-shown\]:not\(\[data-wf-done\]\) \{\s*--wf-entrance-delay: 600ms;/,
+    );
+    expect(motionSafe).toMatch(
+      /\.motion-safe\\:wf-entering\\:delay-\\\(--wf-entrance-delay\\\)\[data-wf-shown\]:not\(\[data-wf-done\]\) \{\s*transition-delay: var\(--wf-entrance-delay\);/,
     );
     // Its transition too (2.28), so after it a hover's is the element's only one.
     expect(motionSafe).toMatch(
@@ -389,6 +392,33 @@ describe("the Appearance group's classes (2.22, ST-1)", () => {
     expect(rule(css, String.raw`.hover\:shadow-\(--wf-hover-shadow\)\!:hover`)).toContain(
       "!important",
     );
+  });
+
+  it("keeps daisyUI's own fade of a button's colours beside a hover's transition (#2572)", async () => {
+    const { css } = await cssFor([
+      {
+        type: "Button",
+        props: { id: "b", label: "Book", link: "about", hover: "lift", hoverSpeed: "slow" },
+      },
+    ]);
+    // Our copy of the fade is daisyUI's: an upgrade that changes it fails here.
+    const fade =
+      /transition-property: ([^;]+);\s*transition-timing-function: ([^;]+);\s*transition-duration: ([^;]+);/.exec(
+        rule(css, "\n    .btn") || css.slice(css.indexOf(".btn {")),
+      );
+    const [, properties = "", easing, duration] = fade ?? [];
+    expect(properties).toContain("background-color");
+    expect(css).toContain(
+      `--wf-button-fade: ${properties
+        .split(", ")
+        .map((property) => `${property} ${duration} ${easing}`)
+        .join(", ")};`,
+    );
+    // And the class reads it, with the hover's own beside it.
+    expect(css).toMatch(
+      /transition: var\(--wf-button-fade\), ?translate var\(--wf-hover-speed\) var\(--wf-hover-easing\);/,
+    );
+    expect(css).toContain("--wf-hover-speed: 500ms;");
   });
 
   it("leaves a form's button its own disabled state: the group styles the form's root only", () => {

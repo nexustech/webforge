@@ -19,7 +19,7 @@ interface SectionItems<Layout extends string> {
  * ```tsx
  * const [FeaturesItems, useFeaturesItems] = createItemsContext<FeaturesLayout>("cards");
  * // in the section's render
- * <FeaturesItems layout={values.variant} hover={hoverClasses(values)}><Items /></FeaturesItems>
+ * <FeaturesItems layout={values.variant} hover={hoverClasses(values, "card")}><Items /></FeaturesItems>
  * // in an item's
  * const { layout, hover } = useFeaturesItems();
  * ```

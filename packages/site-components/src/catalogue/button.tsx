@@ -117,9 +117,9 @@ const button = defineComponent({
     const own = whereOwnColour(
       values,
       (device) =>
-        `${hoverOn(values, device) === "none" ? ` ${hoverClassesOn(values, device, "darken")}` : ""}${values.style === "outline" ? OUTLINE_HELD : ""}`,
+        `${hoverOn(values, device) === "none" ? ` ${hoverClassesOn(values, "button", device, "darken")}` : ""}${values.style === "outline" ? OUTLINE_HELD : ""}`,
     );
-    const classes = `${BUTTON_CLASSES[BUTTON_KIND[values.style][values.size]]}${hoverClasses(values)}${own}`;
+    const classes = `${BUTTON_CLASSES[BUTTON_KIND[values.style][values.size]]}${hoverClasses(values, "button")}${own}`;
     const content = (
       <>
         {values.icon === undefined ? null : <LucideIcon name={values.icon} />}

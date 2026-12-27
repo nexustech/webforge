@@ -72,7 +72,7 @@ const cards = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <CardsItems layout={values.variant} hover={hoverClasses(values)}>
+        <CardsItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <Items
             className={values.variant === "list" ? "grid gap-4" : "grid gap-6 md:grid-cols-3"}
           />
