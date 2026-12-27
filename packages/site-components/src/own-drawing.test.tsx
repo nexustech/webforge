@@ -46,6 +46,8 @@ describe("a drawing of a site's own component, as it may be shown (C4, ADR 0028 
     const long = (length: number) => `<p>${"a".repeat(length - 7)}</p>`;
     expect(htmlOf(long(OWN_DRAWING_MAX))).toHaveProperty("html");
     expect(htmlOf(long(OWN_DRAWING_MAX + 1))).toEqual({ problem: "values" });
+    // Each `&` is written `&amp;`, and a build cleans what's been cleaned: the two must agree.
+    expect(htmlOf(`<p>${"& ".repeat(20_000)}</p>`)).toEqual({ problem: "values" });
     expect(htmlOf(`<p>Hi</p><script>${"a".repeat(OWN_DRAWING_MAX)}</script>`)).toEqual({
       problem: "values",
     });

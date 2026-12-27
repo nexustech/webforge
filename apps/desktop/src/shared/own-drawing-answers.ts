@@ -24,6 +24,10 @@ const PROBLEMS = {
   "stale-session": undefined,
 } as const satisfies Record<DrawFailure, OwnDrawingProblem | undefined>;
 
+/** Whether it hung or crashed, by itself: a busy computer can do that to a sound one. */
+export const hasDied = (result: DrawResult): boolean =>
+  result.status === "failed" && result.reason === "failing";
+
 /** For every element whose component's code isn't trusted here: one object, to compare with. */
 export const UNTRUSTED: OwnDrawing = { problem: "untrusted" };
 

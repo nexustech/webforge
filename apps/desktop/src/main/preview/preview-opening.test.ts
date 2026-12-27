@@ -64,6 +64,27 @@ describe("createOpening (3.2, #2511)", () => {
     expect(built()).toEqual(["Second", "Third"]);
   });
 
+  it("gives up what an edit replaced still has to draw (C5)", async () => {
+    const fake = fakePreview();
+    const signals: (AbortSignal | undefined)[] = [];
+    const { jobFor } = fake.deps;
+    const opening = createOpening(
+      {
+        ...fake.deps,
+        jobFor: (snapshot, sources, options) => {
+          signals.push(options.signal);
+          return jobFor(snapshot, sources, options);
+        },
+      },
+      { stopping: () => undefined, phoneStopped: () => undefined },
+    );
+    await opening.start(SITE_A);
+    const first = opening.take(SITE_A, siteContent("First"));
+    await opening.take(SITE_A, siteContent("Second"));
+    await first;
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, false]);
+  });
+
   it("never lets a site whose fonts take longer replace one taken after it", async () => {
     const fake = fakePreview();
     let first: (() => void) | undefined;

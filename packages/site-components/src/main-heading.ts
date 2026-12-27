@@ -1,4 +1,5 @@
 import { isChildList, type NodeDoc, type OwnDrawing } from "@webforge/model";
+import { matchesWhen } from "./component-facts.js";
 
 /**
  * How a component writes the page's main heading, `<h1>` (#982), which Site Check counts: from
@@ -29,10 +30,7 @@ export function mainHeadingsOf(
   heading: MainHeading | undefined,
   values: Readonly<Record<string, unknown>>,
 ): number {
-  if (heading === undefined) return 0;
-  for (const [field, value] of Object.entries(heading.when ?? {})) {
-    if (value !== undefined && values[field] !== value) return 0;
-  }
+  if (heading === undefined || !matchesWhen(heading.when, values)) return 0;
   const text = values[heading.field];
   if (heading.html === true) return typeof text === "string" ? headingsIn(text) : 0;
   return hasWords(text) ? 1 : 0;

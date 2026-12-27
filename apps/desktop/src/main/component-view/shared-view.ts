@@ -42,12 +42,19 @@ export type SharedViewDeps = {
   readonly makeView: () => ComponentView;
   /** Whether a view may start: the editor's window is open, and Webforge isn't quitting. */
   readonly mayStart: () => boolean;
-  /** Called once some of what was drawn no longer {@link SharedAnswer.holds}, as main hears of it. */
+  /**
+   * Called once some of what was drawn no longer {@link SharedAnswer.holds}, as main hears of it, or
+   * a component that was failing no longer is.
+   */
   readonly onSpoiled: () => void;
 };
 
 /** A component to draw, and what it must say of itself. */
-export type SharedDraw = DrawJob & { readonly descriptor: Descriptor };
+export type SharedDraw = DrawJob & {
+  readonly descriptor: Descriptor;
+  /** Draws it alone in a new view, whatever is known: its mark goes, and a view is tried for. */
+  readonly afresh?: boolean;
+};
 
 /**
  * What came of a draw: its HTML, or why there's none, and whether it still holds: a view's answers
@@ -106,8 +113,8 @@ function faultOf(outcome: DrawOutcome, descriptor: Descriptor): DrawFailure | un
  *   tried again, alone, in a new view that takes its place, and that answer counts.
  * - **A component is marked only for what it did alone:** hung, crashed or filled the memory in a
  *   view that has held no other, or broke how its page and main talk. A marked one isn't drawn
- *   again until its source changes, which is another module, or its site closes. Main's own growth
- *   marks nobody.
+ *   again until its source changes, which is another module, its site closes, or a build asks for it
+ *   `afresh`. Main's own growth marks nobody.
  * - **When something else broke the view, components stop sharing:** each change of component
  *   starts a view, so the one at fault is caught alone in ordinary use, and nothing waits for a
  *   search. They share again once one is marked, or after a while without a draw.
@@ -161,7 +168,7 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
   };
 
   /** Draws in `shared` as it is, or in a new view, and says what's wrong with the answer. */
-  const drawIn = async ({ descriptor, ...job }: SharedDraw, ms: number) => {
+  const drawIn = async ({ descriptor, afresh: _, ...job }: SharedDraw, ms: number) => {
     shared ??= { view: deps.makeView(), modules: new Set(), drew: false, doubted: false };
     const used = shared;
     used.modules.add(job.module);
@@ -217,8 +224,16 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
   const drawNow = async (draw: SharedDraw): Promise<SharedAnswer> => {
     const mine = run;
     look();
-    if (marks.has(draw.module)) return failed("failing");
     if (!deps.mayStart()) return failed("closed");
+    if (draw.afresh) {
+      const wasMarked = marks.delete(draw.module);
+      endView();
+      const { answer } = await drawAlone(draw, mine);
+      // Whoever was told it's failing asks again, whatever else came of it.
+      if (wasMarked && !marks.has(draw.module) && mine === run) deps.onSpoiled();
+      return answer;
+    }
+    if (marks.has(draw.module)) return failed("failing");
     /** Whether another component has drawn in the view there is now. */
     const isShared = () => [...(shared?.modules ?? [])].some((module) => module !== draw.module);
     if (!sharing && isShared()) endView();

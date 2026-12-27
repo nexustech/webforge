@@ -161,13 +161,17 @@ describe("createExportFeature (A12)", () => {
 
   it("writes nothing when one of the site's own components can't be drawn, or it's cancelled (C5)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    for (const [status, result] of [
-      ["not-drawn", { status: "failed", reason: "not-drawn" }],
-      ["cancelled", { status: "canceled" }],
+    const card = { item: "Price card", page: "Home" };
+    for (const [drawn, result] of [
+      [
+        { status: "not-drawn", problem: { code: "not-drawn", ...card } },
+        { status: "failed", reason: "not-drawn", ...card },
+      ],
+      [{ status: "cancelled" }, { status: "canceled" }],
     ] as const) {
       const startWorker = vi.fn();
       const fake = fakeIpc();
-      feature(startWorker, undefined, async () => ({ status })).register?.(fake.ipc, trustedSender);
+      feature(startWorker, undefined, async () => drawn).register?.(fake.ipc, trustedSender);
       const { snapshot } = siteContent("Bakery");
 
       expect(

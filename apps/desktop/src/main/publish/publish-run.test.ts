@@ -342,7 +342,10 @@ describe("Publish (4.5, ADR 0018)", () => {
 
     it("sends and saves nothing when one can't be drawn just then, or it's cancelled", async () => {
       for (const [answer, result] of [
-        [{ status: "not-drawn" }, { status: "failed", reason: "not-drawn" }],
+        [
+          { status: "not-drawn", problem: { code: "not-drawn", item: "Card", place: "footer" } },
+          { status: "failed", reason: "not-drawn", item: "Card", place: "footer" },
+        ],
         [{ status: "cancelled" }, { status: "cancelled" }],
       ] as const) {
         const site = withCards(publishable());

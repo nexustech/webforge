@@ -10,8 +10,8 @@ import { placedValue } from "./drawn-values.js";
 import { classesIn, cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS, looseTagIn } from "./own-html.js";
 
 /**
- * The longest HTML shown of one element, in characters, before it's cleaned: cleaning runs where
- * the page is drawn, on the editor's own thread, and the worst this long takes a second or two.
+ * The longest HTML shown of one element, in characters, before it's cleaned and after: cleaning runs
+ * where the page is drawn, on the editor's own thread, and the worst this long takes a second or two.
  * `contract.d.ts` in packages/component tells whoever writes a component.
  */
 export const OWN_DRAWING_MAX = 100_000;
@@ -70,6 +70,9 @@ function clean(drawing: OwnDrawing): OwnDrawing {
   // Before it's cleaned, or cleaning it would be what takes too long.
   if (drawing.html.length > OWN_DRAWING_MAX) return { problem: "values" };
   const html = cleanOwnHtml(drawing.html);
+  // A bare `&` is written `&amp;`. Said here too, as what's cleaned once is cleaned again by the
+  // build: the canvas would show one that the website leaves out.
+  if (html.length > OWN_DRAWING_MAX) return { problem: "values" };
   const problem =
     looseTagIn(html) ?? (classesIn(html).size > OWN_CLASSES_MAX ? "too-many-classes" : undefined);
   return problem === undefined ? { html } : { problem };

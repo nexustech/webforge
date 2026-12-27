@@ -182,4 +182,6 @@ When {appName} can't show one, a box in its place gives its name and says why:
 - **It was made for a newer version of {appName}.** It shows again in that version.
 - **It has nothing to show.** Fill in its fields in the Edit panel. An image it takes from another website doesn't show either: ask whoever made it to put the image in it.
 
-One that can't be shown is left out of your website. An export's list of things **worth a look** names it, says why, and gives its page, or says it's in the Header or Footer; publishing leaves it out without a message. If {appName} just couldn't draw one, an export or a publish stops and asks you to try again, so your website is never missing it by accident.
+One that can't be shown is left out of your website. An export's list of things **worth a look** names it, says why, and gives its page, or says it's in the Header or Footer; publishing leaves it out without a message. One whose code takes too long or stops working gets one more try in an export or a publish before it's left out: on a very busy computer that can happen to one with nothing wrong, so look at your website after you publish.
+
+If {appName} itself has trouble drawing one, the export, the publish or the page you're [saving as an image or a PDF](preview.md) stops and names it. Try again in a minute, or set it to **Don't publish** to go on without it.

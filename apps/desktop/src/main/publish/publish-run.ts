@@ -269,7 +269,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 );
                 if (drawn.status === "cancelled") return { stop: cancelled };
                 if (drawn.status === "not-drawn") {
-                  return { stop: { status: "failed", reason: "not-drawn" } };
+                  return { stop: failedRunResult(drawn.problem) };
                 }
                 const { drawings = {} } = drawn;
                 if (Object.keys(drawings).length === 0) return { drawings };

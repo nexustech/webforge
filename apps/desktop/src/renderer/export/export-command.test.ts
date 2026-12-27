@@ -106,6 +106,10 @@ describe("exportFailure", () => {
 
   it("says nothing when the person cancels", () => {
     expect(exportFailure({ status: "canceled" }, bakery())).toBeNull();
+    const undrawn = { status: "failed", reason: "not-drawn", item: "Map", page: "About" } as const;
+    expect(exportFailure(undrawn, bakery())).toBe(
+      "Webforge couldn't draw “Map” on the page “About” just now, so nothing was changed on disk. Try again in a minute, or set it to Don't publish and export without it.",
+    );
   });
 
   it.each([

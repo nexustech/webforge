@@ -1,10 +1,12 @@
 import {
+  CARD_TURN_COLORS,
   COLOR_ROLES,
   DEFAULT_THEME,
   INVERSE_THEME,
   type Oklch,
   SHADE_STEPS,
   type ThemeTokens,
+  TURNED_CARD_CLASS,
   themeTokensSchema,
 } from "@webforge/model";
 import fc from "fast-check";
@@ -641,7 +643,7 @@ describe("themeCss (2.1)", () => {
 
     // As always: nothing written, so the default theme's stylesheet is as it was.
     expect(themeCss(DEFAULT_THEME)).not.toMatch(
-      /\.font-heading|\.wf-card|img\.rounded-box|nth-child/,
+      /\.font-heading|\.wf-card|img\.rounded-box|section:nth-child/,
     );
     // Headings: capitals or small capitals, with tracking of their own on top of the theme's.
     expect(css({ headings: { case: "uppercase", tracking: "normal" } })).toContain(
@@ -706,6 +708,37 @@ describe("themeCss (2.1)", () => {
         .filter((line) => line.includes("nth-child") && line.includes(", ")),
     ).toEqual([]);
     expect(alternating).toContain(`  ${canvas} {`);
+  });
+
+  it("gives each card taking a turn its row's colours, the canvas's cards only when asked (#1641)", () => {
+    const canvasCard = ":has(> .turning)";
+    const lines = (...each: string[]) => each.join("\n");
+    const turn = (card: string, n: number, role: string) =>
+      lines(
+        `  & > :nth-child(3n + ${n} of ${card}) {`,
+        `    --wf-turn: var(--color-${role});`,
+        `    --wf-turn-text: var(--color-${role}-content);`,
+        "  }",
+      );
+    const site = themeCss(DEFAULT_THEME);
+    const canvas = themeCss(DEFAULT_THEME, { turningCards: [canvasCard] });
+    for (const [index, role] of CARD_TURN_COLORS.entries()) {
+      expect(site).toContain(turn(`.${TURNED_CARD_CLASS}`, index + 1, role));
+      // A rule of its own: a browser that can't read `:has()` keeps the site's.
+      expect(canvas).toContain(turn(`.${TURNED_CARD_CLASS}`, index + 1, role));
+      expect(canvas).toContain(turn(canvasCard, index + 1, role));
+    }
+    expect(site).not.toContain(":has(");
+    // Its links are in its text's colour, so always underlined, on a theme that underlines on hover.
+    const onHover = themeCss({ ...DEFAULT_THEME, links: { underline: "hover" } });
+    expect(onHover).toContain("  --wf-link-decoration: none;");
+    expect(onHover.split(`@utility ${TURNED_CARD_CLASS} {`)[1]?.split("}")[0]).toContain(
+      "--wf-link-decoration: underline;",
+    );
+    // A plain card's colours where the row gave none; over a theme's own card style either way.
+    expect(site).toContain(
+      "background-color: var(--wf-turn, var(--color-base-200)) !important;\n  color: var(--wf-turn-text, var(--color-base-content));",
+    );
   });
 
   it("stripes the sections a visitor sees on the exported page (2.13d)", () => {

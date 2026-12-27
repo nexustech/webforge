@@ -33,7 +33,7 @@ export type PublishControllerDeps = {
   readonly api: Pick<WebforgeApi, "publish" | "versions" | "netlify">;
   readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select" | "flush">;
   /** What's known of the drawings of the site's own components, and where main's go (C5). */
-  readonly drawings: Pick<OwnDrawings, "catalogue" | "told">;
+  readonly drawings: Pick<OwnDrawings, "catalogueForPublish" | "told">;
   readonly codeTrust: Pick<CodeTrust, "confirm">;
   /** The year the site was last published in, set as a publish goes live (F-CM-8). */
   readonly publishedYear: StoreApi<number | undefined>;
@@ -130,7 +130,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   let running: VersionToRepublish | undefined;
   const flow: PublishFlow = {
     site: () => session.history.document.getState(),
-    catalogue: deps.drawings.catalogue,
+    catalogue: deps.drawings.catalogueForPublish,
     drawingsTold: deps.drawings.told,
     flushCanvas: () => session.flush(),
     confirmCode: (site) => deps.codeTrust.confirm(site),

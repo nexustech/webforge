@@ -13,7 +13,7 @@ import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
 import { buildProgressText, gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
-import { namedInFailure } from "../editor/image-file-name.js";
+import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { ExportDialogs, ExportReport } from "./export-dialogs.js";
@@ -40,7 +40,7 @@ export function exportFailure(
     case "build-failed":
       return t("export.failed.buildFailed");
     case "not-drawn":
-      return t("export.failed.notDrawn");
+      return t("export.failed.not-drawn", namedNotDrawn(result));
     case "reserved-name":
     case "unreadable-image":
     case "image-too-tall":

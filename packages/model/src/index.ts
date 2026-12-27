@@ -483,6 +483,8 @@ export type {
   ThemeTokens,
 } from "./theme.js";
 export {
+  CARD_TURN_COLORS,
+  CARD_TURNS_CLASS,
   COLOR_ROLES,
   copyTheme,
   DEFAULT_THEME,
@@ -501,6 +503,7 @@ export {
   THEME_ANIMATIONS,
   THEME_NAME_MAX,
   type ThemeAnimations,
+  TURNED_CARD_CLASS,
   themeTokensSchema,
   UNPUBLISHED_BADGE_CLASS,
 } from "./theme.js";

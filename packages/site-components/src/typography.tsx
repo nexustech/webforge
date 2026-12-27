@@ -41,6 +41,15 @@ export const SectionSubtitleAppearance = createContext("");
  */
 export const PageHeadingHere = createContext(false);
 
+/**
+ * What small text sits on, for {@link SmallLine} (#1640): one of the page's `surface`s; a `band` in
+ * a theme colour (a Call to action's banner), where the main colour can't be read; or `other`,
+ * whose colours can't be known or leave no room to fade: a picture, a background or a text colour of
+ * the person's own, a card in one of the brand colours (#1641). `defineSection` says it for a section.
+ */
+export type TextGround = "surface" | "band" | "other";
+export const TextGroundContext = createContext<TextGround>("surface");
+
 /** The heading level of each title size: a page has one h1. */
 const TITLE_TAG = { page: "h1", section: "h2", small: "h3" } as const;
 
@@ -151,6 +160,47 @@ export function SectionIntro({
   );
 }
 
+/** Each look of a {@link SmallLine}, on each ground: faded, or in the main colour, where it reads. */
+const SMALL_LINE_CLASSES = {
+  note: {
+    surface: "text-small opacity-80",
+    band: "text-small opacity-80",
+    other: "text-small",
+  },
+  eyebrow: {
+    surface: "font-accent text-small text-primary",
+    band: "font-accent text-small",
+    other: "font-accent text-small",
+  },
+} as const satisfies Readonly<Record<string, Readonly<Record<TextGround, string>>>>;
+
+/**
+ * One small line of plain text in a section or a card (#1640), its field a `smallLineField`: a
+ * `note`, under a button or a row of plans, or an `eyebrow`, over a title. A paragraph, never a
+ * heading, aligned as what it's in; `className` places it ("mt-4"). It draws nothing when it's
+ * empty. A note is faded, and an eyebrow in the main colour, only on a {@link TextGround} where
+ * every theme's can then be read; elsewhere each is in the colour of the text around it.
+ *
+ * The fade is `opacity`, as a stat's label has it, which would fade a link and its focus ring too:
+ * the line is plain text, so it holds neither.
+ */
+export function SmallLine({
+  text,
+  look = "note",
+  className,
+}: {
+  /** The field's value: none for a section stored before it had the field. */
+  readonly text: string | undefined;
+  readonly look?: keyof typeof SMALL_LINE_CLASSES;
+  readonly className?: string;
+}) {
+  const ground = useContext(TextGroundContext);
+  const line = text?.trim() ?? "";
+  if (line === "") return null;
+  const classes = SMALL_LINE_CLASSES[look][ground];
+  return <p className={className === undefined ? classes : `${className} ${classes}`}>{line}</p>;
+}
+
 /** Where a {@link SectionHeader} puts its title and intro: the wrapper's classes. */
 const HEADER_CLASSES = {
   /** Flush with the start of its column, as beside a picture or a form. */
@@ -171,17 +221,24 @@ type SectionHeaderPlace =
  * (the default), `centre` or `narrow`; `bare` draws them without a wrapper, in a column of the
  * section's own (the Text section's). A section with a title alone draws `SectionTitle`. An intro
  * whose text is missing (a section stored without one) is still drawn, empty, as the canvas draws
- * it, so the export and the canvas keep the same space under the title.
+ * it, so the export and the canvas keep the same space under the title. With `showText` false, the
+ * intro isn't drawn at all, on the canvas or in the export: a section whose text has a switch
+ * (`OPTIONAL_TEXT_FIELDS`, #2966) gives it `values.showText === true`.
  */
 export function SectionHeader({
   title,
   text,
+  showText = true,
   ...place
-}: { readonly title: ReactNode; readonly text: ReactNode } & SectionHeaderPlace) {
+}: {
+  readonly title: ReactNode;
+  readonly text: ReactNode;
+  readonly showText?: boolean;
+} & SectionHeaderPlace) {
   const header = (
     <>
       <SectionTitle>{title}</SectionTitle>
-      <SectionIntro className="mt-4">{text}</SectionIntro>
+      {showText ? <SectionIntro className="mt-4">{text}</SectionIntro> : null}
     </>
   );
   if (place.bare === true) return header;

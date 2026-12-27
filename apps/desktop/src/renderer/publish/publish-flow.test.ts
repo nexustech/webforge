@@ -371,6 +371,10 @@ describe("republishTo (4.6b, F-PB-3)", () => {
       "This version can't be published: the image “Shop front.png” is larger than 50 megapixels, or its file is damaged. Restore the version, replace the image in Media, then publish your site.",
     ],
     [
+      { reason: "not-drawn", item: "Price card", place: "header" },
+      "Webforge couldn't draw “Price card” in the Header just now, so this version wasn't published. Try again in a minute, or restore the version, set the item to Don't publish, then publish your site.",
+    ],
+    [
       { reason: "reserved-name", page: "Aux" },
       "This version can't be published: Windows keeps the name of the page “Aux”, or its folder's, for itself. Restore the version, rename the page in the Pages panel, then publish your site.",
     ],
@@ -450,6 +454,11 @@ describe("publishFailure", () => {
       publishFailure({ status: "failed", reason: "image-too-tall", image: "photo" }, site),
     ).toBe(
       "The image “Shop front.png” can't be published: it's too tall. An image can be up to 16,383 pixels tall. Crop it in Media, or replace it with a shorter one, and publish again.",
+    );
+    expect(
+      publishFailure({ status: "failed", reason: "not-drawn", item: "Map", page: "About" }, site),
+    ).toBe(
+      "Webforge couldn't draw “Map” on the page “About” just now, so nothing was sent. Try again in a minute, or set it to Don't publish and publish without it.",
     );
   });
 });

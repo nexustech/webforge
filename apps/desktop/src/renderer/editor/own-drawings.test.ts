@@ -205,6 +205,50 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(reason("Buns")).toBeUndefined();
   });
 
+  it("forgets a time-out or a crash on main's word, and never stops a publish for one (#2163)", async () => {
+    const { asks, drawings, shown, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
+    const leftOut = (catalogue = drawings.catalogueForPublish()) =>
+      leftOutBy(catalogue, of(card, "any", { title: "Cakes" }));
+    await asks[0]?.answer(failed("failing"));
+    expect(shown("a")).toEqual({ problem: "code" });
+    // Not known, as a build tries it once more.
+    expect([leftOut(), leftOut(drawings.catalogue())]).toEqual([undefined, undefined]);
+
+    // A publish found it at fault too: Site Check lists that, and the next publish tries it again.
+    drawings.told({ [ownDrawingKey(card, { title: "Cakes" })]: { problem: "code" } });
+    expect([leftOut(), leftOut(drawings.catalogue())]).toEqual([undefined, "code"]);
+
+    // That one drew it, and main says so.
+    spoil();
+    expect(asks).toHaveLength(2);
+    await asks[1]?.answer(drawn("<p>Cakes</p>"));
+    expect(shown("a")).toEqual({ html: "<p>Cakes</p>" });
+    expect(leftOut(drawings.catalogue())).toBeUndefined();
+  });
+
+  it("goes on showing what it drew when its component hangs with other values (#2163)", async () => {
+    const { asks, drawings, shown } = setUp([
+      of(card, "a", { title: "Cakes" }),
+      of(card, "b", { title: "Buns" }),
+    ]);
+    await asks[0]?.answer(drawn("<p>Cakes</p>"));
+    await asks[1]?.answer(failed("failing"));
+    expect([shown("a"), shown("b")]).toEqual([{ html: "<p>Cakes</p>" }, { problem: "code" }]);
+    expect(leftOutBy(drawings.catalogue(), of(card, "any", { title: "Buns" }))).toBeUndefined();
+  });
+
+  it("stops a publish for a component that can't be compiled, or that main can't fit (#2163)", async () => {
+    const { asks, drawings, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
+    const leftOut = (title: string) =>
+      leftOutBy(drawings.catalogueForPublish(), of(card, "any", { title }));
+    drawings.told({ [ownDrawingKey(card, { title: "Cakes" })]: { problem: "loose-in-table" } });
+    expect(leftOut("Cakes")).toBe("loose-in-table");
+    await asks[0]?.answer(failed("compile"));
+    spoil();
+    expect(leftOut("Cakes")).toBe("code");
+    expect(asks).toHaveLength(1);
+  });
+
   /** `count` cards' drawings, each with `each` classes that `name` gives, all different. */
   const drawnCards = async (count: number, each: number, name: (n: number) => string) => {
     const ids = Array.from({ length: count }, (_, at) => `c${at}`);

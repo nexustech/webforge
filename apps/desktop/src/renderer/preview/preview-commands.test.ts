@@ -368,6 +368,10 @@ describe("registerPreviewCommands (3.2)", () => {
         "The page can't be saved: the image “An image” is larger than 50 megapixels, or its file is damaged. Replace it in Media and save the page again.",
       ],
       [
+        { reason: "not-drawn", item: "Price card", place: "footer" },
+        "Webforge couldn't draw “Price card” in the Footer just now, so the page wasn't saved. Try again in a minute, or set it to Don't publish and save the page without it.",
+      ],
+      [
         { reason: "reserved-name", page: "Contact" },
         "The page can't be saved: Windows keeps the name of the page “Contact”, or its folder's, for itself. Rename it in the Pages panel and save the page again.",
       ],

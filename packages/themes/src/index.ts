@@ -63,6 +63,7 @@ export {
   readableTextColour,
   surfaceAt,
   surfaceOf,
+  surfaceUnder,
   TEXT_PX,
 } from "./surface.js";
 export { looksAsBuiltIn, sameLook, switchedTheme } from "./switched-theme.js";
