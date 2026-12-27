@@ -1,23 +1,16 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import {
-  type CollectionId,
-  type MediaId,
-  type NodeDoc,
-  newCollection,
-  type PageId,
-  type SharedSectionId,
-} from "@webforge/model";
-import { heroPhoto } from "@webforge/test-utils";
+import type { NodeDoc, SharedSectionId } from "@webforge/model";
+import { blogSite } from "./blog-site.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { hoverUntilShown } from "./hover.js";
-import { expect, type SiteFile, test } from "./test.js";
+import { addShopPicture, SHOP } from "./shop-front.js";
+import { expect, test } from "./test.js";
 
 // The previews of the site's own items show its pictures (#2837): Style This…'s, and a shared
 // section's card in the Add panel; and its blog posts (#2856) and the post on the page (#2904).
 // Loaded for real, so the app's rules let each preview load them.
 
-const SHOP = "shop" as MediaId;
 /** The FAQ, whose background image is the shop's picture, under a Neutral overlay. */
 const FAQ: NodeDoc = {
   type: "Faq",
@@ -48,31 +41,6 @@ const SHARED = {
       content: [{ type: "Image", props: { id: "shared-image", image: { mediaId: SHOP } } }],
     },
   } satisfies NodeDoc,
-};
-
-/** Puts the shop's picture in the site's Media. */
-const addShopPicture: SiteFile["build"] = (site, store) => {
-  const { hash } = store.putAsset({
-    mediaId: SHOP,
-    data: heroPhoto(),
-    mime: "image/jpeg",
-    width: 1600,
-    height: 1000,
-    originalName: "Shop front.jpg",
-  });
-  site.media = {
-    [SHOP]: {
-      id: SHOP,
-      hash,
-      name: "shop-front",
-      fileName: "Shop front.jpg",
-      kind: "image",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "Our shop front",
-    },
-  };
 };
 
 test.use({
@@ -170,54 +138,12 @@ const NEWS = {
 };
 
 test.describe("a site with a Blog", () => {
-  const BLOG = "blog" as CollectionId;
-  const POST = "spring-menu" as PageId;
   test.use({
     siteFile: {
       name: "Blog",
       build: (site, store) => {
-        addShopPicture(site, store);
-        site.settings.address.url = "https://rosasbakery.co.uk/";
-        const home = site.pages[site.homePageId];
-        if (home !== undefined) {
-          home.doc.content = [{ type: "LatestPosts", props: { id: "latest", title: "News" } }];
-        }
+        blogSite(site, store);
         site.sharedSections = { [NEWS.id]: NEWS };
-        site.collections[BLOG] = newCollection({
-          id: BLOG,
-          preset: "blog",
-          name: "Blog",
-          folder: "blog",
-          labels: { date: "Date", summary: "Summary", picture: "Picture", tags: "Tags" },
-          // As Add Page › Blog's own design ends: the post's tags and the links to share it.
-          design: {
-            before: [],
-            after: [
-              {
-                type: "Section",
-                props: {
-                  id: "after",
-                  content: [
-                    { type: "PostTags", props: { id: "tags" } },
-                    { type: "ShareButtons", props: { id: "share" } },
-                  ],
-                },
-              },
-            ],
-          },
-        });
-        site.pages[POST] = {
-          id: POST,
-          kind: "page",
-          slug: "spring-menu",
-          folder: "blog",
-          title: "Our spring menu",
-          collection: BLOG,
-          entry: { date: "2026-03-01", picture: SHOP, tags: "Menus, News" },
-          settings: { hideHeader: false, hideFooter: false, hideFromNavigation: false },
-          doc: { root: { props: {} }, content: [] },
-        };
-        site.pageOrder.push(POST);
       },
     },
   });
