@@ -22,6 +22,13 @@ export const sections = {
   "field.heroHeight.fit": "Fits its content",
   "field.heroHeight.tall": "Tall",
   "field.heroHeight.screen": "Whole screen",
+  // How the Hero's image fits (#1587, #1588): the first two beside the text, the others behind it.
+  "field.imageFit": "Image fit",
+  "field.imageFit.help": "When the image is cropped to fit, its focal point stays in view.",
+  "field.imageFit.own": "Its own shape",
+  "field.imageFit.half": "Fills its half",
+  "field.imageFit.edge": "Edge to edge",
+  "field.imageFit.inset": "Inset",
   // Where the Hero's text sits on its picture (HH-6).
   // A second button beside the first, outlined (HH-5).
   "field.secondButtonLabel": "Second button text",

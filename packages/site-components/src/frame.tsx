@@ -164,7 +164,8 @@ export function marginClasses(value: unknown): string {
 /**
  * Every class a `box` field's value can draw with, found with no render (#1944): a padding as
  * {@link sectionPadding} draws it, with a Header joined and without, and a margin as
- * {@link marginClasses} does. They are the only two that draw a `box` field.
+ * {@link marginClasses} does. They are the only two that draw a `box` field; a class of a component's
+ * own that changes with its padding is in its `followsPadding`.
  */
 export function boxFieldClasses(property: "padding" | "margin", value: unknown): string[] {
   const drawn =

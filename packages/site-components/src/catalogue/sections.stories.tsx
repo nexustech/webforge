@@ -193,6 +193,69 @@ export const HeroWholeScreen: Story = {
   args: { nodes: heights("screen") },
 };
 
+/** A long title in the language with the longest words, for the narrowest half (#1587). */
+const LONG_TITLE = "Geschwindigkeitsbegrenzungen für Handwerksbäckereien";
+
+/**
+ * The image filling its half (#1587): as tall as its content, on the left and centred, in reversed
+ * colours with two buttons, then at Whole screen with a long title. On a phone it's above the text.
+ */
+export const HeroHalf: Story = {
+  tags: ["wide"],
+  args: {
+    nodes: [
+      hero("left", { id: "hero-half", imageFit: "half" }),
+      hero("centre", { id: "hero-half-centred", imageFit: "half", contentWidth: "full" }),
+      hero("left", {
+        id: "hero-half-reversed",
+        imageFit: "half",
+        colors: "inverse",
+        ...twoButtons,
+      }),
+      hero("left", {
+        id: "hero-half-screen",
+        imageFit: "half",
+        height: "screen",
+        title: LONG_TITLE,
+      }),
+    ],
+  },
+};
+
+/**
+ * The image inset behind the text (#1588), a card with the page's colour round it: in each overlay
+ * colour, in reversed colours, and at Whole screen with its text at the bottom.
+ */
+export const HeroInset: Story = {
+  tags: ["wide"],
+  args: {
+    nodes: [
+      hero("centre", { id: "hero-inset", variant: "background", imageFit: "inset" }),
+      hero("left", {
+        id: "hero-inset-page",
+        variant: "background",
+        imageFit: "inset",
+        overlayColor: "base",
+        ...twoButtons,
+      }),
+      hero("left", {
+        id: "hero-inset-reversed",
+        variant: "background",
+        imageFit: "inset",
+        colors: "inverse",
+      }),
+      hero("left", {
+        id: "hero-inset-screen",
+        variant: "background",
+        imageFit: "inset",
+        height: "screen",
+        textPlace: "bottom",
+        title: LONG_TITLE,
+      }),
+    ],
+  },
+};
+
 /** The Hero with text only (2.6). */
 export const HeroMinimal: Story = {
   args: { nodes: [hero("centre", { variant: "minimal", contentWidth: "narrow" })] },

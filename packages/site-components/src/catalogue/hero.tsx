@@ -1,6 +1,8 @@
 import { optionsOf, t } from "@webforge/i18n/components";
+import { PADDED_COLUMN_CLASS, resolveResponsive, responsiveBoxOf } from "@webforge/model";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
+import { boxTokenPixels } from "../box-classes.js";
 import type { ComponentDef } from "../component-def.js";
 import {
   CONTENT_WIDTH_PX,
@@ -8,11 +10,14 @@ import {
   contentWidthClass,
   defineSection,
   PLAIN_TEXT_FIELD,
+  SECTION_PADDING,
+  sectionPadding,
   TITLE_FIELD,
 } from "../frame.js";
-import { Picture, pictureField, pictureToDraw } from "../picture.js";
+import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import { ButtonLink, SectionLead, SectionTitle } from "../typography.js";
-import { imageSizes } from "./column-layouts.js";
+import { imageSizes, widen } from "./column-layouts.js";
+import { IMAGE_SHAPE } from "./image-shapes.js";
 
 /** How wide a Hero's picture beside its text is at most, at any content width: `max-w-xl`. */
 const BESIDE_PX = 576;
@@ -25,6 +30,91 @@ const HERO_LAYOUTS = ["split", "centred", "background", "minimal"] as const;
 /** How tall the Hero is (HH-4): as its content, most of the window, or all of it. */
 const HERO_HEIGHTS = ["fit", "tall", "screen"] as const;
 type HeroHeight = (typeof HERO_HEIGHTS)[number];
+
+/** The ways an image fits (#1587, #1588) in each layout that has a choice, the first its default. */
+const IMAGE_FITS = {
+  split: ["own", "half"],
+  background: ["edge", "inset"],
+} as const satisfies Partial<Record<(typeof HERO_LAYOUTS)[number], readonly string[]>>;
+const HERO_IMAGE_FITS = [...IMAGE_FITS.split, ...IMAGE_FITS.background] as const;
+/** How a Hero's image is drawn (#1587, #1588): see {@link heroImageFit}. */
+export type HeroImageFit = (typeof HERO_IMAGE_FITS)[number];
+
+/** The ways an image fits in the layout `variant`: none where the layout decides. */
+const imageFitsIn = (variant: unknown): readonly HeroImageFit[] | undefined =>
+  variant === "split" || variant === "background" ? IMAGE_FITS[variant] : undefined;
+
+/**
+ * How a Hero with `values` (its defaults in them) draws its image, or `undefined` where its layout
+ * decides, or it has none: beside the text, `own` shape or filling its `half`; behind the text,
+ * `edge` to edge or `inset` as a card. A value kept from the other layout draws as this layout's
+ * first, as the Edit panel shows it.
+ */
+export function heroImageFit(values: Readonly<Record<string, unknown>>): HeroImageFit | undefined {
+  const fits = imageFitsIn(values.variant);
+  if (fits === undefined || placedImage(values.image) === undefined) return undefined;
+  return fits.find((fit) => fit === values.imageFit) ?? fits[0];
+}
+
+/**
+ * Where an image that fills its half (#1587) is, from top to bottom: the whole section, or below
+ * the room of the Header joined to it.
+ */
+const HALF_HEIGHT = "md:top-0 md:h-full";
+const HALF_UNDER_HEADER = "md:top-(--wf-header-h) md:h-[calc(100%-var(--wf-header-h))]";
+
+/**
+ * A word longer than its line is broken: beside an image that fills its half it would run under
+ * the image, and in an inset one's card it would be cut at the edge.
+ */
+const LONG_WORDS = "wrap-anywhere";
+
+/** Between the text and the image that fills the other half (#1587), in pixels. */
+const HALF_GAP_PX = 40;
+
+/**
+ * The gap between the text's half of its column and an image that fills the section's other half
+ * (#1587), on each device. The column's middle is off the section's, to the right, by half of what
+ * its left padding has over its right, so the gap is that much wider and the text never runs under
+ * the image. Always in px, the default too: the Hero's `followsPadding` says so, and the canvas
+ * lays such a class over its CSS at once, while a handle is dragged.
+ */
+function halfGapClasses(padding: unknown): string[] {
+  const stored = responsiveBoxOf(padding);
+  const sizes = boxTokenPixels("padding");
+  const gap = (device: "tablet" | "desktop") => {
+    const box = resolveResponsive(stored, device);
+    const px = (side: "left" | "right") => {
+      const size = box[side];
+      if (size === undefined) return SECTION_PADDING[side] * 4;
+      return typeof size === "number" ? size : sizes[size];
+    };
+    return `pr-[${HALF_GAP_PX + Math.max(0, Math.ceil((px("left") - px("right")) / 2))}px]`;
+  };
+  const [tablet, desktop] = [gap("tablet"), gap("desktop")];
+  return [`md:${tablet}`, ...(desktop === tablet ? [] : [`lg:${desktop}`])];
+}
+
+/** The `sizes` of an inset image (#1588): the window less its margins, `m-4` and `lg:m-6`. */
+const INSET_SIZES = "(min-width: 1024px) calc(100vw - 48px), calc(100vw - 32px)";
+
+/** Taller than most Heroes that fit their content, in pixels, which {@link halfSizes} asks for. */
+const HALF_FIT_PX = 640;
+/** An image above its text on a phone: its width ÷ its height, `aspect-4/3`. */
+const PHONE_RATIO = IMAGE_SHAPE.landscape.ratio;
+
+/**
+ * The `sizes` of an image that fills its half (#1587), its own shape `ratio`: cropped to fill a
+ * tall half, it shows wider than the half, by the Hero's height. A Hero as tall as its content has
+ * a height no page knows until it's drawn, so it asks for {@link HALF_FIT_PX}'s.
+ */
+function halfSizes(height: HeroHeight, ratio: number): string {
+  const tall =
+    height === "fit"
+      ? `${Math.ceil(HALF_FIT_PX * ratio)}px`
+      : `${widen(height === "tall" ? 70 : 100, ratio)}vh`;
+  return `(min-width: 768px) max(50vw, ${tall}), ${widen(100, Math.max(1, ratio / PHONE_RATIO))}vw`;
+}
 
 /**
  * Where a Whole screen Hero is (HH-4): anywhere it keeps the whole window; first on its page,
@@ -61,14 +151,15 @@ const FIRST_SCREEN: Readonly<Record<Exclude<HeroPlace, "free">, readonly [string
 const BAR_ESTIMATE = "[:root:has([data-wf-announcement]~main)_&]:[--wf-bar-h:2.25rem]";
 
 /**
- * Every class a Whole screen Hero has only as its page's first section ({@link FIRST_SCREEN} and
- * {@link BAR_ESTIMATE}), which the canvas compiles whatever the page (#1489): it collects a page's
+ * Every class a Hero has only as its page's first section ({@link FIRST_SCREEN},
+ * {@link BAR_ESTIMATE} and {@link HALF_UNDER_HEADER}), which the canvas compiles whatever the page (#1489): it collects a page's
  * classes without its Header, so it never draws the Hero first under one.
  */
 export const FIRST_SCREEN_CLASSES: readonly string[] = [
   ...FIRST_SCREEN.belowHeader,
   ...FIRST_SCREEN.joined,
   BAR_ESTIMATE,
+  ...HALF_UNDER_HEADER.split(" "),
 ];
 
 /**
@@ -96,6 +187,8 @@ function heroMinHeight(height: HeroHeight, floored: boolean, place: HeroPlace): 
 
 /** Where the Hero's text sits on its picture, from top to bottom (HH-6). */
 const HERO_TEXT_PLACES = ["middle", "bottom"] as const;
+const textPlaceClass = (place: (typeof HERO_TEXT_PLACES)[number]) =>
+  place === "bottom" ? "items-end" : "items-center";
 
 /**
  * How wide the Hero's title and text are (#1631): Narrow, a reading width, as every Hero's was;
@@ -136,7 +229,8 @@ const hero = defineSection({
   // Its image field draws its own background, behind the text, under the overlay's fields (HH-3).
   background: "own",
   // There, the text is on the picture: its contrast can't be measured (#670).
-  pictureBehind: [{ field: "image", variants: ["background"] }],
+  // Inset, the page shows round it, where a Header joined to the Hero would be (#1588).
+  pictureBehind: [{ field: "image", variants: ["background"], inset: { imageFit: "inset" } }],
   category: t("category.heroes"),
   variants: HERO_LAYOUTS.map((value) => ({
     label: t(`field.heroLayout.${value}`),
@@ -145,8 +239,8 @@ const hero = defineSection({
     // picture behind the text (`pictureBehind`, HH-3); where its text sits, only in that layout
     // (HH-6).
     // Beside the picture, its text already has half the row: no Text width (#1631).
-    ...(value === "minimal" ? { hides: ["image", "textPlace"] as const } : {}),
-    ...(value === "centred" ? { hides: ["alignment", "textPlace"] as const } : {}),
+    ...(value === "minimal" ? { hides: ["image", "imageFit", "textPlace"] as const } : {}),
+    ...(value === "centred" ? { hides: ["alignment", "imageFit", "textPlace"] as const } : {}),
     ...(value === "split" ? { hides: ["textPlace", "textWidth"] as const } : {}),
   })),
   fields: {
@@ -172,6 +266,15 @@ const hero = defineSection({
       options: optionsOf("field.alignment.", HERO_ALIGNMENTS),
     },
     image: pictureField(t("field.image")),
+    // Once there's an image to fit (#1587, #1588); each layout offers its own two.
+    imageFit: {
+      kind: "select",
+      label: t("field.imageFit"),
+      help: t("field.imageFit.help"),
+      options: optionsOf("field.imageFit.", HERO_IMAGE_FITS),
+      offered: (values) => imageFitsIn(values.variant),
+      shownWhen: (values) => placedImage(values.image) !== undefined,
+    },
     height: {
       kind: "select",
       label: t("field.heroHeight"),
@@ -201,6 +304,7 @@ const hero = defineSection({
     buttonLabel: t("starter.heroButton"),
     secondButtonLabel: "",
     alignment: "centre",
+    imageFit: "own",
     height: "fit",
     textPlace: "middle",
     // A reading width, as every Hero's was, so a saved site draws as before (#1631).
@@ -225,15 +329,26 @@ const hero = defineSection({
     { draws: { ground: "base-100" }, when: { variant: "background" } },
     { draws: { ground: "base-200" } },
   ],
+  followsPadding: (values) =>
+    heroImageFit(values) === "half" ? halfGapClasses(values.padding) : [],
+  // Its padding is round its text (#1587, #1588): the image reaches past it.
+  paddedColumn: (values) => {
+    const fit = heroImageFit(values);
+    return fit === "half" || fit === "inset";
+  },
   frame: (values, place) => {
+    const fit = heroImageFit(values);
     const behind = values.variant === "background";
     const tall = heroMinHeight(
       values.height,
       behind,
       place?.belowHeader === true ? "belowHeader" : place?.joined === true ? "joined" : "free",
     );
+    // The card stretches to the section's height, which leaves the Header's room as it does.
+    if (fit === "inset") return `flex bg-base-100 ${tall}`;
+    if (fit === "half") return `relative flex flex-col overflow-hidden bg-base-200 ${tall}`.trim();
     if (behind) {
-      return `relative flex ${tall} ${values.textPlace === "bottom" ? "items-end" : "items-center"} justify-center overflow-hidden ${overlayLayer(values).ground}`;
+      return `relative flex ${tall} ${textPlaceClass(values.textPlace)} justify-center overflow-hidden ${overlayLayer(values).ground}`;
     }
     if (values.variant === "minimal") {
       return tall === "" ? "bg-base-200" : `flex items-center bg-base-200 ${tall}`;
@@ -306,19 +421,57 @@ const hero = defineSection({
         {buttons}
       </div>
     );
-    if (layout === "background") {
-      // Over its picture, the gradient, which the picture would cover (CT-12), then the overlay.
-      const gradient = image === null ? "" : gradientLayerClasses(values);
-      const overlay = overlayLayer(values);
-      // The text is set on the overlay, in its colour's own text colour.
+    const fit = heroImageFit(values);
+    if (fit === "half") {
+      const joined = id === context.joinedHeader?.section;
+      // Centred, the text's box is centred in its half too, or on a phone in the whole width.
+      const box = aligned === "text-center" ? "text-center *:mx-auto" : aligned;
       return (
         <>
           {image !== null && (
             <Picture
               image={image}
               alt={alt}
-              sizes="100vw"
-              spansWindow
+              sizes={halfSizes(values.height, pictureRatio(image))}
+              eager={first}
+              shaped
+              pictureClassName="shrink-0"
+              className={`aspect-4/3 w-full object-cover md:absolute md:right-0 md:aspect-auto md:w-1/2 ${joined ? HALF_UNDER_HEADER : HALF_HEIGHT}`}
+            />
+          )}
+          <div
+            className={`${PADDED_COLUMN_CLASS} flex grow flex-col justify-center ${sectionPadding(values.padding)}`}
+          >
+            {/* The left half of the content's width, so the text starts where other sections' does. */}
+            <div className={`mx-auto w-full ${width} ${LONG_WORDS}`}>
+              <div
+                className={
+                  image === null
+                    ? box
+                    : `${box} md:w-1/2 ${halfGapClasses(values.padding).join(" ")}`
+                }
+              >
+                {copy}
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
+    if (layout === "background") {
+      // Over its picture, the gradient, which the picture would cover (CT-12), then the overlay.
+      const gradient = image === null ? "" : gradientLayerClasses(values);
+      const overlay = overlayLayer(values);
+      const inset = fit === "inset";
+      // The text is set on the overlay, in its colour's own text colour.
+      const drawn = (
+        <>
+          {image !== null && (
+            <Picture
+              image={image}
+              alt={alt}
+              sizes={inset ? INSET_SIZES : "100vw"}
+              spansWindow={!inset}
               eager={first}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -333,11 +486,20 @@ const hero = defineSection({
             (#1658): daisyUI's hero-content centres its box otherwise, whatever the alignment.
           */}
           <div
-            className={`hero-content relative ${heroWidth} ${aligned === "text-left" ? "w-full justify-start " : ""}${overlay.text} ${aligned}`}
+            className={`hero-content relative ${heroWidth} ${aligned === "text-left" ? "w-full justify-start " : ""}${overlay.text} ${aligned}${inset ? ` ${LONG_WORDS}` : ""}`}
           >
             {copy}
           </div>
         </>
+      );
+      if (!inset) return drawn;
+      // A card with the page round it (#1588): it holds the section's padding, round its text.
+      return (
+        <div
+          className={`${PADDED_COLUMN_CLASS} relative m-4 flex min-w-0 grow ${textPlaceClass(values.textPlace)} justify-center overflow-hidden rounded-box lg:m-6 ${overlay.ground} ${sectionPadding(values.padding)}`}
+        >
+          {drawn}
+        </div>
       );
     }
     if (layout === "minimal") {

@@ -5,7 +5,7 @@ title: Header, Footer, announcements and shared sections
 summary: The parts that are the same on every page, an announcement bar above them, and sections you share between pages.
 components: [Header, Footer, FooterColumn, MenuLinks, AnnouncementBar]
 related: [pages, layers, add-panel, site-check]
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # Header, Footer, announcements and shared sections
@@ -33,12 +33,14 @@ The Header's menu lists your pages. Change it in the [Site panel's Menu](pages.m
 
 With the Header's **Background** at _The first section's_, each page follows its own first section:
 
-| The page opens with                                | The Header shows                                 |
-| -------------------------------------------------- | ------------------------------------------------ |
-| A Hero with _Image behind the text_                | The menu on the image, in the Hero's text colour |
-| A section in a colour of its own, or _Reversed_    | That colour, with no line between the two        |
-| A section in the page's own colour                 | The same as with its own background              |
-| No sections, or the Header hidden in Page Settings | Nothing changes                                  |
+| The page opens with                                | The Header shows                                          |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| A Hero with _Image behind the text_                | The menu on the image, in the Hero's text colour          |
+| The same Hero, its **Image fit** _Inset_           | Its own band, as the page's colour is above the image     |
+| A Hero whose image _Fills its half_                | The Hero's colour, with the image starting under the menu |
+| A section in a colour of its own, or _Reversed_    | That colour, with no line between the two                 |
+| A section in the page's own colour                 | The same as with its own background                       |
+| No sections, or the Header hidden in Page Settings | Nothing changes                                           |
 
 - It applies on every page, as every Header setting does. If you move another section to the top, or delete the Hero, the Header follows the new first section. It's one step to undo.
 - A Header that stays at the top turns solid, in the page's colours, once the page has scrolled a little. If you chose _Solid background_ or _None_ before, it shows as _Shadow_, and your choice comes back if you change the Background to _Its own_. A Header that doesn't stay at the top scrolls away with the section.

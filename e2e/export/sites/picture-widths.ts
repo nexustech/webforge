@@ -35,6 +35,9 @@ export const PLACES: readonly Place[] = [
   narrower("Hero centred, Wide"),
   narrower("Hero beside, Wide"),
   narrower("Hero beside, Full"),
+  narrower("Hero half"),
+  narrower("Hero half, Whole screen"),
+  { ...narrower("Hero inset"), behind: true },
   narrower("Text and image, Narrow"),
   narrower("Text and image, Wide"),
   narrower("Text and image, Full"),
@@ -69,8 +72,12 @@ const columns = (first: NodeDoc) =>
   node("Columns", {
     columns: [node("Column", { content: [first] }), node("Column", { content: [] })],
   });
-const hero = (variant: string, contentWidth: string, alt: string) =>
-  node("Hero", { variant, contentWidth, image: photo(alt) });
+const hero = (
+  variant: string,
+  contentWidth: string,
+  alt: string,
+  more: Readonly<Record<string, unknown>> = {},
+) => node("Hero", { variant, contentWidth, image: photo(alt), ...more });
 /** A Gallery of six, whose first two pictures are named after it. */
 const gallery = (name: string, props: Readonly<Record<string, unknown>>) =>
   node("Gallery", {
@@ -87,6 +94,9 @@ const CONTENT: readonly NodeDoc[] = [
   hero("centred", "wide", "Hero centred, Wide"),
   hero("split", "wide", "Hero beside, Wide"),
   hero("split", "full", "Hero beside, Full"),
+  hero("split", "wide", "Hero half", { imageFit: "half" }),
+  hero("split", "wide", "Hero half, Whole screen", { imageFit: "half", height: "screen" }),
+  hero("background", "wide", "Hero inset", { imageFit: "inset" }),
   image("Image, no section"),
   section("full", image("Image, Full section")),
   section("wide", image("Image, Wide section")),
