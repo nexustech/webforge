@@ -158,7 +158,7 @@ export const RowsLongWords: Story = {
         props: {
           id: "rows-long",
           variant: "rows",
-          title: "Handwerksbäckereiengenossenschaft",
+          title: "Unsere Leistungen",
           contentWidth: "narrow",
           items: ["landscape", undefined].map((mediaId, index) => ({
             type: "Feature",

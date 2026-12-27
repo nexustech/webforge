@@ -554,14 +554,14 @@ const hero = defineSection({
             {...shown}
             frame={frame}
             image={image}
-            // As wide as an image without one: beside the text from its own width, not the row's,
-            // so the text gives up no more of the row.
+            // As wide as an image without one, and as narrow: a width that isn't a share of the
+            // row's would hold the row open on a phone.
             className={
               frame === "phone"
                 ? "shadow-lg"
                 : centred
                   ? "w-full shadow-lg"
-                  : "w-xl max-w-full shadow-lg"
+                  : "w-full max-w-xl shadow-lg"
             }
           />
         )}

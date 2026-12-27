@@ -108,6 +108,14 @@ describe("Features in rows (#1635)", () => {
     ]);
   });
 
+  it("keeps a tall image to its most height by its width, there before it loads", () => {
+    const places = [...drawn().querySelectorAll("img")].map((each) =>
+      each.closest("picture")?.parentElement?.getAttribute("style"),
+    );
+    // 512 px high: 1440 × 900, and 1280 × 5000.
+    expect(places).toEqual(["max-width:820px", "max-width:132px"]);
+  });
+
   it("puts the hover effect on the image, with its frame, and offers no Underline", () => {
     for (const frame of ["none", "browser", "phone"]) {
       const [first] = drawn({ frame, hover: "lift" }).querySelectorAll(".site-feature");

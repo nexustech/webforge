@@ -70,7 +70,7 @@ const ROW_CLASSES = "grid items-center gap-8 md:grid-cols-2 md:gap-12";
 const ROW_IMAGE_CLASSES = "order-first md:order-[var(--wf-picture-side,-1)]";
 /** Half the row from a tablet's width, all of it on a phone. */
 const HALF_FROM_TABLET = { $responsive: { desktop: "equal", mobile: "stacked" } } as const;
-/** The highest an image is without a frame, `max-h-128`, so a tall one isn't a whole window. */
+/** The highest an image is without a frame, so a tall one isn't a whole window. */
 const ROW_IMAGE_PX = 512;
 
 /** Starter features: what a small business most often says about itself. */
@@ -195,12 +195,16 @@ function RowImage({ image, alt }: { readonly image: ResolvedImage; readonly alt:
   }
   const widest = Math.ceil(ROW_IMAGE_PX * pictureRatio(image));
   return (
-    <Picture
-      image={image}
-      alt={alt}
-      sizes={imageSizes(() => widest, HALF_FROM_TABLET, sectionPx)}
-      className={`mx-auto h-auto max-h-128 w-auto max-w-full rounded-box${hover}`}
-    />
+    // Held to its height by its width, which its place has before the image loads: by a most height
+    // it would have no size until then, and the page would jump as it's scrolled.
+    <div className="mx-auto" style={{ maxWidth: widest }}>
+      <Picture
+        image={image}
+        alt={alt}
+        sizes={imageSizes(() => widest, HALF_FROM_TABLET, sectionPx)}
+        className={`h-auto w-full rounded-box${hover}`}
+      />
+    </div>
   );
 }
 
