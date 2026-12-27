@@ -1,15 +1,15 @@
 import type { NodeDoc } from "@webforge/model";
-import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 
 // What a section with items tells each of them, and the items it is placed with (#1997): every
 // section family wrote its own context and its own starter list, the same way each time.
 
 /** What a section tells each of its items: its layout, and its cards' hover effect's classes. */
-interface SectionItems<Layout extends string> {
+type SectionItems<Layout extends string> = {
   readonly layout: Layout;
   /** The hover effect's classes, from `hoverClasses`; empty for a section without one. */
   readonly hover: string;
-}
+};
 
 /**
  * A section's items context (#1997): the provider its render wraps its items in, with its layout
@@ -25,7 +25,10 @@ interface SectionItems<Layout extends string> {
  * ```
  */
 export function createItemsContext<Layout extends string>(fallback: Layout) {
-  const Context = createContext<SectionItems<Layout>>({ layout: fallback, hover: "" });
+  const [Items, useItems] = createFactsContext<SectionItems<Layout>>({
+    layout: fallback,
+    hover: "",
+  });
   function ItemsLayout({
     layout,
     hover = "",
@@ -35,12 +38,8 @@ export function createItemsContext<Layout extends string>(fallback: Layout) {
     readonly hover?: string;
     readonly children: ReactNode;
   }) {
-    // The same object while its layout and hover are, so the canvas's memoised items don't all
-    // draw again each time the section does (React's compiler leaves this package alone).
-    const value = useMemo(() => ({ layout, hover }), [layout, hover]);
-    return <Context value={value}>{children}</Context>;
+    return <Items facts={{ layout, hover }}>{children}</Items>;
   }
-  const useItems = (): SectionItems<Layout> => useContext(Context);
   return [ItemsLayout, useItems] as const;
 }
 
@@ -49,7 +48,8 @@ export function createItemsContext<Layout extends string>(fallback: Layout) {
  * Pricing draws its plans' lists and its highlighted plan. The provider its render wraps its items in,
  * inside its items context's, and the hook each item reads the facts with; an item drawn outside its
  * section gets `fallback`. While each fact is the same the items get the same object, so the canvas's
- * don't all draw again each time the section does.
+ * memoised items don't all draw again each time the section does (React's compiler leaves this
+ * package alone).
  */
 export function createFactsContext<Facts extends Readonly<Record<string, string | boolean>>>(
   fallback: Facts,

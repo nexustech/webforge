@@ -19,6 +19,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createFactsContext, createItemsContext, starterItems } from "../section-items.js";
+import { isShown } from "../shown-header.js";
 import {
   BodyText,
   ButtonLink,
@@ -114,7 +115,7 @@ const pricing = defineSection({
       shownWhen: (values) => values.variant === "cards",
       // One that isn't published doesn't count, as neither the site nor the canvas counts it.
       unavailable: ({ items }) =>
-        nodesIn(items).filter((plan) => plan.props.hidden !== true).length > 1
+        nodesIn(items).filter(isShown).length > 1
           ? componentReason("field.onePlanWide.unavailable")
           : undefined,
     },
@@ -213,31 +214,34 @@ function usePlanMark(
   const mark = useMark();
   const picture = pictureToDraw(image, context);
   if (picture !== null) {
+    if (layout === "list") {
+      return (
+        <Picture
+          {...picture}
+          sizes="64px"
+          className="size-16 rounded-box object-cover"
+          // The element beside the name, so long text there can't squeeze the image in it.
+          pictureClassName="shrink-0"
+          shaped
+        />
+      );
+    }
     const shape = IMAGE_SHAPE.landscape;
-    const drawn =
-      layout === "list"
-        ? // The element beside the name, so long text there can't squeeze the image in it.
-          { className: "size-16", sizes: "64px", place: { pictureClassName: "shrink-0" } }
-        : {
-            className: `${shape.classes} w-full`,
-            place: {},
-            // A single plan as wide as its section has it as wide as one of three.
-            sizes: cardPictureSizes({
-              across: [
-                [768, 3],
-                [0, 1],
-              ],
-              sectionPx,
-              shape: shape.ratio,
-              ratio: pictureRatio(picture.image),
-            }),
-          };
+    // A single plan as wide as its section has it as wide as one of three.
+    const sizes = cardPictureSizes({
+      across: [
+        [768, 3],
+        [0, 1],
+      ],
+      sectionPx,
+      shape: shape.ratio,
+      ratio: pictureRatio(picture.image),
+    });
     return (
       <Picture
         {...picture}
-        {...drawn.place}
-        sizes={drawn.sizes}
-        className={`${drawn.className} rounded-box object-cover`}
+        sizes={sizes}
+        className={`${shape.classes} w-full rounded-box object-cover`}
         shaped
       />
     );
@@ -280,9 +284,6 @@ function PricingPlanView({
   const { layout, hover } = usePricingItems();
   const facts = usePlanFacts();
   const reversed = isReversed(featured, facts) ? flippedCard(facts.colors) : undefined;
-  // A see-through border where the other plans have one, so what's in it lines up with theirs.
-  const reversedCard =
-    reversed === undefined ? undefined : `border border-transparent ${reversed.card}`;
   const root = {
     "data-featured": featured ? "" : undefined,
     ...reversed?.attributes,
@@ -300,6 +301,12 @@ function PricingPlanView({
     </BodyText>
   );
   const box = useBox();
+  /** The card's edge and background, `highlighted` those of an outlined highlighted plan. */
+  const edge = (highlighted: string) => {
+    // A see-through border where the other plans have one, so what's in it lines up with theirs.
+    if (reversed !== undefined) return `border border-transparent ${reversed.card}`;
+    return featured ? box(highlighted) : "border border-base-300";
+  };
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (
@@ -329,10 +336,9 @@ function PricingPlanView({
     );
     return (
       <div
-        className={`site-pricing-plan flex flex-col gap-4 rounded-box p-5 sm:flex-row sm:items-start sm:justify-between ${
-          reversedCard ??
-          (featured ? box("border-l-4 border-primary bg-base-200") : "border border-base-300")
-        }${hover}`}
+        className={`site-pricing-plan flex flex-col gap-4 rounded-box p-5 sm:flex-row sm:items-start sm:justify-between ${edge(
+          "border-l-4 border-primary bg-base-200",
+        )}${hover}`}
         {...root}
       >
         {picture === null ? (
@@ -359,10 +365,7 @@ function PricingPlanView({
     <div
       className={`site-pricing-plan flex flex-col gap-4 rounded-box p-6 ${
         // A ring, which takes no room: the plans line up with or without it.
-        reversedCard ??
-        (featured
-          ? box("border border-primary bg-base-200 ring-1 ring-primary")
-          : "border border-base-300")
+        edge("border border-primary bg-base-200 ring-1 ring-primary")
       }${hover}`}
       {...root}
     >

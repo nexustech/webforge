@@ -46,8 +46,15 @@ const TURNED: CardColours = {
   ground: "other",
 };
 
-/** The colour classes of a card that is `turned`, taking the theme's colours in turn, or isn't. */
-export const cardColours = (turned: boolean): CardColours => (turned ? TURNED : PLAIN);
+/**
+ * The colour classes of a card that is `turned`, taking the theme's colours in turn, or isn't, with
+ * `around` the card's own `TextGroundContext`: a Text colour the person chose for the section is a
+ * plain card's too, so its small line isn't faded there either.
+ */
+export const cardColours = (turned: boolean, around: TextGround): CardColours => {
+  if (turned) return TURNED;
+  return around === "chosen" ? { ...PLAIN, ground: around } : PLAIN;
+};
 
 /** How a card in the other palette draws itself: its classes, and an attribute for its root. */
 export type FlippedCard = {

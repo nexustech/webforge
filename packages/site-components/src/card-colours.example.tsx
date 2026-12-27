@@ -1,5 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { CARD_TURNS_CLASS } from "@webforge/model";
+import { useContext } from "react";
 import { useBox } from "./box-text.js";
 import { cardColours, flippedCard } from "./card-colours.js";
 import { CARD_ROWS } from "./card-rows.js";
@@ -64,8 +65,9 @@ const turningCard = defineComponent({
     const { colors } = useSectionFacts();
     const reversed = values.featured || layout === "reversed";
     const box = useBox();
+    const around = useContext(TextGroundContext);
     const turned = layout === "cards" && !reversed;
-    const colours = cardColours(turned);
+    const colours = cardColours(turned, reversed ? "surface" : around);
     const flipped = reversed ? flippedCard(colors) : undefined;
     // A card in its turn, or in the other palette, has a text colour of its own.
     const card = flipped?.card ?? (turned ? colours.card : box(colours.card));

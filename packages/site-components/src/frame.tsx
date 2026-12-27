@@ -539,10 +539,10 @@ export function defineSection<const F extends Fields, const Variant extends stri
           : "",
       ].filter((part) => part !== "");
       // What its small lines sit on, and so whether they fade (#1640).
-      const textGround: TextGround =
-        drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
-        hasOwnBackground(stored) ||
-        hasOwnTextColour(stored)
+      const textGround: TextGround = hasOwnTextColour(stored)
+        ? "chosen"
+        : drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
+            hasOwnBackground(stored)
           ? "other"
           : onSurface(frameGround(ownFrame))
             ? "surface"

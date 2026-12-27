@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { ended } from "./exported-site.js";
+import { boxOf, ended } from "./exported-site.js";
 import { CAROUSEL_SITE } from "./sites/carousel.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -26,15 +26,9 @@ async function open(page: Page, name: string, width = 1280, height = 800, hash =
   };
 }
 
-const box = async (locator: Locator) => {
-  const found = await locator.boundingBox();
-  if (found === null) throw new Error("Not visible");
-  return found;
-};
-
 /** How far `after` starts below the bottom of `track`. */
 const spaceUnder = async (track: Locator, after: Locator) => {
-  const [above, below] = [await box(track), await box(after)];
+  const [above, below] = [await boxOf(track), await boxOf(after)];
   return below.y - (above.y + above.height);
 };
 
@@ -49,7 +43,7 @@ for (const [name, place] of [
 
     await expect(dots.getByRole("button")).toHaveCount(5);
     await expect(marked).toHaveAccessibleName("Slide 1 of 5");
-    const [strip, row] = [await box(track), await box(dots)];
+    const [strip, row] = [await boxOf(track), await boxOf(dots)];
     if (place === "above") expect(row.y + row.height).toBeLessThanOrEqual(strip.y);
     else expect(row.y).toBeGreaterThanOrEqual(strip.y + strip.height);
 
@@ -103,7 +97,7 @@ test("has a dot for each page of logos, as many as the width has room for, the l
   await expect(status).toHaveText("7 to 10 of 10");
   // The last logo isn't cut at the strip's edge (#1646).
   const cut = async () => {
-    const [strip, last] = [await box(track), await box(slides.last())];
+    const [strip, last] = [await boxOf(track), await boxOf(slides.last())];
     return last.x + last.width - (strip.x + strip.width);
   };
   await expect.poll(cut).toBeLessThanOrEqual(1);
@@ -154,11 +148,11 @@ for (const [name, count, widths] of [
         const image = slides.last().locator("img");
         // Loaded, and wider than 3:1, so it would be cut in a slot that ran past the strip.
         const shape = async () => {
-          const { width: across, height: down } = await box(image);
+          const { width: across, height: down } = await boxOf(image);
           return down === 0 ? 0 : across / down;
         };
         await expect.poll(shape, `${width} px`).toBeGreaterThan(3);
-        const [strip, logo] = [await box(track), await box(image)];
+        const [strip, logo] = [await boxOf(track), await boxOf(image)];
         expect(logo.x + logo.width, `${width} px`).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
         expect(
           await track.evaluate((element) => element.scrollWidth - element.clientWidth),
@@ -184,9 +178,9 @@ for (const [name, width, stops] of [
     const off = async (shown: string) => {
       const [from = 0, to = 0] = shown.split(" to ").map(Number);
       const [strip, one, two] = [
-        await box(track),
-        await box(slides.nth(from - 1)),
-        await box(slides.nth(to - 1)),
+        await boxOf(track),
+        await boxOf(slides.nth(from - 1)),
+        await boxOf(slides.nth(to - 1)),
       ];
       const left = Math.min(one.x, two.x);
       const right = Math.max(one.x + one.width, two.x + two.width);
@@ -209,7 +203,7 @@ test("reaches every slide where text runs from right to left", async ({ page }) 
   const { slides, track, button, status } = await open(page, "right-to-left");
   /** How far slide `index` is from filling the strip. */
   const off = async (index: number) =>
-    Math.abs((await box(slides.nth(index))).x - (await box(track)).x);
+    Math.abs((await boxOf(slides.nth(index))).x - (await boxOf(track)).x);
 
   await button("Next slide").click();
   await expect(status).toHaveText("2 of 5");
@@ -252,7 +246,7 @@ test("shows dots above the slides on the first screen, however tall the picture"
   const { dots, track } = await open(page, "full", 1920, 1080);
 
   // The picture alone nearly fills the screen: under it, the dots would start below.
-  const strip = await box(track);
+  const strip = await boxOf(track);
   expect(strip.y + strip.height).toBeGreaterThan(1080 - 32);
   await expect(dots).toBeInViewport({ ratio: 1 });
 });
@@ -311,7 +305,7 @@ test.describe("fading", () => {
     expect((await ended(first, ["opacity"])).style.opacity).toBe("0");
     expect((await ended(second, ["opacity"])).style.opacity).toBe("1");
     await expect(first).toHaveAttribute("inert", "");
-    const [one, two] = [await box(first), await box(second)];
+    const [one, two] = [await boxOf(first), await boxOf(second)];
     expect(two).toEqual(one);
 
     await button("Previous slide").click();
@@ -421,7 +415,7 @@ test.describe("on a touch screen", () => {
   }) => {
     const { track, status, carousel } = await open(page, "fading-under", 375, 400);
     const cdp = await page.context().newCDPSession(page);
-    const { x, y, width, height } = await box(track);
+    const { x, y, width, height } = await boxOf(track);
     const [cx, cy] = [x + width / 2, y + height / 2];
     const drag = async (dx: number, dy: number) => {
       const point = (part: number) => [{ x: cx + dx * part, y: cy + dy * part }];
@@ -457,7 +451,7 @@ test.describe("without scripts", () => {
 
     const fading = await open(page, "fading-under");
     expect(await spaceUnder(fading.track, fading.after)).toBeCloseTo(space, 1);
-    const [first, second] = [await box(fading.slides.nth(0)), await box(fading.slides.nth(1))];
+    const [first, second] = [await boxOf(fading.slides.nth(0)), await boxOf(fading.slides.nth(1))];
     expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
     await expect(fading.track).toHaveAttribute("tabindex", "0");
   });

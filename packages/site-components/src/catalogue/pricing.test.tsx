@@ -295,7 +295,7 @@ describe("the Pricing section", () => {
 
   it("shows a plan's description under its price in a card and under its name in a list, and none when empty (#1590)", () => {
     const items = [
-      plan("one", { description: "For small gardens" }),
+      plan("one", { description: "For small gardens", details: "<p>Mowing</p>" }),
       plan("two", { description: " " }),
       plan("three"),
     ];
@@ -303,15 +303,9 @@ describe("the Pricing section", () => {
       ["cards", "£10", "Mowing"],
       ["list", "one", "Mowing"],
     ] as const) {
-      const [first, ...others] = pageOf(
-        render({
-          variant,
-          items: [
-            { ...items[0], props: { ...items[0]?.props, details: "<p>Mowing</p>" } },
-            ...items.slice(1),
-          ],
-        }),
-      ).querySelectorAll(".site-pricing-plan");
+      const [first, ...others] = pageOf(render({ variant, items })).querySelectorAll(
+        ".site-pricing-plan",
+      );
       const line = first?.querySelector("p.text-small");
 
       expect(line?.textContent, variant).toBe("For small gardens");

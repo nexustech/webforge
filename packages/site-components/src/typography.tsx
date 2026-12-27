@@ -43,11 +43,13 @@ export const PageHeadingHere = createContext(false);
 
 /**
  * What small text sits on, for {@link SmallLine} (#1640): one of the page's `surface`s; a `band` in
- * a theme colour (a Call to action's banner), where the main colour can't be read; or `other`,
- * whose colours can't be known or leave no room to fade: a picture, a background or a text colour of
- * the person's own, a card in one of the brand colours (#1641). `defineSection` says it for a section.
+ * a theme colour (a Call to action's banner), where the main colour can't be read; `other`, whose
+ * colours can't be known or leave no room to fade: a picture, a background of the person's own, a
+ * card in one of the brand colours (#1641); or `chosen`, anything in a section whose Text colour the
+ * person chose, which a plain card in it keeps (`cardColours`) and nothing fades. `defineSection`
+ * says it for a section.
  */
-export type TextGround = "surface" | "band" | "other";
+export type TextGround = "surface" | "band" | "other" | "chosen";
 export const TextGroundContext = createContext<TextGround>("surface");
 
 /** The heading level of each title size: a page has one h1. */
@@ -166,11 +168,13 @@ const SMALL_LINE_CLASSES = {
     surface: "text-small opacity-80",
     band: "text-small opacity-80",
     other: "text-small",
+    chosen: "text-small",
   },
   eyebrow: {
     surface: "font-accent text-small text-primary",
     band: "font-accent text-small",
     other: "font-accent text-small",
+    chosen: "font-accent text-small",
   },
 } as const satisfies Readonly<Record<string, Readonly<Record<TextGround, string>>>>;
 

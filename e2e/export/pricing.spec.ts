@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
+import { boxOf } from "./exported-site.js";
 import { LINES, PRICING_SITE } from "./sites/pricing.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -13,12 +14,6 @@ const section = (page: Page, title: string) =>
 
 const plansOf = (pricing: Locator) => pricing.locator(".site-pricing-plan");
 
-const box = async (locator: Locator) => {
-  const found = await locator.boundingBox();
-  if (found === null) throw new Error("Nothing drawn there");
-  return found;
-};
-
 /** The tick before each of `items`, as the browser draws it. */
 const tickOf = (item: Locator) =>
   item.evaluate((li) => {
@@ -31,16 +26,16 @@ const tickOf = (item: Locator) =>
     };
   });
 
-/** What `property` comes to on `locator`'s element, as the browser resolves it as a colour. */
-const colourOf = (locator: Locator, property: string) =>
-  locator.evaluate((element, name) => {
+/** The CSS colour `colour` as it comes out on `locator`'s element (`var(--color-primary)`). */
+const colourOf = (locator: Locator, colour: string) =>
+  locator.evaluate((element, value) => {
     const probe = document.createElement("i");
-    probe.style.color = `var(${name})`;
+    probe.style.color = value;
     element.append(probe);
     const { color } = getComputedStyle(probe);
     probe.remove();
     return color;
-  }, property);
+  }, colour);
 
 test("marks each line of a bulleted list with a tick, and leaves its text alone (#1589)", async ({
   page,
@@ -50,7 +45,7 @@ test("marks each line of a bulleted list with a tick, and leaves its text alone 
   const plan = plansOf(section(page, "Ticks")).first();
   const bulleted = plan.locator("ul > li");
   await expect(bulleted).toHaveCount(6);
-  const brand = await colourOf(plan, "--color-primary");
+  const brand = await colourOf(plan, "var(--color-primary)");
   for (const item of await bulleted.all()) {
     const tick = await tickOf(item);
     expect(tick).toMatchObject({ content: '""', backgroundColor: brand, mask: true });
@@ -82,14 +77,7 @@ test("marks each line of a bulleted list with a tick, and leaves its text alone 
   if (browserName !== "webkit") {
     await page.emulateMedia({ forcedColors: "active" });
     const forced = await tickOf(bulleted.first());
-    expect(forced.backgroundColor).toBe(
-      await page.evaluate(() => {
-        const probe = document.createElement("i");
-        probe.style.color = "CanvasText";
-        document.body.append(probe);
-        return getComputedStyle(probe).color;
-      }),
-    );
+    expect(forced.backgroundColor).toBe(await colourOf(page.locator("body"), "CanvasText"));
   }
 });
 
@@ -105,13 +93,13 @@ for (const [width, wide] of [
     await openSite(page, PRICING_SITE, "index.html");
     const one = section(page, "One plan");
     const plan = plansOf(one);
-    const row = await box(one.locator(".wf-one-plan"));
-    const card = await box(plan);
+    const row = await boxOf(one.locator(".wf-one-plan"));
+    const card = await boxOf(plan);
     expect(card.width).toBeCloseTo(row.width, 0);
 
-    const name = await box(plan.locator("h2, h3").first());
-    const details = await box(plan.locator(".site-pricing-details"));
-    const button = await box(plan.getByRole("link"));
+    const name = await boxOf(plan.locator("h2, h3").first());
+    const details = await boxOf(plan.locator(".site-pricing-details"));
+    const button = await boxOf(plan.getByRole("link"));
     if (wide) {
       // Beside the name and the price, twice as wide, the button still under them.
       expect(details.x).toBeGreaterThan(name.x + name.width);
@@ -130,7 +118,7 @@ for (const [width, wide] of [
     expect(lefts).toHaveLength(wide ? 2 : 1);
 
     // With two, each is a card as wide as one of three, or as the phone.
-    const two = await box(plansOf(section(page, "Two plans")).first());
+    const two = await boxOf(plansOf(section(page, "Two plans")).first());
     expect(two.width / row.width).toBeCloseTo(wide ? 0.32 : 1, 1);
 
     // Nothing on the page is wider than the window, a long name and price included.
@@ -156,7 +144,7 @@ test("draws a highlighted plan in the other palette, its colours alone (#1592)",
     "--wf-color-own-sky-300",
   ];
   const palette = (locator: Locator) =>
-    Promise.all(NAMES.map(async (name) => [name, await colourOf(locator, name)]));
+    Promise.all(NAMES.map(async (name) => [name, await colourOf(locator, `var(${name})`)]));
   const pages = await palette(onPage);
   const inverse = await palette(reversed);
   expect(inverse).not.toEqual(pages);
@@ -174,8 +162,8 @@ test("draws a highlighted plan in the other palette, its colours alone (#1592)",
       return { backgroundColor, color };
     });
     expect(drawn).toEqual({
-      backgroundColor: await colourOf(highlighted, "--color-base-100"),
-      color: await colourOf(highlighted, "--color-base-content"),
+      backgroundColor: await colourOf(highlighted, "var(--color-base-100)"),
+      color: await colourOf(highlighted, "var(--color-base-content)"),
     });
     // The hover its section gives every card: naming the theme on one would set it to Fast.
     const timing = (card: Locator) =>
@@ -200,7 +188,7 @@ test("shows a plan's image as WebP with a fallback and its alt text, or its icon
     await expect(plans.nth(1).locator('source[type="image/webp"]')).toHaveCount(1);
     await expect(image).toHaveAttribute("src", /\.(?:png|jpg)$/);
     // Small beside the name in a list; as wide as its card, less the padding, in a card.
-    const { width, height } = await box(image);
+    const { width, height } = await boxOf(image);
     expect(width / height).toBeCloseTo(title === "Price list" ? 1 : 4 / 3, 1);
     if (title === "Price list") expect(width).toBeCloseTo(64, 0);
     await expect(plans.nth(2).locator("svg, img")).toHaveCount(0);
