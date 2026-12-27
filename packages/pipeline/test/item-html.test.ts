@@ -47,6 +47,28 @@ describe("itemHtml (3.14)", () => {
     expect(about).toContain("files/price-list.pdf");
   });
 
+  it("draws an item in the colour of the text round it, as the page does (#2974)", () => {
+    const sample = sampleSite();
+    const heading = {
+      type: "Heading",
+      props: { id: "title", text: "Hours", lookBackground: "primary" },
+    };
+    const drawn = (section: object) => {
+      const content = [{ type: "Section", props: { id: "band", ...section, content: [heading] } }];
+      const site = {
+        ...sample,
+        pages: sample.pages.map((each) =>
+          each.id === "home" ? { ...each, doc: { ...each.doc, content } } : each,
+        ),
+      };
+      return itemHtml(site, siteLibrary, SIZES, "home", "title");
+    };
+
+    expect(drawn({})).toContain("text-primary-content!");
+    // A Text colour chosen for its section wins, as on the page.
+    expect(drawn({ lookColor: "accent" })).not.toContain("text-primary-content!");
+  });
+
   it("names the file for across the window for a section, never for an item inside one (#2812)", () => {
     const sample = sampleSite();
     const photo = { mediaId: "hero-photo" };

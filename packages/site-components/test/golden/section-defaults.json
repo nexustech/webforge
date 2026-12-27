@@ -269,6 +269,9 @@
     "overlay": "60",
     "overlayColor": "base",
     "contentWidth": "wide",
+    "listStyle": "bullets",
+    "onePlanWide": false,
+    "highlightStyle": "outlined",
     "title": "Prices",
     "text": "<p>Simple prices, no surprises.</p>",
     "items": [
@@ -279,7 +282,7 @@
           "name": "Basic",
           "price": "£20",
           "period": "a visit",
-          "details": "<p>Say what's included, so customers can compare.</p>",
+          "details": "<ul><li><p>Say what's included</p></li><li><p>Put one thing on each line</p></li><li><p>Keep each line short</p></li></ul>",
           "buttonLabel": "Book now",
           "featured": false,
           "badge": "Recommended"
@@ -292,7 +295,7 @@
           "name": "Standard",
           "price": "£35",
           "period": "a visit",
-          "details": "<p>Say what's included, so customers can compare.</p>",
+          "details": "<ul><li><p>Say what's included</p></li><li><p>Put one thing on each line</p></li><li><p>Keep each line short</p></li></ul>",
           "buttonLabel": "Book now",
           "featured": true,
           "badge": "Recommended"
@@ -305,7 +308,7 @@
           "name": "Premium",
           "price": "£50",
           "period": "a visit",
-          "details": "<p>Say what's included, so customers can compare.</p>",
+          "details": "<ul><li><p>Say what's included</p></li><li><p>Put one thing on each line</p></li><li><p>Keep each line short</p></li></ul>",
           "buttonLabel": "Book now",
           "featured": false,
           "badge": "Recommended"

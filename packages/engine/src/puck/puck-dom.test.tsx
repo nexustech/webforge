@@ -29,6 +29,7 @@ import {
   CANVAS,
   CANVAS_EVEN_SECTIONS,
   CANVAS_ROOT,
+  CANVAS_SHOWN_CARD,
   CANVAS_TURNING_CARD,
   COMPONENT,
   COMPONENT_ATTRIBUTE,
@@ -508,6 +509,13 @@ describe("the canvas's cards that take turns (#1641)", () => {
     place.setAttribute("data-dnd-placeholder", "");
     held?.after(place);
     expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
+    // Those a visitor sees, for a row that draws a single one differently (#1589): neither the
+    // unpublished one nor the copy, which left in would make two of one.
+    expect(
+      [...element.querySelectorAll(`.row > ${CANVAS_SHOWN_CARD}`)].map(
+        (wrapper) => wrapper.querySelector(".card")?.textContent,
+      ),
+    ).toEqual(["a", "b", "featured", "c", "d"]);
     place.remove();
     engine.destroy();
     await settle();

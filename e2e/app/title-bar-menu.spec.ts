@@ -308,6 +308,30 @@ test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%
   await closeTitleBarMenus(page);
 });
 
+// Quarantined (#3011): the Menu button's menu can stay open as the bar unfolds, so two Views show.
+test.fixme("is opened by the tests' helper while the window's resize folds or unfolds its titles (#3005)", async ({
+  app,
+}) => {
+  for (const [from, to] of [
+    [960, 1440],
+    [1440, 960],
+  ] as const) {
+    // At several moments: before the helper looks, and between its look and its click.
+    for (const after of [0, 5, 10, 20, 40]) {
+      await sizeWindow(app, page, { width: from, height: 600 });
+      await app.evaluate(
+        ({ BrowserWindow }, [width, ms]) => {
+          setTimeout(() => BrowserWindow.getAllWindows()[0]?.setContentSize(width, 600), ms);
+        },
+        [to, after] as const,
+      );
+      await openTitleBarMenu(page, "View");
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(to);
+      await closeTitleBarMenus(page);
+    }
+  }
+});
+
 test("keeps Edit, with nothing selected, inside the smallest window at 125% and 150% text, scrolling to its last item (#2552)", async ({
   app,
 }) => {

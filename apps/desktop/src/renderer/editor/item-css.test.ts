@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { type ItemCssApi, itemCssApi, itemCssOf, tokensIn } from "./item-css.js";
+import { groupsDrawn, type ItemCssApi, itemCssApi, itemCssOf, tokensIn } from "./item-css.js";
 
 /** The canvas styles worker, answering with `html` and a rule for each class but `none`. */
 function fakeApi(html: string | null | "failed"): ItemCssApi {
@@ -58,6 +58,41 @@ describe("itemCssOf (3.14)", () => {
     expect(await itemCssOf(site, page, "hero", fakeApi(""))).toEqual({ status: "hidden" });
     expect(await itemCssOf(site, page, "hero", fakeApi(null))).toEqual({ status: "failed" });
     expect(await itemCssOf(site, page, "hero", fakeApi("failed"))).toEqual({ status: "failed" });
+  });
+});
+
+describe("groupsDrawn (#2974)", () => {
+  const groups = [
+    { field: "lookBackground", classes: "bg-primary!", fromLook: true },
+    { field: "lookOpacity", classes: "opacity-50!" },
+    { field: "lookBackground", classes: "text-primary-content!", byPlace: true },
+    { field: "lookBackground", classes: "wf-links-as-text", byPlace: true },
+  ] as const;
+
+  it("puts the text's colour with the Background it goes with", () => {
+    const drawn = '<h2 class="bg-primary! text-primary-content! wf-links-as-text">Hello</h2>';
+    expect(groupsDrawn(groups, drawn)).toEqual([
+      {
+        field: "lookBackground",
+        classes: "bg-primary! text-primary-content! wf-links-as-text",
+        fromLook: true,
+      },
+      { field: "lookOpacity", classes: "opacity-50!" },
+    ]);
+  });
+
+  it("leaves out what the item's place did, never a control's own classes", () => {
+    const left = (html: string) => groupsDrawn(groups, html).map(({ classes }) => classes);
+    const own = ["bg-primary!", "opacity-50!"];
+    expect(left('<h2 class="bg-primary! opacity-50!">Hello</h2>')).toEqual(own);
+    // Nor what an item inside has, on a Background of its own.
+    const inside = '<h2 class="bg-primary! text-primary-content! wf-links-as-text">Hello</h2>';
+    expect(left(`<section class="bg-primary! opacity-50!">${inside}</section>`)).toEqual(own);
+  });
+
+  it("finds an Icon's inside its row", () => {
+    const icon = '<div class="site-icon"><i class="bg-primary! text-primary-content!"></i></div>';
+    expect(groupsDrawn(groups, icon)[0]?.classes).toBe("bg-primary! text-primary-content!");
   });
 });
 

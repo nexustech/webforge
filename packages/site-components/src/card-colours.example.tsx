@@ -1,7 +1,8 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { CARD_TURNS_CLASS, INVERSE_THEME } from "@webforge/model";
+import { CARD_TURNS_CLASS } from "@webforge/model";
+import { useContext } from "react";
 import { useBox } from "./box-text.js";
-import { cardColours } from "./card-colours.js";
+import { cardColours, flippedCard } from "./card-colours.js";
 import { CARD_ROWS } from "./card-rows.js";
 import { defineComponent } from "./define.js";
 import {
@@ -12,7 +13,7 @@ import {
   TITLE_FIELD,
 } from "./frame.js";
 import { LucideIcon } from "./icons.js";
-import { createItemsContext } from "./section-items.js";
+import { createFactsContext, createItemsContext } from "./section-items.js";
 import {
   BodyText,
   ButtonLink,
@@ -32,6 +33,10 @@ const LAYOUTS = ["cards", "list"] as const;
 const [CardsItems, useCardsItems] = createItemsContext<(typeof LAYOUTS)[number] | "reversed">(
   "cards",
 );
+/** The section's Colours, which say what a card in the other palette flips to. */
+const [SectionFacts, useSectionFacts] = createFactsContext<{ readonly colors: string }>({
+  colors: "page",
+});
 
 const turningCard = defineComponent({
   label: t("element.feature"),
@@ -40,13 +45,13 @@ const turningCard = defineComponent({
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
-    note: smallLineField(t("field.text")),
+    smallNote: smallLineField(t("field.text")),
     featured: { kind: "toggle", label: t("field.title") },
   },
   defaults: {
     title: "Fresh bread",
     text: '<p>Baked each morning. <a href="https://example.com/">See the menu</a>.</p>',
-    note: "From £2.50",
+    smallNote: "From £2.50",
     featured: false,
   },
   ownSurface: [
@@ -57,28 +62,24 @@ const turningCard = defineComponent({
   ],
   render: ({ values, context }) => {
     const { layout } = useCardsItems();
+    const { colors } = useSectionFacts();
     const reversed = values.featured || layout === "reversed";
     const box = useBox();
+    const around = useContext(TextGroundContext);
     const turned = layout === "cards" && !reversed;
-    const colours = cardColours(turned);
+    const colours = cardColours(turned, reversed ? "surface" : around);
+    const flipped = reversed ? flippedCard(colors) : undefined;
     // A card in its turn, or in the other palette, has a text colour of its own.
-    const card = reversed
-      ? "bg-base-100 text-base-content"
-      : turned
-        ? colours.card
-        : box(colours.card);
-    // The page's name for its own colours isn't known to a component yet (#1592), so the example
-    // flips a card on the page's colours only.
-    const flipped = reversed ? { "data-theme": INVERSE_THEME } : {};
+    const card = flipped?.card ?? (turned ? colours.card : box(colours.card));
     return (
       <div
         className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${card}`}
-        {...flipped}
+        {...flipped?.attributes}
       >
         <TextGroundContext value={colours.ground}>
           <LucideIcon name="wheat" className={`size-8 shrink-0 ${colours.mark}`.trim()} />
           <SectionTitle size="small">{values.title}</SectionTitle>
-          <SmallLine text={values.note} />
+          <SmallLine text={values.smallNote} />
           <p className={colours.muted}>4.9 out of 5</p>
           <BodyText>{values.text}</BodyText>
           <ButtonLink
@@ -122,7 +123,9 @@ const turningCards = defineSection({
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
         <CardsItems layout={layout} hover="">
-          <Items className={`${CARD_ROWS.threeGap6}${turns}`} />
+          <SectionFacts facts={{ colors: values.colors }}>
+            <Items className={`${CARD_ROWS.threeGap6}${turns}`} />
+          </SectionFacts>
         </CardsItems>
       </div>
     );

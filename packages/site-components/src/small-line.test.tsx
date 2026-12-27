@@ -51,7 +51,7 @@ describe("SmallLine (#1640)", () => {
     for (const text of ["", "  \n ", undefined]) {
       expect(renderToStaticMarkup(<SmallLine text={text} className="mt-4" />)).toBe("");
     }
-    expect(drawn({ eyebrow: "", note: " " })).not.toContain('<p class="m');
+    expect(drawn({ eyebrow: "", smallNote: " " })).not.toContain('<p class="m');
   });
 
   it("draws its text as it's written, trimmed, with no links or marks", () => {
@@ -87,6 +87,8 @@ describe("SmallLine (#1640)", () => {
       { variant: "picture", image: { mediaId: "loaves" }, colors: "inverse" },
       { variant: "plain", lookBackground: "primary" },
       { variant: "plain", lookGradientDirection: "toRight" },
+      // Only when it's hovered: the text goes with that colour then (#2974).
+      { variant: "plain", lookHoverColor: "primary" },
     ]) {
       const html = drawn(values);
       expect(html, JSON.stringify(values)).toContain(PLAIN_NOTE);

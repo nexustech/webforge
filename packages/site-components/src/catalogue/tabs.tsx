@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n/components";
+import { useByText } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
@@ -55,16 +56,27 @@ const tabs = defineComponent({
       >
         {/* Filled and shown by the script. */}
         <div className="tabs tabs-border mb-6" role="tablist" data-wf-tabs-list="" hidden />
-        {/* Its text in the theme's full text colour: daisyUI fades a tab not chosen below WCAG AA's
-            contrast. The chosen one is underlined (tabs-border) and says so (aria-selected). */}
         <template data-wf-tab-button="">
-          <button type="button" role="tab" className="tab tab-active text-base-content" />
+          <TabButton />
         </template>
         <Panels className="space-y-8" />
       </div>
     );
   },
 });
+
+/**
+ * The tab the script copies for each panel. Its text is at full strength: daisyUI fades a tab not
+ * chosen below WCAG AA's contrast. The chosen one is underlined (tabs-border) and says so
+ * (aria-selected). In the page's text colour, or in that of the text around it where it has another
+ * or a Text colour was chosen (#2974).
+ */
+function TabButton() {
+  const text = useByText(({ colour, chosen }) =>
+    colour === "page" && !chosen ? "text-base-content" : "text-inherit",
+  );
+  return <button type="button" role="tab" className={`tab tab-active ${text}`} />;
+}
 
 /** One panel of Tabs: its label, and elements one under another. */
 const tab = defineComponent({

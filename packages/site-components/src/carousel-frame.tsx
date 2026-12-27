@@ -1,8 +1,8 @@
 import type { SiteText } from "@webforge/i18n/site-text";
 import type { ReactNode } from "react";
+import { IconButton } from "./icon-button.js";
 import { PauseButton } from "./pause-button.js";
 import { StrokeIcon } from "./stroke-icon.js";
-import { BUTTON_CLASSES } from "./typography.js";
 
 const PREVIOUS_ICON = "m15 18-6-6 6-6";
 const NEXT_ICON = "m9 18 6-6-6-6";
@@ -52,13 +52,14 @@ function Dots({ siteText }: { readonly siteText: SiteText }) {
       aria-label={siteText("siteText.chooseSlide")}
       hidden
     >
-      <button
-        type="button"
-        className={`group/dot ${BUTTON_CLASSES.iconSmall} md:w-6`}
+      <IconButton
+        size="small"
+        before="group/dot"
+        className="md:w-6"
         aria-label={siteText("siteText.chooseSlide")}
       >
         <span className="size-2.5 rounded-full border-2 border-current group-aria-[current=true]/dot:w-5 group-aria-[current=true]/dot:bg-current" />
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -132,23 +133,21 @@ export function carouselFrame({
             startLabel={siteText("siteText.startSlides")}
           />
         )}
-        <button
-          type="button"
-          className={BUTTON_CLASSES.iconSmall}
+        <IconButton
+          size="small"
           data-wf-carousel-previous=""
           aria-label={siteText("siteText.previousSlide")}
         >
           <StrokeIcon path={PREVIOUS_ICON} />
-        </button>
+        </IconButton>
         {dots === "above" ? <Dots siteText={siteText} /> : null}
-        <button
-          type="button"
-          className={BUTTON_CLASSES.iconSmall}
+        <IconButton
+          size="small"
           data-wf-carousel-next=""
           aria-label={siteText("siteText.nextSlide")}
         >
           <StrokeIcon path={NEXT_ICON} />
-        </button>
+        </IconButton>
       </div>
       {/* Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
           names hidden in its slides: they'd widen the page (#2973). */}

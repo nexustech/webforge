@@ -1,4 +1,5 @@
 import { type PageId, pageId, type SiteDoc, siteToSnapshot } from "@webforge/model";
+import type { ClassGroup as AppearanceGroup } from "@webforge/site-components";
 import type { CanvasApi } from "../../shared/ipc/canvas.js";
 import type { EditorSession } from "./editor-session.js";
 import type { OwnDrawings } from "./own-drawings.js";
@@ -7,10 +8,8 @@ import { classesOfHtml } from "./site-css.js";
 /** At most this many classes in one `classCss` call (`MAX_CLASS_CSS`). */
 const CLASSES_PER_CALL = 200;
 
-/** One Appearance control's classes on an item, as the control set them (`appearanceClassGroups`). */
-export type ClassGroup = {
-  readonly field: string;
-  readonly classes: string;
+/** One Appearance control's classes on an item, as the control set them (`itemClassGroups`). */
+export type ClassGroup = AppearanceGroup & {
   /** Set by its kind's look in the theme (3.12), not by the item itself. */
   readonly fromLook?: boolean;
 };
@@ -91,6 +90,35 @@ export async function itemCssOf(
     });
   }
   return { status: "ready", html: answer.html, rules };
+}
+
+/** The class names in `classes`, written as an attribute holds them. */
+export const classNames = (classes: string): string[] =>
+  classes.split(/\s+/).filter((name) => name !== "");
+
+/**
+ * `groups` as `html`, the item they're set on, shows them: one for each control, without those its
+ * place left out (`byPlace`). Those are looked for on the element with the control's own classes, as
+ * another item inside may have them too; it's the item's own but for an Icon's, inside its row.
+ */
+export function groupsDrawn(groups: readonly ClassGroup[], html: string): readonly ClassGroup[] {
+  const elements = (html.match(/<[a-zA-Z][^>]*>/g) ?? []).map((tag) => new Set(classesOfHtml(tag)));
+  const wears = (element: ReadonlySet<string>, classes: string) =>
+    classNames(classes).every((name) => element.has(name));
+  const byField = new Map<string, ClassGroup>();
+  for (const group of groups) {
+    const before = byField.get(group.field);
+    if (group.byPlace === true) {
+      const own = groups.find((each) => each.field === group.field && each.byPlace !== true);
+      const element = elements.find((each) => own !== undefined && wears(each, own.classes));
+      if (element === undefined || !wears(element, group.classes)) continue;
+    }
+    byField.set(
+      group.field,
+      before === undefined ? group : { ...before, classes: `${before.classes} ${group.classes}` },
+    );
+  }
+  return [...byField.values()];
 }
 
 /** The theme tokens `css` uses: `--color-primary` for `var(--color-primary)`, once each. */

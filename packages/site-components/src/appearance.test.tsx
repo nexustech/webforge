@@ -231,7 +231,9 @@ describe("the Appearance group (2.22, ST-1)", () => {
       },
       { type: "Icon", props: { id: "i", icon: "star", lookOpacity: "50" } },
     ]);
-    expect(html).toMatch(/<div class="site-button [^"!]*"><a class="btn [^"]* bg-accent!"/);
+    expect(html).toMatch(
+      /<div class="site-button [^"!]*"><a class="btn [^"]* bg-accent! text-accent-content!"/,
+    );
     expect(html).toMatch(/<div class="site-icon [^"!]*"><svg[^>]* class="[^"]*opacity-50!"/);
     // The mark that says where never reaches a page.
     expect(html).not.toContain("data-wf-look");

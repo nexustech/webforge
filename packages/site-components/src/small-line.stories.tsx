@@ -46,7 +46,8 @@ export const LongLines: Story = sections({
   variant: "plain",
   eyebrow:
     "Family bakers on the high street since 1987, and at the Saturday market every week of the year",
-  note: "No booking fee. We hold your table for fifteen minutes, so please ring us if you're running late or if there are more of you than you said.",
+  smallNote:
+    "No booking fee. We hold your table for fifteen minutes, so please ring us if you're running late or if there are more of you than you said.",
 });
 
 /** On a site read from right to left. */
@@ -58,7 +59,7 @@ export const RightToLeft: Story = {
       title: "לחם ששווה לקום בשבילו",
       text: "<p>נאפה בכל בוקר ברחוב הראשי.</p>",
       buttonLabel: "הזמנת שולחן",
-      note: "ללא דמי הזמנה.",
+      smallNote: "ללא דמי הזמנה.",
     }).args,
     dir: "rtl",
   },
