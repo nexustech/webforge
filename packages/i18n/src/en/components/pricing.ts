@@ -20,6 +20,8 @@ export const pricing = {
   "field.planBadge": "Badge",
   "field.planBadge.help": "Says why it's highlighted, beside its name: empty for none.",
   "field.planBadge.unavailable": "Shown on a highlighted plan only: highlight this plan first.",
+  "field.pricingNote": "Note under the plans",
+  "field.pricingNote.help": "One small line for all the plans, such as what your prices include.",
   "field.pricingListStyle": "List style",
   "field.pricingListStyle.help": "What marks each line of the lists in What's included.",
   "field.pricingListStyle.bullets": "Bullets",

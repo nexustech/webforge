@@ -324,6 +324,20 @@ describe("the Pricing section", () => {
     }
   });
 
+  it("shows a note under the plans in either layout, and none when empty (#1591)", () => {
+    for (const variant of ["cards", "list"]) {
+      const items = [plan("one"), plan("two")];
+      const last = (note: string | undefined) =>
+        pageOf(render({ variant, items, note })).querySelector(".site-pricing > div")
+          ?.lastElementChild;
+
+      expect(last("Prices include VAT.")?.tagName, variant).toBe("P");
+      expect(last("Prices include VAT.")?.textContent, variant).toBe("Prices include VAT.");
+      expect(last(" ")?.querySelectorAll(".site-pricing-plan"), variant).toHaveLength(2);
+      expect(last(undefined)?.querySelectorAll(".site-pricing-plan"), variant).toHaveLength(2);
+    }
+  });
+
   it("leaves the button out when its text is empty", () => {
     const doc = pageOf(render({ items: [plan("menu", { buttonLabel: "  " })] }));
 
