@@ -84,7 +84,7 @@ export function explainSteps(
   const ms = (value: number) => `${Math.round(value)}`;
   if (platform !== "win32") {
     return [
-      row("Each step (ms)", "now"),
+      row("ms after the step before", "now"),
       ...steps.map(({ label, now }) => row(label, ms(now))),
     ].join("\n");
   }
@@ -100,7 +100,7 @@ export function explainSteps(
           `Grew most: ${most.label}, ${ms(most.now)} ms, usually ${most.usual} (${signed(more(most))}, ${times(most)})`,
         ]),
     `Usual times: CI's Windows runner, ${USUAL_TAKEN}`,
-    row("Each step (ms)", "now", "usual", "more", "ratio"),
+    row("ms after the step before", "now", "usual", "more", "ratio"),
     ...steps.map((step) =>
       row(step.label, ms(step.now), `${step.usual}`, signed(more(step)), times(step)),
     ),
