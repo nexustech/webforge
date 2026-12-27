@@ -609,13 +609,8 @@ describe("Tooltip", () => {
       </TooltipProvider>,
     );
     const button = screen.getByRole("button", { name: "Publish…" });
-    const matches = button.matches.bind(button);
-    // As Chromium answers after a click: the focus isn't the keyboard's.
-    vi.spyOn(button, "matches").mockImplementation((selector) =>
-      selector === ":focus-visible" ? false : matches(selector),
-    );
     await act(async () => {
-      focusByKey(button);
+      button.focus();
     });
     await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
     expect(screen.queryByRole("tooltip")).toBeNull();

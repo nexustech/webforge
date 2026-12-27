@@ -67,6 +67,30 @@ describe("UndoHistoryPanel", () => {
     expect(history.jumpTo.mock.calls).toEqual([[null], ["h1"]]);
   });
 
+  it("shows a cut label whole as an arrow key reaches its step, and not as the app gives it the focus (#2836)", async () => {
+    const { steps } = await render(2);
+    const added = steps[1];
+    const label = added?.querySelector(".truncate");
+    if (added === undefined || label == null) throw new Error("no label");
+    // A test's page lays nothing out: cut short by hand.
+    Object.defineProperty(label, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(label, "clientWidth", { configurable: true, value: 100 });
+    const tip = () => document.querySelector('[role="tooltip"]')?.textContent;
+    const pass = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    act(() => added.focus());
+    await pass();
+    expect(tip()).toBeUndefined();
+
+    act(() => steps[0]?.focus());
+    act(() => {
+      steps[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    await pass();
+    expect(document.activeElement).toBe(added);
+    expect(tip()).toBe("Added Heading");
+  });
+
   it("is one Tab stop, the current step, with arrows, Home and End between steps (#1179)", async () => {
     const { steps } = await render(1);
     expect(steps.map((step) => step.tabIndex)).toEqual([-1, 0, -1]);

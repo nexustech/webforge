@@ -38,6 +38,8 @@ const canvas = () => editor(page).canvas;
 const toolbar = () => editor(page).toolbar;
 const layersTools = () => editor(page).left.getByRole("toolbar", { name: "Layer actions" });
 const tooltip = () => page.getByRole("tooltip");
+/** The one open, not the last one's still fading out beside it. */
+const openTooltip = () => page.locator('[role="tooltip"]:not([data-state="closed"])');
 /** The canvas chrome's tooltip, in the frame. */
 const frameTip = () => canvas().locator(".wf-tip");
 
@@ -67,8 +69,9 @@ async function expectNoTooltip(after: string): Promise<void> {
   expect(await tooltip().allTextContents(), after).toEqual([]);
 }
 
-/** The largest width a tooltip is drawn at, in CSS px: `max-w-72` in editor-ui's tooltip.tsx. */
-const TOOLTIP_WIDEST = 288;
+/** The largest width a tooltip is drawn at, in CSS px: `max-w-72` in editor-ui's tooltip-parts.tsx, of
+ * the interface's 14 px. */
+const TOOLTIP_WIDEST = 252;
 
 for (const { name, ...size } of [
   { name: "960 × 600", width: 960, height: 600 },
@@ -106,9 +109,12 @@ for (const { name, ...size } of [
     expect(box.width).toBeLessThanOrEqual(TOOLTIP_WIDEST);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(inner);
-    await left.hover({ position: { x: 20, y: 40 } });
-    await left.hover({ position: { x: 30, y: 50 } });
-    await expect(tooltip()).toHaveCount(0);
+    // Off it, near the window's foot: wrapped, it covers the top of the left panels. Twice, as
+    // above. What the pointer is on there may show its own.
+    const { height } = await page.evaluate(() => ({ height: window.innerHeight }));
+    await page.mouse.move(60, height - 60);
+    await page.mouse.move(70, height - 70);
+    await expect(tooltip().filter({ hasText: /^Not saved/ })).toHaveCount(0);
 
     // One click where the tooltip was opens the tab under it: by its place, as Playwright's own
     // click waits for whatever covers a control to go.
@@ -152,33 +158,34 @@ test("opens none as a dialog or a menu closed with Escape gives the focus back, 
   // Tab and Shift+Tab, an arrow in a group, whose focus moves in a timer, and F6.
   await publish.focus();
   await page.keyboard.press("Shift+Tab");
-  await expect(tooltip()).toBeVisible();
+  await expect(openTooltip()).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(publish).toBeFocused();
-  await expect(tooltip()).toHaveText(/^Publish…/);
+  await expect(openTooltip()).toHaveText(/^Publish…/);
   await toolbar().getByRole("radio", { name: "Desktop" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(tooltip()).toHaveText(/^Tablet /);
-  await left.getByRole("tab", { name: "Add", exact: true }).focus();
-  await left.getByRole("tab", { name: "Layers", exact: true }).focus();
+  await expect(openTooltip()).toHaveText(/^Tablet /);
+  // A tab that's an icon alone: Layers, in words, has no tooltip.
+  const undoHistory = left.getByRole("tab", { name: "Undo History", exact: true });
+  await undoHistory.focus();
   await publish.focus();
   await expectNoTooltip("after a focus with no key");
   await page.keyboard.press("F6");
-  await expect(left.getByRole("tab", { name: "Layers", exact: true })).toBeFocused();
-  await expect(tooltip()).toBeVisible();
+  await expect(undoHistory).toBeFocused();
+  await expect(openTooltip()).toContainText("Your recent steps");
 });
 
 test("a focus that leaves the canvas opens a tooltip after a key there, not after the mouse (#2836)", async () => {
   await waitForCanvas(page);
   const { left } = editor(page);
-  const tab = left.getByRole("tab", { name: "Layers", exact: true });
+  const tab = left.getByRole("tab", { name: "Undo History", exact: true });
   await tab.focus();
 
   // F6 pressed in the canvas goes on to the next part; Shift+F6 back to the tab last focused.
   await editor(page).selectHeading();
   await page.keyboard.press("Shift+F6");
   await expect(tab).toBeFocused();
-  await expect(tooltip()).toBeVisible();
+  await expect(openTooltip()).toContainText("Your recent steps");
 
   // The mouse in the canvas, then the app moving the focus out, as a command does.
   await editor(page).selectHeading();

@@ -8,15 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { movedByKey } from "../../lib/moved-by-key.js";
 import { textShortfall } from "../../lib/text-shortfall.js";
 import { describedBy } from "./field-control.js";
-import {
-  focusedByKey,
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "./tooltip-parts.js";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip-parts.js";
 
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
 
@@ -51,7 +46,7 @@ export function useTooltipRoot(whenCut: boolean) {
     };
     const onFocus = (event: FocusEvent) => {
       const holder = holderOf(event.target);
-      if (holder !== undefined && focusedByKey(holder) && cut(trigger.current)) setOpen(true);
+      if (holder !== undefined && movedByKey() && cut(trigger.current)) setOpen(true);
     };
     const onBlur = (event: FocusEvent) => {
       if (holderOf(event.target) !== undefined) setOpen(false);

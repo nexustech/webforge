@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLayoutEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -78,6 +78,28 @@ function setUp(
 }
 
 describe("Picker (UX-15)", () => {
+  it("shows a cut name whole as an arrow key reaches its item, and not as the app gives it the focus (#2836)", async () => {
+    const { opener } = setUp({ value: "cake", layout: "list" });
+    await userEvent.click(opener);
+    const option = (id: string) =>
+      screen.getByTestId(`tile-${id}`).closest<HTMLElement>('[role="option"]') as HTMLElement;
+    const bread = option("bread");
+    const name = bread.querySelector(".truncate");
+    if (name === null) throw new Error("no name");
+    // A test's page lays nothing out: cut short by hand.
+    Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
+    Object.defineProperty(name, "clientWidth", { configurable: true, value: 100 });
+
+    act(() => bread.focus());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    act(() => option("cake").focus());
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(bread);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("bread.jpg");
+  });
+
   it("searches by name, category or keyword, and says when nothing matches", async () => {
     const { opener, options } = setUp();
     await userEvent.click(opener);

@@ -207,25 +207,11 @@ export function Tooltip({
 }
 
 /**
- * Whether the person's own key has just moved the focus to `element`, not a click, nor the app
- * giving it back as a dialog or menu closes: closed with Escape, the browser shows that focus as
- * the keyboard's too (`:focus-visible`), so it alone doesn't say (#2836).
- */
-export function focusedByKey(element: Element): boolean {
-  if (!movedByKey()) return false;
-  try {
-    return element.matches(":focus-visible");
-  } catch {
-    // A DOM without the selector (a test's): as a keyboard's.
-    return true;
-  }
-}
-
-/**
  * The element the tooltip describes; use `asChild` around a button. Focus opens the tooltip only
  * when the person's own key moved it there (5.5, #2836): a closed dialog or menu gives its button
  * the focus back, and a tooltip shown then would sit over whatever is clicked next and take the
- * click.
+ * click. `:focus-visible` can't say: after Escape it's true for that focus, and after F6 pressed in
+ * the canvas it's false in the editor's page.
  *
  * `data-tooltip-trigger` marks it for the checks in `e2e`: with `asChild` the control's own
  * `data-slot` (a `Button`'s) takes the place of this one.
@@ -258,9 +244,7 @@ export function TooltipTrigger({
     (event: E) => {
       handler?.(event);
       if (event.defaultPrevented) return;
-      // The element focused, not the trigger: a `disableable` control's wrapper hears its control's.
-      if (name === "onFocus" && event.target instanceof Element && !focusedByKey(event.target))
-        return;
+      if (name === "onFocus" && !movedByKey()) return;
       relay.hear(name, event);
     };
   const Comp = asChild ? Slot.Root : "button";
@@ -328,7 +312,7 @@ function Drawn() {
   return null;
 }
 
-/** The tooltip's text, wrapped at 288 px, as wide as the Not saved popover (#2836). */
+/** The tooltip's text, wrapped at 252 px (18rem), as the Not saved popover's is (#2836). */
 export function TooltipContent({
   className,
   sideOffset = 4,

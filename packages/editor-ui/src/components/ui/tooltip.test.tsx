@@ -114,7 +114,7 @@ describe("a tooltip on focus (#2836)", () => {
     expect(tip()).toBe("Tablet (Ctrl+2)");
   });
 
-  it("is no wider than 288 px, and breaks a path that has no spaces", async () => {
+  it("is no wider than 252 px, and breaks a path that has no spaces", async () => {
     const user = setUp(<Button tooltip="C:\\Sites\\Bakery.webforge">Bakery</Button>);
     await user.tab();
     await screen.findByRole("tooltip");
