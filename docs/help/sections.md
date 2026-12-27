@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-08
+updated: 2026-12-27
 ---
 
 # Sections
@@ -83,10 +83,14 @@ The people behind the business: an image, a name, what they do and a short text.
 
 ## Pricing
 
-Your plans or a price list. Each **Plan** has a name, a price, what it's per ("a month", "a session"), what's included and a button.
+Your plans or a price list. Each **Plan** has a name, a price, what it's per ("a month", "a session"), what's included and a button. It can also have a **Description**, one short line such as who it's for, and an **Icon** or an **Image**.
 
 - **Layouts:** _Cards_ or _Price list_. As cards, one or two plans are centred, each as wide as one of three.
-- Turn on **Highlight this plan** to show one plan in your brand colour. Only a highlighted plan shows its **Badge** ("Most popular").
+- **Full width for one plan** (in _Cards_): a single plan fills the section's width, with what's included beside its price. On a phone it's a card like any other.
+- **List style:** _Bullets_ or _Ticks_, for the lists in **What's included**. Numbered lists keep their numbers.
+- Turn on **Highlight this plan** to show one plan in your brand colour. Only a highlighted plan shows its **Badge** ("Most popular"). The section's **Highlighted plan** then sets its look: _Outlined_, or _Reversed_, in your theme's opposite colours.
+- **Icon** and **Image:** at the top of a card, or beside the name in a price list. A plan with both shows its image. Give every plan one, or none, so their prices line up.
+- **Note under the plans:** one small line for all of them, such as "Prices include VAT".
 - For a café's or a restaurant's dishes and drinks, or any list of prices without buttons, use the [Food and drink menu](#food-and-drink-menu).
 
 ## Food and drink menu
