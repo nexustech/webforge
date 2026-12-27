@@ -17,6 +17,19 @@ export const EXPORTED_SITE_DIR =
  */
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
 
+/** Springy, a hover's Movement: the theme's `--ease-spring`, as a browser gives it. */
+export const SPRINGY = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+
+/**
+ * Makes `target`'s transitions too slow to end in a test's time, as they are in a page drawing no
+ * frames, so one is still running when {@link ended} reads it, in every browser (#2537).
+ */
+export async function slowed(target: Locator): Promise<void> {
+  await target.evaluate((element) => {
+    (element as HTMLElement).style.transitionDuration = "600s";
+  });
+}
+
 /** What {@link ended} reads: what was moving the element, and the style it ended in. */
 export type Ended = {
   /** The property of each transition still running on the element when it was read. */

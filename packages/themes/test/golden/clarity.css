@@ -196,6 +196,9 @@
   --wf-link-hover-decoration: underline;
   --wf-link-color: currentColor;
   --wf-hover-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --wf-button-fade: color 0.2s cubic-bezier(0, 0, 0.2, 1), background-color 0.2s cubic-bezier(0, 0, 0.2, 1), border-color 0.2s cubic-bezier(0, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0, 0, 0.2, 1), transform 0.2s cubic-bezier(0, 0, 0.2, 1);
+  --wf-hover-speed: 150ms;
+  --wf-hover-easing: cubic-bezier(0.4, 0, 0.2, 1);
   --wf-button-radius: 0.5rem;
   --wf-button-height: 2.5rem;
   --wf-color-primary-50: oklch(97% 0.05 262);

@@ -63,7 +63,7 @@ const testimonials = defineSection({
         <div className="text-center">
           <SectionTitle>{values.title}</SectionTitle>
         </div>
-        <TestimonialsItems layout={values.variant} hover={hoverClasses(values)}>
+        <TestimonialsItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <Items className={GRID_CLASS[values.variant]} />
         </TestimonialsItems>
       </div>

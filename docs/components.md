@@ -134,7 +134,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 - **Its hover row (ST-2, ST-7):** _When hovered_ sits in the same group, on the Button, the Image, the Icon and the card sections only. A component spreads its fields: `HOVER_FIELDS`, `CARD_HOVER_FIELDS` for a card section's cards, and `PICTURE_HOVER_FIELDS` for the Image and the Icon, which have no text of their own to underline.
   - **The effect** (`hover`): none, lift, grow, tilt, lift and shadow, shadow, darken or underline.
   - **Its timing** (2.28): _Speed_ (`hoverSpeed`: fast, medium, slow) and _Movement_ (`hoverEasing`: smooth, gentle stop, springy). Theme tokens: Tailwind's durations and easings, and the theme's `--ease-spring`. The first of each adds no class, so a hover set before 2.28 draws as it did. They're unavailable while the effect is instant (none or underline) on every device.
-  - **One transition:** `hoverClasses(values)` gives the effect's classes with a single `transition-all` timed by the row. An entrance's own transition (2.12) applies only while it moves in (`wf-entering:`), so after that the hover's is the element's only one.
+  - **One transition:** `hoverClasses(values, kind)` gives the effect's classes with a single transition, of what the effect changes and nothing else, timed by the row (#2572). `kind` says what the hover is on. A `"button"` keeps daisyUI's fade of its colours at its own speed (the theme's `--wf-button-fade`). A `"picture"` (the Image, the Icon) also fades its colour when hovered, where it has one. A `"card"` is given its section's values, whose colour when hovered is the section's. An entrance's own transition (2.12) applies only while it moves in (`wf-entering:`), so after that the hover's is the element's only one.
   - **Per device**, like the rest of the group: each device's classes across its own widths.
   - **CSS only**, with no script. The transition and everything that moves wait for `motion-safe`; for visitors who prefer less motion, a shadow, darkening or underline shows at once.
   - Its classes are marked to win too, so a hover state (which Tailwind writes after the base rule) beats the group's own shadow or decoration.
@@ -303,7 +303,7 @@ const cards = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <CardsItems layout={values.variant} hover={hoverClasses(values)}>
+        <CardsItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <Items
             className={values.variant === "list" ? "grid gap-4" : "grid gap-6 md:grid-cols-3"}
           />
