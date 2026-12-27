@@ -1,6 +1,15 @@
 import sanitizeHtml from "sanitize-html";
 
 /**
+ * Inline SVG's shapes: not its links (`a`, `use`), animations (`animate`, `set`), images or foreign
+ * objects, any of which can carry a script or a request.
+ */
+export const SVG_TAGS: readonly string[] = [
+  ...["svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text"],
+  ...["tspan", "defs", "title", "desc", "linearGradient", "radialGradient", "stop"],
+];
+
+/**
  * The tags Custom Code keeps where it is shown in the editor (the canvas, Storybook, the class
  * collection): structure, text, lists, tables, figures, images, links and inline SVG's shapes. No
  * scripts, styles, frames, embedded objects or forms: nothing that runs, loads or posts.
@@ -11,7 +20,8 @@ import sanitizeHtml from "sanitize-html";
  * `clipPath` is left out on purpose, so a clipped shape shows uncut here and right on the website:
  * a few clips, each clipping the shapes of the one before, keep the browser drawing without end,
  * and the editor with it. A rule against that can't hold, as a class or the site's own CSS can
- * clip too (PR 2962).
+ * clip too (PR 2962). A site's own component is cleaned with the same tags for the website too
+ * (`own-html.ts`), so its clips show uncut there as well, which its contract says (#2163).
  */
 export const CUSTOM_CODE_TAGS: readonly string[] = [
   // Structure and text.
@@ -22,10 +32,7 @@ export const CUSTOM_CODE_TAGS: readonly string[] = [
   // Lists, tables, figures and images.
   ...["ul", "ol", "li", "dl", "dt", "dd", "table", "thead", "tbody", "tfoot", "tr", "th", "td"],
   ...["caption", "colgroup", "col", "figure", "figcaption", "img"],
-  // Inline SVG's shapes: not its links (`a`, `use`), animations (`animate`, `set`), images or
-  // foreign objects, any of which can carry a script or a request.
-  ...["svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text"],
-  ...["tspan", "defs", "title", "desc", "linearGradient", "radialGradient", "stop"],
+  ...SVG_TAGS,
 ];
 
 /** The SVG attributes a shape is drawn with, in lower case, as the parser hands over every one. */
@@ -143,7 +150,39 @@ export const CUSTOM_CODE_ATTRIBUTES: Readonly<Record<string, string[]>> = {
   radialGradient: GRADIENT_LINKS,
 };
 
-const OPTIONS: sanitizeHtml.IOptions = {
+/** Every tag, without an SVG attribute or a style that could load something. */
+const everyTag: sanitizeHtml.Transformer = (tagName, attribs) => {
+  const { style, ...rest } = attribs;
+  const kept = Object.fromEntries(
+    Object.entries(rest).filter(
+      ([name, value]) => !SVG_ATTRIBUTE_NAMES.has(name) || !riskyAttribute(value),
+    ),
+  );
+  return {
+    tagName,
+    attribs: style === undefined || riskyStyle(style) ? kept : { ...kept, style },
+  };
+};
+
+/** A link to a new tab can't reach back into the page that opened it. */
+const link: sanitizeHtml.Transformer = (tagName, attribs) => {
+  const { target, rel: _rel, ...rest } = attribs;
+  return {
+    tagName,
+    attribs: target === "_blank" ? { ...rest, target, rel: "noopener noreferrer" } : rest,
+  };
+};
+
+/** What {@link sanitizeCustomCode} changes in each tag, which `own-html.ts` adds to. */
+export const CUSTOM_CODE_TRANSFORMS = {
+  "*": everyTag,
+  linearGradient: gradient,
+  radialGradient: gradient,
+  a: link,
+} as const satisfies Readonly<Record<string, sanitizeHtml.Transformer>>;
+
+/** How {@link sanitizeCustomCode} cleans, which `own-html.ts` starts from. */
+export const CUSTOM_CODE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [...CUSTOM_CODE_TAGS],
   allowedAttributes: CUSTOM_CODE_ATTRIBUTES,
   // Nothing from the web on the canvas: no http(s) links or images, only a page's own and mail or
@@ -161,30 +200,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
     "clipPath",
   ],
   parser: { lowerCaseAttributeNames: true },
-  transformTags: {
-    "*": (tagName, attribs) => {
-      const { style, ...rest } = attribs;
-      const kept = Object.fromEntries(
-        Object.entries(rest).filter(
-          ([name, value]) => !SVG_ATTRIBUTE_NAMES.has(name) || !riskyAttribute(value),
-        ),
-      );
-      return {
-        tagName,
-        attribs: style === undefined || riskyStyle(style) ? kept : { ...kept, style },
-      };
-    },
-    linearGradient: gradient,
-    radialGradient: gradient,
-    // A link to a new tab can't reach back into the page that opened it.
-    a: (tagName, attribs) => {
-      const { target, rel: _rel, ...rest } = attribs;
-      return {
-        tagName,
-        attribs: target === "_blank" ? { ...rest, target, rel: "noopener noreferrer" } : rest,
-      };
-    },
-  },
+  transformTags: CUSTOM_CODE_TRANSFORMS,
 };
 
 /**
@@ -193,5 +209,5 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * addresses, risky styles). The export writes the code as it is (`RenderContext.rawCustomCode`).
  */
 export function sanitizeCustomCode(code: string): string {
-  return sanitizeHtml(code, OPTIONS);
+  return sanitizeHtml(code, CUSTOM_CODE_OPTIONS);
 }

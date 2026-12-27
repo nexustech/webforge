@@ -1,3 +1,4 @@
 /* The editor theme, as the desktop renderer loads it. */
 @import "../src/theme.css";
 @source "../../../apps/desktop/src/renderer";
+@source not "../../../apps/desktop/src/renderer/**/*.test.{ts,tsx}";

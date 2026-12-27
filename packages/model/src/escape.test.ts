@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, escapeHtmlText, escapeRegExp } from "./escape.js";
+import { escapeHtml, escapeHtmlText, escapeRegExp, unescapeHtml } from "./escape.js";
 import { SHA256_HEX, sha256HexSchema } from "./hashes.js";
 import { isRecord } from "./is-record.js";
 
@@ -36,5 +36,15 @@ describe("SHA256_HEX and isRecord (#988)", () => {
     expect(isRecord(null)).toBe(false);
     expect(isRecord([])).toBe(false);
     expect(isRecord("a")).toBe(false);
+  });
+});
+
+describe("unescapeHtml (#2163)", () => {
+  it("undoes what React and the sanitiser escape, once", () => {
+    expect(unescapeHtml("[&amp;&gt;a]:p-2 &lt;b&gt; &quot;x&quot; &#x27;y&#x27;")).toBe(
+      `[&>a]:p-2 <b> "x" 'y'`,
+    );
+    expect(unescapeHtml("&amp;gt;")).toBe("&gt;");
+    expect(unescapeHtml(escapeHtml('a & "b" < c > d'))).toBe('a & "b" < c > d');
   });
 });

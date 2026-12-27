@@ -77,10 +77,14 @@ export {
 } from "./navigation.js";
 export {
   cleanedDrawing,
+  type FilledDrawing,
+  filledDrawing,
   OWN_DRAWING_CLASSES,
   OWN_DRAWING_MAX,
-  type OwnDrawing,
+  ownDrawingElement,
 } from "./own-drawing.js";
+export type { OwnDrawing } from "./own-drawing-of.js";
+export { fillClasses, OWN_FILLED_MAX } from "./own-fill.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";

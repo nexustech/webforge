@@ -1,6 +1,6 @@
 import { type ComponentType, createElement, type ReactElement } from "react";
 import { definitionOf } from "./definition.js";
-import { richTextOf } from "./rich-text.js";
+import { isPlacedKind, placedOf } from "./placed.js";
 
 // How the hidden view (ADR 0028 point 2) reads a component: `@webforge/component/host`. Only the
 // view loads it, and never gives it to a component. It must be the same copy of this package that
@@ -18,8 +18,9 @@ type ReadComponent = {
   readonly descriptor: Named;
   /**
    * Draws it with `values`. It takes for granted that main took the descriptor, and that they're
-   * its fields' own, one for each, that each field allows, with rich text cleaned: main makes them
-   * so before they're sent. All it does to them is give rich text the form `<RichText>` shows.
+   * its fields' own, one for each, that each field allows: main makes them so before they're sent.
+   * Rich text, a picture and a link come as whether there is one, and that's all a component learns
+   * of them: they're put in after the draw (ADR 0028 point 7).
    * `render` is called as a React component, so hooks work.
    */
   readonly draw: (values: Named) => ReactElement;
@@ -46,8 +47,10 @@ export function readComponent(exported: unknown): ReadComponent | undefined {
         Object.fromEntries(
           Object.entries(values).map(([name, value]) => [
             name,
-            typeof value === "string" && fields[name]?.kind === "richtext"
-              ? richTextOf(value)
+            isPlacedKind(fields[name]?.kind)
+              ? value === true
+                ? placedOf(fields[name].kind, name)
+                : undefined
               : value,
           ]),
         ),

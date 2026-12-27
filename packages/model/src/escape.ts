@@ -12,3 +12,15 @@ export const escapeHtml = (text: string): string => escapeHtmlText(text).replace
 
 /** `text` as a regular expression that matches it literally. */
 export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * What an attribute React or the sanitiser wrote says: `value` with their escapes undone. `&amp;`
+ * last, so `&amp;gt;` stays `&gt;`.
+ */
+export const unescapeHtml = (value: string): string =>
+  value
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&amp;", "&");

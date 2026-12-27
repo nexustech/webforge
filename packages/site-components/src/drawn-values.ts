@@ -1,7 +1,13 @@
 // The values a site's own component is drawn with (6.23, ADR 0028 point 5): the hidden view, and the
 // component in it, take for granted that each is one its field may hold, so they're made so here.
 
-import { type FieldData, isRecord, type StoredComponent } from "@webforge/model";
+import {
+  type FieldData,
+  hasLink,
+  isRecord,
+  plainText,
+  type StoredComponent,
+} from "@webforge/model";
 import { acceptsFieldValue, ITEM_ID_MAX, LIST_ITEMS_MAX } from "./field-values.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
@@ -12,9 +18,28 @@ type ListField = Extract<FieldData, { kind: "list" }>;
 const heldOr = (field: FieldData, value: unknown, fallback: unknown): unknown =>
   value !== undefined && acceptsFieldValue(field, value, { responsive: false }) ? value : fallback;
 
+/** The kinds of field a component has only a place for: `@webforge/component`'s `placed.tsx`. */
+const PLACED_KINDS: ReadonlySet<FieldData["kind"]> = new Set(["richtext", "media", "link"]);
+
+/**
+ * What goes in the place of `field`, one of a site's own component's, for a placed element's value
+ * `given`: rich text, cleaned as a page's is, a picture or a link. Undefined for one that's empty,
+ * and for any other kind of field. The one rule of what's empty: a component is told by it whether
+ * there is one ({@link drawnValues}), and it's put in by it (`filledDrawing`).
+ */
+export function placedValue(field: FieldData, given: unknown, fallback: unknown): unknown {
+  if (!PLACED_KINDS.has(field.kind)) return undefined;
+  const value = heldOr(field, given, fallback);
+  if (field.kind !== "richtext") {
+    return field.kind === "link" && !hasLink(value) ? undefined : value;
+  }
+  const html = typeof value === "string" ? sanitizeStoredRichText(value) : "";
+  return plainText(html) === "" ? undefined : html;
+}
+
 /** `items` as `field` may hold them: each with a value for each field, and an id of its own. */
-function drawnItems(field: ListField, items: readonly unknown[]): readonly Values[] {
-  const kept = items.filter(isRecord).slice(0, LIST_ITEMS_MAX);
+function drawnItems(field: ListField, items: unknown): readonly Values[] {
+  const kept = (Array.isArray(items) ? items : []).filter(isRecord).slice(0, LIST_ITEMS_MAX);
   // The ids there are, so one made up is never one a later item has.
   const taken = new Set(kept.map((item) => item.id));
   const used = new Set<string>();
@@ -41,7 +66,8 @@ function drawnItems(field: ListField, items: readonly unknown[]): readonly Value
  * `props`, a placed element's: one value for each of its fields and nothing else, `props`' own where
  * the field may hold it, or its default. A list is taken item by item, so one bad value loses no
  * other; an item without an id, or with one an item before it has, gets one of its own, the same
- * each time, since React draws a list by them. Rich text is cleaned, as a page's is.
+ * each time, since React draws a list by them. Of rich text, a picture and a link it's told only
+ * whether there is one, so changing one for another draws nothing again.
  */
 export function drawnValues(
   { fields, defaults }: Pick<StoredComponent["descriptor"], "fields" | "defaults">,
@@ -51,17 +77,13 @@ export function drawnValues(
     Object.entries(fields).map(([name, field]) => {
       const given = Object.hasOwn(props, name) ? props[name] : undefined;
       if (field.kind === "list") {
-        return [
-          name,
-          drawnItems(field, (Array.isArray(given) ? given : defaults[name]) as readonly unknown[]),
-        ];
+        return [name, drawnItems(field, Array.isArray(given) ? given : defaults[name])];
       }
-      const value = heldOr(field, given, defaults[name]);
       return [
         name,
-        field.kind === "richtext" && typeof value === "string"
-          ? sanitizeStoredRichText(value)
-          : value,
+        PLACED_KINDS.has(field.kind)
+          ? placedValue(field, given, defaults[name]) !== undefined
+          : heldOr(field, given, defaults[name]),
       ];
     }),
   );

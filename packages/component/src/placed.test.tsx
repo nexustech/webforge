@@ -1,0 +1,79 @@
+import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
+import { BODY_TEXT_CLASSES, HOLE_ATTRIBUTE } from "@webforge/site-components/testing";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { readComponent } from "./host.js";
+
+const own = defineCustomComponent({
+  label: "Own",
+  place: "element",
+  fields: {
+    blurb: { kind: "richtext", label: "Blurb" },
+    photo: { kind: "media", label: "Photo" },
+    more: { kind: "link", label: "More" },
+  },
+  defaults: { blurb: "" },
+  render: ({ blurb, photo, more }) => (
+    <>
+      {blurb && <RichText value={blurb} />}
+      <Picture value={photo} className="w-full" sizes="50vw" />
+      <Link value={more} className="btn">
+        Read more
+      </Link>
+    </>
+  ),
+});
+const drawn = (values: Readonly<Record<string, unknown>>) =>
+  renderToStaticMarkup(readComponent(own)?.draw(values));
+
+describe("what a component has only a place for (#2163)", () => {
+  it("is drawn as a place that names its field, and nothing of the value", () => {
+    const html = drawn({ blurb: true, photo: true, more: true });
+
+    expect(html.replace(/ class="contents [^"]*"/, "")).toBe(
+      [
+        `<div ${HOLE_ATTRIBUTE}="blurb"></div>`,
+        `<img ${HOLE_ATTRIBUTE}="photo" class="w-full" sizes="50vw"/>`,
+        `<a ${HOLE_ATTRIBUTE}="more" class="btn">Read more</a>`,
+      ].join(""),
+    );
+  });
+
+  it("is undefined while it's empty: a picture keeps a place no field has, a link its text", () => {
+    expect(drawn({ blurb: false, photo: false, more: false })).toBe(
+      `<img ${HOLE_ATTRIBUTE}="-" class="w-full" sizes="50vw"/><a class="btn">Read more</a>`,
+    );
+  });
+
+  it("shows rich text with running text's gaps and markers, its links in the colour round them", () => {
+    const [, classes = ""] = /class="contents ([^"]*)"/.exec(drawn({ blurb: true })) ?? [];
+    const lists = (all: string) => all.split(" ").filter((name) => !/_a[\]:]|text-body/.test(name));
+
+    expect(lists(classes.replaceAll("&amp;", "&"))).toEqual(lists(BODY_TEXT_CLASSES));
+    expect(lists(BODY_TEXT_CLASSES).length).toBeGreaterThan(5);
+    expect(classes).toContain("[&amp;_a]:underline [&amp;_a]:[color:currentColor]");
+  });
+
+  it("goes only in the helper of its own kind", () => {
+    /** Draws each helper with a value of the wrong field, as code nothing type checks can. */
+    const mixed = (Helper: unknown, field: "blurb" | "photo") => {
+      const Any = Helper as (props: { readonly value: unknown }) => React.ReactNode;
+      const wrong = defineCustomComponent({
+        label: "Wrong",
+        place: "element",
+        fields: {
+          blurb: { kind: "richtext", label: "Blurb" },
+          photo: { kind: "media", label: "Photo" },
+        },
+        defaults: { blurb: "" },
+        render: (values) => <Any value={values[field]} />,
+      });
+      return () => renderToStaticMarkup(readComponent(wrong)?.draw({ blurb: true, photo: true }));
+    };
+
+    expect(mixed(RichText, "photo")).toThrow("RichText shows the value of a richtext field only");
+    expect(mixed(Picture, "blurb")).toThrow("Picture shows the value of a media field only");
+    expect(mixed(Link, "photo")).toThrow("Link shows the value of a link field only");
+    expect(() => renderToStaticMarkup(<Picture value={{} as never} />)).toThrow(TypeError);
+  });
+});

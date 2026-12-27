@@ -1,4 +1,4 @@
-import { defineCustomComponent, RichText } from "@webforge/component";
+import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
 
 const SIZES = [
   { value: "sm", label: "Small" },
@@ -17,6 +17,8 @@ export const everyKind = defineCustomComponent({
     tone: { kind: "select", label: "Colour", options: SIZES, group: "content" },
     size: { kind: "slider", label: "Size", steps: SIZES, group: "style" },
     blurb: { kind: "richtext", label: "Description" },
+    photo: { kind: "media", label: "Photo", help: "Beside the text" },
+    more: { kind: "link", label: "More" },
     rows: {
       kind: "list",
       label: "Rows",
@@ -39,7 +41,7 @@ export const everyKind = defineCustomComponent({
     blurb: "<p>Some <b>bold</b> text</p>",
     rows: [{ id: "1", caption: "One", bold: true, tone: "lg", size: "sm" }],
   },
-  render: ({ title, day, shown, tone, size, blurb, rows }) => {
+  render: ({ title, day, shown, tone, size, blurb, photo, more, rows }) => {
     // Each is typed as what its field may hold, not only as text.
     const choice: "sm" | "lg" = tone;
     const step: "sm" | "lg" = size;
@@ -48,6 +50,8 @@ export const everyKind = defineCustomComponent({
       <div className={`${choice} ${step}`}>
         {on && title.toUpperCase()} {day}
         <RichText value={blurb} />
+        <Picture value={photo} />
+        <Link value={more}>More</Link>
         {rows.map((row) => (
           <p key={row.id} className={row.bold ? row.size : row.tone}>
             {row.caption.trim()}
