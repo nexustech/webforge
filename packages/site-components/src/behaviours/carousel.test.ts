@@ -19,8 +19,13 @@ const slide = (n: number): NodeDoc => ({
   props: { id: `slide-${n}`, text: `Slide ${n}`, name: "" },
 });
 
-/** A page of its own with a Carousel of `count` slides, and `carousel.js` run on it. */
-function page(props: Record<string, unknown> = {}, count = 3, reducedMotion = false) {
+/** A page of its own with a Carousel of `count` slides, and `carousel.js` run on it after `before`. */
+function page(
+  props: Record<string, unknown> = {},
+  count = 3,
+  reducedMotion = false,
+  before: (track: HTMLElement) => void = () => {},
+) {
   const happy = openWindow({ width: 1024, height: 768 });
   const window = happy as unknown as typeof globalThis;
   const { document } = window;
@@ -47,7 +52,18 @@ function page(props: Record<string, unknown> = {}, count = 3, reducedMotion = fa
   if (track === null) throw new Error("No track");
   const scrolled = vi.fn();
   track.scrollTo = scrolled as typeof track.scrollTo;
-  runBehaviour("carousel", window, { setInterval, clearInterval });
+  before(track);
+  let resized = () => {};
+  runBehaviour("carousel", window, {
+    setInterval,
+    clearInterval,
+    ResizeObserver: class {
+      constructor(callback: () => void) {
+        resized = callback;
+      }
+      observe() {}
+    },
+  });
   const root = document.querySelector<HTMLElement>("[data-wf-carousel]");
   if (root === null) throw new Error("No carousel");
   const button = (name: string) => {
@@ -56,8 +72,41 @@ function page(props: Record<string, unknown> = {}, count = 3, reducedMotion = fa
     return found;
   };
   const status = () => root.querySelector("[data-wf-carousel-status]");
-  return { document, window, root, track, button, status, scrolled };
+  return { document, window, root, track, button, status, scrolled, resize: () => resized() };
 }
+
+/**
+ * Lays the strip's slides out `step` px apart (16 px of it a gap) in a strip `width` px wide. A
+ * negative `step` lays them out from right to left.
+ */
+const layOut = (track: HTMLElement, step: number, width: number) => {
+  const slides = [...track.children];
+  slides.forEach((slide, index) => {
+    Object.defineProperty(slide, "offsetLeft", { value: index * step, configurable: true });
+    Object.defineProperty(slide, "offsetWidth", {
+      value: Math.abs(step) - 16,
+      configurable: true,
+    });
+  });
+  Object.defineProperty(track, "clientWidth", { value: width, configurable: true });
+  Object.defineProperty(track, "scrollWidth", {
+    value: slides.length * Math.abs(step) - 16,
+    configurable: true,
+  });
+};
+
+/** The dots of a Carousel, their names, and the name of the one marked as in view. */
+const dotsOf = (root: HTMLElement) => {
+  const all = () => [...root.querySelectorAll<HTMLButtonElement>("[data-wf-carousel-dots] button")];
+  return {
+    all,
+    names: () => all().map((dot) => dot.getAttribute("aria-label")),
+    marked: () =>
+      all()
+        .filter((dot) => dot.getAttribute("aria-current") === "true")
+        .map((dot) => dot.getAttribute("aria-label")),
+  };
+};
 
 describe("the carousel behaviour (2.10)", () => {
   it("names each slide for screen readers and shows its buttons", () => {
@@ -108,16 +157,10 @@ describe("the carousel behaviour (2.10)", () => {
   });
 
   it("moves logos a page of what's in view at a time, the last page full", () => {
-    const { root, track, document, button, status, scrolled } = page({ variant: "logos" }, 10);
-    // Four in view: slides 100 px apart (84 px and a 16 px gap) in a 384 px strip, 984 px long,
-    // which scrolls 600 px at most: slide 7 is the last a page can start at.
-    const slides = [...document.querySelectorAll<HTMLElement>(".site-carousel-slide")];
-    slides.forEach((slide, index) => {
-      Object.defineProperty(slide, "offsetLeft", { value: index * 100 });
-      Object.defineProperty(slide, "offsetWidth", { value: 84 });
-    });
-    Object.defineProperty(track, "clientWidth", { value: 384 });
-    Object.defineProperty(track, "scrollWidth", { value: 984 });
+    const { root, track, button, status, scrolled } = page({ variant: "logos" }, 10);
+    // Four in view, in a strip 984 px long, which scrolls 600 px at most: slide 7 is the last a page
+    // can start at.
+    layOut(track, 100, 384);
 
     button("next").click();
     expect(root.dataset.current).toBe("4");
@@ -373,6 +416,398 @@ describe("the carousel behaviour (2.10)", () => {
     expect(root.dataset.current).toBe("0");
     button("previous").click();
     expect(root.dataset.current).toBe("2");
+  });
+
+  describe("the strip's end (#1646)", () => {
+    it("shows the last slide whole where those in view are a little wider than the strip", () => {
+      const { root, track, window, button, status, scrolled } = page({ variant: "logos" }, 10);
+      // A quarter of 1,152 px each, and a 16 px gap on top.
+      layOut(track, 304, 1_152);
+
+      button("previous").click();
+      expect(status()?.textContent).toBe("7 to 10 of 10");
+      // Not slide 7's own place (1,824), which cuts 48 px off slide 10.
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 1_872 });
+
+      // Swiped to the end, it's at that last page, so the next press of Previous leaves it.
+      track.dispatchEvent(new window.Event("pointerdown"));
+      track.scrollLeft = 1_872;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(root.dataset.current).toBe("6");
+      button("previous").click();
+      expect(root.dataset.current).toBe("2");
+    });
+
+    it("moves by one slide when asked, with several in view and the next peeking in", () => {
+      const { root, button, status, scrolled } = page({ variant: "logos" }, 20, false, (track) => {
+        track.closest("[data-wf-carousel]")?.setAttribute("data-wf-carousel-step", "item");
+        layOut(track, 269, 1_152);
+      });
+
+      button("next").click();
+      expect(root.dataset.current).toBe("1");
+      expect(status()?.textContent).toBe("2 to 5 of 20");
+      button("previous").click();
+      button("previous").click();
+      // Every picture can be reached: the last four, at the strip's end.
+      expect(status()?.textContent).toBe("17 to 20 of 20");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 4_212 });
+    });
+
+    it.each([
+      ["four on a computer", 4, 292, 1_152],
+      ["four, their widths rounded up", 4, 292, 1_151],
+      ["two on a phone", 2, 179.5, 343],
+      ["two, their widths rounded up", 2, 179.5, 342],
+    ])("keeps logos that all fit still: %s", (_, count, step, width) => {
+      const { button, status, scrolled } = page(
+        { variant: "logos", autoplay: true, interval: "5" },
+        count,
+        false,
+        (strip) => layOut(strip, step, width),
+      );
+
+      vi.advanceTimersByTime(15_000);
+      button("next").click();
+      button("previous").click();
+      for (const [to] of scrolled.mock.calls) expect(to).toEqual({ left: 0 });
+      expect(status()?.textContent).toBe(`1 to ${count} of ${count}`);
+    });
+
+    it("plays logos a page at a time, each at a logo's own place", () => {
+      const { track, scrolled } = page(
+        { variant: "logos", autoplay: true, interval: "5" },
+        10,
+        false,
+        (strip) => layOut(strip, 292, 1_152),
+      );
+      scrolled.mockImplementation(({ left }: { left: number }) => {
+        track.scrollLeft = left;
+      });
+
+      vi.advanceTimersByTime(15_000);
+      // Logos 5, 7 and back to 1.
+      expect(scrolled.mock.calls).toEqual([[{ left: 1_168 }], [{ left: 1_752 }], [{ left: 0 }]]);
+    });
+
+    it("goes the other way where text runs from right to left", () => {
+      const { root, track, window, button, status, scrolled } = page(
+        { variant: "logos" },
+        10,
+        false,
+        (strip) => layOut(strip, -292, 1_152),
+      );
+
+      button("next").click();
+      expect(status()?.textContent).toBe("5 to 8 of 10");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_168 });
+      button("next").click();
+      expect(status()?.textContent).toBe("7 to 10 of 10");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_752 });
+
+      track.dispatchEvent(new window.Event("pointerdown"));
+      track.scrollLeft = -584;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(root.dataset.current).toBe("2");
+    });
+
+    it("reaches the end of a strip that scrolls by less than a slide", () => {
+      const { track, button, status, scrolled } = page({}, 2);
+      // Two slides that each take 60% of the strip: slide 2 can't start it, but can be shown whole.
+      layOut(track, 616, 1_000);
+
+      button("next").click();
+      expect(status()?.textContent).toBe("2 of 2");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 216 });
+    });
+  });
+
+  describe("dots (#1543)", () => {
+    it.each(["above", "under"])("has one for each slide, %s the slides", (dots) => {
+      const { root, button, status, document } = page({ dots });
+      const { all, names, marked } = dotsOf(root);
+
+      expect(root.querySelector<HTMLElement>("[data-wf-carousel-dots]")?.hidden).toBe(false);
+      expect(names()).toEqual(["Slide 1 of 3", "Slide 2 of 3", "Slide 3 of 3"]);
+      expect(marked()).toEqual(["Slide 1 of 3"]);
+
+      all()[2]?.focus();
+      all()[2]?.click();
+      expect(root.dataset.current).toBe("2");
+      expect(status()?.textContent).toBe("3 of 3");
+      expect(marked()).toEqual(["Slide 3 of 3"]);
+      expect(document.activeElement).toBe(all()[2]);
+
+      button("next").click();
+      expect(marked()).toEqual(["Slide 1 of 3"]);
+    });
+
+    it("has none for one slide", () => {
+      const { root } = page({ dots: "under" }, 1);
+
+      expect(root.querySelector<HTMLElement>("[data-wf-carousel-dots]")?.hidden).toBe(true);
+    });
+
+    it("has one for each page of logos, and the buttons go from dot to dot", () => {
+      const { root, button } = page({ variant: "logos", dots: "above" }, 10, false, (track) =>
+        layOut(track, 292, 1_152),
+      );
+      const { all, names, marked } = dotsOf(root);
+
+      expect(names()).toEqual([
+        "Slides 1 to 4 of 10",
+        "Slides 5 to 8 of 10",
+        "Slides 7 to 10 of 10",
+      ]);
+      all()[2]?.click();
+      expect(root.dataset.current).toBe("6");
+      button("previous").click();
+      expect(root.dataset.current).toBe("4");
+      expect(marked()).toEqual(["Slides 5 to 8 of 10"]);
+    });
+
+    it.each([3, 4])("has none while every logo is in view: %i", (count) => {
+      const { root } = page({ variant: "logos", dots: "above" }, count, false, (track) =>
+        layOut(track, 292, 1_152),
+      );
+
+      expect(root.querySelector<HTMLElement>("[data-wf-carousel-dots]")?.hidden).toBe(true);
+    });
+
+    it("marks the nearest one after a swipe", () => {
+      const { root, track, window } = page({ dots: "under" }, 3, false, (strip) =>
+        layOut(strip, 416, 400),
+      );
+
+      track.scrollLeft = 400;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(dotsOf(root).marked()).toEqual(["Slide 2 of 3"]);
+    });
+
+    it("leaves the strip where a visitor scrolls it after a press, between two dots", () => {
+      const { root, track, window, button, scrolled } = page(
+        { variant: "logos", dots: "above" },
+        10,
+        false,
+        (strip) => layOut(strip, 292, 1_152),
+      );
+
+      button("next").click();
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 1_168 });
+      scrolled.mockClear();
+      track.dispatchEvent(new window.Event("wheel"));
+      track.scrollLeft = 1_460;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(5_000);
+      expect(dotsOf(root).marked()).toEqual(["Slides 5 to 8 of 10"]);
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("follows the strip's width, keeping the focus on a dot", () => {
+      const { root, track, document, resize } = page(
+        { variant: "logos", dots: "above" },
+        10,
+        false,
+        // Two in view, on a phone.
+        (strip) => layOut(strip, 179.5, 343),
+      );
+      const { all, names, marked } = dotsOf(root);
+      expect(names()).toHaveLength(5);
+
+      all()[4]?.focus();
+      layOut(track, 292, 1_152);
+      track.scrollLeft = 1_752;
+      resize();
+      expect(names()).toHaveLength(3);
+      expect(marked()).toEqual(["Slides 7 to 10 of 10"]);
+      // Its dot has gone: the last one has the focus.
+      expect(document.activeElement).toBe(all()[2]);
+
+      // A change of height alone (a picture that arrived) leaves them as they are.
+      const before = all();
+      resize();
+      expect(all()).toEqual(before);
+    });
+  });
+
+  describe("fading (#1543)", () => {
+    const shown = (track: HTMLElement) =>
+      [...track.children].flatMap((slide, index) => (slide.hasAttribute("inert") ? [] : [index]));
+    const waiting = (track: HTMLElement) =>
+      [...track.children].flatMap((slide, index) =>
+        slide.hasAttribute("data-waiting") ? [index] : [],
+      );
+
+    it("shows one slide, the others out of reach, and scrolls nothing", () => {
+      const { track, button, status, scrolled } = page({ change: "fade" });
+
+      expect(track.hasAttribute("data-fading")).toBe(true);
+      expect(track.tabIndex).toBe(-1);
+      expect(shown(track)).toEqual([0]);
+      button("next").click();
+      expect(shown(track)).toEqual([1]);
+      expect(status()?.textContent).toBe("2 of 3");
+      button("previous").click();
+      button("previous").click();
+      expect(shown(track)).toEqual([2]);
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("keeps slides not reached yet waiting, and loads a slide's pictures as it's brought in", () => {
+      const { track, button } = page({ change: "fade", dots: "under" }, 6, false, (strip) => {
+        for (const slide of strip.children) slide.innerHTML = '<img loading="lazy" alt="">';
+      });
+      const loading = (index: number) =>
+        track.children[index]?.querySelector("img")?.getAttribute("loading");
+
+      // The first, and those either side of it, load as the page's other pictures do.
+      expect(waiting(track)).toEqual([2, 3, 4]);
+      expect(loading(1)).toBe("lazy");
+      button("next").click();
+      expect(waiting(track)).toEqual([3, 4]);
+      expect(loading(2)).toBe("eager");
+      expect(loading(3)).toBe("lazy");
+    });
+
+    it("moves the focus to the strip when the slide it's in goes out of reach", () => {
+      const { track, document, window } = page({ change: "fade" }, 3, false, (strip) => {
+        for (const slide of strip.children) slide.innerHTML = '<a href="#more">More</a>';
+      });
+      const link = track.querySelector("a");
+
+      link?.focus();
+      link?.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+      expect(shown(track)).toEqual([1]);
+      expect(document.activeElement).toBe(track);
+    });
+
+    it("shows the slide a link goes to, or that holds what it goes to", () => {
+      const { root, track, window } = page({ change: "fade", dots: "under" }, 4, false, (strip) => {
+        const [, second, third] = strip.children;
+        if (second === undefined || third === undefined) throw new Error("Too few slides");
+        second.innerHTML = '<p id="offer">Offer</p>';
+        third.id = "our-shop";
+        const view = strip.ownerDocument.defaultView;
+        if (view !== null) view.location.hash = "#our-shop";
+      });
+      const go = (hash: string) => {
+        window.location.hash = hash;
+        window.dispatchEvent(new window.Event("hashchange"));
+      };
+
+      expect(shown(track)).toEqual([2]);
+      expect(dotsOf(root).marked()).toEqual(["Slide 3 of 4"]);
+      go("#offer");
+      expect(shown(track)).toEqual([1]);
+      // Not one of its slides', or not encoded right: it stays.
+      go("#elsewhere");
+      go("#100%");
+      expect(shown(track)).toEqual([1]);
+    });
+
+    it("isn't taken back to the first slide by its strip's last scroll", () => {
+      const { root, track, window, button } = page({ change: "fade" });
+
+      // Scrolled before the script ran, the strip goes back to its start as it stops being one.
+      track.dispatchEvent(new window.Event("scroll"));
+      button("next").click();
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(root.dataset.current).toBe("1");
+    });
+
+    it("slides logos all the same: several are in view", () => {
+      const { track } = page({ variant: "logos", change: "fade" });
+
+      expect(track.hasAttribute("data-fading")).toBe(false);
+    });
+
+    describe("a swipe", () => {
+      /** A carousel that fades with a link and a button in each slide, and a swipe across it. */
+      const swipeable = () => {
+        const opened = page({ change: "fade" }, 3, false, (strip) => {
+          for (const slide of strip.children) {
+            slide.innerHTML = '<a href="#more">More</a><button type="button">Play</button>';
+          }
+        });
+        const { track, window } = opened;
+        const swipe = (
+          [x, y]: readonly [number, number],
+          { on = "a", type = "touch" }: { on?: string; type?: string } = {},
+        ) => {
+          const target = track.querySelector(on);
+          const at = (name: string, clientX: number, clientY: number) =>
+            target?.dispatchEvent(
+              new window.PointerEvent(name, {
+                clientX,
+                clientY,
+                pointerType: type,
+                isPrimary: true,
+                bubbles: true,
+              }),
+            );
+          at("pointerdown", 200, 200);
+          at("pointerup", 200 + x, 200 + y);
+        };
+        /** Clicks the first slide's link, and says whether it would open. */
+        const opens = () => {
+          const click = new window.MouseEvent("click", { bubbles: true, cancelable: true });
+          track.querySelector("a")?.dispatchEvent(click);
+          return !click.defaultPrevented;
+        };
+        return { ...opened, swipe, opens };
+      };
+
+      it("goes to the next slide or the previous, and says which shows", () => {
+        const { track, swipe, status } = swipeable();
+
+        swipe([-80, 10]);
+        expect(shown(track)).toEqual([1]);
+        expect(status()?.textContent).toBe("2 of 3");
+        swipe([80, 10]);
+        expect(shown(track)).toEqual([0]);
+      });
+
+      it.each([
+        ["too short", [-30, 0], {}],
+        ["mostly up or down", [-80, 120], {}],
+        ["with a mouse", [-80, 0], { type: "mouse" }],
+        ["that starts on a button", [-80, 0], { on: "button" }],
+      ] as const)("does nothing %s", (_name, by, options) => {
+        const { track, swipe, opens } = swipeable();
+
+        swipe(by, options);
+        expect(shown(track)).toEqual([0]);
+        expect(opens()).toBe(true);
+      });
+
+      it("opens no link it ends on, while a tap still does", () => {
+        const { swipe, opens } = swipeable();
+
+        swipe([-80, 0]);
+        expect(opens()).toBe(false);
+        swipe([-80, 0]);
+        vi.advanceTimersByTime(300);
+        expect(opens()).toBe(true);
+        swipe([0, 0]);
+        expect(opens()).toBe(true);
+      });
+
+      it("is given up when the browser takes it to scroll the page", () => {
+        const { track, window, swipe } = swipeable();
+
+        track.addEventListener("pointerdown", () => {
+          track.dispatchEvent(new window.Event("pointercancel"));
+        });
+        swipe([-80, 0]);
+        expect(shown(track)).toEqual([0]);
+      });
+    });
   });
 
   describe("playing automatically", () => {

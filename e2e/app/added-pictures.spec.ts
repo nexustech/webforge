@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
-import type { ImageMeta, SiteDoc } from "@webforge/model";
+import type { ImageMeta } from "@webforge/model";
 import { withOrientation, withPngOrientation, withWebpOrientation } from "@webforge/model/testing";
 import { crashReportLines } from "../app-output.js";
 import { clickOnCanvas } from "./canvas-click.js";
@@ -9,7 +9,7 @@ import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
 import { closeEditorWindow, hiddenWindows, watchHiddenWindows } from "./hidden-windows.js";
 import { shopFront } from "./shop-front.js";
-import { exportFromEditor, type RendererWindow, stubFileDialogs } from "./sites.js";
+import { exportFromEditor, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
 // Pictures a site can't use as they are (#2861): one too tall, one over 50 megapixels and a WebP
@@ -102,12 +102,6 @@ const named = (colours: readonly (readonly number[])[]) =>
 
 /** The hidden windows pictures are converted in, as they are now. */
 const converters = (app: ElectronApplication) => hiddenWindows(app, "webforge-picture:");
-
-const readSite = (page: Page) =>
-  page.evaluate(async () => {
-    const { project } = (window as unknown as RendererWindow).webforge;
-    return ((await project.readSite()) as { site?: SiteDoc }).site;
-  });
 
 /** Media's item with this file name, once the site has saved it. */
 async function saved(page: Page, fileName: string) {
