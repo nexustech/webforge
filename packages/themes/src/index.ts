@@ -1,4 +1,3 @@
-export type { DrawnAs } from "./colors.js";
 export {
   AA_LARGE,
   AA_TEXT,
