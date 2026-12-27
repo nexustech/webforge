@@ -220,6 +220,7 @@ export const REFUSAL_KEYS = [
   "layers.dropNotAllowed",
   "stylesheet.move.nothing",
   "stylesheet.move.inside",
+  "stylesheet.move.keptColours",
   "theme.own.full",
   "versionHistory.readOnly",
   "versionHistory.readOnly.change",
@@ -259,6 +260,7 @@ export const REFUSALS_WITHOUT_ACTION = [
   "layers.dropNotAllowed",
   "stylesheet.move.nothing",
   "stylesheet.move.inside",
+  "stylesheet.move.keptColours",
   "look.same.page",
   "look.same.site",
 ] as const satisfies readonly (typeof REFUSAL_KEYS)[number][];

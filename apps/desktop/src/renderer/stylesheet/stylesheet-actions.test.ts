@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import type { NodeDoc, SiteDoc } from "@webforge/model";
+import { t } from "@webforge/i18n";
+import { eachNode, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { ItemCssApi } from "../editor/item-css.js";
@@ -180,7 +182,7 @@ describe("moveLookToCss (CT-8)", () => {
 
     const done = await moveLookToCss(session, api("text-3xl rounded-box! opacity-50!"));
 
-    expect(done).toEqual({ caret: ".a {}\n\n".length, moved: 2, kept: 0 });
+    expect(done).toEqual({ caret: ".a {}\n\n".length, moved: 2, kept: 0, keptColours: false });
     expect(written).toHaveBeenCalledWith(".a {}", css());
     expect(css()).toBe(".a {}\n\n.heading {\n  --set: 1;\n}\n.heading {\n  --set: 1;\n}\n");
     expect(node("hours")?.props.lookOpacity).toBeUndefined();
@@ -215,32 +217,121 @@ describe("moveLookToCss (CT-8)", () => {
       return { done, css: css(), left: node("hours")?.props.lookBackground };
     };
     const all = await move(`bg-primary! ${TEXT}`);
-    expect(all).toMatchObject({ done: { moved: 1, kept: 0 }, left: undefined });
+    expect(all).toMatchObject({ done: { moved: 1, kept: 0, keptColours: false }, left: undefined });
     expect(all.css.match(/--set/g)).toHaveLength(3);
 
     // Its place left the text's colour out: a Text colour was chosen round it.
     const without = await move("bg-primary! wf-links-as-text");
-    expect(without).toMatchObject({ done: { moved: 1, kept: 0 }, left: undefined });
+    expect(without).toMatchObject({
+      done: { moved: 1, kept: 0, keptColours: false },
+      left: undefined,
+    });
     expect(without.css.match(/--set/g)).toHaveLength(2);
   });
 
-  it("leaves a Background whose text colour something inside was told of (#2974)", async () => {
-    const { session, node } = setUp([
-      heading("hours", { lookBackground: "primary", lookOpacity: "50" }),
-    ]);
-    session.select("hours");
-    const root = "bg-primary! text-primary-content! wf-links-as-text opacity-50!";
-    const inner = worker(root, root.split(" "));
-    const done = await moveLookToCss(session, {
-      ...inner,
-      itemHtml: async () => ({
-        status: "html" as const,
-        html: `<div class="${root}"><p class="bg-base-200 text-base-content">Monday</p></div>`,
+  describe("with colours that something else goes by (#2974)", () => {
+    const BRAND = { lookBackground: "primary" };
+    /** The worker, drawing the site's items for real, each where it is. */
+    const drawing: ItemCssApi = {
+      itemHtml: async ({ snapshot, nodeId }) => {
+        const regions = [...snapshot.layout.header, ...(snapshot.pages[0]?.doc.content ?? [])];
+        const place = [...eachNode(regions)].find(({ node }) => node.props.id === nodeId);
+        if (place === undefined) return { status: "html", html: null };
+        const [heldBy] = place.ancestors;
+        const html = renderNodesToHtml(
+          [place.node],
+          siteLibrary,
+          EDITOR_RENDER_CONTEXT,
+          heldBy === undefined ? {} : { heldBy },
+        );
+        return { status: "html", html };
+      },
+      classCss: async (_theme, classes) => ({
+        status: "css",
+        css: classes.map((name) =>
+          /!$|^wf-/.test(name) ? `.${CSS.escape(name)} { --was: "${name}"; }` : null,
+        ),
       }),
+    };
+    const section = (id: string, props: object, ...content: NodeDoc[]): NodeDoc => ({
+      type: "Section",
+      props: { ...siteLibrary.components.Section?.defaults, id, ...props, content },
     });
-    expect(done).toMatchObject({ moved: 1, kept: 1 });
-    expect(node("hours")?.props.lookBackground).toBe("primary");
-    expect(node("hours")?.props.lookOpacity).toBeUndefined();
+    const accordion = (props: object = {}): NodeDoc => ({
+      type: "Accordion",
+      props: {
+        id: "questions",
+        items: [{ type: "AccordionItem", props: { id: "q", title: "When?", text: "<p>Now.</p>" } }],
+        ...props,
+      },
+    });
+    /** Moves the look of `id`: what it did, the classes in the rule, and the item's settings left. */
+    const move = async (id: string, ...nodes: NodeDoc[]) => {
+      const { session, css } = setUp(nodes);
+      session.select(id);
+      const done = await moveLookToCss(session, drawing);
+      const site = session.history.document.getState();
+      const content = site.pages[site.homePageId]?.doc.content ?? [];
+      const node = [...eachNode(content)].find((each) => each.node.props.id === id)?.node;
+      return {
+        done,
+        rule: [...css().matchAll(/--was: "([^"]+)"/g)].map((match) => match[1]),
+        left: Object.keys(node?.props ?? {}).filter(
+          (name) => name.startsWith("look") && node?.props[name] !== undefined,
+        ),
+      };
+    };
+    const STAYS = { refused: t("stylesheet.move.keptColours") };
+
+    it("moves an element's Background where nothing goes by it", async () => {
+      const { done, rule, left } = await move("a", section("s", {}, heading("a", BRAND)));
+      expect(done).toMatchObject({ moved: 1, kept: 0, keptColours: false });
+      expect(rule).toEqual(["bg-primary!", "text-primary-content!", "wf-links-as-text"]);
+      expect(left).toEqual([]);
+    });
+
+    it("leaves out the text's colour where one was chosen round it", async () => {
+      const chosen = section("s", { lookColor: "accent" }, heading("a", BRAND));
+      expect((await move("a", chosen)).rule).toEqual(["bg-primary!", "wf-links-as-text"]);
+    });
+
+    it("moves the page's text colour with a surface inside another Background", async () => {
+      const pale = section("s", BRAND, heading("a", { lookBackground: "base-200" }));
+      expect((await move("a", pale)).rule).toEqual(["bg-base-200!", "text-base-content!"]);
+      const shade = section("s", BRAND, heading("a", { lookBackground: "primary-100" }));
+      expect((await move("a", shade)).rule).toEqual(["bg-primary-100!", "text-base-content!"]);
+    });
+
+    it("leaves a Background that a box, or an element's own surface, goes by", async () => {
+      expect((await move("questions", accordion(BRAND))).done).toEqual(STAYS);
+      const shade = heading("a", { lookBackground: "primary-100" });
+      expect((await move("s", section("s", BRAND, shade))).done).toEqual(STAYS);
+    });
+
+    it("leaves a Background that a fainter line goes by", async () => {
+      const stats: NodeDoc = {
+        type: "Stats",
+        props: { ...siteLibrary.components.Stats?.defaults, id: "stats", ...BRAND },
+      };
+      expect((await move("stats", stats)).done).toEqual(STAYS);
+    });
+
+    it("leaves the colour when hovered with the Background it goes with, and moves the rest", async () => {
+      const both = { ...BRAND, lookHoverColor: "base-200", lookOpacity: "50" };
+      const { done, rule, left } = await move("questions", accordion(both));
+      expect(done).toMatchObject({ moved: 1, kept: 0, keptColours: true });
+      expect(rule).toEqual(["opacity-50!"]);
+      expect(left).toEqual(["lookBackground", "lookHoverColor"]);
+    });
+
+    it("leaves a Text colour that an element's own surface goes by, not one it's only inherited by", async () => {
+      const pale = heading("a", { lookBackground: "base-200" });
+      const chosen = section("s", { lookColor: "accent" }, pale);
+      expect((await move("s", chosen)).done).toEqual(STAYS);
+      // The questions' text is Accent before and after: they inherit it from the rule.
+      const plain = await move("questions", accordion({ ...BRAND, lookColor: "accent" }));
+      expect(plain.done).toMatchObject({ moved: 2, keptColours: false });
+    });
   });
 
   it("says when there's no look of its own to move", async () => {

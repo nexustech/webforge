@@ -1,6 +1,6 @@
 import { refusal, t } from "@webforge/i18n";
 import { anchorFrom, type NodeAdvanced, type SiteDoc, siteToSnapshot } from "@webforge/model";
-import { itemClassGroups } from "@webforge/site-components";
+import { itemClassGroups, TEXT_GROUND_FIELDS } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
 import { classNames, groupsDrawn, type ItemCssApi } from "../editor/item-css.js";
@@ -133,28 +133,61 @@ export async function targetSelected(
   return { caret: at + selector.length + " {\n  ".length };
 }
 
-/** The classes of the first element in `html`: the item's own element, as the export writes it. */
-function rootClasses(html: string): Set<string> {
-  const tag = /<[a-zA-Z][^>]*>/.exec(html.replace(/<!--[\s\S]*?-->/g, ""))?.[0] ?? "";
-  return new Set(classesOfHtml(tag));
+/**
+ * `html`, one item as the export writes it, as the classes on its own element, the rest of it, with
+ * the spacing left out, and every class in it.
+ */
+function itemParts(html: string) {
+  const plain = html.replace(/<!--[\s\S]*?-->/g, "");
+  const tag = /<[a-zA-Z][^>]*>/.exec(plain)?.[0] ?? "";
+  return {
+    root: new Set(classesOfHtml(tag)),
+    rest: plain.replace(tag, "").replace(/\s+/g, ""),
+    all: new Set(classesOfHtml(plain)),
+  };
 }
 
-/**
- * Whether a Background's `classes` give the text on it another colour than the page's (#2974), which
- * the cards, form fields and tabs inside are told of, so each keeps one that can be read.
- */
-const tellsInside = (classes: string): boolean =>
-  classNames(classes).some((name) => /(?:^|:)text-(?!base-)[a-z]+-content!$/.test(name));
+/** The item's classes its colours give it, or `stay` where something else is drawn by them. */
+type ColoursMove = "stay" | { readonly classes: readonly string[] };
 
-/** Whether something in the element in `html` draws in a text colour it was told of. */
-const isTold = (html: string): boolean =>
-  classesOfHtml(html).some((name) =>
-    /(?:^|:)(?:text-(?:base-content|inherit)|\[--btn-rest-fg:currentColor\])$/.test(name),
-  );
+/**
+ * Whether the colours in Appearance's `fields` of `target` can become a rule (#2974). What it holds,
+ * and a Header joined to it, may be drawn by them: a card keeps the page's text colour on its
+ * Background, which no rule can tell it. So the item, where it is, and the Header are drawn without
+ * them: if anything but the item's own element is another, they stay, together, as each decides what
+ * the others do. Otherwise the classes its element loses are the ones to move.
+ */
+async function coloursMove(
+  target: FieldTarget,
+  fields: readonly string[],
+  site: SiteDoc,
+  draw: (site: SiteDoc, nodeId: string) => Promise<string | undefined>,
+): Promise<ColoursMove | undefined> {
+  const without = structuredClone(site);
+  for (const field of fields) target.write(without, field, () => undefined);
+  const headers = site.layout.header.map((node) => node.props.id).filter((id) => id !== target.id);
+  const drawnIn = (each: SiteDoc) =>
+    Promise.all([target.id, ...headers].map((id) => draw(each, id)));
+  const [[before, ...bars], [after, ...barsAfter]] = await Promise.all([
+    drawnIn(site),
+    drawnIn(without),
+  ]);
+  if (before === undefined || after === undefined) return undefined;
+  const [now, then] = [itemParts(before), itemParts(after)];
+  if (now.rest !== then.rest || bars.some((bar, at) => bar !== barsAfter[at])) return "stay";
+  return { classes: [...now.root].filter((name) => !then.root.has(name)) };
+}
 
 /** What *Move this look to CSS* did. */
 export type Moved =
-  | { readonly caret: number; readonly moved: number; readonly kept: number }
+  | {
+      readonly caret: number;
+      readonly moved: number;
+      /** How many style a part inside the element, and so stayed. */
+      readonly kept: number;
+      /** Its colours stayed, as something else is drawn by them ({@link coloursMove}). */
+      readonly keptColours: boolean;
+    }
   | { readonly refused: string };
 
 /**
@@ -163,7 +196,8 @@ export type Moved =
  * cleared, in one undo step: the reverse of setting them in Style. The rule is each setting's
  * classes as the export compiles them, in the theme's variables, so it still follows the theme. A
  * setting that styles a part inside the element (a section's title) stays, as a rule for the
- * element itself would style something else; how many did is returned with how many moved.
+ * element itself would style something else; how many did is returned with how many moved. So do its
+ * colours, all of them, where something else on the page is drawn by them ({@link coloursMove}).
  */
 export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi): Promise<Moved> {
   const target = selected(session);
@@ -172,26 +206,43 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   const site = session.history.document.getState();
   const all = itemClassGroups(target.node.props);
   if (all.length === 0) return { refused: refusal("stylesheet.move.nothing") };
-  const answer = await api.itemHtml({
-    snapshot: siteToSnapshot(site, new Map()),
-    sizes: {},
-    pageId,
-    nodeId: target.id,
-  });
-  if (answer.status === "failed" || answer.html === null || answer.html === "") {
-    return { refused: t("stylesheet.move.failed") };
-  }
-  const onElement = rootClasses(answer.html);
-  const groups = groupsDrawn(all, new Set(classesOfHtml(answer.html)));
-  const told = isTold(answer.html);
-  const movable = groups.filter(
-    (group) =>
-      classNames(group.classes).every((name) => onElement.has(name)) &&
-      // Its Background also tells what's inside which text colour to keep, as a rule can't.
-      !(told && tellsInside(group.classes)),
+  /** An item as the export of `drawn` writes it, or undefined when it can't be drawn. */
+  const draw = async (drawn: SiteDoc, nodeId: string) => {
+    const answer = await api.itemHtml({
+      snapshot: siteToSnapshot(drawn, new Map()),
+      sizes: {},
+      pageId,
+      nodeId,
+    });
+    return answer.status === "failed" ? undefined : (answer.html ?? undefined);
+  };
+  const html = await draw(site, target.id);
+  if (html === undefined || html === "") return { refused: t("stylesheet.move.failed") };
+  const { root, all: inItem } = itemParts(html);
+  const groups = groupsDrawn(all, inItem);
+  const onElement = groups.filter((group) =>
+    classNames(group.classes).every((name) => root.has(name)),
   );
-  if (movable.length === 0) return { refused: refusal("stylesheet.move.inside") };
-  const classes = [...new Set(movable.flatMap((group) => classNames(group.classes)))];
+  const colours = onElement.filter((group) => TEXT_GROUND_FIELDS.has(group.field));
+  const fields = colours.map((group) => group.field);
+  const move =
+    colours.length === 0 ? { classes: [] } : await coloursMove(target, fields, site, draw);
+  if (move === undefined) return { refused: t("stylesheet.move.failed") };
+  const keptColours = move === "stay";
+  const movable = keptColours ? onElement.filter((group) => !colours.includes(group)) : onElement;
+  if (movable.length === 0) {
+    return {
+      refused: keptColours
+        ? refusal("stylesheet.move.keptColours")
+        : refusal("stylesheet.move.inside"),
+    };
+  }
+  const classes = [
+    ...new Set([
+      ...movable.flatMap((group) => classNames(group.classes)),
+      ...(move === "stay" ? [] : move.classes),
+    ]),
+  ];
   const compiled = await api.classCss(site.theme, classes);
   if (compiled.status === "failed") return { refused: t("stylesheet.move.failed") };
   const className = await newClassFor(session, target, site, api);
@@ -225,5 +276,5 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
     }));
   });
   session.codeWritten(stylesheetOf(now), css);
-  return { caret: at, moved: movable.length, kept: groups.length - movable.length };
+  return { caret: at, moved: movable.length, kept: groups.length - onElement.length, keptColours };
 }
