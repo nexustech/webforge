@@ -258,6 +258,13 @@ test("shows dots above the slides on the first screen, however tall the picture"
 });
 
 test.describe("the order of Tab", () => {
+  // Quarantined on macOS (#2988): WebKit's Tab doesn't stop at buttons there, as Safari's doesn't by
+  // default, so it goes from "Previous slide" straight past the dots.
+  test.fixme(
+    ({ browserName }) => browserName === "webkit" && process.platform === "darwin",
+    "#2988: WebKit's Tab skips buttons on macOS",
+  );
+
   const dotNames = (total: number) =>
     Array.from({ length: total }, (_, index) => `Slide ${index + 1} of ${total}`);
 
