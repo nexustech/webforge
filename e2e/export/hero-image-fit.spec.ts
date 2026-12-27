@@ -19,7 +19,11 @@ const placed = (page: Page) =>
       section: box(".site-hero"),
       image: box(".site-hero img"),
       title: box(".site-hero h1"),
-      after: box(".site-text h2"),
+      titleCut: (() => {
+        const title = document.querySelector(".site-hero h1");
+        return title === null || title.scrollWidth > title.clientWidth;
+      })(),
+      after: box(".site-text-section h2"),
       width: document.documentElement.clientWidth,
       window: window.innerHeight,
       sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -62,6 +66,7 @@ for (const [width, height] of [
         expect(at.image.bottom, folder).toBeCloseTo(at.section.bottom, 0);
         // The text keeps to its own half, starting where the next section's does.
         expect(at.title.right, folder).toBeLessThan(at.image.left);
+        expect(at.titleCut, folder).toBe(false);
         expect(at.title.left, folder).toBeCloseTo(at.after.left, 0);
         expect(at.sideways, folder).toBe(false);
       }
@@ -105,6 +110,7 @@ test.describe("on a phone", () => {
     expect(at.image.right).toBeCloseTo(375, 0);
     expect(at.image.bottom - at.image.top).toBeCloseTo((375 * 3) / 4, 0);
     expect(at.title.top).toBeGreaterThan(at.image.bottom);
+    expect(at.titleCut).toBe(false);
     expect(at.sideways).toBe(false);
 
     const joined = await open(page, "half-joined");
@@ -113,6 +119,9 @@ test.describe("on a phone", () => {
     const inset = await open(page, "inset-screen");
     expect(inset.image.left).toBeCloseTo(16, 0);
     expect(inset.image.right).toBeCloseTo(359, 0);
+    // The card cuts what's past it, so the text has to stay inside.
+    expect(inset.title.right).toBeLessThanOrEqual(inset.image.right);
+    expect(inset.titleCut).toBe(false);
     expect(inset.sideways).toBe(false);
   });
 });

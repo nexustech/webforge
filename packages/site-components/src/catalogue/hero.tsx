@@ -60,6 +60,12 @@ export function heroImageFit(values: Readonly<Record<string, unknown>>): HeroIma
 const HALF_HEIGHT = "md:top-0 md:h-full";
 const HALF_UNDER_HEADER = "md:top-(--wf-header-h) md:h-[calc(100%-var(--wf-header-h))]";
 
+/**
+ * A word longer than its line is broken: beside an image that fills its half it would run under
+ * the image, and in an inset one's card it would be cut at the edge.
+ */
+const LONG_WORDS = "wrap-anywhere";
+
 /** The `sizes` of an inset image (#1588): the window less its margins, `m-4` and `lg:m-6`. */
 const INSET_SIZES = "(min-width: 1024px) calc(100vw - 48px), calc(100vw - 32px)";
 
@@ -401,7 +407,7 @@ const hero = defineSection({
             className={`${PADDED_COLUMN_CLASS} flex grow flex-col justify-center ${sectionPadding(values.padding)}`}
           >
             {/* The left half of the content's width, so the text starts where other sections' does. */}
-            <div className={`mx-auto w-full ${width}`}>
+            <div className={`mx-auto w-full ${width} ${LONG_WORDS}`}>
               <div className={image === null ? box : `${box} md:w-1/2 md:pr-10`}>{copy}</div>
             </div>
           </div>
@@ -436,7 +442,7 @@ const hero = defineSection({
             (#1658): daisyUI's hero-content centres its box otherwise, whatever the alignment.
           */}
           <div
-            className={`hero-content relative ${heroWidth} ${aligned === "text-left" ? "w-full justify-start " : ""}${overlay.text} ${aligned}`}
+            className={`hero-content relative ${heroWidth} ${aligned === "text-left" ? "w-full justify-start " : ""}${overlay.text} ${aligned}${inset ? ` ${LONG_WORDS}` : ""}`}
           >
             {copy}
           </div>
