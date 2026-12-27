@@ -21,15 +21,17 @@ import { menuStyles } from "./menu-styles.js";
  */
 export function Menubar({
   className,
+  value,
   onValueChange,
   ...props
-}: Omit<ComponentProps<typeof MenubarPrimitive.Root>, "ref" | "value" | "defaultValue">) {
+}: Omit<ComponentProps<typeof MenubarPrimitive.Root>, "ref" | "defaultValue">) {
   const bar = useRef<HTMLDivElement>(null);
-  // The open menu, "" for none.
-  const [open, setOpen] = useState("");
-  const change = (value: string) => {
-    setOpen(value);
-    onValueChange?.(value);
+  // The open menu, "" for none: the bar's own, unless `value` says.
+  const [own, setOwn] = useState("");
+  const open = value ?? own;
+  const change = (next: string) => {
+    setOwn(next);
+    onValueChange?.(next);
   };
   const closeIfHidden = useEffectEvent(() => {
     if (bar.current?.checkVisibility() === false) change("");
