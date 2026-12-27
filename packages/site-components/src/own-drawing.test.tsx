@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { cleanedDrawing, OWN_DRAWING_MAX } from "./own-cleaned.js";
-import { filledDrawing } from "./own-drawing.js";
+import { filledDrawing, OWN_DRAWING_CLASSES } from "./own-drawing.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { withStoredComponents } from "./stored-component.js";
 
@@ -103,10 +103,10 @@ describe("the element a site's own component draws (C4)", () => {
   it("is a section for a section, or a div, with its cleaned drawing kept to itself", () => {
     const drawing = { html: '<p onclick="x()">Hi</p>' };
     expect(drawn("section", drawing)).toBe(
-      '<section class="wf-own relative isolate flow-root"><p>Hi</p></section>',
+      `<section class="wf-own ${OWN_DRAWING_CLASSES.join(" ")}"><p>Hi</p></section>`,
     );
     expect(drawn("element", drawing)).toBe(
-      '<div class="wf-own relative isolate flow-root"><p>Hi</p></div>',
+      `<div class="wf-own ${OWN_DRAWING_CLASSES.join(" ")}"><p>Hi</p></div>`,
     );
   });
 

@@ -5,8 +5,20 @@ import { cleanedDrawing, isEmpty, nothingIn } from "./own-cleaned.js";
 import { fillHoles, type PlacedElement } from "./own-fill.js";
 import type { StoredData } from "./stored-data.js";
 
-/** What lays that element out, as every one has: compiled with the classes in the drawing. */
-export const OWN_DRAWING_CLASSES = ["relative", "isolate", "flow-root"] as const;
+/**
+ * What lays that element out, on the canvas and the website alike, compiled with the classes in the
+ * drawing. A part it fixes to the window (`fixed inset-0`) is placed by it instead
+ * (`contain-layout`), and one larger than it is cut off (`overflow-clip`), so neither covers the
+ * sections round it or takes their clicks. The margin leaves room for a shadow.
+ */
+export const OWN_DRAWING_CLASSES = [
+  "relative",
+  "isolate",
+  "flow-root",
+  "contain-layout",
+  "overflow-clip",
+  "[overflow-clip-margin:40px]",
+] as const;
 
 /** A drawing with its pictures, links and rich text, or why there's none, `empty` with nothing to show. */
 export type FilledDrawing =

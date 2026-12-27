@@ -1098,6 +1098,10 @@ describe("buildSite: checks (X5)", () => {
     // Its classes are compiled into the site's stylesheet, as the page's own are.
     const sheet = [...result.files.keys()].find((path) => /^assets\/css\/site\./.test(path));
     expect(text(result, sheet ?? "")).toContain("font-size: 1.37rem");
+    // And those that keep what it draws to its own place, as on the canvas.
+    expect(text(result, sheet ?? "")).toMatch(/contain: [^;]*layout|--tw-contain-layout: layout/);
+    expect(text(result, sheet ?? "")).toContain("overflow: clip");
+    expect(text(result, sheet ?? "")).toContain("overflow-clip-margin: 40px");
   });
 
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {

@@ -290,7 +290,8 @@ describe("toPuckConfig", () => {
       ),
     );
     // Drawn, with what any element's root has: its Advanced class, and the canvas's marks.
-    const classes = "wf-own relative isolate flow-root";
+    const classes =
+      "wf-own relative isolate flow-root contain-layout overflow-clip [overflow-clip-margin:40px]";
     expect(shown({ html: "<p>£4</p>" })).toBe(`<div class="${classes}"><p>£4</p></div>`);
     expect(
       shown({ html: "<p>£4</p>" }, { hidden: true, advanced: { className: "lg:hidden" } }),
