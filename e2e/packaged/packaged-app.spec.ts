@@ -516,7 +516,7 @@ test("draws a site's own component from app.asar, and logs nothing it says (6.23
   expect(await drawOwn(page, card, { title: "Rye" })).toEqual({
     status: "drawn",
     html: expect.stringMatching(
-      /^<h2 id="[^"]+">Rye<div class="[^"]+"><p>Baked here\.<\/p><\/div><\/h2>$/,
+      /^<h2 id="[^"]+">Rye<div data-wf-field="blurb" class="[^"]*contents[^"]*"><\/div><\/h2>$/,
     ),
   });
   expect(await drawOwn(page, loud)).toMatchObject({ status: "drawn" });

@@ -13,7 +13,9 @@ import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
+  filledDrawing,
   hasElementRoot,
+  ownDrawingElement,
   type RenderContext,
   withAdvanced,
   withLook,
@@ -105,9 +107,17 @@ function toPuckComponent(
       .filter(([, field]) => field.kind === kind)
       .map(([name]) => name);
   const slotNames = fieldsOfKind("slot");
-  const richTextNames = fieldsOfKind("richtext");
+  // A site's own component shows its rich text in what the hidden view drew (C5), so it needs it as
+  // it's stored: Puck would hand it an editor.
+  const isOwn = def.stored !== undefined;
+  const richTextNames = isOwn ? [] : fieldsOfKind("richtext");
   const fields: Record<string, Field> = Object.fromEntries(
-    Object.entries(def.fields).map(([name, field]) => [name, toPuckField(field, richText)]),
+    Object.entries(def.fields).map(([name, field]) => [
+      name,
+      isOwn && field.kind === "richtext"
+        ? { type: "text", label: field.label }
+        : toPuckField(field, richText),
+    ]),
   );
   if (Object.values(def.fields).some((field) => field.kind === "text" && field.bindable)) {
     // Puck walks a prop it has no field for with the element's own fields, so it would take
@@ -141,10 +151,17 @@ function toPuckComponent(
         .filter((entry): entry is readonly [string, SlotType] => typeof entry[1] === "function")
         .map(([name, Slot]) => [name, droppingAsLaidOut(Slot)] as const),
     );
-    // One of the site's own components with nothing to show says why in its place (C1, C4).
-    const notice = def.stored === undefined ? undefined : ownNotice(def, context.drawing?.(id));
+    // One of the site's own components with nothing to show says why in its place (C1, C4). It's
+    // filled here once for both, not by its `render` too: it can hold a lot of text.
+    const shown = isOwn ? filledDrawing(def, { id, values, context }) : undefined;
     const output =
-      notice ?? withAdvanced(def.render({ id, values, slots, context }), values.advanced);
+      (isOwn ? ownNotice(def, shown) : undefined) ??
+      withAdvanced(
+        isOwn
+          ? ownDrawingElement(shown, def.place === "section")
+          : def.render({ id, values, slots, context }),
+        values.advanced,
+      );
     const marked = values.hidden === true ? markedHidden(output) : output;
     const noted = typeof values.note === "string" ? markedWith(marked, NOTE_ATTRIBUTE) : marked;
     // A text holding an example (#1228): outlined until the person checks it.

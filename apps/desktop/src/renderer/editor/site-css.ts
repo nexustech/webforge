@@ -13,6 +13,7 @@ import {
   type PageId,
   type SiteCollection,
   type SiteDoc,
+  unescapeHtml,
 } from "@webforge/model";
 import type { UsedSelectors } from "@webforge/site-check";
 import {
@@ -22,6 +23,7 @@ import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
+  fillClasses,
   type NavLink,
   POSTS_PER_PAGE,
   pageIdsOf,
@@ -252,19 +254,8 @@ export function classesOfHtml(html: string): string[] {
   for (const match of html.matchAll(/\sclass="([^"]*)"/g)) {
     // React escapes `&`, `<`, `>` and quotes in attributes; Tailwind needs the raw class name
     // (`[&>*:first-child]:col-span-2`). The same rule as the export pipeline's classCandidates,
-    // which the renderer can't import: `&amp;` last, so `&amp;gt;` stays `&gt;`.
-    found.push(
-      ...(match[1] ?? "")
-        .split(/\s+/)
-        .map((name) =>
-          name
-            .replaceAll("&lt;", "<")
-            .replaceAll("&gt;", ">")
-            .replaceAll("&quot;", '"')
-            .replaceAll("&#x27;", "'")
-            .replaceAll("&amp;", "&"),
-        ),
-    );
+    // which the renderer can't import.
+    found.push(...(match[1] ?? "").split(/\s+/).map(unescapeHtml));
   }
   return found.filter((name) => name !== "");
 }
@@ -295,13 +286,20 @@ function keptCollect(
 }
 
 /**
- * The Advanced classes typed for the site's own components in `nodes`, which render nothing here:
- * the canvas puts them on what each drew, whose own classes come with the drawing (C4).
+ * The classes of the site's own components in `nodes`, which render nothing here, but for those of
+ * what each drew, which come with the drawing (C4): the Advanced ones typed for them, and those of
+ * the rich text and pictures the canvas puts in (#2163).
  */
-function typedForOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): string[] {
+function classesOfOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): string[] {
   return [...eachNode(nodes)]
-    .filter(({ node }) => library.components[node.type]?.stored !== undefined)
-    .flatMap(({ node }) => node.props.advanced?.className?.split(/\s+/) ?? [])
+    .flatMap(({ node }) => {
+      const def = library.components[node.type];
+      if (def?.stored === undefined) return [];
+      return [
+        ...(node.props.advanced?.className?.split(/\s+/) ?? []),
+        ...fillClasses(def, node.props),
+      ];
+    })
     .filter((name) => name !== "");
 }
 
@@ -338,7 +336,7 @@ function listCollect(
   const collected = {
     library,
     looks,
-    classes: [...html.flatMap(classesOfHtml), ...typedForOwn(nodes, library)],
+    classes: [...html.flatMap(classesOfHtml), ...classesOfOwn(nodes, library)],
     ids: html.flatMap(idsOfHtml),
   };
   classesOfList.set(nodes, collected);
@@ -678,11 +676,13 @@ export function connectSiteCss(
     drawnSince = false;
     const site = session.history.document.getState();
     let candidates: string[];
+    // Sent apart: the compile checks each before it joins the others (#2163).
+    const ownCandidates = cssCandidates(drawn.classes.getState());
     try {
       const found = collected
         ? siteClasses(site, session)
         : shownClasses(site, session, session.ui.getState().pageId);
-      candidates = cssCandidates([...found, ...drawn.classes.getState()]);
+      candidates = cssCandidates(found);
     } catch {
       // A render that throws: the canvas keeps the styles it has.
       return;
@@ -693,7 +693,7 @@ export function connectSiteCss(
     }
     // Any change to the theme's tokens compiles again (2.1), as a change to the classes does, or
     // to what custom.css reads of the theme: a look moved to CSS needs its variables (6.8).
-    const classes = candidates.join(" ");
+    const classes = `${candidates.join(" ")}\n${ownCandidates.join(" ")}`;
     const used = cssVariablesUsed(site.code.css);
     const variables = used.join(" ");
     if (
@@ -733,6 +733,7 @@ export function connectSiteCss(
     const compiling = compile({
       theme: site.theme,
       candidates,
+      ...(ownCandidates.length === 0 ? {} : { ownCandidates }),
       ...(used.length === 0 ? {} : { variables: used }),
     }).then(
       (result) => {
@@ -744,7 +745,8 @@ export function connectSiteCss(
           failures = 0;
           status.failed.setState(false, true);
           engine.setSiteCss(result.css, result.bodyClass);
-          compiled = new Set(candidates);
+          // One the compile refused counts too: no later CSS will have it.
+          compiled = new Set([...candidates, ...ownCandidates]);
           drawn.styledWith(compiled);
           showUncompiled();
           // The chosen colour is in the site's CSS now: the preview over it can go.

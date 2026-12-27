@@ -1,4 +1,4 @@
-import { defineCustomComponent, RichText } from "@webforge/component";
+import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
 import { readComponent } from "@webforge/component/host";
 import * as react from "react";
 import * as jsxRuntime from "react/jsx-runtime";
@@ -25,7 +25,12 @@ type ModuleBody = (
 ) => void;
 
 /** What `@webforge/component` is to a component: all it offers, which its type holds this to. */
-const contract = { defineCustomComponent, RichText } satisfies typeof import("@webforge/component");
+const contract = {
+  defineCustomComponent,
+  Link,
+  Picture,
+  RichText,
+} satisfies typeof import("@webforge/component");
 
 /** All a component can `require`. */
 const MODULES: ReadonlyMap<string, unknown> = new Map<string, unknown>([

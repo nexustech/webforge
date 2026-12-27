@@ -16,6 +16,8 @@ const canvasCssRequestSchema = z.strictObject({
   theme: themeSchema,
   /** Class names found in the site's rendered pages, Header and Footer. */
   candidates: z.array(z.string().min(1).max(CANDIDATE_LENGTH_MAX)).max(20_000),
+  /** Those in what the site's own components drew, each checked before it's compiled (#2163). */
+  ownCandidates: z.array(z.string().min(1).max(CANDIDATE_LENGTH_MAX)).max(20_000).optional(),
   /** The custom properties the site's own custom.css reads, which the build keeps (6.8). */
   variables: cssVariableNamesSchema.optional(),
 });

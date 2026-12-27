@@ -213,7 +213,7 @@ function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
       : rendering;
   for (const [name, field] of Object.entries(def.fields)) {
     const value = props[name];
-    if (field.kind === "richtext" && typeof value === "string") {
+    if (field.kind === "richtext" && typeof value === "string" && def.stored === undefined) {
       // On the canvas the engine passes rich text as an editor element; here it is sanitised HTML,
       // its links to the site's pages pointing at their exported files (F-ED-18).
       values[name] = <RichText html={rewriteRichTextLinks(value, context.href)} />;

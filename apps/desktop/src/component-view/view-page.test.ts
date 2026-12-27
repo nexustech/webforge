@@ -60,25 +60,34 @@ function page(modules: Readonly<Record<string, string>>) {
 
 const define = (render: string, before = "") => `
 import { useId } from "react";
-import { defineCustomComponent, RichText } from "@webforge/component";
+import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
 ${before}
 export default defineCustomComponent({
   label: "Card", place: "section",
-  fields: { title: { kind: "text", label: "Title" }, blurb: { kind: "richtext", label: "Blurb" } },
+  fields: {
+    title: { kind: "text", label: "Title" }, blurb: { kind: "richtext", label: "Blurb" },
+    photo: { kind: "media", label: "Photo" }, more: { kind: "link", label: "More" },
+  },
   defaults: { title: "", blurb: "" },
-  render: ({ title, blurb }) => ${render},
+  render: ({ title, blurb, photo, more }) => ${render},
 });`;
 
 describe("the hidden view's page (6.23)", () => {
-  it("draws a component to HTML, hooks and rich text too, and says what it is", async () => {
-    const card = codeOf(define("<h2 id={useId()}>{title}<RichText value={blurb} /></h2>"));
+  it("draws a component to HTML, hooks and its places too, and says what it is", async () => {
+    const card = codeOf(
+      define(
+        "<h2 id={useId()}>{title}<RichText value={blurb} /><Picture value={photo} /><Link value={more}>Go</Link></h2>",
+      ),
+    );
     const { draw } = page({ card });
-    expect(await draw("card", { title: "A < B", blurb: "<p>Hi</p>" })).toEqual({
+    expect(await draw("card", { title: "A < B", blurb: true, photo: true, more: true })).toEqual({
       status: "drawn",
-      html: expect.stringMatching(/^<h2 id="[^"]+">A &lt; B<div class="contents .*"><p>Hi<\/p>/),
+      html: expect.stringMatching(
+        /^<h2 id="[^"]+">A &lt; B<div data-wf-field="blurb" class="[^"]+"><\/div><img data-wf-field="photo"\/><a data-wf-field="more">Go<\/a><\/h2>$/,
+      ),
       descriptor: expect.objectContaining({ label: "Card", place: "section" }),
     });
-    expect(await draw("card", { title: "C", blurb: "" })).toMatchObject({ status: "drawn" });
+    expect(await draw("card", { title: "C", blurb: false })).toMatchObject({ status: "drawn" });
   });
 
   it("says why there's no drawing, and nothing of the error", async () => {

@@ -26,21 +26,23 @@ const DESCRIPTOR = {
   fields: {
     title: { kind: "text", label: "Title" },
     blurb: { kind: "richtext", label: "Blurb" },
+    photo: { kind: "media", label: "Photo" },
+    more: { kind: "link", label: "More" },
   },
   defaults: { title: "Our bread", blurb: "<p>Baked here.</p>" },
 } as const;
 
 /**
- * A component's source, with {@link DESCRIPTOR}: `render` is what it draws, given `title` and
- * `blurb`, and `before` runs as its code loads. Named `label`.
+ * A component's source, with {@link DESCRIPTOR}: `render` is what it draws, given its `title`,
+ * `blurb`, `photo` and `more`, and `before` runs as its code loads. Named `label`.
  */
 export const ownComponent = (render: string, before = "", label: string = DESCRIPTOR.label) => `
 import { useId } from "react";
-import { defineCustomComponent, RichText } from "@webforge/component";
+import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
 ${before}
 export default defineCustomComponent({
   ...${JSON.stringify({ ...DESCRIPTOR, label })},
-  render: ({ title, blurb }) => { ${render} },
+  render: ({ title, blurb, photo, more }) => { ${render} },
 });
 `;
 

@@ -1,7 +1,7 @@
 import type { SnapshotComponent } from "@webforge/model";
 import type { ComponentDef, ComponentLibrary } from "./component-def.js";
 import { withComponents } from "./define.js";
-import { ownDrawingElement } from "./own-drawing.js";
+import { filledDrawing, ownDrawingElement } from "./own-drawing.js";
 import type { FieldDef } from "./schema.js";
 import { storedDataOf } from "./stored-data.js";
 
@@ -9,18 +9,19 @@ import { storedDataOf } from "./stored-data.js";
  * One of the site's own components (C1, ADR 0028) as the list holds it: its name, place, group,
  * fields and defaults from its descriptor, read without running its code (point 4). A default its
  * field can't hold is left out, so a new one starts from the field's own empty value. Its `render`
- * writes what the hidden view drew for the element (`RenderContext.drawing`, C4), cleaned, and
- * nothing without a drawing.
+ * writes what the hidden view drew for the element (`RenderContext.drawing`, C4), cleaned and with
+ * its pictures, links and rich text put in, and nothing without a drawing. The element's rich text
+ * comes to it as it's stored, not as an editor or an element.
  */
 function storedComponentDef(component: SnapshotComponent): ComponentDef {
-  const data = storedDataOf(component);
+  const stored = storedDataOf(component);
+  // The descriptor's schema gave each kind what a FieldDef of that kind has, and JSON holds no
+  // `undefined`, which is all the two types differ by.
+  const data = { ...stored, fields: stored.fields as unknown as Record<string, FieldDef> };
   return {
     ...data,
-    // The descriptor's schema gave each kind what a FieldDef of that kind has, and JSON holds no
-    // `undefined`, which is all the two types differ by.
-    fields: data.fields as unknown as Record<string, FieldDef>,
-    render: ({ id, context }) =>
-      ownDrawingElement(context.drawing?.(id), component.descriptor.place === "section"),
+    render: ({ id, values, context }) =>
+      ownDrawingElement(filledDrawing(data, { id, values, context }), data.place === "section"),
     stored: { id: component.id, contract: component.contract },
   };
 }

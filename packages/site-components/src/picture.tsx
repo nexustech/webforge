@@ -48,6 +48,10 @@ export function pictureRatio(image: ResolvedImage): number {
   return image.height > 0 ? image.width / image.height : 1;
 }
 
+/** How the canvas's hint for an empty picture looks. */
+export const EMPTY_PICTURE_CLASSES =
+  "flex aspect-video items-center justify-center rounded-box border-2 border-base-300 border-dashed p-4 text-center text-sm";
+
 /** Props of {@link Picture}. */
 export type PictureProps = {
   readonly image: ResolvedImage;
