@@ -2,7 +2,7 @@ import { type NodeDoc, ownDrawingKey } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { catalogueWith, type DrawingsOf, drawnForBuild, drawnSoFar } from "./catalogue-data.js";
+import { catalogueWith, type DrawingsOf, drawnForBuild } from "./catalogue-data.js";
 import { catalogueOf } from "./catalogue-of.js";
 import { leftOutBy } from "./left-out.js";
 import { withStoredComponents } from "./stored-component.js";
@@ -36,8 +36,8 @@ describe("leftOutBy (#2791)", () => {
       });
 
     expect(reasons(drawnForBuild(drawings))).toEqual([undefined, "empty", "untrusted", "values"]);
-    // The editor hasn't drawn every one yet, and says nothing of those.
-    expect(reasons(drawnSoFar(drawings))).toEqual([undefined, "empty", "untrusted", undefined]);
+    // The editor hasn't drawn every one yet, and nothing is said of those.
+    expect(reasons(() => () => undefined)).toEqual([undefined, undefined, undefined, undefined]);
     expect(reasons(undefined)).toEqual([undefined, undefined, undefined, undefined]);
   });
 

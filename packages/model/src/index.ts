@@ -80,7 +80,7 @@ export {
   type OwnDrawingProblem,
   type OwnDrawingsByKey,
   ownDrawingKey,
-  ownDrawingSchema,
+  ownDrawingsByKeySchema,
   REFUSED_MODULE_NAME_MAX,
   type SnapshotComponent,
   type StoredComponent,

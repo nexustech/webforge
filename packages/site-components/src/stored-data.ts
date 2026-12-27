@@ -111,24 +111,20 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
 /** What an element of one of the site's own components with `props` drew. */
 type DrawingOf = (props: Readonly<Record<string, unknown>>) => OwnDrawing | undefined;
 
-/** What the elements of each of the site's own components drew: {@link drawnSoFar}, {@link drawnForBuild}. */
+/**
+ * What the elements of each of the site's own components drew: nothing is said of one it gives none
+ * for, as the editor has yet to have it drawn. A build's is {@link drawnForBuild}.
+ */
 export type DrawingsOf = (component: SnapshotComponent) => DrawingOf;
 
-const drawingsIn =
-  (drawings: OwnDrawingsByKey, whenMissing: OwnDrawing | undefined): DrawingsOf =>
+/** `drawings` as main made them for a build: an element without one can't be shown. */
+export const drawnForBuild =
+  (drawings: OwnDrawingsByKey): DrawingsOf =>
   (component) =>
   (props) => {
     const key = ownDrawingKey(component, props);
-    return Object.hasOwn(drawings, key) ? drawings[key] : whenMissing;
+    return Object.hasOwn(drawings, key) ? drawings[key] : { problem: "values" };
   };
-
-/** `drawings` as the editor has them (C5, #2163): nothing is said of an element not drawn yet. */
-export const drawnSoFar = (drawings: OwnDrawingsByKey): DrawingsOf =>
-  drawingsIn(drawings, undefined);
-
-/** `drawings` as main made them for a build: an element without one can't be shown. */
-export const drawnForBuild = (drawings: OwnDrawingsByKey): DrawingsOf =>
-  drawingsIn(drawings, { problem: "values" });
 
 /** Why an element of `component`, whose data is `data`, is left out of a build (`leftOutBy`). */
 export function leftOutOf(

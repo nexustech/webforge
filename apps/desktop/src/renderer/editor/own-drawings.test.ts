@@ -173,19 +173,18 @@ describe("the site's own components drawn for the canvas (C4)", () => {
   });
 
   it("tells Site Check what's left out, by what the canvas drew and what main did (#2163)", async () => {
-    const { session, asks, drawings, setTitle, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
-    const other = Object.keys(session.history.document.getState().pages).find(
-      (id) => id !== session.history.document.getState().homePageId,
-    );
-    session.history.run("Edited", (draft) => {
-      const page = Object.values(draft.pages).find(({ id }) => id === other);
-      page?.doc.content.push(of(card, "b", { title: "Buns" }));
+    const { asks, drawings, edit, setTitle, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
+    edit((_, site) => {
+      const other = site.pageOrder.find((id) => id !== site.homePageId);
+      contentOf(site, other).push(of(card, "b", { title: "Buns" }));
     });
     const reason = (title: string) => leftOutBy(drawings.catalogue(), of(card, "any", { title }));
     const reasons = () => ["Cakes", "Buns"].map(reason);
     // Nothing is said of one not drawn yet, and the same is the same object.
     expect(reasons()).toEqual([undefined, undefined]);
-    expect(drawings.catalogue()).toBe(drawings.catalogue());
+    const same = drawings.catalogue();
+    edit((content) => content.push(testNode("Heading", "h", { text: "Hello" })));
+    expect(drawings.catalogue()).toBe(same);
 
     await asks[0]?.answer(failed("threw"));
     expect(reasons()).toEqual(["values", undefined]);

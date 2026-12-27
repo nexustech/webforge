@@ -153,7 +153,7 @@ type Read = {
 };
 
 /** What the site's own components drew, by `ownDrawingKey`. */
-type Drawn = { readonly drawings: OwnDrawingsByKey };
+type Drawn = { readonly drawings?: OwnDrawingsByKey | undefined };
 
 /** The source of each of `site`'s own components, by its id: blank where its owner hasn't trusted it. */
 const sourcesOf = (site: SiteDoc): OwnSources =>
@@ -290,7 +290,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                   ({ catalogueWith, drawnForBuild }) =>
                     // Main reads the site from its file, never from the renderer (X5), so its
                     // catalogue is the file's: Webforge's components with the site's own (C1, #2159).
-                    (drawings: Drawn["drawings"] | undefined) =>
+                    (drawings: OwnDrawingsByKey | undefined) =>
                       catalogueWith(
                         Object.values(kept.components),
                         drawings === undefined ? undefined : drawnForBuild(drawings),
@@ -298,7 +298,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 ),
               ]);
               /** What stops a publish of the site with `drawings`; nothing is said of one not drawn. */
-              const gate = (drawings: Drawn["drawings"] | undefined): PublishResult | undefined => {
+              const gate = (drawings: OwnDrawingsByKey | undefined): PublishResult | undefined => {
                 const count = publishGate(kept, catalogueFor(drawings), {
                   allowListConfirmed,
                   host: destination.kind === "netlify" ? "netlify" : undefined,
@@ -307,10 +307,17 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 const has = drawings !== undefined && Object.keys(drawings).length > 0;
                 return { status: "must-fix", count, ...(has ? { drawings } : {}) };
               };
-              const drawn = restore === undefined ? await draw() : undefined;
-              if (drawn !== undefined && "stop" in drawn) return drawn.stop;
-              const stopped = gate(drawn?.drawings);
-              if (stopped !== undefined) return stopped;
+              /** Runs the gate, with what the site's own components drew if it `draws` them now. */
+              const drawAndGate = async (
+                draws: boolean,
+              ): Promise<Drawn | { readonly stop: PublishResult }> => {
+                const drawn = draws ? await draw() : {};
+                if ("stop" in drawn) return drawn;
+                const stop = gate(drawn.drawings);
+                return stop === undefined ? drawn : { stop };
+              };
+              const passed = await drawAndGate(restore === undefined);
+              if ("stop" in passed) return passed.stop;
 
               // 3. The sign-in, for this destination as the file names it now (S2).
               const saved = await deps.secrets.signInFor(projectId, destination);
@@ -319,7 +326,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               const job: PublishJob = {
                 type: "publish",
                 site: kept,
-                drawings: drawn?.drawings,
+                drawings: passed.drawings,
                 destination,
                 signIn: saved.signIn,
                 trust: saved.trust,
@@ -343,10 +350,8 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               let outcome = await deps.runner.publish(job, options);
               if (outcome.type === "drawings-needed") {
                 // The host no longer has the version's deploy, so it's built after all.
-                const late = await draw();
+                const late = await drawAndGate(true);
                 if ("stop" in late) return late.stop;
-                const lateStop = gate(late.drawings);
-                if (lateStop !== undefined) return lateStop;
                 const { restore: _gone, ...build } = job;
                 outcome = await deps.runner.publish({ ...build, drawings: late.drawings }, options);
               }

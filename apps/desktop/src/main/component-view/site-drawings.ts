@@ -117,17 +117,17 @@ export async function drawOwnComponents(
     return isClosed(result) ? "closed" : drawingOf(result);
   };
 
+  if (isGivenUp(signal)) return { status: "cancelled" };
   for (let pass = 0; pass < PASSES_MAX; pass += 1) {
     let changed = false;
     let done = 0;
     for (const [key, one] of wanted) {
-      if (isGivenUp(signal)) return { status: "cancelled" };
       if (pass === 0) onProgress?.({ stage: "components", done, total: wanted.size });
       done += 1;
       const drawing = await askFor(one);
-      if (drawing === "closed") return { status: "cancelled" };
+      if (drawing === "closed" || isGivenUp(signal)) return { status: "cancelled" };
       if (drawing === undefined) {
-        if (!goesOn) return isGivenUp(signal) ? { status: "cancelled" } : { status: "not-drawn" };
+        if (!goesOn) return { status: "not-drawn" };
         given.add(one.component.id);
       }
       if (sameJson(drawings[key], drawing)) continue;
@@ -135,7 +135,6 @@ export async function drawOwnComponents(
       if (drawing === undefined) delete drawings[key];
       else drawings[key] = drawing;
     }
-    if (isGivenUp(signal)) return { status: "cancelled" };
     if (!changed) return { status: "drawn", drawings };
   }
   return goesOn ? { status: "drawn", drawings } : { status: "not-drawn" };

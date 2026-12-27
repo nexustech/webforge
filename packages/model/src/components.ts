@@ -319,13 +319,16 @@ export type OwnDrawingProblem = (typeof OWN_DRAWING_PROBLEMS)[number];
 export type OwnDrawing = { readonly html: string } | { readonly problem: OwnDrawingProblem };
 
 /** See {@link OwnDrawing}. */
-export const ownDrawingSchema: z.ZodType<OwnDrawing> = z.union([
+const ownDrawingSchema: z.ZodType<OwnDrawing> = z.union([
   z.strictObject({ html: z.string() }),
   z.strictObject({ problem: z.enum(OWN_DRAWING_PROBLEMS) }),
 ]);
 
 /** What the site's own components drew, by {@link ownDrawingKey}. */
 export type OwnDrawingsByKey = Readonly<Record<string, OwnDrawing>>;
+
+/** See {@link OwnDrawingsByKey}. */
+export const ownDrawingsByKeySchema = z.record(z.string(), ownDrawingSchema);
 
 /**
  * Names what an element of `component` with `props` is drawn from: the component, and its own

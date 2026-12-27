@@ -64,7 +64,7 @@ export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 // Rich text from outside the editor is cleaned as the editor's is (4.8).
 export { sanitizeStoredRichText } from "./rich-text-html.js";
-export { type DrawingsOf, drawnForBuild, drawnSoFar } from "./stored-data.js";
+export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
 export { TEXT_COLOUR_FIELDS } from "./text-colour-fields.js";
 
 /** A component's field as data: its kind and what the kind needs (a select's options…). */

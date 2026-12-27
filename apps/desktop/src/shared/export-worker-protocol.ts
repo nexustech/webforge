@@ -5,7 +5,7 @@ import {
   fileTransferSignInSchema,
   fileTransferTrustSchema,
   IMAGE_MIME_TYPES,
-  ownDrawingSchema,
+  ownDrawingsByKeySchema,
   publishCheckSchema,
   publishDestinationSchema,
   REFUSED_MODULE_NAME_MAX,
@@ -95,7 +95,7 @@ const publishJobSchema = z.strictObject({
    * What the site's own components drew (C5, #2163), by `ownDrawingKey`. Not there while a deploy is
    * to be restored: the worker then asks for them if it has to build the site after all.
    */
-  drawings: z.record(z.string(), ownDrawingSchema).optional(),
+  drawings: ownDrawingsByKeySchema.optional(),
   destination: publishDestinationSchema,
   signIn: z.union([
     fileTransferSignInSchema,
@@ -140,7 +140,7 @@ const publishJobSchema = z.strictObject({
 const checkDrawingsJobSchema = z.strictObject({
   type: z.literal("check-drawings"),
   theme: themeSchema,
-  drawings: z.record(z.string(), ownDrawingSchema),
+  drawings: ownDrawingsByKeySchema,
 });
 
 /** Checks what a site's own components drew. */
@@ -149,7 +149,7 @@ export type CheckDrawingsJob = z.infer<typeof checkDrawingsJobSchema>;
 /** The drawings as a build may use them, one that can't be shown with why. */
 const checkDrawingsOutcomeSchema = z.strictObject({
   type: z.literal("drawings-checked"),
-  drawings: z.record(z.string(), ownDrawingSchema),
+  drawings: ownDrawingsByKeySchema,
 });
 
 /** Publishes a site to a destination. */

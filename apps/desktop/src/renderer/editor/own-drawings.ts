@@ -14,7 +14,7 @@ import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
 import {
   type Catalogue,
   catalogueWith,
-  drawnSoFar,
+  type DrawingsOf,
   drawnValues,
 } from "@webforge/site-components/catalogue-data";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -87,7 +87,7 @@ export type OwnDrawings = DrawnClasses & {
   /**
    * The session's catalogue with which of the site's own components are left out of a website, as
    * far as is known: what Site Check reads, and what stops an export or a publish, so the two agree.
-   * The same object while the site and the drawings are.
+   * The same object while the site's components and the drawings are.
    */
   catalogue(): Catalogue;
   /**
@@ -156,6 +156,10 @@ function valuesOf(props: NodeDoc["props"], { descriptor }: StoredComponent): str
   return values;
 }
 
+/** The {@link Wanted.key} of an element of `component`, whose version is `name`, with `props`. */
+const keyOf = (props: NodeDoc["props"], component: StoredComponent, name: number): string =>
+  `${name}:${valuesOf(props, component)}`;
+
 /**
  * `node` as it's asked for: only its component's own fields, so hiding it draws nothing again. Its
  * key is what the component is given, which of a picture, a link or a text is only whether there is
@@ -170,7 +174,7 @@ function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wan
     nodeId: node.props.id,
     component,
     props,
-    key: `${name}:${valuesOf(node.props, component)}`,
+    key: keyOf(node.props, component, name),
   };
 }
 
@@ -230,7 +234,7 @@ export function createOwnDrawings({
    * as a build checks more of a drawing than the canvas does. Gone once any of it may be out of date.
    */
   let toldByMain = new Map<string, OwnDrawing>();
-  const known = ({ component, key }: Wanted): OwnDrawing | undefined =>
+  const known = ({ component, key }: Pick<Wanted, "component" | "key">): OwnDrawing | undefined =>
     untrusted.has(component)
       ? UNTRUSTED
       : (byComponent.get(component) ?? byValues.get(key)?.drawing);
@@ -463,37 +467,33 @@ export function createOwnDrawings({
     };
   };
 
-  /** The drawings `drawingOfOne` has for page `pageId` of `site`, as a build is given them. */
-  const drawingsOn = (
-    site: SiteDoc,
-    pageId: SiteDoc["homePageId"],
-    drawingOfOne: (one: Wanted) => OwnDrawing | undefined,
-  ) =>
-    wantedOn(site, pageId, nameOf).flatMap((one) => {
-      const drawing = drawingOfOne(one);
-      return drawing === undefined
-        ? []
-        : [[ownDrawingKey(one.component, one.props), drawing] as const];
-    });
+  const drawnOn: OwnDrawings["drawnOn"] = (site, pageId) =>
+    Object.fromEntries(
+      wantedOn(site, pageId, nameOf).flatMap((one) => {
+        const drawing = known(one);
+        return drawing === undefined
+          ? []
+          : [[ownDrawingKey(one.component, one.props), drawing] as const];
+      }),
+    );
 
-  let last: { site: SiteDoc; from: Catalogue; count: number; catalogue: Catalogue } | undefined;
+  let last: { components: SiteDoc["components"]; count: number; catalogue: Catalogue } | undefined;
   const catalogue = () => {
-    const site = session.history.document.getState();
-    const from = session.catalogue();
-    const own = Object.values(site.components);
-    if (own.length === 0) return from;
-    if (last?.site !== site || last.from !== from || last.count !== count.getState()) {
-      const drawings = Object.fromEntries(
-        site.pageOrder.flatMap((id) =>
-          drawingsOn(site, id, (one) => toldByMain.get(one.key) ?? known(one)),
-        ),
-      );
-      last = {
-        site,
-        from,
-        count: count.getState(),
-        catalogue: catalogueWith(own, drawnSoFar(drawings)),
+    const { components } = session.history.document.getState();
+    const own = Object.values(components);
+    if (own.length === 0) return session.catalogue();
+    if (last?.components !== components || last.count !== count.getState()) {
+      // Looked up as an element is asked about, so an edit of a page works nothing out here.
+      const drawingsOf: DrawingsOf = ({ id }) => {
+        const component = components[id];
+        if (component === undefined) return () => undefined;
+        const name = nameOf(component);
+        return (props) => {
+          const key = keyOf(props as NodeDoc["props"], component, name);
+          return toldByMain.get(key) ?? known({ component, key });
+        };
       };
+      last = { components, count: count.getState(), catalogue: catalogueWith(own, drawingsOf) };
     }
     return last.catalogue;
   };
@@ -515,7 +515,7 @@ export function createOwnDrawings({
     classes,
     styledWith: (names) => styled.setState(names, true),
     connect,
-    drawnOn: (site, pageId) => Object.fromEntries(drawingsOn(site, pageId, known)),
+    drawnOn,
     catalogue,
     told,
     count,

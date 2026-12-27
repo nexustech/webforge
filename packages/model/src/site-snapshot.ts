@@ -3,7 +3,7 @@ import { type BindableSetting, bindableSettingSchema } from "./bindings.js";
 import type { ItemValue } from "./collections.js";
 import {
   type OwnDrawingsByKey,
-  ownDrawingSchema,
+  ownDrawingsByKeySchema,
   type SnapshotComponent,
   snapshotComponentSchema,
 } from "./components.js";
@@ -384,7 +384,7 @@ export const siteSnapshotSchema: z.ZodType<SiteSnapshot> = withoutUnsafeKeys(
       pages: z.array(sitePageSchema).min(1),
       collections: z.array(siteCollectionSchema).optional(),
       components: z.record(componentIdSchema, snapshotComponentSchema).optional(),
-      drawings: z.record(z.string(), ownDrawingSchema).optional(),
+      drawings: ownDrawingsByKeySchema.optional(),
       media: z.array(mediaItemSchema),
       documents: z.array(documentItemSchema).optional(),
       settings: z.partialRecord(bindableSettingSchema, z.string()).optional(),
