@@ -74,7 +74,8 @@
  *   so is any HTML inside the `<svg>`, but for its text. An `<img>` can't show an SVG.
  * - **It styles only itself.** A class that would style the page around it is taken out, such as
  *   `modal`, `drawer-open`, or a variant in brackets with a selector that doesn't start with `&`.
- *   So is one with a `{`, `}`, `;` or a comment in it.
+ *   So is one in brackets with an at-rule but `@media`, `@supports`, `@container` or
+ *   `@starting-style`, and any with a `{`, `}`, `;`, `\` or a comment in it.
  * - **An `id` is safe to use,** with what refers to it (`aria-labelledby`, `url(#shade)`,
  *   `href="#more"`): each copy of the component on a page gets ids of its own.
  * - **What it draws can be up to 100,000 characters of HTML,** with the values it's given. An

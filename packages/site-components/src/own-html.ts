@@ -21,12 +21,19 @@ export const HOLE_TAGS = { img: "media", a: "link", div: "richtext" } as const;
 const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
 
 /**
- * What a class can load something by, as its CSS would: a function that takes an address, an
- * address on its own, or an escape that could hide either. And what ends its own rule or never
- * does, as Tailwind writes it into the site's stylesheet as it is: a comment, a block or a `;`, by
- * which one class would switch off the rules after it.
+ * What a class may be written with: letters and digits of any language, and the signs Tailwind's own
+ * use. A `/` is only ever between two values (`w-1/2`, `bg-primary/50`, `[grid-row:1/-1]`), so never
+ * part of a comment or an address. Tailwind writes a class into the site's stylesheet as it is, so
+ * one with a comment, a `{`, a `}` or a `;` would switch off the rules after it, and a `\` could
+ * write any of them.
  */
-const RISKY_CLASS = /(?:url|src|image)\(|image-set|expression\(|@import|\/\/|\\|\/\*|\*\/|[{};]/i;
+const CLASS_TEXT = /^(?:[\w\u0080-\uffff\-:.%!@#&*+~>=<,()[\]'"$^|?]|(?<!\*)\/(?=[\w.([-]))+$/;
+
+/** What a class that is written so can still load something by: a function that takes an address. */
+const LOADING_CLASS = /(?:url|src|image)\(|image-set|expression\(/i;
+
+/** The at-rules a class's variant in brackets may be: conditions, which style nothing themselves. */
+const CONDITION = /^\[@(?:media|supports|container|starting-style)(?![a-z-])/;
 
 /**
  * daisyUI's classes whose CSS styles the page itself, `:root`, and so what's round the component: a
@@ -67,11 +74,12 @@ function partsOf(name: string, separator: ":" | ","): string[] | undefined {
 
 /**
  * Whether a class's variant `part` picks only the element or what's in it. One in brackets is a list
- * of selectors, each of which has to start with the element, `&`, or it's an at-rule:
+ * of selectors, each of which has to start with the element, `&`, or it's a condition, such as `@media`:
  * `[body:has(&)]:hidden` would hide the page, and so would `[&,body:has(&)]:hidden`.
  */
 function isOwnVariant(part: string): boolean {
-  if (!part.startsWith("[") || part.startsWith("[@")) return true;
+  if (!part.startsWith("[")) return true;
+  if (part.startsWith("[@")) return CONDITION.test(part);
   const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), ",") : undefined;
   // Tailwind writes a `_` as a space.
   return selectors?.every((selector) => /^_*&/.test(selector)) ?? false;
@@ -82,7 +90,7 @@ function isOwnVariant(part: string): boolean {
  * stylesheet as it is, and styles only what has it and what's in it.
  */
 export function isOwnClass(name: string): boolean {
-  const parts = RISKY_CLASS.test(name) ? undefined : partsOf(name, ":");
+  const parts = CLASS_TEXT.test(name) && !LOADING_CLASS.test(name) ? partsOf(name, ":") : undefined;
   if (parts === undefined) return false;
   const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
   return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);

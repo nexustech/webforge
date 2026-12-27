@@ -114,6 +114,14 @@ describe("a class in a component's drawing (#2163)", () => {
     }
   });
 
+  it("is any other Tailwind or daisyUI has: the rule on how one is written refuses none", () => {
+    const refused = catalogue.classes.filter(
+      (name) => !isOwnClass(name) && !PAGE_CLASSES.has(name),
+    );
+    expect(catalogue.classes.length).toBeGreaterThan(5000);
+    expect(refused).toEqual([]);
+  });
+
   it.each([
     "[&,body]:hidden",
     "[&,:root]:hidden",
