@@ -165,7 +165,7 @@ describe("an inset image (#1588)", () => {
 
 describe("the small lines round a Hero's text (#1585, #1586)", () => {
   const LAYOUTS = ["split", "centred", "background", "minimal"];
-  const lines = { eyebrow: "Family bakery since 1982", note: "We reply within a day" };
+  const lines = { eyebrow: "Family bakery since 1982", buttonNote: "We reply within a day" };
 
   it("draws the line above the title and the note under the buttons, in every layout", () => {
     for (const variant of LAYOUTS) {
@@ -174,7 +174,7 @@ describe("the small lines round a Hero's text (#1585, #1586)", () => {
         const copy = page.querySelector("h1")?.parentElement;
         const texts = [...(copy?.children ?? [])].map((each) => each.textContent);
         expect(texts[0], variant).toBe(lines.eyebrow);
-        expect(texts.at(-1), variant).toBe(lines.note);
+        expect(texts.at(-1), variant).toBe(lines.buttonNote);
         // Never a heading, so the page's outline is as it was.
         expect(copy?.firstElementChild?.tagName).toBe("P");
       }
@@ -193,8 +193,10 @@ describe("the small lines round a Hero's text (#1585, #1586)", () => {
   });
 
   it("shows the note with no button, under the text", () => {
-    const page = drawn({ variant: "minimal", buttonLabel: "", note: lines.note });
-    expect(page.querySelector("h1")?.parentElement?.lastElementChild?.textContent).toBe(lines.note);
+    const page = drawn({ variant: "minimal", buttonLabel: "", buttonNote: lines.buttonNote });
+    expect(page.querySelector("h1")?.parentElement?.lastElementChild?.textContent).toBe(
+      lines.buttonNote,
+    );
   });
 });
 
@@ -205,7 +207,7 @@ describe("a Hero's email sign-up (#1637)", () => {
     buttonLink: "https://example.com",
     secondButtonLabel: "See the menu",
     secondButtonLink: "https://example.com",
-    note: "We reply within a day",
+    buttonNote: "We reply within a day",
   };
 
   it("draws the Newsletter's form in place of the buttons and their note, in every layout", () => {
@@ -232,7 +234,7 @@ describe("a Hero's email sign-up (#1637)", () => {
     const hidden = (values: Record<string, unknown>) =>
       hiddenFieldsOf(hero, { ...hero.defaults, ...values });
     const under = {
-      buttons: ["buttonLabel", "buttonLink", "secondButtonLabel", "secondButtonLink", "note"],
+      buttons: ["buttonLabel", "buttonLink", "secondButtonLabel", "secondButtonLink", "buttonNote"],
       signup: ["signUpLabel", "askName", "action", "emailName", "consent"],
     };
     for (const name of under.buttons) {

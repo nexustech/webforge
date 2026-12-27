@@ -258,7 +258,7 @@ export const HeroInset: Story = {
 };
 
 /** A line above the title and a note under the buttons (#1585, #1586). */
-const lines = { eyebrow: "Family bakery since 1982", note: "We reply within a day." };
+const lines = { eyebrow: "Family bakery since 1982", buttonNote: "We reply within a day." };
 
 /** The small lines in each of the Hero's layouts, on the page, reversed and over its image. */
 export const HeroSmallLines: Story = {
@@ -503,8 +503,8 @@ export const CallToActionNote: Story = {
       ] as const
     ).map(([variant, colors]) => {
       const node = callToAction(variant, "wide", colors);
-      const note = "We reply within a day, and on Saturdays by noon.";
-      return { ...node, props: { ...node.props, id: `cta-note-${variant}-${colors}`, note } };
+      const buttonNote = "We reply within a day, and on Saturdays by noon.";
+      return { ...node, props: { ...node.props, id: `cta-note-${variant}-${colors}`, buttonNote } };
     }),
   },
 };

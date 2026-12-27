@@ -196,7 +196,7 @@ const BUTTON_FIELDS = [
   "buttonLink",
   "secondButtonLabel",
   "secondButtonLink",
-  "note",
+  "buttonNote",
 ] as const;
 
 /** Where the Hero's text sits on its picture, from top to bottom (HH-6). */
@@ -281,7 +281,7 @@ const hero = defineSection({
       label: t("field.secondButtonLink"),
       button: "secondButtonLabel",
     },
-    note: smallLineField(t("field.buttonNote"), t("field.buttonNote.help")),
+    buttonNote: smallLineField(t("field.buttonNote"), t("field.buttonNote.help")),
     // The Newsletter's own fields (#1637), with a button text of its own.
     signUpLabel: { kind: "text", label: t("field.buttonLabel") },
     ...SIGN_UP_FIELDS,
@@ -341,7 +341,7 @@ const hero = defineSection({
     under: "buttons",
     buttonLabel: t("starter.heroButton"),
     secondButtonLabel: "",
-    note: "",
+    buttonNote: "",
     signUpLabel: t("starter.newsletterButton"),
     ...SIGN_UP_DEFAULTS,
     alignment: "centre",
@@ -459,7 +459,7 @@ const hero = defineSection({
           {buttons}
           {/* Without a button, it's under the text, which has its own space below. */}
           <SmallLine
-            text={values.note}
+            text={values.buttonNote}
             {...(firstLabel === "" && secondLabel === "" ? {} : { className: "mt-4" })}
           />
         </>

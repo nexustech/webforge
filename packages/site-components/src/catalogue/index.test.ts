@@ -1,3 +1,4 @@
+import { RESERVED_NODE_PROPS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
 import { siteLibrary, starterLayout, starterNotFoundPage, starterPage } from "./index.js";
@@ -24,6 +25,14 @@ describe("siteLibrary", () => {
       Carousel: "Carousel",
       CarouselSlide: "Slide",
     });
+  });
+
+  // A person's private note on a section would be drawn on their site by a field called `note`.
+  it("takes no name for a field that every element keeps something of its own in (#1585)", () => {
+    for (const [type, def] of Object.entries(siteLibrary.components)) {
+      const taken = Object.keys(def.fields).filter((name) => RESERVED_NODE_PROPS.has(name));
+      expect(taken, type).toEqual([]);
+    }
   });
 
   it("only lets slots hold components that exist", () => {

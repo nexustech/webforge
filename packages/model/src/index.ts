@@ -110,6 +110,7 @@ export {
   nodeAdvancedSchema,
   nodeDocSchema,
   pageDocSchema,
+  RESERVED_NODE_PROPS,
   siteCodeSchema,
   storedAdvancedSchema,
   themeSchema,

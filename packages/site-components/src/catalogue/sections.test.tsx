@@ -48,11 +48,13 @@ describe("the Call to action's note under the button (#1585)", () => {
 
   it("is straight after the button in both layouts, and nothing changes without one", () => {
     for (const variant of ["banner", "split"]) {
-      const next = cta({ variant, note: "Open every day" }).querySelector("a")?.nextElementSibling;
+      const next = cta({ variant, buttonNote: "Open every day" }).querySelector(
+        "a",
+      )?.nextElementSibling;
       expect(next?.textContent, variant).toBe("Open every day");
       const frame = (props: Record<string, unknown>) =>
         cta({ variant, ...props }).querySelector("section")?.innerHTML;
-      expect(frame({ note: " " })).toBe(frame({}));
+      expect(frame({ buttonNote: " " })).toBe(frame({}));
     }
   });
 });

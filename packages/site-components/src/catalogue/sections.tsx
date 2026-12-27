@@ -110,14 +110,14 @@ const callToAction = defineSection({
     text: PLAIN_TEXT_FIELD,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
-    note: smallLineField(t("field.buttonNote"), t("field.buttonNote.help")),
+    buttonNote: smallLineField(t("field.buttonNote"), t("field.buttonNote.help")),
   },
   // Its text beside the button was Wide before 3.21; format 10 keeps those saved then.
   defaults: {
     title: t("starter.ctaTitle"),
     text: t("starter.ctaText"),
     buttonLabel: t("starter.ctaButton"),
-    note: "",
+    buttonNote: "",
     contentWidth: "narrow",
   },
   // What its frame fills it with, as data, for the contrast of text on it (#2935).
@@ -143,7 +143,7 @@ const callToAction = defineSection({
         className={banner ? "mt-8" : "shrink-0"}
       />
     );
-    const note = <SmallLine text={values.note} className={banner ? "mt-4" : "mt-3"} />;
+    const note = <SmallLine text={values.buttonNote} className={banner ? "mt-4" : "mt-3"} />;
     return (
       <div
         className={
@@ -156,7 +156,7 @@ const callToAction = defineSection({
           <SectionTitle>{values.title}</SectionTitle>
           <SectionLead className="mt-4">{values.text}</SectionLead>
         </div>
-        {banner || values.note.trim() === "" ? (
+        {banner || values.buttonNote.trim() === "" ? (
           <>
             {button}
             {note}

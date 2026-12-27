@@ -3401,7 +3401,7 @@
           "label": "Second button link",
           "button": "secondButtonLabel"
         },
-        "note": {
+        "buttonNote": {
           "kind": "text",
           "label": "Note under the buttons",
           "help": "One short line on what happens next, such as We reply within a day."
@@ -3725,7 +3725,7 @@
         "under": "buttons",
         "buttonLabel": "Get in touch",
         "secondButtonLabel": "",
-        "note": "",
+        "buttonNote": "",
         "signUpLabel": "Sign up",
         "askName": false,
         "action": "",
@@ -3775,7 +3775,7 @@
             "under": "signup"
           }
         },
-        "note": {
+        "buttonNote": {
           "when": {
             "under": "signup"
           }
@@ -4331,7 +4331,7 @@
           "label": "Button link",
           "button": "buttonLabel"
         },
-        "note": {
+        "buttonNote": {
           "kind": "text",
           "label": "Note under the buttons",
           "help": "One short line on what happens next, such as We reply within a day."
@@ -4529,7 +4529,7 @@
         "title": "Ready to visit?",
         "text": "Tell visitors the one thing you would like them to do next.",
         "buttonLabel": "Contact us",
-        "note": "",
+        "buttonNote": "",
         "contentWidth": "narrow"
       },
       "pictureBehind": [
