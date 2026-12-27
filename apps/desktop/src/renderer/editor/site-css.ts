@@ -13,6 +13,7 @@ import {
   type PageId,
   type SiteCollection,
   type SiteDoc,
+  textOnNamesIn,
   unescapeHtml,
 } from "@webforge/model";
 import type { UsedSelectors } from "@webforge/site-check";
@@ -630,7 +631,9 @@ export function connectSiteCss(
     } else if (!preview.chosen) {
       // The theme as it is now: an earlier choice's CSS, still compiling, doesn't end this one.
       previewFrom = session.history.document.getState().theme;
-      engine.setThemePreviewCss(themeValuesCss(preview.theme));
+      // With the text's colour on the Backgrounds in the CSS asked for last (#2974).
+      const names = textOnNamesIn([requested?.classes ?? "", requested?.variables ?? ""]);
+      engine.setThemePreviewCss(themeValuesCss(preview.theme, names));
     }
     // Chosen: kept until the CSS compiled with the change is shown (below).
   });

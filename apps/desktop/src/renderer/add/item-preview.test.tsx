@@ -145,12 +145,17 @@ describe("createItemPreviews (3.13a)", () => {
 
     // Loaded: the colour shows over the drawing's CSS.
     const loaded = document.implementation.createHTMLDocument();
+    loaded.body.innerHTML = '<p class="text-(--wf-on-primary-300)!">On a shade</p>';
     Object.defineProperty(frame, "contentDocument", { configurable: true, value: loaded });
     act(() => {
       frame.dispatchEvent(new Event("load"));
     });
     expect(loaded.head.querySelector("style[data-webforge-theme-preview]")?.textContent).toContain(
       "--color-primary",
+    );
+    // And the text's on a shade of it, which the drawing has (#2974).
+    expect(loaded.head.querySelector("style[data-webforge-theme-preview]")?.textContent).toContain(
+      "--wf-on-primary-300: oklch(",
     );
   });
 

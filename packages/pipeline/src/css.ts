@@ -1,4 +1,4 @@
-import { type ThemeTokens, unescapeHtml } from "@webforge/model";
+import { type ThemeTokens, textOnNamesIn, unescapeHtml } from "@webforge/model";
 import {
   type CatalogueFont,
   type FontFace,
@@ -101,6 +101,13 @@ function fontFaces(faces: readonly FontFace[], fontsUrl: string): string {
 }
 
 /**
+ * The Backgrounds the site has text on that the theme has no text colour for (#2974), as the pages'
+ * classes, those its own components drew and its own stylesheet name them.
+ */
+const textsOnIn = ({ candidates, ownCandidates = [], keptVariables = [] }: SiteCssOptions) =>
+  textOnNamesIn([...candidates, ...ownCandidates, ...keptVariables]);
+
+/**
  * The Tailwind entry stylesheet: theme, base styles and utilities, daisyUI with the site's theme,
  * and the fonts its theme uses. No `@import "tailwindcss"`: each layer is loaded from the resources.
  * With `tailwind: "package"`, the same stylesheet as a developer rebuilds it with Tailwind's CLI
@@ -108,10 +115,12 @@ function fontFaces(faces: readonly FontFace[], fontsUrl: string): string {
  * of the exported pages read again, for classes a developer adds there. Not with components of the
  * site's own on them (C5): Tailwind reads a page's words as classes too, whatever their place, so
  * one the site's stylesheet refused (`ownCandidates`) would come back from the text it's written in.
+ * `textsOn` is for a preview, which declares those colours after it ({@link StyleCompiler}).
  */
 export function siteStylesheetSource(
   options: SiteCssOptions,
   tailwind: "bundled" | "package" = "bundled",
+  textsOn: readonly string[] = textsOnIn(options),
 ): string {
   return [
     ...(tailwind === "bundled"
@@ -145,6 +154,7 @@ export function siteStylesheetSource(
       ...(options.pictureRows === undefined ? {} : { pictureRows: options.pictureRows }),
       ...(options.shownCards === undefined ? {} : { shownCards: options.shownCards }),
       ...(options.emptyTexts === undefined ? {} : { emptyTexts: options.emptyTexts }),
+      textsOn,
     }),
     keptVariablesRule(options.keptVariables ?? []),
     // The accent font's files only when something is set in it (3.22, C8).
@@ -241,9 +251,10 @@ export function createStyleCompiler(resources: StyleResources): StyleCompiler {
   };
   return {
     async css(options, grow = false) {
-      const source = siteStylesheetSource(
-        grow ? { ...options, theme: themeShape(options.theme) } : options,
-      );
+      // A preview's source has no text colour of a Background's, so a new one keeps the compiler.
+      const source = grow
+        ? siteStylesheetSource({ ...options, theme: themeShape(options.theme) }, "bundled", [])
+        : siteStylesheetSource(options);
       const slot = grow ? "grow" : "exact";
       const candidates = await candidatesOf(options, source, gates[slot]);
       const wanted = new Set(candidates);
@@ -274,7 +285,7 @@ export function createStyleCompiler(resources: StyleResources): StyleCompiler {
       const css = compiler.build(candidates);
       return grow
         ? `${css}
-${themeValuesCss(options.theme)}
+${themeValuesCss(options.theme, textsOnIn(options))}
 `
         : css;
     },
