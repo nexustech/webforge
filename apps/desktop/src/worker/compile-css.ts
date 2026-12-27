@@ -1,4 +1,4 @@
-import { CANVAS_EVEN_SECTIONS } from "@webforge/engine/puck-dom";
+import { CANVAS_EVEN_SECTIONS, CANVAS_TURNING_CARD } from "@webforge/engine/puck-dom";
 import {
   BODY_CLASS,
   createStyleCompiler,
@@ -43,6 +43,7 @@ export function createCompileCss(
         fontsUrl: CANVAS_FONT_URL,
         fonts: fontsOf(job),
         evenSections: [CANVAS_EVEN_SECTIONS],
+        turningCards: [CANVAS_TURNING_CARD],
         keptVariables: job.variables ?? [],
       });
       return { type: "css", css, bodyClass: BODY_CLASS };

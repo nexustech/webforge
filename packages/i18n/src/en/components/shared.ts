@@ -6,6 +6,12 @@ export const shared = {
   "category.text": "Text",
   "field.text": "Text",
   "field.title": "Title",
+  // A section's text under its title that can be left out (#2966), as the Header's button can. The
+  // text itself is edited on the page, so only AI apps read its help.
+  "field.showText": "Text under the title",
+  "field.showText.help": "A line or two under the title. Click it on the page to change its words.",
+  "field.showText.textHelp":
+    "Drawn only while Text under the title is on: to show a text, set both.",
   // A section's colours (2.4, F-DS-3): the page's, or the theme's light and dark ones swapped.
   "field.sectionColors": "Colours",
   "field.sectionColors.page": "Page colours",

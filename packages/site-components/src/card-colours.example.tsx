@@ -1,0 +1,124 @@
+import { optionsOf, t } from "@webforge/i18n/components";
+import { CARD_TURNS_CLASS, INVERSE_THEME } from "@webforge/model";
+import { cardColours } from "./card-colours.js";
+import { CARD_ROWS } from "./card-rows.js";
+import { defineComponent } from "./define.js";
+import {
+  contentWidthClass,
+  defineSection,
+  smallLineField,
+  TEXT_FIELD,
+  TITLE_FIELD,
+} from "./frame.js";
+import { LucideIcon } from "./icons.js";
+import { createItemsContext } from "./section-items.js";
+import {
+  BodyText,
+  ButtonLink,
+  SectionHeader,
+  SectionTitle,
+  SmallLine,
+  TextGroundContext,
+} from "./typography.js";
+
+// A section whose cards take the theme's colours in turn (#1641), for the tests and stories of
+// `cardColours` and `ownSurface` until a section of Webforge's has them: a mark, a small line,
+// running text with a link and an outlined button on each card, and a card that stands out in the
+// other palette's colours and takes no turn. Two settings of the section's that aren't its layout
+// do the same to every card, as a section's own may. Its words are other sections', as it's in no library.
+
+const LAYOUTS = ["cards", "list"] as const;
+const [CardsItems, useCardsItems] = createItemsContext<(typeof LAYOUTS)[number] | "reversed">(
+  "cards",
+);
+
+const turningCard = defineComponent({
+  label: t("element.feature"),
+  icon: "star",
+  place: "child",
+  fields: {
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
+    note: smallLineField(t("field.text")),
+    featured: { kind: "toggle", label: t("field.title") },
+  },
+  defaults: {
+    title: "Fresh bread",
+    text: '<p>Baked each morning. <a href="https://example.com/">See the menu</a>.</p>',
+    note: "From £2.50",
+    featured: false,
+  },
+  ownSurface: [
+    { draws: "flipped", when: { featured: true } },
+    { draws: "flipped", whenParent: { reversed: true } },
+    { draws: "turns", whenParent: { variant: "cards" } },
+    { draws: "turns", whenParent: { turned: true } },
+  ],
+  render: ({ values, context }) => {
+    const { layout } = useCardsItems();
+    const reversed = values.featured || layout === "reversed";
+    const colours = cardColours(layout === "cards" && !reversed);
+    // The page's name for its own colours isn't known to a component yet (#1592), so the example
+    // flips a card on the page's colours only.
+    const flipped = reversed ? { "data-theme": INVERSE_THEME } : {};
+    return (
+      <div
+        className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${reversed ? "bg-base-100 text-base-content" : colours.card}`}
+        {...flipped}
+      >
+        <TextGroundContext value={colours.ground}>
+          <LucideIcon name="wheat" className={`size-8 shrink-0 ${colours.mark}`.trim()} />
+          <SectionTitle size="small">{values.title}</SectionTitle>
+          <SmallLine text={values.note} />
+          <p className={colours.muted}>4.9 out of 5</p>
+          <BodyText>{values.text}</BodyText>
+          <ButtonLink
+            label="Order now"
+            link={{ kind: "url", href: "https://example.com/" }}
+            context={context}
+            kind="outline"
+            className={colours.button}
+          />
+        </TextGroundContext>
+      </div>
+    );
+  },
+});
+
+const turningCards = defineSection({
+  label: t("section.features"),
+  icon: "star",
+  name: "turning-cards",
+  variants: optionsOf("field.featuresLayout.", LAYOUTS),
+  fields: {
+    title: TITLE_FIELD,
+    text: TEXT_FIELD,
+    items: { kind: "slot", label: t("field.features"), allow: ["TurningCard"] },
+    turned: { kind: "toggle", label: t("field.title") },
+    reversed: { kind: "toggle", label: t("field.title") },
+  },
+  defaults: {
+    contentWidth: "wide",
+    title: "What we bake",
+    text: "<p>Something for every morning.</p>",
+    items: [],
+    turned: false,
+    reversed: false,
+  },
+  render: ({ values, slots }) => {
+    const Items = slots.items;
+    const layout = values.reversed ? "reversed" : values.turned ? "cards" : values.variant;
+    const turns = layout === "cards" ? ` ${CARD_TURNS_CLASS}` : "";
+    return (
+      <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
+        <SectionHeader title={values.title} text={values.text} align="narrow" />
+        <CardsItems layout={layout} hover="">
+          <Items className={`${CARD_ROWS.threeGap6}${turns}`} />
+        </CardsItems>
+      </div>
+    );
+  },
+});
+
+/** The example's family, as a catalogue family is listed. */
+export const turningCardsComponents = { TurningCards: turningCards, TurningCard: turningCard };

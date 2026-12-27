@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { atLevel } from "@webforge/editor-ui/simple-mode";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
@@ -57,6 +58,7 @@ const meta = {
   args: {
     id: "field-colour",
     labelId: "field-colour-label",
+    name: "color",
     field: {
       kind: "color",
       label: "Text colour",
@@ -144,4 +146,54 @@ export const AddToYourColoursSavingFirst: Story = {
     canvasElement.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
   },
+};
+
+const LEVELS = [
+  { level: "Simple", At: atLevel("simple") },
+  { level: "Advanced", At: atLevel("advanced") },
+] as const;
+const BACKGROUNDS = [
+  { label: "Theme's", value: "theme" },
+  { label: "Surface", value: "base-100" },
+  { label: "Darkest surface", value: "base-300" },
+  { label: "Neutral", value: "neutral" },
+];
+const OF_A_SECTION = [
+  { name: "lookBackground", label: "Background", value: "base-300", options: BACKGROUNDS },
+  { name: "lookBorderColor", label: "Border colour", value: "base-300", options: BACKGROUNDS },
+  { name: "lookTitleColor", label: "Title colour", value: "base-300", options: BACKGROUNDS },
+];
+
+/**
+ * One pale colour as a section's background, its border and its title, in Simple and Advanced mode
+ * (#2945): only the title is text, so only it warns.
+ */
+export const OnlyTextWarns: Story = {
+  render: () => (
+    <div className="flex gap-4">
+      {LEVELS.map(({ level, At }) => (
+        <At key={level}>
+          <div className="flex w-60 flex-col gap-3 border border-border-strong bg-panel p-2">
+            <span className="text-xs">{level}</span>
+            {OF_A_SECTION.map(({ name, label, value, options }) => (
+              <div key={name} className="flex flex-col gap-1">
+                <span id={`${level}-${name}-label`} className="text-xs text-muted-foreground">
+                  {label}
+                </span>
+                <Simple
+                  id={`${level}-${name}`}
+                  labelId={`${level}-${name}-label`}
+                  name={name}
+                  field={{ kind: "color", label, options }}
+                  value={value}
+                  onChange={() => undefined}
+                  onCommit={() => undefined}
+                />
+              </div>
+            ))}
+          </div>
+        </At>
+      ))}
+    </div>
+  ),
 };
