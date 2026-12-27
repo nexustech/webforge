@@ -9,6 +9,13 @@ export const features = {
   "field.featuresLayout.cards": "Cards",
   "field.featuresLayout.centred": "Centred icons",
   "field.featuresLayout.list": "List",
+  "field.featuresLayout.rows": "Rows",
+  // An image for each feature, beside its text, in the Rows layout (#1635).
+  "field.featureImage.help":
+    "Shown in the Rows layout only, beside the text, in place of the icon.",
+  "field.firstImageRight": "First image on the right",
+  "field.firstImageRight.help":
+    "The images take turns on the left and the right. On a phone each one is above its text.",
   "field.cardHeight": "Card height",
   "field.cardHeight.help": "Every card as tall as the tallest, or each as tall as its own text",
   "field.cardHeight.same": "Same height",

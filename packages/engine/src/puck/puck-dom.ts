@@ -9,7 +9,13 @@
  * `@webforge/engine/puck-dom` (A20).
  */
 
-import { HIDDEN_ATTRIBUTE, TURNED_CARD_CLASS, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
+import {
+  HIDDEN_ATTRIBUTE,
+  PICTURE_PLACE_CLASS,
+  PICTURE_ROW_CLASS,
+  TURNED_CARD_CLASS,
+  UNPUBLISHED_BADGE_CLASS,
+} from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
 export { drawnHintBox } from "./canvas-hint.js";
@@ -69,6 +75,16 @@ const SEEN = `:not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
  * being dragged: so while it's held, that card and the rest have the colours they'd drop in.
  */
 export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS})${SEEN}`;
+
+/**
+ * A child of a list on the canvas that holds a row with a picture (#1635), for the canvas's CSS
+ * (`themeCss`'s `pictureRows`): Puck's wrapper of one that a visitor would see, told as {@link
+ * CANVAS_TURNING_CARD} tells it. The rows with a place for a picture, shown while none has one, are
+ * counted among themselves.
+ */
+export const CANVAS_PICTURE_ROWS = [PICTURE_ROW_CLASS, PICTURE_PLACE_CLASS].map(
+  (row) => `:has(> .${row})${SEEN}`,
+);
 
 /** Any component's wrapper on the canvas. */
 export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;

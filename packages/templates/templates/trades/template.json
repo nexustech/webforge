@@ -3,7 +3,7 @@
   "category": "trades",
   "example": true,
   "site": {
-    "formatVersion": 26,
+    "formatVersion": 27,
     "settings": {
       "general": {
         "name": "Brightside Electrical",

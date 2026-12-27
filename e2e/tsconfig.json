@@ -13,6 +13,7 @@
     "perf",
     "visual",
     "card-rows.ts",
+    "feature-rows.ts",
     "cdp-app.ts",
     "no-motion.ts",
     "processes.ts",

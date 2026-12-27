@@ -5,6 +5,9 @@ import {
   INVERSE_THEME,
   type Oklch,
   PAGE_PALETTE_CLASS,
+  PICTURE_ROW_CLASS,
+  PICTURE_ROWS_CLASS,
+  PICTURE_ROWS_RIGHT_CLASS,
   SHADE_STEPS,
   type ThemeTokens,
   TURNED_CARD_CLASS,
@@ -750,6 +753,25 @@ describe("themeCss (2.1)", () => {
     expect(site).toContain(
       "background-color: var(--wf-turn, var(--color-base-200)) !important;\n  color: var(--wf-turn-text, var(--color-base-content));",
     );
+  });
+
+  it("puts every other row's picture on the right, the canvas's rows only when asked (#1635)", () => {
+    const wrapper = ":has(> .a-row)";
+    const right = (which: string, row: string) =>
+      `  & > :nth-child(${which} of ${row}) {\n    --wf-picture-side: 1;\n  }`;
+    const list = (css: string, name: string) => css.split(`@utility ${name} {`)[1]?.split("\n}")[0];
+    const site = themeCss(DEFAULT_THEME);
+    const canvas = themeCss(DEFAULT_THEME, { pictureRows: [wrapper] });
+    for (const [name, which] of [
+      [PICTURE_ROWS_CLASS, "even"],
+      [PICTURE_ROWS_RIGHT_CLASS, "odd"],
+    ] as const) {
+      expect(list(site, name)).toBe(`\n${right(which, `.${PICTURE_ROW_CLASS}`)}`);
+      // A rule of its own: a browser that can't read `:has()` keeps the site's.
+      expect(list(canvas, name)).toBe(
+        `\n${right(which, `.${PICTURE_ROW_CLASS}`)}\n${right(which, wrapper)}`,
+      );
+    }
   });
 
   it("draws a list's ticks in browsers that know only the prefixed mask too (#1589)", () => {

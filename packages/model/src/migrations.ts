@@ -51,6 +51,7 @@ export type SiteMigration = (site: RawSite) => RawSite;
 export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   24: themeAnimations,
   25: siteComponents,
+  26: featureRows,
 };
 
 /**
@@ -70,6 +71,15 @@ function themeAnimations(site: RawSite): RawSite {
  */
 function siteComponents(site: RawSite): RawSite {
   return { components: {}, ...site, formatVersion: 26 };
+}
+
+/**
+ * Format 26 → 27 (#1635): a Features section's layout may be `rows`. No older site has it, so
+ * nothing changes but the version: a build that reads only format 26 refuses a site with it as from
+ * a newer version, rather than draw the rows as cards.
+ */
+function featureRows(site: RawSite): RawSite {
+  return { ...site, formatVersion: 27 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

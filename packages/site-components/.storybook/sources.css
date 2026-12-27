@@ -63,3 +63,5 @@
 @source inline("{wf-card-turns,wf-turned-card}");
 /* And a card in the page's palette, text with ticks and a row for one plan (#1589, #1592). */
 @source inline("{wf-page-palette,wf-ticks,wf-one-plan}");
+/* And rows whose pictures take turns on each side (#1635). */
+@source inline("{wf-picture-rows,wf-picture-rows-right,wf-picture-row,wf-picture-place}");

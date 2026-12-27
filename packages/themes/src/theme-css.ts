@@ -10,6 +10,9 @@ import {
   ONE_PLAN_CLASS,
   OWN_COLOR_PREFIX,
   PAGE_PALETTE_CLASS,
+  PICTURE_ROW_CLASS,
+  PICTURE_ROWS_CLASS,
+  PICTURE_ROWS_RIGHT_CLASS,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,
@@ -506,6 +509,27 @@ function cardTurnRules(turningCards: readonly string[]): string[] {
   ];
 }
 
+/**
+ * Rows whose pictures take turns on the left and the right (#1635), as utilities, so they're in the
+ * stylesheet only where a page has such rows. The list says which of its rows with a picture
+ * (`wf-picture-row`) have it on the right, by `--wf-picture-side`, the picture's `order`: a row
+ * without one isn't counted, so no two in turn are on the same side. `pictureRows` are more
+ * selectors of such a row, besides the site's own: the canvas's, where the list's child is Puck's
+ * wrapper. In a browser without `:nth-child(… of …)` every picture is on the left.
+ */
+function pictureRowRules(pictureRows: readonly string[]): string[] {
+  const right = (name: string, which: "even" | "odd") => [
+    `@utility ${name} {`,
+    ...[`.${PICTURE_ROW_CLASS}`, ...pictureRows].flatMap((row) => [
+      `  & > :nth-child(${which} of ${row}) {`,
+      "    --wf-picture-side: 1;",
+      "  }",
+    ]),
+    "}",
+  ];
+  return [...right(PICTURE_ROWS_CLASS, "even"), ...right(PICTURE_ROWS_RIGHT_CLASS, "odd")];
+}
+
 /** Lucide's tick (ISC), as a mask: only its shape counts, so it's in whatever colour is behind it. */
 const TICK =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")";
@@ -761,6 +785,11 @@ export type ThemeCssOptions = {
    */
   readonly turningCards?: readonly string[];
   /**
+   * More selectors of a row with a picture (#1635), besides the site's own (`.wf-picture-row`): the
+   * canvas's CSS gives the engine's (`CANVAS_PICTURE_ROWS`).
+   */
+  readonly pictureRows?: readonly string[];
+  /**
    * More selectors of a row's child that a visitor sees (#1589), besides the site's own, whose
    * every child is one: the canvas's CSS gives the engine's (`CANVAS_SHOWN_CARD`).
    */
@@ -851,6 +880,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "}",
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
+    ...pictureRowRules(options.pictureRows ?? []),
     ...LINKS_AS_TEXT_RULE,
     ...TICK_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),

@@ -41,6 +41,11 @@ export type SiteCssOptions = {
    */
   readonly turningCards?: readonly string[];
   /**
+   * More selectors of a row with a picture, besides the exported page's: the canvas's, for the
+   * canvas's CSS only (`themeCss`'s `pictureRows`, #1635).
+   */
+  readonly pictureRows?: readonly string[];
+  /**
    * More selectors of a row's child that a visitor sees, besides the exported page's: the canvas's,
    * for the canvas's CSS only (`themeCss`'s `shownCards`, #1589).
    */
@@ -137,6 +142,7 @@ export function siteStylesheetSource(
     themeCss(options.theme, {
       ...(options.evenSections === undefined ? {} : { evenSections: options.evenSections }),
       ...(options.turningCards === undefined ? {} : { turningCards: options.turningCards }),
+      ...(options.pictureRows === undefined ? {} : { pictureRows: options.pictureRows }),
       ...(options.shownCards === undefined ? {} : { shownCards: options.shownCards }),
       ...(options.emptyTexts === undefined ? {} : { emptyTexts: options.emptyTexts }),
     }),

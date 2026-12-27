@@ -3,7 +3,7 @@
   "category": "food",
   "example": true,
   "site": {
-    "formatVersion": 26,
+    "formatVersion": 27,
     "settings": {
       "general": {
         "name": "The Copper Kettle",

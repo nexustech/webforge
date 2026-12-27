@@ -38,6 +38,14 @@ export const PLACES: readonly Place[] = [
   narrower("Hero half"),
   narrower("Hero half, Whole screen"),
   { ...narrower("Hero inset"), behind: true },
+  narrower("Hero beside, browser"),
+  narrower("Hero beside, phone"),
+  narrower("Hero centred, Full, phone"),
+  narrower("Image, Wide section, browser"),
+  narrower("Image, Wide section, phone"),
+  narrower("Rows, Wide"),
+  narrower("Rows, Wide, browser"),
+  narrower("Rows, Full, phone"),
   narrower("Text and image, Narrow"),
   narrower("Text and image, Wide"),
   narrower("Text and image, Full"),
@@ -65,7 +73,16 @@ const node = (type: string, props: Readonly<Record<string, unknown>>) =>
 
 const section = (contentWidth: string, ...content: NodeDoc[]) =>
   node("Section", { contentWidth, content });
-const image = (alt: string, width = "full") => node("Image", { image: photo(alt), width });
+const image = (alt: string, width = "full", frame = "none") =>
+  node("Image", { image: photo(alt), width, frame });
+/** Features in rows (#1635), of one feature with the image. */
+const rows = (alt: string, contentWidth: string, frame: string) =>
+  node("Features", {
+    variant: "rows",
+    contentWidth,
+    frame,
+    items: [node("Feature", { title: "Bread", image: photo(alt) })],
+  });
 const carousel = (variant: string, alt: string) =>
   node("Carousel", { variant, slides: [node("CarouselSlide", { image: photo(alt) })] });
 const columns = (first: NodeDoc) =>
@@ -97,9 +114,17 @@ const CONTENT: readonly NodeDoc[] = [
   hero("split", "wide", "Hero half", { imageFit: "half" }),
   hero("split", "wide", "Hero half, Whole screen", { imageFit: "half", height: "screen" }),
   hero("background", "wide", "Hero inset", { imageFit: "inset" }),
+  hero("split", "wide", "Hero beside, browser", { frame: "browser" }),
+  hero("split", "wide", "Hero beside, phone", { frame: "phone" }),
+  hero("centred", "full", "Hero centred, Full, phone", { frame: "phone" }),
   image("Image, no section"),
   section("full", image("Image, Full section")),
   section("wide", image("Image, Wide section")),
+  section("wide", image("Image, Wide section, browser", "full", "browser")),
+  section("wide", image("Image, Wide section, phone", "full", "phone")),
+  rows("Rows, Wide", "wide", "none"),
+  rows("Rows, Wide, browser", "wide", "browser"),
+  rows("Rows, Full, phone", "full", "phone"),
   section("full", columns(image("Image, columns, Full"))),
   section("full", image("Image, medium, Full", "medium")),
   section("full", carousel("images", "Carousel, Full section")),

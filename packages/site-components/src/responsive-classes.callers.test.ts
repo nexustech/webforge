@@ -251,7 +251,9 @@ describe("the classes of a value set per device (#2196)", () => {
           "Columns.lastFirst",
           "Icon.size",
         ],
-        "ranges": [],
+        "ranges": [
+          "Features.hover",
+        ],
         "shared": true,
       }
     `);

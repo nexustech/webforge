@@ -99,3 +99,79 @@ export const FitTheText: Story = { args: { nodes: [cards(4, "fit")] } };
 export const EveryCount: Story = {
   args: { nodes: [1, 2, 3, 4, 5, 6, 7].map((count) => cards(count)) },
 };
+
+const IMAGES: readonly (string | undefined)[] = ["landscape", undefined, "portrait", "photo"];
+
+/** Rows (#1635): four features, three with an image, whose sides take turns past the one without. */
+const rows = (id: string, props: Record<string, unknown> = {}, images = IMAGES) => ({
+  type: "Features",
+  props: {
+    id,
+    ...siteLibrary.components.Features?.defaults,
+    variant: "rows",
+    items: images.map((mediaId, index) => ({
+      type: "Feature",
+      props: {
+        id: `${id}-${index}`,
+        icon: "clock",
+        title: ["Order online", "Open early", "Collect in the shop", "Pay as you like"][index],
+        text: TEXTS[index % TEXTS.length],
+        ...(mediaId === undefined ? {} : { image: { mediaId } }),
+      },
+    })),
+    ...props,
+  },
+});
+
+/** An image beside each feature's text, the first on the left; a feature without one goes across. */
+export const Rows: Story = { tags: ["tablet"], args: { nodes: [rows("rows")] } };
+
+/** The first image on the right, each in a browser window, a whole page's cut square (#1636). */
+export const RowsInBrowserWindows: Story = {
+  tags: ["tablet"],
+  args: {
+    nodes: [
+      rows("rows-browser", { frame: "browser", firstImageRight: true }, ["screen", "longPage"]),
+    ],
+  },
+};
+
+/** Each image in a phone, in reversed colours, at the content width Narrow. */
+export const RowsInPhones: Story = {
+  args: {
+    nodes: [
+      rows("rows-phone", { frame: "phone", colors: "inverse", contentWidth: "narrow" }, [
+        "phoneScreen",
+        "screen",
+      ]),
+    ],
+  },
+};
+
+/** The longest words, which break rather than run under the image. */
+export const RowsLongWords: Story = {
+  tags: ["tablet"],
+  args: {
+    nodes: [
+      {
+        type: "Features",
+        props: {
+          id: "rows-long",
+          variant: "rows",
+          title: "Handwerksbäckereiengenossenschaft",
+          contentWidth: "narrow",
+          items: ["landscape", undefined].map((mediaId, index) => ({
+            type: "Feature",
+            props: {
+              id: `rows-long-${index}`,
+              icon: "clock",
+              title: "Geschwindigkeitsbegrenzungsverordnung",
+              text: "<p>Donaudampfschifffahrtsgesellschaftskapitänsmütze und mehr.</p>",
+              ...(mediaId === undefined ? {} : { image: { mediaId } }),
+            },
+          })),
+        },
+      },
+    ],
+  },
+};

@@ -1,6 +1,7 @@
 import {
   CANVAS_EMPTY_TEXT,
   CANVAS_EVEN_SECTIONS,
+  CANVAS_PICTURE_ROWS,
   CANVAS_SHOWN_CARD,
   CANVAS_TURNING_CARD,
 } from "@webforge/engine/puck-dom";
@@ -49,6 +50,7 @@ export function createCompileCss(
         fonts: fontsOf(job),
         evenSections: [CANVAS_EVEN_SECTIONS],
         turningCards: [CANVAS_TURNING_CARD],
+        pictureRows: CANVAS_PICTURE_ROWS,
         shownCards: [CANVAS_SHOWN_CARD],
         emptyTexts: [CANVAS_EMPTY_TEXT],
         keptVariables: job.variables ?? [],

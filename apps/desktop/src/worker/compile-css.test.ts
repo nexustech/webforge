@@ -1,13 +1,18 @@
 import {
   CANVAS_EMPTY_TEXT,
   CANVAS_EVEN_SECTIONS,
+  CANVAS_PICTURE_ROWS,
   CANVAS_SHOWN_CARD,
   CANVAS_TURNING_CARD,
 } from "@webforge/engine/puck-dom";
 import {
   CARD_TURNS_CLASS,
   DEFAULT_THEME,
+  escapeRegExp,
   ONE_PLAN_CLASS,
+  PICTURE_ROW_CLASS,
+  PICTURE_ROWS_CLASS,
+  PICTURE_ROWS_RIGHT_CLASS,
   TURNED_CARD_CLASS,
 } from "@webforge/model";
 import {
@@ -112,7 +117,7 @@ describe("compileCss", () => {
   );
 
   it(
-    "gives the canvas's turning cards their colours, in Puck's wrappers, and a single plan its width, only where a row has them (#1641, #1589)",
+    "gives the canvas's turning cards their colours, in Puck's wrappers, a single plan its width and rows' pictures their sides, only where a row has them (#1641, #1589, #1635)",
     async () => {
       const compiled = async (candidates: string[]) => {
         const outcome = await compileCss(
@@ -126,13 +131,27 @@ describe("compileCss", () => {
         );
         return outcome.type === "css" ? outcome.css.replace(/\s+/g, "") : "";
       };
-      const css = await compiled([CARD_TURNS_CLASS, TURNED_CARD_CLASS, ONE_PLAN_CLASS]);
+      const css = await compiled([
+        CARD_TURNS_CLASS,
+        TURNED_CARD_CLASS,
+        ONE_PLAN_CLASS,
+        PICTURE_ROWS_CLASS,
+        PICTURE_ROWS_RIGHT_CLASS,
+      ]);
       // Without its spaces, which Tailwind writes its own way.
       expect(css).toContain(`:nth-child(3n+1of${CANVAS_TURNING_CARD.replace(/\s/g, "")})`);
       expect(css).toContain(`:nth-child(3n+1of.${TURNED_CARD_CLASS})`);
       expect(css).toContain(`:nth-last-child(1of${CANVAS_SHOWN_CARD.replace(/\s/g, "")})`);
       expect(css).toContain(CANVAS_EMPTY_TEXT.replace(/\s/g, ""));
+      expect(CANVAS_PICTURE_ROWS).toHaveLength(2);
+      for (const row of [`.${PICTURE_ROW_CLASS}`, ...CANVAS_PICTURE_ROWS]) {
+        const selector = row.replace(/\s/g, "");
+        // Tailwind writes `even` as `2n`.
+        expect(css).toMatch(new RegExp(`nth-child\\((2n|even)of${escapeRegExp(selector)}\\)`));
+        expect(css).toMatch(new RegExp(`nth-child\\((2n\\+1|odd)of${escapeRegExp(selector)}\\)`));
+      }
       const without = await compiled(["text-body"]);
+      expect(without).not.toContain("--wf-picture-side");
       expect(without).not.toContain("--wf-turn");
       expect(without).not.toContain(ONE_PLAN_CLASS);
     },

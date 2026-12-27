@@ -5,6 +5,8 @@ import puckCss from "@puckeditor/core/puck.css?raw";
 import {
   DEFAULT_THEME,
   type PageDoc,
+  PICTURE_PLACE_CLASS,
+  PICTURE_ROW_CLASS,
   TURNED_CARD_CLASS,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
@@ -28,6 +30,7 @@ import {
   ACTIONS_OVERLAY,
   CANVAS,
   CANVAS_EVEN_SECTIONS,
+  CANVAS_PICTURE_ROWS,
   CANVAS_ROOT,
   CANVAS_SHOWN_CARD,
   CANVAS_TURNING_CARD,
@@ -431,7 +434,10 @@ describe("the canvas's main heading, with a component of the site's own (C5, #21
 describe("the canvas's cards that take turns (#1641)", () => {
   /** A card drawn by a view of its own, as Webforge's are: its root takes no attribute of Puck's. */
   function CardView({ text }: { readonly text: ReactNode }) {
-    return <div className={text === "featured" ? "card" : `card ${TURNED_CARD_CLASS}`}>{text}</div>;
+    // A row with a picture is told as a card that takes a turn is (#1635): "d" has a place for one.
+    const picture = text === "d" ? PICTURE_PLACE_CLASS : PICTURE_ROW_CLASS;
+    const turns = `card ${TURNED_CARD_CLASS} ${picture}`;
+    return <div className={text === "featured" ? "card" : turns}>{text}</div>;
   }
 
   it("are Puck's wrappers of the cards that take one, the hidden and the others left out", async () => {
@@ -509,6 +515,14 @@ describe("the canvas's cards that take turns (#1641)", () => {
     place.setAttribute("data-dnd-placeholder", "");
     held?.after(place);
     expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
+    // Rows with a picture, and with a place for one, each counted by themselves (#1635).
+    expect(
+      CANVAS_PICTURE_ROWS.map((row) =>
+        [...element.querySelectorAll(`.row > ${row}`)].map(
+          (wrapper) => wrapper.querySelector(".card")?.textContent,
+        ),
+      ),
+    ).toEqual([["a", "b", "c"], ["d"]]);
     // Those a visitor sees, for a row that draws a single one differently (#1589): neither the
     // unpublished one nor the copy, which left in would make two of one.
     expect(
