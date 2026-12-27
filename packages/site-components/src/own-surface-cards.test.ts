@@ -1,4 +1,9 @@
-import { INVERSE_THEME, type NodeDoc, TURNED_CARD_CLASS } from "@webforge/model";
+import {
+  INVERSE_THEME,
+  type NodeDoc,
+  PAGE_PALETTE_CLASS,
+  TURNED_CARD_CLASS,
+} from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { expect, it } from "vitest";
 import { turningCardsComponents } from "./card-colours.example.js";
@@ -52,10 +57,15 @@ const choicesOf = (fields: ComponentDef["fields"]): Values[] => [
   }),
 ];
 
-/** `def` in each of its layouts, with each choice of its other settings, one at a time. */
-function rowsOf({ fields: { variant, ...others } }: ComponentDef): Values[] {
-  const layouts = variant === undefined ? [{}] : choicesOf({ variant }).slice(1);
-  return layouts.flatMap((layout) => choicesOf(others).map((own) => ({ ...own, ...layout })));
+/** `def` in each of its layouts, on the page and Reversed, with each choice of its others in turn. */
+function rowsOf({ fields: { variant, colors, ...others } }: ComponentDef): Values[] {
+  const each = (field: ComponentDef["fields"][string] | undefined, name: string) =>
+    field === undefined ? [{}] : choicesOf({ [name]: field }).slice(1);
+  return each(variant, "variant").flatMap((layout) =>
+    each(colors, "colors").flatMap((palette) =>
+      choicesOf(others).map((own) => ({ ...own, ...palette, ...layout })),
+    ),
+  );
 }
 
 /** Each card in a row that holds its kind, however the row is set, and each element alone. */
@@ -94,7 +104,12 @@ it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (_t
     const says = ownSurfaceOf(facts, node, row) === "flipped";
     // In the row only: a Reversed section carries the other palette itself, on its outer element.
     const within = row === undefined ? html : html.firstElementChild;
-    expect(within?.querySelector(`[data-theme="${INVERSE_THEME}"]`) != null, what).toBe(says);
+    // The other palette: the reversed one on the page, the page's in a Reversed section (#1592).
+    const other =
+      row?.props.colors === "inverse"
+        ? `.${PAGE_PALETTE_CLASS}`
+        : `[data-theme="${INVERSE_THEME}"]`;
+    expect(within?.querySelector(other) != null, what).toBe(says);
     for (const card of html.querySelectorAll(`.${TURNED_CARD_CLASS}`)) {
       // Neither a fade nor the main colour can be read on all three colours (`cardColours`).
       const faint = [...card.querySelectorAll("*")].filter((each) =>

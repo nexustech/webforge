@@ -1,5 +1,5 @@
 import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
-import { BODY_TEXT_CLASSES, HOLE_ATTRIBUTE } from "@webforge/site-components/testing";
+import { BODY_TEXT_CLASSES, HOLE_ATTRIBUTE, NO_FIELD } from "@webforge/site-components/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readComponent } from "./host.js";
@@ -39,9 +39,9 @@ describe("what a component has only a place for (#2163)", () => {
     );
   });
 
-  it("is undefined while it's empty: a picture keeps a place no field has, a link its text", () => {
+  it("is undefined while it's empty: a picture and a link keep a place no field has", () => {
     expect(drawn({ blurb: false, photo: false, more: false })).toBe(
-      `<img ${HOLE_ATTRIBUTE}="-" class="w-full" sizes="50vw"/><a class="btn">Read more</a>`,
+      `<img ${HOLE_ATTRIBUTE}="${NO_FIELD}" class="w-full" sizes="50vw"/><a ${HOLE_ATTRIBUTE}="${NO_FIELD}" class="btn">Read more</a>`,
     );
   });
 

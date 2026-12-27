@@ -15,6 +15,7 @@ import { NO_BANNER_SITE } from "./no-banner.js";
 import { OWN_COMPONENT_SITE } from "./own-component.js";
 import { PAGE_FOOT_SITE } from "./page-foot.js";
 import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
+import { PRICING_SITE } from "./pricing.js";
 import type { FixtureSite } from "./site.js";
 import { TEMPLATES_SITE } from "./templates.js";
 
@@ -36,6 +37,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   PAGE_FOOT_SITE,
   CARD_ROWS_SITE,
   PICTURE_WIDTHS_SITE,
+  PRICING_SITE,
   CAROUSEL_SITE,
   HIDING_HEADER_SITE,
   ANIMATED_SITE,

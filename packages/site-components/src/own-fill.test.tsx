@@ -162,9 +162,43 @@ describe("a link in a component's drawing (#2163)", () => {
     expect(filled(LINK, { more })).not.toContain("<script");
   });
 
-  it("shows what's in it, going nowhere, while it's empty", () => {
-    expect(filled(LINK)).toBe('<a class="btn">Go</a>');
-    expect(filled(LINK, { more: "" })).toBe('<a class="btn">Go</a>');
+  it("shows what's in it while it's empty, without the look of a link", () => {
+    const card = (own: string) => `<a data-wf-field="more" class="${own}">Go</a>`;
+    expect(filled(card("card link link-primary hover:underline group-hover:p-2 p-4"))).toBe(
+      '<a class="card p-4">Go</a>',
+    );
+    // As the component was drawn, with no place in it: it was told there's no link.
+    expect(filled('<a class="underline font-bold">Go</a>')).toBe('<a class="font-bold">Go</a>');
+    expect(filled('<a href="#more" class="underline">Go</a>')).toContain('class="underline"');
+  });
+
+  it("isn't on the website as a button while it's empty, and is greyed on the canvas (#1256)", () => {
+    const button = '<a data-wf-field="-" class="btn btn-primary">Go <b>now</b></a>';
+    const elementHint = (missing: string) => `[${missing}]`;
+    expect(filled(`<p>Hi</p>${button}<p>Bye</p>`)).toBe("<p>Hi</p><p>Bye</p>");
+    expect(filled(button)).toBe("empty");
+    expect(filled(button, {}, { elementHint })).toMatch(
+      /^<a class="btn[^"]* btn-disabled" aria-disabled="true">.*<\/a><span class="[^"]+">\[buttonLink\]<\/span>$/,
+    );
+    // One the component wrote itself has no field to choose a link in, whatever it had written.
+    for (const own of ['<a class="btn">Go</a>', '<a href="https://x.example" class="btn">Go</a>']) {
+      expect(filled(own, {}, { elementHint })).toBe(
+        '<a class="btn btn-disabled" aria-disabled="true">Go</a>',
+      );
+      expect(filled(own)).toBe("empty");
+    }
+    // Its link just cleared, before the component is drawn again.
+    expect(filled(LINK, { more: "" })).toContain('aria-disabled="true"');
+    // One that goes somewhere stays, and so does a link inside a button, which the cleaning parts.
+    const mail = '<a href="mailto:x@example.com" class="btn">Mail</a>';
+    expect(filled(`${button}${mail}`)).toBe(mail);
+    expect(filled('<a class="btn">Go <a>in</a> now</a><p>Bye</p>')).toBe("<a>in</a> now<p>Bye</p>");
+    // Deeper, the cleaning leaves it there: the button goes with all that's in it, and no more.
+    const deep = `<a class="btn"><div><div>Go ${mail}</div></div></a>`;
+    expect(filled(`<p>Hi</p>${deep}<p>Bye</p>`)).toBe("<p>Hi</p><p>Bye</p>");
+    expect(filled(`<a class="card"><div>${button}Hi</div></a>`)).toBe(
+      '<a class="card"><div>Hi</div></a>',
+    );
   });
 });
 

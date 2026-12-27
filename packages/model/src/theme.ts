@@ -228,6 +228,22 @@ export const TURNED_CARD_CLASS = "wf-turned-card";
 export const LINKS_AS_TEXT_CLASS = "wf-links-as-text";
 
 /**
+ * The class that gives a card in a *Reversed* section the page's own palette (#1592), as
+ * `data-theme` gives one on the page the reversed palette ({@link INVERSE_THEME}): its colours
+ * only. The theme's own name wouldn't do: it sets a hover's speed and easing back too.
+ */
+export const PAGE_PALETTE_CLASS = "wf-page-palette";
+
+/** The class on running text whose bulleted lists have ticks for bullets (#1589, `useMark`). */
+export const TICKS_CLASS = "wf-ticks";
+
+/**
+ * The class on a row of plans that draws a single one as wide as the section (#1589), its details
+ * (`site-pricing-details`) beside the rest of it.
+ */
+export const ONE_PLAN_CLASS = "wf-one-plan";
+
+/**
  * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
  * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).
  */

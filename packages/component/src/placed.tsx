@@ -27,7 +27,10 @@ export function placedOf(kind: PlacedKind, name: string): object {
  */
 const HOLE = "data-wf-field";
 
-/** An empty picture's name, which no field can have: the editor shows its hint there. */
+/**
+ * What an empty picture or link names, which no field can be called: the editor shows its hint
+ * there. site-components' `NO_FIELD`, which a test holds equal.
+ */
 const NO_FIELD = "-";
 
 /** The attribute for `value`, which `helper` takes only from a field of `kind`. */
@@ -79,7 +82,7 @@ export function PlacedLink({
   readonly className?: string;
   readonly children?: ReactNode;
 }) {
-  const hole = value === undefined ? {} : holeOf(value, "link", "Link");
+  const hole = value === undefined ? { [HOLE]: NO_FIELD } : holeOf(value, "link", "Link");
   return (
     <a {...hole} className={className}>
       {children}

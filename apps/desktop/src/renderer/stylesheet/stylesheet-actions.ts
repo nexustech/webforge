@@ -3,7 +3,7 @@ import { anchorFrom, type NodeAdvanced, type SiteDoc, siteToSnapshot } from "@we
 import { itemClassGroups, TEXT_GROUND_FIELDS } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
-import { classNames, groupsDrawn, type ItemCssApi } from "../editor/item-css.js";
+import { classNames, groupsDrawn, type ItemCssApi, imageSizes } from "../editor/item-css.js";
 import { elementName } from "../editor/labels.js";
 import { classesOfHtml, siteSelectors } from "../editor/site-css.js";
 
@@ -213,7 +213,8 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   const draw = async (drawn: SiteDoc, nodeId: string) => {
     const answer = await api.itemHtml({
       snapshot: siteToSnapshot(drawn, new Map()),
-      sizes: {},
+      // Or one of the site's own components with a picture is left out (#2163).
+      sizes: imageSizes(drawn),
       pageId,
       nodeId,
     });

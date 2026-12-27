@@ -153,7 +153,9 @@ function sectionsOf(
  * has nowhere for it, so its last one grows, its content in the middle.
  *
  * Coloured is anything but the page's own colour (`sectionGroundOf`), a section the theme stripes
- * (`striped`, every second one) included. None where the page ends in its own colour, which the
+ * (`striped`, every second one) included, and so is one of the site's own components, whose
+ * colour only its HTML knows (C5, #2163): but the space goes round it, never in it, where it would
+ * show as the page's colour. None where the page ends in its own colour, which the
  * space joins as it is; and none, so a strip stays, where the page can't be a column
  * ({@link keepsFlow}) or the first of the coloured sections has Space outside above it,
  * which moving it would replace. The export's pages and the canvas both take it from here.
@@ -167,12 +169,16 @@ export function spareHeightOf(
   const sections = sectionsOf(page.content, library, looks);
   const lastPlain = sections.findLastIndex(
     ({ def, values, at }) =>
-      sectionGroundOf(def, values).pageColoured && !(striped === true && at % 2 === 1),
+      def.stored === undefined &&
+      sectionGroundOf(def, values).pageColoured &&
+      !(striped === true && at % 2 === 1),
   );
   const last = sections.at(-1);
   const first = sections[lastPlain + 1];
   if (last === undefined || first === undefined) return undefined;
   if (sectionsKeepFlow(sections, page, library, context)) return undefined;
-  if (lastPlain === -1) return { section: last.id, grows: true };
+  if (lastPlain === -1) {
+    return last.def.stored === undefined ? { section: last.id, grows: true } : undefined;
+  }
   return holdsTop(first.values.margin) ? undefined : { section: first.id, grows: false };
 }

@@ -6,6 +6,7 @@ import {
   keepsFlow,
   type SpareHeight,
   spareHeightOf,
+  withoutUndrawn,
 } from "@webforge/site-components";
 import { COMPONENT, componentSelector, ROOT_DROP_ZONE } from "./puck-dom.js";
 import type { CanvasParts } from "./render-context-sources.js";
@@ -92,7 +93,9 @@ export function pageFootOf(
   parts: CanvasParts,
 ): string {
   // With a Blog's design round a post, which the layout holds and is the page's own (6.10a).
-  const content = composed.filter((node) => !AROUND_THE_PAGE.has(node.type));
+  const own = composed.filter((node) => !AROUND_THE_PAGE.has(node.type));
+  // A build leaves out one of the site's own components with nothing to show (C5, #2163).
+  const content = withoutUndrawn(own, library, parts.drawing);
   if (content.every((node) => BELOW_THE_FOOTER.has(node.type))) return "";
   const page = { content, header: layout.header, footer: layout.footer };
   const spare = spareHeightOf(page, library, parts);

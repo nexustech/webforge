@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { t } from "@webforge/i18n";
 import { eachNode, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { testImage } from "@webforge/model/testing";
 import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -18,9 +19,16 @@ const heading = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
   props: { id, text: "Opening times", ...props },
 });
 
-/** A session on a site whose home page has `nodes`, with `css` as its stylesheet and its theme's `looks`. */
-function setUp(nodes: NodeDoc[], css = "", looks: SiteDoc["theme"]["looks"] = undefined) {
-  const site: SiteDoc = structuredClone(starterSite());
+/**
+ * A session on a site whose home page has `nodes`, with `css` as its stylesheet, its theme's `looks`
+ * and the pictures in `media`.
+ */
+function setUp(
+  nodes: NodeDoc[],
+  css = "",
+  { looks, media = {} }: { looks?: SiteDoc["theme"]["looks"]; media?: SiteDoc["media"] } = {},
+) {
+  const site: SiteDoc = { ...structuredClone(starterSite()), media };
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("No home page");
   home.doc.content = nodes;
@@ -270,7 +278,7 @@ describe("moveLookToCss (CT-8)", () => {
     const move = (id: string, ...nodes: NodeDoc[]) => moveWith(undefined, id, ...nodes);
     /** The same, in a theme with `looks`. */
     const moveWith = async (looks: SiteDoc["theme"]["looks"], id: string, ...nodes: NodeDoc[]) => {
-      const { session, css } = setUp(nodes, "", looks);
+      const { session, css } = setUp(nodes, "", { looks });
       session.select(id);
       const done = await moveLookToCss(session, drawing);
       const site = session.history.document.getState();
@@ -355,6 +363,23 @@ describe("moveLookToCss (CT-8)", () => {
       const { done } = await move("s", section("s", picture, heading("a", BRAND)));
       expect(done).toMatchObject({ kept: 0 });
     });
+  });
+
+  it("sends the pictures the site has, or one of its own components with a picture is left out (#2163)", async () => {
+    const cake = testImage("cake");
+    const { session } = setUp([heading("hours", { lookBackground: "primary" })], "", {
+      media: { [cake.id]: cake },
+    });
+    session.select("hours");
+    const sent = api("bg-primary!");
+
+    await moveLookToCss(session, sent);
+
+    const { width, height } = cake;
+    // Each time: with its colours, and without them (#2974).
+    const sizes = vi.mocked(sent.itemHtml).mock.calls.map(([request]) => request.sizes);
+    expect(sizes.length).toBeGreaterThan(1);
+    for (const each of sizes) expect(each).toEqual({ cake: { width, height } });
   });
 
   it("says when there's no look of its own to move", async () => {

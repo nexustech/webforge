@@ -10,7 +10,11 @@ import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 
 /** The example section with one card, of `values`, in `layout`, as the export draws it. */
-function drawn(values: Readonly<Record<string, unknown>> = {}, layout = "cards") {
+function drawn(
+  values: Readonly<Record<string, unknown>> = {},
+  layout = "cards",
+  section: Readonly<Record<string, unknown>> = {},
+) {
   const { TurningCards, TurningCard } = turningCardsComponents;
   const card: NodeDoc = {
     type: "TurningCard",
@@ -20,7 +24,13 @@ function drawn(values: Readonly<Record<string, unknown>> = {}, layout = "cards")
     [
       {
         type: "TurningCards",
-        props: { ...TurningCards.defaults, variant: layout, items: [card], id: "cards" },
+        props: {
+          ...TurningCards.defaults,
+          ...section,
+          variant: layout,
+          items: [card],
+          id: "cards",
+        },
       },
     ],
     { components: turningCardsComponents },
@@ -30,7 +40,7 @@ function drawn(values: Readonly<Record<string, unknown>> = {}, layout = "cards")
 
 describe("cardColours (#1641)", () => {
   it("leaves a card that takes no turn as cards draw today", () => {
-    expect(cardColours(false)).toEqual({
+    expect(cardColours(false, "surface")).toEqual({
       card: "bg-base-200",
       mark: "text-primary",
       muted: "opacity-80",
@@ -41,6 +51,19 @@ describe("cardColours (#1641)", () => {
     expect(html).not.toContain(CARD_TURNS_CLASS);
     expect(html).not.toContain("wf-turned-card");
     expect(html).toContain('<p class="text-small opacity-80">From £2.50</p>');
+  });
+
+  it("doesn't fade a plain card's small line in a text colour the person chose for the section", () => {
+    const FADED = '<p class="text-small opacity-80">From £2.50</p>';
+    const FULL = '<p class="text-small">From £2.50</p>';
+    const photo = { backgroundImage: { mediaId: "photo", alt: "" }, backgroundOverlay: "neutral" };
+    for (const section of [{ lookColor: "primary" }, { ...photo, lookColor: "primary" }]) {
+      expect(drawn({}, "list", section)).toContain(FULL);
+    }
+    // A background of the section's own is behind the card, whose text is the page's colour.
+    expect(drawn({}, "list", { lookBackground: "accent" })).toContain(FADED);
+    // Nor does the colour reach into a card in the other palette, which sets its own.
+    expect(drawn({ featured: true }, "list", { lookColor: "primary" })).toContain(FADED);
   });
 
   it("draws all of a turned card in its text's colour, at full strength", () => {

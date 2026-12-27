@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 
 import type { NodeDoc } from "@webforge/model";
-import { EDITOR_RENDER_CONTEXT, siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import {
+  EDITOR_RENDER_CONTEXT,
+  siteLibrary,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyPageFootCss, pageFootCss, pageFootOf } from "./page-foot.js";
 import { splitRenderContext } from "./render-context-sources.js";
@@ -97,5 +102,17 @@ describe("pageFootOf (#2809)", () => {
     const moved = { section: "band", grows: false };
     expect(css([text("a"), band], { footer: buttons() })).toBe(pageFootCss(moved, true));
     expect(css([text("a"), band], { footer: buttons({ hidden: true }) })).toBe(pageFootCss(moved));
+  });
+
+  it("passes over one of the site's own sections with nothing to show, as a build does (#2163)", () => {
+    const own = testComponent("banner0000000000", { place: "section" });
+    const library = withStoredComponents(siteLibrary, [own]);
+    const layout = { header, footer };
+    const content = [...header, text("a"), node(own.type, "own"), ...footer];
+    const shown = (html: string) =>
+      pageFootOf(content, layout, library, { ...parts, drawing: () => ({ html }) });
+
+    expect(shown("<p>Hi</p>")).toBe(pageFootCss({ section: "own", grows: false }));
+    expect(shown("<p></p>")).toBe(pageFootCss({ section: "footer", grows: false }));
   });
 });
