@@ -190,6 +190,10 @@ test("a menu opened with a key shows its first item's tooltip, a field's Reset t
   await expect(reset).toBeFocused();
   await expect(reset).toHaveAttribute("aria-disabled", "true");
   await expect(openTooltip()).toHaveText("Already the default.");
+  // The tooltip, then the menu: Escape closes what opened last.
+  await page.keyboard.press("Escape");
+  await expect(openTooltip()).toHaveCount(0);
+  await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(perDevice).toBeFocused();
