@@ -205,7 +205,8 @@ export function ResetLook({
 /**
  * Each kind's node as its larger preview and the sample page draw it: the Add panel's sample node
  * (its defaults and sample, #1450), with a link on each button, so the theme's buttons show as on a
- * site, not greyed as one without a link (#1256). Made once, so kept.
+ * site, not greyed as one without a link (#1256), and its text under the title on, where that has a
+ * switch, so the subtitle's settings show what they change (#2947). Made once, so kept.
  */
 const previewNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc>>();
 
@@ -222,6 +223,9 @@ export function previewNode(library: ComponentLibrary, type: string): NodeDoc {
       library,
       sampleNode(library, type) ?? { type, props: { id: "preview" } },
     );
+    if (library.components[type]?.fields.showText?.kind === "toggle") {
+      node = { ...node, props: { ...node.props, showText: true } };
+    }
     nodes.set(type, node);
   }
   return node;

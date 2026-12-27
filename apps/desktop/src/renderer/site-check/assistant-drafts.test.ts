@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { ImageMeta, MediaId, PageId, SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
@@ -118,6 +118,19 @@ describe("Site Check's drafts by the assistant (#873)", () => {
       site: "Rise Bakery",
       page: { title: "Rise Bakery", text: "Our bread\nSourdough & rye, baked daily." },
     });
+  });
+
+  it("leaves out a section's text under its title while its switch is off (#1598)", () => {
+    const { site, home } = bakery();
+    const text = (showText: boolean) => {
+      const page = site.pages[home];
+      if (page === undefined) throw new Error("no home page");
+      const props = { id: "words", title: "Kind words", text: "<p>Since 2015.</p>", showText };
+      page.doc.content = [{ type: "Testimonials", props }];
+      return draftRequestFor({ kind: "description", pageId: home }, site, siteLibrary)?.page.text;
+    };
+    expect(text(false)).toBe("Kind words");
+    expect(text(true)).toBe("Kind words\nSince 2015.");
   });
 
   it("writes alt text from the file's name and the section's text, never the image", () => {

@@ -127,7 +127,7 @@ test("turns on a Testimonials' text under its title, typed over on the canvas (#
   await page.keyboard.type("Families since 2015.", { delay: 5 });
   await expect(text).toHaveText("Families since 2015.");
   // Something else selected ends the typing as one step (D1).
-  await selectSection(page);
+  await selectSection(page, canvas().locator(".site-faq"), "FAQ");
 
   await expect(steps()).toHaveText([
     "Edited Testimonials text",

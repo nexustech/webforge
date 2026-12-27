@@ -14,7 +14,7 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
-import type { ComponentLibrary } from "@webforge/site-components";
+import { type ComponentLibrary, fieldsHiddenBy } from "@webforge/site-components";
 import { DRAFT_TEXT_MAX, type DraftRequest } from "../../shared/ipc/assistant.js";
 import { assistantLabel } from "../assistant/index.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -49,15 +49,22 @@ function plain(html: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** The text of `nodes` and the elements in them, in order: what their text fields say. */
+/**
+ * The text of `nodes` and the elements in them, in order: what their text fields say, but for those
+ * a layout or a switch hides, which no visitor reads.
+ */
 function textOf(nodes: readonly NodeDoc[], library: ComponentLibrary, max: number): string {
   const lines: string[] = [];
   let length = 0;
   const walk = (list: readonly NodeDoc[]) => {
     for (const node of list) {
       if (length >= max || node.props.hidden === true) continue;
-      const fields = library.components[node.type]?.fields ?? {};
+      const def = library.components[node.type];
+      const fields = def?.fields ?? {};
+      const hidden =
+        def === undefined ? undefined : fieldsHiddenBy(def, { ...def.defaults, ...node.props });
       for (const [name, field] of Object.entries(fields)) {
+        if (hidden?.has(name) === true) continue;
         const value = node.props[name];
         if ((field.kind !== "text" && field.kind !== "richtext") || typeof value !== "string") {
           continue;
