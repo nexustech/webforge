@@ -125,16 +125,10 @@ const EVERYTHING = {
 /** Ticks for bullets, in lists in lists and beside other text; a numbered list keeps its numbers (#1589). */
 export const Ticks: Story = each({ listStyle: "ticks" }, { details: LISTS }, {}, {});
 
-/** One plan as wide as the section, its details beside its price (#1589). */
+/** One plan as wide as the section, its details beside its price; on Mobile, a card as any other (#1589). */
 export const OnePlanWide: Story = story(
   withOptions({ onePlanWide: true, listStyle: "ticks" }, { ...ALL[0], details: SHORT_LIST }),
 );
-
-/** The same on a phone, where it's a card as any other. */
-export const OnePlanOnAPhone: Story = {
-  ...OnePlanWide,
-  globals: { viewport: { value: "mobile" } },
-};
 
 /** The highlighted plan in reversed colours (#1592). */
 export const HighlightReversed: Story = each({ highlightStyle: "reversed" }, {}, {}, {});
@@ -176,7 +170,7 @@ export const OverAPicture: Story = each(
 export const OnABrandColour: Story = story(
   ...(["primary", "secondary", "neutral"] as const).map((lookBackground) =>
     withOptions(
-      { ...EVERYTHING, lookBackground },
+      { ...EVERYTHING, lookBackground, lookColor: `${lookBackground}-100` },
       { icon: "house" },
       { icon: "house" },
       { icon: "house" },
