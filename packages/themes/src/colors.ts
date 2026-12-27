@@ -165,13 +165,9 @@ const REVERSED_SURFACES = [SURFACES, ["base-100"]] as const;
 function reversedOwnColor(tokens: ThemeTokens, color: Oklch): Oklch {
   const palette = inverseColors(tokens);
   for (const surfaces of REVERSED_SURFACES) {
-    const reads = (shade: Oklch) =>
-      surfaces.every((surface) => readsOn(shade, palette[surface], AA_LARGE));
-    if (reads(color)) return color;
-    const fitted = nearestLightness(color, ({ l }) => {
-      const shade = { ...color, l: Math.round(l * 1000) / 1000 };
-      return reads(shade) ? shade : undefined;
-    });
+    const reading = (shade: Oklch) =>
+      surfaces.every((surface) => readsOn(shade, palette[surface], AA_LARGE)) ? shade : undefined;
+    const fitted = reading(color) ?? nearestLightness(color, reading);
     if (fitted !== undefined) return fitted;
   }
   return color;

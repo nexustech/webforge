@@ -41,6 +41,15 @@ function fontFaces(faces: readonly FontFace[]): string {
 }
 
 /**
+ * The classes of the person's own colours in `preset` (#2946), as text, a border, a background and
+ * a gradient's ends, which no source file writes out; none for a theme without such colours.
+ */
+const ownColourSources = (preset: ThemeTokens): readonly string[] =>
+  (preset.ownColors ?? []).map(
+    ({ id }) => `@source inline("{text,border,bg,from,to}-own-${id}{,!}");`,
+  );
+
+/**
  * `preset`'s stylesheet as an export's would be (`siteStylesheetSource` in the pipeline): Tailwind,
  * the entrance-animation variants, the theme and its fonts, and the sources in sources.css, so
  * every class a component can use is there.
@@ -52,6 +61,7 @@ function stylesheet(preset: ThemeTokens, sources: readonly string[]): string {
     "@custom-variant wf-entering (&[data-wf-shown]:not([data-wf-done]));",
     themeCss(preset),
     ...sources,
+    ...ownColourSources(preset),
     fontFaces(fontFacesFor(preset)),
   ].join("\n");
 }

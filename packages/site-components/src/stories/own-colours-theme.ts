@@ -1,7 +1,7 @@
 import type { ThemeTokens } from "@webforge/model";
-import { CURATED_THEMES, hexToOklch } from "@webforge/themes";
+import { hexToOklch, themePreset } from "@webforge/themes";
 
-const linen = CURATED_THEMES.find((theme) => theme.preset === "linen");
+const linen = themePreset("linen");
 if (linen === undefined) throw new Error("No theme is called linen.");
 
 /**

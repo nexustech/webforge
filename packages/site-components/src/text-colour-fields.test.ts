@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { CATALOGUE, colourUseOf } from "./catalogue-data.js";
+import { renderComponent } from "./component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import { COLOUR_FIELDS, isGroundField } from "./text-colour-fields.js";
@@ -27,15 +28,12 @@ describe("COLOUR_FIELDS (#2945)", () => {
     for (const [type, def] of Object.entries(siteLibrary.components)) {
       const colours = Object.entries(def.fields).filter(([, field]) => field.kind === "color");
       for (const [name] of colours) {
-        const props = {
-          ...structuredClone(def.defaults),
-          id: "one",
+        const html = renderComponent(type, {
           title: "Our story",
           lookBorder: "thin",
           lookGradientDirection: "toRight",
           [name]: "own-sky",
-        };
-        const html = renderNodesToHtml([{ type, props }], siteLibrary, EDITOR_RENDER_CONTEXT);
+        });
         for (const [, utility = ""] of html.matchAll(/[\s":]((?:[a-z]+-)+)own-sky\b/g)) {
           drawn.add(name);
           expect(GROUND.test(utility), `${type}'s ${name}: ${utility}own-sky`).toBe(

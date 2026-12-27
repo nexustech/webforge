@@ -14,6 +14,12 @@ import { OWN_COLOURS_THEME } from "./stories/own-colours-theme.js";
 /** The classes the export gives a page's `<body>` (`BODY_CLASS` in the pipeline). */
 const BODY_CLASS = "flex min-h-screen flex-col bg-base-100 font-sans text-base-content";
 
+/** A node of `type` with the id `id`: `props` over the component's defaults. */
+const node = (type: string, id: string, props: Record<string, unknown> = {}): NodeDoc => ({
+  type,
+  props: { ...structuredClone(siteLibrary.components[type]?.defaults ?? {}), ...props, id },
+});
+
 /**
  * A page with every section the Add panel offers, each as it's added, between the starter Header
  * and Footer: the last section on the theme's inverse colours (2.4), as a dark band. What the Add
@@ -25,10 +31,6 @@ function samplePage(): string {
   const sectionTypes = Object.entries(siteLibrary.components)
     .filter(([type, def]) => def.place === "section" && !BELOW_THE_FOOTER.has(type))
     .map(([type]) => type);
-  const node = (type: string, id: string, props: Record<string, unknown> = {}): NodeDoc => ({
-    type,
-    props: { ...structuredClone(siteLibrary.components[type]?.defaults ?? {}), ...props, id },
-  });
   const above = sectionTypes.filter((type) => ABOVE_THE_HEADER.has(type));
   const types = sectionTypes.filter((type) => !ABOVE_THE_HEADER.has(type));
   const sections = types.map((type, at) =>
@@ -68,14 +70,8 @@ function laidOut(header: NodeDoc[], sections: NodeDoc[], footer: NodeDoc[]): str
  */
 function comparisonPage(): string {
   const { header, footer } = starterLayout("Rosa's Bakery");
-  const section = (type: string, props: Record<string, unknown> = {}): NodeDoc => ({
-    type,
-    props: {
-      ...structuredClone(siteLibrary.components[type]?.defaults ?? {}),
-      ...props,
-      id: type.toLowerCase(),
-    },
-  });
+  const section = (type: string, props: Record<string, unknown> = {}) =>
+    node(type, type.toLowerCase(), props);
   return laidOut(
     header,
     [
@@ -96,10 +92,6 @@ function comparisonPage(): string {
  */
 function ownColoursPage(): string {
   const { header, footer } = starterLayout("Rosa's Bakery");
-  const node = (type: string, id: string, props: Record<string, unknown>): NodeDoc => ({
-    type,
-    props: { ...structuredClone(siteLibrary.components[type]?.defaults ?? {}), ...props, id },
-  });
   const boxed = { lookPadding: "m", lookCorners: "large" };
   /** A Columns of one title each, in `look`. */
   const titles = (id: string, looks: readonly Readonly<Record<string, unknown>>[]) =>

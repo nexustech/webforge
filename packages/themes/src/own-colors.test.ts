@@ -12,7 +12,7 @@ import {
   shadeOf,
 } from "./colors.js";
 import { ownColorIssues } from "./contrast.js";
-import { THEME_PRESETS } from "./presets.js";
+import { THEME_PRESETS, themePreset } from "./presets.js";
 import { surfaceOf } from "./surface.js";
 import { darkGroundsOf, oklchCss, themeCss, themeShape, themeValuesCss } from "./theme-css.js";
 
@@ -155,7 +155,7 @@ describe("the person's own colours in reversed sections (#2946)", () => {
 
   it("move no further than they have to: the issue's examples", () => {
     const at = (preset: string, hex: string) => {
-      const theme = THEME_PRESETS.find((each) => each.preset === preset);
+      const theme = themePreset(preset);
       if (theme === undefined) throw new Error(`no theme ${preset}`);
       const color = hexToOklch(hex);
       return Math.abs(reversed(theme, color).mark.l - color.l);
@@ -229,9 +229,7 @@ describe("the person's own colours in reversed sections (#2946)", () => {
     expect(darkGroundsOf(theme).inverse).toContain("own-one");
     // What the stylesheet draws: once, with the page's colours, which reversed sections inherit.
     const css = themeCss(theme);
-    expect(block(css, PAGE)).toContain(
-      `--wf-ground-own-one: ${oklchCss(resolveColorRef(theme, "own-one", "ground", "inverse")?.color ?? mark)};`,
-    );
+    expect(block(css, PAGE)).toContain(`--wf-ground-own-one: ${oklchCss(ground)};`);
     const inverse = block(css, `[data-theme="${INVERSE_THEME}"]`);
     expect(inverse).toContain(`--wf-color-own-one: ${oklchCss(mark)};`);
     expect(inverse).not.toContain("--wf-ground-own-one");
