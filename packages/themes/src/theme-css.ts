@@ -524,6 +524,8 @@ const TICK_RULES: readonly string[] = [
   "    width: 1em;",
   "    height: 1em;",
   "    background-color: var(--wf-tick, currentColor);",
+  // Chrome and Edge know only the prefixed one until 120, and would draw a filled square without it.
+  `    -webkit-mask: ${TICK} center / contain no-repeat;`,
   `    mask: ${TICK} center / contain no-repeat;`,
   "    print-color-adjust: exact;",
   "  }",
@@ -544,15 +546,23 @@ const PLAN_PARTS = 6;
  * it has it. From where cards sit side by side: its details take two thirds, their lists in two
  * columns, and the rest of it one third; below that it's a card as any other. `shownCards` are more
  * selectors of a row's child, besides the site's own: the canvas's, where the child is Puck's
- * wrapper, and one a visitor wouldn't see doesn't count.
+ * wrapper, and one a visitor wouldn't see doesn't count. With nothing under *What's included*, the
+ * rest of the plan has the whole width: `emptyTexts` are more selectors of what's only in a text
+ * with nothing in it, besides the site's own. A browser without `:has()` leaves the room empty.
  */
-function onePlanRules(shownCards: readonly string[]): string[] {
+function onePlanRules(shownCards: readonly string[], emptyTexts: readonly string[]): string[] {
   const rule = (selector: string, ...declarations: readonly string[]) => [
     `    ${selector} {`,
     ...declarations.map((each) => `      ${each};`),
     "    }",
   ];
   const gap = "calc(var(--spacing) * 10)";
+  const empty = [
+    "> .site-pricing-details:empty",
+    ...["> div:empty", "> div > p:only-child:empty", ...emptyTexts].map(
+      (text) => `> .site-pricing-details ${text}`,
+    ),
+  ].join(", ");
   const alone = [
     { child: "& > .site-pricing-plan:only-child", plan: "& > .site-pricing-plan:only-child" },
     ...shownCards.map((card) => {
@@ -582,6 +592,8 @@ function onePlanRules(shownCards: readonly string[]): string[] {
         // Level with the image or the name beside it.
         ...rule(`${details} :is(ul, ol):not(li *):first-child`, "margin-top: 0"),
         ...rule(`${details} li`, "break-inside: avoid"),
+        ...rule(`${plan}:has(${empty})`, "grid-template-columns: minmax(0, 1fr)"),
+        ...rule(`${plan}:has(${empty}) > .site-pricing-details`, "grid-area: auto / 1"),
       ];
     }),
     "  }",
@@ -733,6 +745,12 @@ export type ThemeCssOptions = {
    * every child is one: the canvas's CSS gives the engine's (`CANVAS_SHOWN_CARD`).
    */
   readonly shownCards?: readonly string[];
+  /**
+   * More selectors of what's only in a rich text with nothing in it (#1589), from the element that
+   * holds the text, besides the site's own: the canvas's CSS gives the engine's
+   * (`CANVAS_EMPTY_TEXT`).
+   */
+  readonly emptyTexts?: readonly string[];
 };
 
 /**
@@ -814,7 +832,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
     ...TICK_RULES,
-    ...onePlanRules(options.shownCards ?? []),
+    ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens),

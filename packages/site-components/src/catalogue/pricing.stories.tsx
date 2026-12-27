@@ -125,9 +125,13 @@ const EVERYTHING = {
 /** Ticks for bullets, in lists in lists and beside other text; a numbered list keeps its numbers (#1589). */
 export const Ticks: Story = each({ listStyle: "ticks" }, { details: LISTS }, {}, {});
 
-/** One plan as wide as the section, its details beside its price; on Mobile, a card as any other (#1589). */
+/**
+ * One plan as wide as the section, its details beside its price, or the whole width without any; on
+ * Mobile, a card as any other (#1589).
+ */
 export const OnePlanWide: Story = story(
   withOptions({ onePlanWide: true, listStyle: "ticks" }, { ...ALL[0], details: SHORT_LIST }),
+  withOptions({ onePlanWide: true, listStyle: "bullets" }, { ...ALL[0], details: "<p></p>" }),
 );
 
 /** The highlighted plan in reversed colours (#1592). */

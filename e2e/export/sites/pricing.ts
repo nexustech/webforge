@@ -70,6 +70,7 @@ const three = (id: string) =>
 const CONTENT: readonly NodeDoc[] = [
   pricing("Ticks", { listStyle: "ticks" }, plans("ticks", {}, {}, {})),
   pricing("One plan", { onePlanWide: true, listStyle: "ticks" }, plans("one", { image: picture })),
+  pricing("Nothing listed", { onePlanWide: true }, plans("bare", { details: "<p></p>" })),
   pricing("Two plans", { onePlanWide: true }, plans("two", {}, {})),
   pricing("On the page", REVERSED, three("page")),
   pricing("In a Reversed section", { ...REVERSED, colors: "inverse" }, three("inverse")),

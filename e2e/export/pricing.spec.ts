@@ -128,6 +128,18 @@ for (const [width, wide] of [
   });
 }
 
+test("gives a single plan with nothing under What's included the whole width (#1589)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openSite(page, PRICING_SITE, "index.html");
+  const plan = plansOf(section(page, "Nothing listed"));
+  const card = await boxOf(plan);
+  const name = await boxOf(plan.locator("h2, h3").first());
+  // As wide as the card, but for its padding and border.
+  expect(card.width - name.width).toBeLessThan(60);
+});
+
 test("draws a highlighted plan in the other palette, its colours alone (#1592)", async ({
   page,
 }) => {

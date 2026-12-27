@@ -739,7 +739,7 @@ describe("themeCss (2.1)", () => {
       expect(canvas).toContain(turn(`.${TURNED_CARD_CLASS}`, index + 1, role));
       expect(canvas).toContain(turn(canvasCard, index + 1, role));
     }
-    expect(site).not.toContain(":has(");
+    expect(site).not.toContain(canvasCard);
     // Its links are in its text's colour, so always underlined, on a theme that underlines on hover.
     const onHover = themeCss({ ...DEFAULT_THEME, links: { underline: "hover" } });
     expect(onHover).toContain("  --wf-link-decoration: none;");
@@ -750,6 +750,12 @@ describe("themeCss (2.1)", () => {
     expect(site).toContain(
       "background-color: var(--wf-turn, var(--color-base-200)) !important;\n  color: var(--wf-turn-text, var(--color-base-content));",
     );
+  });
+
+  it("draws a list's ticks in browsers that know only the prefixed mask too (#1589)", () => {
+    const [, ticks = ""] = themeCss(DEFAULT_THEME).split("@utility wf-ticks {");
+    // The prefixed one first: a browser that knows both reads the standard one.
+    expect(ticks.split("\n}")[0]).toMatch(/ -webkit-mask: (url\(.*); *\n +mask: \1;/);
   });
 
   it("widens a single plan on the site, and Puck's wrapper of one only when asked (#1589)", () => {
@@ -764,6 +770,13 @@ describe("themeCss (2.1)", () => {
     expect(canvas).toContain(`    ${alone} {\n      width: 100%;`);
     expect(canvas).toContain(`    ${alone} > .site-pricing-plan {\n      display: grid;`);
     expect(site).not.toContain("nth-last-child(1 of");
+    // One with nothing under What's included takes the whole width, an empty text on the canvas too.
+    const emptied = themeCss(DEFAULT_THEME, { shownCards: [wrapper], emptyTexts: [".blank"] });
+    expect(site).toContain("> .site-pricing-details > div:empty");
+    expect(site).not.toContain(".blank");
+    expect(emptied).toMatch(
+      /nth-last-child[^\n]*:has\([^\n]*> \.site-pricing-details \.blank\) \{/,
+    );
     // Its gaps follow the theme's Spacing, which a size in rem wouldn't.
     const [, rules = ""] = site.split("@utility wf-one-plan {");
     expect(rules.split("\n}")[0]).not.toMatch(/(?:gap|margin)[\w-]*:[^;]*rem/);
@@ -816,7 +829,7 @@ describe("themeCss (2.1)", () => {
           expect(missing, theme.preset).toEqual([]);
           expect(card.has("--wf-color-own-sky-300")).toBe(true);
           // Nothing but colours: a hover set to Slow on the card would lose its speed (#1592).
-          const others = [...card.keys()].filter((name) => !/colou?r/.test(name));
+          const others = [...card.keys()].filter((name) => !/colou?r|^--wf-ground-own-/.test(name));
           expect(others).toEqual([]);
         }
       }

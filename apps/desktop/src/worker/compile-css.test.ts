@@ -1,4 +1,5 @@
 import {
+  CANVAS_EMPTY_TEXT,
   CANVAS_EVEN_SECTIONS,
   CANVAS_SHOWN_CARD,
   CANVAS_TURNING_CARD,
@@ -130,6 +131,7 @@ describe("compileCss", () => {
       expect(css).toContain(`:nth-child(3n+1of${CANVAS_TURNING_CARD.replace(/\s/g, "")})`);
       expect(css).toContain(`:nth-child(3n+1of.${TURNED_CARD_CLASS})`);
       expect(css).toContain(`:nth-last-child(1of${CANVAS_SHOWN_CARD.replace(/\s/g, "")})`);
+      expect(css).toContain(CANVAS_EMPTY_TEXT.replace(/\s/g, ""));
       const without = await compiled(["text-body"]);
       expect(without).not.toContain("--wf-turn");
       expect(without).not.toContain(ONE_PLAN_CLASS);

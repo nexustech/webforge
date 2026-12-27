@@ -1,4 +1,5 @@
 import {
+  CANVAS_EMPTY_TEXT,
   CANVAS_EVEN_SECTIONS,
   CANVAS_SHOWN_CARD,
   CANVAS_TURNING_CARD,
@@ -49,6 +50,7 @@ export function createCompileCss(
         evenSections: [CANVAS_EVEN_SECTIONS],
         turningCards: [CANVAS_TURNING_CARD],
         shownCards: [CANVAS_SHOWN_CARD],
+        emptyTexts: [CANVAS_EMPTY_TEXT],
         keptVariables: job.variables ?? [],
       });
       return { type: "css", css, bodyClass: BODY_CLASS };

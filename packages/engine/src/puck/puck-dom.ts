@@ -160,6 +160,13 @@ export const EMPTY_TABLE_BODY = `tbody${COMPONENT_DROP_ZONE}:not(${DROP_ZONE_WIT
 /** A rich-text editor (Tiptap's ProseMirror) on the canvas. */
 export const RICH_TEXT = ".ProseMirror";
 
+/**
+ * What's in a rich text on the canvas only while it has nothing in it (#1589), for the canvas's CSS
+ * (`themeCss`'s `emptyTexts`): the break ProseMirror keeps an empty paragraph open with, in the only
+ * one. A break of the person's own is another element, and has one of these after it.
+ */
+export const CANVAS_EMPTY_TEXT = `${RICH_TEXT} > p:only-child > .ProseMirror-trailingBreak:only-child`;
+
 /** An inline text field on the canvas: a Heading's or a Button's text, edited where it is. */
 export const INLINE_TEXT = '[class*="_InlineTextField_"]';
 
