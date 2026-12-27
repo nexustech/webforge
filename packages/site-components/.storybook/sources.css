@@ -8,7 +8,8 @@
 /*
  * Not the security tests: a class theirs refuse for one of the site's own components (C5) would
  * compile here, and one opens a comment that swallows the rest of the stylesheet. So a test holds
- * such a class only in a file with that name.
+ * such a class only in a file with that name, and no other file spells one out, a comment included
+ * (own-classes.security.test.ts in the pipeline checks them).
  */
 @source not "../src/**/*.security.test.{ts,tsx}";
 /*

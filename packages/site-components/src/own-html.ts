@@ -34,7 +34,8 @@ const LOADING_CLASS = /(?:url|src|image)\(|image-set|expression\(/i;
 
 /**
  * Tailwind's functions that put a value together as it compiles, so what a class comes to isn't
- * what it says: `[a:1/theme(--x,*)]` opens a comment.
+ * what it says: a slash and a star that `theme` gives open a comment. (Not written out here, as the
+ * Storybook compiles every class this folder spells out.)
  */
 const MADE_UP = /(?:theme|--alpha)\(/i;
 
