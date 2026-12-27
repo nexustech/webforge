@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
-import { holdToBudget, reportOverBudget, tenth } from "../app/budget.js";
+import { holdToBudget, median, reportOverBudget, tenth } from "../app/budget.js";
 import { largeSiteEdits } from "../app/large-site.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 import { saveStatus } from "../app/save-status.js";
@@ -30,12 +30,6 @@ const OUR_PART_BUDGET_MS = 15;
 /** Commits before the measured ones, while the app finishes opening the site. */
 const WARM_UP = 3;
 const MEASURED = 15;
-
-/** The median of `values`. */
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? Number.POSITIVE_INFINITY;
-}
 
 // Not in test-results/: Playwright empties that folder at the start of every run.
 const RESULTS = join(import.meta.dirname, "../perf-results/commit.json");
