@@ -25,6 +25,13 @@ export type PlacedElement = {
 /** An attribute as cleaned HTML has it: its name, and its value still escaped. */
 type Attribute = readonly [name: string, value: string | undefined];
 
+/**
+ * The longest HTML shown of one element with its pictures, links and rich text in it, in
+ * characters. A component can put one text in many places, so what it wrote says little of it.
+ * `contract.d.ts` in packages/component tells whoever writes a component.
+ */
+export const OWN_FILLED_MAX = 500_000;
+
 /** An opening tag in cleaned HTML, where a `<` starts a tag and a value is always in quotes. */
 const TAG = /<([a-z][a-z0-9]*)((?: [a-z][a-z0-9:-]*(?:="[^"]*")?)*)( \/)?>/gi;
 const ATTRIBUTE = / ([a-z][a-z0-9:-]*)(?:="([^"]*)")?/gi;
@@ -108,18 +115,28 @@ export function fillClasses(
   values: PlacedElement["values"],
 ): string[] {
   return Object.entries(def.fields).flatMap(([name, { kind }]) => {
-    if (kind === "media") return EMPTY_PICTURE_CLASSES.split(" ");
+    if (kind === "media") return `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN}`.split(" ");
     const html = kind === "richtext" ? (values[name] ?? def.defaults[name]) : undefined;
     return typeof html === "string" ? TEXT_MARK_CLASSES.filter((mark) => html.includes(mark)) : [];
   });
 }
 
-/** What the canvas shows for an empty picture, as an Image does. */
-function emptyPicture({ emptyImage }: RenderContext): string {
+/** What a component's empty picture has besides: its hint may be more than the size it's given. */
+const EMPTY_PICTURE_OWN = "overflow-hidden";
+
+/**
+ * What the canvas shows for an empty picture, as an Image does, with the classes the component gave
+ * the picture, `own`: at its size and shape, so nothing round it moves as one is chosen.
+ */
+function emptyPicture({ emptyImage }: RenderContext, own = ""): string {
   const hint = emptyImage?.();
-  return hint === undefined || hint === null
-    ? ""
-    : renderToStaticMarkup(<span className={EMPTY_PICTURE_CLASSES}>{hint}</span>);
+  if (hint === undefined || hint === null) return "";
+  const hasShape = /(?:^|[\s:])aspect-/.test(own);
+  const look = EMPTY_PICTURE_CLASSES.split(" ").filter(
+    (name) => !(hasShape && name.startsWith("aspect-")),
+  );
+  const className = [...look, EMPTY_PICTURE_OWN, own].filter((name) => name !== "").join(" ");
+  return renderToStaticMarkup(<span className={className}>{hint}</span>);
 }
 
 /**
@@ -128,13 +145,14 @@ function emptyPicture({ emptyImage }: RenderContext): string {
  * theirs: a picture with its WebP and its alt text, a link relative to the page. The rest of a
  * component's HTML is only what the cleaning kept, so none of this has to be allowed in it.
  *
- * It's read once, from start to end, so nothing put in is read for places in turn.
+ * It's read once, from start to end, so nothing put in is read for places in turn. Undefined when
+ * it comes to more than {@link OWN_FILLED_MAX}: it stops there, however many places are left.
  */
 export function fillHoles(
   html: string,
   def: Pick<ComponentDef, "fields" | "defaults" | "place">,
   { id: elementId, values, context }: PlacedElement,
-): string {
+): string | undefined {
   const ids = new Set(
     [...html.matchAll(TAG)].flatMap(
       ([, , text = ""]) => attributeOf(attributesIn(text), "id") ?? [],
@@ -144,7 +162,19 @@ export function fillHoles(
   // The page's first picture loads first (SEO-4), as its first section's own does.
   let first = def.place === "section" && context.firstSection === elementId;
 
-  return html.replace(TAG, (_, name: string, text: string, end = "") => {
+  /** Each text as it's put in, by its field: cleaned once, however many places it has. */
+  const texts = new Map<string, string>();
+  const textOf = (field: string): string => {
+    const known = texts.get(field);
+    if (known !== undefined) return known;
+    const value = valueIn(field, "richtext", def, values);
+    const shown =
+      typeof value === "string" ? sanitizeRichText(rewriteRichTextLinks(value, context.href)) : "";
+    texts.set(field, shown);
+    return shown;
+  };
+
+  const fill = (name: string, text: string, end: string): string => {
     const all = attributesIn(text).map(ownIds);
     const hole = attributeOf(all, HOLE_ATTRIBUTE);
     const attributes = all.filter(([each]) => each !== HOLE_ATTRIBUTE);
@@ -152,14 +182,8 @@ export function fillHoles(
     if (hole === undefined || !Object.hasOwn(HOLE_TAGS, name)) return tag(attributes);
 
     const kind = HOLE_TAGS[name as keyof typeof HOLE_TAGS];
+    if (kind === "richtext") return `${tag(attributes)}${textOf(hole)}`;
     const value = valueIn(hole, kind, def, values);
-    if (kind === "richtext") {
-      const shown =
-        typeof value === "string"
-          ? sanitizeRichText(rewriteRichTextLinks(value, context.href))
-          : "";
-      return `${tag(attributes)}${shown}`;
-    }
     if (kind === "link") {
       if (value === undefined) return tag(attributes);
       const link = Object.entries(linkAttributes(value, context)).map(
@@ -168,15 +192,15 @@ export function fillHoles(
       const others = attributes.filter(([each]) => !["href", "target", "rel"].includes(each));
       return tag([...link, ...others]);
     }
-    const picture = pictureToDraw(placedImage(value), context);
-    if (picture === null) return emptyPicture(context);
-    const eager = first;
-    first = false;
     const read = (each: string) => {
       const found = attributeOf(attributes, each);
       return found === undefined ? undefined : unescapeHtml(found);
     };
     const className = read("class");
+    const picture = pictureToDraw(placedImage(value), context);
+    if (picture === null) return emptyPicture(context, className);
+    const eager = first;
+    first = false;
     const id = read("id");
     // Its alt text is always the person's own, whatever the component wrote.
     return renderToStaticMarkup(
@@ -188,5 +212,14 @@ export function fillHoles(
         {...(id === undefined ? {} : { id })}
       />,
     );
+  };
+
+  let length = html.length;
+  const filled = html.replace(TAG, (was, name: string, text: string, end = "") => {
+    if (length > OWN_FILLED_MAX) return "";
+    const made = fill(name, text, end);
+    length += made.length - was.length;
+    return made;
   });
+  return length > OWN_FILLED_MAX ? undefined : filled;
 }

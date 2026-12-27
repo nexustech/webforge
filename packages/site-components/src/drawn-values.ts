@@ -38,8 +38,8 @@ export function placedValue(field: FieldData, given: unknown, fallback: unknown)
 }
 
 /** `items` as `field` may hold them: each with a value for each field, and an id of its own. */
-function drawnItems(field: ListField, items: readonly unknown[]): readonly Values[] {
-  const kept = items.filter(isRecord).slice(0, LIST_ITEMS_MAX);
+function drawnItems(field: ListField, items: unknown): readonly Values[] {
+  const kept = (Array.isArray(items) ? items : []).filter(isRecord).slice(0, LIST_ITEMS_MAX);
   // The ids there are, so one made up is never one a later item has.
   const taken = new Set(kept.map((item) => item.id));
   const used = new Set<string>();
@@ -77,10 +77,7 @@ export function drawnValues(
     Object.entries(fields).map(([name, field]) => {
       const given = Object.hasOwn(props, name) ? props[name] : undefined;
       if (field.kind === "list") {
-        return [
-          name,
-          drawnItems(field, (Array.isArray(given) ? given : defaults[name]) as readonly unknown[]),
-        ];
+        return [name, drawnItems(field, Array.isArray(given) ? given : defaults[name])];
       }
       return [
         name,

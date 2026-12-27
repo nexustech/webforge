@@ -70,14 +70,17 @@
  * - **It's styled with Tailwind CSS and daisyUI class names.** The site's theme gives the colours:
  *   `bg-primary` is the brand colour, and `text-primary-content` the text that reads on it.
  * - **An icon can be drawn as an inline `<svg>`** of paths and simple shapes, with fills and
- *   strokes. `<use>` and `<clipPath>` are taken out, so what a clip would cut is shown whole.
+ *   strokes. `<use>` and `<clipPath>` are taken out, so what a clip would cut is shown whole, and
+ *   so is any HTML inside the `<svg>`, but for its text. An `<img>` can't show an SVG.
  * - **It styles only itself.** A class that would style the page around it is taken out, such as
- *   `modal`, `drawer-open`, or a variant in brackets that doesn't start with `&` or `@`.
+ *   `modal`, `drawer-open`, or a variant in brackets with a selector that doesn't start with `&`.
+ *   So is one with a `{`, `}`, `;` or a comment in it.
  * - **An `id` is safe to use,** with what refers to it (`aria-labelledby`, `url(#shade)`,
  *   `href="#more"`): each copy of the component on a page gets ids of its own.
  * - **What it draws can be up to 100,000 characters of HTML,** with the values it's given. An
  *   ordinary section is under 10,000, but a large illustration repeated in a list can pass it, and
- *   then it isn't shown.
+ *   then it isn't shown. Pictures, links and rich text don't count in that, but with them it can be
+ *   up to 500,000: show a long text once, not in each item of a list.
  */
 
 import type { ReactNode } from "react";

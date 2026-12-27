@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "./component-def.js";
 import { filledDrawing } from "./own-drawing.js";
+import { fillClasses, OWN_FILLED_MAX } from "./own-fill.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 
@@ -90,6 +91,24 @@ describe("a picture in a component's drawing (#2163)", () => {
     }
     expect(filled('<img data-wf-field="-">', { photo }, hint)).toContain("No image yet");
   });
+
+  it("has a hint of the size and shape the component gave the picture (#2163)", () => {
+    const hintOf = (className: string) =>
+      /class="([^"]*)"/
+        .exec(
+          filled(
+            `<img data-wf-field="photo" class="${className}">`,
+            {},
+            { emptyImage: () => "?" },
+          ) ?? "",
+        )?.[1]
+        ?.split(" ") ?? [];
+    expect(hintOf("h-40 w-full")).toEqual(expect.arrayContaining(["h-40", "w-full"]));
+    expect(hintOf("w-full")).toContain("aspect-video");
+    expect(hintOf("md:aspect-square w-full")).not.toContain("aspect-video");
+    // The canvas's styles are compiled for the rest, which no drawing has.
+    expect(fillClasses(DEF, {})).toEqual(expect.arrayContaining(hintOf("")));
+  });
 });
 
 describe("a link in a component's drawing (#2163)", () => {
@@ -141,6 +160,24 @@ describe("rich text in a component's drawing (#2163)", () => {
     expect(filled(`<p>Hi</p>${TEXT}`, { blurb: "<p></p>" })).toBe(
       '<p>Hi</p><div class="contents"></div>',
     );
+  });
+
+  it("is cleaned once, however many places it has", () => {
+    let asked = 0;
+    const href: RenderContext["href"] = () => {
+      asked += 1;
+      return "about.html";
+    };
+    const blurb = '<p><a href="webforge:page/about">us</a></p>';
+    expect(filled(TEXT.repeat(50), { blurb }, { href })?.match(/about\.html/g)).toHaveLength(50);
+    expect(asked).toBe(1);
+  });
+
+  it("isn't shown past the limit, counted with all that's put in", () => {
+    const blurb = `<p>${"a".repeat(10_000)}</p>`;
+    const places = Math.ceil(OWN_FILLED_MAX / 10_000);
+    expect(filled(TEXT.repeat(places - 2), { blurb })?.length).toBeLessThan(OWN_FILLED_MAX);
+    expect(filled(TEXT.repeat(places), { blurb })).toBe("values");
   });
 
   it("isn't read for places itself", () => {
