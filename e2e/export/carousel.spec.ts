@@ -120,10 +120,15 @@ test("has a dot for each page of logos, as many as the width has room for, the l
 /** Gives the pages opened next the theme's Spacing `unit`, before their scripts run. */
 const useSpacing = (page: Page, unit: string) =>
   page.addInitScript((value) => {
-    // No page yet: its first element is the root.
+    const set = () => document.documentElement.style.setProperty("--spacing", value);
+    // Firefox has the root by now. In the others it's the first element to come.
+    if (document.firstElementChild !== null) {
+      set();
+      return;
+    }
     new MutationObserver((_, seen) => {
       seen.disconnect();
-      document.documentElement.style.setProperty("--spacing", value);
+      set();
     }).observe(document, { childList: true });
   }, unit);
 
