@@ -7,7 +7,7 @@ import {
   type StoredComponent,
 } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
-import { OWN_DRAWING_MAX } from "@webforge/site-components";
+import { OWN_DRAWING_CLASSES, OWN_DRAWING_MAX } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
@@ -418,7 +418,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     });
     await asks[0]?.answer(drawn('<p class="p-8">1</p>'));
     expect(shown("a")).toBeUndefined();
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
     expect(shown("a")).toBeUndefined();
     drawings.styledWith(new Set(drawings.classes.getState()));
     expect(shown("a")).toEqual({ html: '<p class="p-8">1</p>' });
@@ -439,7 +439,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     // One with a class too long for any compile waits for the others alone, which it has.
     setTitle("a", "long");
     const long = `<p class="p-8 bg-[${"x".repeat(250)}]">long</p>`;
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "p-8"]));
+    drawings.styledWith(new Set([...OWN_DRAWING_CLASSES, "p-8"]));
     await asks[4]?.answer(drawn(long));
     expect(shown("a")).toEqual({ html: long });
     // A notice needs none of the site's CSS.
@@ -452,7 +452,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     const { session, asks, shown, setTitle, drawings } = setUp([of(card, "a", { title: "1" })], {
       noCss: true,
     });
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
     await asks[0]?.answer(drawn("<p>1</p>"));
     setTitle("a", "2");
     await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
@@ -482,7 +482,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
 
   it("asks for the CSS of a drawing already styled too, as what it's there for may go", async () => {
     const { asks, shown, drawings } = setUp([of(card, "a")], { noCss: true });
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "btn"]));
+    drawings.styledWith(new Set([...OWN_DRAWING_CLASSES, "btn"]));
     await asks[0]?.answer(drawn('<p class="btn">Buy</p>'));
     expect(shown("a")).toEqual({ html: '<p class="btn">Buy</p>' });
     expect(drawings.classes.getState()).toContain("btn");
@@ -493,7 +493,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
       [of(card, "a", { title: "1" })],
       { noCss: true },
     );
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
     await asks[0]?.answer(drawn("<p>1</p>"));
     setTitle("a", "2");
     await asks[1]?.answer(drawn('<p class="p-8">spoiled</p>'));
@@ -525,6 +525,39 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(asks[2]?.props).toEqual({ title: "1" });
     await asks[2]?.answer(drawn("<p>one</p>"));
     expect(shown("a")).toEqual({ html: "<p>one</p>" });
+  });
+
+  it("never shows a drawing that waited for its CSS once an Undo brought back what's shown", async () => {
+    const { asks, shown, setTitle, session, spoil, drawings } = setUp(
+      [of(card, "a", { title: "1" })],
+      { noCss: true },
+    );
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    // So the first isn't kept, and the Undo has nothing to show in its place at once.
+    spoil();
+    await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
+    session.history.undo();
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+  });
+
+  it("asks again for one with nothing shown yet, however often what waited no longer holds", async () => {
+    const { asks, shown, spoil } = setUp([of(card, "a", { title: "1" })], { noCss: true });
+    const answer = () => asks.at(-1)?.answer(drawn('<p class="p-8">1</p>'));
+    await answer();
+    spoil();
+    await answer();
+    for (let round = 0; round < 3; round += 1) {
+      spoil();
+      const before = asks.length;
+      await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+      expect(asks).toHaveLength(before + 1);
+      await answer();
+    }
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: '<p class="p-8">1</p>' });
   });
 
   it("never shows a drawing that waited for its CSS once its element, or the canvas, has gone", async () => {

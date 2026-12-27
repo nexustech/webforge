@@ -352,7 +352,9 @@ export function createOwnDrawings({
         if (!wanted.has(nodeId)) gone = shown.delete(nodeId) || gone;
       }
       for (const [nodeId, { component }] of held) {
-        if (wanted.get(nodeId)?.component !== component) drop(nodeId);
+        const now = wanted.get(nodeId);
+        // An Undo to what's shown leaves nothing to wait for.
+        if (now?.component !== component || shown.get(nodeId)?.key === now.key) drop(nodeId);
       }
       if (gone) tell();
       clearTimeout(again);
@@ -377,6 +379,11 @@ export function createOwnDrawings({
       }),
       onSpoiled(() => {
         byValues = newByValues();
+        // One that waited in a place with nothing in it yet has to be asked for, however often.
+        if ([...held.keys()].some((nodeId) => !shown.has(nodeId)) && askedSpoiled) {
+          clearTimeout(again);
+          again = undefined;
+        }
         for (const nodeId of held.keys()) drop(nodeId);
         // At once the first time: two that break each other's view would go on and on.
         if (askedSpoiled) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
