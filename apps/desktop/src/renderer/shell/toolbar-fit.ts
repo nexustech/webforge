@@ -28,8 +28,8 @@ export function nextFitLevel(
   return below !== undefined && width >= below + margin ? level - 1 : level;
 }
 
-/** What a toolbar's fit is told of its content, besides what it measures. */
-export type FitKeys = {
+/** What a toolbar's fit is told of its content, and how it's measured. */
+export type FitOptions = {
   /**
    * Another trail of crumbs, say: a new key starts afresh from level 0. What the last content
    * needed says nothing of the next, and the toolbar stays mounted, keeping the focus in it (#1458).
@@ -43,12 +43,30 @@ export type FitKeys = {
   readonly shown?: string | undefined;
   /** As {@link nextFitLevel}'s. */
   readonly margin?: number | undefined;
+  /**
+   * How it's measured, in place of its width and its scroll width: for a bar whose own overflow
+   * doesn't say what has room, as something in it shrinks first (the title bar's search box,
+   * #2514). It answers for what's below: its `width` must come out the same at every level, or a
+   * fold would undo itself, and its `content` must be what the level drawn needs.
+   *
+   * `layout`, when given, names what else of the toolbar goes by its width (a container query's
+   * folds): another one starts afresh from level 0, as another `content` does.
+   */
+  readonly measure?:
+    | ((element: HTMLElement) => ToolbarMeasure & { readonly layout?: string })
+    | undefined;
 };
+
+/** A toolbar's width, and its content's: it hides its overflow. */
+const overflowOf = (element: HTMLElement): ToolbarMeasure => ({
+  width: element.clientWidth,
+  content: element.scrollWidth,
+});
 
 /**
  * The level {@link nextFitLevel} gives the toolbar `ref` points at. The toolbar hides its overflow,
  * so its scroll width is what its content takes. It's measured:
- * - after a render that draws another level, or a new `content` or `shown` key ({@link FitKeys}),
+ * - after a render that draws another level, or a new `content` or `shown` key ({@link FitOptions}),
  *   before paint;
  * - as the toolbar or any element directly in it is resized, and as one is added;
  * - as a font loads: it changes the content's width, not the toolbar's.
@@ -59,15 +77,17 @@ export type FitKeys = {
  * What its callers draw for that to hold: each element directly in the toolbar is as wide as its
  * content (a button, a group, a trigger), so a control that grows resizes it. No bare text and no
  * `display: contents` element directly in the toolbar: neither can be watched for a resize. A
- * fixed-width or `min-w-0` element only at the last level, where nothing more can fold.
+ * fixed-width or `min-w-0` element only at the last level, where nothing more can fold; or with a
+ * `measure` of its own, which reads what such an element cuts short (the title bar's, whose search
+ * box takes the room the rest leaves).
  */
 export function useFitLevel(
   ref: RefObject<HTMLElement | null>,
   most: number,
-  { content, shown, margin = 0 }: FitKeys = {},
+  { content, shown, margin = 0, measure = overflowOf }: FitOptions = {},
 ): number {
   const [level, setLevel] = useState(0);
-  const state = useRef({ level: 0, needed: [] as number[], content });
+  const state = useRef({ level: 0, needed: [] as number[], content, layout: "" });
   const fit = useRef<() => void>(() => undefined);
   const watched = useRef<{ readonly element: HTMLElement; readonly stop: () => void } | null>(null);
   /** The level drawn, and the `shown` key, when it was last measured after a render. */
@@ -79,19 +99,23 @@ export function useFitLevel(
   useLayoutEffect(() => {
     const reset = state.current.content !== content;
     if (reset) {
-      state.current = { level: 0, needed: [], content };
+      state.current = { ...state.current, level: 0, needed: [], content };
       setLevel(0);
     }
     fit.current = () => {
       const element = ref.current;
-      if (element === null) return;
-      const next = nextFitLevel(
-        state.current.level,
-        { width: element.clientWidth, content: element.scrollWidth },
-        state.current.needed,
-        most,
-        margin,
-      );
+      // Only the level that's drawn can be measured: with another on its way, once that is.
+      if (element === null || state.current.level !== level) return;
+      const size = measure(element);
+      const { layout = "" } = size;
+      if (state.current.layout !== layout) {
+        state.current = { ...state.current, level: 0, needed: [], layout };
+        if (level !== 0) {
+          setLevel(0);
+          return;
+        }
+      }
+      const next = nextFitLevel(state.current.level, size, state.current.needed, most, margin);
       if (next !== state.current.level) {
         state.current.level = next;
         setLevel(next);
