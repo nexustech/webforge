@@ -495,7 +495,10 @@ export const SearchAndGroupActions: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
     await userEvent.type(panel.getByRole("searchbox", { name: "Search options" }), "pad");
-    panel.getByRole("button", { name: "Copy Spacing" }).focus();
+    // As Tab reaching it: a key, then the focus, so its tooltip opens (#2836).
+    const copy = panel.getByRole("button", { name: "Copy Spacing" });
+    fireEvent.keyDown(copy, { key: "Tab" });
+    copy.focus();
   },
 };
 

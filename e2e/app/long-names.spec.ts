@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
+import { focusByKey } from "./focus-by-key.js";
 import type { WebforgeApp } from "./launch.js";
 import { LONG_PAGE as PAGE, LONG_SITE as SITE } from "./long-names.js";
 import { chooseFromMenu, openTitleBarMenu } from "./menus.js";
@@ -85,9 +86,7 @@ async function tooltipOf(target: Locator): Promise<{ pointing: string; focus: st
   await page.keyboard.press("Escape");
   await expect(tooltip).toHaveCount(0);
   // The keyboard's focus, as Tab gives it (`:focus-visible`), straight to it.
-  await target.evaluate((element) =>
-    (element as HTMLElement).focus({ focusVisible: true } as FocusOptions),
-  );
+  await focusByKey(target);
   await expect(target).toBeFocused();
   expect(await target.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
   await expect(tooltip).toBeVisible();
