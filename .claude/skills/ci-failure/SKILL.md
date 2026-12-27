@@ -56,7 +56,7 @@ gh run view <run> --json headSha,conclusion,jobs
    - a story's screenshot: its entry in `QUARANTINED_SCREENSHOTS` in `e2e/visual/stories.spec.ts`.
 
    When the fix removes the skip, remove its comment too.
-5. **Fixed or deleted within a week.**
+5. **The fix waits its turn** at the end of its stream's queue (product owner, 2026-12-23; was: fixed or deleted within a week).
 
 ## 6. Push the fix
 
