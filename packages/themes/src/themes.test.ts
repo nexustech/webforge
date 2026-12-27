@@ -13,6 +13,8 @@ import fc from "fast-check";
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import {
+  AA_LARGE,
+  AA_TEXT,
   contrastRatio,
   hexOf,
   hexToOklch,
@@ -22,7 +24,7 @@ import {
   resolveColorRef,
   shadeOf,
 } from "./colors.js";
-import { AA_LARGE, AA_TEXT, contrastIssues, nearestReadable, readableShade } from "./contrast.js";
+import { contrastIssues, nearestReadable, readableShade } from "./contrast.js";
 import { CURATED_BATCHES, CURATED_THEMES } from "./curated/index.js";
 import { FONT_CATALOGUE, FONT_PAIRINGS } from "./fonts/catalogue.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";

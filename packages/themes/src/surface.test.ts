@@ -1,7 +1,6 @@
 import { createSite, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, inverseColors } from "./colors.js";
-import { AA_TEXT } from "./contrast.js";
+import { AA_TEXT, contrastRatio, inverseColors } from "./colors.js";
 import { contrastOn, readableTextColour, surfaceAt, surfaceOf } from "./surface.js";
 
 const text = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({

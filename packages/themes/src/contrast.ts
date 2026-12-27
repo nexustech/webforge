@@ -1,20 +1,19 @@
 import type { ColorRole, Oklch, ThemeTokens } from "@webforge/model";
 import {
+  AA_LARGE,
+  AA_TEXT,
   contrastRatio,
-  hexOf,
-  hexToOklch,
+  drawnColor,
   inverseColors,
+  nearestLightness,
   oklchToSrgb,
   ownColorOf,
   resolveColorRef,
   type Srgb,
+  SURFACES,
   shownColors,
   srgbContrast,
 } from "./colors.js";
-
-/** WCAG AA: text, and large text or a coloured part (a heading, a button's edge) against its ground. */
-export const AA_TEXT = 4.5;
-export const AA_LARGE = 3;
 
 /**
  * The colour pairs the components put together (2.1): each role's text on it, text on every
@@ -51,30 +50,6 @@ const PAIRS: readonly (readonly [ColorRole, ColorRole, number])[] = [
  */
 const pairsOf = (tokens: ThemeTokens): readonly (readonly [ColorRole, ColorRole, number])[] =>
   tokens.links.underline === "always" ? PAIRS : [...PAIRS, ["base-content", "primary", AA_LARGE]];
-
-/** How far a suggested shade's lightness moves at a time: about a percent of OKLCH's range. */
-const SHADE_STEP = 0.01;
-
-/** `color` as a screen shows it: whole steps of red, green and blue, as its hex code has it. */
-export const drawnColor = (color: Oklch): Oklch => hexToOklch(hexOf(color));
-
-/**
- * The first of `color`'s lightnesses, darker then lighter, a step further away each time, for which
- * `pick` gives something, and what it gives; `color` itself isn't tried. None when none does.
- */
-export function nearestLightness<T>(
-  color: Oklch,
-  pick: (shade: Oklch) => T | undefined,
-): T | undefined {
-  for (let moved = SHADE_STEP; moved <= 1; moved += SHADE_STEP) {
-    for (const l of [color.l - moved, color.l + moved]) {
-      if (l < 0 || l > 1) continue;
-      const picked = pick({ ...color, l });
-      if (picked !== undefined) return picked;
-    }
-  }
-  return undefined;
-}
 
 /**
  * A shade of `palette`'s colour `role`, the page's unless said, that reads with every colour it is
@@ -174,9 +149,6 @@ export type OwnColorIssue = {
   readonly ratio: number;
   readonly required: number;
 };
-
-/** The surfaces brand colours, and the person's own, are measured on. */
-export const SURFACES = ["base-100", "base-200", "base-300"] as const;
 
 /**
  * The person's own colours that fail WCAG AA on a surface (TC-1a, #1217), measured as the brand

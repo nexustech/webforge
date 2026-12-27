@@ -90,6 +90,13 @@ export function contrastRatio(foreground: Oklch, background: Oklch, opacity = 1)
   return (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05);
 }
 
+/** WCAG AA: text, and large text or a coloured part (a heading, a button's edge) against its ground. */
+export const AA_TEXT = 4.5;
+export const AA_LARGE = 3;
+
+/** The surfaces brand colours, and the person's own, are measured on. */
+export const SURFACES = ["base-100", "base-200", "base-300"] as const;
+
 /** A `#rrggbb` colour (sRGB, as an arbitrary class writes it) in OKLCH, through OKLab. */
 export function hexToOklch(hex: string): Oklch {
   const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
@@ -210,6 +217,35 @@ export function hexOf(color: Oklch): string {
         .padStart(2, "0"),
     )
     .join("")}`;
+}
+
+/** `color` as a screen shows it: whole steps of red, green and blue, as its hex code has it. */
+export const drawnColor = (color: Oklch): Oklch => hexToOklch(hexOf(color));
+
+/** Whether `foreground` reads on `background`, as they are stored and as a screen draws them. */
+export const readsOn = (foreground: Oklch, background: Oklch, needed: number) =>
+  contrastRatio(foreground, background) >= needed &&
+  contrastRatio(drawnColor(foreground), drawnColor(background)) >= needed;
+
+/** How far a suggested shade's lightness moves at a time: about a percent of OKLCH's range. */
+const SHADE_STEP = 0.01;
+
+/**
+ * The first of `color`'s lightnesses, darker then lighter, a step further away each time, for which
+ * `pick` gives something, and what it gives; `color` itself isn't tried. None when none does.
+ */
+export function nearestLightness<T>(
+  color: Oklch,
+  pick: (shade: Oklch) => T | undefined,
+): T | undefined {
+  for (let moved = SHADE_STEP; moved <= 1; moved += SHADE_STEP) {
+    for (const l of [color.l - moved, color.l + moved]) {
+      if (l < 0 || l > 1) continue;
+      const picked = pick({ ...color, l });
+      if (picked !== undefined) return picked;
+    }
+  }
+  return undefined;
 }
 
 /** A colour in OKLab: lightness and the two colour axes, where distances are perceptual. */

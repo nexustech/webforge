@@ -14,8 +14,7 @@ import {
   type ThemeTokens,
   valuesWithLook,
 } from "@webforge/model";
-import { contrastRatio, resolveColorRef, shownColors } from "./colors.js";
-import { AA_LARGE, AA_TEXT } from "./contrast.js";
+import { AA_LARGE, AA_TEXT, contrastRatio, resolveColorRef, shownColors } from "./colors.js";
 
 /** Tailwind's text sizes in CSS pixels, as the type scale names them. */
 export const TEXT_PX: Readonly<Record<ThemeTokens["typeScale"][TextStyle]["size"], number>> = {
