@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
-import { describe, expect, it } from "vitest";
-import { OwnThemes, SiteWide } from "../editor/window-services.js";
+import { describe, expect, it, vi } from "vitest";
+import { createOwnDrawings } from "../editor/own-drawings.js";
+import { OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
 import { editorContextForTest } from "../testing/editor-context.js";
 import { registriesForTest } from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
@@ -12,7 +13,20 @@ describe("editPanelArea (#668)", () => {
     const registries = registriesForTest();
     const ctx = editorContextForTest({
       ...registries,
-      ...servicesForTest([SiteWide, registries.siteWide], [OwnThemes, ownThemesForTest()]),
+      ...servicesForTest(
+        [SiteWide, registries.siteWide],
+        [OwnThemes, ownThemesForTest()],
+        [
+          OwnDrawings,
+          createOwnDrawings({
+            draw: vi.fn(),
+            session: registries.session,
+            sessionId: () => "",
+            onTrusted: () => () => undefined,
+            onSpoiled: () => () => undefined,
+          }),
+        ],
+      ),
     });
 
     const remove = editPanelArea.register(ctx);

@@ -2,6 +2,7 @@ import {
   copiedNodeId,
   type NodeDoc,
   type OwnDrawing,
+  ownDrawingKey,
   type SharedSectionId,
   type SiteDoc,
   type StoredComponent,
@@ -139,6 +140,29 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     await asks[0]?.answer(drawn('<p class="p-8 text-xl">Cakes</p>'));
     expect(shown("a")).toEqual({ html: '<p class="p-8 text-xl">Cakes</p>' });
     expect(drawings.classes.getState()).toEqual(expect.arrayContaining(["p-8", "text-xl"]));
+  });
+
+  it("says what it has of a page's drawings, as a build is given them (3.14)", async () => {
+    const { asks, drawings, session, setTitle } = setUp([
+      of(card, "a", { title: "Cakes" }),
+      of(card, "b", { title: "Tarts" }),
+    ]);
+    const drawnOn = () => {
+      const site = session.history.document.getState();
+      return drawings.drawnOn(site, site.homePageId);
+    };
+    expect(drawnOn()).toEqual({});
+
+    const before = drawings.count.getState();
+    await asks[0]?.answer(drawn("<p>Cakes</p>"));
+    expect(drawings.count.getState()).toBeGreaterThan(before);
+    expect(drawnOn()).toEqual({
+      [ownDrawingKey(card, { title: "Cakes" })]: { html: "<p>Cakes</p>" },
+    });
+
+    // Never one drawn from other values.
+    setTitle("a", "Buns");
+    expect(drawnOn()).toEqual({});
   });
 
   it("keeps no more classes than one compile takes, the latest drawing's first", async () => {

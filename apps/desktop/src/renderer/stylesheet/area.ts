@@ -1,5 +1,6 @@
 import type { Area, WindowContext } from "../editor/areas.js";
-import { TrustedCode } from "../editor/window-services.js";
+import { itemCssApi } from "../editor/item-css.js";
+import { OwnDrawings, TrustedCode } from "../editor/window-services.js";
 import { registerStylesheetPanel } from "./register-stylesheet-panel.js";
 
 /**
@@ -9,14 +10,17 @@ import { registerStylesheetPanel } from "./register-stylesheet-panel.js";
  */
 export const stylesheetPanelArea: Area<WindowContext> = {
   id: "stylesheetPanel",
-  uses: [TrustedCode],
+  uses: [TrustedCode, OwnDrawings],
   register: ({ api, panels, session, commands, preferences, use }) =>
     registerStylesheetPanel({
       session,
       panels,
       commands,
       preferences,
-      canvas: () => api.canvas,
+      canvas: () => ({
+        ...api.canvas,
+        ...itemCssApi(api.canvas, session, use(OwnDrawings)),
+      }),
       allowListConfirmed: use(TrustedCode).allowListConfirmed,
     }),
 };

@@ -5,12 +5,14 @@ import {
   expandSharedCopies,
   type NodeDoc,
   type OwnDrawing,
+  type OwnDrawingsByKey,
+  ownDrawingKey,
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
 import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
 import { drawnValues } from "@webforge/site-components/catalogue-data";
-import { createStore } from "zustand/vanilla";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ComponentsApi } from "../../shared/ipc/components.js";
 import { drawingOf, UNTRUSTED } from "../../shared/own-drawing-answers.js";
 import { reportFailure } from "../log.js";
@@ -50,6 +52,13 @@ type OwnDrawingsOptions = {
 export type OwnDrawings = DrawnClasses & {
   /** Draws for `engine` until the returned call. */
   connect(engine: Pick<CanvasEngine, "setDrawings" | "onStyled">): () => void;
+  /**
+   * What's known of the drawings on page `pageId` of `site`, as a build is given them, for the
+   * page's HTML as it's exported (3.14). Asks for none: the canvas has those of the page it shows.
+   */
+  drawnOn(site: SiteDoc, pageId: SiteDoc["homePageId"]): OwnDrawingsByKey;
+  /** How many drawings have come: `drawnOn` may say more each time it changes. */
+  readonly count: Pick<StoreApi<number>, "getState" | "getInitialState" | "subscribe">;
 };
 
 /** An element of a site's own component on the page shown, and what it's to be drawn with. */
@@ -155,6 +164,7 @@ export function createOwnDrawings({
 }: OwnDrawingsOptions): OwnDrawings {
   const classes = createStore<readonly string[]>(() => []);
   const styled = createStore<ReadonlySet<string>>(() => new Set());
+  const count = createStore<number>(() => 0);
 
   /** A number for each version of a component, which the document keeps while it's unchanged. */
   const names = new WeakMap<StoredComponent, number>();
@@ -188,6 +198,7 @@ export function createOwnDrawings({
       byValues.set(key, { drawing, size });
     } else if (drawing.problem === "untrusted") untrusted.add(component);
     else byComponent.set(component, drawing);
+    count.setState((drawn) => drawn + 1, true);
   };
 
   /** Whether the canvas has the CSS `drawing` needs, as far as a compile takes its classes. */
@@ -400,7 +411,17 @@ export function createOwnDrawings({
     };
   };
 
-  return { classes, styledWith: (names) => styled.setState(names, true), connect };
+  const drawnOn: OwnDrawings["drawnOn"] = (site, pageId) =>
+    Object.fromEntries(
+      wantedOn(site, pageId, nameOf).flatMap((one) => {
+        const drawing = known(one);
+        return drawing === undefined
+          ? []
+          : [[ownDrawingKey(one.component, one.props), drawing] as const];
+      }),
+    );
+
+  return { classes, styledWith: (names) => styled.setState(names, true), connect, drawnOn, count };
 }
 
 /** Each drawing's classes, found once: it's asked about as it comes, and at each compile it waits for. */

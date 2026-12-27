@@ -1,9 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type SiteSnapshot, siteToSnapshot } from "@webforge/model";
-import { buildSite } from "@webforge/pipeline";
+import { buildSite, createDrawingsCheck } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
-import { siteLibrary } from "@webforge/site-components";
+import { drawnForBuild, siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { siteFromTemplate } from "@webforge/templates";
 import type { TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
@@ -29,11 +29,18 @@ export async function exportTemplate(
 }
 
 /**
- * Exports `snapshot` into `dir` through the export pipeline, without the app. Returns the pages'
- * paths in the export.
+ * Exports `snapshot` into `dir` through the export pipeline, without the app, with what its own
+ * components drew checked as the app's worker does. Returns the pages' paths in the export.
  */
 export async function exportSnapshot(snapshot: SiteSnapshot, dir: string): Promise<string[]> {
-  const built = await buildSite(snapshot, siteLibrary, await loadNodeResources());
+  const resources = await loadNodeResources();
+  const own = Object.values(snapshot.components ?? {});
+  const drawings = await createDrawingsCheck()(snapshot.drawings ?? {}, snapshot.theme, resources);
+  const library =
+    own.length === 0
+      ? siteLibrary
+      : withStoredComponents(siteLibrary, own, drawnForBuild(drawings));
+  const built = await buildSite(snapshot, library, resources);
   for (const [path, bytes] of built.files) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), bytes);
