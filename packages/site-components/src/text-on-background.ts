@@ -221,9 +221,9 @@ export function textInside(values: Values, around: TextsAround): TextsAround {
 }
 
 /**
- * The colour, as {@link TextOn} has it, of an element's text that has none of its own, on a computer: what the
- * colour field measures for a Heading's *Text* (#2974). `chain` is the values from its section's
- * down to its own, each with its kind's look. What a section's frame gives its text isn't known
+ * The colour, as {@link TextOn} has it, of an element's text that has none of its own, on a
+ * computer: what the colour field measures for a Heading's *Text* (#2974). `chain` is the values
+ * from its section's down to its own, each with its kind's look. What a section's frame gives its text isn't known
  * here, so it counts as the page's. Its own Text colour isn't counted, being another field's.
  */
 export function inheritedTextColour(chain: readonly Values[]): string {

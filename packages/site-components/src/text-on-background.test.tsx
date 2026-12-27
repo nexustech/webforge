@@ -55,7 +55,7 @@ describe("textOnBackgroundClasses", () => {
     ["base-content", `text-(--wf-on-base-content)!${LINKS}`],
     ["own-sky", `text-(--wf-on-own-sky)!${LINKS}`],
     ["[#1f6feb]", `text-(--wf-on-1f6feb)!${LINKS}`],
-    ["[#1f6feb]/70", `text-(--wf-on-1f6feb)!${LINKS}`],
+    ["[#1f6feb]/70", `text-(--wf-on-1f6feb-at-70)!${LINKS}`],
     ["primary-300/60", ""],
     ["default", ""],
     ["no such colour", ""],
@@ -107,7 +107,7 @@ describe("textOnBackgroundClasses", () => {
     const over = { ...GRADIENT, lookBackground: "primary" };
     expect(textOnBackgroundClasses(over)).toBe(`text-(--wf-on-primary--secondary)!${LINKS}`);
     expect(textOnBackgroundClasses({ ...over, lookGradientFrom: "[#1f6feb]/80" })).toBe(
-      `text-(--wf-on-1f6feb--secondary)!${LINKS}`,
+      `text-(--wf-on-1f6feb-at-80--secondary)!${LINKS}`,
     );
     expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/20" })).toContain(
       "text-primary-content!",

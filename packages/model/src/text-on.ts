@@ -8,16 +8,28 @@ import { type ColorRef, formatColorRef, parseColorRef } from "./color-ref.js";
 const PREFIX = "on-";
 /** Between a gradient's two ends: no colour ref has two dashes together. */
 const BETWEEN = "--";
+/** Before a colour's opacity, where it has one: a class can't have a slash in a variable's name. */
+const AT = "-at-";
 
-/** `colour` as a part of a name: its ref, in full strength, a hex without the brackets and hash. */
-const partOf = ({ base, shade }: ColorRef): string =>
-  "hex" in base
-    ? base.hex.slice(1)
-    : formatColorRef({ base, ...(shade === undefined ? {} : { shade }) });
+/** `colour` as a part of a name: its ref, a hex without the brackets and hash, then its opacity. */
+const partOf = ({ base, shade, opacity }: ColorRef): string => {
+  const colour =
+    "hex" in base
+      ? base.hex.slice(1)
+      : formatColorRef({ base, ...(shade === undefined ? {} : { shade }) });
+  return opacity === undefined ? colour : `${colour}${AT}${opacity}`;
+};
+
+/** The colour ref {@link partOf} wrote as `part`; anything else comes back as no ref, or another. */
+const refOf = (part: string): string => {
+  const [colour = "", opacity] = part.split(AT);
+  const ref = /^[0-9a-f]{6}$/.test(colour) ? `[#${colour}]` : colour;
+  return opacity === undefined ? ref : `${ref}/${opacity}`;
+};
 
 /**
  * The name of the text's colour on `grounds`, colour refs: one, or a gradient's two ends.
- * `on-primary-300`, `on-own-sky`, `on-1f6feb`, `on-primary--accent`. Their opacity is left out.
+ * `on-primary-300`, `on-own-sky`, `on-1f6feb-at-80`, `on-primary--accent`.
  */
 export const textOnName = (grounds: readonly ColorRef[]): string =>
   `${PREFIX}${grounds.map(partOf).join(BETWEEN)}`;
@@ -33,9 +45,9 @@ export function parseTextOn(name: string): readonly string[] | undefined {
   if (!name.startsWith(PREFIX)) return undefined;
   const parts = name.slice(PREFIX.length).split(BETWEEN);
   if (parts.length > 2) return undefined;
-  const refs = parts.map((part) => (/^[0-9a-f]{6}$/.test(part) ? `[#${part}]` : part));
+  const refs = parts.map(refOf);
   const colours = refs.flatMap((ref) => parseColorRef(ref) ?? []);
-  // Written another way (an opacity, a hex in its brackets), it isn't the name the app gives.
+  // Written another way (a slash, a hex in its brackets), it isn't the name the app gives.
   return colours.length === refs.length && textOnName(colours) === name ? refs : undefined;
 }
 

@@ -561,6 +561,9 @@ describe("the text's colour on a Background the theme has none for (#2974)", () 
     const css = await build({ candidates: ["flex", SHADE, `max-md:hover:${SHADE}`] });
     expect(css).toMatch(/\n\s*color: var\(--wf-on-primary-300\) !important;/);
     expect(css.match(/--wf-on-primary-300: oklch\(/g)).toHaveLength(2);
+    const seeThrough = await build({ candidates: ["text-(--wf-on-1f6feb-at-80)!"] });
+    expect(seeThrough).toContain("color: var(--wf-on-1f6feb-at-80) !important;");
+    expect(seeThrough).toContain("--wf-on-1f6feb-at-80: oklch(");
     expect(await build({})).not.toContain("--wf-on-");
   });
 
