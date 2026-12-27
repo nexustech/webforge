@@ -1,16 +1,17 @@
-import { CARD_TURN_COLORS, type NodeDoc } from "@webforge/model";
+import { CARD_TURN_COLORS, type NodeDoc, TURNED_CARD_CLASS } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
+import { turningCardsComponents } from "./card-colours.example.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { CATALOGUE } from "./catalogue-data.js";
-import { defineComponent } from "./define.js";
+import { catalogueOf } from "./catalogue-of.js";
+import { defineComponent, withComponents } from "./define.js";
 import { type OwnSurface, ownSurfaceOf } from "./own-surface.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 
-const card = (id: string, props: Readonly<Record<string, unknown>> = {}): NodeDoc => ({
-  type: "Card",
-  props: { id, ...props },
-});
+const card = (id: string, props: Readonly<Record<string, unknown>> = {}) =>
+  testNode("Card", id, props);
 const OWN: readonly OwnSurface[] = [
   { draws: "flipped", when: { featured: true } },
   { draws: "turns", whenParent: { variant: "cards" } },
@@ -123,6 +124,18 @@ describe("the grounds Webforge's own components declare (#2935)", () => {
           }
         }
       }
+      // Every other choice it has, one at a time, in each layout: none may change its ground unsaid.
+      for (const [name, field] of Object.entries(def.fields)) {
+        if (field.kind !== "select" && field.kind !== "toggle") continue;
+        const choices = field.kind === "toggle" ? [true, false] : choicesOf(name);
+        for (const variant of choicesOf("variant")) {
+          for (const choice of choices) {
+            const values = { ...(variant === undefined ? {} : { variant }), [name]: choice };
+            const drawn = def.sectionGround({ ...def.defaults, ...values }) ?? "base-100";
+            expect(groundOf(type, values), `${type} ${JSON.stringify(values)}`).toBe(drawn);
+          }
+        }
+      }
       // Its own defaults, for one stored without those fields.
       expect(groundOf(type, {}), type).toBe(def.sectionGround(def.defaults) ?? "base-100");
     }
@@ -148,5 +161,59 @@ describe("the grounds Webforge's own components declare (#2935)", () => {
         expect(groundOf("Footer", { variant: layout })).toBe(drawn);
       }
     }
+  });
+});
+
+describe("the cards that say they take turns (#1641)", () => {
+  it("are the ones drawn taking one, in each layout of what holds them and each choice of theirs", () => {
+    const library = withComponents(siteLibrary, turningCardsComponents);
+    const catalogue = catalogueOf(library);
+    const facts = {
+      componentOf: (type: string) => catalogue[type],
+      valuesOf: (node: NodeDoc) => node.props,
+    };
+    // Its own settings: the Appearance group's (`look…`) every kind has, and none says how it's laid out.
+    const choices = (type: string): Readonly<Record<string, unknown>>[] =>
+      Object.entries(library.components[type]?.fields ?? {}).flatMap(([name, field]) => {
+        const values: readonly unknown[] =
+          field.kind === "toggle"
+            ? [true, false]
+            : field.kind === "select" && !name.startsWith("look")
+              ? field.options.map(({ value }) => value)
+              : [];
+        return values.map((value) => ({ [name]: value }));
+      });
+    let turned = 0;
+    for (const [type, def] of Object.entries(library.components)) {
+      for (const [slot, field] of Object.entries(def.fields)) {
+        if (field.kind !== "slot") continue;
+        for (const held of field.allow ?? []) {
+          const card = library.components[held];
+          if (card?.place !== "child") continue;
+          /** Whether a card with `ofCard` takes a turn in a row with `ofRow`: as said, and drawn. */
+          const takesTurn = (
+            ofRow: Readonly<Record<string, unknown>>,
+            ofCard: Readonly<Record<string, unknown>>,
+          ) => {
+            const child = testNode(held, "held", { ...card.defaults, ...ofCard });
+            const row = testNode(type, "row", { ...def.defaults, ...ofRow, [slot]: [child] });
+            const own = ownSurfaceOf(facts, child, row);
+            const says = typeof own === "object" && own.ground === CARD_TURN_COLORS[0];
+            const html = renderNodesToHtml([row], library, EDITOR_RENDER_CONTEXT);
+            const what = `${held} ${JSON.stringify(ofCard)} in ${type} ${JSON.stringify(ofRow)}`;
+            expect(html.includes(TURNED_CARD_CLASS), what).toBe(says);
+            return says;
+          };
+          // Each choice of the card's only where it takes one, which few rows' settings have it do.
+          for (const ofRow of [{}, ...choices(type)]) {
+            if (!takesTurn(ofRow, {})) continue;
+            turned += 1;
+            if (Object.keys(ofRow).some((name) => name !== "variant")) continue;
+            for (const ofCard of choices(held)) takesTurn(ofRow, ofCard);
+          }
+        }
+      }
+    }
+    expect(turned).toBeGreaterThan(0);
   });
 });

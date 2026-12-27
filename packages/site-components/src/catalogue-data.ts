@@ -67,6 +67,9 @@ export { COLOUR_FIELDS, colourUseOf } from "./text-colour-fields.js";
 /** A component's field as data: its kind and what the kind needs (a select's options…). */
 export type CatalogueField = FieldData;
 
+/** The values some fields must have for a declaration to hold: see `matchesWhen`. */
+const whenSchema = z.record(z.string(), z.union([z.string(), z.boolean()]));
+
 /** A component as data: what the Add panel calls it, where it goes, its fields and defaults. */
 export const catalogueComponentSchema = z.strictObject({
   label: z.string(),
@@ -145,12 +148,12 @@ export const catalogueComponentSchema = z.strictObject({
     .discriminatedUnion("what", [
       z.strictObject({
         what: z.literal("message"),
-        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+        when: whenSchema.optional(),
       }),
       z.strictObject({
         what: z.literal("signup"),
         addressField: z.string(),
-        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+        when: whenSchema.optional(),
       }),
     ])
     .optional(),
@@ -162,8 +165,8 @@ export const catalogueComponentSchema = z.strictObject({
           z.enum(["turns", "flipped"]),
           z.strictObject({ ground: z.enum(COLOR_ROLES) }),
         ]),
-        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
-        whenParent: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+        when: whenSchema.optional(),
+        whenParent: whenSchema.optional(),
       }),
     )
     .optional(),

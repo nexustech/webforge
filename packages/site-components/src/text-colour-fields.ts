@@ -1,10 +1,5 @@
-import {
-  isResponsiveValue,
-  type Responsive,
-  resolveResponsive,
-  TEXT_STYLES,
-  type TextStyle,
-} from "@webforge/model";
+import { TEXT_STYLES, type TextStyle } from "@webforge/model";
+import { onEachDevice } from "./hidden-fields.js";
 
 /**
  * Every colour field a component of Webforge's has, by name, and what it colours (#2945): the
@@ -36,6 +31,7 @@ type Coloured = {
     | undefined;
   readonly mainHeading?: { readonly field: string } | undefined;
   readonly subtitleField?: string | undefined;
+  readonly defaults?: Values | undefined;
 };
 
 /** What a colour is used for, and so how much contrast it needs. */
@@ -47,14 +43,6 @@ export type ColourUse = {
 };
 
 type Values = Readonly<Record<string, unknown>>;
-
-/** `value`, set once or per device, as each device has it. */
-const onEachDevice = (value: unknown): readonly unknown[] =>
-  isResponsiveValue(value as Responsive<unknown>)
-    ? (["desktop", "tablet", "mobile"] as const).map((device) =>
-        resolveResponsive(value as Responsive<unknown>, device),
-      )
-    : [value];
 
 /**
  * The text styles `component`'s text is set in with `values` (#670): one, or one for each device
@@ -78,8 +66,8 @@ function sizedAs(size: unknown, own: TextStyle): TextStyle[] {
 }
 
 /**
- * What colour field `field` of `component` colours with `values`, its own over its kind's look and
- * its defaults (#2945): the Edit panel's warning and Site Check's rule both ask this, so they
+ * What colour field `field` of `component` colours with `own`, its values over its kind's look,
+ * and its kind's defaults for the rest (#2945): the Edit panel's warning and Site Check's rule both ask this, so they
  * measure the same fields and ask the same contrast of each. Nothing for a colour that's neither
  * text nor a drawing, or for the subtitle of a section that draws none.
  *
@@ -90,11 +78,13 @@ function sizedAs(size: unknown, own: TextStyle): TextStyle[] {
 export function colourUseOf(
   component: Coloured | undefined,
   field: string,
-  values: Values,
+  own: Values,
 ): ColourUse | undefined {
   const use = Object.hasOwn(COLOUR_FIELDS, field)
     ? COLOUR_FIELDS[field as keyof typeof COLOUR_FIELDS]
     : "neither";
+  if (use === "neither") return undefined;
+  const values = { ...component?.defaults, ...own };
   switch (use) {
     case "own":
       return {
@@ -110,7 +100,5 @@ export function colourUseOf(
       return component?.subtitleField === undefined
         ? undefined
         : { graphic: false, styles: sizedAs(values.lookSubtitleSize, "body") };
-    case "neither":
-      return undefined;
   }
 }

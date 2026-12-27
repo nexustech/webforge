@@ -26,10 +26,7 @@ export const colourField = ({
       const target = fieldTarget(site, session.library, pageId, nodeId);
       if (target === undefined) return colourUseOf(undefined, name, {});
       const { type, props } = target.node;
-      return colourUseOf(session.catalogue()[type], name, {
-        ...target.component.defaults,
-        ...withLook(props, type, site.theme.looks),
-      });
+      return colourUseOf(session.catalogue()[type], name, withLook(props, type, site.theme.looks));
     },
     // Where the element is kept: the Header or Footer, a shared section, or the page (#670).
     surface: () => {

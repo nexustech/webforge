@@ -128,8 +128,8 @@ export function ThemeStudio({
           const type = shownKind(lookKinds(session.library), chosen)?.type ?? "";
           const component = session.catalogue()[type];
           const { theme: now } = session.history.document.getState();
-          const { looks } = edited === undefined ? now : themeWithDraft(now, edited);
-          return colourUseOf(component, name, { ...component?.defaults, ...looks?.[type] });
+          const drawn = edited === undefined ? now : themeWithDraft(now, edited);
+          return colourUseOf(component, name, lookIn(drawn, type));
         }}
       />
     ),

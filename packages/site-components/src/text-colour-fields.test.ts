@@ -23,7 +23,7 @@ describe("COLOUR_FIELDS (#2945)", () => {
 
 describe("colourUseOf (#2945)", () => {
   const use = (type: string, field: string, values: Readonly<Record<string, unknown>> = {}) =>
-    colourUseOf(CATALOGUE[type], field, { ...CATALOGUE[type]?.defaults, ...values });
+    colourUseOf(CATALOGUE[type], field, values);
 
   it("is nothing for a background's, a gradient's or a border's colour, on text or a drawing", () => {
     for (const type of ["TextSection", "Heading", "Icon"]) {

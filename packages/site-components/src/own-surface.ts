@@ -1,4 +1,4 @@
-import { CARD_TURN_COLORS, type ColorRole, type NodeDoc } from "@webforge/model";
+import { CARD_TURN_COLORS, type ColorRole, childListsOf, type NodeDoc } from "@webforge/model";
 import { matchesWhen, type When } from "./component-facts.js";
 
 /**
@@ -22,7 +22,7 @@ export type OwnSurface = {
 };
 
 /** What {@link ownSurfaceOf} says an element draws on: a colour of its palette, or the other's page. */
-type DrawnSurface = { readonly ground: ColorRole } | "flipped";
+type DrawnSurface = Exclude<OwnSurface["draws"], "turns">;
 
 type Values = Readonly<Record<string, unknown>>;
 
@@ -75,11 +75,10 @@ export function ownSurfaceOf(
 ): DrawnSurface | undefined {
   const draws = declared(facts, node, parent);
   if (draws !== "turns") return draws;
-  const row = Object.values(parent?.props ?? {}).find(
-    (held): held is NodeDoc[] => Array.isArray(held) && held.includes(node),
-  );
-  const before = (row ?? [])
-    .slice(0, row?.indexOf(node))
+  const lists = parent === undefined ? [] : childListsOf(parent);
+  const row = lists.map(([, nodes]) => nodes).find((nodes) => nodes.includes(node)) ?? [];
+  const before = row
+    .slice(0, row.indexOf(node))
     .filter((each) => each.props.hidden !== true && declared(facts, each, parent) === "turns");
   const ground = CARD_TURN_COLORS[before.length % CARD_TURN_COLORS.length];
   return ground === undefined ? undefined : { ground };

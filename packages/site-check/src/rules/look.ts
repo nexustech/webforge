@@ -25,7 +25,7 @@ import {
   readableTextColour,
   resolveColorRef,
   type Surface,
-  surfaceOf,
+  surfaceUnder,
   THEME_SETTINGS,
 } from "@webforge/themes";
 import {
@@ -79,31 +79,23 @@ function onGradient(
  * one of them draws behind its content, or what one draws itself on, as the catalogue says (#670,
  * #1641).
  */
-function surfaceUnder(
+function surfaceOfPlaced(
   { site, catalogue }: CheckInput,
-  placed: Pick<PlacedValue, "ancestors" | "node">,
+  { ancestors, node }: Pick<PlacedValue, "ancestors" | "node">,
 ): Surface {
-  const { looks } = site.theme;
-  const nodes: readonly NodeDoc[] = [...placed.ancestors, placed.node];
-  const chain = nodes.map((node) => valuesWithLook(node.props, looks?.[node.type]));
+  const { theme } = site;
   const facts = {
     componentOf: (type: string) => catalogue[type],
-    valuesOf: (node: NodeDoc) => valuesWithLook(node.props, looks?.[node.type]),
+    valuesOf: (each: NodeDoc) => valuesWithLook(each.props, theme.looks?.[each.type]),
   };
-  return surfaceOf(
-    site.theme,
-    chain,
-    (at) => {
-      const component = catalogue[nodes[at]?.type ?? ""];
-      const values = chain[at];
-      return (
-        component !== undefined && values !== undefined && drawsPictureBehind(component, values)
-      );
+  return surfaceUnder(
+    theme,
+    [...ancestors, node],
+    (each, values) => {
+      const component = catalogue[each.type];
+      return component !== undefined && drawsPictureBehind(component, values);
     },
-    (at) => {
-      const node = nodes[at];
-      return node === undefined ? undefined : ownSurfaceOf(facts, node, nodes[at - 1]);
-    },
+    (each, parent) => ownSurfaceOf(facts, each, parent),
   );
 }
 
@@ -148,7 +140,7 @@ export const contrastRule: CheckRule = {
       for (const [, name = ""] of placed.value.matchAll(/<span class="(text-[a-z-]+)"/g)) {
         const role = MARK_COLORS.get(name);
         if (role === undefined) continue;
-        surface ??= surfaceUnder(input, placed);
+        surface ??= surfaceOfPlaced(input, placed);
         if (surface.overPicture) return;
         const shown = resolveColorRef(theme, role, surface.palette);
         if (shown === undefined) continue;
@@ -175,15 +167,16 @@ export const contrastRule: CheckRule = {
         return;
       }
       const component = input.catalogue[placed.node.type];
-      const use = colourUseOf(component, placed.field, {
-        ...component?.defaults,
-        ...valuesWithLook(placed.node.props, theme.looks?.[placed.node.type]),
-      });
+      const use = colourUseOf(
+        component,
+        placed.field,
+        valuesWithLook(placed.node.props, theme.looks?.[placed.node.type]),
+      );
       if (use === undefined) return;
       // As the desktop shows it, where most pages are read.
       const ref = resolveResponsive(placed.value as Responsive<unknown>, "desktop");
       if (typeof ref !== "string") return;
-      const surface = surfaceUnder(input, placed);
+      const surface = surfaceOfPlaced(input, placed);
       if (surface.overPicture) return;
       const shown = resolveColorRef(theme, ref, surface.palette);
       if (shown === undefined) return;

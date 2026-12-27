@@ -210,25 +210,25 @@ function chainTo(nodes: readonly NodeDoc[], nodeId: string): readonly NodeDoc[] 
   return [];
 }
 
+/** Whether an element, with its values, draws a picture behind its content, as its component does. */
+type PictureBehindNode = (node: NodeDoc, values: Readonly<Record<string, unknown>>) => boolean;
+
+/** What an element draws itself on in its parent, as its component says (#1641). */
+type OwnSurfaceOfNode = (node: NodeDoc, parent: NodeDoc | undefined) => OwnGround | undefined;
+
 /**
- * The surface under element `nodeId` kept at `on` (#670), each element on the way with its kind's
- * look: the page's colours when it isn't found. `pictureBehind` says whether an element, with its
- * values, draws a picture behind its content, as its component does, and `ownSurface` what it draws
- * itself on in `parent` (#1641).
+ * The surface under the last of `nodes`, which run from the top of a page to an element, each with
+ * its kind's look (#670): {@link surfaceOf} with what `pictureBehind` and `ownSurface` say of each.
  */
-export function surfaceAt(
-  site: SiteDoc,
-  on: ElementPlace,
-  nodeId: string,
-  pictureBehind: (node: NodeDoc, values: Readonly<Record<string, unknown>>) => boolean,
-  ownSurface: (node: NodeDoc, parent: NodeDoc | undefined) => OwnGround | undefined = () =>
-    undefined,
+export function surfaceUnder(
+  theme: ThemeTokens,
+  nodes: readonly NodeDoc[],
+  pictureBehind: PictureBehindNode,
+  ownSurface: OwnSurfaceOfNode = () => undefined,
 ): Surface {
-  const { looks } = site.theme;
-  const nodes = chainTo(elementsAt(site, on), nodeId);
-  const chain = nodes.map((node) => valuesWithLook(node.props, looks?.[node.type]));
+  const chain = nodes.map((node) => valuesWithLook(node.props, theme.looks?.[node.type]));
   return surfaceOf(
-    site.theme,
+    theme,
     chain,
     (at) => {
       const node = nodes[at];
@@ -240,4 +240,18 @@ export function surfaceAt(
       return node === undefined ? undefined : ownSurface(node, nodes[at - 1]);
     },
   );
+}
+
+/**
+ * The surface under element `nodeId` kept at `on` (#670), as {@link surfaceUnder} gives it: the
+ * page's colours when it isn't found.
+ */
+export function surfaceAt(
+  site: SiteDoc,
+  on: ElementPlace,
+  nodeId: string,
+  pictureBehind: PictureBehindNode,
+  ownSurface?: OwnSurfaceOfNode,
+): Surface {
+  return surfaceUnder(site.theme, chainTo(elementsAt(site, on), nodeId), pictureBehind, ownSurface);
 }

@@ -53,6 +53,9 @@ export const SECTIONS_ZONE_CLASS = "wf-sections";
  */
 export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}], .${OWN_DRAWING_CLASS}))) > section`;
 
+/** dnd-kit's placeholder for the element being dragged, where it would drop. */
+const DND_PLACEHOLDER = "[data-dnd-placeholder]";
+
 /**
  * A child of a row on the canvas that holds a card taking its turn of the theme's colours (#1641),
  * for the canvas's CSS (`themeCss`'s `turningCards`): Puck's wrapper of one that a visitor would
@@ -61,7 +64,7 @@ export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even o
  * whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
  * being dragged: so while it's held, that card and the rest have the colours they'd drop in.
  */
-export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS}):not(:has(> .${UNPUBLISHED_BADGE_CLASS}), [data-dnd-placeholder])`;
+export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS}):not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
 
 /** Any component's wrapper on the canvas. */
 export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;
@@ -213,7 +216,7 @@ export const OVERLAY_PORTAL = "[data-puck-overlay-portal]";
  * drags use them.
  */
 export const DRAGGING = `${ENTRY}[data-puck-dragging]`;
-export const DROP_PREVIEW = "[data-dnd-placeholder], [data-puck-line-placeholder]";
+export const DROP_PREVIEW = `${DND_PLACEHOLDER}, [data-puck-line-placeholder]`;
 
 /**
  * The drop zone a drag would drop in now (A20): Puck enables one zone at a time, the deepest under
