@@ -46,3 +46,9 @@
  */
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}text-base-content");
 @source inline("max-md:text-primary!");
+/*
+ * A row whose cards take the theme's colours in turn, and such a card (#1641): the components take
+ * both classes from @webforge/model, so no source file here writes them out. The test above checks
+ * these too.
+ */
+@source inline("{wf-card-turns,wf-turned-card}");

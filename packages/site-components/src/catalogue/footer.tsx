@@ -192,6 +192,8 @@ const footer = defineComponent({
   icon: "dock",
   place: "layout",
   variants: optionsOf("field.footerLayout.", FOOTER_LAYOUTS),
+  // The background it draws, as data, for the contrast of text in its columns (#2935).
+  ownSurface: [{ draws: { ground: "base-200" } }],
   fields: {
     text: {
       kind: "text",

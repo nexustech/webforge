@@ -737,6 +737,10 @@ export function hasOwnBackground(values: AppearanceValues): boolean {
   return BOX_CLASSES.lookBackground(values.lookBackground, values) !== "" || hasGradient(values);
 }
 
+/** Whether the Appearance group's Text colour gives an item one of its own on any device. */
+export const hasOwnTextColour = (values: AppearanceValues): boolean =>
+  textColourDevices(values).length > 0;
+
 /**
  * The colours the Appearance group fills an item with on each device, smallest first, as colour
  * refs (HH-2): a gradient's two ends where it draws one (each its default without its own), else

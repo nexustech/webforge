@@ -10,9 +10,10 @@ import {
   valuesWithLook,
 } from "@webforge/model";
 import {
+  COLOUR_FIELDS,
+  colourUseOf,
   drawsPictureBehind,
-  TEXT_COLOUR_FIELDS,
-  textStylesIn,
+  ownSurfaceOf,
 } from "@webforge/site-components/catalogue-data";
 import {
   AA_LARGE,
@@ -24,7 +25,7 @@ import {
   readableTextColour,
   resolveColorRef,
   type Surface,
-  surfaceOf,
+  surfaceUnder,
   THEME_SETTINGS,
 } from "@webforge/themes";
 import {
@@ -75,27 +76,35 @@ function onGradient(
 
 /**
  * What `placed`'s text is drawn on: its section's colours and the nearest background, or a picture
- * one of them draws behind its content, as the catalogue says (#670).
+ * one of them draws behind its content, or what one draws itself on, as the catalogue says (#670,
+ * #1641).
  */
-function surfaceUnder(
+function surfaceOfPlaced(
   { site, catalogue }: CheckInput,
-  placed: Pick<PlacedValue, "ancestors" | "node">,
+  { ancestors, node }: Pick<PlacedValue, "ancestors" | "node">,
 ): Surface {
-  const { looks } = site.theme;
-  const nodes: readonly NodeDoc[] = [...placed.ancestors, placed.node];
-  const chain = nodes.map((node) => valuesWithLook(node.props, looks?.[node.type]));
-  return surfaceOf(site.theme, chain, (at) => {
-    const component = catalogue[nodes[at]?.type ?? ""];
-    const values = chain[at];
-    return component !== undefined && values !== undefined && drawsPictureBehind(component, values);
-  });
+  const { theme } = site;
+  const facts = {
+    componentOf: (type: string) => catalogue[type],
+    valuesOf: (each: NodeDoc) => valuesWithLook(each.props, theme.looks?.[each.type]),
+  };
+  return surfaceUnder(
+    theme,
+    [...ancestors, node],
+    (each, values) => {
+      const component = catalogue[each.type];
+      return component !== undefined && drawsPictureBehind(component, values);
+    },
+    (each, parent) => ownSurfaceOf(facts, each, parent),
+  );
 }
 
 /**
  * Colours that are hard to read together (WCAG AA, 2.1): the theme's pairs the Theme panel warns
  * about; text coloured with a theme colour (2.25) that fails 4.5:1; and an element's text colour
- * (a Heading's colour, Appearance's text colour, a section's title colour) that fails what text of
- * its size needs, as the colour field measures it: 3:1 for a large heading, 4.5:1 for other text.
+ * (a Heading's colour, Appearance's text colour, a section's title's or subtitle's) that fails what
+ * text of its size needs, as the colour field measures it (`colourUseOf`): 3:1 for a large heading,
+ * 4.5:1 for other text.
  * A graphic component's colour (an Icon's, Social links' logos) needs 3:1, as graphics do (WCAG
  * 1.4.11), whatever its field is called. Each is measured on what the text is drawn on, a Reversed
  * section's colours or an Appearance background (#670); on a gradient, on its end where it's
@@ -131,7 +140,7 @@ export const contrastRule: CheckRule = {
       for (const [, name = ""] of placed.value.matchAll(/<span class="(text-[a-z-]+)"/g)) {
         const role = MARK_COLORS.get(name);
         if (role === undefined) continue;
-        surface ??= surfaceUnder(input, placed);
+        surface ??= surfaceOfPlaced(input, placed);
         if (surface.overPicture) return;
         const shown = resolveColorRef(theme, role, surface.palette);
         if (shown === undefined) continue;
@@ -152,36 +161,27 @@ export const contrastRule: CheckRule = {
       }
     };
     eachFieldValue(input, ["richtext", "color"], (placed) => {
-      if (!TEXT_COLOUR_FIELDS.has(placed.field)) {
+      if (!Object.hasOwn(COLOUR_FIELDS, placed.field)) {
         // A colour field's value is never rich text: only rich text has marks to read.
         marks(placed);
         return;
       }
+      const component = input.catalogue[placed.node.type];
+      const use = colourUseOf(
+        component,
+        placed.field,
+        valuesWithLook(placed.node.props, theme.looks?.[placed.node.type]),
+      );
+      if (use === undefined) return;
       // As the desktop shows it, where most pages are read.
       const ref = resolveResponsive(placed.value as Responsive<unknown>, "desktop");
       if (typeof ref !== "string") return;
-      const surface = surfaceUnder(input, placed);
+      const surface = surfaceOfPlaced(input, placed);
       if (surface.overPicture) return;
       const shown = resolveColorRef(theme, ref, surface.palette);
       if (shown === undefined) return;
       const ratio = contrastOn(surface, shown.color, shown.opacity);
-      const component = input.catalogue[placed.node.type];
-      // By the component's kind, not the field's name: an Icon's colour is a drawing's.
-      const graphic = component?.graphic === true && placed.field !== "lookTitleColor";
-      // A section's title is set as one; an element's text as its kind sets it.
-      const required = graphic
-        ? AA_LARGE
-        : contrastNeeded(
-            theme,
-            placed.field === "lookTitleColor"
-              ? ["h2"]
-              : component === undefined
-                ? []
-                : textStylesIn(component, {
-                    ...component.defaults,
-                    ...valuesWithLook(placed.node.props, theme.looks?.[placed.node.type]),
-                  }),
-          );
+      const required = use.graphic ? AA_LARGE : contrastNeeded(theme, use.styles);
       if (ratio < required) {
         const values = {
           foreground: ref,
@@ -193,7 +193,7 @@ export const contrastRule: CheckRule = {
           key: fieldKey(placed),
           place: elementPlace(placed),
           // An icon's or a logo's: the panel says so, as it needs less than text.
-          values: graphic ? { ...values, drawn: "graphic" } : values,
+          values: use.graphic ? { ...values, drawn: "graphic" } : values,
         });
       }
     });

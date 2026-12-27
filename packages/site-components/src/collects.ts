@@ -1,4 +1,4 @@
-import { fieldValue } from "./component-facts.js";
+import { matchesWhen, type When } from "./component-facts.js";
 
 /**
  * What a component collects from a visitor (#1643), which Site Check finds forms by, never by the
@@ -10,13 +10,13 @@ import { fieldValue } from "./component-facts.js";
 export type Collects =
   | {
       readonly what: "message";
-      readonly when?: { readonly [field: string]: string | boolean | undefined } | undefined;
+      readonly when?: When | undefined;
     }
   | {
       readonly what: "signup";
       /** The field holding the address the sign-up posts to. */
       readonly addressField: string;
-      readonly when?: { readonly [field: string]: string | boolean | undefined } | undefined;
+      readonly when?: When | undefined;
     };
 
 /**
@@ -30,9 +30,7 @@ export function collectsOf(
   values: Readonly<Record<string, unknown>>,
   defaults: Readonly<Record<string, unknown>> = {},
 ): Collects | undefined {
-  if (collects === undefined) return undefined;
-  for (const [field, value] of Object.entries(collects.when ?? {})) {
-    if (value !== undefined && fieldValue(values, field, defaults) !== value) return undefined;
-  }
-  return collects;
+  return collects !== undefined && matchesWhen(collects.when, values, defaults)
+    ? collects
+    : undefined;
 }

@@ -1,4 +1,10 @@
-import { BOX_SIDES, SHADE_STEPS, SPACING_TOKENS } from "@webforge/model";
+import {
+  BOX_SIDES,
+  CARD_TURNS_CLASS,
+  SHADE_STEPS,
+  SPACING_TOKENS,
+  TURNED_CARD_CLASS,
+} from "@webforge/model";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import sourcesCss from "../.storybook/sources.css?raw";
@@ -100,5 +106,9 @@ describe("the site Storybook's CSS", () => {
         }
       }
     }
+  });
+
+  it("compiles the colours of cards that take turns (#1641)", () => {
+    for (const name of [CARD_TURNS_CLASS, TURNED_CARD_CLASS]) expect(inline).toContain(name);
   });
 });

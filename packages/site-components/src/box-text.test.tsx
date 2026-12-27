@@ -1,6 +1,7 @@
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { useBox } from "./box-text.js";
+import { turningCardsComponents } from "./card-colours.example.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
 import { createLibrary, defineComponent } from "./define.js";
@@ -212,5 +213,39 @@ describe("useBox in a section whose own frame sets a text colour (#1637)", () =>
     expect(box("Framed1")).toBe("t-box bg-base-100 text-base-content");
     expect(box("Framed2")).toBe("t-box bg-base-100");
     expect(box("Framed3")).toBe("t-box bg-base-100");
+  });
+});
+
+describe("a small line in a box (#2965, #1640)", () => {
+  const library = createLibrary({ ...siteLibrary.components, ...turningCardsComponents });
+  /** The card in a section of `variant` with `values`, and its small line's classes. */
+  const cardIn = (variant: "cards" | "list", values: Readonly<Record<string, unknown>>) => {
+    const { TurningCards, TurningCard } = turningCardsComponents;
+    const card = { type: "TurningCard", props: { ...TurningCard.defaults, id: "card" } };
+    const page = pageOf(
+      renderNodesToHtml(
+        [
+          {
+            type: "TurningCards",
+            props: { ...TurningCards.defaults, ...values, variant, items: [card], id: "cards" },
+          },
+        ],
+        library,
+        EDITOR_RENDER_CONTEXT,
+      ),
+    );
+    return {
+      text: textOf(page, ".site-turning-card")[0],
+      line: page.querySelector(".site-turning-card p.text-small")?.className,
+    };
+  };
+
+  it("is drawn for the card it's on, not the picture: the page's text colour, faded", () => {
+    expect(cardIn("list", NEUTRAL)).toEqual({ text: EVERY_DEVICE, line: "text-small opacity-80" });
+    expect(cardIn("list", {})).toEqual({ text: [], line: "text-small opacity-80" });
+  });
+
+  it("isn't faded on a card in its turn's colour, whose own text colour stays", () => {
+    expect(cardIn("cards", NEUTRAL)).toEqual({ text: [], line: "text-small" });
   });
 });

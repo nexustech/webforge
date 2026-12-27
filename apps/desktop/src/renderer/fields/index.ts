@@ -18,7 +18,7 @@ export {
   shownRatio,
 } from "./color/ColourField.js";
 export { type ShortfallWords, shortfallWords } from "./color/contrast-words.js";
-export { colourField } from "./color/field.js";
+export { colourField, surfaceReads } from "./color/field.js";
 export { FIELD_KINDS } from "./field-kinds.js";
 export { fieldRenderers, themeFieldRenderers } from "./field-renderers.js";
 export { fontField } from "./font/field.js";

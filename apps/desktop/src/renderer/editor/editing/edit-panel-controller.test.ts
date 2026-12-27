@@ -1,9 +1,15 @@
 import type { PageDoc } from "@webforge/model";
-import { ICON_NAMES, MAX_TEXT_LENGTH, siteLibrary } from "@webforge/site-components";
+import { testNode, testSite } from "@webforge/model/testing";
+import {
+  ICON_NAMES,
+  MAX_TEXT_LENGTH,
+  OPTIONAL_TEXT_FIELDS,
+  siteLibrary,
+} from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith } from "../../testing/fixtures.js";
-import { currentPage } from "../editor-session.js";
+import { createEditorSession, currentPage } from "../editor-session.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import { specOf } from "./edit-panel-fields.js";
 
@@ -265,5 +271,53 @@ describe("createEditPanelController (#667)", () => {
       expect(props("heading-1")?.lookGradientFrom).toBe("primary");
       expect(props("heading-1")).not.toHaveProperty("lookGradientTo");
     });
+  });
+});
+
+describe("the switch for a section's text under its title (#2966)", () => {
+  const starter = "<p>Starter words.</p>";
+  /** A section with the switch, stored with `props`, selected. */
+  const switched = (props: Readonly<Record<string, unknown>>) => {
+    const library = {
+      components: {
+        Gains: {
+          label: "Section",
+          place: "section" as const,
+          fields: OPTIONAL_TEXT_FIELDS,
+          defaults: { showText: false, text: starter },
+          render: () => null,
+        },
+      },
+    };
+    const session = createEditorSession(() => library, testSite([testNode("Gains", "it", props)]));
+    session.select("it");
+    const controller = createEditPanelController(session, () => undefined);
+    return {
+      session,
+      controller,
+      stored: () => currentPage(session)?.doc.content[0]?.props,
+      steps: () => session.history.entries().map((entry) => entry.label),
+    };
+  };
+
+  it("is one step each way, and keeps the text for when it's on again", () => {
+    const words = "<p>Ask us anything.</p>";
+    const { session, controller, stored, steps } = switched({ showText: true, text: words });
+    controller.change("showText", false);
+    expect(stored()).toMatchObject({ showText: false, text: words });
+    controller.change("showText", true);
+    expect(stored()).toMatchObject({ showText: true, text: words });
+    expect(steps()).toHaveLength(2);
+    session.history.undo();
+    expect(stored()).toMatchObject({ showText: false, text: words });
+  });
+
+  it("gives a section stored without the text its starter words, in the same step", () => {
+    const { session, controller, stored, steps } = switched({});
+    controller.change("showText", true);
+    expect(stored()).toMatchObject({ showText: true, text: starter });
+    expect(steps()).toHaveLength(1);
+    session.history.undo();
+    expect(stored()).toEqual({ id: "it" });
   });
 });
