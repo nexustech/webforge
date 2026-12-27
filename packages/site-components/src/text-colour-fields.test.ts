@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { DIALOG_TITLE_FIELDS } from "./appearance.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { CATALOGUE, colourUseOf } from "./catalogue-data.js";
+import { fieldsHiddenBy } from "./component-def.js";
 import { renderComponent } from "./component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
@@ -90,26 +92,37 @@ describe("colourUseOf (#2945)", () => {
     ).toEqual(["h3", "body"]);
   });
 
+  // The subtitle's settings are offered by the same walk's rule (#2947): all five while the section
+  // draws a subtitle, none while it doesn't, with its switch on or off.
   it("agrees with every section drawn, in each layout: its title's style, and its subtitle if any", () => {
+    const settings = Object.keys(DIALOG_TITLE_FIELDS).filter((name) => name !== "lookTitleColor");
+    expect(settings).toHaveLength(5);
     const TITLE = "text-primary-950!";
     const SUBTITLE = "text-secondary-950!";
     let subtitled = 0;
+    let switched = 0;
     for (const [type, def] of Object.entries(siteLibrary.components)) {
       if (!Object.hasOwn(def.fields, "lookTitleColor")) continue;
       const variant = def.fields.variant;
       const layouts =
         variant?.kind === "select" ? variant.options.map((option) => option.value) : [undefined];
-      for (const layout of layouts) {
+      const hasSwitch = def.fields.showText?.kind === "toggle";
+      if (hasSwitch) switched += 1;
+      const drawings = layouts.flatMap((layout) =>
+        (hasSwitch ? [false, true] : [undefined]).map((showText) => ({ layout, showText })),
+      );
+      for (const { layout, showText } of drawings) {
         const props = {
           ...structuredClone(def.defaults),
           ...(layout === undefined ? {} : { variant: layout }),
+          ...(showText === undefined ? {} : { showText }),
           id: "section",
           title: "Our story",
           lookTitleColor: "primary-950",
           lookSubtitleColor: "secondary-950",
         };
         const html = renderNodesToHtml([{ type, props }], siteLibrary, EDITOR_RENDER_CONTEXT);
-        const name = `${type} ${layout ?? ""}`;
+        const name = `${type} ${layout ?? ""} ${showText ?? ""}`;
         // Its title, marked with the colour, is in the style its colour is held to.
         const title = new RegExp(`class="font-heading text-(h\\d) ${TITLE}`).exec(html)?.[1];
         expect([title], `${name}'s title`).toEqual(use(type, "lookTitleColor", props)?.styles);
@@ -117,9 +130,15 @@ describe("colourUseOf (#2945)", () => {
         expect(use(type, "lookSubtitleColor", props) !== undefined, `${name}'s subtitle`).toBe(
           html.includes(SUBTITLE),
         );
+        const hidden = fieldsHiddenBy(def, props);
+        expect(
+          settings.filter((setting) => !hidden.has(setting)),
+          `${name}'s subtitle settings`,
+        ).toEqual(html.includes(SUBTITLE) ? settings : []);
       }
       if (def.subtitleField !== undefined) subtitled += 1;
     }
     expect(subtitled).toBeGreaterThan(10);
+    expect(switched).toBeGreaterThan(0);
   });
 });

@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { lookFieldsOf } from "../../clipboard/index.js";
 import { EditPanelHost } from "../../editor/editing/EditPanelHost.js";
+import { fieldsFor } from "../../editor/editing/edit-panel-fields.js";
+import { fieldTarget } from "../../editor/field-target.js";
 import { FIELD_KINDS } from "../../fields/index.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { dialogRenderers, StyleGroups } from "./StyleGroups.js";
@@ -192,5 +194,40 @@ describe("StyleGroups (3.13b, CT-2)", () => {
     expect(document.querySelector('[data-field="lookBackground"] [data-source]')?.textContent).toBe(
       "Gradient (Style this Button…)",
     );
+  });
+});
+
+describe("a section's subtitle settings (#2947)", () => {
+  /** The subtitle settings the Style tab and *Style this…* offer for a section of `type`. */
+  const offered = (type: string, props: Readonly<Record<string, unknown>>, advanced: boolean) => {
+    const site = starterSite();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content = [{ type, props: { id: "it", ...props } }];
+    const target = fieldTarget(site, siteLibrary, site.homePageId, "it");
+    if (target === undefined) throw new Error("no target");
+    const options = { library: siteLibrary, theme: site.theme, breakpoint: "desktop" as const };
+    return [undefined, STYLE_DIALOG_GROUPS].flatMap((dialogGroups) =>
+      fieldsFor(target, {
+        ...options,
+        advanced,
+        anchors: [],
+        appearanceOnly: dialogGroups !== undefined,
+        dialogGroups,
+      })
+        .map((field) => field.name)
+        .filter((name) => name.startsWith("lookSubtitle")),
+    );
+  };
+
+  it("are offered, all five, only while the section draws a subtitle, in Simple and Advanced", () => {
+    for (const advanced of [false, true]) {
+      for (const type of ["Logos", "LatestPosts", "Testimonials"]) {
+        // One it has stored already isn't offered either: it does nothing.
+        expect(offered(type, { lookSubtitleSize: "h5" }, advanced), type).toEqual([]);
+      }
+      expect(offered("Testimonials", { showText: true }, advanced)).toHaveLength(5);
+      expect(offered("Features", {}, advanced)).toHaveLength(5);
+    }
   });
 });

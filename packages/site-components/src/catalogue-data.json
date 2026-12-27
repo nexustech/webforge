@@ -7297,6 +7297,17 @@
           "label": "Title",
           "inline": true
         },
+        "showText": {
+          "kind": "toggle",
+          "label": "Text under the title",
+          "help": "A line or two under the title. Click it on the page to change its words."
+        },
+        "text": {
+          "kind": "richtext",
+          "label": "Text",
+          "inline": true,
+          "help": "Drawn only while Text under the title is on: to show a text, set both."
+        },
         "items": {
           "kind": "slot",
           "label": "Testimonials",
@@ -7592,6 +7603,8 @@
         "overlayColor": "base",
         "contentWidth": "wide",
         "title": "What our customers say",
+        "showText": false,
+        "text": "<p>Say in a sentence who your customers are.</p>",
         "items": [
           {
             "type": "Testimonial",
@@ -7627,7 +7640,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Testimonial": {
       "label": "Testimonial",

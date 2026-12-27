@@ -177,7 +177,8 @@ export type ComponentDef = {
   /**
    * The field its subtitle is in, the line under its title that *Style this ‹component›…*'s
    * subtitle settings style: a titled section's `text`, set by `defineSection`. The colour field
-   * and Site Check measure the subtitle's colour only on a component with one (#2945).
+   * and Site Check measure the subtitle's colour only on a component with one (#2945), and those
+   * settings are hidden while it's hidden, or there is none (#2947).
    */
   readonly subtitleField?: string;
   /**
@@ -233,7 +234,7 @@ export type ThemeControl = "buttons" | "cardStyle";
  * section; without its `parent`, a field shown by its parent's values shows.
  */
 export function fieldsHiddenBy(
-  def: Pick<ComponentDef, "variantHides" | "shownAtLeast" | "columnHides"> & {
+  def: Pick<ComponentDef, "variantHides" | "shownAtLeast" | "columnHides" | "subtitleField"> & {
     readonly fields?: ComponentDef["fields"];
   },
   values: Readonly<Record<string, unknown>>,

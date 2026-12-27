@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { clickOnCanvas } from "./canvas-click.js";
+import { RICH_TEXT } from "@webforge/engine/puck-dom";
+import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { expect, test } from "./test.js";
 
@@ -109,4 +110,31 @@ test("adds a testimonial in the Edit panel and edits its name in its row (2.7b)"
   await expect(canvas().locator("figure.site-testimonial").last()).toContainText("Tom");
   await expect(names.first()).toHaveText("Priya");
   await expect(steps()).toHaveText(["Edited Testimonial name", "Added Testimonial", "Opened page"]);
+});
+
+test("turns on a Testimonials' text under its title, typed over on the canvas (#1598)", async () => {
+  await selectSection(page, canvas().locator(".site-testimonials"), "Testimonials");
+  const text = canvas().locator(`.site-testimonials ${RICH_TEXT}`);
+  await expect(text).toHaveCount(0);
+
+  // It was saved before it had a text, so the switch gives it words to click and change.
+  await panel().getByRole("switch", { name: "Text under the title" }).click();
+  await canvas().getByText("Say in a sentence who your customers are.").click();
+  await text.click();
+  await expect(text).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Families since 2015.", { delay: 5 });
+  await expect(text).toHaveText("Families since 2015.");
+  // Something else selected ends the typing as one step (D1).
+  await selectSection(page);
+
+  await expect(steps()).toHaveText([
+    "Edited Testimonials text",
+    "Changed Testimonials text under the title",
+    "Opened page",
+  ]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(canvas().getByText("Say in a sentence who your customers are.")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveCount(0);
 });

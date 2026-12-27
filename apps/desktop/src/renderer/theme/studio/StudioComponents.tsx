@@ -280,8 +280,12 @@ export function StudioComponents({
     def === undefined
       ? []
       : lookFieldsOf(def).filter((name) => (LOOK_FIELDS as readonly string[]).includes(name));
+  // A look is every section's of the kind, so it has the subtitle's settings if any can draw one: as
+  // with *Text under the title* on, which is off in the defaults (#2947).
   const hidden =
-    def === undefined ? new Set<string>() : fieldsHiddenBy(def, { ...def.defaults, ...look });
+    def === undefined
+      ? new Set<string>()
+      : fieldsHiddenBy(def, { ...def.defaults, showText: true, ...look });
   const fields = names.flatMap((name): EditPanelField[] => {
     const field = def?.fields[name];
     const spec = field === undefined ? undefined : specOf(field);

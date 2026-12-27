@@ -96,6 +96,24 @@ describe("the Testimonials section", () => {
     expect(doc.querySelector(".site-testimonial blockquote")?.textContent).toBe("Lovely.");
   });
 
+  it("draws its text under the title only while the switch is on, in every layout (#1598)", () => {
+    const text = "<p>Families we've worked with since 2015.</p>";
+    for (const variant of ["cards", "large", "photos"]) {
+      const off = render({ variant });
+      expect(render({ variant, text }), variant).toBe(off);
+      const on = pageOf(render({ variant, text, showText: true }));
+      const header = on.querySelector(".site-testimonials h2")?.parentElement;
+      // Centred, at a readable width, as Features' and Pricing's.
+      expect(header?.className, variant).toBe("mx-auto max-w-3xl text-center");
+      expect(header?.textContent, variant).toContain("since 2015");
+    }
+    // As a section saved before it had the text draws its title.
+    const before = pageOf(render({ showText: undefined, text: undefined }));
+    const title = before.querySelector(".site-testimonials h2")?.parentElement;
+    expect(title?.className).toBe("text-center");
+    expect(title?.children).toHaveLength(1);
+  });
+
   it("casts a shadow under every testimonial when the section says so, and none unless it does", () => {
     const plain = pageOf(render());
     const shadowed = pageOf(render({ hover: "shadow" }));

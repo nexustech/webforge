@@ -292,6 +292,7 @@ const STARTER_PROMPTS = [
   "starter.teamMemberName",
   "starter.teamMemberRole",
   "starter.teamMemberText",
+  "starter.testimonialsText",
   "starter.testimonialQuote",
   "starter.testimonialName",
   "starter.testimonialRole",

@@ -44,6 +44,12 @@ const HIDDEN_UNTIL_USED = new Set([
   "lookGradientFrom",
   "lookGradientTo",
   "lookGradientOpacity",
+  // A section's subtitle settings, until it draws a subtitle (#2947).
+  "lookSubtitleSize",
+  "lookSubtitleWeight",
+  "lookSubtitleCase",
+  "lookSubtitleColor",
+  "lookSubtitleAlign",
 ]);
 
 /** The fields a layout hides: {@link fieldsHiddenBy}, without {@link HIDDEN_UNTIL_USED}. */
