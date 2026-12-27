@@ -6,7 +6,8 @@ import { APPEARANCE_GROUP_ID, LOOK_COMMANDS } from "../clipboard/index.js";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { EditPanelHost, type EditPanelHostProps } from "../editor/editing/EditPanelHost.js";
 import { type ItemCssServices, itemCssThrough } from "../editor/editing/ItemCssView.js";
-import { OwnThemes, SiteWide } from "../editor/window-services.js";
+import { itemCssApi } from "../editor/item-css.js";
+import { OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
 import { fieldRenderers } from "../fields/index.js";
 import { HelpButton } from "../help/index.js";
 import { reasonOf } from "../shell/CommandLabel.js";
@@ -115,7 +116,7 @@ function PreferredEditPanel({
  */
 export const editPanelArea: Area<EditorContext> = {
   id: "editPanel",
-  uses: [SiteWide, OwnThemes],
+  uses: [SiteWide, OwnThemes, OwnDrawings],
   register: ({ api, session, panels, preferences, engine, imagePicks, use }) => {
     // Images, links, icons, and colours with the theme's own colours and a contrast warning (1.37,
     // UX-25); a one-off colour offered as one of the person's colours, through the theme's edits,
@@ -131,7 +132,13 @@ export const editPanelArea: Area<EditorContext> = {
         notify: (message) => toast(message),
       }),
     });
-    const itemCss = itemCssThrough(api);
+    const css = itemCssThrough(api);
+    const drawings = use(OwnDrawings);
+    const itemCss = {
+      ...css,
+      api: itemCssApi(css.api, session, drawings),
+      drawings: drawings.count,
+    };
     function Edit() {
       return (
         <FieldRenderersProvider renderers={renderers}>

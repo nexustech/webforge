@@ -69,6 +69,8 @@ export type SiteCheck = {
 type SiteCheckOptions = {
   /** The site's components as data, its own included (#2158): the session's list's, when asked. */
   readonly catalogue: () => Catalogue;
+  /** Changes each time `catalogue` may say more of the same site: a component of its own drawn. */
+  readonly drawings?: ReadonlyStore<number>;
   /** What the person ignored for the open site, as main loaded it. */
   readonly ignored: readonly string[];
   /**
@@ -118,6 +120,7 @@ export function createSiteCheck(
   document: ReadonlyStore<SiteDoc>,
   {
     catalogue,
+    drawings,
     ignored: initial,
     saveIgnored,
     onPutBack,
@@ -218,11 +221,14 @@ export function createSiteCheck(
   const stopPublished = publishedYear?.subscribe(later);
   // A Netlify destination added or removed (4.2).
   const stopNetlify = onNetlify?.subscribe(later);
+  // Whether one of the site's own components can be in the website is known once it's drawn (C5).
+  const stopDrawings = drawings?.subscribe(later);
   const stop = () => {
     stopDocument();
     stopConfirmed?.();
     stopPublished?.();
     stopNetlify?.();
+    stopDrawings?.();
   };
   // One save at a time (#2077), so no answer can overtake another: a change made while one is out
   // waits, the newest only, as it holds every change before it.

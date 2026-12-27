@@ -1,12 +1,11 @@
 import type { ComponentConfig } from "@puckeditor/core";
-import { HIDDEN_ATTRIBUTE } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, type OwnDrawing } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import {
   type ComponentDef,
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
-  type OwnDrawing,
   type RenderContext,
   siteLibrary,
   slotComponent,
@@ -282,6 +281,17 @@ describe("toPuckConfig", () => {
         "“Price card” can’t be shown, because something is wrong in its code. You can delete it, or ask whoever made it to fix it.",
       ),
     );
+    // Told from what it drew, on the canvas and in a build alike.
+    expect(shown({ html: "<li>Cakes</li>" })).toBe(
+      notice(
+        "“Price card” can’t be shown. Its code has a list item that isn’t in a list. You can delete it, or ask whoever made it to fix it.",
+      ),
+    );
+    expect(shown({ html: "<td>Cakes</td>" })).toBe(
+      notice(
+        "“Price card” can’t be shown. Its code has a table row or cell that isn’t in a table. You can delete it, or ask whoever made it to fix it.",
+      ),
+    );
     expect(shown({ problem: "newer" })).toBe(
       notice("This version of Webforge can’t show this item."),
     );
@@ -291,7 +301,8 @@ describe("toPuckConfig", () => {
       ),
     );
     // Drawn, with what any element's root has: its Advanced class, and the canvas's marks.
-    const classes = "wf-own relative isolate flow-root";
+    const classes =
+      "wf-own relative isolate flow-root contain-layout overflow-clip [overflow-clip-margin:40px]";
     expect(shown({ html: "<p>£4</p>" })).toBe(`<div class="${classes}"><p>£4</p></div>`);
     expect(
       shown({ html: "<p>£4</p>" }, { hidden: true, advanced: { className: "lg:hidden" } }),

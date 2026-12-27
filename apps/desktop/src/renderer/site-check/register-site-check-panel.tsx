@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { EditorSession } from "../editor/editor-session.js";
+import type { OwnDrawings } from "../editor/own-drawings.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { siteSelectors } from "../editor/site-css.js";
 import type { PageSettingsOpener } from "../editor/window-services.js";
@@ -27,6 +28,8 @@ export const SITE_CHECK_PANEL_ID = "siteCheck";
 /** What the panel works on, and where it remembers what is ignored. */
 type SiteCheckPanelOptions = {
   readonly session: EditorSession;
+  /** What's known of the drawings of the site's own components, which says what's left out (C5). */
+  readonly drawings: Pick<OwnDrawings, "catalogue" | "count">;
   readonly settings: SettingsRegistry;
   /** Where the stylesheet's and Publish's commands are, for their fixes. */
   readonly commands: Pick<CommandRegistry, "run">;
@@ -73,6 +76,7 @@ export function registerSiteCheckPanel(
   panels: PanelRegistry,
   {
     session,
+    drawings,
     settings,
     commands,
     pageSettings,
@@ -91,7 +95,8 @@ export function registerSiteCheckPanel(
   }: SiteCheckPanelOptions,
 ): () => void {
   const siteCheck = createSiteCheck(session.history.document, {
-    catalogue: session.catalogue,
+    catalogue: drawings.catalogue,
+    drawings: drawings.count,
     ignored,
     saveIgnored,
     ...(onIgnoredPutBack === undefined ? {} : { onPutBack: onIgnoredPutBack }),

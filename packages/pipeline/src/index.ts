@@ -7,6 +7,7 @@ export { makeThumbnail } from "./images.js";
 export { itemHtml } from "./item-html.js";
 export { createMemoryImageCache } from "./memory-image-cache.js";
 export { onceUntilFailure } from "./once.js";
+export { createDrawingsCheck } from "./own-drawings.js";
 export type { Pipeline } from "./pipeline.js";
 export { createPipeline } from "./pipeline.js";
 export { PREVIEW_STYLESHEET } from "./preview-stylesheet.js";

@@ -17,13 +17,13 @@ import type {
   Looks,
   NodeDoc,
   OpeningHours,
+  OwnDrawing,
   Responsive,
   SiteCollection,
   SocialProfile,
   ThemeAnimations,
 } from "@webforge/model";
 import type { ComponentType, ReactNode } from "react";
-import type { OwnDrawing } from "./own-drawing-of.js";
 import type { EditPreviews } from "./previews.js";
 
 /** A choice offered by a field: its translated label and the stored value. */
@@ -565,7 +565,7 @@ export type RenderContext = SiteBindings & {
   /**
    * What came of drawing the element `nodeId`, of one of the site's own components (C4, ADR 0028):
    * their code never runs where the page is drawn, so what the hidden view drew is handed in.
-   * Undefined while there's none. Set by the canvas; by the export from C5.
+   * Undefined while there's none. Set by the canvas, and by a build (C5).
    */
   readonly drawing?: (nodeId: string) => OwnDrawing | undefined;
   /**

@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { type BindableSetting, bindableSettingSchema } from "./bindings.js";
 import type { ItemValue } from "./collections.js";
-import { type SnapshotComponent, snapshotComponentSchema } from "./components.js";
+import {
+  type OwnDrawingsByKey,
+  ownDrawingsByKeySchema,
+  type SnapshotComponent,
+  snapshotComponentSchema,
+} from "./components.js";
 import {
   type LayoutDoc,
   layoutDocSchema,
@@ -230,9 +235,14 @@ export type SiteSnapshot = {
   readonly collections?: readonly SiteCollection[] | undefined;
   /**
    * The site's own components by id (C1, ADR 0028), which its list of components is made from;
-   * none when left out. Their source is the site's content: nothing in a build runs it yet.
+   * none when left out. Their source isn't here: nothing in a build runs it.
    */
   readonly components?: Readonly<Record<string, SnapshotComponent>> | undefined;
+  /**
+   * What those components drew (C5, #2163): main's own, made for each build from code the owner
+   * trusts, never what the window sent. Not cleaned yet.
+   */
+  readonly drawings?: OwnDrawingsByKey | undefined;
   /**
    * Old addresses kept working (#862, SEO-5): each old file, and the path of the page it goes to
    * now. Only those that still work: no page is at the old address, and the page is there. None
@@ -374,6 +384,7 @@ export const siteSnapshotSchema: z.ZodType<SiteSnapshot> = withoutUnsafeKeys(
       pages: z.array(sitePageSchema).min(1),
       collections: z.array(siteCollectionSchema).optional(),
       components: z.record(componentIdSchema, snapshotComponentSchema).optional(),
+      drawings: ownDrawingsByKeySchema.optional(),
       media: z.array(mediaItemSchema),
       documents: z.array(documentItemSchema).optional(),
       settings: z.partialRecord(bindableSettingSchema, z.string()).optional(),

@@ -48,7 +48,8 @@ function darkGroundsFor(theme: Theme): DarkGrounds {
  * publisher, an address that isn't `https://`, or a Newsletter without its address; `detail` says
  * which), the site's `custom.js` with a mistake that stops browsers running it (`custom-script`,
  * 3.9; `detail` is its line), or a file kept with the site whose bytes the site file doesn't have
- * (`missing-kept-file`, 3.9; `detail` is its name), whose address its code keeps.
+ * (`missing-kept-file`, 3.9; `detail` is its name), whose address its code keeps. `item-*`: what was
+ * left out of a page (`withoutLeftOut`), `detail` the name of one of the site's own components.
  */
 export type BuildWarning = {
   readonly code:
@@ -63,7 +64,14 @@ export type BuildWarning = {
     | "custom-script"
     | "missing-kept-file"
     | "item-left-out"
-    | "item-not-ready";
+    | "item-untrusted"
+    | "item-nothing-shown"
+    | "item-faulty"
+    | "item-loose-list-item"
+    | "item-loose-table-part"
+    | "item-loose-in-table"
+    | "item-too-many-classes"
+    | "item-newer";
   /** The page path the problem is on; "" for the whole site (the icon's), or for a `place`. */
   readonly page: string;
   readonly detail: string;

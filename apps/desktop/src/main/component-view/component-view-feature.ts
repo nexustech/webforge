@@ -22,12 +22,12 @@ export type ComponentViewFeatureDeps = Omit<DrawingInViewsDeps, "onSpoiled"> & {
 /**
  * The drawing of a site's own components as a feature (6.23, ADR 0028): its call, for the site open
  * now (R6), and the view's end with the site and with the editor's window, so a view never keeps
- * Webforge open. Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
+ * Webforge open. Its `draw` is for main's own builds too (C5). Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
  */
 export function componentViewFeature(
   { session, window, ...deps }: ComponentViewFeatureDeps,
   load = () => import("./drawing-in-views.js"),
-): AppFeature {
+): AppFeature & Pick<ComponentDrawing, "draw"> {
   const onSpoiled = () => sendEvent(window(), componentsEvents.spoiled);
   const drawing = firstUse(async () => (await load()).drawingInViews({ ...deps, onSpoiled }));
   /** A new one as the site or the window goes: a draw that was still loading is no longer wanted. */
@@ -47,6 +47,7 @@ export function componentViewFeature(
   };
 
   return {
+    draw,
     register(ipc, isTrustedSender) {
       registerDomain(ipc, isTrustedSender, componentsChannels, {
         draw: withProject(session, draw),

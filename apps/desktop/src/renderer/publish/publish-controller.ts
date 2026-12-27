@@ -5,6 +5,7 @@ import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
 import type { Loaded } from "../editor/loaded.js";
+import type { OwnDrawings } from "../editor/own-drawings.js";
 import type { PublishRequests, VersionToRepublish } from "../editor/publish-requests.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
@@ -30,10 +31,9 @@ type PublishState = {
 /** What the controller works with: main, the open site, and the services Publish uses. */
 export type PublishControllerDeps = {
   readonly api: Pick<WebforgeApi, "publish" | "versions" | "netlify">;
-  readonly session: Pick<
-    EditorSession,
-    "history" | "ui" | "showPage" | "select" | "flush" | "catalogue"
-  >;
+  readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select" | "flush">;
+  /** What's known of the drawings of the site's own components, and where main's go (C5). */
+  readonly drawings: Pick<OwnDrawings, "catalogueForPublish" | "told">;
   readonly codeTrust: Pick<CodeTrust, "confirm">;
   /** The year the site was last published in, set as a publish goes live (F-CM-8). */
   readonly publishedYear: StoreApi<number | undefined>;
@@ -130,7 +130,8 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   let running: VersionToRepublish | undefined;
   const flow: PublishFlow = {
     site: () => session.history.document.getState(),
-    catalogue: session.catalogue,
+    catalogue: deps.drawings.catalogueForPublish,
+    drawingsTold: deps.drawings.told,
     flushCanvas: () => session.flush(),
     confirmCode: (site) => deps.codeTrust.confirm(site),
     showSiteCheck: deps.showSiteCheck,

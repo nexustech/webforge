@@ -36,12 +36,18 @@ export function CodeTrustDialog({
 }) {
   const question = useStore(state, (current) => current.question);
   const answer = question?.answer;
-  const named = (piece: SiteCodePiece) =>
-    piece.kind === "code"
-      ? t(PART_KEYS[piece.part])
-      : piece.kind === "element"
-        ? elementPlace(piece)
-        : t("site.code.trust.allowList");
+  const named = (piece: SiteCodePiece): string => {
+    switch (piece.kind) {
+      case "code":
+        return t(PART_KEYS[piece.part]);
+      case "element":
+        return elementPlace(piece);
+      case "component":
+        return t("site.code.trust.component", { name: piece.name });
+      case "allowList":
+        return t("site.code.trust.allowList");
+    }
+  };
   return (
     <AlertDialog
       open={question !== null}
@@ -58,7 +64,7 @@ export function CodeTrustDialog({
           {(question?.pieces ?? []).map((piece) => (
             <li
               key={
-                piece.kind === "element"
+                piece.kind === "element" || piece.kind === "component"
                   ? `${piece.on}/${piece.nodeId}`
                   : piece.kind === "code"
                     ? piece.part

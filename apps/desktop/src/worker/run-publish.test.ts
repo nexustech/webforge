@@ -1,4 +1,5 @@
 import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { codeHash, createPipeline, type PipelineResources } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { type DestinationPublisher, PublishError, type publisherFor } from "@webforge/publish";
@@ -247,6 +248,26 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
     expect(outcome).toMatchObject({ type: "published", uploaded: 2 });
     expect(outcome).not.toHaveProperty("restored");
     expect(sent.files?.has("index.html")).toBe(true);
+  });
+
+  it("asks for what the site's own components drew rather than leave them out (C5, #2163)", async () => {
+    const { sent, make } = fakePublisher();
+    const card = testComponent("pricecard0000000");
+    const own = { ...site(), components: { [card.id]: card } };
+
+    // Whether the host can't restore the deploy, or no longer has it, or none was asked for.
+    for (const restore of [undefined, "deploy-gone"]) {
+      const { drawings: _none, ...undrawn } = await job(own);
+      const outcome = await runPublish({ ...undrawn, restore }, loadResources, channel(make));
+      expect(outcome).toEqual({ type: "drawings-needed" });
+    }
+    expect(sent.files).toBeUndefined();
+    const drawn = await runPublish(
+      { ...(await job(own)), drawings: {} },
+      loadResources,
+      channel(make),
+    );
+    expect(drawn).toMatchObject({ type: "published" });
   });
 
   it(

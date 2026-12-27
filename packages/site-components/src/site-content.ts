@@ -12,7 +12,7 @@ import {
   siteToSnapshot,
 } from "@webforge/model";
 import type { ComponentLibrary } from "./component-def.js";
-import { documentsLinkedBy, mediaUsedBy } from "./render-static.js";
+import { documentsLinkedBy, mediaUsedBy, walkNodes } from "./render-static.js";
 
 /**
  * What a build of a site needs besides its documents (ADR 0018 §3): its snapshot, and the images
@@ -26,6 +26,8 @@ export type SiteContent = {
     ImageMeta,
     "id" | "name" | "fileName" | "mimeType" | "hash" | "alt" | "focal" | "crop"
   >[];
+  /** The source of each of the site's own components it shows, by id (C5): for main to have drawn. */
+  readonly sources?: Readonly<Record<string, string>>;
   readonly documents: Pick<FileMeta, "id" | "name" | "mimeType" | "hash">[];
 };
 
@@ -73,8 +75,14 @@ function contentOf(site: SiteDoc, library: ComponentLibrary): SiteContent {
   // Documents elements link to, and those the navigation menu links to.
   const linked = documentsLinkedBy(nodes, library);
   for (const id of menuFileLinks(site.menu)) linked.add(id);
+  const shown = new Set<string>();
+  walkNodes(nodes, library, ({ type }) => shown.add(type));
+  const sources = Object.values(site.components)
+    .filter(({ type }) => shown.has(type))
+    .map(({ id, source }) => [id, source] as const);
   return {
     snapshot,
+    ...(sources.length === 0 ? {} : { sources: Object.fromEntries(sources) }),
     media: Object.values(site.media)
       .filter(isImageMeta)
       .filter((image) => used.has(image.id))

@@ -8,7 +8,7 @@ import type { PublishResult } from "../../shared/ipc/publish.js";
 import type { ReadVersionSiteResult } from "../../shared/ipc/versions.js";
 import { createPublishRequests } from "../editor/publish-requests.js";
 import { setFailureLog } from "../log.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { createPublishController } from "./publish-controller.js";
 
@@ -69,9 +69,11 @@ function setUp({ canSignIn = Promise.resolve(true) }: { canSignIn?: Promise<bool
   vi.mocked(api.versions.readSite).mockResolvedValue({ status: "ok", site: siteOf(true) });
   vi.mocked(api.publish.publish).mockResolvedValue(LIVE);
   const requests = createPublishRequests();
+  const session = sessionWith(siteOf());
   const controller = createPublishController({
     api,
-    session: sessionWith(siteOf()),
+    session,
+    drawings: ownDrawingsForTest(session),
     codeTrust: {
       confirm: vi.fn(async () => ({ go: true, keeps: () => true, allowListConfirmed: true })),
     },

@@ -29,8 +29,14 @@ type ComponentResult = CompileComponentOutcome | Failed;
 
 /** Compiles a site's own components; see {@link createComponentCompiler}. */
 export type ComponentCompiler = {
-  /** Compiles `source`, or answers at once what's known of it. Never rejects. */
-  readonly compile: (source: string) => Promise<ComponentResult>;
+  /**
+   * Compiles `source`, or answers at once what's known of it. `afresh`, one that failed is tried
+   * again in a new process, whatever is known. Never rejects.
+   */
+  readonly compile: (
+    source: string,
+    options?: { readonly afresh?: boolean },
+  ) => Promise<ComponentResult>;
   /** Forgets every source, and stops the process: the site has closed. */
   readonly forget: () => void;
 };
@@ -80,7 +86,8 @@ function failureOf(reason: JobFailure): CompileFailure | "again" {
  *   same each time. The compiler and its rules aren't in the key, as they can't change while
  *   Webforge runs; if this were ever stored, they'd have to be.
  * - **A source that ran out of time or memory is tried once more,** when it's next asked for. Then
- *   that answer is given at once, until the source changes or the site closes.
+ *   that answer is given at once, until the source changes, the site closes or it's asked for
+ *   `afresh`, as an export or a publish does before it goes on without it (#2163).
  *
  * `onCrash` hears of an exit while nothing was compiling. Only this knows which exits those are:
  * the crash handlers leave the process's `child-process-gone` to it.
@@ -129,8 +136,10 @@ export function createComponentCompiler(
     return result.ok ? result.outcome : result.reason;
   };
 
-  const send = async (source: string): Promise<ComponentResult> => {
-    if (startFailed.full()) return failed("start");
+  const send = async (source: string, afresh: boolean): Promise<ComponentResult> => {
+    // Nothing else is compiling: this is its turn.
+    if (afresh) channel.close();
+    else if (startFailed.full()) return failed("start");
     let answer = await attempt(source);
     // Once more in a new process, when it was the process that went wrong.
     if (typeof answer === "string" && failureOf(answer) === "again") answer = await attempt(source);
@@ -141,11 +150,16 @@ export function createComponentCompiler(
   };
 
   /** Compiles `source` in its turn, and keeps what comes of it for `asker`, if that's still open. */
-  const compileInTurn = async (source: string, key: string, asker: typeof site) => {
+  const compileInTurn = async (
+    source: string,
+    key: string,
+    asker: typeof site,
+    afresh: boolean,
+  ) => {
     const result = await inTurn(async () => {
       if (asker !== site) return failed("worker");
       clearTimeout(idle);
-      const sent = await send(source);
+      const sent = await send(source, afresh);
       idle = setTimeout(() => channel.close(), IDLE_MS);
       return sent;
     });
@@ -167,17 +181,23 @@ export function createComponentCompiler(
   };
 
   return {
-    compile: async (source) => {
+    compile: async (source, { afresh = false } = {}) => {
       // The compiler's own first check, made here so a longer one is never hashed or sent.
       if (source.length > COMPONENT_SOURCE_MAX) {
         return { type: "component-refused", refusals: [{ reason: "too-long" }] };
       }
       const key = sha256(source);
       const { kept, underWay } = site;
-      const known = kept.get(key) ?? underWay.get(key);
-      if (known !== undefined) return known;
-      const result = compileInTurn(source, key, site).finally(() => underWay.delete(key));
-      underWay.set(key, result);
+      const known = kept.get(key);
+      if (known !== undefined && !(afresh && known.type === "component-failed")) return known;
+      // One asked for afresh isn't the one under way, which may be the try that fails.
+      const asking = afresh ? `${key} afresh` : key;
+      const same = underWay.get(asking);
+      if (same !== undefined) return same;
+      const result = compileInTurn(source, key, site, afresh).finally(() =>
+        underWay.delete(asking),
+      );
+      underWay.set(asking, result);
       return result;
     },
     forget: () => {
