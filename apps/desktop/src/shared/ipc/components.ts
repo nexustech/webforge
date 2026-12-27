@@ -64,7 +64,10 @@ export const componentsChannels = {
 
 /** Messages the main process sends to the renderer in the `components` domain. */
 export const componentsEvents = {
-  /** Some of what was drawn before no longer holds: another component broke the view it was drawn in. */
+  /**
+   * Some of what was answered before no longer holds: another component broke the view it was drawn
+   * in, or one said to be `failing` no longer is.
+   */
   spoiled: { channel: "components:spoiled", args: z.tuple([]) },
 } as const satisfies Record<string, IpcEvent>;
 
@@ -72,7 +75,7 @@ export const componentsEvents = {
 export type ComponentsApi = DomainApi<
   typeof componentsChannels,
   {
-    /** Calls `listener` each time some of what was drawn no longer holds. Returns a stop function. */
+    /** Calls `listener` each time some of what was answered no longer holds. Returns a stop function. */
     readonly onSpoiled: (listener: () => void) => () => void;
   }
 >;

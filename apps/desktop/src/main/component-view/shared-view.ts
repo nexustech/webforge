@@ -42,7 +42,10 @@ export type SharedViewDeps = {
   readonly makeView: () => ComponentView;
   /** Whether a view may start: the editor's window is open, and Webforge isn't quitting. */
   readonly mayStart: () => boolean;
-  /** Called once some of what was drawn no longer {@link SharedAnswer.holds}, as main hears of it. */
+  /**
+   * Called once some of what was drawn no longer {@link SharedAnswer.holds}, as main hears of it, or
+   * a component that was failing no longer is.
+   */
   readonly onSpoiled: () => void;
 };
 
@@ -226,8 +229,8 @@ export function createSharedView(deps: SharedViewDeps): SharedView {
       const wasMarked = marks.delete(draw.module);
       endView();
       const { answer } = await drawAlone(draw, mine);
-      // Whoever was told it's failing asks again.
-      if (wasMarked && answer.status === "drawn") deps.onSpoiled();
+      // Whoever was told it's failing asks again, whatever else came of it.
+      if (wasMarked && !marks.has(draw.module) && mine === run) deps.onSpoiled();
       return answer;
     }
     if (marks.has(draw.module)) return failed("failing");

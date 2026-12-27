@@ -26,7 +26,7 @@ function setUp(changes: Partial<SiteOutputDeps> = {}) {
     dialogs: {
       export: { chooseExportFolder: async () => "C:/Sites/Bakery", chooseExportZip: vi.fn() },
       publish: { chooseKeyFile: vi.fn() },
-      preview: { choosePageFileToSave: vi.fn() },
+      preview: { choosePageFileToSave: vi.fn(async () => "C:/Sites/Home.png") },
     },
     credentials: {} as SiteOutputDeps["credentials"],
     forkWorker,
@@ -169,6 +169,19 @@ describe("the site's own components in what is built (C5, #2163)", () => {
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ job: { snapshot: { drawings: {} } } });
     expect(drawOwn.mock.calls.map(([, , , how]) => how?.afresh)).toEqual([false, false]);
+  });
+
+  it("saves no page with one that can't be drawn just then, and names it", async () => {
+    const drawOwn = cannot();
+    const { posted, fake } = setUpBuild(drawOwn);
+
+    const page = { page: "index.html", name: "Home", width: 1280, kind: "png" } as const;
+    const id = "44444444-4444-4444-8444-444444444444";
+    const result = await fake.invoke(previewChannels.savePage, SESSION, sent(), page, id);
+
+    expect(result).toMatchObject({ status: "failed", reason: "not-drawn", item: "Own" });
+    expect(drawOwn.mock.calls.map(([, , , how]) => how?.afresh)).toEqual([false, true]);
+    expect(posted).toEqual([]);
   });
 
   it("draws nothing for a site that another replaced as it was drawn", async () => {

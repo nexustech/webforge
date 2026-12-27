@@ -35,8 +35,9 @@ export type ComponentDrawingDeps = SharedViewDeps & {
 export type ComponentDrawing = {
   /**
    * Draws `component`, of the site `projectId`, with `props`, a placed element's, or gives what it
-   * drew with the same before. `afresh`, one that failed is compiled in a new process and drawn alone
-   * in a new view, whatever is known. Never rejects.
+   * drew with the same before, while that holds, even of a component found failing since. `afresh`,
+   * one that failed is compiled in a new process and drawn alone in a new view, whatever is known.
+   * Never rejects.
    */
   draw(
     projectId: string,
@@ -80,6 +81,8 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
       answer.status === "drawn" ? answer.html.length : answer.reason.length,
     ),
     underWay: new Map<string, Promise<DrawResult>>(),
+    /** The components last answered `failing` for their compile, by module. */
+    uncompiled: new Set<string>(),
     view: createSharedView(deps),
   });
   let site = newSite();
@@ -95,10 +98,14 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
     const compiled = await deps.compiler.compile(source, { afresh });
     // The compiler stops with the site, whatever it says of a source it had then.
     if (asker !== site) return failed("closed");
-    if (compiled.type === "component-refused") return failed("compile");
     if (compiled.type === "component-failed") {
-      return failed(compiled.again ? "stopped" : COMPILE_FAILURES[compiled.reason]);
+      const reason = compiled.again ? "stopped" : COMPILE_FAILURES[compiled.reason];
+      if (reason === "failing") asker.uncompiled.add(module);
+      return failed(reason);
     }
+    // Whoever was told it's failing asks again.
+    if (asker.uncompiled.delete(module)) deps.onSpoiled();
+    if (compiled.type === "component-refused") return failed("compile");
     const answer = await asker.view.draw({
       module,
       code: compiled.code,
@@ -129,9 +136,12 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
       const values = drawnValues(descriptor, props);
       const key = sha256(JSON.stringify([source, contract, descriptor, values]));
       const module = sha256(source);
-      if (!afresh && asker.view.marked(module)) return failed("failing");
       const kept = asker.kept.get(key);
-      if (kept?.holds() && !(afresh && kept.status === "failed")) return resultOf(kept);
+      const holds = kept?.holds() ? kept : undefined;
+      // Before the mark, which says nothing of a good drawing: a build's one more try is for a draw.
+      if (holds?.status === "drawn") return resultOf(holds);
+      if (!afresh && asker.view.marked(module)) return failed("failing");
+      if (!afresh && holds !== undefined) return resultOf(holds);
       // One asked for afresh isn't the one under way, which may be the try that fails.
       const asking = afresh ? `${key} afresh` : key;
       const known = asker.underWay.get(asking);
@@ -144,8 +154,8 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
     },
     // Each is first a new `site`, which every draw that compiles then finds is no longer its own.
     stop: () => {
-      const { kept, view } = site;
-      site = { kept, view, underWay: new Map() };
+      const { view } = site;
+      site = { ...site, underWay: new Map() };
       view.stop();
     },
     forget: () => {

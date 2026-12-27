@@ -2,7 +2,8 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "@webforge/editor-ui";
-import { createSite } from "@webforge/model";
+import { createSite, type OwnDrawingsByKey, ownDrawingKey, type SiteDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { PublishResult } from "../../shared/ipc/publish.js";
@@ -146,6 +147,23 @@ function setUp({
     publishing,
     codeTrust,
   };
+}
+
+/**
+ * Puts one of the site's own sections on `site`'s home page, with a link to it. Returns the drawings
+ * main tells of when it found that section at fault, which make the link one Site Check stops a
+ * publish for.
+ */
+function linkToOwnSection(site: SiteDoc): OwnDrawingsByKey {
+  const own = testComponent("pricecard0000000", { place: "section" });
+  const section = testNode(own.type, "prices", { advanced: { anchorId: "prices" } });
+  const link = { kind: "page", pageId: site.homePageId, anchor: "prices" };
+  site.components = { ...site.components, [own.id]: own };
+  site.pages[site.homePageId]?.doc.content.push(
+    section,
+    testNode("Button", "to-prices", { label: "Prices", link }),
+  );
+  return { [ownDrawingKey(own, section.props)]: { problem: "code" } };
 }
 
 /** Opens Publish and publishes to Rosa's Bakery. */
@@ -337,6 +355,20 @@ describe("publishArea (4.4a)", () => {
     const { registries, showPanel } = setUp({ published: { status: "must-fix", count: 1 } });
     await publishToRosas(registries);
     await vi.waitFor(() => expect(showPanel).toHaveBeenCalledWith("siteCheck"));
+  });
+
+  it("lets main try again what it found at fault once, as it may have been a time-out (#2163)", async () => {
+    const { registries, session, api, showPanel } = setUp();
+    let drawings = {};
+    session.history.run("Edited", (site) => {
+      drawings = linkToOwnSection(site);
+    });
+    vi.mocked(api.publish.publish).mockResolvedValue({ status: "must-fix", count: 1, drawings });
+    await publishToRosas(registries);
+    await vi.waitFor(() => expect(showPanel).toHaveBeenCalledWith("siteCheck"));
+
+    await publishToRosas(registries);
+    await vi.waitFor(() => expect(api.publish.publish).toHaveBeenCalledTimes(2));
   });
 
   it("removes its command and dialog when unregistered", () => {

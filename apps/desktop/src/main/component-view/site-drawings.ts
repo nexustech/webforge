@@ -13,7 +13,7 @@ import {
 } from "@webforge/model";
 import type { DrawnComponent, DrawResult } from "../../shared/ipc/components.js";
 import type { BuildProgress } from "../../shared/ipc/site.js";
-import { drawingOf } from "../../shared/own-drawing-answers.js";
+import { drawingOf, hasDied } from "../../shared/own-drawing-answers.js";
 import type { NotDrawn } from "../../shared/what-to-fix.js";
 import { unlessStopped } from "../unless-stopped.js";
 
@@ -175,10 +175,6 @@ export async function drawOwnComponents(
   }
   return goesOn ? { status: "drawn", drawings } : { status: "not-drawn", problem: unsettled };
 }
-
-/** Whether it hung or crashed, by itself: a busy computer can do that to a sound one. */
-const hasDied = (result: DrawResult): boolean =>
-  result.status === "failed" && result.reason === "failing";
 
 /** Asked again after each wait, as it can come at any time. */
 const isGivenUp = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;

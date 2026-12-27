@@ -1,9 +1,12 @@
-import { COMPONENT_CONTRACT } from "@webforge/model";
+import { COMPONENT_CONTRACT, ownDrawingKey } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DrawnComponent } from "../../shared/ipc/components.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
+import { siteContent } from "../site/site-content.test-helper.js";
 import { type ComponentDrawingDeps, createComponentDrawing } from "./component-drawing.js";
 import type { ComponentView, DrawJob, DrawOutcome, ViewEnd } from "./component-view.js";
+import { drawOwnComponents } from "./site-drawings.js";
 
 const SITE = "11111111-1111-4111-8111-111111111111";
 
@@ -275,6 +278,86 @@ describe("createComponentDrawing (6.23)", () => {
     // One that drew is given as it was: nothing of it failed.
     expect(await drawing.draw(SITE, card, {}, afresh)).toEqual(html("ok"));
     expect(views).toHaveLength(4);
+  });
+
+  it("says a component it called failing for its compile no longer is, once it compiles", async () => {
+    const compile = vi
+      .fn<ComponentDrawingDeps["compiler"]["compile"]>()
+      .mockResolvedValueOnce({ type: "component-failed", reason: "timeout" })
+      .mockImplementation(async (code) => ({ type: "component-compiled", code }));
+    const onSpoiled = vi.fn();
+    const { drawing } = setUp({ compiler: { compile }, onSpoiled });
+    expect(await drawing.draw(SITE, card, {})).toEqual(failed("failing"));
+    // Known still once the window has closed.
+    drawing.stop();
+    expect(onSpoiled).not.toHaveBeenCalled();
+    expect(await drawing.draw(SITE, card, {}, { afresh: true })).toEqual(html("card: Hello"));
+    await drawing.draw(SITE, card, { title: "Two" });
+    expect(onSpoiled).toHaveBeenCalledOnce();
+  });
+
+  /**
+   * A build of a page with "Cakes", drawn before, and "Buns", which ran out of time on the canvas and
+   * does so `more` times still.
+   */
+  const buildAfterTimeout = async (more: number) => {
+    let hangs = 1 + more;
+    const { drawing, jobs } = setUp({
+      draw: ({ code, values }) => {
+        if (values.title !== "Buns" || hangs === 0) {
+          return { status: "drawn", html: `${code}: ${values.title}`, descriptor };
+        }
+        hangs -= 1;
+        return { status: "lost", end: "timeout" };
+      },
+    });
+    const own = testComponent("pricecard0000000", descriptor);
+    const { snapshot } = siteContent("Bakery");
+    const [home] = snapshot.pages;
+    if (home === undefined) throw new Error("no home page");
+    const content = ["Cakes", "Buns"].map((title) => testNode(own.type, title, { title }));
+    const site = {
+      ...snapshot,
+      components: { [own.id]: own },
+      pages: [{ ...home, doc: { ...home.doc, content } }],
+    };
+    const placed = { source: "card", contract: own.contract, descriptor: own.descriptor };
+    await drawing.draw(SITE, placed, { title: "Cakes" });
+    // Its view ends for want of a draw, so what "Buns" does breaks nothing of it.
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(await drawing.draw(SITE, placed, { title: "Buns" })).toEqual(failed("failing"));
+    const before = jobs.length;
+    const result = await drawOwnComponents(
+      site,
+      { [own.id]: "card" },
+      { draw: (component, props, how) => drawing.draw(SITE, component, props, how) },
+    );
+    const keyOf = (title: string) => ownDrawingKey(own, { title });
+    return { result, keyOf, drew: jobs.slice(before).map(({ values }) => values.title) };
+  };
+
+  it("spends a build's one more try on what failed, not on a good drawing kept (#2163)", async () => {
+    const { result, keyOf, drew } = await buildAfterTimeout(0);
+    expect(result).toEqual({
+      status: "drawn",
+      drawings: {
+        [keyOf("Cakes")]: { html: "card: Cakes" },
+        [keyOf("Buns")]: { html: "card: Buns" },
+      },
+    });
+    expect(drew).toEqual(["Buns"]);
+  });
+
+  it("keeps a good drawing in a build when its component fails its one more try (#2163)", async () => {
+    const { result, keyOf, drew } = await buildAfterTimeout(9);
+    expect(result).toEqual({
+      status: "drawn",
+      drawings: {
+        [keyOf("Cakes")]: { html: "card: Cakes" },
+        [keyOf("Buns")]: { problem: "code" },
+      },
+    });
+    expect(drew).toEqual(["Buns"]);
   });
 
   it("ends the view after two minutes without a draw", async () => {

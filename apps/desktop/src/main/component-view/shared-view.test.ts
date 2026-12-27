@@ -126,6 +126,18 @@ describe("createSharedView (6.23)", () => {
     expect(draws).toEqual(["x@5 10000", "y@5 3000"]);
   });
 
+  it("says one is no longer marked, whatever its draw afresh came to instead (#2163)", async () => {
+    let busy = true;
+    const { said, draw, shared, onSpoiled } = setUp(() =>
+      busy ? lost("timeout") : { status: "failed", reason: "threw" },
+    );
+    await said("x");
+    busy = false;
+    expect(await draw("x", "", true)).toMatchObject({ status: "failed", reason: "threw" });
+    expect(shared.marked("x")).toBe(false);
+    expect(onSpoiled).toHaveBeenCalledOnce();
+  });
+
   // Main's own work grows it too: an import of pictures, or a day's editing beside a long-lived view.
   it("marks nobody as main grows, not even in a view of its own, and goes on sharing", async () => {
     const { said, draws, views, shared } = setUp(({ name, title }, held) =>

@@ -19,7 +19,7 @@ import {
 } from "@webforge/site-components/catalogue-data";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ComponentsApi } from "../../shared/ipc/components.js";
-import { drawingOf, UNTRUSTED } from "../../shared/own-drawing-answers.js";
+import { drawingOf, hasDied, UNTRUSTED } from "../../shared/own-drawing-answers.js";
 import { reportFailure } from "../log.js";
 
 import type { EditorSession } from "./editor-session.js";
@@ -71,7 +71,7 @@ type OwnDrawingsOptions = {
   readonly sessionId: () => string;
   /** Calls `listener` each time main trusts more of the site's code. Returns how to stop. */
   readonly onTrusted: (listener: () => void) => () => void;
-  /** Calls `listener` each time some of what main drew no longer holds. Returns how to stop. */
+  /** Calls `listener` each time some of what main answered no longer holds. Returns how to stop. */
   readonly onSpoiled: ComponentsApi["onSpoiled"];
 };
 
@@ -86,10 +86,17 @@ export type OwnDrawings = DrawnClasses & {
   drawnOn(site: SiteDoc, pageId: SiteDoc["homePageId"]): OwnDrawingsByKey;
   /**
    * The session's catalogue with which of the site's own components are left out of a website, as
-   * far as is known: what Site Check reads, and what stops an export or a publish, so the two agree.
-   * The same object while the site's components and the drawings are.
+   * far as is known: what Site Check reads. One that hung or crashed counts as not known until main
+   * says so of a publish: a build tries it once more, and may well draw it. The same object while
+   * the site's components and the drawings are.
    */
   catalogue(): Catalogue;
+  /**
+   * {@link catalogue} for the check before a publish starts, the one it can stop. That goes by no `code`
+   * problem main told of an earlier one, which may be a time-out: main tries it again, and its own
+   * check has the last word.
+   */
+  catalogueForPublish(): Catalogue;
   /**
    * Takes `drawings`, what main had drawn for a publish it refused: they may be of pages the canvas
    * hasn't shown, and Site Check has to list what main found with them.
@@ -110,6 +117,9 @@ type Wanted = {
 
 /** A drawing in an element's place, and the {@link Wanted.key} it was drawn from. */
 type Placed = { readonly drawing: OwnDrawing; readonly key: string };
+
+/** What main answered of an element, and whether its component hung or crashed. */
+type Answer = { readonly drawing: OwnDrawing; readonly isDead: boolean };
 
 /** One that waits for its CSS: its component as it was drawn, and what ends the wait. */
 type Held = Placed & {
@@ -194,8 +204,9 @@ function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wan
  * - **What was drawn is kept by its values,** so a duplicate, an undo and a page shown again have
  *   theirs at once. Why something can't be drawn is kept too: with these values, or, when it's the
  *   component's own doing, until its source changes.
- * - **None of it is kept once main says some no longer holds,** nor shown if it still waits, as
+ * - **No drawing is kept once main says some no longer holds,** nor shown if it still waits, as
  *   another component broke the view it was drawn in: what's shown stays while it's asked for again.
+ *   Nor is it kept that one hung or crashed, as a build may have drawn it since.
  */
 export function createOwnDrawings({
   draw,
@@ -228,6 +239,8 @@ export function createOwnDrawings({
   let byValues = newByValues();
   /** The versions of components that can't be drawn whatever their values, and why. */
   const byComponent = new WeakMap<StoredComponent, OwnDrawing>();
+  /** Those that hung or crashed: main says when to ask again, as a build's own try may do better. */
+  let died = new WeakMap<StoredComponent, OwnDrawing>();
   let untrusted = new WeakSet<StoredComponent>();
   /**
    * What main drew for a publish, by {@link Wanted.key}: for {@link OwnDrawings.catalogue} alone,
@@ -237,7 +250,7 @@ export function createOwnDrawings({
   const known = ({ component, key }: Pick<Wanted, "component" | "key">): OwnDrawing | undefined =>
     untrusted.has(component)
       ? UNTRUSTED
-      : (byComponent.get(component) ?? byValues.get(key)?.drawing);
+      : (byComponent.get(component) ?? died.get(component) ?? byValues.get(key)?.drawing);
 
   const changed = () => count.setState((drawn) => drawn + 1, true);
   const forgetTold = () => {
@@ -246,8 +259,9 @@ export function createOwnDrawings({
     changed();
   };
 
-  const keep = ({ component, key }: Wanted, drawing: OwnDrawing) => {
-    if (!("problem" in drawing) || drawing.problem === "values") {
+  const keep = ({ component, key }: Wanted, { drawing, isDead }: Answer) => {
+    if (isDead) died.set(component, drawing);
+    else if (!("problem" in drawing) || drawing.problem === "values") {
       const size = key.length + ("html" in drawing ? drawing.html.length : 0);
       byValues.set(key, { drawing, size });
     } else if (drawing.problem === "untrusted") untrusted.add(component);
@@ -332,10 +346,12 @@ export function createOwnDrawings({
       if (changed) tell();
     };
 
-    const ask = async (one: Wanted): Promise<OwnDrawing | undefined> => {
+    const ask = async (one: Wanted): Promise<Answer | undefined> => {
       const { source, contract, descriptor } = one.component;
       try {
-        return drawingOf(await draw(sessionId(), { source, contract, descriptor }, one.props));
+        const result = await draw(sessionId(), { source, contract, descriptor }, one.props);
+        const drawing = drawingOf(result);
+        return drawing === undefined ? undefined : { drawing, isDead: hasDied(result) };
       } catch (error) {
         reportFailure("canvas.ownComponents", error);
         return undefined;
@@ -357,18 +373,18 @@ export function createOwnDrawings({
         if (stopped) return;
         if (answer === undefined) again ??= setTimeout(askAll, DRAW_AGAIN_MS);
         // Else it was trusted while it was asked for: that answer is out of date, and it waits again.
-        else if (answer !== UNTRUSTED || trust === untrusted) {
+        else if (answer.drawing !== UNTRUSTED || trust === untrusted) {
           keep(one, answer);
           // The values have changed since: a drawing shows all the same until theirs comes, so
           // what's being typed is followed, unless theirs is here or shown already (an Undo) or the
           // component is another now. Why the old ones couldn't be drawn says nothing of these.
           const now = wanted.get(nodeId);
           if (
-            "html" in answer &&
+            "html" in answer.drawing &&
             now?.component === one.component &&
             known(now) === undefined &&
             shown.get(nodeId)?.key !== now.key &&
-            show(one, answer)
+            show(one, answer.drawing)
           ) {
             tell();
           }
@@ -445,6 +461,7 @@ export function createOwnDrawings({
       }),
       onSpoiled(() => {
         byValues = newByValues();
+        died = new WeakMap();
         forgetTold();
         // One that waited in a place with nothing in it yet has to be asked for, however often.
         if ([...held.keys()].some((nodeId) => !shown.has(nodeId)) && askedSpoiled) {
@@ -478,24 +495,41 @@ export function createOwnDrawings({
     );
 
   let last: { components: SiteDoc["components"]; count: number; catalogue: Catalogue } | undefined;
+  /** The catalogue with what's left out by `drawingOf`, which says what's known of an element. */
+  const catalogueBy = (
+    components: SiteDoc["components"],
+    drawingOf: (one: Pick<Wanted, "component" | "key">) => OwnDrawing | undefined,
+  ): Catalogue => {
+    // Looked up as an element is asked about, so an edit of a page works nothing out here.
+    const drawingsOf: DrawingsOf = ({ id }) => {
+      const component = components[id];
+      if (component === undefined) return () => undefined;
+      const name = nameOf(component);
+      return (props) =>
+        drawingOf({ component, key: keyOf(props as NodeDoc["props"], component, name) });
+    };
+    return catalogueWith(Object.values(components), drawingsOf);
+  };
+  /** What the canvas is sure of: not that one hung or crashed, which a build tries again. */
+  const sureOf = (one: Pick<Wanted, "component" | "key">): OwnDrawing | undefined =>
+    died.has(one.component) && !untrusted.has(one.component) ? undefined : known(one);
   const catalogue = () => {
     const { components } = session.history.document.getState();
-    const own = Object.values(components);
-    if (own.length === 0) return session.catalogue();
+    if (Object.keys(components).length === 0) return session.catalogue();
     if (last?.components !== components || last.count !== count.getState()) {
-      // Looked up as an element is asked about, so an edit of a page works nothing out here.
-      const drawingsOf: DrawingsOf = ({ id }) => {
-        const component = components[id];
-        if (component === undefined) return () => undefined;
-        const name = nameOf(component);
-        return (props) => {
-          const key = keyOf(props as NodeDoc["props"], component, name);
-          return toldByMain.get(key) ?? known({ component, key });
-        };
-      };
-      last = { components, count: count.getState(), catalogue: catalogueWith(own, drawingsOf) };
+      const drawn = catalogueBy(components, (one) => toldByMain.get(one.key) ?? sureOf(one));
+      last = { components, count: count.getState(), catalogue: drawn };
     }
     return last.catalogue;
+  };
+  const catalogueForPublish = () => {
+    const { components } = session.history.document.getState();
+    if (Object.keys(components).length === 0) return session.catalogue();
+    return catalogueBy(components, (one) => {
+      const told = toldByMain.get(one.key);
+      const mayPass = told !== undefined && "problem" in told && told.problem === "code";
+      return (mayPass ? undefined : told) ?? sureOf(one);
+    });
   };
 
   const told: OwnDrawings["told"] = (drawings) => {
@@ -517,6 +551,7 @@ export function createOwnDrawings({
     connect,
     drawnOn,
     catalogue,
+    catalogueForPublish,
     told,
     count,
   };
