@@ -1,6 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
 import { type ReactNode, use } from "react";
+import { useBox } from "../box-text.js";
 import { CARD_ROWS, cardPictureSizes, twoThenThree } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -91,6 +92,7 @@ function TeamMemberView({
   readonly context: RenderContext;
 }) {
   const { layout, hover } = useTeamItems();
+  const box = useBox();
   const sectionPx = use(SectionWidthContext);
   const picture = (className: string, sizes: string) => (
     <PlacedPicture
@@ -132,7 +134,9 @@ function TeamMemberView({
   });
   return (
     <div
-      className={`site-team-member wf-card flex flex-col overflow-hidden rounded-box bg-base-200${hover}`}
+      className={box(
+        `site-team-member wf-card flex flex-col overflow-hidden rounded-box bg-base-200${hover}`,
+      )}
     >
       {picture("aspect-square w-full", cardSizes)}
       <div className="p-6">{words}</div>

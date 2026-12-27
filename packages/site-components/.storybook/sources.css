@@ -40,6 +40,13 @@
  */
 @source inline("{text,bg,border}-{primary,secondary,accent,neutral,base-100,base-200,base-300,base-content}{,-50,-100,-200,-300,-400,-500,-600,-700,-800,-900,-950}!");
 /*
+ * The page's text colour in a box (#2965), on the devices where the text around it has another: the
+ * variants rangeClasses gives useBox. The test above checks these too. And a Text colour on a phone
+ * only, for the story that shows one.
+ */
+@source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}text-base-content");
+@source inline("max-md:text-primary!");
+/*
  * A row whose cards take the theme's colours in turn, and such a card (#1641): the components take
  * both classes from @webforge/model, so no source file here writes them out. The test above checks
  * these too.

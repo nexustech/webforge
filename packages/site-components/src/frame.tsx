@@ -19,8 +19,10 @@ import {
   BACKGROUND_FIELDS,
   backgroundClasses,
   SectionBackground,
+  sectionTextColour,
 } from "./background.js";
 import { boxClasses } from "./box-classes.js";
+import { SectionBoxText } from "./box-text.js";
 import { FramedOrColumn } from "./column-form.js";
 import type { ComponentDef } from "./component-def.js";
 import { type ComponentSpec, defineFramedSection } from "./define.js";
@@ -566,7 +568,13 @@ export function defineSection<const F extends Fields, const Variant extends stri
               {/* Its title is the page's main heading where it has none of its own (#1173). */}
               <PageHeadingHere value={props.id === props.context.pageHeading}>
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
-                  <TextGroundContext value={textGround}>{render(props)}</TextGroundContext>
+                  {/* What the boxes in it need: the text colour its frame or its picture sets (#2965). */}
+                  <SectionBoxText
+                    text={sectionTextColour(frameText(ownFrame), stored)}
+                    values={stored}
+                  >
+                    <TextGroundContext value={textGround}>{render(props)}</TextGroundContext>
+                  </SectionBoxText>
                 </SectionWidthContext>
               </PageHeadingHere>
             </SectionSubtitleAppearance.Provider>
