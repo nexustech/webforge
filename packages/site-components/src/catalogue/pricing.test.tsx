@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n/components";
+import { INVERSE_THEME, PAGE_PALETTE_CLASS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
@@ -91,6 +92,54 @@ describe("the Pricing section", () => {
 
     expect(badge?.unavailable?.({ featured: true })).toBeUndefined();
     expect(badge?.unavailable?.({ featured: false })).toBe(t("field.planBadge.unavailable"));
+  });
+
+  it("draws a highlighted plan in the other palette when it's Reversed, on the page and in a Reversed section (#1592)", () => {
+    const items = [plan("one", { featured: true, badge: "Popular" }), plan("two")];
+    for (const variant of ["cards", "list"]) {
+      const drawn = (colors: string) =>
+        [
+          ...pageOf(
+            render({ variant, colors, items, highlightStyle: "reversed", lookColor: "accent" }),
+          ).querySelectorAll(".site-pricing-plan"),
+        ].map((each) => ({
+          theme: each.getAttribute("data-theme"),
+          // Its background and its text together: the section's Text colour stops at it.
+          classes: each.className
+            .split(" ")
+            .filter((name) => /^(bg|text)-|palette|primary|ring/.test(name)),
+          button: each.querySelector("a")?.className,
+        }));
+      const other = { theme: null, classes: [], button: expect.stringContaining("btn-outline") };
+      expect(drawn("page"), variant).toEqual([
+        {
+          theme: INVERSE_THEME,
+          classes: ["bg-base-100", "text-base-content"],
+          button: expect.not.stringContaining("btn-outline"),
+        },
+        other,
+      ]);
+      expect(drawn("inverse"), variant).toEqual([
+        {
+          theme: null,
+          classes: ["bg-base-100", "text-base-content", PAGE_PALETTE_CLASS],
+          button: expect.not.stringContaining("btn-outline"),
+        },
+        other,
+      ]);
+    }
+  });
+
+  it("offers Highlighted plan once a plan is highlighted, saying why in the Edit panel (#1592)", () => {
+    const style = siteLibrary.components.Pricing?.fields.highlightStyle;
+
+    expect(style?.unavailable?.({ items: [plan("one"), plan("two", { featured: true })] })).toBe(
+      undefined,
+    );
+    expect(style?.unavailable?.({ items: [plan("one")] })).toBe(
+      t("field.highlightStyle.unavailable"),
+    );
+    expect(style?.unavailable?.({})).toBe(t("field.highlightStyle.unavailable"));
   });
 
   it("leaves the button out when its text is empty", () => {

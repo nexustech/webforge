@@ -4,6 +4,7 @@ import {
   DEFAULT_THEME,
   INVERSE_THEME,
   type Oklch,
+  PAGE_PALETTE_CLASS,
   SHADE_STEPS,
   type ThemeTokens,
   TURNED_CARD_CLASS,
@@ -26,7 +27,14 @@ import { AA_LARGE, AA_TEXT, contrastIssues, nearestReadable, readableShade } fro
 import { CURATED_BATCHES, CURATED_THEMES } from "./curated/index.js";
 import { FONT_CATALOGUE, FONT_PAIRINGS } from "./fonts/catalogue.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";
-import { oklchCss, PAGE_EVEN_SECTIONS, radiusCss, shadowCss, themeCss } from "./theme-css.js";
+import {
+  oklchCss,
+  PAGE_EVEN_SECTIONS,
+  radiusCss,
+  shadowCss,
+  themeCss,
+  themeValuesCss,
+} from "./theme-css.js";
 
 const BLACK: Oklch = { l: 0, c: 0, h: 0 };
 const WHITE: Oklch = { l: 1, c: 0, h: 0 };
@@ -542,7 +550,8 @@ describe("themeCss (2.1)", () => {
     for (const theme of [DEFAULT_THEME, withoutInverse]) {
       const css = themeCss(theme);
       for (const role of COLOR_ROLES) {
-        expect(css.split(`--color-${role}:`)).toHaveLength(3);
+        // The page's, a Reversed section's, and the page's again for a card in one (#1592).
+        expect(css.split(`--color-${role}:`)).toHaveLength(4);
       }
       expect(css).toContain(`name: "${INVERSE_THEME}";`);
     }
@@ -739,6 +748,60 @@ describe("themeCss (2.1)", () => {
     expect(site).toContain(
       "background-color: var(--wf-turn, var(--color-base-200)) !important;\n  color: var(--wf-turn-text, var(--color-base-content));",
     );
+  });
+
+  it("gives a card in a Reversed section the page's own palette, whole and alone (#1592)", () => {
+    /** What the block opened by `opener` declares. */
+    const block = (css: string, opener: string) => {
+      const [, after = ""] = css.split(`${opener}\n`);
+      const [inside = ""] = after.split("\n}");
+      expect(inside, opener).not.toBe("");
+      return [...inside.matchAll(/^ {2}([\w-]+): (.*);$/gm)].map(
+        ([, name = "", value = ""]) => [name, value] as const,
+      );
+    };
+    const sky = { id: "sky", name: "Sky", color: { l: 0.7, c: 0.12, h: 230 } };
+    for (const preset of THEME_PRESETS) {
+      for (const underline of ["always", "hover"] as const) {
+        const theme: ThemeTokens = { ...preset, ownColors: [sky], links: { underline } };
+        const page = `:root, [data-theme="${theme.preset}"] {`;
+        const reversed = `[data-theme="${INVERSE_THEME}"] {`;
+        const site = themeCss(theme);
+        const daisy = (name: string) => `@plugin "daisyui/theme" {\n  name: "${name}";`;
+        const values = themeValuesCss(theme);
+        const sheets = [
+          {
+            page: [...block(site, daisy(theme.preset)), ...block(site, page)],
+            reversed: [...block(site, daisy(INVERSE_THEME)), ...block(site, `\n${reversed}`)],
+            card: block(site, `@utility ${PAGE_PALETTE_CLASS} {`),
+          },
+          {
+            page: block(values, page),
+            reversed: block(values, `\n${reversed}`),
+            card: block(values, `.${PAGE_PALETTE_CLASS} {`),
+          },
+        ];
+        for (const sheet of sheets) {
+          const pages = new Map(sheet.page);
+          const card = new Map(sheet.card);
+          // Each is the page's own value, so none is left over from another theme or palette.
+          for (const [name, value] of card) expect(pages.get(name), name).toBe(value);
+          // Every colour the page has, and all a Reversed section changes: one added later too.
+          const needed = [
+            ...sheet.page.filter(([, value]) => value.includes("oklch(")),
+            ...sheet.reversed.filter(([name, value]) => pages.get(name) !== value),
+          ].map(([name]) => name);
+          const missing = [...needed, "color-scheme", "--wf-link-color"].filter(
+            (name) => name !== "default" && !card.has(name),
+          );
+          expect(missing, theme.preset).toEqual([]);
+          expect(card.has("--wf-color-own-sky-300")).toBe(true);
+          // Nothing but colours: a hover set to Slow on the card would lose its speed (#1592).
+          const others = [...card.keys()].filter((name) => !/colou?r/.test(name));
+          expect(others).toEqual([]);
+        }
+      }
+    }
   });
 
   it("stripes the sections a visitor sees on the exported page (2.13d)", () => {

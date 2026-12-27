@@ -1,13 +1,21 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
-import type { ReactNode } from "react";
+import { nodesIn } from "@webforge/model";
+import { type ReactNode, useContext } from "react";
+import { flippedCard } from "../card-colours.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import type { RenderContext } from "../schema.js";
-import { createItemsContext, starterItems } from "../section-items.js";
-import { BodyText, ButtonLink, SectionHeader, SectionTitle } from "../typography.js";
+import { createFactsContext, createItemsContext, starterItems } from "../section-items.js";
+import {
+  BodyText,
+  ButtonLink,
+  SectionHeader,
+  SectionTitle,
+  TextGroundContext,
+} from "../typography.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
 type PricingLayout = (typeof PRICING_LAYOUTS)[number];
@@ -20,6 +28,20 @@ const GRID_CLASS = {
 
 /** The layout of the Pricing section a plan is in, and its cards' hover effect's classes. */
 const [PricingItems, usePricingItems] = createItemsContext<PricingLayout>("cards");
+
+/** How the section draws its highlighted plans (#1592). */
+const HIGHLIGHT_STYLES = ["outlined", "reversed"] as const;
+
+/** What the section tells each plan besides its layout. */
+type PlanFacts = {
+  readonly highlight: (typeof HIGHLIGHT_STYLES)[number];
+  /** The section's Colours, which say what a reversed plan reverses to. */
+  readonly colors: "page" | "inverse";
+};
+const [PlanFactsProvider, usePlanFacts] = createFactsContext<PlanFacts>({
+  highlight: "outlined",
+  colors: "page",
+});
 
 /** The starter plans: three steps up, the middle one highlighted. */
 const STARTER_PLANS = [
@@ -47,11 +69,22 @@ const pricing = defineSection({
     title: TITLE_FIELD,
     text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.plans"), allow: ["PricingPlan"] },
+    highlightStyle: {
+      kind: "select",
+      label: t("field.highlightStyle"),
+      help: t("field.highlightStyle.help"),
+      options: optionsOf("field.highlightStyle.", HIGHLIGHT_STYLES),
+      unavailable: ({ items }) =>
+        nodesIn(items).some((plan) => plan.props.featured === true)
+          ? undefined
+          : componentReason("field.highlightStyle.unavailable"),
+    },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
   },
   defaults: {
     contentWidth: "wide",
+    highlightStyle: "outlined",
     title: t("starter.pricingTitle"),
     text: `<p>${t("starter.pricingText")}</p>`,
     items: starterItems(
@@ -74,12 +107,36 @@ const pricing = defineSection({
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
         <PricingItems layout={values.variant} hover={hoverClasses(values, "card")}>
-          <Items className={GRID_CLASS[values.variant]} />
+          <PlanFactsProvider
+            facts={{ highlight: values.highlightStyle ?? "outlined", colors: values.colors }}
+          >
+            <Items className={GRID_CLASS[values.variant]} />
+          </PlanFactsProvider>
         </PricingItems>
       </div>
     );
   },
 });
+
+/** Whether a plan is drawn in the other palette: a highlighted one, where the section says so. */
+const isReversed = (featured: boolean, { highlight }: PlanFacts) =>
+  featured && highlight === "reversed";
+
+/**
+ * What a plan's small line and marks sit on: a reversed plan is a surface of its own, whatever
+ * its section has behind it. Always drawn, so the canvas's texts aren't mounted again.
+ */
+function PlanGround({
+  featured,
+  children,
+}: {
+  readonly featured: boolean;
+  readonly children: ReactNode;
+}) {
+  const around = useContext(TextGroundContext);
+  const ground = isReversed(featured, usePlanFacts()) ? "surface" : around;
+  return <TextGroundContext value={ground}>{children}</TextGroundContext>;
+}
 
 /** A plan as its section's layout draws it. */
 function PricingPlanView({
@@ -105,6 +162,15 @@ function PricingPlanView({
   readonly context: RenderContext;
 }) {
   const { layout, hover } = usePricingItems();
+  const facts = usePlanFacts();
+  const reversed = isReversed(featured, facts) ? flippedCard(facts.colors) : undefined;
+  // A see-through border where the other plans have one, so what's in it lines up with theirs.
+  const reversedCard =
+    reversed === undefined ? undefined : `border border-transparent ${reversed.card}`;
+  const root = {
+    "data-featured": featured ? "" : undefined,
+    ...reversed?.attributes,
+  };
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (
@@ -128,9 +194,10 @@ function PricingPlanView({
     return (
       <div
         className={`site-pricing-plan flex flex-col gap-4 rounded-box p-5 sm:flex-row sm:items-start sm:justify-between ${
-          featured ? "border-l-4 border-primary bg-base-200" : "border border-base-300"
+          reversedCard ??
+          (featured ? "border-l-4 border-primary bg-base-200" : "border border-base-300")
         }${hover}`}
-        data-featured={featured ? "" : undefined}
+        {...root}
       >
         <div>
           {title}
@@ -152,11 +219,12 @@ function PricingPlanView({
     <div
       className={`site-pricing-plan flex flex-col gap-4 rounded-box p-6 ${
         // A ring, which takes no room: the plans line up with or without it.
-        featured
+        reversedCard ??
+        (featured
           ? "border border-primary bg-base-200 ring-1 ring-primary"
-          : "border border-base-300"
+          : "border border-base-300")
       }${hover}`}
-      data-featured={featured ? "" : undefined}
+      {...root}
     >
       {title}
       {amount("font-heading text-4xl")}
@@ -176,6 +244,10 @@ const pricingPlan = defineComponent({
   label: t("element.pricingPlan"),
   icon: "credit-card",
   place: "child",
+  // Its section's *Highlighted plan: Reversed* draws a highlighted one in the other palette (#1592).
+  ownSurface: [
+    { draws: "flipped", when: { featured: true }, whenParent: { highlightStyle: "reversed" } },
+  ],
   fields: {
     name: { kind: "text", label: t("field.planName"), inline: true },
     price: { kind: "text", label: t("field.planPrice"), inline: true },
@@ -208,17 +280,19 @@ const pricingPlan = defineComponent({
     badge: t("starter.planBadge"),
   },
   render: ({ values, context }) => (
-    <PricingPlanView
-      name={values.name}
-      price={values.price}
-      period={values.period}
-      details={values.details}
-      buttonLabel={values.buttonLabel.trim()}
-      link={values.link}
-      featured={values.featured}
-      badge={values.badge.trim()}
-      context={context}
-    />
+    <PlanGround featured={values.featured}>
+      <PricingPlanView
+        name={values.name}
+        price={values.price}
+        period={values.period}
+        details={values.details}
+        buttonLabel={values.buttonLabel.trim()}
+        link={values.link}
+        featured={values.featured}
+        badge={values.badge.trim()}
+        context={context}
+      />
+    </PlanGround>
   ),
 });
 

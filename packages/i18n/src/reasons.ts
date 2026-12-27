@@ -127,6 +127,7 @@ export const DISABLED_REASON_KEYS = [
   "style.applying",
   "versionHistory.busy",
   "field.listStyle.unavailable",
+  "field.highlightStyle.unavailable",
   "field.planBadge.unavailable",
   "field.hoverTiming.unavailable",
   "site.settings.readableByAi.off",

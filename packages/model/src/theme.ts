@@ -221,6 +221,13 @@ export const CARD_TURNS_CLASS = "wf-card-turns";
 export const TURNED_CARD_CLASS = "wf-turned-card";
 
 /**
+ * The class that gives a card in a *Reversed* section the page's own palette (#1592), as
+ * `data-theme` gives one on the page the reversed palette ({@link INVERSE_THEME}): its colours
+ * only. The theme's own name wouldn't do: it sets a hover's speed and easing back too.
+ */
+export const PAGE_PALETTE_CLASS = "wf-page-palette";
+
+/**
  * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
  * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).
  */

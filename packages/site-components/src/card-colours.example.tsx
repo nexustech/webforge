@@ -1,6 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { CARD_TURNS_CLASS, INVERSE_THEME } from "@webforge/model";
-import { cardColours } from "./card-colours.js";
+import { CARD_TURNS_CLASS } from "@webforge/model";
+import { cardColours, flippedCard } from "./card-colours.js";
 import { CARD_ROWS } from "./card-rows.js";
 import { defineComponent } from "./define.js";
 import {
@@ -11,7 +11,7 @@ import {
   TITLE_FIELD,
 } from "./frame.js";
 import { LucideIcon } from "./icons.js";
-import { createItemsContext } from "./section-items.js";
+import { createFactsContext, createItemsContext } from "./section-items.js";
 import {
   BodyText,
   ButtonLink,
@@ -31,6 +31,10 @@ const LAYOUTS = ["cards", "list"] as const;
 const [CardsItems, useCardsItems] = createItemsContext<(typeof LAYOUTS)[number] | "reversed">(
   "cards",
 );
+/** The section's Colours, which say what a card in the other palette flips to. */
+const [SectionFacts, useSectionFacts] = createFactsContext<{ readonly colors: string }>({
+  colors: "page",
+});
 
 const turningCard = defineComponent({
   label: t("element.feature"),
@@ -56,15 +60,14 @@ const turningCard = defineComponent({
   ],
   render: ({ values, context }) => {
     const { layout } = useCardsItems();
+    const { colors } = useSectionFacts();
     const reversed = values.featured || layout === "reversed";
     const colours = cardColours(layout === "cards" && !reversed);
-    // The page's name for its own colours isn't known to a component yet (#1592), so the example
-    // flips a card on the page's colours only.
-    const flipped = reversed ? { "data-theme": INVERSE_THEME } : {};
+    const flipped = reversed ? flippedCard(colors) : undefined;
     return (
       <div
-        className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${reversed ? "bg-base-100 text-base-content" : colours.card}`}
-        {...flipped}
+        className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${flipped?.card ?? colours.card}`}
+        {...flipped?.attributes}
       >
         <TextGroundContext value={colours.ground}>
           <LucideIcon name="wheat" className={`size-8 shrink-0 ${colours.mark}`.trim()} />
@@ -113,7 +116,9 @@ const turningCards = defineSection({
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
         <CardsItems layout={layout} hover="">
-          <Items className={`${CARD_ROWS.threeGap6}${turns}`} />
+          <SectionFacts facts={{ colors: values.colors }}>
+            <Items className={`${CARD_ROWS.threeGap6}${turns}`} />
+          </SectionFacts>
         </CardsItems>
       </div>
     );

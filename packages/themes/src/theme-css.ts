@@ -7,6 +7,7 @@ import {
   INVERSE_THEME,
   type Oklch,
   OWN_COLOR_PREFIX,
+  PAGE_PALETTE_CLASS,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,
@@ -222,6 +223,12 @@ export function oklchCss({ l, c, h }: Oklch): string {
 /** `font` as a CSS font stack. The model's family names never contain `"`, `\` or `;`. */
 const fontStack = (font: FontRef) => `"${font.family}", ${FALLBACKS[font.fallback]}`;
 
+/** The colour scheme and the colour roles of a palette, as each daisyUI theme declares them. */
+const roleValues = (colors: ThemeTokens["colors"], scheme: ThemeTokens["scheme"]) => [
+  `  color-scheme: ${scheme};`,
+  ...COLOR_ROLES.map((role) => `  --color-${role}: ${oklchCss(colors[role])};`),
+];
+
 /**
  * The values one daisyUI theme of `tokens` declares, with `colors` and `scheme`, in two groups: its
  * colours and corners, then its border, depth and noise. A daisyUI theme puts its sizes between them.
@@ -233,8 +240,7 @@ function daisyValueGroups(
 ): readonly [readonly string[], readonly string[]] {
   return [
     [
-      `  color-scheme: ${scheme};`,
-      ...COLOR_ROLES.map((role) => `  --color-${role}: ${oklchCss(colors[role])};`),
+      ...roleValues(colors, scheme),
       `  --radius-selector: ${RADIUS[tokens.radius.selector]};`,
       `  --radius-field: ${RADIUS[tokens.radius.field]};`,
       `  --radius-box: ${RADIUS[tokens.radius.box]};`,
@@ -275,9 +281,13 @@ const daisyValues = (
   scheme: ThemeTokens["scheme"],
 ): string[] => daisyValueGroups(tokens, colors, scheme).flat();
 
-/** Links not always underlined are in the main colour, apart from the text (WCAG 1.4.1). */
-const linkColorOf = (tokens: ThemeTokens) =>
-  tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)";
+/**
+ * The links' colour, which each palette declares: a custom property inherits as its value, already
+ * resolved with the colours around it. Links not always underlined are in the main colour, apart
+ * from the text (WCAG 1.4.1).
+ */
+const linkColorValue = (tokens: ThemeTokens) =>
+  `  --wf-link-color: ${tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)"};`;
 
 /** Whether the theme's links are underlined, as the variable its link rules read. */
 const linkDecoration = (tokens: ThemeTokens) =>
@@ -336,6 +346,25 @@ const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
           ),
         ];
   });
+
+/** What a palette declares besides its roles and its links' colour: the shades and own colours. */
+const shadeValues = (tokens: ThemeTokens, palette: "colors" | "inverse") => [
+  ...roleShades(palette === "inverse" ? inverseColors(tokens) : tokens.colors),
+  ...ownColorValues(tokens, palette),
+];
+
+/**
+ * The page's palette again, for a card in a Reversed section ({@link PAGE_PALETTE_CLASS}, #1592):
+ * all that a Reversed section changes, from the functions the page's own block is written with, and
+ * nothing else of the theme's, as its corners, spacing and hover timing are already around the
+ * card. It means the palette the page shows, not a light one: a second palette for the page (#1036)
+ * gives this class the same.
+ */
+const pagePaletteValues = (tokens: ThemeTokens) => [
+  ...roleValues(tokens.colors, tokens.scheme),
+  linkColorValue(tokens),
+  ...shadeValues(tokens, "colors"),
+];
 
 /**
  * The colour utilities of the person's own colours (TC-1a): each one's, and its shades', reading
@@ -618,7 +647,6 @@ export type ThemeCssOptions = {
  */
 export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): string {
   const inverse = inverseColors(tokens);
-  const linkColor = linkColorOf(tokens);
   const themes = [
     daisyTheme(tokens, tokens.preset, tokens.colors, { default: true, scheme: tokens.scheme }),
     daisyTheme(tokens, INVERSE_THEME, inverse, {
@@ -657,7 +685,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // Underlined on hover and focus whatever the theme says: a link must show it's one (WCAG
     // 1.4.1), and in the main colour when it isn't always underlined, apart from the text.
     "  --wf-link-hover-decoration: underline;",
-    `  --wf-link-color: ${linkColor};`,
+    linkColorValue(tokens),
     `  --wf-hover-shadow: ${HOVER_SHADOW[tokens.shadow]};`,
     // What a button with a timed hover (2.28) transitions: daisyUI's own fade of its colours, which
     // a transition of the hover's alone would replace, then the hover's at its speed and easing,
@@ -667,18 +695,18 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "  --wf-hover-easing: cubic-bezier(0.4, 0, 0.2, 1);",
     `  --wf-button-radius: ${BUTTON_RADIUS[tokens.buttons.shape]};`,
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
-    ...roleShades(tokens.colors),
-    ...ownColorValues(tokens, "colors"),
+    ...shadeValues(tokens, "colors"),
     "}",
     `[data-theme="${INVERSE_THEME}"] {`,
-    // Declared again, so its main colour is the inverse one: a custom property inherits as
-    // its value, already resolved with the page's colours.
-    `  --wf-link-color: ${linkColor};`,
-    ...roleShades(inverse),
-    ...ownColorValues(tokens, "inverse"),
+    linkColorValue(tokens),
+    ...shadeValues(tokens, "inverse"),
     "}",
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
+    // A utility, so only a site with such a card has it.
+    `@utility ${PAGE_PALETTE_CLASS} {`,
+    ...pagePaletteValues(tokens),
+    "}",
     ...styleRules(tokens, [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])]),
   ].join("\n");
 }
@@ -761,7 +789,6 @@ export const THEME_VALUES_MARKER = "/* The theme's values (Webforge preview) */"
  */
 export function themeValuesCss(tokens: ThemeTokens): string {
   const inverse = inverseColors(tokens);
-  const linkColor = linkColorOf(tokens);
   return [
     THEME_VALUES_MARKER,
     `:root, [data-theme="${tokens.preset}"] {`,
@@ -769,17 +796,18 @@ export function themeValuesCss(tokens: ThemeTokens): string {
     `  --spacing: ${SPACING_UNIT[tokens.spacing]};`,
     ...typeScaleDeclarations(tokens),
     linkDecoration(tokens),
-    `  --wf-link-color: ${linkColor};`,
+    linkColorValue(tokens),
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
-    ...roleShades(tokens.colors),
-    ...ownColorValues(tokens, "colors"),
+    ...shadeValues(tokens, "colors"),
     "}",
     ...phoneTitleRules(tokens),
     `[data-theme="${INVERSE_THEME}"] {`,
     ...daisyValues(tokens, inverse, schemeOf(inverse)),
-    `  --wf-link-color: ${linkColor};`,
-    ...roleShades(inverse),
-    ...ownColorValues(tokens, "inverse"),
+    linkColorValue(tokens),
+    ...shadeValues(tokens, "inverse"),
+    "}",
+    `.${PAGE_PALETTE_CLASS} {`,
+    ...pagePaletteValues(tokens),
     "}",
   ].join("\n");
 }

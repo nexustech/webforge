@@ -17,6 +17,13 @@ export const pricing = {
   "field.planBadge": "Badge",
   "field.planBadge.help": "Says why it's highlighted, beside its name: empty for none.",
   "field.planBadge.unavailable": "Shown on a highlighted plan only: highlight this plan first.",
+  "field.highlightStyle": "Highlighted plan",
+  "field.highlightStyle.help":
+    "Reversed shows it in your theme's opposite colours: dark on a light page, light on a dark one.",
+  "field.highlightStyle.outlined": "Outlined",
+  "field.highlightStyle.reversed": "Reversed",
+  "field.highlightStyle.unavailable":
+    "No plan is highlighted: turn on Highlight this plan in one first.",
   "starter.planBadge": "Recommended",
   "starter.pricingTitle": "Prices",
   "starter.pricingText": "Simple prices, no surprises.",

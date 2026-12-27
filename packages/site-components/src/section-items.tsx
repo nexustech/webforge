@@ -1,5 +1,5 @@
 import type { NodeDoc } from "@webforge/model";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 
 // What a section with items tells each of them, and the items it is placed with (#1997): every
 // section family wrote its own context and its own starter list, the same way each time.
@@ -42,6 +42,33 @@ export function createItemsContext<Layout extends string>(fallback: Layout) {
   }
   const useItems = (): SectionItems<Layout> => useContext(Context);
   return [ItemsLayout, useItems] as const;
+}
+
+/**
+ * A context for what else a section tells its items, beyond its layout and hover (#1589): how
+ * Pricing draws its plans' lists and its highlighted plan. The provider its render wraps its items in,
+ * inside its items context's, and the hook each item reads the facts with; an item drawn outside its
+ * section gets `fallback`. While each fact is the same the items get the same object, so the canvas's
+ * don't all draw again each time the section does.
+ */
+export function createFactsContext<Facts extends Readonly<Record<string, string | boolean>>>(
+  fallback: Facts,
+) {
+  const Context = createContext(fallback);
+  function FactsProvider({
+    facts,
+    children,
+  }: {
+    readonly facts: Facts;
+    readonly children: ReactNode;
+  }) {
+    const [kept, setKept] = useState(facts);
+    const same = Object.keys(facts).every((name) => facts[name] === kept[name]);
+    if (!same) setKept(facts);
+    return <Context value={same ? kept : facts}>{children}</Context>;
+  }
+  const useFacts = (): Facts => useContext(Context);
+  return [FactsProvider, useFacts] as const;
 }
 
 /**
