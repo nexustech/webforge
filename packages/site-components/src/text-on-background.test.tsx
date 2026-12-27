@@ -8,6 +8,7 @@ import { joinedHeaderOf } from "./joined-header.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import {
+  givenText,
   inheritedTextColour,
   itemClassGroups,
   onEveryDevice,
@@ -22,7 +23,7 @@ import {
 
 const FRAME = { text: "base-content", on: "base-100", by: "frame" } as const;
 const around = (colour: TextAround["colour"], chosen = false) =>
-  onEveryDevice({ colour, chosen, rest: FRAME, hovered: FRAME });
+  onEveryDevice({ colour, chosen, under: "base-content", rest: FRAME, hovered: FRAME });
 const PAGE = around("page");
 const SET = around("set");
 const BACKGROUND = around("background");
@@ -55,7 +56,9 @@ describe("textOnBackgroundClasses", () => {
     ["base-content", `text-(--wf-on-base-content)!${LINKS}`],
     ["own-sky", `text-(--wf-on-own-sky)!${LINKS}`],
     ["[#1f6feb]", `text-(--wf-on-1f6feb)!${LINKS}`],
-    ["[#1f6feb]/70", `text-(--wf-on-1f6feb-at-70)!${LINKS}`],
+    // See-through: what shows through could be anything, so its text stays.
+    ["[#1f6feb]/90", ""],
+    ["primary-300/70", ""],
     ["primary-300/60", ""],
     ["default", ""],
     ["no such colour", ""],
@@ -103,12 +106,42 @@ describe("textOnBackgroundClasses", () => {
     );
   });
 
+  it("leaves the text of a see-through one as it is without a colour worked out, wherever it sits", () => {
+    const overlay = { text: "neutral-content", on: "neutral", by: "picture" } as const;
+    const seeThrough = [
+      { lookBackground: "secondary-800/70" },
+      { lookBackground: "[#1f6feb]/80" },
+      { ...GRADIENT, lookGradientFrom: "primary-700/70", lookBackground: "neutral" },
+      { lookHoverColor: "primary-100/90" },
+    ];
+    const shades = [{ lookBackground: "primary-900" }, GRADIENT];
+    for (const values of seeThrough) {
+      // Over a picture: the overlay's text, which it has without a class.
+      expect(textOnBackgroundClasses(values, givenText(overlay))).toBe("");
+      for (const shade of shades) {
+        // On a solid shade, whose text was worked out for it alone: back to what's round the shade.
+        const [onPicture, onPage] = [givenText(overlay), PAGE].map((round) =>
+          textInside(values, textInside(shade, round)),
+        );
+        const state = "lookHoverColor" in values ? "hovered" : "rest";
+        expect(onPicture?.desktop[state].text).toBe("neutral-content");
+        expect(onPage?.desktop[state].text).toBe("base-content");
+        expect(textOnBackgroundClasses(values, textInside(shade, givenText(overlay)))).toBe(
+          `${state === "hovered" ? "hover:" : ""}text-neutral-content!`,
+        );
+      }
+      // On one the theme pairs: the page's, as before.
+      const onBrand = textInside(values, textInside({ lookBackground: "primary" }, PAGE));
+      expect(onBrand.desktop.hovered.text).toBe("base-content");
+    }
+  });
+
   it("goes by both ends of a gradient over the Background under it, unless it shows through", () => {
     const over = { ...GRADIENT, lookBackground: "primary" };
     expect(textOnBackgroundClasses(over)).toBe(`text-(--wf-on-primary--secondary)!${LINKS}`);
-    expect(textOnBackgroundClasses({ ...over, lookGradientFrom: "[#1f6feb]/80" })).toBe(
-      `text-(--wf-on-1f6feb-at-80--secondary)!${LINKS}`,
-    );
+    // Over the Background under it, whichever end shows it.
+    expect(textOnBackgroundClasses({ ...over, lookGradientFrom: "[#1f6feb]/80" })).toBe("");
+    expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/90" })).toBe("");
     expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/20" })).toContain(
       "text-primary-content!",
     );
@@ -455,7 +488,14 @@ describe("itemClassGroups", () => {
   });
 
   it("lists every colour class an item is drawn with, whatever Background is round it", () => {
-    for (const lookBackground of ["primary-100", "base-200", "accent", "[#1f6feb]", "primary/20"]) {
+    for (const lookBackground of [
+      "primary-100",
+      "base-200",
+      "accent",
+      "[#1f6feb]",
+      "primary/20",
+      "primary-100/80",
+    ]) {
       const listed = new Set(
         itemClassGroups({ lookBackground }).flatMap(({ classes }) => classes.split(" ")),
       );

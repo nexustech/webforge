@@ -7,15 +7,7 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import {
-  AA_TEXT,
-  contrastRatio,
-  drawnColor,
-  oklchToSrgb,
-  resolveColorRef,
-  shownColors,
-  srgbContrast,
-} from "./colors.js";
+import { AA_TEXT, contrastRatio, drawnColor, resolveColorRef, shownColors } from "./colors.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";
 import { readableTextColour } from "./surface.js";
 import { resolveTextColour, textOnGround } from "./text-on-ground.js";
@@ -61,25 +53,6 @@ describe("the text's colour on a colour the theme has none for (#2974)", () => {
       expect(failures).toEqual([]);
     },
   );
-
-  it.each([90, 80, 70])("reads on a shade or another colour at %i%%, over the page", (opacity) => {
-    const failures = THEME_PRESETS.flatMap((preset) =>
-      PALETTES.flatMap((palette) => {
-        const page = oklchToSrgb(shownColors(preset, palette)["base-100"]);
-        return [...SHADES, "[#1f6feb]", "[#e11d48]", "[#16a34a]", "[#78716c]"].filter((ref) => {
-          const ground = resolveColorRef(preset, ref, "ground", palette);
-          const text = textOnGround(preset, [`${ref}/${opacity}`], palette);
-          if (ground === undefined || text === undefined) throw new Error(`No colour is ${ref}`);
-          const top = oklchToSrgb(ground.color);
-          const mixed = (channel: "r" | "g" | "b") =>
-            Math.round((top[channel] * opacity + page[channel] * (100 - opacity)) * 2.55) / 255;
-          const behind = { r: mixed("r"), g: mixed("g"), b: mixed("b") };
-          return srgbContrast(oklchToSrgb(drawnColor(text)), behind) < AA_TEXT;
-        });
-      }),
-    );
-    expect(failures).toEqual([]);
-  });
 
   it("is the theme's Text or Surface colour where one reads, black or white only where not", () => {
     const atelier = theme("atelier");

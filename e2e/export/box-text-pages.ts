@@ -189,6 +189,11 @@ export const OWN_COLOUR = { id: "sky", name: "Sky", color: { l: 0.57, c: 0.2, h:
 /** Those with none: a pale shade and a dark one, one of the person's own, another colour. */
 const UNPAIRED = ["primary-200", "accent-800", `own-${OWN_COLOUR.id}`, "[#1f6feb]"] as const;
 
+/** A gradient's `end` that is pale on a phone and dark on a computer. */
+const byDevice = (end: "lookGradientFrom" | "lookGradientTo"): Props => ({
+  [end]: { $responsive: { mobile: "primary-100", desktop: "primary-900" } },
+});
+
 /** A gradient, from Brand to Accent as it starts. */
 const GRADIENT = { lookGradientDirection: "toRight" } as const;
 
@@ -286,7 +291,12 @@ export function everythingOnBackgrounds(
       [
         turning(toMain, { lookBackground: "base-100" }, "primary"),
         turning(fromMain, { lookBackground: "primary" }, "base-200"),
-        turning(toShade, GRADIENT, UNPAIRED[0]),
+        // Its text at rest differs by device, which the one when hovered has to win over.
+        turning(
+          toShade,
+          { ...GRADIENT, ...byDevice("lookGradientFrom"), ...byDevice("lookGradientTo") },
+          UNPAIRED[0],
+        ),
       ],
       "hover",
     ),

@@ -12,11 +12,13 @@ describe("the name of the text's colour on a Background with none in the theme (
     [["[#1F6FEB]"], "on-1f6feb"],
     [["primary", "accent"], "on-primary--accent"],
     [["base-200", "[#1f6feb]"], "on-base-200--1f6feb"],
-    [["primary-300/80"], "on-primary-300-at-80"],
-    [["own-sky/90", "[#1f6feb]/70"], "on-own-sky-at-90--1f6feb-at-70"],
   ])("of %j is %s, and is read back", (refs, name) => {
     expect(nameOf(...refs)).toBe(name);
     expect(parseTextOn(name)).toEqual(refs.map((ref) => ref.toLowerCase()));
+  });
+
+  it("leaves an opacity out, as the text is chosen for the colour in full", () => {
+    expect(nameOf("primary-300/80", "accent/90")).toBe("on-primary-300--accent");
   });
 
   it.each([
@@ -25,9 +27,6 @@ describe("the name of the text's colour on a Background with none in the theme (
     "on-nothing",
     "on-primary-300/80",
     "on-primary-301",
-    "on-primary-300-at-81",
-    "on-primary-300-at-80-at-80",
-    "on-primary-at-",
     "on-[#1f6feb]",
     "on-1F6FEB",
     "on-primary--",
