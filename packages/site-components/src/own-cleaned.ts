@@ -7,7 +7,7 @@ import {
 } from "@webforge/model";
 import { kindIn } from "./component-facts.js";
 import { placedValue } from "./drawn-values.js";
-import { cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS } from "./own-html.js";
+import { cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS, looseTagIn } from "./own-html.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned: cleaning runs where
@@ -42,7 +42,9 @@ function clean(drawing: OwnDrawing): OwnDrawing {
   if ("problem" in drawing) return drawing;
   // Before it's cleaned, or cleaning it would be what takes too long.
   if (drawing.html.length > OWN_DRAWING_MAX) return { problem: "values" };
-  return { html: cleanOwnHtml(drawing.html) };
+  const html = cleanOwnHtml(drawing.html);
+  const problem = looseTagIn(html);
+  return problem === undefined ? { html } : { problem };
 }
 
 /**

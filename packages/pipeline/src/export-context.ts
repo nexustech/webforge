@@ -67,6 +67,9 @@ export type BuildWarning = {
     | "item-untrusted"
     | "item-nothing-shown"
     | "item-faulty"
+    | "item-loose-list-item"
+    | "item-loose-table-part"
+    | "item-loose-in-table"
     | "item-newer";
   /** The page path the problem is on; "" for the whole site (the icon's), or for a `place`. */
   readonly page: string;

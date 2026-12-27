@@ -197,6 +197,12 @@ export const canvas = {
     "“{name}” can’t be shown with what’s in it now. Change it in the Edit panel.",
   "canvas.own.code":
     "“{name}” can’t be shown, because something is wrong in its code. You can delete it, or ask whoever made it to fix it.",
+  "canvas.own.looseListItem":
+    "“{name}” can’t be shown. Its code has a list item that isn’t in a list.",
+  "canvas.own.looseTablePart":
+    "“{name}” can’t be shown. Its code has a table row or cell that isn’t in a table.",
+  "canvas.own.looseInTable":
+    "“{name}” can’t be shown. Its code has something in a table that isn’t in a cell.",
   "canvas.own.empty":
     "“{name}” has nothing to show. Change it in the Edit panel, or ask whoever made it to fix it.",
   // With no fields, so nothing to change in the Edit panel.

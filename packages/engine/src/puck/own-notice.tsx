@@ -11,6 +11,9 @@ const WORDS = {
   values: "canvas.own.values",
   code: "canvas.own.code",
   newer: "puck.canvas.unknownElement",
+  "loose-list-item": "canvas.own.looseListItem",
+  "loose-table-part": "canvas.own.looseTablePart",
+  "loose-in-table": "canvas.own.looseInTable",
   empty: "canvas.own.empty",
 } as const satisfies Record<Problem, string>;
 

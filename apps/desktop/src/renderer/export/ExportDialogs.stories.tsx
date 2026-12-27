@@ -69,6 +69,10 @@ export const HeaderAndFooter: Story = {
           name: LONGEST_COMPONENT_NAME,
         }),
         t("export.report.itemUntrusted", { page: "About us", name: "Price card" }),
+        t("export.report.itemLooseInTableIn", {
+          region: t("canvas.sharedRegion.header"),
+          name: LONGEST_COMPONENT_NAME,
+        }),
         t("export.report.itemFaulty", { page: "About us", name: "Price list" }),
       ],
     },

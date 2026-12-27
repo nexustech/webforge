@@ -221,3 +221,52 @@ export const withoutClasses = (html: string, refused: ReadonlySet<string>): stri
       return kept.length === 0 ? "" : ` class="${kept.join(" ")}"`;
     }),
   );
+
+/** A table's parts, which end the cell they're read in when they're in no table of their own. */
+const TABLE_PARTS = new Set([
+  "caption",
+  "col",
+  "colgroup",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+]);
+
+/** What a list's item is read through as a browser looks for the item it ends. */
+const NOT_A_PLACE: ReadonlySet<string> = new Set([
+  ..."a abbr address b bdi bdo cite code del dfn div em font i ins kbd label mark p q s samp".split(
+    " ",
+  ),
+  ..."small span strong sub sup time u var".split(" "),
+  // Out of an `<svg>`, its tags are only names a browser doesn't know.
+  ...SVG_TAGS,
+]);
+
+/**
+ * What `html`, cleaned, has in no place for it, if anything: a list's item in no list, or a table's
+ * row or cell in no table. In a list or a table of the page, a browser would end the page's own item
+ * or cell at it, and the component with it. It's refused wherever the component is, as an element
+ * can be moved. A build reads the HTML as a browser does too, for all this can't tell.
+ */
+export function looseTagIn(html: string): "loose-list-item" | "loose-table-part" | undefined {
+  let tables = 0;
+  /** How many open tags a list's item could be in. The cleaning leaves every tag closed. */
+  let places = 0;
+  for (const [tag, closing = "", written = ""] of html.matchAll(ANY_TAG)) {
+    const name = written.toLowerCase();
+    if (closing !== "") {
+      if (name === "table") tables -= 1;
+      if (!NOT_A_PLACE.has(name)) places -= 1;
+      continue;
+    }
+    if (tables === 0 && TABLE_PARTS.has(name)) return "loose-table-part";
+    if (places === 0 && name === "li") return "loose-list-item";
+    if (tag.endsWith("/>")) continue;
+    if (name === "table") tables += 1;
+    if (!NOT_A_PLACE.has(name)) places += 1;
+  }
+  return undefined;
+}

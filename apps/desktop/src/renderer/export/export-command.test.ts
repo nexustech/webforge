@@ -217,6 +217,9 @@ describe("exportReport", () => {
     ["item-untrusted", "you haven’t chosen to keep its code."],
     ["item-nothing-shown", "it shows nothing with what’s in its fields."],
     ["item-faulty", "its code has a mistake."],
+    ["item-loose-list-item", "its code has a list item that isn’t in a list."],
+    ["item-loose-table-part", "its code has a table row or cell that isn’t in a table."],
+    ["item-loose-in-table", "its code has something in a table that isn’t in a cell."],
     ["item-newer", "it needs a newer version of Webforge."],
   ] as const)("names a site's own component left out, with why: %s (C5)", (code, why) => {
     const report = exportReport(

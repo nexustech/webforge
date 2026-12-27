@@ -292,9 +292,19 @@ export type SnapshotComponent = z.infer<typeof snapshotComponentSchema>;
 /**
  * Why an element of one of the site's own components has nothing to show: its code isn't
  * confirmed on this computer, it can't be drawn with the values it has now, its code is at fault,
- * or it was written for a newer Webforge.
+ * or it was written for a newer Webforge. The last three are faults of its code that have a name, as
+ * a browser would move what it drew out of its place: a list's item in no list, a table's row or
+ * cell in no table, and something in a table that's in no cell of it.
  */
-const OWN_DRAWING_PROBLEMS = ["untrusted", "values", "code", "newer"] as const;
+const OWN_DRAWING_PROBLEMS = [
+  "untrusted",
+  "values",
+  "code",
+  "newer",
+  "loose-list-item",
+  "loose-table-part",
+  "loose-in-table",
+] as const;
 
 /** One of `OWN_DRAWING_PROBLEMS`. */
 export type OwnDrawingProblem = (typeof OWN_DRAWING_PROBLEMS)[number];

@@ -79,6 +79,18 @@ export const exportSite = {
     "In the {region}, “{name}” was left out: it shows nothing with what’s in its fields.",
   "export.report.itemFaulty": "On “{page}”, “{name}” was left out: its code has a mistake.",
   "export.report.itemFaultyIn": "In the {region}, “{name}” was left out: its code has a mistake.",
+  "export.report.itemLooseListItem":
+    "On “{page}”, “{name}” was left out: its code has a list item that isn’t in a list.",
+  "export.report.itemLooseListItemIn":
+    "In the {region}, “{name}” was left out: its code has a list item that isn’t in a list.",
+  "export.report.itemLooseTablePart":
+    "On “{page}”, “{name}” was left out: its code has a table row or cell that isn’t in a table.",
+  "export.report.itemLooseTablePartIn":
+    "In the {region}, “{name}” was left out: its code has a table row or cell that isn’t in a table.",
+  "export.report.itemLooseInTable":
+    "On “{page}”, “{name}” was left out: its code has something in a table that isn’t in a cell.",
+  "export.report.itemLooseInTableIn":
+    "In the {region}, “{name}” was left out: its code has something in a table that isn’t in a cell.",
   "export.report.itemNewer":
     "On “{page}”, “{name}” was left out: it needs a newer version of {appName}.",
   "export.report.itemNewerIn":

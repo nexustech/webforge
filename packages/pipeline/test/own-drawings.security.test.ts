@@ -59,6 +59,6 @@ describe("what a site's own components drew, before a build uses it (#2163)", ()
       bad: { html: "<table><main><table><tr><td>x</td></tr></table></main></table>" },
     });
 
-    expect(drawings).toEqual({ card, bad: { problem: "code" } });
+    expect(drawings).toEqual({ card, bad: { problem: "loose-in-table" } });
   });
 });

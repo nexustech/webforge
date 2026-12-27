@@ -69,6 +69,10 @@
  *   a phone number (`tel:`) or a place on the same page (`#prices`): any other address is taken out.
  * - **It's styled with Tailwind CSS and daisyUI class names.** The site's theme gives the colours:
  *   `bg-primary` is the brand colour, and `text-primary-content` the text that reads on it.
+ * - **Lists and tables are whole:** every `<li>` is in a `<ul>` or `<ol>`, every row and cell in a
+ *   `<table>`, and all a table shows in a cell or its `<caption>`. A component that starts with an
+ *   `<li>` or a `<td>` isn't shown, wherever it's put: wrap it in a `<ul>`, or in a `<table>` with its
+ *   `<tbody>` and `<tr>`. A browser moves such a tag, and the page round it could break.
  * - **An icon can be drawn as an inline `<svg>`** of paths and simple shapes, with fills and
  *   strokes. `<use>` and `<clipPath>` are taken out, so what a clip would cut is shown whole, and
  *   so is any HTML inside the `<svg>`, but for its text. An `<img>` can't show an SVG.

@@ -111,7 +111,8 @@ export type ExportFailure = (typeof EXPORT_FAILURES)[number];
  * `item-left-out`: a section or element of a component the site's list lacks wasn't drawn (#2158).
  * `item-untrusted`, `item-nothing-shown`, `item-faulty`, `item-newer`: one of the site's own
  * components wasn't (C5), as its code isn't confirmed here, it shows nothing with its values, its
- * code is at fault, or it needs a newer Webforge; `detail` is its name.
+ * code is at fault (`item-loose-*` names the fault), or it needs a newer Webforge; `detail` is its
+ * name.
  * `place`: the Header or Footer it's in, said once for the pages that show it, `page` then "" (#2791).
  */
 export const exportWarningSchema = z.strictObject({
@@ -130,6 +131,9 @@ export const exportWarningSchema = z.strictObject({
     "item-untrusted",
     "item-nothing-shown",
     "item-faulty",
+    "item-loose-list-item",
+    "item-loose-table-part",
+    "item-loose-in-table",
     "item-newer",
   ]),
   page: z.string().max(1024),

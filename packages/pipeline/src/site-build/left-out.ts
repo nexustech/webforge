@@ -13,6 +13,9 @@ const CODES = {
   values: "item-nothing-shown",
   empty: "item-nothing-shown",
   code: "item-faulty",
+  "loose-list-item": "item-loose-list-item",
+  "loose-table-part": "item-loose-table-part",
+  "loose-in-table": "item-loose-in-table",
   newer: "item-newer",
 } as const satisfies Record<Exclude<LeftOutReason, "unknown">, BuildWarning["code"]>;
 

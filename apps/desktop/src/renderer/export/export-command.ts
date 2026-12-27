@@ -76,6 +76,9 @@ const WARNING_TEXTS = {
   "item-untrusted": "export.report.itemUntrusted",
   "item-nothing-shown": "export.report.itemNothingShown",
   "item-faulty": "export.report.itemFaulty",
+  "item-loose-list-item": "export.report.itemLooseListItem",
+  "item-loose-table-part": "export.report.itemLooseTablePart",
+  "item-loose-in-table": "export.report.itemLooseInTable",
   "item-newer": "export.report.itemNewer",
 } as const;
 
@@ -86,6 +89,9 @@ const REGION_TEXTS = {
   "item-untrusted": "export.report.itemUntrustedIn",
   "item-nothing-shown": "export.report.itemNothingShownIn",
   "item-faulty": "export.report.itemFaultyIn",
+  "item-loose-list-item": "export.report.itemLooseListItemIn",
+  "item-loose-table-part": "export.report.itemLooseTablePartIn",
+  "item-loose-in-table": "export.report.itemLooseInTableIn",
   "item-newer": "export.report.itemNewerIn",
 } as const satisfies Partial<Record<keyof typeof WARNING_TEXTS, string>>;
 
