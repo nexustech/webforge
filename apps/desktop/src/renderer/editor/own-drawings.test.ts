@@ -14,7 +14,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { CLASSES_MAX, createOwnDrawings, DRAW_AGAIN_MS, UNSTYLED_MS } from "./own-drawings.js";
+import {
+  CLASSES_MAX,
+  createOwnDrawings,
+  DRAW_AGAIN_MS,
+  ELEMENT_CLASSES_MAX,
+  UNSTYLED_MS,
+} from "./own-drawings.js";
 
 const card = testComponent("pricecard0000000", {
   label: "Price card",
@@ -166,12 +172,24 @@ describe("the site's own components drawn for the canvas (C4)", () => {
   });
 
   it("keeps no more classes than one compile takes, the latest drawing's first", async () => {
+    const placed = ["a", "b", "c", "d"];
+    const { asks, drawings } = setUp(placed.map((id) => of(card, id, { title: id })));
+    for (const [at, id] of placed.entries()) {
+      const many = Array.from({ length: 5_000 }, (_, n) => `${id}${n}`);
+      await asks[at]?.answer(drawn(`<p class="${many.join(" ")}">Card</p>`));
+    }
+    expect(drawings.classes.getState()).toHaveLength(CLASSES_MAX);
+    expect(drawings.classes.getState()).toContain("d0");
+  });
+
+  it("leaves room for the others' classes, however many one element has (#2163)", async () => {
     const { asks, drawings } = setUp([of(card, "a"), of(badge, "b")]);
     await asks[0]?.answer(drawn('<p class="p-8">Cakes</p>'));
-    const many = Array.from({ length: 18_000 }, (_, n) => `z${n.toString(36)}`);
+    const many = Array.from({ length: 5_000 }, (_, n) => `z${n}`);
     await asks[1]?.answer(drawn(`<p class="${many.join(" ")}">Badge</p>`));
-    expect(drawings.classes.getState()).toHaveLength(CLASSES_MAX);
-    expect(drawings.classes.getState()).toContain("z0");
+    const classes = drawings.classes.getState();
+    expect(classes).toEqual(expect.arrayContaining(["p-8", "z0"]));
+    expect(classes.filter((name) => name.startsWith("z")).length).toBeLessThan(ELEMENT_CLASSES_MAX);
   });
 
   it("keeps nothing of a drawing too long to show", async () => {

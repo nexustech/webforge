@@ -57,6 +57,7 @@ export const OWN_COMPONENT_SITE: FixtureSite = {
   title: "export a page with components of the site's own (C5)",
   dir: siteDir("own-component"),
   async build(dir) {
+    const { id, type, contract, descriptor } = CARD;
     const sample = sampleSite();
     const [home, ...others] = sample.pages;
     if (home === undefined) throw new Error("The fixture site has no home");
@@ -69,7 +70,7 @@ export const OWN_COMPONENT_SITE: FixtureSite = {
         ...sample,
         media: [{ id: "photo", name: "photo", mimeType: "image/png", data: blackPng(1200, 800) }],
         documents: [],
-        components: { [CARD.id]: CARD },
+        components: { [id]: { id, type, contract, descriptor } },
         drawings: { ...drawings, [ownDrawingKey(CARD, broken.props)]: { html: "<li>Broken</li>" } },
         pages: [{ ...home, doc: { root: { props: {} }, content: [...CARDS, broken] } }, ...others],
       },

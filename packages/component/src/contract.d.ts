@@ -79,7 +79,11 @@
  * - **It styles only itself.** A class that would style the page around it is taken out, such as
  *   `modal`, `drawer-open`, or a variant in brackets with a selector that doesn't start with `&`.
  *   So is one in brackets with an at-rule but `@media`, `@supports`, `@container` or
- *   `@starting-style`, and any with a `{`, `}`, `;`, `\` or a comment in it.
+ *   `@starting-style`, and any with a `{`, `}`, `;`, `\` or a comment in it. A value can't hold a `/`
+ *   straight before a quote (`before:content-['/']`), nor `theme(…)` or `--alpha(…)`: write
+ *   `bg-primary/50` for a see-through colour, and `var(--color-primary)` for a theme's value.
+ * - **Use up to 400 different classes.** The editor styles no more of one element, and an ordinary
+ *   section has under a hundred.
  * - **An `id` is safe to use,** with what refers to it (`aria-labelledby`, `url(#shade)`,
  *   `href="#more"`): each copy of the component on a page gets ids of its own.
  * - **What it draws can be up to 100,000 characters of HTML,** with the values it's given. An

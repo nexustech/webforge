@@ -61,9 +61,9 @@ export const siteCheck = {
   "siteCheck.rule.leftOutLinks.pass":
     "No link goes to a section or element that can't be in your website",
   "siteCheck.rule.leftOutLinks.fail.one":
-    "1 link goes to a section or element that can't be in your website yet",
+    "1 link goes to a section or element that can't be shown on your website",
   "siteCheck.rule.leftOutLinks.fail.other":
-    "{count} links go to a section or element that can't be in your website yet",
+    "{count} links go to a section or element that can't be shown on your website",
   "siteCheck.rule.unpublishedLinks": "Links to sections that aren't published",
   "siteCheck.rule.unpublishedLinks.pass":
     "No link goes to a section or element that isn't published",

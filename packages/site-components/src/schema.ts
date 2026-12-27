@@ -565,7 +565,7 @@ export type RenderContext = SiteBindings & {
   /**
    * What came of drawing the element `nodeId`, of one of the site's own components (C4, ADR 0028):
    * their code never runs where the page is drawn, so what the hidden view drew is handed in.
-   * Undefined while there's none. Set by the canvas; by the export from C5.
+   * Undefined while there's none. Set by the canvas, and by a build (C5).
    */
   readonly drawing?: (nodeId: string) => OwnDrawing | undefined;
   /**

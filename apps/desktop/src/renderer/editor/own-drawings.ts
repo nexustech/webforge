@@ -32,9 +32,17 @@ export const UNSTYLED_MS = 1000;
 
 /**
  * The most class names the canvas's CSS is compiled for, those of drawings no longer shown among
- * them. Well within what one compile takes with the site's own (`canvasCssRequestSchema`).
+ * them. Each is checked and compiled by itself first, which takes up to 8 ms for a heavy one: with
+ * 4,900 like `max-[1px]:select`, every compile ran out of its 20 seconds (`COMPILE_TIMEOUT_MS`), and
+ * nothing on the canvas was styled again (#2163).
  */
-export const CLASSES_MAX = 5_000;
+export const CLASSES_MAX = 1_000;
+
+/**
+ * The most of them one element's drawing has, the first in its HTML, so that it leaves room for the
+ * others'. A whole section of a page seldom has a hundred. The website has them all.
+ */
+export const ELEMENT_CLASSES_MAX = 400;
 
 /** What {@link createOwnDrawings} works with. */
 type OwnDrawingsOptions = {
@@ -433,7 +441,12 @@ function classesOf(drawing: OwnDrawing): readonly string[] {
   if (known !== undefined) return known;
   const shown = cleanedDrawing(drawing);
   const found =
-    "html" in shown ? [...new Set([...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)])] : [];
+    "html" in shown
+      ? [...new Set([...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)])].slice(
+          0,
+          ELEMENT_CLASSES_MAX,
+        )
+      : [];
   classesFound.set(drawing, found);
   return found;
 }
