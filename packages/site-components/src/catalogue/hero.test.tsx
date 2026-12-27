@@ -293,4 +293,18 @@ describe("a Hero's email sign-up (#1637)", () => {
     expect(typed({ overlayColor: "neutral" })).toContain("text-base-content");
     expect(typed({ overlayColor: "base" })).not.toContain("text-base-content");
   });
+
+  it("marks its email box as needed in the label's colour over an image, whatever the overlay", () => {
+    const mark = (values: Record<string, unknown>) =>
+      drawn({ ...signUp, ...values }).querySelector(
+        "label [aria-hidden=true], form [aria-hidden=true]",
+      )?.className;
+    for (const imageFit of ["edge", "inset"]) {
+      for (const overlayColor of ["base", "neutral"]) {
+        const over = { variant: "background", imageFit, overlayColor };
+        expect(mark(over), `${imageFit} ${overlayColor}`).toBe("");
+      }
+    }
+    expect(mark({ variant: "minimal" })).toBe("text-error");
+  });
 });
