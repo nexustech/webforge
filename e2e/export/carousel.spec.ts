@@ -117,14 +117,66 @@ test("has a dot for each page of logos, as many as the width has room for, the l
   await expect.poll(cut).toBeLessThanOrEqual(1);
 });
 
-test("keeps four logos still on a computer: they all fit but for their gaps", async ({ page }) => {
-  const { dots, track, button, status } = await open(page, "logos-four");
+for (const [name, count, widths] of [
+  // 1279 and 1001 leave a slot a fraction of a pixel, which mustn't make a second stop.
+  ["logos-four", 4, [1280, 1279, 1001, 768]],
+  ["logos-four-medium", 4, [1280, 901]],
+  ["logos-four-narrow", 4, [1280]],
+  ["logos-two", 2, [375, 376, 767]],
+] as const) {
+  test(`shows ${count} wide logos whole, and keeps them still (${name}, #2981)`, async ({
+    page,
+  }) => {
+    for (const width of widths) {
+      const { dots, slides, track, button, status } = await open(page, name, width);
 
-  await expect(dots).toBeHidden();
-  await button("Next slide").click();
-  await expect(status).toHaveText("1 to 4 of 4");
-  expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
-});
+      const [strip, logo] = [await box(track), await box(slides.last().locator("img"))];
+      // Wider than 3:1, so it would be cut in a slot that ran past the strip.
+      expect(logo.width / logo.height, `${width} px`).toBeGreaterThan(3);
+      expect(logo.x + logo.width, `${width} px`).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
+      expect(
+        await track.evaluate((element) => element.scrollWidth - element.clientWidth),
+        `${width} px`,
+      ).toBeLessThanOrEqual(1);
+      await expect(dots).toBeHidden();
+      await button("Next slide").click();
+      await expect(status).toHaveText(`1 to ${count} of ${count}`);
+      expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
+    }
+  });
+}
+
+for (const [name, width, stops] of [
+  ["logos", 1280, ["1 to 4", "5 to 8", "7 to 10"]],
+  ["logos", 375, ["1 to 2", "3 to 4", "5 to 6", "7 to 8", "9 to 10"]],
+  ["logos-right-to-left", 1280, ["1 to 4", "5 to 8", "7 to 10"]],
+] as const) {
+  test(`stops with whole logos at both edges (${name} at ${width} px, #2981)`, async ({ page }) => {
+    const { slides, track, button, status } = await open(page, name, width);
+    /** How far the logos `shown` ("5 to 8") are from filling the strip, at the worse edge. */
+    const off = async (shown: string) => {
+      const [from = 0, to = 0] = shown.split(" to ").map(Number);
+      const [strip, one, two] = [
+        await box(track),
+        await box(slides.nth(from - 1)),
+        await box(slides.nth(to - 1)),
+      ];
+      const left = Math.min(one.x, two.x);
+      const right = Math.max(one.x + one.width, two.x + two.width);
+      return Math.max(Math.abs(left - strip.x), Math.abs(right - strip.x - strip.width));
+    };
+
+    for (const shown of [...stops.slice(1), ...stops.slice(0, 1)]) {
+      await button("Next slide").click();
+      await expect(status).toHaveText(`${shown} of 10`);
+      await expect.poll(() => off(shown)).toBeLessThanOrEqual(1);
+    }
+    for (const shown of stops) {
+      await button(`Slides ${shown} of 10`).click();
+      await expect.poll(() => off(shown)).toBeLessThanOrEqual(1);
+    }
+  });
+}
 
 test("reaches every slide where text runs from right to left", async ({ page }) => {
   const { slides, track, button, status } = await open(page, "right-to-left");

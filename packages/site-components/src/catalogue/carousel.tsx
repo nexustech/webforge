@@ -31,6 +31,13 @@ const INTERVALS = ["5", "7", "10"] as const;
 const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
 
 /**
+ * A logo's share of the strip: half of it on a phone and a quarter from there up, less the strip's
+ * `gap-4` between them, so those in view fit it exactly and none is cut (#2981).
+ */
+const LOGO_SLIDE_CLASSES =
+  "group-data-[layout=logos]/carousel:basis-[calc((100%-1rem)/2)] md:group-data-[layout=logos]/carousel:basis-[calc((100%-3rem)/4)]";
+
+/**
  * Slides of images, testimonials or logos (2.10, G9): one image after another in a strip that
  * swipes and scrolls by itself without JavaScript, its slides snapping into place. `webforge.js`'s
  * "carousel" behaviour adds the previous and next buttons, the arrow keys, the dots and the fade if
@@ -166,9 +173,7 @@ const carouselSlide = defineComponent({
     // The slide's place in the strip, which the script names "slide, 2 of 5" (role="group"); the
     // figure inside it fills it. A <figure> with a caption may not take that role (#1156).
     return (
-      <div
-        className={`site-carousel-slide ${CAROUSEL_SLIDE_CLASSES} group-data-[layout=logos]/carousel:basis-1/2 md:group-data-[layout=logos]/carousel:basis-1/4`}
-      >
+      <div className={`site-carousel-slide ${CAROUSEL_SLIDE_CLASSES} ${LOGO_SLIDE_CLASSES}`}>
         <figure className="flex w-full flex-col items-center gap-4 text-center group-data-[layout=logos]/carousel:justify-center">
           <SlidePicture
             placed={values.image}

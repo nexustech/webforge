@@ -212,12 +212,10 @@
     /** How far along the strip slide `index` starts: below 0 where text runs from right to left. */
     const along = (/** @type {number} */ index) =>
       (slides[index]?.offsetLeft ?? 0) - (slides[0]?.offsetLeft ?? 0);
-    /** How wide a slide is: they all are. */
-    const slideWidth = () => slides[0]?.offsetWidth ?? 0;
     /** How many slides show at once: one, or several logos. */
     const inView = () => {
       const step = Math.abs(along(1));
-      const gap = step - slideWidth();
+      const gap = step - (slides[0]?.offsetWidth ?? 0);
       return step > 0 ? Math.max(1, Math.round((track.clientWidth + gap) / step)) : 1;
     };
     /**
@@ -248,21 +246,21 @@
       controls.hidden = false;
     }
 
+    /** How far the strip can scroll. */
+    const furthest = () => track.scrollWidth - track.clientWidth;
     /**
      * The last slide a move can go to: where the last page is full (several logos at once), and
-     * never the first when the slides are wider than the strip, or its end couldn't be reached.
-     * Logos that all fit but for the gaps between them have nowhere to go: they'd only shift a
-     * little and back. (A pixel a slide for widths rounded up.)
+     * never the first of a strip that scrolls at all, or its end couldn't be reached. A pixel is a
+     * width rounded up, not somewhere to go.
      */
-    const lastStart = () =>
-      Math.max(total - inView(), total * slideWidth() - track.clientWidth > total ? 1 : 0);
+    const lastStart = () => Math.max(total - inView(), furthest() > 1 ? 1 : 0);
     /**
      * Where the strip scrolls to show slide `index`: its own place, and for the last a move can go
-     * to, the strip's end. Several slides in view rarely fit it exactly, so the last one would
+     * to, the strip's end. Where the slides in view don't fit it exactly, the last one would
      * otherwise be cut off (#1646). Its own place when the strip can't tell (no layout).
      */
     const place = (/** @type {number} */ index) => {
-      const end = track.scrollWidth - track.clientWidth;
+      const end = furthest();
       const own = along(index);
       return end > 0 && index > 0 && index >= lastStart() ? end * Math.sign(own) : own;
     };

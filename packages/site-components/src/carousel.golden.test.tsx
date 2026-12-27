@@ -5,8 +5,9 @@ import type { ResolvedImage } from "./schema.js";
 
 // A Carousel with neither dots nor fading set, in each layout, playing by itself or not. Written on
 // main's code before its frame and pause button were lifted out (#1646): every line must stay as it
-// was, as a site made before those settings must (#1543). One thing has changed on purpose since: the
-// strip is `relative`, so a hidden logo's name can't widen the page (#2973).
+// was, as a site made before those settings must (#1543). Two classes have changed on purpose since:
+// the strip is `relative`, so a hidden logo's name can't widen the page (#2973), and a logo's share
+// of the strip allows for the gaps, so none is cut (#2981).
 
 const LAYOUTS = ["images", "testimonials", "logos"] as const;
 

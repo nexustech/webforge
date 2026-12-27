@@ -11,11 +11,21 @@ let ids = 0;
 const node = (type: string, props: Readonly<Record<string, unknown>>) =>
   testNode(type, `carousel-${++ids}`, props);
 
-/** `count` slides, each with a picture of its own while there are any, a text and a name. */
-const slides = (count: number) =>
+/** A logo wide for its height, 4:1, and drawn at its full height in any section (#2981). */
+const WIDE_LOGO = "wide-logo";
+
+const picture = (id: string, width: number, height: number) => ({
+  id,
+  name: id,
+  mimeType: "image/png" as const,
+  data: blackPng(width, height),
+});
+
+/** `count` slides, each with the picture `mediaId`, or without one a picture of its own while there are any, a text and a name. */
+const slides = (count: number, mediaId?: string) =>
   Array.from({ length: count }, (_, index) =>
     node("CarouselSlide", {
-      image: { mediaId: `photo-${index % PICTURES}`, alt: `Picture ${index + 1}` },
+      image: { mediaId: mediaId ?? `photo-${index % PICTURES}`, alt: `Picture ${index + 1}` },
       text: `Slide ${index + 1}`,
       name: `Name ${index + 1}`,
       // For a link to go to.
@@ -39,6 +49,14 @@ const page = (
   }),
 ];
 
+/** A page of `count` wide logos, with dots, in a Section as wide as `contentWidth`. */
+const wideLogos = (count: number, contentWidth = "wide") =>
+  page(
+    count,
+    { variant: "logos", dots: "above", slides: slides(count, WIDE_LOGO) },
+    { contentWidth },
+  );
+
 /** Each page's file, without `.html`, and what's on it. The first is the site's home page. */
 const PAGES: Readonly<Record<string, NodeDoc[]>> = {
   index: page(5, { dots: "above" }),
@@ -50,9 +68,18 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
   playing: page(3, { dots: "under", change: "fade", autoplay: true, interval: "5" }),
   logos: page(10, { variant: "logos", dots: "above" }),
   "logos-off": page(10, { variant: "logos" }),
-  "logos-four": page(4, { variant: "logos", dots: "above" }),
+  // As many as fit, each wide enough to be cut if its slot ran past the strip (#2981).
+  "logos-four": wideLogos(4),
+  "logos-four-medium": wideLogos(4, "medium"),
+  "logos-four-narrow": wideLogos(4, "narrow"),
+  "logos-two": wideLogos(2),
   // From right to left, as a page in Arabic or Hebrew can be.
   "right-to-left": page(5, { advanced: { attributes: { dir: "rtl" } } }),
+  "logos-right-to-left": page(10, {
+    variant: "logos",
+    dots: "above",
+    advanced: { attributes: { dir: "rtl" } },
+  }),
   "many-above": page(12, { variant: "testimonials", dots: "above" }),
   "many-under": page(12, { variant: "testimonials", dots: "under" }),
   full: page(3, { dots: "above" }, { contentWidth: "full" }),
@@ -69,13 +96,13 @@ export const CAROUSEL_SITE: FixtureSite = {
     const pages = await exportThroughPipeline(
       {
         ...sample,
-        media: Array.from({ length: PICTURES }, (_, index) => ({
-          id: `photo-${index}`,
-          name: `photo-${index}`,
-          mimeType: "image/png",
+        media: [
           // Each a different size, as the same bytes would be one file; small, to export fast.
-          data: blackPng(320 + index, 180),
-        })),
+          ...Array.from({ length: PICTURES }, (_, index) =>
+            picture(`photo-${index}`, 320 + index, 180),
+          ),
+          picture(WIDE_LOGO, 640, 160),
+        ],
         documents: [],
         pages: Object.entries(PAGES).map(([name, content], index) => ({
           ...home,

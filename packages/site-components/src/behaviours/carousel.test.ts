@@ -419,14 +419,14 @@ describe("the carousel behaviour (2.10)", () => {
   });
 
   describe("the strip's end (#1646)", () => {
-    it("shows the last logo whole: four in view are a little wider than the strip", () => {
+    it("shows the last slide whole where those in view are a little wider than the strip", () => {
       const { root, track, window, button, status, scrolled } = page({ variant: "logos" }, 10);
-      // A quarter of 1,152 px each and a 16 px gap, as measured on an exported page.
+      // A quarter of 1,152 px each, and a 16 px gap on top.
       layOut(track, 304, 1_152);
 
       button("previous").click();
       expect(status()?.textContent).toBe("7 to 10 of 10");
-      // Not logo 7's own place (1,824), which cuts 48 px off logo 10.
+      // Not slide 7's own place (1,824), which cuts 48 px off slide 10.
       expect(scrolled).toHaveBeenLastCalledWith({ left: 1_872 });
 
       // Swiped to the end, it's at that last page, so the next press of Previous leaves it.
@@ -456,10 +456,12 @@ describe("the carousel behaviour (2.10)", () => {
     });
 
     it.each([
-      ["four on a computer", 4, 304, 1_152],
-      ["two on a phone", 2, 196, 375],
-    ])("keeps logos that all fit but for their gaps still: %s", (_, count, step, width) => {
-      const { root, track, window, button, status, scrolled } = page(
+      ["four on a computer", 4, 292, 1_152],
+      ["four, their widths rounded up", 4, 292, 1_151],
+      ["two on a phone", 2, 179.5, 343],
+      ["two, their widths rounded up", 2, 179.5, 342],
+    ])("keeps logos that all fit still: %s", (_, count, step, width) => {
+      const { button, status, scrolled } = page(
         { variant: "logos", autoplay: true, interval: "5" },
         count,
         false,
@@ -471,11 +473,22 @@ describe("the carousel behaviour (2.10)", () => {
       button("previous").click();
       for (const [to] of scrolled.mock.calls) expect(to).toEqual({ left: 0 });
       expect(status()?.textContent).toBe(`1 to ${count} of ${count}`);
-      // Scrolled over the gaps by hand, it's still at the first.
-      track.scrollLeft = step * count - 16 - width;
-      track.dispatchEvent(new window.Event("scroll"));
-      vi.advanceTimersByTime(150);
-      expect(root.dataset.current).toBe("0");
+    });
+
+    it("plays logos a page at a time, each at a logo's own place", () => {
+      const { track, scrolled } = page(
+        { variant: "logos", autoplay: true, interval: "5" },
+        10,
+        false,
+        (strip) => layOut(strip, 292, 1_152),
+      );
+      scrolled.mockImplementation(({ left }: { left: number }) => {
+        track.scrollLeft = left;
+      });
+
+      vi.advanceTimersByTime(15_000);
+      // Logos 5, 7 and back to 1.
+      expect(scrolled.mock.calls).toEqual([[{ left: 1_168 }], [{ left: 1_752 }], [{ left: 0 }]]);
     });
 
     it("goes the other way where text runs from right to left", () => {
@@ -483,18 +496,18 @@ describe("the carousel behaviour (2.10)", () => {
         { variant: "logos" },
         10,
         false,
-        (strip) => layOut(strip, -304, 1_152),
+        (strip) => layOut(strip, -292, 1_152),
       );
 
       button("next").click();
       expect(status()?.textContent).toBe("5 to 8 of 10");
-      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_216 });
+      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_168 });
       button("next").click();
       expect(status()?.textContent).toBe("7 to 10 of 10");
-      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_872 });
+      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_752 });
 
       track.dispatchEvent(new window.Event("pointerdown"));
-      track.scrollLeft = -608;
+      track.scrollLeft = -584;
       track.dispatchEvent(new window.Event("scroll"));
       vi.advanceTimersByTime(150);
       expect(root.dataset.current).toBe("2");
@@ -539,7 +552,7 @@ describe("the carousel behaviour (2.10)", () => {
 
     it("has one for each page of logos, and the buttons go from dot to dot", () => {
       const { root, button } = page({ variant: "logos", dots: "above" }, 10, false, (track) =>
-        layOut(track, 304, 1_152),
+        layOut(track, 292, 1_152),
       );
       const { all, names, marked } = dotsOf(root);
 
@@ -557,7 +570,7 @@ describe("the carousel behaviour (2.10)", () => {
 
     it.each([3, 4])("has none while every logo is in view: %i", (count) => {
       const { root } = page({ variant: "logos", dots: "above" }, count, false, (track) =>
-        layOut(track, 304, 1_152),
+        layOut(track, 292, 1_152),
       );
 
       expect(root.querySelector<HTMLElement>("[data-wf-carousel-dots]")?.hidden).toBe(true);
@@ -579,14 +592,14 @@ describe("the carousel behaviour (2.10)", () => {
         { variant: "logos", dots: "above" },
         10,
         false,
-        (strip) => layOut(strip, 304, 1_152),
+        (strip) => layOut(strip, 292, 1_152),
       );
 
       button("next").click();
-      expect(scrolled).toHaveBeenLastCalledWith({ left: 1_216 });
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 1_168 });
       scrolled.mockClear();
       track.dispatchEvent(new window.Event("wheel"));
-      track.scrollLeft = 1_520;
+      track.scrollLeft = 1_460;
       track.dispatchEvent(new window.Event("scroll"));
       vi.advanceTimersByTime(5_000);
       expect(dotsOf(root).marked()).toEqual(["Slides 5 to 8 of 10"]);
@@ -599,14 +612,14 @@ describe("the carousel behaviour (2.10)", () => {
         10,
         false,
         // Two in view, on a phone.
-        (strip) => layOut(strip, 196, 375),
+        (strip) => layOut(strip, 179.5, 343),
       );
       const { all, names, marked } = dotsOf(root);
       expect(names()).toHaveLength(5);
 
       all()[4]?.focus();
-      layOut(track, 304, 1_152);
-      track.scrollLeft = 1_872;
+      layOut(track, 292, 1_152);
+      track.scrollLeft = 1_752;
       resize();
       expect(names()).toHaveLength(3);
       expect(marked()).toEqual(["Slides 7 to 10 of 10"]);
