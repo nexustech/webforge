@@ -16,9 +16,11 @@ import {
   BACKGROUND_FIELD_NAMES,
   BACKGROUND_FIELDS,
   backgroundClasses,
+  backgroundText,
   SectionBackground,
 } from "./background.js";
 import { boxClasses } from "./box-classes.js";
+import { SectionBoxText } from "./box-text.js";
 import { FramedOrColumn } from "./column-form.js";
 import type { ComponentDef } from "./component-def.js";
 import { type ComponentSpec, defineFramedSection } from "./define.js";
@@ -477,9 +479,10 @@ export function defineSection<const F extends Fields, const Variant extends stri
         (place.belowHeader || place.joined) && rest.fillsWindow?.(values) === true
           ? { "data-wf-fills": "" }
           : {};
+      const ownFrame = frame(values, place);
       const classes = [
         `site-${name}`,
-        frame(values, place),
+        ownFrame,
         `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
         backgroundClasses(stored),
@@ -509,7 +512,13 @@ export function defineSection<const F extends Fields, const Variant extends stri
               {/* Its title is the page's main heading where it has none of its own (#1173). */}
               <PageHeadingHere value={props.id === props.context.pageHeading}>
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
-                  {render(props)}
+                  {/* The text colour its frame or its picture sets, for the boxes in it (#2965). */}
+                  <SectionBoxText
+                    text={frameText(ownFrame) ?? backgroundText(stored)}
+                    values={stored}
+                  >
+                    {render(props)}
+                  </SectionBoxText>
                 </SectionWidthContext>
               </PageHeadingHere>
             </SectionSubtitleAppearance.Provider>

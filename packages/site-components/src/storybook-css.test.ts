@@ -6,6 +6,7 @@ import { APPEARANCE_FIELDS, appearanceBoxClasses } from "./appearance.js";
 import { boxClasses } from "./box-classes.js";
 import { COLUMN_LAYOUT_CLASS, COLUMN_LAYOUTS } from "./catalogue/column-layouts.js";
 import { SECTION_PADDING } from "./frame.js";
+import { DEVICE_RANGE } from "./responsive-classes.js";
 import { responsiveClasses } from "./responsive-value-classes.js";
 
 /** Every class an `@source inline("…")` pattern stands for, its `{a,b}` groups expanded. */
@@ -79,6 +80,12 @@ describe("the site Storybook's CSS", () => {
       }),
       { numRuns: 200 },
     );
+  });
+
+  it("compiles the page's text colour for a box, on any run of devices (#2965)", () => {
+    for (const range of Object.values(DEVICE_RANGE)) {
+      expect(inline).toContain(`${range}text-base-content`);
+    }
   });
 
   it("compiles every theme colour the Appearance group offers, with each shade (2.22)", () => {

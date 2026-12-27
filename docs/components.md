@@ -236,6 +236,7 @@ As the module loads:
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
   - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");`.
   - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (`sections.golden.test.tsx` pins the defaults of the sections and elements there were when they took it). A preview's `sample` items use it too.
+  - **A card or another box:** something filled with one of the page's surfaces (`bg-base-200`) takes its classes through `useBox()` (`src/box-text.ts`, #2965). Its text is then in the page's colour over a section's picture too, where the text around it is in the overlay's. A box with only a border, or with a text colour of its own, doesn't.
 - **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
   - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
 
@@ -253,9 +254,13 @@ const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");
 /** A card, as its section's layout draws it. */
 function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
   const { layout, hover } = useCardsItems();
+  // Its text is in the page's colour, over a section's picture too (#2965).
+  const box = useBox();
   return (
     <div
-      className={`site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`}
+      className={box(
+        `site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`,
+      )}
     >
       <SectionTitle size="small">{title}</SectionTitle>
       <BodyText className="mt-2">{text}</BodyText>

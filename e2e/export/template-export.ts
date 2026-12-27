@@ -28,6 +28,9 @@ export async function exportTemplate(
   return exportSnapshot(siteToSnapshot(site, blobs), dir);
 }
 
+/** The components a site is made of, for a fixture site made from all of them. */
+export const { components } = siteLibrary;
+
 /**
  * Exports `snapshot` into `dir` through the export pipeline, without the app. Returns the pages'
  * paths in the export.

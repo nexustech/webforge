@@ -722,6 +722,14 @@ export function appearanceColourClasses(values: AppearanceValues): string {
   return BOX_CLASSES.lookColor(values.lookColor, values);
 }
 
+/** The devices the Colour control gives an item's text a colour on, smallest first. */
+export function textColourDevices(values: AppearanceValues): readonly Breakpoint[] {
+  return DEVICES.filter(
+    (device) =>
+      colorClass("text", resolveResponsive(values.lookColor as Responsive<unknown>, device)) !== "",
+  );
+}
+
 /**
  * Whether the Appearance group gives an item a background of its own on any device: a colour, or a
  * gradient (CT-4). A Header joined to a section with one sits on it (HH-1).
