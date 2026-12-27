@@ -1,91 +1,24 @@
-import { Tooltip as TooltipPrimitive } from "radix-ui";
 import {
   type ComponentProps,
   cloneElement,
-  createContext,
   type ReactElement,
   type ReactNode,
-  useContext,
   useEffect,
   useId,
   useRef,
   useState,
 } from "react";
-import { cn } from "../../lib/cn.js";
-import { movedByKey } from "../../lib/moved-by-key.js";
 import { textShortfall } from "../../lib/text-shortfall.js";
 import { describedBy } from "./field-control.js";
+import {
+  focusedByKey,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./tooltip-parts.js";
 
-/** Whether a {@link TooltipProvider} is above: the app's, a story's or a test's. */
-const Provided = createContext(false);
-
-/** Shares tooltip timing across the app; wrap the app once. */
-export function TooltipProvider({
-  delayDuration = 400,
-  children,
-  ...props
-}: ComponentProps<typeof TooltipPrimitive.Provider>) {
-  return (
-    <TooltipPrimitive.Provider delayDuration={delayDuration} {...props}>
-      <Provided value>{children}</Provided>
-    </TooltipPrimitive.Provider>
-  );
-}
-
-/**
- * A tooltip: a {@link TooltipTrigger} and its {@link TooltipContent}. It shares the app's
- * {@link TooltipProvider}, so moving along a toolbar shows each tooltip at once after the first; a
- * panel rendered on its own (a test's) gets one of its own (#1011).
- */
-export function Tooltip(props: ComponentProps<typeof TooltipPrimitive.Root>) {
-  const root = <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
-  return useContext(Provided) ? root : <TooltipProvider>{root}</TooltipProvider>;
-}
-
-/**
- * Whether the person's own key has just moved the focus to `element`, not a click, nor the app
- * giving it back as a dialog or menu closes: closed with Escape, the browser shows that focus as
- * the keyboard's too (`:focus-visible`), so it alone doesn't say (#2836).
- */
-function focusedByKey(element: Element): boolean {
-  if (!movedByKey()) return false;
-  try {
-    return element.matches(":focus-visible");
-  } catch {
-    // A DOM without the selector (a test's): as a keyboard's.
-    return true;
-  }
-}
-
-/**
- * The element the tooltip describes; use `asChild` around a button. Focus opens the tooltip only
- * when the person's own key moved it there (5.5, #2836): a closed dialog or menu gives its button
- * the focus back, and a tooltip shown then would sit over whatever is clicked next and take the
- * click.
- *
- * `data-tooltip-trigger` marks it for the checks in `e2e`: with `asChild` the control's own
- * `data-slot` (a `Button`'s) takes the place of this one.
- */
-export function TooltipTrigger({
-  onFocus,
-  ...props
-}: ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return (
-    <TooltipPrimitive.Trigger
-      data-slot="tooltip-trigger"
-      {...props}
-      data-tooltip-trigger=""
-      onFocus={(event) => {
-        onFocus?.(event);
-        // Radix opens the tooltip on focus unless the event's default is prevented. The element
-        // focused, not the trigger: a `disableable` control's wrapper hears its control's focus.
-        if (event.target instanceof Element && !focusedByKey(event.target)) {
-          event.preventDefault();
-        }
-      }}
-    />
-  );
-}
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
 
 /** Whether `element`'s text, or text in it cut short with an ellipsis (`truncate`), doesn't fit. */
 function cut(element: Element | null): boolean {
@@ -254,30 +187,5 @@ export function WithTooltip({
       </TooltipTrigger>
       <TooltipContent {...placement}>{tooltip}</TooltipContent>
     </Tooltip>
-  );
-}
-
-/** The tooltip's text, wrapped at 288 px, as wide as the Not saved popover (#2836). */
-export function TooltipContent({
-  className,
-  sideOffset = 4,
-  ...props
-}: ComponentProps<typeof TooltipPrimitive.Content>) {
-  return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        className={cn(
-          // A line break in its text starts a new line: a card's name, then where it is (#1731).
-          // Broken anywhere, a file's path has no spaces to wrap at.
-          "z-50 max-w-72 rounded-sm border border-border-strong bg-popover px-2 py-1 text-xs wrap-anywhere whitespace-pre-line",
-          "text-popover-foreground shadow-md animate-in fade-in-0",
-          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-          className,
-        )}
-        {...props}
-      />
-    </TooltipPrimitive.Portal>
   );
 }

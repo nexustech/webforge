@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { type ReactNode, StrictMode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.js";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./dialog.js";
 import {
@@ -12,7 +12,25 @@ import {
   DropdownMenuTrigger,
 } from "./dropdown-menu.js";
 import { ToggleGroup, ToggleGroupItem } from "./toggle-group.js";
-import { TooltipProvider } from "./tooltip.js";
+import { TooltipProvider, WithTooltip } from "./tooltip.js";
+
+/** How many of Radix's Tooltip trees are mounted, and how many times they've been drawn. */
+const radix = vi.hoisted(() => ({ mounted: 0, drawn: 0 }));
+vi.mock("radix-ui", async (original) => {
+  const real = await original<typeof import("radix-ui")>();
+  const { useLayoutEffect } = await import("react");
+  function Root(props: Parameters<typeof real.Tooltip.Root>[0]) {
+    radix.drawn += 1;
+    useLayoutEffect(() => {
+      radix.mounted += 1;
+      return () => {
+        radix.mounted -= 1;
+      };
+    }, []);
+    return <real.Tooltip.Root {...props} />;
+  }
+  return { ...real, Tooltip: { ...real.Tooltip, Root } };
+});
 
 afterEach(cleanup);
 
@@ -103,5 +121,134 @@ describe("a tooltip on focus (#2836)", () => {
     const content = document.querySelector('[data-slot="tooltip-content"]');
     expect(content?.classList.contains("max-w-72")).toBe(true);
     expect(content?.classList.contains("wrap-anywhere")).toBe(true);
+  });
+});
+
+describe("a closed tooltip mounts nothing of Radix's (#2505)", () => {
+  const described = (element: Element) =>
+    (element.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent)
+      .join(" ");
+
+  it("in any of its forms, however often its control is drawn", () => {
+    radix.drawn = 0;
+    const controls = (
+      <TooltipProvider>
+        <Button tooltip="Undo (Ctrl+Z)">Undo</Button>
+        <WithTooltip tooltip="Why" disableable>
+          <button type="button" disabled>
+            Off
+          </button>
+        </WithTooltip>
+        <WithTooltip tooltip="Its whole name" whenCut>
+          <span>Its whole…</span>
+        </WithTooltip>
+        <ToggleGroup type="single" aria-label="Device">
+          <ToggleGroupItem value="desktop" tooltip="Desktop">
+            D
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </TooltipProvider>
+    );
+    const view = render(controls);
+    view.rerender(controls);
+    expect(radix).toEqual({ mounted: 0, drawn: 0 });
+    expect(document.querySelectorAll("[data-tooltip-trigger]")).toHaveLength(4);
+  });
+
+  it("mounts it on Tab, with the same control focused and described, and unmounts it after", async () => {
+    const user = setUp(
+      <>
+        <Button tooltip="Undo (Ctrl+Z)" aria-describedby="more">
+          Undo
+        </Button>
+        <Button>Next</Button>
+        <p id="more">Your last change</p>
+      </>,
+    );
+    const undo = screen.getByRole("button", { name: "Undo" });
+    await user.tab();
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Undo (Ctrl+Z)");
+    expect(radix.mounted).toBe(1);
+    expect(screen.getByRole("button", { name: "Undo" })).toBe(undo);
+    expect(document.activeElement).toBe(undo);
+    expect(described(undo)).toBe("Your last change Undo (Ctrl+Z)");
+    expect(undo.dataset.state).toBe("instant-open");
+
+    await user.tab();
+    await rest();
+    expect(tip()).toBeUndefined();
+    expect(radix.mounted).toBe(0);
+    expect(undo.isConnected).toBe(true);
+    expect(described(undo)).toBe("Your last change");
+    expect(undo.dataset.state).toBe("closed");
+  });
+
+  it("opens on resting the pointer, not on passing over, and stays shut after Escape until it comes back", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <TooltipProvider delayDuration={100} skipDelayDuration={0}>
+        <Button tooltip="Undo (Ctrl+Z)">Undo</Button>
+      </TooltipProvider>,
+    );
+    const undo = screen.getByRole("button", { name: "Undo" });
+    const pass = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+    await user.hover(undo);
+    await pass(20);
+    expect(radix.mounted).toBe(1);
+    await user.unhover(undo);
+    await pass(200);
+    expect(tip()).toBeUndefined();
+    expect(radix.mounted).toBe(0);
+
+    // Come and gone before Radix's tree is there to hear either.
+    act(() => {
+      fireEvent.pointerMove(undo);
+      fireEvent.pointerLeave(undo);
+    });
+    await pass(200);
+    expect(tip()).toBeUndefined();
+    expect(radix.mounted).toBe(0);
+
+    await user.hover(undo);
+    await pass(200);
+    expect(tip()).toBe("Undo (Ctrl+Z)");
+    await user.keyboard("{Escape}");
+    await pass(50);
+    expect(radix.mounted).toBe(0);
+    // Moving on it still, as a hand does.
+    await user.pointer({ target: undo, coords: { x: 3, y: 3 } });
+    await pass(200);
+    expect(tip()).toBeUndefined();
+
+    await user.unhover(undo);
+    await user.hover(undo);
+    await pass(200);
+    expect(tip()).toBe("Undo (Ctrl+Z)");
+  });
+
+  it("isn't opened by the pointer after a click before its delay is up", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <TooltipProvider delayDuration={60}>
+        <Button tooltip="Undo (Ctrl+Z)">Undo</Button>
+      </TooltipProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    expect(tip()).toBeUndefined();
+    expect(radix.mounted).toBe(0);
+  });
+
+  it("opens in React's strict mode, which mounts everything twice", async () => {
+    const user = setUp(
+      <StrictMode>
+        <Button tooltip="Undo (Ctrl+Z)">Undo</Button>
+      </StrictMode>,
+    );
+    await user.hover(screen.getByRole("button", { name: "Undo" }));
+    await rest();
+    expect(tip()).toBe("Undo (Ctrl+Z)");
   });
 });
