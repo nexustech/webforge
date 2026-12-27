@@ -1,15 +1,22 @@
 import { type NodeDoc, ownDrawingKey } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { catalogueWith, drawnForBuild } from "./catalogue-data.js";
 import { type HeadingKind, mainHeadingsOf, pageHeadings } from "./main-heading.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
+import { sanitizeStoredRichText } from "./rich-text-html.js";
 import type { RenderContext } from "./schema.js";
 import { withStoredComponents } from "./stored-component.js";
 import { PageHeadingHere, SectionTitle } from "./typography.js";
+
+// As it is, and counting how often it's asked.
+vi.mock("./rich-text-html.js", async (original) => {
+  const real = await original<typeof import("./rich-text-html.js")>();
+  return { ...real, sanitizeStoredRichText: vi.fn(real.sanitizeStoredRichText) };
+});
 
 /** `<h1>` start tags in `html`. */
 const h1s = (html: string) => html.match(/<h1[\s>]/gi)?.length ?? 0;
@@ -423,5 +430,23 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
     expect(kind?.drawnHeadings?.({}, drawn)).toBe(0);
     // Not drawn yet, nothing is said of it.
     expect(pageHeadings([page("Cakes")], (type) => canvas.components[type]).own).toBe(0);
+  });
+
+  it("cleans a rich text no more often for a thousand of them than for one", () => {
+    const text = testComponent("titled0000000000", {
+      fields: { blurb: { kind: "richtext", label: "Text" } },
+      defaults: {},
+    });
+    const kind = withStoredComponents(siteLibrary, [text]).components[text.type];
+    const cleanings = (headings: number) => {
+      const heading = '<h1><div data-wf-field="blurb"></div></h1>';
+      const drawn = { html: `<p>Hi</p>${heading.repeat(headings)}` };
+      vi.mocked(sanitizeStoredRichText).mockClear();
+      expect(kind?.drawnHeadings?.({ blurb: "<p></p>" }, drawn)).toBe(0);
+      return vi.mocked(sanitizeStoredRichText).mock.calls.length;
+    };
+
+    expect(cleanings(1)).toBeGreaterThan(0);
+    expect(cleanings(1_000)).toBe(cleanings(1));
   });
 });

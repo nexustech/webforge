@@ -68,9 +68,12 @@ describe("what a site's own components drew, before a build uses it (#2163)", ()
     // The merge review of PR 3001: a link the cleaning leaves deep in a button.
     const nested =
       '<a class="btn"><div><div>Go <a>in</a></div></div></a><p class="fixed inset-0">Bye</p>';
-    const drawings = await checked({ held: { html: held }, nested: { html: nested } });
+    // Out of its place with the button round it, which is what no page has.
+    const inside =
+      '<a class="btn"><table><main><table><tr><td>x</td></tr></table></main></table></a><p>k</p>';
+    const given = { held: { html: held }, nested: { html: nested }, inside: { html: inside } };
 
-    expect(drawings).toEqual({ held: { html: held }, nested: { html: nested } });
+    expect(await checked(given)).toEqual(given);
     // So what's left of it closes no tag it didn't open.
     expect(withoutDeadButtons(nested)).toBe('<p class="fixed inset-0">Bye</p>');
   });

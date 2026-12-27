@@ -149,21 +149,25 @@ type OwnFields = {
   readonly defaults: Readonly<Record<string, unknown>>;
 };
 
-/** The value each place in `html` gets, by `placedValue`: undefined for one that's empty. */
-function placedIn(html: string, def: OwnFields, props: Readonly<Record<string, unknown>>) {
-  /** Each field's once, however many places it has: a rich text is cleaned for it. */
+/**
+ * What gives the value each place in an element's HTML gets, by `placedValue`: undefined for one
+ * that's empty. Made once for an element: each field's is worked out once, however many places it
+ * has and parts of the HTML are asked about, as a rich text is cleaned for it.
+ */
+function placesOf(def: OwnFields, props: Readonly<Record<string, unknown>>) {
   const values = new Map<string, unknown>();
-  return [...html.matchAll(PLACE)].map(([, tag, name = ""]) => {
-    const field = kindIn(def.fields, name);
-    if (field === undefined || field.kind !== HOLE_TAGS[tag as keyof typeof HOLE_TAGS]) {
-      return { kind: undefined, value: undefined };
-    }
-    if (!values.has(name)) {
-      const given = Object.hasOwn(props, name) ? props[name] : undefined;
-      values.set(name, placedValue(field, given, def.defaults[name]));
-    }
-    return { kind: field.kind, value: values.get(name) };
-  });
+  return (html: string) =>
+    [...html.matchAll(PLACE)].map(([, tag, name = ""]) => {
+      const field = kindIn(def.fields, name);
+      if (field === undefined || field.kind !== HOLE_TAGS[tag as keyof typeof HOLE_TAGS]) {
+        return { kind: undefined, value: undefined };
+      }
+      if (!values.has(name)) {
+        const given = Object.hasOwn(props, name) ? props[name] : undefined;
+        values.set(name, placedValue(field, given, def.defaults[name]));
+      }
+      return { kind: field.kind, value: values.get(name) };
+    });
 }
 
 /**
@@ -178,7 +182,8 @@ export function nothingIn(
   def: OwnFields,
   props: Readonly<Record<string, unknown>>,
 ): "values" | "empty" | undefined {
-  const placed = placedIn(html, def, props);
+  const placedIn = placesOf(def, props);
+  const placed = placedIn(html);
   // What a website has of it: neither what's in a button that goes nowhere, nor a place in one.
   const shown = withoutDeadButtons(html);
   let length = html.length;
@@ -189,11 +194,11 @@ export function nothingIn(
   }
   if (length > OWN_FILLED_MAX) return "values";
   if (!isEmpty(shown)) return undefined;
-  return isFilled(shown === html ? placed : placedIn(shown, def, props)) ? undefined : "empty";
+  return isFilled(shown === html ? placed : placedIn(shown)) ? undefined : "empty";
 }
 
 /** Whether a picture or a text goes in one of `placed`: a link's words are the component's own. */
-const isFilled = (placed: ReturnType<typeof placedIn>): boolean =>
+const isFilled = (placed: ReturnType<ReturnType<typeof placesOf>>): boolean =>
   placed.some(({ kind, value }) => kind !== "link" && value !== undefined);
 
 /** A main heading in cleaned HTML, and what's in it. */
@@ -203,17 +208,19 @@ const MAIN_HEADING = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/gi;
  * How many main headings a website has of `html`, what an element of `def` with `props` drew,
  * cleaned: each `<h1>` with words or a picture in it, as an empty one is no heading of the page's.
  */
-export const headingsShownIn = (
+export function headingsShownIn(
   html: string,
   def: OwnFields,
   props: Readonly<Record<string, unknown>>,
-): number =>
-  [...withoutDeadButtons(html).matchAll(MAIN_HEADING)].filter(
+): number {
+  const placedIn = placesOf(def, props);
+  return [...withoutDeadButtons(html).matchAll(MAIN_HEADING)].filter(
     ([, inside = ""]) =>
       plainText(inside) !== "" ||
       /<img\s[^>]*?\bsrc="[^"]/i.test(inside) ||
-      isFilled(placedIn(inside, def, props)),
+      isFilled(placedIn(inside)),
   ).length;
+}
 
 /** Why `drawing`, of an element of `def` with `props`, shows nothing: {@link nothingIn}, or its own problem. */
 export function nothingShownBy(
