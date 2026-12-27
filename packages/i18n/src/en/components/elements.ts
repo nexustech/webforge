@@ -18,6 +18,7 @@ export const elements = {
   "field.imageShape": "Shape",
   "field.imageShape.help":
     "Every shape but Original crops the image to fill the shape, keeping its focal point in view.",
+  "field.imageShape.unavailable": "The frame sets the shape: choose None in Frame to change it.",
   "field.imageShape.original": "Original",
   "field.imageShape.square": "Square",
   "field.imageShape.landscape": "Landscape (4:3)",

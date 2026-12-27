@@ -131,6 +131,7 @@ export const DISABLED_REASON_KEYS = [
   "field.onePlanWide.unavailable",
   "field.planBadge.unavailable",
   "field.planIcon.unavailable",
+  "field.imageShape.unavailable",
   "field.hoverTiming.unavailable",
   "site.settings.readableByAi.off",
   "pageSettings.homeFile",

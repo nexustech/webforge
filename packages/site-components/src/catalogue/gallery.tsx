@@ -380,7 +380,7 @@ const galleryImage = defineComponent({
           : context.siteText("siteText.galleryImage");
     // Until an image is chosen: a space to see and select on the canvas, and nothing in the export.
     if (image === null && context.emptyImage === undefined) return null;
-    const linked = pictureLinkAttributes(values.link, context, true);
+    const linked = pictureLinkAttributes(values.link, context, "rounded-box");
     const picture =
       image === null ? null : (
         <GalleryPicture imageId={id} image={image} alt={alt} className="w-full rounded-box" />

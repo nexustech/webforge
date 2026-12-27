@@ -365,6 +365,12 @@ export type ResolvedImage = {
    * `objectPosition`. Set on the canvas, which shows the uncut original; exports cut the files.
    */
   readonly aspectRatio?: string;
+  /**
+   * The `object-position` that shows the top of the image cut to `ratio`, its width ÷ its height
+   * (#1636). Only for a crop without a focal point on the canvas, whose `objectPosition` is its
+   * crop's middle: anywhere else `50% 0%` does, unless `objectPosition` says there's a focal point.
+   */
+  readonly fromTop?: (ratio: number) => string;
 };
 
 /**

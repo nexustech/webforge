@@ -1,10 +1,18 @@
-import { optionsOf, t } from "@webforge/i18n/components";
+import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import { type Breakpoint, hasLink, type Responsive, resolveResponsive } from "@webforge/model";
 import { useContext } from "react";
 import { boundImage } from "../bindings.js";
 import { FooterColumnContext } from "../column-form.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
+import {
+  type DrawnFrame,
+  drawnFrame,
+  FRAME_CORNERS,
+  FRAME_FIELD,
+  FramedPicture,
+  PHONE_WIDTH_CLASS,
+} from "../device-frame.js";
 import { MARGIN_FIELD, marginClasses, SectionWidthContext } from "../frame.js";
 import { FOOTER_COLUMN, onAnyDevice } from "../hidden-fields.js";
 import { ENLARGE_ATTRIBUTE } from "../lightbox.js";
@@ -73,12 +81,13 @@ function cutOn(
 /**
  * An Image's picture, asking for a file no wider than it shows (X2): its width token on each
  * device, and in Columns the widest its column can be. Cut to a shape, as wide as it shows to
- * cover the frame. A component, so it can read the Columns it is in on the canvas as in the
+ * cover it; in a frame (#1636), the shape is the frame's. A component, so it can read the Columns it is in on the canvas as in the
  * export.
  */
 function ImagePicture({
   image,
   alt,
+  frame,
   width,
   shape,
   height,
@@ -86,6 +95,7 @@ function ImagePicture({
 }: {
   readonly image: ResolvedImage;
   readonly alt: string;
+  readonly frame: DrawnFrame | undefined;
   readonly width: Responsive<(typeof IMAGE_WIDTHS)[number]>;
   readonly shape: Responsive<ImageShape>;
   readonly height: Responsive<ImageHeight>;
@@ -95,6 +105,17 @@ function ImagePicture({
   const sectionPx = useContext(SectionWidthContext);
   const maxPx = (breakpoint: Breakpoint) => IMAGE_WIDTH_PX[resolveResponsive(width, breakpoint)];
   const across = spansWindow(maxPx("desktop"), layout, sectionPx);
+  if (frame !== undefined) {
+    return (
+      <FramedPicture
+        frame={frame}
+        image={image}
+        alt={alt}
+        sizes={imageSizes(maxPx, layout, sectionPx)}
+        spansWindow={across}
+      />
+    );
+  }
   const corners = rounded ? " rounded-box" : "";
   // An Image that keeps its picture's shape on every device draws as it did before shapes, byte
   // for byte: the same classes, the Media crop inline and the same `sizes`, so an existing site's
@@ -169,12 +190,20 @@ const image = defineComponent({
       options: optionsOf("field.logoSize.", LOGO_SIZES),
       shownWhen: (_values, site) => site.parent?.type === FOOTER_COLUMN,
     },
+    // A browser window or a phone round a screenshot (#1636). It says how the image is cut, so it
+    // wins over Shape, whose value is kept: were each off for the other, an AI app that set both
+    // would leave neither to change.
+    frame: FRAME_FIELD,
     shape: {
       kind: "select",
       label: t("field.imageShape"),
       help: t("field.imageShape.help"),
       responsive: true,
       options: optionsOf("field.imageShape.", IMAGE_SHAPES),
+      unavailable: (values) =>
+        drawnFrame(values.frame) === undefined
+          ? undefined
+          : componentReason("field.imageShape.unavailable"),
     },
     height: {
       kind: "slider",
@@ -202,10 +231,17 @@ const image = defineComponent({
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,
   },
-  columnHides: ["width", "shape", "height"],
+  columnHides: ["width", "frame", "shape", "height"],
+  // A frame has its own shape and corners, and a phone its own width (#1636).
+  hidesWhen: {
+    width: { when: { frame: "phone" } },
+    height: { unless: { frame: "none" } },
+    rounded: { unless: { frame: "none" } },
+  },
   defaults: {
     width: "full",
     size: "medium",
+    frame: "none",
     shape: "original",
     height: "medium",
     alignment: "centre",
@@ -225,9 +261,11 @@ const image = defineComponent({
     // elsewhere as wide as its width token, its classes as before.
     const inFooter = useContext(FooterColumnContext);
     const align = IMAGE_ALIGN_CLASS[values.alignment];
+    // In a Footer column it's a logo, which no frame is for; without its image it has none.
+    const drawn = inFooter || resolved === null ? undefined : drawnFrame(values.frame);
     const sized = inFooter
       ? `w-fit max-w-full ${align}`
-      : `w-full ${align} ${responsiveClasses(values.width, (value) => IMAGE_WIDTH_CLASS[value])}`;
+      : `w-full ${align} ${drawn === "phone" ? PHONE_WIDTH_CLASS : responsiveClasses(values.width, (value) => IMAGE_WIDTH_CLASS[value])}`;
     const frame = `site-image ${sized}${marginClasses(values.margin)}${entranceClasses(values)}`;
     const entrance = entranceAttributes(values);
     if (resolved === null) {
@@ -252,6 +290,7 @@ const image = defineComponent({
       <ImagePicture
         image={resolved}
         alt={alt}
+        frame={drawn}
         width={values.width}
         shape={values.shape}
         height={values.height}
@@ -260,7 +299,9 @@ const image = defineComponent({
     );
     // A link (CP-9, #1541): the picture is the link, named by its alt text alone, so one without
     // alt text is a link with no name, which Site Check finds. The caption stays outside it.
-    const linked = pictureLinkAttributes(values.link, context, values.rounded);
+    const corners =
+      drawn !== undefined ? FRAME_CORNERS[drawn] : values.rounded ? "rounded-box" : "";
+    const linked = pictureLinkAttributes(values.link, context, corners);
     // Opened larger (3.20): a link to its largest JPEG or PNG, which any browser shows. With the
     // script, the page's one single-picture lightbox shows it whole whatever its shape, with the
     // figure's caption: the export adds it once to a page with such an Image (#646).

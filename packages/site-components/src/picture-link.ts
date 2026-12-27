@@ -21,22 +21,22 @@ export const PICTURE_LINK_FIELD = {
  * The classes of a picture's link: as large as the picture, with a ring the keyboard's focus shows
  * outside it, round where the picture's corners are.
  */
-function linkClasses(rounded: boolean): string {
-  return `block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current${rounded ? " rounded-box" : ""}`;
+function linkClasses(corners: string): string {
+  return `block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current${corners === "" ? "" : ` ${corners}`}`;
 }
 
 /**
  * The `<a>`'s attributes for a picture's set link, as {@link linkAttributes} makes any link's, with
- * its focus ring's classes; `undefined` without a link, for the component's own fallback (the
+ * its focus ring's classes, `corners` those of the picture's corners, if it has any; `undefined` without a link, for the component's own fallback (the
  * picture itself, or its Open larger link).
  */
 export function pictureLinkAttributes(
   value: unknown,
   context: RenderContext,
-  rounded: boolean,
+  corners: string,
 ): (LinkAttributes & { readonly className: string }) | undefined {
   if (!hasLink(value)) return undefined;
-  return { ...linkAttributes(value, context), className: linkClasses(rounded) };
+  return { ...linkAttributes(value, context), className: linkClasses(corners) };
 }
 
 /** Whether a picture opens larger when clicked: asked to, and with no link, which wins (#1541). */

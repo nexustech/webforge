@@ -36,7 +36,7 @@ const photo: ResolvedImage = {
 function drawing(
   width: number,
   height: number,
-  objectPosition: string,
+  objectPosition: string | undefined,
   shapes: string,
   alt: string,
 ): ResolvedImage {
@@ -49,14 +49,19 @@ function drawing(
     width,
     height,
     alt,
-    objectPosition,
+    ...(objectPosition === undefined ? {} : { objectPosition }),
   };
 }
+
+/** What every drawn screenshot starts with: a white page and a dark bar at its top. */
+const screenshot = (width: number, height: number) =>
+  `<rect width="${width}" height="${height}" fill="#ffffff"/><rect width="${width}" height="48" fill="#26364a"/><circle cx="32" cy="24" r="10" fill="#f2b632"/>`;
 
 /**
  * Pictures of either shape for the Image's shapes (3.19), `landscape` and `portrait`, and a
  * business's `logo` for the Header's (HF-1), with its light version for dark backgrounds
- * (`logoLight`, HH-2).
+ * (`logoLight`, HH-2). `screen`, `longPage` and `phoneScreen` are screenshots, without a focal point
+ * (#1636): their bar at the top says whether a frame shows them from there.
  */
 const DRAWINGS: Readonly<Record<string, ResolvedImage>> = {
   // A loaf in a circle beside a wordmark's bars: wider than tall, as most logos are.
@@ -90,6 +95,27 @@ const DRAWINGS: Readonly<Record<string, ResolvedImage>> = {
     "70% 30%",
     '<rect width="400" height="600" fill="#f4e6d0"/><rect x="270" y="200" width="20" height="300" fill="#7a5230"/><circle cx="280" cy="180" r="80" fill="#4f8f4c"/><rect y="500" width="400" height="100" fill="#c9b18a"/>',
     "A tree on a sandy hill",
+  ),
+  screen: drawing(
+    640,
+    400,
+    undefined,
+    `${screenshot(640, 400)}<rect x="24" y="80" width="280" height="24" rx="4" fill="#26364a"/><rect x="24" y="120" width="240" height="12" rx="4" fill="#9fb0c3"/><rect x="340" y="80" width="276" height="180" rx="8" fill="#8cc5b0"/><rect x="24" y="290" width="592" height="86" rx="8" fill="#dbe4ee"/>`,
+    "An online shop's page",
+  ),
+  longPage: drawing(
+    640,
+    2000,
+    undefined,
+    `${screenshot(640, 2000)}${[80, 460, 840, 1220, 1600].map((y) => `<rect x="24" y="${y}" width="592" height="220" rx="8" fill="#8cc5b0"/><rect x="24" y="${y + 240}" width="420" height="20" rx="4" fill="#26364a"/><rect x="24" y="${y + 276}" width="540" height="12" rx="4" fill="#9fb0c3"/>`).join("")}`,
+    "A whole long page",
+  ),
+  phoneScreen: drawing(
+    390,
+    844,
+    undefined,
+    `${screenshot(390, 844)}<rect x="24" y="90" width="342" height="230" rx="16" fill="#8cc5b0"/><rect x="24" y="350" width="260" height="26" rx="4" fill="#26364a"/><rect x="24" y="394" width="320" height="14" rx="4" fill="#9fb0c3"/><rect x="24" y="740" width="342" height="64" rx="32" fill="#b5542c"/>`,
+    "A booking app",
   ),
 };
 

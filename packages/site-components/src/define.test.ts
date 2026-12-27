@@ -46,6 +46,8 @@ const HIDDEN_UNTIL_USED = new Set([
   "lookGradientOpacity",
   // The Hero's, until it has an image to fit (#1587).
   "imageFit",
+  // And to put in a frame (#1636).
+  "frame",
 ]);
 
 /** The fields a layout hides: {@link fieldsHiddenBy}, without {@link HIDDEN_UNTIL_USED}. */

@@ -36,6 +36,15 @@ export function canvasImage(
   // free span 1 - width, that is x / (1 - width).
   const along = (start: number, size: number, fallback: number) =>
     size >= 1 ? fallback : start / (1 - size);
+  // Cut again to a frame's shape (#1636), without a focal point: the crop's top, as the export's
+  // file has only the crop. Wider than the frame, the whole height shows, so only across counts.
+  const original = item.width / item.height;
+  const inside = (start: number, shown: number) =>
+    percent(Math.min(1, Math.max(0, shown >= 1 ? 0.5 : start / (1 - shown))));
+  const fromTop = (ratio: number) =>
+    original < ratio
+      ? `50% ${inside(crop.y, original / ratio)}`
+      : `${inside(crop.x + crop.width / 2 - ratio / original / 2, ratio / original)} 0%`;
   // As the export cuts it.
   const { width, height } = croppedArea(item, crop);
   return {
@@ -46,6 +55,7 @@ export function canvasImage(
     objectPosition: `${percent(along(crop.x, crop.width, focal?.x ?? 0.5))} ${percent(
       along(crop.y, crop.height, focal?.y ?? 0.5),
     )}`,
+    ...(focal === undefined ? { fromTop } : {}),
   };
 }
 

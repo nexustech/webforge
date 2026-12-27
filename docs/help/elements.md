@@ -36,6 +36,10 @@ An image from [Media](media.md).
 
 - **Width:** _Small_, _Medium_, _Large_ or _Full width_. In a [Footer column](header-and-footer.md), **Size** takes its place, and Shape's: _Small_, _Medium_ or _Large_, as high as the Header's logo.
 - **Shape:** _Original_, _Square_, _Landscape (4:3)_, _Wide (16:9)_, _Portrait (3:4)_ or _Set height_. Every shape but Original cuts the image to fit, keeping its focal point in view. It never stretches the image.
+- **Frame:** _None_, _Browser window_ or _Phone_, drawn round a screenshot of a website or an app. A frame sets the image's shape, so **Shape** can't be changed while there's one, and Height and Rounded corners are hidden.
+  - _Browser window_ shows the image at its own shape. One that's taller than it is wide, such as a whole page's screenshot, is cut to a square.
+  - _Phone_ is always as wide as a phone, so Width is hidden, and cuts the image to a phone's screen. Use a screenshot taken on a phone: a wide one shows only its middle.
+  - A cut image shows its top, or its [focal point](media.md) if you've set one. **Open larger when clicked** shows the whole image, without its frame.
 - **Height** (with _Set height_), **Caption**, **Alignment** and **Rounded corners**.
 - **Image link:** where a click on the image goes, as a button's [link](links.md): a page, an email address, a phone number, a web address or a file. The image is the link, named by its alt text, so describe it: [Site Check](site-check.md) says when a linked image has none. An image in a Blog's design can't have one, as it would be every post's.
 - **Open larger when clicked:** on your site, a click shows the whole image larger. An image with a link goes there instead, so this is hidden while it has one, and comes back as it was if you remove the link. In the editor a click still selects it.
