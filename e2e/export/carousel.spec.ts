@@ -130,9 +130,14 @@ for (const [name, count, widths] of [
     for (const width of widths) {
       const { dots, slides, track, button, status } = await open(page, name, width);
 
-      const [strip, logo] = [await box(track), await box(slides.last().locator("img"))];
-      // Wider than 3:1, so it would be cut in a slot that ran past the strip.
-      expect(logo.width / logo.height, `${width} px`).toBeGreaterThan(3);
+      const image = slides.last().locator("img");
+      // Loaded, and wider than 3:1, so it would be cut in a slot that ran past the strip.
+      const shape = async () => {
+        const { width: across, height: down } = await box(image);
+        return down === 0 ? 0 : across / down;
+      };
+      await expect.poll(shape, `${width} px`).toBeGreaterThan(3);
+      const [strip, logo] = [await box(track), await box(image)];
       expect(logo.x + logo.width, `${width} px`).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
       expect(
         await track.evaluate((element) => element.scrollWidth - element.clientWidth),
@@ -345,7 +350,10 @@ function carouselMove(page: Page) {
   });
 }
 
-test("loads a fading Carousel's pictures as they're reached, not all at once", async ({ page }) => {
+test("loads a fading Carousel's pictures as they're reached, not all at once", async ({
+  page,
+  browserName,
+}) => {
   const { slides, track, button } = await open(page, "fading-under", 375);
   const loaded = () =>
     slides.evaluateAll((all) =>
@@ -356,14 +364,17 @@ test("loads a fading Carousel's pictures as they're reached, not all at once", a
     );
 
   await expect.poll(loaded).toEqual(expect.arrayContaining([0, 1, 9]));
-  // The far ones aren't even on their way. Chromium and WebKit start on those nearest the first
-  // before the script has run, as they do for any strip.
-  const waiting = track.locator("[data-waiting] img");
-  await expect(waiting).toHaveCount(7);
-  const sources = await waiting.evaluateAll((all) =>
-    all.map((image) => (image as HTMLImageElement).currentSrc),
-  );
-  expect(sources.slice(-3)).toEqual(["", "", ""]);
+  await expect(track.locator("[data-waiting]")).toHaveCount(7);
+  // The far ones haven't loaded. Chromium starts on those nearest the first before the script has
+  // run, as it does for any strip.
+  const far = [6, 7, 8];
+  expect((await loaded()).filter((index) => far.includes(index))).toEqual([]);
+  // Nor are they on their way, which only WebKit doesn't say: it names a file it hasn't asked for.
+  if (browserName !== "webkit") {
+    for (const index of far) {
+      await expect(slides.nth(index).locator("img")).toHaveJSProperty("currentSrc", "");
+    }
+  }
   // One far from the first: it and those beside it load as it's shown.
   await button("Slide 6 of 10").click();
   await expect.poll(loaded).toEqual(expect.arrayContaining([4, 5, 6]));
