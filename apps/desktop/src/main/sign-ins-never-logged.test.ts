@@ -332,6 +332,7 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
     secrets,
     trusted: async () => () => true,
     fontsOf: async () => ({ fonts: [], families: [] }),
+    drawOwn: async () => ({ status: "drawn" }),
     runner: faulted(runner, "runner", fault, hit),
     sendProgress: (...sent: unknown[]) => events.push(sent),
     versionsKept: () => 30,

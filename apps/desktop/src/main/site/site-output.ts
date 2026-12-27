@@ -7,6 +7,7 @@ import { type SiteContent, siteEvents } from "../../shared/ipc/site.js";
 import { SITE_PICTURE } from "../../shared/site-picture.js";
 import type { AppElectron } from "../app-parts.js";
 import { type CodeTrust, withTrustedCode } from "../code-trust.js";
+import type { ComponentDrawing } from "../component-view/component-drawing.js";
 import type { NativeDialogs } from "../dialogs.js";
 import { netlifyApiFor } from "../e2e-netlify.js";
 import { createExportFeature } from "../export/export-feature.js";
@@ -29,6 +30,7 @@ import { publishRunFeature } from "../publish/publish-run.js";
 import { createPublishSecrets } from "../publish/publish-secrets.js";
 import { sendEvent } from "../send-event.js";
 import type { WorkerProcess } from "../worker-process.js";
+import type { DrawForBuild } from "./site-drawings.js";
 import type { SiteFonts } from "./site-fonts.js";
 
 /** What the site's output works with: its preview, its export and its publishing (#985). */
@@ -56,6 +58,8 @@ export type SiteOutputDeps = {
   readonly versionsKept: () => number;
   /** The renderer saves its last changes (`app:flush`). */
   readonly flush: () => Promise<void>;
+  /** Draws one of the site's own components in the hidden view, if its code is trusted (C3). */
+  readonly drawOwn: ComponentDrawing["draw"];
 };
 
 /**
@@ -66,6 +70,20 @@ export function siteOutput(deps: SiteOutputDeps) {
   const { session, fonts, mainWindow } = deps;
   const trustedOnly = (snapshot: SiteSnapshot) =>
     withTrustedCode(snapshot, session.projectId(), deps.codeTrust);
+  // The site's own components are drawn here, before a build's worker starts on it (C5, #2163).
+  const drawOwn: DrawForBuild = async (site, sources, options) => {
+    if (Object.keys(site.components ?? {}).length === 0) return { status: "drawn" };
+    const { drawOwnComponents } = await import("./site-drawings.js");
+    return drawOwnComponents(site, sources, {
+      ...options,
+      draw: async (component, props) => {
+        const projectId = session.projectId();
+        return projectId === undefined
+          ? { status: "failed", reason: "no-site" }
+          : deps.drawOwn(projectId, component, props);
+      },
+    });
+  };
   // Its builds in a worker of their own while a preview is open, so an export never waits behind
   // one; opened in the default browser, which the site's scripts run in, never in an Electron window.
   const preview = createPreview({
@@ -78,8 +96,12 @@ export function siteOutput(deps: SiteOutputDeps) {
         onProgress,
       }),
     site: (sessionId) => session.forSession(sessionId),
-    jobFor: async (sent) => {
-      const snapshot = await trustedOnly(sent);
+    jobFor: async (sent, sources, options) => {
+      const trusted = await trustedOnly(sent);
+      // Stopped, or without one that can't be drawn just now, it changes nothing that's live.
+      const drawn = await drawOwn(trusted, sources, { ...options, goesOn: true });
+      const drawings = drawn.status === "drawn" ? drawn.drawings : {};
+      const snapshot = { ...trusted, drawings };
       return { type: "preview", snapshot, ...(await fonts.previewFontsOf(snapshot.theme)) };
     },
     // Only the preview's own address, which this process makes: never one from the renderer.
@@ -101,6 +123,7 @@ export function siteOutput(deps: SiteOutputDeps) {
     startWorker: () => deps.forkWorker("Webforge export"),
     fontsOf: fonts.fontsOf,
     snapshotFor: trustedOnly,
+    drawOwn,
     sendProgress: (operationId, progress) =>
       sendEvent(mainWindow(), siteEvents.exportProgress, operationId, progress),
     // The site each export call is for (#663): its Media and its export choices.
@@ -153,6 +176,7 @@ export function siteOutput(deps: SiteOutputDeps) {
       secrets,
       trusted: (projectId) => deps.codeTrust.trusted(projectId),
       fontsOf: fonts.fontsOf,
+      drawOwn,
       runner: exported.runner,
       sendProgress: (operationId, progress) =>
         sendEvent(mainWindow(), publishEvents.progress, operationId, progress),

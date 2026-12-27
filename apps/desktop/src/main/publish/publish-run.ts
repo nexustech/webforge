@@ -1,14 +1,17 @@
 import {
   allowListText,
   type PublishDestination,
+  publishedSite,
   type SiteDoc,
   SiteFormatError,
   siteCodePieces,
+  siteToSnapshot,
   type VersionPublish,
   withKeptCode,
 } from "@webforge/model";
 import { codeHash } from "@webforge/pipeline/light";
 import type { ProjectStore, VersionManifest } from "@webforge/storage";
+import type { PublishJob } from "../../shared/export-worker-protocol.js";
 import type { StaleReason } from "../../shared/ipc/project.js";
 import type { PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import { publishChannels } from "../../shared/ipc/publish.js";
@@ -21,6 +24,7 @@ import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
 import type { SessionSite } from "../session-site.js";
+import type { DrawForBuild, OwnSources } from "../site/site-drawings.js";
 import type { SiteFonts } from "../site/site-fonts.js";
 import type { SiteStore } from "../site/site-store.js";
 import { recordUsage } from "../usage/usage.js";
@@ -108,6 +112,8 @@ export type PublishRunDeps = {
   /** Which of the site `projectId`'s code its owner trusts on this computer (#649). */
   readonly trusted: (projectId: string) => Promise<TrustedCode>;
   readonly fontsOf: SiteFonts["fontsOf"];
+  /** What the site's own components draw for the build (C5, #2163). */
+  readonly drawOwn: DrawForBuild;
   /** The export worker's runner, which publishes too (ADR 0018 §1). */
   readonly runner: Pick<ExportRunner, "publish">;
   /**
@@ -145,6 +151,10 @@ type Read = {
   readonly publishedTo: VersionPublish | undefined;
 };
 
+/** The source of each of `site`'s own components, by its id: blank where its owner hasn't trusted it. */
+const sourcesOf = (site: SiteDoc): OwnSources =>
+  Object.fromEntries(Object.values(site.components).map(({ id, source }) => [id, source]));
+
 /** How many publishes' addresses Open remembers. */
 const LIVE_KEPT = 5;
 
@@ -159,7 +169,9 @@ const LIVE_KEPT = 5;
  *    event loop, so no autosave commit lands between them (§3), from the opening the call names
  *    (R6), and holds the manifest until the publish ends, so Clean up keeps what it reaches;
  * 2. leaves out the code its owner hasn't trusted here (#649), and runs Site Check's publish gate
- *    on what is left (§4): any *Must fix* stops it, with nothing built or saved;
+ *    on what is left (§4), with what the site's own components drew (C5, #2163): any *Must fix*
+ *    stops it, with nothing built or saved, and so does one that couldn't be drawn just then. A
+ *    version whose deploy the host may restore is drawn only once that turns out to be gone;
  * 3. reads the destination's sign-in from the keychain, only for the destination it was typed for
  *    (S2), and publishes in the export worker, the sign-in passed for that job only (§1);
  * 4. once it is live, whatever the live check found, saves the version it went live with, from
@@ -237,12 +249,27 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               const kept = withKeptCode(read.site, trusted);
               const allowed = kept.settings.allowedExternalUrls;
               const allowListConfirmed = allowed.length === 0 || trusted(allowListText(allowed));
+              const onProgress = (progress: PublishProgress) =>
+                deps.sendProgress(operationId, progress);
+              /** Only what goes live is drawn: a draft's section can't stop a publish. */
+              const draw = () =>
+                deps.drawOwn(siteToSnapshot(publishedSite(kept), new Map()), sourcesOf(kept), {
+                  signal,
+                  onProgress,
+                });
+              const drawn = restore === undefined ? await draw() : undefined;
+              if (drawn?.status === "cancelled") return cancelled;
+              if (drawn?.status === "not-drawn") return { status: "failed", reason: "not-drawn" };
               // Site Check's rules (and the site components they read) load with the first publish,
               // not with main at start-up (#892).
               const [publishGate, catalogue] = await Promise.all([
                 import("@webforge/site-check").then(({ publishGate }) => publishGate),
-                import("@webforge/site-components/catalogue-data").then(({ catalogueWith }) =>
-                  catalogueWith(Object.values(kept.components)),
+                import("@webforge/site-components/catalogue-data").then(
+                  ({ catalogueWith, drawnForBuild }) =>
+                    catalogueWith(
+                      Object.values(kept.components),
+                      drawn === undefined ? undefined : drawnForBuild(drawn.drawings ?? {}),
+                    ),
                 ),
               ]);
               // Main reads the site from its file, never from the renderer (X5), so its catalogue
@@ -257,31 +284,45 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               const saved = await deps.secrets.signInFor(projectId, destination);
               if (saved === undefined) return { status: "sign-in-needed" };
               if (signal.aborted) return cancelled;
-              const outcome = await deps.runner.publish(
-                {
-                  type: "publish",
-                  site: kept,
-                  destination,
-                  signIn: saved.signIn,
-                  trust: saved.trust,
-                  target: {
-                    site: { projectId, destinationId },
-                    ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
-                  },
-                  trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
-                  ...(await deps.fontsOf(kept.theme)),
-                  ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
-                    ? { netlifyApi: deps.netlifyApi }
-                    : {}),
-                  ...(restore === undefined ? {} : { restore }),
+              const job: PublishJob = {
+                type: "publish",
+                site: kept,
+                drawings: drawn?.drawings,
+                destination,
+                signIn: saved.signIn,
+                trust: saved.trust,
+                target: {
+                  site: { projectId, destinationId },
+                  ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
                 },
-                {
-                  // A site replaced while it publishes cancels it, as Cancel would (#663).
-                  readMedia: readMediaOrAbort(site, abort),
-                  signal,
-                  onProgress: (progress) => deps.sendProgress(operationId, progress),
-                },
-              );
+                trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
+                ...(await deps.fontsOf(kept.theme)),
+                ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
+                  ? { netlifyApi: deps.netlifyApi }
+                  : {}),
+                ...(restore === undefined ? {} : { restore }),
+              };
+              const options = {
+                // A site replaced while it publishes cancels it, as Cancel would (#663).
+                readMedia: readMediaOrAbort(site, abort),
+                signal,
+                onProgress,
+              };
+              let outcome = await deps.runner.publish(job, options);
+              if (outcome.type === "drawings-needed") {
+                // The host no longer has the version's deploy, so it's built after all.
+                const late = await draw();
+                if (late.status === "cancelled") return cancelled;
+                if (late.status === "not-drawn") return { status: "failed", reason: "not-drawn" };
+                const { restore: _gone, ...build } = job;
+                outcome = await deps.runner.publish(
+                  { ...build, drawings: late.drawings ?? {} },
+                  options,
+                );
+              }
+              if (outcome.type === "drawings-needed") {
+                throw new Error("a publish asked for drawings it was given");
+              }
               if (outcome.type === "cancelled") return { status: "cancelled" };
               if (outcome.type === "failed") return failedRunResult(outcome);
 

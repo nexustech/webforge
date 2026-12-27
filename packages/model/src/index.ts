@@ -81,6 +81,7 @@ export {
   type OwnDrawingProblem,
   type OwnDrawingsByKey,
   ownDrawingKey,
+  ownDrawingSchema,
   REFUSED_MODULE_NAME_MAX,
   type SnapshotComponent,
   type StoredComponent,
@@ -449,6 +450,7 @@ export {
   pageWithCopy,
   shownSharedSections,
   unpublishedRoots,
+  walk,
 } from "./site-elements.js";
 export { isDeviceName, sitePathSchema } from "./site-path.js";
 export type {

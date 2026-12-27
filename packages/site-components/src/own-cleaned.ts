@@ -54,34 +54,72 @@ export function cleanedDrawing(drawing: OwnDrawing): OwnDrawing {
   return made;
 }
 
-/** A picture's or a rich text's place in cleaned HTML, where a value is always in double quotes. */
-const PLACE = new RegExp(`<(img|div)\\s[^>]*?\\b${HOLE_ATTRIBUTE}="([^"]*)"`, "g");
+/**
+ * The longest HTML shown of one element with its pictures, links and rich text in it, in
+ * characters, as {@link nothingIn} counts them. A component can put one text in many places, so what
+ * it wrote says little of it. `contract.d.ts` in packages/component tells whoever writes one.
+ */
+export const OWN_FILLED_MAX = 500_000;
+
+/** About what a chosen picture is written with besides its alt text: a `<picture>` and its sizes. */
+const PICTURE_LENGTH = 1_000;
+
+/** A place in cleaned HTML, where a value is always in double quotes. */
+const PLACE = new RegExp(
+  `<(${Object.keys(HOLE_TAGS).join("|")})\\s[^>]*?\\b${HOLE_ATTRIBUTE}="([^"]*)"`,
+  "g",
+);
+
+type OwnFields = Pick<StoredData, "fields" | "defaults">;
+
+/** The value each place in `html` gets, by `placedValue`: undefined for one that's empty. */
+function placedIn(html: string, def: OwnFields, props: Readonly<Record<string, unknown>>) {
+  /** Each field's once, however many places it has: a rich text is cleaned for it. */
+  const values = new Map<string, unknown>();
+  return [...html.matchAll(PLACE)].map(([, tag, name = ""]) => {
+    const field = kindIn(def.fields, name);
+    if (field === undefined || field.kind !== HOLE_TAGS[tag as keyof typeof HOLE_TAGS]) {
+      return { kind: undefined, value: undefined };
+    }
+    if (!values.has(name)) {
+      const given = Object.hasOwn(props, name) ? props[name] : undefined;
+      values.set(name, placedValue(field, given, def.defaults[name]));
+    }
+    return { kind: field.kind, value: values.get(name) };
+  });
+}
 
 /**
- * Why `drawing`, of an element of the site's own component `def` with `props`, shows nothing, or
- * undefined for one that shows: what a build leaves the element out for (`leftOutBy`). As
- * `filledDrawing` decides it, but before a page is drawn: a picture that's chosen shows here, even
+ * Why `html`, what an element of the site's own component `def` with `props` drew, cleaned, shows
+ * nothing once its pictures, links and rich text are in it, or undefined for one that shows. The
+ * one rule, asked before any is put in: the canvas goes by it (`filledDrawing`), and so do a build
+ * and Site Check, which say what's left out (`leftOutBy`). A picture that's chosen shows here, even
  * one since deleted from Media, which the build's report names itself.
  */
+export function nothingIn(
+  html: string,
+  def: OwnFields,
+  props: Readonly<Record<string, unknown>>,
+): "values" | "empty" | undefined {
+  const placed = placedIn(html, def, props);
+  let length = html.length;
+  for (const { kind, value } of placed) {
+    if (value === undefined) continue;
+    length += typeof value === "string" ? value.length : JSON.stringify(value).length;
+    if (kind === "media") length += PICTURE_LENGTH;
+  }
+  if (length > OWN_FILLED_MAX) return "values";
+  // A link alone is nothing to see: what's in it is the component's own.
+  const isFilled = placed.some(({ kind, value }) => kind !== "link" && value !== undefined);
+  return isFilled || !isEmpty(html) ? undefined : "empty";
+}
+
+/** Why `drawing`, of an element of `def` with `props`, shows nothing: {@link nothingIn}, or its own problem. */
 export function nothingShownBy(
-  def: Pick<StoredData, "fields" | "defaults">,
+  def: OwnFields,
   drawing: OwnDrawing,
   props: Readonly<Record<string, unknown>>,
 ): OwnDrawingProblem | "empty" | undefined {
   const shown = cleanedDrawing(drawing);
-  if ("problem" in shown) return shown.problem;
-  if (!isEmpty(shown.html)) return undefined;
-  const isFilled = [...shown.html.matchAll(PLACE)].some(([, tag, name = ""]) => {
-    const field = kindIn(def.fields, name);
-    return (
-      field !== undefined &&
-      field.kind === HOLE_TAGS[tag as "img" | "div"] &&
-      placedValue(
-        field,
-        Object.hasOwn(props, name) ? props[name] : undefined,
-        def.defaults[name],
-      ) !== undefined
-    );
-  });
-  return isFilled ? undefined : "empty";
+  return "problem" in shown ? shown.problem : nothingIn(shown.html, def, props);
 }

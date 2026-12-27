@@ -1,9 +1,10 @@
+import type { OwnDrawing } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { cleanedDrawing, filledDrawing, OWN_DRAWING_MAX } from "./own-drawing.js";
-import type { OwnDrawing } from "./own-drawing-of.js";
+import { cleanedDrawing, OWN_DRAWING_MAX } from "./own-cleaned.js";
+import { filledDrawing } from "./own-drawing.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { withStoredComponents } from "./stored-component.js";
 

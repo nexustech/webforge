@@ -84,7 +84,10 @@ export async function buildOnce(
   stopped: AbortSignal,
   { pictureOnly, building, onProgress }: BuildOnceOptions = {},
 ): Promise<PreviewOutcome | undefined> {
-  const made = await unlessStopped(deps.jobFor(snapshotOf(site)), stopped);
+  const made = await unlessStopped(
+    deps.jobFor(snapshotOf(site), site.sources ?? {}, { signal: stopped, onProgress }),
+    stopped,
+  );
   // Stopped while the job was made: an abort's listener added from here on would never be called.
   if (made === undefined || stopped.aborted) return undefined;
   const job = {

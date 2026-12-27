@@ -17,6 +17,7 @@ import type {
   Looks,
   NodeDoc,
   OpeningHours,
+  OwnDrawing,
   Responsive,
   SiteCollection,
   SocialProfile,

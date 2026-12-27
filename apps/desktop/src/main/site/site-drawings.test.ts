@@ -1,0 +1,130 @@
+import { ownDrawingKey, type SiteSnapshot } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
+import { describe, expect, it, vi } from "vitest";
+import type { DrawResult } from "../../shared/ipc/components.js";
+import { siteContent } from "./site-content.test-helper.js";
+import { type DrawOptions, type DrawOwn, drawOwnComponents } from "./site-drawings.js";
+
+const card = testComponent("pricecard0000000");
+const badge = testComponent("badge00000000000");
+const SOURCES = { [card.id]: "card()", [badge.id]: "badge()" };
+
+const own = (component: typeof card, id: string, text: string, props = {}) =>
+  testNode(component.type, id, { text, ...props });
+
+/** A site with `content` on its home page, and what drawing it for a build gives. */
+function setUp(
+  content: SiteSnapshot["pages"][number]["doc"]["content"],
+  answer: (text: unknown, asked: number) => DrawResult = (text) => ({
+    status: "drawn",
+    html: `<p>${text}</p>`,
+  }),
+  layout: Partial<SiteSnapshot["layout"]> = {},
+) {
+  const { snapshot } = siteContent("Bakery");
+  const [home] = snapshot.pages;
+  if (home === undefined) throw new Error("no home page");
+  const site: SiteSnapshot = {
+    ...snapshot,
+    layout: { ...snapshot.layout, ...layout },
+    components: { [card.id]: card, [badge.id]: badge },
+    pages: [{ ...home, doc: { ...home.doc, content } }],
+  };
+  let asked = 0;
+  const draw = vi.fn<DrawOwn>(async (_component, props) => {
+    asked += 1;
+    return answer(props.text, asked);
+  });
+  const run = (options: Partial<DrawOptions> = {}, sources = SOURCES) =>
+    drawOwnComponents(site, sources, { draw, ...options });
+  const keyOf = (text: string, component = card) => ownDrawingKey(component, { text });
+  return { draw, run, keyOf };
+}
+
+const failed = (reason: Extract<DrawResult, { status: "failed" }>["reason"]): DrawResult => ({
+  status: "failed",
+  reason,
+});
+
+describe("what a site's own components draw for a build (C5, #2163)", () => {
+  it("draws those alike once, on the page and in the Header and Footer, and none hidden", async () => {
+    const holder = testNode("Columns", "columns", {
+      column1: [own(card, "c", "Buns"), own(card, "d", "Hidden", { hidden: true })],
+    });
+    const { draw, run, keyOf } = setUp(
+      [own(card, "a", "Cakes"), own(card, "b", "Cakes"), holder],
+      undefined,
+      { header: [own(badge, "e", "New")], footer: [own(badge, "f", "Open")] },
+    );
+    const onProgress = vi.fn();
+
+    expect(await run({ onProgress })).toEqual({
+      status: "drawn",
+      drawings: {
+        [keyOf("Cakes")]: { html: "<p>Cakes</p>" },
+        [keyOf("Buns")]: { html: "<p>Buns</p>" },
+        [keyOf("New", badge)]: { html: "<p>New</p>" },
+        [keyOf("Open", badge)]: { html: "<p>Open</p>" },
+      },
+    });
+    expect(draw).toHaveBeenCalledTimes(4);
+    expect(onProgress.mock.calls.map(([progress]) => progress)).toEqual(
+      [0, 1, 2, 3].map((done) => ({ stage: "components", done, total: 4 })),
+    );
+  });
+
+  it("asks for each with its own source, and never for one without", async () => {
+    const { draw, run, keyOf } = setUp([own(card, "a", "Cakes"), own(badge, "b", "New")]);
+
+    const drawn = await run({}, { [card.id]: "card()", [badge.id]: " " });
+
+    expect(draw).toHaveBeenCalledOnce();
+    expect(draw.mock.calls[0]?.[0]).toMatchObject({ source: "card()" });
+    expect(drawn).toMatchObject({ drawings: { [keyOf("New", badge)]: { problem: "untrusted" } } });
+  });
+
+  it("goes on with one that's the component's own fault, saying which", async () => {
+    const { run, keyOf } = setUp([own(card, "a", "Cakes")], () => failed("threw"));
+    expect(await run()).toEqual({
+      status: "drawn",
+      drawings: { [keyOf("Cakes")]: { problem: "values" } },
+    });
+  });
+
+  it("tries one Webforge couldn't draw just then once more", async () => {
+    const once = setUp([own(card, "a", "Cakes")], (_text, asked) =>
+      asked === 1 ? failed("start") : { status: "drawn", html: "<p>Cakes</p>" },
+    );
+    expect(await once.run()).toMatchObject({ status: "drawn" });
+
+    const never = setUp([own(card, "a", "Cakes")], () => failed("start"));
+    expect(await never.run()).toEqual({ status: "not-drawn" });
+    expect(never.draw).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes on without it in a preview, and asks for that component no more", async () => {
+    const { draw, run, keyOf } = setUp(
+      [own(card, "a", "Cakes"), own(card, "b", "Buns"), own(badge, "c", "New")],
+      (text) => (text === "New" ? { status: "drawn", html: "<p>New</p>" } : failed("stopped")),
+    );
+    expect(await run({ goesOn: true })).toEqual({
+      status: "drawn",
+      drawings: { [keyOf("New", badge)]: { html: "<p>New</p>" } },
+    });
+    expect(draw).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops as it's cancelled, and when the site closes", async () => {
+    const stop = new AbortController();
+    const { draw, run } = setUp([own(card, "a", "Cakes"), own(card, "b", "Buns")], () => {
+      stop.abort();
+      return { status: "drawn", html: "<p>Cakes</p>" };
+    });
+    expect(await run({ signal: stop.signal })).toEqual({ status: "cancelled" });
+    expect(draw).toHaveBeenCalledOnce();
+
+    const closed = setUp([own(card, "a", "Cakes")], () => failed("closed"));
+    expect(await closed.run({ goesOn: true })).toEqual({ status: "cancelled" });
+    expect(closed.draw).toHaveBeenCalledOnce();
+  });
+});

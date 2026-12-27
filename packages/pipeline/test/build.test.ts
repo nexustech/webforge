@@ -14,6 +14,7 @@ import {
   createSite,
   DEFAULT_THEME,
   newSharedCopy,
+  ownDrawingKey,
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
@@ -24,6 +25,7 @@ import {
   withPngOrientation,
 } from "@webforge/model/testing";
 import {
+  drawnForBuild,
   siteLibrary,
   siteSnapshotFor,
   starterLayout,
@@ -1060,15 +1062,24 @@ describe("buildSite: checks (X5)", () => {
     expect(text(result, "index.html")).not.toContain("NoSuchComponent");
   });
 
-  it("leaves out a site's own component, not drawn yet, naming it once a page (C1)", async () => {
-    const library = withStoredComponents(siteLibrary, [
-      testComponent("pricecard0000000", { label: "Price card" }),
-      testComponent("badge00000000000", { label: "Badge" }),
-    ]);
+  it("shows what a site's own component drew, cleaned, and names once a page each left out, with why (C5)", async () => {
+    const card = testComponent("pricecard0000000", { label: "Price card" });
+    const badge = testComponent("badge00000000000", { label: "Badge" });
+    const library = withStoredComponents(
+      siteLibrary,
+      [card, badge],
+      drawnForBuild({
+        [ownDrawingKey(card, { text: "Cakes" })]: {
+          html: '<p class="text-[1.37rem]" onclick="x()">Fresh cakes</p><script>x()</script>',
+        },
+        [ownDrawingKey(badge, { text: "New" })]: { problem: "untrusted" },
+      }),
+    );
     const site = siteWith([
+      { type: "custom:pricecard0000000", props: { id: "shown", text: "Cakes" } },
       { type: "custom:pricecard0000000", props: { id: "p1" } },
       { type: "custom:pricecard0000000", props: { id: "p2" } },
-      { type: "custom:badge00000000000", props: { id: "b" } },
+      { type: "custom:badge00000000000", props: { id: "b", text: "New" } },
       { type: "NoSuchComponent", props: { id: "n" } },
       { type: "Heading", props: { id: "h", text: "Still here" } },
     ]);
@@ -1077,10 +1088,16 @@ describe("buildSite: checks (X5)", () => {
 
     expect(result.report.warnings).toEqual([
       { code: "item-left-out", page: "index", detail: "" },
-      { code: "item-not-ready", page: "index", detail: "Price card" },
-      { code: "item-not-ready", page: "index", detail: "Badge" },
+      { code: "item-nothing-shown", page: "index", detail: "Price card" },
+      { code: "item-untrusted", page: "index", detail: "Badge" },
     ]);
-    expect(text(result, "index.html")).toContain("Still here");
+    const page = text(result, "index.html");
+    expect(page).toContain("Still here");
+    expect(page).toContain('<p class="text-[1.37rem]">Fresh cakes</p>');
+    expect(page).not.toMatch(/onclick|x\(\)/);
+    // Its classes are compiled into the site's stylesheet, as the page's own are.
+    const sheet = [...result.files.keys()].find((path) => /^assets\/css\/site\./.test(path));
+    expect(text(result, sheet ?? "")).toContain("font-size: 1.37rem");
   });
 
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {

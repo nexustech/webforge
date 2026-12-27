@@ -314,6 +314,8 @@ export const publish = {
   "publish.failed.failed": "Publishing didn't finish. Publish again to send the rest.",
   "publish.failed.build-failed":
     "Something went wrong preparing your site, so nothing was sent. Try again, and if it happens again, report it from Help › Report a Problem.",
+  "publish.failed.not-drawn":
+    "{appName} couldn’t draw one of your site’s own sections just now, so nothing was sent. Publish again.",
   "publish.failed.reserved-name":
     "The page “{page}” can't be published: Windows keeps its name, or its folder's, for itself. Rename it in the Pages panel and publish again.",
   "publish.failed.unreadable-image":

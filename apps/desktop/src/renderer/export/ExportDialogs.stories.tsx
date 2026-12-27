@@ -64,11 +64,12 @@ export const HeaderAndFooter: Story = {
       issues: [
         t("export.report.missingImageIn", { region: t("canvas.sharedRegion.header") }),
         t("export.report.itemLeftOutIn", { region: t("canvas.sharedRegion.footer") }),
-        t("export.report.itemNotReadyIn", {
+        t("export.report.itemNothingShownIn", {
           region: t("canvas.sharedRegion.footer"),
           name: LONGEST_COMPONENT_NAME,
         }),
-        t("export.report.itemNotReady", { page: "About us", name: "Price card" }),
+        t("export.report.itemUntrusted", { page: "About us", name: "Price card" }),
+        t("export.report.itemFaulty", { page: "About us", name: "Price list" }),
       ],
     },
   },

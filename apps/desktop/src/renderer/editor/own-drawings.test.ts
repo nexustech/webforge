@@ -1,12 +1,13 @@
 import {
   copiedNodeId,
   type NodeDoc,
+  type OwnDrawing,
   type SharedSectionId,
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
-import { OWN_DRAWING_MAX, type OwnDrawing } from "@webforge/site-components";
+import { OWN_DRAWING_MAX } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";

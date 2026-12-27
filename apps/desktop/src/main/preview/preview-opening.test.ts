@@ -71,9 +71,9 @@ describe("createOpening (3.2, #2511)", () => {
     const opening = createOpening(
       {
         ...fake.deps,
-        jobFor: async (snapshot) => {
+        jobFor: async (snapshot, ...rest) => {
           if (snapshot.name === "Slow") await new Promise<void>((resolve) => (first = resolve));
-          return jobFor(snapshot);
+          return jobFor(snapshot, ...rest);
         },
       },
       { stopping: () => undefined, phoneStopped: () => undefined },

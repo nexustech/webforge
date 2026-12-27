@@ -213,19 +213,22 @@ describe("exportReport", () => {
     ]);
   });
 
-  it("names a site's own component left out, by the name it was given (C1)", () => {
+  it.each([
+    ["item-untrusted", "you haven’t chosen to keep its code."],
+    ["item-nothing-shown", "it shows nothing with what’s in its fields."],
+    ["item-faulty", "its code has a mistake."],
+    ["item-newer", "it needs a newer version of Webforge."],
+  ] as const)("names a site's own component left out, with why: %s (C5)", (code, why) => {
     const report = exportReport(
       {
         ...exported,
-        warnings: [{ code: "item-not-ready", page: "index", detail: "Price card" }],
+        warnings: [{ code, page: "index", detail: "Price card" }],
         warningCount: 1,
       },
       bakery(),
     );
 
-    expect(report.issues).toEqual([
-      "On “Home”, “Price card” was left out: Webforge can’t put it in a website yet.",
-    ]);
+    expect(report.issues).toEqual([`On “Home”, “Price card” was left out: ${why}`]);
   });
 
   it.each([
@@ -242,14 +245,14 @@ describe("exportReport", () => {
       "In the Footer, an item this version of Webforge can’t show was left out.",
     ],
     [
-      "item-not-ready",
+      "item-untrusted",
       "header",
-      "In the Header, “Price card” was left out: Webforge can’t put it in a website yet.",
+      "In the Header, “Price card” was left out: you haven’t chosen to keep its code.",
     ],
     [
-      "item-not-ready",
+      "item-newer",
       "footer",
-      "In the Footer, “Price card” was left out: Webforge can’t put it in a website yet.",
+      "In the Footer, “Price card” was left out: it needs a newer version of Webforge.",
     ],
   ] as const)("says %s in the %s, naming no page (#2791)", (code, place, line) => {
     const report = exportReport(

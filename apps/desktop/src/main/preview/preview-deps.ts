@@ -3,6 +3,7 @@ import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-prot
 import type { PreviewPage } from "../../shared/ipc/preview.js";
 import type { BuildProgress } from "../../shared/ipc/site.js";
 import type { SessionSite } from "../session-site.js";
+import type { DrawOptions, OwnSources } from "../site/site-drawings.js";
 import type { PreviewBuilder } from "./preview-builder.js";
 import type { PreviewServer } from "./preview-server.js";
 
@@ -27,8 +28,15 @@ export type PreviewDeps = {
   ) => PreviewBuilder;
   /** The open site for a call from a renderer loaded for opening `sessionId` (R6). */
   readonly site: (sessionId: string) => PreviewSite;
-  /** The build job for `snapshot`: its fonts read and checked here, as an export's (2.2). */
-  readonly jobFor: (snapshot: SiteSnapshot) => Promise<PreviewJob>;
+  /**
+   * The build job for `snapshot`: its fonts read and checked here, as an export's (2.2), and its own
+   * components drawn from `sources` (C5, #2163), until `signal` gives that up.
+   */
+  readonly jobFor: (
+    snapshot: SiteSnapshot,
+    sources: OwnSources,
+    options?: Omit<DrawOptions, "draw" | "goesOn">,
+  ) => Promise<PreviewJob>;
   /** Opens `url`, the preview's own address, in the default browser; whether it could. */
   readonly openInBrowser: (url: string) => Promise<boolean>;
   /** This computer's address on its local network, for a phone; none when it isn't on one. */

@@ -140,6 +140,7 @@ describe("exportFeature", () => {
     });
     expect(runExport).toHaveBeenCalledWith(
       { ...snapshot, documents: [] },
+      {},
       {
         destination: "/sites/my-site",
         format: "folder",
@@ -168,6 +169,7 @@ describe("exportFeature", () => {
     expect(chooseExportZip).toHaveBeenCalledWith("Bakery");
     expect(runExport).toHaveBeenCalledWith(
       expect.anything(),
+      {},
       {
         destination: "/sites/bakery.zip",
         format: "zip",
@@ -206,6 +208,7 @@ describe("exportFeature", () => {
 
     expect(runExport).toHaveBeenCalledWith(
       expect.anything(),
+      {},
       expect.objectContaining({ output: { minify: false, developerFiles: false } }),
       expect.anything(),
     );
@@ -258,7 +261,7 @@ describe("exportFeature", () => {
   it("passes the export's progress on to the window, and cancels it when asked (3.1)", async () => {
     const { invoke, cancel, sendProgress } = setUp(
       toFolder("/sites/my-site"),
-      (_snapshot, _target, { signal, onProgress }) =>
+      (_snapshot, _sources, _target, { signal, onProgress }) =>
         new Promise((resolve) => {
           onProgress({ stage: "images", done: 0, total: 2 });
           signal.addEventListener("abort", () => resolve({ type: "cancelled" }));
@@ -280,7 +283,7 @@ describe("exportFeature", () => {
     const signals: AbortSignal[] = [];
     const { invoke, cancel } = setUp(
       toFolder("/sites/my-site"),
-      (_snapshot, _target, { signal }) =>
+      (_snapshot, _sources, _target, { signal }) =>
         new Promise((resolve) => {
           signals.push(signal);
           signal.addEventListener("abort", () => resolve({ type: "cancelled" }));
@@ -323,7 +326,7 @@ describe("exportFeature", () => {
     let started = 0;
     const { invoke, cancel } = setUp(
       toFolder("/sites/my-site"),
-      (_snapshot, _target, { signal }) =>
+      (_snapshot, _sources, _target, { signal }) =>
         new Promise((resolve) => {
           started += 1;
           signal.addEventListener("abort", () => resolve({ type: "cancelled" }));
@@ -352,6 +355,7 @@ describe("exportFeature", () => {
     // No bytes in this process: the build leaves out a file the site doesn't store, with a warning.
     expect(runExport).toHaveBeenCalledWith(
       { ...snapshot, media: request.media, documents: [document] },
+      {},
       expect.anything(),
       expect.anything(),
     );
@@ -387,7 +391,7 @@ describe("exportFeature", () => {
   });
 
   it("builds with the Media of the site it is of, and cancels once a hand-off replaces it (#663)", async () => {
-    const run = vi.fn<RunExport>(async (_snapshot, _target, { readMedia, signal }) => {
+    const run = vi.fn<RunExport>(async (_snapshot, _sources, _target, { readMedia, signal }) => {
       await readMedia(PHOTO);
       opened.sessionId = SITE_B;
       await readMedia(PHOTO);
@@ -402,11 +406,13 @@ describe("exportFeature", () => {
   });
 
   it("cancels when the hand-off comes between the check and the read, even on the last image (#663)", async () => {
-    const run = vi.fn<RunExport>(async (_snapshot, _target, { readMedia: read, signal }) => {
-      // The only image, and so the last read: no later one would notice the hand-off.
-      expect(await read(PHOTO)).toBeUndefined();
-      return signal.aborted ? { type: "cancelled" } : exported;
-    });
+    const run = vi.fn<RunExport>(
+      async (_snapshot, _sources, _target, { readMedia: read, signal }) => {
+        // The only image, and so the last read: no later one would notice the hand-off.
+        expect(await read(PHOTO)).toBeUndefined();
+        return signal.aborted ? { type: "cancelled" } : exported;
+      },
+    );
     const { invoke, readMedia, opened, openLast } = setUp(toFolder("/sites/my-site"), run);
     // The hand-off takes the gate while the read waits for it: the gated read finds no site.
     readMedia.mockImplementationOnce(async () => {

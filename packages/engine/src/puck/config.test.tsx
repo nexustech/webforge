@@ -1,12 +1,11 @@
 import type { ComponentConfig } from "@puckeditor/core";
-import { HIDDEN_ATTRIBUTE } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, type OwnDrawing } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import {
   type ComponentDef,
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
-  type OwnDrawing,
   type RenderContext,
   siteLibrary,
   slotComponent,

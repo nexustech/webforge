@@ -374,6 +374,7 @@ export const PUBLISH_FAILURES = [
     (code): code is Exclude<PublishErrorCode, "cancelled"> => code !== "cancelled",
   ),
   "build-failed",
+  "not-drawn",
   ...NAMED_BUILD_FAILURES,
 ] as const;
 

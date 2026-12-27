@@ -1,8 +1,9 @@
 import { OWN_DRAWING_CLASS, type OwnDrawingProblem } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { ComponentDef } from "./component-def.js";
-import { cleanedDrawing, isEmpty } from "./own-cleaned.js";
+import { cleanedDrawing, isEmpty, nothingIn } from "./own-cleaned.js";
 import { fillHoles, type PlacedElement } from "./own-fill.js";
+import type { StoredData } from "./stored-data.js";
 
 /** What lays that element out, as every one has: compiled with the classes in the drawing. */
 export const OWN_DRAWING_CLASSES = ["relative", "isolate", "flow-root"] as const;
@@ -24,8 +25,13 @@ export function filledDrawing(
   const drawing = element.context.drawing?.(element.id);
   const shown = drawing === undefined ? undefined : cleanedDrawing(drawing);
   if (shown === undefined || "problem" in shown) return shown;
+  // A site's own component's fields are its descriptor's: the two types differ by `undefined` alone.
+  const fields = def.fields as unknown as StoredData["fields"];
+  const { defaults } = def;
+  if (nothingIn(shown.html, { fields, defaults }, element.values) === "values") {
+    return { problem: "values" };
+  }
   const html = fillHoles(shown.html, def, element);
-  if (html === undefined) return { problem: "values" };
   return isEmpty(html) ? { problem: "empty" } : { html };
 }
 

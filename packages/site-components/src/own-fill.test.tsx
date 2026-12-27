@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "./component-def.js";
+import { OWN_FILLED_MAX } from "./own-cleaned.js";
 import { filledDrawing } from "./own-drawing.js";
-import { fillClasses, OWN_FILLED_MAX } from "./own-fill.js";
+import { fillClasses } from "./own-fill.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 

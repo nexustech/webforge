@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import type { PublishDestination, SiteDoc } from "@webforge/model";
+import { type PublishDestination, pageId, type SiteDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,7 @@ import type { ExportRunner } from "../export/export-worker-client.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "../flush-on-close.js";
 import { UNWATCHED_CLOSE_STEPS } from "../flush-on-close.test-helper.js";
+import type { DrawnForBuild } from "../site/site-drawings.js";
 import type { SiteStore } from "../site/site-store.js";
 import { saveVersion } from "../site/site-versions.js";
 import { type PublishRunDeps, publishRunFeature } from "./publish-run.js";
@@ -55,6 +57,7 @@ function handlers({
   flushWith,
   to = destination,
   netlifyApi,
+  drawOwn = async () => ({ status: "drawn" }),
 }: {
   readonly site?: SiteDoc;
   /** The destination published to; an SFTP host by default. */
@@ -68,6 +71,8 @@ function handlers({
   /** How the window's flush goes; at once by default. */
   readonly flushWith?: () => Promise<void>;
   readonly saved?: SiteDoc;
+  /** What the site's own components draw (C5); nothing by default. */
+  readonly drawOwn?: PublishRunDeps["drawOwn"];
 } = {}) {
   const store = ProjectStore.create(join(tempDir(), "site.wforge"), { name: "Rosa's" });
   open.push(store);
@@ -122,6 +127,7 @@ function handlers({
     },
     trusted: async () => (text: string) => text === TRUSTED || text === EXTERNAL,
     fontsOf: async () => ({ fonts: [], families: [] }),
+    drawOwn,
     runner,
     sendProgress,
     versionsKept: () => 30,
@@ -269,6 +275,109 @@ describe("Publish (4.5, ADR 0018)", () => {
     host.store.recordPublish(host.versionId, went(destination.id));
     await host.republish();
     expect(jobOf(host.runner).restore).toBeUndefined();
+  });
+
+  describe("a site with components of its own (C5, #2163)", () => {
+    const card = testComponent("pricecard0000000", { place: "section" });
+    const DRAWN = { "a:1": { html: "<p>Cakes</p>" } };
+    /** `site` with one on its home page, and one on a draft. */
+    const withCards = (site: SiteDoc): SiteDoc => {
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("no home page");
+      const placed = (id: string) => testNode(card.type, `${id}card00000000`, { text: id });
+      const draftId = pageId("draftpage0000000");
+      return {
+        ...site,
+        components: { [card.id]: { ...card, source: TRUSTED } },
+        pageOrder: [...site.pageOrder, draftId],
+        pages: {
+          ...site.pages,
+          [site.homePageId]: {
+            ...home,
+            doc: { ...home.doc, content: [...home.doc.content, placed("home")] },
+          },
+          [draftId]: {
+            ...home,
+            id: draftId,
+            title: "Draft",
+            slug: "draft",
+            settings: { ...home.settings, draft: true },
+            doc: { ...home.doc, content: [placed("draft")] },
+          },
+        },
+      };
+    };
+    const draws = (...answers: DrawnForBuild[]) => {
+      const drawOwn = vi.fn<PublishRunDeps["drawOwn"]>();
+      for (const answer of answers) drawOwn.mockResolvedValueOnce(answer);
+      return drawOwn;
+    };
+
+    it("draws only what goes live, from the trusted code, and sends it with the job", async () => {
+      const drawOwn = draws({ status: "drawn", drawings: DRAWN });
+      const { publish, runner } = handlers({ site: withCards(publishable()), drawOwn });
+
+      expect(await publish()).toMatchObject({ status: "published" });
+      const [shown, sources] = drawOwn.mock.calls[0] ?? [];
+      const texts = shown?.pages.flatMap(({ doc }) => doc.content.map((node) => node.props.text));
+      expect(texts).toContain("home");
+      expect(texts).not.toContain("draft");
+      expect(sources).toEqual({ [card.id]: TRUSTED });
+      expect(jobOf(runner).drawings).toEqual(DRAWN);
+    });
+
+    it("gives no code its owner hasn't trusted to be drawn", async () => {
+      const site = withCards(publishable());
+      const drawOwn = draws({ status: "drawn", drawings: {} });
+      await handlers({
+        site: { ...site, components: { [card.id]: { ...card, source: "steal()" } } },
+        drawOwn,
+      }).publish();
+      expect(drawOwn.mock.calls[0]?.[1]).toEqual({ [card.id]: "" });
+    });
+
+    it("sends and saves nothing when one can't be drawn just then, or it's cancelled", async () => {
+      for (const [answer, result] of [
+        [{ status: "not-drawn" }, { status: "failed", reason: "not-drawn" }],
+        [{ status: "cancelled" }, { status: "cancelled" }],
+      ] as const) {
+        const site = withCards(publishable());
+        const { publish, runner, store } = handlers({ site, drawOwn: draws(answer) });
+        expect(await publish()).toEqual(result);
+        expect(runner.publish).not.toHaveBeenCalled();
+        expect(store.listVersions()).toEqual([]);
+      }
+    });
+
+    it("draws a version its host may restore only once its deploy is gone", async () => {
+      const netlify: PublishDestination = {
+        id: "0b6a2c1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c",
+        name: "Netlify",
+        kind: "netlify",
+        siteId: "3c9b6a2e-1d4f-4e8a-9b7c-5a6d7e8f9a0b",
+      };
+      const drawOwn = draws({ status: "drawn", drawings: DRAWN });
+      const run = handlers({
+        to: netlify,
+        saved: withCards(publishable()),
+        drawOwn,
+        outcome: async (job) => (job.drawings === undefined ? { type: "drawings-needed" } : LIVE),
+      });
+      run.store.recordPublish(run.versionId, {
+        destinationId: netlify.id,
+        publishedAt: "2026-10-30T09:00:00.000Z",
+        check: "live",
+        deploy: "deploy-7",
+      });
+
+      expect(await run.republish()).toMatchObject({ status: "published" });
+      const [first, second] = run.runner.publish.mock.calls.map(([job]) => job);
+      expect(first).toMatchObject({ restore: "deploy-7" });
+      expect(first?.drawings).toBeUndefined();
+      expect(second?.drawings).toEqual(DRAWN);
+      expect(second?.restore).toBeUndefined();
+      expect(drawOwn).toHaveBeenCalledOnce();
+    });
   });
 
   it("has the window save what the person sees before it reads the site (A4)", async () => {

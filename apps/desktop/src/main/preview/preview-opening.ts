@@ -165,7 +165,7 @@ export function createOpening(
       taking = true;
       let job: PreviewJob;
       try {
-        job = await deps.jobFor(snapshotOf(site));
+        job = await deps.jobFor(snapshotOf(site), site.sources ?? {});
       } catch (error) {
         if (turn === taken) {
           taking = false;

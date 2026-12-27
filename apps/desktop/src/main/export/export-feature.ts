@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
 import type { Shell } from "electron";
 import type { AppFeature } from "../app-feature.js";
+import type { DrawForBuild } from "../site/site-drawings.js";
 import type { SiteFonts } from "../site/site-fonts.js";
 import type { WorkerProcess } from "../worker-process.js";
 import { type ExportDeps, exportFeature, type RunExport } from "./export-ipc.js";
@@ -16,11 +17,16 @@ export type ExportFeatureDeps = Pick<ExportDeps, "dialogs" | "sendProgress" | "s
   readonly fontsOf: SiteFonts["fontsOf"];
   /** The snapshot an export builds: the one sent, with only the code its owner trusts (#649). */
   readonly snapshotFor: (sent: SiteSnapshot) => Promise<SiteSnapshot>;
+  /** What the site's own components draw for it (C5, #2163), from `sources`. */
+  readonly drawOwn: DrawForBuild;
   /** Electron's `shell`, whose methods are looked up as they're called (the E2E tests replace them). */
   readonly shell: Pick<Shell, "showItemInFolder" | "openPath">;
   /** Whether a path exists; `existsSync` unless a test says. */
   readonly exists?: (path: string) => boolean;
 };
+
+/** One of the site's own components couldn't be drawn: nothing is written (ADR 0028 point 4). */
+const NOT_DRAWN = { type: "failed", code: "not-drawn", detail: "component" } as const;
 
 /**
  * Opens an export from disk (3.1): a folder's home page in the browser, a ZIP in the file manager,
@@ -76,8 +82,13 @@ export function createExportFeature(
   deps: ExportFeatureDeps,
 ): AppFeature & { readonly runner: ExportRunner } {
   const exports = createExportRunner(deps.startWorker);
-  const runExport: RunExport = async (sent, target, { readMedia, signal, onProgress }) => {
-    const snapshot = await deps.snapshotFor(sent);
+  const runExport: RunExport = async (sent, sources, target, options) => {
+    const { readMedia, signal, onProgress } = options;
+    const trusted = await deps.snapshotFor(sent);
+    const drawn = await deps.drawOwn(trusted, sources, { signal, onProgress });
+    if (drawn.status === "cancelled") return { type: "cancelled" };
+    if (drawn.status === "not-drawn") return NOT_DRAWN;
+    const snapshot = { ...trusted, drawings: drawn.drawings };
     return exports.run(
       { type: "export", snapshot, ...target, ...(await deps.fontsOf(snapshot.theme)) },
       { readMedia, signal, onProgress },
