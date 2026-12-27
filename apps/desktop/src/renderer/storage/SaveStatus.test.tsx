@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { TooltipProvider } from "@webforge/editor-ui";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { AutosaveState, SaveStatus as Status } from "./autosave.js";
 import { SaveStatus } from "./SaveStatus.js";
@@ -16,38 +16,74 @@ const NOT_OPEN =
 const described = (element: HTMLElement) =>
   document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent;
 
+/** The status in `status`, in words unless `show(false)`. */
 function renderStatus(status: Status) {
   const store = createStore<AutosaveState>()(() => ({ status }));
-  render(
+  const onFailed = vi.fn();
+  const tree = (words: boolean) => (
     <TooltipProvider>
-      <SaveStatus status={store} />
-    </TooltipProvider>,
+      <SaveStatus status={store} words={words} onFailed={onFailed} />
+    </TooltipProvider>
   );
-  return store;
+  const { rerender } = render(tree(true));
+  return { store, onFailed, show: (words: boolean) => rerender(tree(words)) };
 }
 
 describe("SaveStatus (P2, #1195)", () => {
-  it("is its tick while the title bar is narrow, its words still read out and shown when wide", () => {
-    renderStatus("saved");
+  it.each([
+    ["saved", "Saved", "Saving…"],
+    ["saving", "Saving…", "Saved"],
+  ] as const)(
+    "keeps %s as wide as the other in words, and as its mark, always read out (#2515)",
+    (status, label, other) => {
+      const { show } = renderStatus(status);
 
-    const status = screen.getByRole("status");
-    expect(status.textContent).toBe("Saved");
-    // The words only for screen readers below 960 px, shown from there; the tick the other way.
-    expect(screen.getByText("Saved").className).toBe("sr-only @min-[960px]/title-bar:not-sr-only");
-    expect(status.querySelector("svg")?.getAttribute("class")).toContain(
-      "@min-[960px]/title-bar:hidden",
-    );
+      const region = screen.getByRole("status");
+      expect(region.textContent).toBe(label);
+      expect(region.querySelector("svg")).toBeNull();
+      // Room for the longer of the two, so an ordinary edit moves nothing beside it.
+      const words = screen.getByText(label);
+      expect(words.closest("[data-room]")?.getAttribute("data-room")).toBe(other);
+
+      show(false);
+      expect(region.textContent).toBe(label);
+      // The very same text, now for a screen reader only: it isn't read out again.
+      expect(screen.getByText(label)).toBe(words);
+      expect(words.closest(".sr-only")).not.toBeNull();
+      expect(region.querySelectorAll("svg")).toHaveLength(1);
+      // As wide as "Not saved"'s button is as its mark.
+      expect(region.querySelector("p")?.className).toContain("size-7");
+    },
+  );
+
+  it("says when a save fails, and when it no longer has, for the bar to make room (#2514)", () => {
+    const { store, onFailed } = renderStatus("saving");
+    expect(onFailed).toHaveBeenLastCalledWith(false);
+    act(() => store.setState({ status: "error" }));
+    expect(onFailed).toHaveBeenLastCalledWith(true);
+    act(() => store.setState({ status: "saving" }));
+    expect(onFailed).toHaveBeenLastCalledWith(false);
   });
 
-  it("keeps its words, and no tick, while saving", () => {
-    renderStatus("saving");
+  it("shows Not saved beside its mark with room, the same button without, its popover kept open (#2514)", () => {
+    const { store, show } = renderStatus("saving");
+    act(() => store.setState({ status: "error" }));
+    const button = screen.getByRole("button", { name: "Not saved" });
+    expect(within(button).getByText("Not saved").className).toBe("");
+    // The colour is the mark's, not the words' (UI1).
+    expect(button.querySelector("svg")?.getAttribute("class")).toContain("text-destructive-text");
+    expect(button.className).not.toContain("text-destructive");
+    act(() => button.click());
 
-    expect(screen.getByText("Saving…").className).toBe("");
-    expect(screen.getByRole("status").querySelector("svg")).toBeNull();
+    show(false);
+    expect(screen.getByRole("button", { name: "Not saved" })).toBe(button);
+    expect(within(button).getByText("Not saved").className).toBe("sr-only");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.className).toContain("size-7");
   });
 
   it("is a short Not saved button when a save failed, described by the message (#2447)", () => {
-    const store = renderStatus("saving");
+    const { store } = renderStatus("saving");
     const status = screen.getByRole("status");
 
     act(() => store.setState({ status: "error" }));
@@ -58,12 +94,10 @@ describe("SaveStatus (P2, #1195)", () => {
     expect(status.textContent).toBe("Not savedNot saved. Webforge will try again.");
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(described(button)).toBe("Not saved. Webforge will try again.");
-    // The mark alone, still named: its words don't fit beside every control (#2447).
-    expect(within(button).getByText("Not saved").className).toBe("sr-only");
   });
 
   it("shows the message on a click until it's dismissed, the focus kept on Not saved (#2447)", async () => {
-    const store = renderStatus("saving");
+    const { store } = renderStatus("saving");
     act(() => store.setState({ status: "error", failure: "stale-session" }));
     const button = screen.getByRole("button", { name: "Not saved" });
     act(() => button.focus());
@@ -83,7 +117,7 @@ describe("SaveStatus (P2, #1195)", () => {
   });
 
   it("says why, by what stopped the save: an older version's copy, or another site (#1525, #2447)", () => {
-    const store = renderStatus("saving");
+    const { store } = renderStatus("saving");
 
     act(() => store.setState({ status: "error", failure: "no-copy" }));
     expect(described(screen.getByRole("button", { name: "Not saved" }))).toBe(

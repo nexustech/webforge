@@ -118,7 +118,7 @@ test("opens a site at a size to read, the left column a strip, Publish and Site 
 
   // With each count Site Check can show there at its widest, all of it in sight, with room to
   // spare.
-  for (const count of ["99 to fix", "99 tips", "No problems"]) {
+  for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
     await expectTitleBarFits(count, 960);
   }
 });
@@ -138,10 +138,9 @@ test("shows the menus' titles again in a wide window, all of it fitting (#1166)"
       "Help",
     ]);
   }
-  // The narrowest with them, Site Check's whole count at its widest beside them: nothing over
-  // anything else or cut off, though with nothing to spare on Linux, whose type is wider (30 px on
-  // Windows, 0 on Linux).
-  await expectTitleBarFits("99 to fix · 99 tips", 1280, 0);
+  // Site Check's count without its tips, as this site has nothing to fix beside them: dialog-fit's
+  // 1440-bar round puts both in the bar at this width.
+  await expectTitleBarFits("99 to fix", 1280, 0);
 });
 
 /**
@@ -169,7 +168,7 @@ for (const [zoom, screen] of [
   }) => {
     const css = await atTextSize(app, zoom, screen);
     const banner = page.getByRole("banner");
-    for (const count of ["99 to fix", "99 tips", "No problems"]) {
+    for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
       await expectTitleBarFits(count, css);
     }
     // Their words still: Design | Content, Site Check's count and Publish.
@@ -177,9 +176,6 @@ for (const [zoom, screen] of [
     await expect(banner.getByRole("button", { name: "Publish" })).toHaveText("Publish");
   });
 }
-
-/** The title bar's width from which its phone preview cue shows its words and Stop (#1438). */
-const PHONE_CUE_WORDS = 1440;
 
 // The window's least is 960 px times the text size (#1195): at 125%, 1200 px, or a 1024 px
 // screen's width, the smallest the title bar is drawn at.
@@ -211,37 +207,28 @@ for (const [width, height, zoom] of [
     // Advanced mode's mark beside Design | Content, at every width (UR-9).
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await expect(banner.getByRole("button", { name: "Advanced", exact: true })).toBeVisible();
-    const words = banner.getByRole("button", { name: "Stop Phone Preview" });
+    // Its icon at each of these: its words need a wider bar (dialog-fit's 1440-bar round).
     const icon = banner.getByRole("button", { name: "Phone preview on" });
-    if (css >= PHONE_CUE_WORDS) {
-      await expect(words).toBeVisible();
-      await expect(icon).toBeHidden();
-    } else {
-      await expect(icon).toBeVisible();
-      await expect(words).toBeHidden();
-    }
-    for (const count of ["99 to fix", "99 tips", "No problems"]) {
-      // The narrowest, with Site Check's widest short count beside the cue: nothing over anything
-      // else or cut off, though with less than the usual room to spare (1.6 px on Windows).
-      await expectTitleBarFits(count, css, css === 960 && count === "No problems" ? 0 : 4);
+    await expect(icon).toBeVisible();
+    await expect(banner.getByRole("button", { name: "Stop Phone Preview" })).toBeHidden();
+    for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
+      await expectTitleBarFits(count, css);
     }
     await expect(banner.getByRole("button", { name: "Publish" })).toHaveText("Publish");
 
     // The icon opens the dialog for the preview as it is, with Stop, which stops it.
-    if (css < PHONE_CUE_WORDS) {
-      await icon.click();
-      await expect(
-        dialog.getByRole("img", { name: "QR code of the preview's address" }),
-      ).toBeVisible();
-      await dialog.getByRole("button", { name: "Stop Phone Preview" }).click();
-      await expect(dialog).toHaveCount(0);
-      await expect(icon).toHaveCount(0);
-    }
+    await icon.click();
+    await expect(
+      dialog.getByRole("img", { name: "QR code of the preview's address" }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Stop Phone Preview" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(icon).toHaveCount(0);
   });
 }
 
-// New and Open fold into the Menu's File below 960 px, or below 1024 px while Advanced mode's mark
-// takes room in the bar (#1749): Simple, the default, keeps them in a 1000 px bar.
+// New and Open fold into the Menu's File sooner while Advanced mode's mark takes room in the bar
+// (#1749; title-bar-folds.ts): Simple, the default, keeps them in a 1000 px bar.
 test("keeps New and Open in a 1000 px title bar in Simple mode, and folds them in Advanced (#1749)", async ({
   app,
 }) => {

@@ -23,11 +23,10 @@ import {
 } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
-import { answerInMain, mainAnswersAgain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import { askModelServer, assistantAsNew } from "../model-server.js";
 import { answerQuestion } from "../questions.js";
-import { saveStatus } from "../save-status.js";
+import { failSaves, letSavesThrough, saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
 import { stubFileDialogs } from "../sites.js";
 import { ROUNDS, type Round } from "./rounds.js";
@@ -113,16 +112,7 @@ export type KnownFault = {
   readonly change?: string;
 };
 
-export const KNOWN_FAULTS: readonly KnownFault[] = [
-  // Between 1280 px, where the app menu unfolds, and about 1450 px, the bar in Advanced mode has
-  // no room for every optional control: Publish ran 25 px past the window controls at 1280 (#2475).
-  {
-    case: "the title bar in Advanced mode",
-    rule: 6,
-    issue: 2475,
-    rounds: ["1280 × 670 at 150% scaling, Dark"],
-  },
-];
+export const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** A case the start screen has as well as the editor (#2370). */
 const BOTH: readonly FitWindow[] = ["editor", "start"];
@@ -1349,28 +1339,12 @@ export const CASES: readonly FitCase[] = [
   },
 ];
 
-/**
- * Has main refuse every save, as a disk that can't keep an older version's copy does (#1525), until
- * the function it returns lets saves through again: for a failed save's "Not saved" (#2447).
- */
-export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
-  return answerInMain(app, COMMIT, { answer: { status: "failed", reason: "no-copy" } });
-}
-
-/** Lets saves through again after {@link failSaves}. */
-function letSavesThrough(app: WebforgeApp): Promise<void> {
-  return mainAnswersAgain(app, COMMIT);
-}
-
 /** The case named `name` in {@link CASES}, for a spec that checks one of them. */
 export function caseNamed(name: string): FitCase {
   const found = CASES.find((each) => each.name === name);
   if (found === undefined) throw new Error(`no case ${name}`);
   return found;
 }
-
-/** The channel a save goes through (`project.commit` in shared/ipc/project.ts). */
-const COMMIT = "project:commit";
 
 /**
  * Pairs an AI app in AI apps… and connects it, as ai-apps.spec.ts does, so the title bar shows

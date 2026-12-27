@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { editor } from "./editor.js";
+import { sizeWindow } from "./fits.js";
 import { chooseFromMenu, findMenuItem, hasMenuItem } from "./menus.js";
+import { failSaves, holdSaves, saveStatus } from "./save-status.js";
 import { clickSettled } from "./settled.js";
 import { expect, test } from "./test.js";
 
@@ -123,5 +125,71 @@ test.describe("Undo History and Undo toasts", () => {
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(canvas().locator("h1")).toHaveCount(0);
     await expect(step("Deleted Heading")).toHaveAttribute("aria-current", "step");
+  });
+
+  test("two clicks at one point undo two steps, and nothing moves Undo, its arrow or Redo as the save status changes (#2846)", async ({
+    app,
+  }) => {
+    const banner = page.getByRole("banner");
+    const controls = ["Undo", "Undo several steps", "Redo"].map((name) =>
+      banner.getByRole("button", { name, exact: true }),
+    );
+    const [undo] = controls;
+    if (undo === undefined) throw new Error("no Undo");
+    await deleteHeading();
+    await canvas().getByText(STARTER_TEXT).click();
+    await expect(selected()).toHaveText("Text");
+    const where = await clickSettled(
+      canvas()
+        .locator(ACTION_BAR_ACTION)
+        .and(canvas().getByRole("button", { name: "Delete", exact: true })),
+      "Delete",
+    );
+    await expect(canvas().getByText(STARTER_TEXT), where).toHaveCount(0);
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+
+    // From "Saved", which the first click makes "Saving…" (a change waiting for its save counts):
+    // the second lands where the first did.
+    const box = await undo.boundingBox();
+    if (box === null) throw new Error("Undo isn't drawn");
+    const point = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    await page.mouse.click(...point);
+    await expect(saveStatus(page)).toHaveText("Saving…");
+    await page.mouse.click(...point);
+    await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
+    await expect(canvas().getByText(STARTER_TEXT)).toHaveCount(1);
+
+    /** Where the three start at each size, in words or as marks. */
+    const places = async () => {
+      const at: Record<string, number[]> = {};
+      for (const size of [
+        { width: 1366, height: 768 },
+        { width: 960, height: 600 },
+        { width: 1366, height: 768, zoom: 1.25 },
+      ]) {
+        await sizeWindow(app, page, size);
+        const lefts: number[] = [];
+        for (const control of controls) lefts.push((await control.boundingBox())?.x ?? -1);
+        at[JSON.stringify(size)] = lefts;
+      }
+      await sizeWindow(app, page, { width: 1366, height: 768 });
+      return at;
+    };
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+    const saved = await places();
+
+    const letGo = await holdSaves(app);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
+    expect(await places()).toEqual(saved);
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
+    await letGo();
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+
+    const savesAgain = await failSaves(app);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
+    expect(await places()).toEqual(saved);
+    await savesAgain();
   });
 });

@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn.js";
+import { textShortfall } from "../../lib/text-shortfall.js";
 import { describedBy } from "./field-control.js";
 
 /** Whether a {@link TooltipProvider} is above: the app's, a story's or a test's. */
@@ -84,10 +85,7 @@ export function TooltipTrigger({
 
 /** Whether `element`'s text, or text in it cut short with an ellipsis (`truncate`), doesn't fit. */
 function cut(element: Element | null): boolean {
-  if (element === null) return false;
-  return [element, ...element.querySelectorAll(".truncate")].some(
-    (each) => each.scrollWidth > each.clientWidth,
-  );
+  return element !== null && textShortfall(element) > 0;
 }
 
 /** What can take the focus: a control round text that can't, whose tooltip shows it whole. */
