@@ -31,7 +31,7 @@ import {
   type ShadeStep,
   type SiteDoc,
 } from "@webforge/model";
-import { type ColourUse, colourUseOf } from "@webforge/site-components";
+import { type ColourUse, colourUseOf, isGroundField } from "@webforge/site-components";
 import {
   AA_LARGE,
   contrastNeeded,
@@ -320,8 +320,11 @@ export function ColourField({
 
   // On what the text is drawn on, in that surface's colours (#670).
   const surface = surfaceOfField?.() ?? { palette: "colors", background: theme.colors["base-100"] };
+  const drawnAs = name !== undefined && isGroundField(name) ? "ground" : "mark";
   const shown =
-    ref === undefined ? undefined : resolveColorRef(theme, formatColorRef(ref), surface.palette);
+    ref === undefined
+      ? undefined
+      : resolveColorRef(theme, formatColorRef(ref), drawnAs, surface.palette);
   // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
   const use = name === undefined ? undefined : colourUse(name);
   // On a gradient, on the end where it's hardest to read (CT-13).
@@ -483,8 +486,8 @@ export function ColourField({
               >
                 <Swatch
                   colour={oklchCss(
-                    resolveColorRef(theme, formatColorRef({ base: shaded, shade: step }))?.color ??
-                      theme.colors["base-content"],
+                    resolveColorRef(theme, formatColorRef({ base: shaded, shade: step }), drawnAs)
+                      ?.color ?? theme.colors["base-content"],
                   )}
                   className="block size-full"
                 />

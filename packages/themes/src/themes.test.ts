@@ -13,6 +13,8 @@ import fc from "fast-check";
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import {
+  AA_LARGE,
+  AA_TEXT,
   contrastRatio,
   hexOf,
   hexToOklch,
@@ -22,7 +24,7 @@ import {
   resolveColorRef,
   shadeOf,
 } from "./colors.js";
-import { AA_LARGE, AA_TEXT, contrastIssues, nearestReadable, readableShade } from "./contrast.js";
+import { contrastIssues, nearestReadable, readableShade } from "./contrast.js";
 import { CURATED_BATCHES, CURATED_THEMES } from "./curated/index.js";
 import { FONT_CATALOGUE, FONT_PAIRINGS } from "./fonts/catalogue.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";
@@ -91,19 +93,19 @@ describe("colour refs with a theme (2.1)", () => {
   const theme: ThemeTokens = DEFAULT_THEME;
 
   it("show a role, a shade, an opacity and a field's own hex colour", () => {
-    expect(resolveColorRef(theme, "primary")).toEqual({
+    expect(resolveColorRef(theme, "primary", "mark")).toEqual({
       color: DEFAULT_THEME.colors.primary,
       opacity: 1,
     });
-    expect(resolveColorRef(theme, "primary-300/80")).toEqual({
+    expect(resolveColorRef(theme, "primary-300/80", "mark")).toEqual({
       color: shadeOf(DEFAULT_THEME.colors.primary, 300),
       opacity: 0.8,
     });
     // In an inverse section, the role's own colour there; a hex colour stays as it is.
-    expect(resolveColorRef(theme, "base-100", "inverse")?.color).toEqual(
+    expect(resolveColorRef(theme, "base-100", "mark", "inverse")?.color).toEqual(
       DEFAULT_THEME.inverse?.["base-100"],
     );
-    const hex = resolveColorRef(theme, "[#1F6FEB]/50", "inverse");
+    const hex = resolveColorRef(theme, "[#1F6FEB]/50", "mark", "inverse");
     expect(hex?.opacity).toBe(0.5);
     expect(hex?.color).toEqual(hexToOklch("#1f6feb"));
   });
@@ -121,9 +123,9 @@ describe("colour refs with a theme (2.1)", () => {
   });
 
   it("show nothing for a ref that isn't one", () => {
-    expect(resolveColorRef(theme, "brand")).toBeUndefined();
-    expect(resolveColorRef(theme, "custom-sky")).toBeUndefined();
-    expect(resolveColorRef(theme, "[#fff]")).toBeUndefined();
+    expect(resolveColorRef(theme, "brand", "mark")).toBeUndefined();
+    expect(resolveColorRef(theme, "custom-sky", "mark")).toBeUndefined();
+    expect(resolveColorRef(theme, "[#fff]", "mark")).toBeUndefined();
   });
 
   it("fall back to neutral for inverse sections in a theme without their colours", () => {
@@ -559,7 +561,7 @@ describe("themeCss (2.1)", () => {
     // Each theme sets its own shades, as `resolveColorRef` shows them.
     const shadeIn = (selector: string, palette: "colors" | "inverse") => {
       const block = css.slice(css.indexOf(`${selector} {`));
-      const shade = resolveColorRef(DEFAULT_THEME, "primary-300", palette);
+      const shade = resolveColorRef(DEFAULT_THEME, "primary-300", "mark", palette);
       expect(shade).toBeDefined();
       expect(block.slice(0, block.indexOf("}"))).toContain(
         `--wf-color-primary-300: ${oklchCss(shade?.color ?? DEFAULT_THEME.colors.primary)};`,

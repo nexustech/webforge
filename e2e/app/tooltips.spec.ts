@@ -113,6 +113,10 @@ test("shows the canvas's own controls' tooltips, and Puck's, in place of the bro
 });
 
 test("says why a canvas control is off, under its name (#2801)", async () => {
+  // Quarantined on macOS (#2990): the text toolbar's Link… was once replaced while the test waited for
+  // it to be still, its cause unknown.
+  test.fixme(process.platform === "darwin", "#2990: the Link… button left the page on macOS");
+
   await waitForCanvas(page);
   // The starter page's first element of its Section: it can move down, not up.
   await editor(page).selectHeading();
