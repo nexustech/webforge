@@ -255,6 +255,22 @@ describe("defineComponent (2.5)", () => {
     ).toThrow(`'Card' draws "photo" behind its content in "over", which isn't a layout`);
   });
 
+  it("refuses a field hidden by values that isn't one, or by a field or a parent it lacks (#1635)", () => {
+    const hiding = (hidesWhen: ComponentDef["hidesWhen"]) => () =>
+      defineComponent({ ...base, ...(hidesWhen === undefined ? {} : { hidesWhen }) });
+
+    expect(hiding({ title: { when: { size: "large" } } })).not.toThrow();
+    expect(hiding({ note: { when: { size: "large" } } })).toThrow(
+      `'Card' hides "note" by its values, which isn't a field`,
+    );
+    expect(hiding({ title: { unless: { shape: "round" } } })).toThrow(
+      `'Card' hides "title" by "shape", which isn't a field`,
+    );
+    expect(hiding({ title: { unless: { layout: "rows" }, of: "parent" } })).toThrow(
+      `'Card' hides "title" by its parent's values, but only a child has a parent of one kind`,
+    );
+  });
+
   it("hides the fields a layout doesn't use, and refuses one that isn't a field (#311)", () => {
     const def = defineComponent({
       ...base,

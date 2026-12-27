@@ -2,7 +2,7 @@ import type { OwnDrawing, TextStyle } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { Collects } from "./collects.js";
 import type { ShowsBusiness } from "./component-facts.js";
-import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
+import { type HidesWhen, hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { MainHeading } from "./main-heading.js";
 import type { OwnSurface } from "./own-surface.js";
@@ -77,6 +77,14 @@ export type ComponentDef = {
    * and the component draws only those shown.
    */
   readonly shownAtLeast?: Readonly<Record<string, ShownAtLeast>>;
+  /**
+   * Fields hidden while others, its own or its parent's, have some values, or unless they do
+   * (#1635). As `shownAtLeast`, it's data, so Site Check and the export leave the field out as the
+   * Edit panel does. Use it for whatever an element's values decide; a field's `shownWhen`, a
+   * function that Site Check can't read, is for what the site decides (its logo, its menu), or for
+   * what no match on values can say where nothing checks the field.
+   */
+  readonly hidesWhen?: Readonly<Record<string, HidesWhen>>;
   /**
    * The fields its column form doesn't use (HF-4, 5.39): a section's frame and its layout, which a
    * section drawn in a Footer column leaves out ({@link defineSection} sets them). Hidden there,
@@ -232,8 +240,9 @@ export type ThemeControl = "buttons" | "cardStyle";
  * section; without its `parent`, a field shown by its parent's values shows.
  */
 export function fieldsHiddenBy(
-  def: Pick<ComponentDef, "variantHides" | "shownAtLeast" | "columnHides"> & {
+  def: Pick<ComponentDef, "variantHides" | "shownAtLeast" | "hidesWhen" | "columnHides"> & {
     readonly fields?: ComponentDef["fields"];
+    readonly defaults?: ComponentDef["defaults"];
   },
   values: Readonly<Record<string, unknown>>,
   site: FieldSite = { menuLinksToSections: false },

@@ -122,6 +122,19 @@ export const catalogueComponentSchema = z.strictObject({
     )
     .optional(),
   /**
+   * The fields hidden while others, its own or its parent's, have some values, or unless they do
+   * (#1635): see `HidesWhen`. Not exported, nor checked.
+   */
+  hidesWhen: z
+    .record(
+      z.string(),
+      z.union([
+        z.strictObject({ when: whenSchema, of: z.literal("parent").optional() }),
+        z.strictObject({ unless: whenSchema, of: z.literal("parent").optional() }),
+      ]),
+    )
+    .optional(),
+  /**
    * The text style its text is set in (#670): one, or one for each value of a field (a Heading's
    * size), so Site Check knows how much contrast it needs, as the colour field does.
    */

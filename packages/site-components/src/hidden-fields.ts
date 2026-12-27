@@ -4,6 +4,7 @@ import {
   type Responsive,
   resolveResponsive,
 } from "@webforge/model";
+import { matchesWhen, type When } from "./component-facts.js";
 import { drawsPictureBehind, type PictureBehind } from "./picture-behind.js";
 
 /** `value`, set once or per device (F-ED-4), as each device has it: one value where it's the same. */
@@ -33,6 +34,16 @@ export type ShownAtLeast = {
 };
 
 /**
+ * When a field is hidden by the values of others (#1635): `when` they match, or `unless` they do,
+ * the element's own or, with `of: "parent"`, those of the element holding it. A Feature's image,
+ * drawn in one layout of its section: `{ unless: { variant: "rows" }, of: "parent" }`.
+ */
+export type HidesWhen = (
+  | { readonly when: When; readonly unless?: undefined }
+  | { readonly unless: When; readonly when?: undefined }
+) & { readonly of?: "parent" | undefined };
+
+/**
  * The type of a column of the Footer (HF-4, 5.39), where a section draws its column form: see
  * `columnHides`.
  */
@@ -49,6 +60,7 @@ export type Hiding = {
   readonly variantHides?: Readonly<Record<string, readonly string[]>> | undefined;
   readonly columnHides?: readonly string[] | undefined;
   readonly shownAtLeast?: Readonly<Record<string, ShownAtLeast>> | undefined;
+  readonly hidesWhen?: Readonly<Record<string, HidesWhen>> | undefined;
   readonly fields?: Readonly<Record<string, unknown>> | undefined;
   readonly pictureBehind?: readonly PictureBehind[] | undefined;
   readonly defaults?: Readonly<Record<string, unknown>> | undefined;
@@ -91,6 +103,7 @@ export function hideableFieldsOf(component: Hiding): Set<string> {
   const names = new Set([
     ...Object.values(component.variantHides ?? {}).flat(),
     ...Object.keys(component.shownAtLeast ?? {}),
+    ...Object.keys(component.hidesWhen ?? {}),
     ...(component.columnHides ?? []),
   ]);
   const fields = component.fields ?? {};
@@ -128,6 +141,19 @@ export function hiddenFieldsOf(
     if (from === undefined) continue;
     const number = Number(from[field]);
     if (!(number >= atLeast)) hidden.add(name);
+  }
+  // A field shown only with some values of others (#1635), or hidden with them.
+  for (const [name, { when, unless, of }] of Object.entries(component.hidesWhen ?? {})) {
+    const from = of === "parent" ? parent?.values : values;
+    if (from === undefined) continue;
+    // A parent's values come with its defaults; an element's own may not (`HidingParent`).
+    const defaults = of === "parent" ? {} : component.defaults;
+    if (
+      unless === undefined
+        ? matchesWhen(when, from, defaults)
+        : !matchesWhen(unless, from, defaults)
+    )
+      hidden.add(name);
   }
   const fields = component.fields ?? {};
   // A section's text under its title, only while its switch is on (#2966, `OPTIONAL_TEXT_FIELDS`).

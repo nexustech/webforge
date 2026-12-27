@@ -459,6 +459,17 @@ function build<const F extends Fields, const Variant extends string = never>(
       fail(`shows "${shown}" by its parent's "${by}", but only a child has a parent of one kind`);
     }
   }
+  for (const [name, { when, unless, of }] of Object.entries(def.hidesWhen ?? {})) {
+    if (!Object.hasOwn(fields, name)) fail(`hides "${name}" by its values, which isn't a field`);
+    for (const by of Object.keys(when ?? unless ?? {})) {
+      if (of === undefined && !Object.hasOwn(fields, by)) {
+        fail(`hides "${name}" by "${by}", which isn't a field`);
+      }
+    }
+    if (of === "parent" && def.place !== "child") {
+      fail(`hides "${name}" by its parent's values, but only a child has a parent of one kind`);
+    }
+  }
   for (const [fieldName, field] of Object.entries(fields)) {
     if (field.kind === "list") {
       // An item with one of these would read as an element, or lose its id (ListItem).
