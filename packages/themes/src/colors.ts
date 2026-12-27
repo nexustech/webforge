@@ -122,24 +122,27 @@ export function rgbToOklch(red: number, green: number, blue: number): Oklch {
 
 /**
  * What colour ref `ref` (a colour style field's value, `@webforge/model`'s `parseColorRef`) shows
- * with `tokens`, in its page colours or those of inverse sections: the colour, and its opacity
- * from 0 to 1. A field's own hex colour is the same everywhere; one of the person's colours (TC-1a)
- * has a value of its own in inverse sections. Undefined for a ref that isn't one, or names one of
+ * with `tokens`, drawn as a mark or a ground, in its page colours or those of inverse sections: the
+ * colour, and its opacity from 0 to 1. A field's own hex colour is the same everywhere; one of the
+ * person's colours (TC-1a) has a value of its own as a mark in inverse sections (#2946). Undefined for a ref that isn't one, or names one of
  * the person's colours the theme doesn't have.
  */
 export function resolveColorRef(
   tokens: ThemeTokens,
   ref: string,
+  as: DrawnAs,
   palette: "colors" | "inverse" = "colors",
 ): { readonly color: Oklch; readonly opacity: number } | undefined {
   const parsed = parseColorRef(ref);
   if (parsed === undefined) return undefined;
   const colors = shownColors(tokens, palette);
+  // A shade has a lightness of its own, so its colour isn't fitted first: that takes a while.
+  const drawnAs = parsed.shade === undefined ? as : "ground";
   const base =
     "role" in parsed.base
       ? colors[parsed.base.role]
       : "own" in parsed.base
-        ? ownColorOf(tokens, parsed.base.own, palette)
+        ? ownColorOf(tokens, parsed.base.own, drawnAs, palette)
         : hexToOklch(parsed.base.hex);
   // One of the person's colours the theme no longer has draws nothing.
   if (base === undefined) return undefined;
@@ -149,46 +152,53 @@ export function resolveColorRef(
   };
 }
 
-/** How far a reversed colour's lightness moves at a time, as `readableShade`'s does. */
-const REVERSED_STEP = 0.01;
+/** The surfaces one of the person's colours is fitted to in reversed sections, tried in order. */
+const REVERSED_SURFACES = [SURFACES, ["base-100"]] as const;
 
 /**
- * What one of the person's colours reaches against reversed sections' surface: a coloured part's
- * 3:1 (WCAG 1.4.11), as the brand colours are checked on every surface (`contrast.ts`).
- */
-const REVERSED_CONTRAST = 3;
-
-/**
- * One of the person's colours (TC-1a, #1217) in sections that invert the page (2.4), worked out
- * from it: as it is where it stands apart from their surface by 3:1, else its hue and chroma at the
- * nearest lightness that does. As it is when no lightness does.
+ * One of the person's colours (TC-1a, #1217) as a mark in sections that invert the page (2.4),
+ * worked out from it: as it is where it stands apart by a coloured part's 3:1 (WCAG 1.4.11) from
+ * all three of their surfaces, as {@link SURFACES} are checked, else its hue and chroma at the
+ * nearest lightness that does (#2946). Where none does, as among surfaces a person chose, the same
+ * for the first surface alone; and as it is when that has none either.
  */
 function reversedOwnColor(tokens: ThemeTokens, color: Oklch): Oklch {
-  const surface = inverseColors(tokens)["base-100"];
-  const reads = (shade: Oklch) => contrastRatio(shade, surface) >= REVERSED_CONTRAST;
-  if (reads(color)) return color;
-  for (let moved = REVERSED_STEP; moved <= 1; moved += REVERSED_STEP) {
-    for (const l of [color.l - moved, color.l + moved]) {
-      if (l < 0 || l > 1) continue;
+  const palette = inverseColors(tokens);
+  for (const surfaces of REVERSED_SURFACES) {
+    const reads = (shade: Oklch) =>
+      surfaces.every((surface) => readsOn(shade, palette[surface], AA_LARGE));
+    if (reads(color)) return color;
+    const fitted = nearestLightness(color, ({ l }) => {
       const shade = { ...color, l: Math.round(l * 1000) / 1000 };
-      if (reads(shade)) return shade;
-    }
+      return reads(shade) ? shade : undefined;
+    });
+    if (fitted !== undefined) return fitted;
   }
   return color;
 }
 
 /**
- * One of `tokens`' own colours by its id (TC-1a), in the page's colours or reversed sections'
- * ({@link reversedOwnColor}); none for an id the theme doesn't have.
+ * What a colour is drawn as (#2946): a `mark` on a surface (text, an icon, a border), which has to
+ * stand apart from it, or the `ground` under others (a background, a gradient's end), which
+ * doesn't. Asked for wherever a colour ref is read, as one of the person's colours differs between
+ * them in reversed sections.
+ */
+export type DrawnAs = "mark" | "ground";
+
+/**
+ * One of `tokens`' own colours by its id (TC-1a), in the page's colours or reversed sections', where
+ * a mark is fitted to their surfaces ({@link reversedOwnColor}) and a ground is as chosen; none for
+ * an id the theme doesn't have.
  */
 export function ownColorOf(
   tokens: ThemeTokens,
   id: string,
+  as: DrawnAs,
   palette: "colors" | "inverse" = "colors",
 ): Oklch | undefined {
   const own = tokens.ownColors?.find((each) => each.id === id);
   if (own === undefined) return undefined;
-  return palette === "inverse" ? reversedOwnColor(tokens, own.color) : own.color;
+  return palette === "inverse" && as === "mark" ? reversedOwnColor(tokens, own.color) : own.color;
 }
 
 /**

@@ -271,6 +271,36 @@ describe("buildSiteCss", () => {
     expect(again).not.toBe(css);
   });
 
+  it("draws one of the person's colours as chosen behind others, and fitted on them (#2946)", async () => {
+    const theme = {
+      ...DEFAULT_THEME,
+      ownColors: [{ id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } }],
+    };
+    const classes = ["bg", "from", "to", "text", "border", "fill"].map((each) => `${each}-own-sky`);
+    const css = await buildSiteCss(resources, {
+      theme,
+      candidates: [...classes, "bg-own-sky-300", "bg-own-sky/50", "hover:bg-own-sky"],
+      fontsUrl: "",
+    });
+    const rule = (selector: string) => {
+      const at = css.indexOf(`${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf("}", at));
+    };
+    for (const ground of [".bg-own-sky", ".from-own-sky", ".to-own-sky"]) {
+      expect(rule(ground)).toContain("var(--wf-ground-own-sky)");
+    }
+    expect(rule(String.raw`.bg-own-sky\/50`)).toContain("var(--wf-ground-own-sky)");
+    expect(css.slice(css.indexOf(String.raw`.hover\:bg-own-sky`))).toMatch(
+      /^[^}]*var\(--wf-ground-own-sky\)/,
+    );
+    for (const mark of [".text-own-sky", ".border-own-sky", ".fill-own-sky"]) {
+      expect(rule(mark)).toContain("var(--wf-color-own-sky)");
+    }
+    // A shade has one value for both.
+    expect(rule(".bg-own-sky-300")).toContain("var(--wf-color-own-sky-300)");
+  });
+
   it("fails when a Tailwind stylesheet is missing from the resources", async () => {
     const options = { theme: DEFAULT_THEME, candidates: [], fontsUrl: "" };
 

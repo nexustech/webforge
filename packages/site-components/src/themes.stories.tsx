@@ -9,6 +9,7 @@ import { siteLibrary, starterLayout } from "./catalogue/index.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
+import { OWN_COLOURS_THEME } from "./stories/own-colours-theme.js";
 
 /** The classes the export gives a page's `<body>` (`BODY_CLASS` in the pipeline). */
 const BODY_CLASS = "flex min-h-screen flex-col bg-base-100 font-sans text-base-content";
@@ -83,6 +84,68 @@ function comparisonPage(): string {
       section("Testimonials", { variant: "cards", colors: "inverse" }),
       section("Stats", { variant: "cards" }),
       section("CallToAction"),
+    ],
+    footer,
+  );
+}
+
+/**
+ * The person's own colours in a reversed section (#2946), as each is drawn there: a title, a
+ * border and an icon, on Surface and on a card in the second surface, made lighter to be read; and
+ * backgrounds and a gradient, in the colours as they were chosen.
+ */
+function ownColoursPage(): string {
+  const { header, footer } = starterLayout("Rosa's Bakery");
+  const node = (type: string, id: string, props: Record<string, unknown>): NodeDoc => ({
+    type,
+    props: { ...structuredClone(siteLibrary.components[type]?.defaults ?? {}), ...props, id },
+  });
+  const boxed = { lookPadding: "m", lookCorners: "large" };
+  /** A Columns of one title each, in `look`. */
+  const titles = (id: string, looks: readonly Readonly<Record<string, unknown>>[]) =>
+    node("Columns", id, {
+      columns: looks.map((look, at) =>
+        node("Column", `${id}-${at}`, {
+          content: [
+            node("Heading", `${id}-${at}-title`, { text: "Fresh bread", size: "medium", ...look }),
+          ],
+        }),
+      ),
+    });
+  return laidOut(
+    header,
+    [
+      node("Section", "reversed", {
+        colors: "inverse",
+        content: [
+          node("Heading", "title", { text: "Baked every day", size: "large", color: "own-blue" }),
+          node("Icon", "icon", { icon: "wheat", size: "large", color: "own-blue" }),
+          node("Columns", "card", {
+            ...boxed,
+            lookBackground: "base-200",
+            lookBorder: "thin",
+            lookBorderColor: "own-blue",
+            columns: ["own-blue", "own-orange"].map((color) =>
+              node("Column", `card-${color}`, {
+                content: [
+                  node("Icon", `icon-${color}`, { icon: "wheat", size: "large", color }),
+                  node("Heading", `on-${color}`, { text: "Fresh bread", size: "medium", color }),
+                ],
+              }),
+            ),
+          }),
+          titles("grounds", [
+            { ...boxed, lookBackground: "own-blue" },
+            { ...boxed, lookBackground: "own-orange", color: "base-100" },
+            {
+              ...boxed,
+              lookGradientDirection: "toRight",
+              lookGradientFrom: "own-blue",
+              lookGradientTo: "own-orange",
+            },
+          ]),
+        ],
+      }),
     ],
     footer,
   );
@@ -172,6 +235,12 @@ export const Harbour: Story = pageOf("harbour");
 export const Linen: Story = pageOf("linen");
 export const Studio: Story = pageOf("studio");
 export const Playground: Story = pageOf("playground");
+
+/** The person's own colours in a reversed section of a theme that has some (#2946). */
+export const OwnColoursReversed: Story = {
+  name: "Your colours, reversed",
+  render: () => <ThemedPage preset={OWN_COLOURS_THEME.preset} page={ownColoursPage()} />,
+};
 
 /**
  * A batch of curated themes side by side on the comparison page, each as narrow as a phone, for

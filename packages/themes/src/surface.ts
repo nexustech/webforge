@@ -85,8 +85,10 @@ function gradientOf(
   if (typeof direction !== "string" || direction === "default") return undefined;
   const end = (name: keyof typeof GRADIENT_END_DEFAULTS) => {
     const own = onDesktop(values[name]);
-    const resolved = typeof own === "string" ? resolveColorRef(theme, own, palette) : undefined;
-    return (resolved ?? resolveColorRef(theme, GRADIENT_END_DEFAULTS[name], palette))?.color;
+    const resolved =
+      typeof own === "string" ? resolveColorRef(theme, own, "ground", palette) : undefined;
+    return (resolved ?? resolveColorRef(theme, GRADIENT_END_DEFAULTS[name], "ground", palette))
+      ?.color;
   };
   const [from, to] = [end("lookGradientFrom"), end("lookGradientTo")];
   return from === undefined || to === undefined ? undefined : [from, to];
@@ -127,13 +129,15 @@ export function surfaceOf(
     if (own !== undefined) {
       if (own === "flipped") palette = palette === "inverse" ? "colors" : "inverse";
       background =
-        own === "flipped" ? undefined : resolveColorRef(theme, own.ground, palette)?.color;
+        own === "flipped"
+          ? undefined
+          : resolveColorRef(theme, own.ground, "ground", palette)?.color;
       gradient = undefined;
       overPicture = false;
     }
     const fill = onDesktop(values.lookBackground);
     if (typeof fill === "string") {
-      const resolved = resolveColorRef(theme, fill, palette);
+      const resolved = resolveColorRef(theme, fill, "ground", palette);
       if (resolved !== undefined) {
         background = resolved.color;
         gradient = undefined;
@@ -191,7 +195,7 @@ export function readableTextColour(
 ): string | undefined {
   let best: { readonly ref: string; readonly ratio: number } | undefined;
   for (const ref of TEXT_CANDIDATES) {
-    const shown = resolveColorRef(theme, ref, surface.palette);
+    const shown = resolveColorRef(theme, ref, "mark", surface.palette);
     if (shown === undefined) continue;
     const ratio = contrastOn(surface, shown.color);
     if (ratio < needed) continue;

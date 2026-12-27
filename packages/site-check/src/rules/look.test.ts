@@ -1,6 +1,12 @@
 import { testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, type CatalogueComponent } from "@webforge/site-components/catalogue-data";
-import { contrastRatio, inverseColors, themePreset } from "@webforge/themes";
+import {
+  contrastRatio,
+  hexOf,
+  inverseColors,
+  resolveColorRef,
+  themePreset,
+} from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { findIn } from "../test-site.test-helper.js";
 import { contrastRule, underlinedTextRule } from "./look.js";
@@ -315,6 +321,32 @@ describe("contrast on what the text is drawn on (#670)", () => {
     // On the picture, it takes the Hero's text colour, which the overlay's warning measures (HH-3):
     // nothing here for either Hero's elements.
     expect(found.filter(({ place }) => place.kind === "element")).toEqual([]);
+  });
+
+  it("measures one of the person's colours in a Reversed section fitted as text, as chosen behind it (#2946)", () => {
+    const { passing } = themeWithLightAccent();
+    // On reversed sections' dark surface this can't be read as it is.
+    const navy = { id: "navy", name: "Navy", color: { l: 0.3, c: 0.12, h: 260 } };
+    const theme = { ...passing, ownColors: [navy] };
+    const inBand = (props: Record<string, unknown>) =>
+      findIn(
+        contrastRule,
+        testSite(
+          [
+            testNode("Section", "band", {
+              colors: "inverse",
+              content: [testNode("Heading", "h", { text: "Fresh", size: "large", ...props })],
+            }),
+          ],
+          { theme },
+        ),
+      );
+    expect(inBand({ color: "own-navy" })).toEqual([]);
+    // Pale blue reads on it as chosen, and wouldn't on the lighter one text has there.
+    const pale = { size: "small", color: "[#9aa5c4]" };
+    expect(inBand({ ...pale, lookBackground: "own-navy" })).toEqual([]);
+    const lighter = resolveColorRef(theme, "own-navy", "mark", "inverse")?.color ?? navy.color;
+    expect(inBand({ ...pale, lookBackground: `[${hexOf(lighter)}]` })).toHaveLength(1);
   });
 
   it("measures an element's text on its own Appearance background", () => {

@@ -67,3 +67,14 @@ The product owner's decision (option B of [product/18](../../research/product/18
 3. **The picker offers the site's other one-offs,** read from the site itself (`oneOffColours` in `@webforge/model`), so a colour used before is used again without its code typed again. Nothing new is stored: a colour the business wants to reuse by name belongs in the theme (TC-1a, above).
 4. **The principle stops at colour:** spacing, sizes and corners stay design tokens in Simple mode (F-ED-4).
 5. **A one-off becomes one of the person's colours** (TC-3, #1221): the Edit panel's colour field offers it the second time the same one-off is used, and for any one-off when asked, from the field or the picker. Saying yes adds it to `ownColors`, named, and rewrites every use across the site to `own-<id>`, each keeping its opacity (`rewriteOneOffUses` in `@webforge/model`), in the same step as the theme change, so one undo reverses it all. A use in a Reversed section then follows that colour's reversed value, as every use of the person's colours does.
+
+## Amendment, 27 Dec 2026 (#2946)
+
+The product owner's decision (26 Dec 2026): in a reversed section, one of the person's own colours used as a background shows exactly as chosen. This changes TC-1a's third point, where one value served both uses, fitted to Surface alone.
+
+1. **What a colour is drawn as decides its value there.** `resolveColorRef` and `ownColorOf` have to be told: a `mark` (text, an icon, a border) or a `ground` (a background, a background when hovered, a gradient's end).
+   - A mark is fitted to all three of the section's surfaces at 3:1, as `ownColorIssues` measures it, by its lightness alone; to Surface alone where no lightness suits all three; and is as chosen where none suits that.
+   - A ground is as chosen, on the page and reversed. The text on it is what has to be read.
+   - A shade is the same for both: it has a lightness of its own.
+2. **The theme's CSS** has a variable for each: `--wf-color-own-<id>` for a mark, and `--wf-ground-own-<id>`, which the classes `bg-`, `from-` and `to-` read (Tailwind's `--background-color-*`). A site's own CSS and components get the same from those classes; one that reads `--wf-color-own-<id>` itself gets the fitted colour, as before.
+3. **Nothing stored changes.** The values are worked out at each preview and export.

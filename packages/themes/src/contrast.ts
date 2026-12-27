@@ -153,14 +153,14 @@ export type OwnColorIssue = {
 /**
  * The person's own colours that fail WCAG AA on a surface (TC-1a, #1217), measured as the brand
  * colours other than the main one are: as large text, 3:1, on every surface, in the page's colours
- * and in reversed sections' (their value there worked out from each, `reversedOwnColor`). An empty
+ * and in reversed sections' (each as a mark there, `ownColorOf`). An empty
  * list: every one passes, or the theme has none.
  */
 export function ownColorIssues(tokens: ThemeTokens): OwnColorIssue[] {
   return (["colors", "inverse"] as const).flatMap((palette) => {
     const colors = shownColors(tokens, palette);
     return (tokens.ownColors ?? []).flatMap(({ id }) => {
-      const color = ownColorOf(tokens, id, palette);
+      const color = ownColorOf(tokens, id, "mark", palette);
       if (color === undefined) return [];
       return SURFACES.flatMap((background) => {
         const ratio = contrastRatio(color, colors[background]);
@@ -213,7 +213,7 @@ export function overlayContrast(tokens: ThemeTokens, overlay: SectionOverlay): n
       : [colors.neutral, colors["neutral-content"]];
   const over = oklchToSrgb(ground);
   const inks = (overlay.text ?? [undefined]).map((ref) => {
-    const set = ref === undefined ? undefined : resolveColorRef(tokens, ref, palette);
+    const set = ref === undefined ? undefined : resolveColorRef(tokens, ref, "mark", palette);
     return set ?? { color: own, opacity: 1 };
   });
   return Math.min(

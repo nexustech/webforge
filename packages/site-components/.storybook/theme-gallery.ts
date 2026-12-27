@@ -4,11 +4,15 @@ import { join } from "node:path";
 import type { ThemeTokens } from "@webforge/model";
 import { type FontFace, fontFacesFor, THEME_PRESETS, themeCss } from "@webforge/themes";
 import type { Plugin } from "vite";
+import { OWN_COLOURS_THEME } from "../src/stories/own-colours-theme.js";
 
-/** Where each preset's stylesheet and the fonts they use are written (ignored by git). */
+/** The themes a stylesheet is written for: every preset, and one with colours of the person's own. */
+const THEMES: readonly ThemeTokens[] = [...THEME_PRESETS, OWN_COLOURS_THEME];
+
+/** Where each theme's stylesheet and the fonts they use are written (ignored by git). */
 const THEMES_DIR = join(import.meta.dirname, "themes");
 
-/** The module the theme stories import: each preset's compiled CSS, by preset name. */
+/** The module the theme stories import: each theme's compiled CSS, by preset name. */
 const MODULE = "virtual:webforge-theme-css";
 
 /** The module the preview imports (2.16): a loader of each preset's compiled CSS, by name. */
@@ -53,7 +57,7 @@ function stylesheet(preset: ThemeTokens, sources: readonly string[]): string {
 }
 
 /**
- * Writes a stylesheet for each preset into `themes/`, with the font files it uses beside it: the
+ * Writes a stylesheet for each of {@link THEMES} into `themes/`, with the font files it uses beside it: the
  * theme stories (2.13) show a whole page in each, in an iframe of its own, and every other story
  * is shown in the preset the toolbar chooses (2.16), as a theme's `@theme` settings (fonts,
  * spacing, type scale) apply to the whole page they're in.
@@ -66,7 +70,7 @@ export function writeThemeStylesheets(): void {
     .split("\n")
     .filter((line) => line.startsWith("@source"))
     .map((line) => line.replace('"../src', '"../../src'));
-  for (const preset of THEME_PRESETS) {
+  for (const preset of THEMES) {
     for (const face of fontFacesFor(preset)) {
       copyFileSync(
         fromPipeline.resolve(`${face.package}/files/${face.file}`),
@@ -83,7 +87,7 @@ export function writeThemeStylesheets(): void {
  * `virtual:webforge-theme-css/lazy` a loader for each, so a story loads only its own (2.16).
  */
 export function themeGallery(): Plugin {
-  const names = THEME_PRESETS.map((preset) => preset.preset);
+  const names = THEMES.map((preset) => preset.preset);
   const path = (name: string) =>
     JSON.stringify(`${join(THEMES_DIR, `${name}.css`).replaceAll("\\", "/")}?inline`);
   return {
