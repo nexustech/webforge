@@ -1,6 +1,6 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
-import { useBox } from "../box-text.js";
+import { useBox, useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -107,6 +107,7 @@ function PricingPlanView({
 }) {
   const { layout, hover } = usePricingItems();
   const box = useBox();
+  const faded = useFaded();
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (
@@ -123,7 +124,7 @@ function PricingPlanView({
   const amount = (size: string) => (
     <p>
       <span className={`${size} font-bold`}>{price}</span>{" "}
-      <span className="text-sm opacity-80">{period}</span>
+      <span className={faded("text-sm")}>{period}</span>
     </p>
   );
   if (layout === "list") {

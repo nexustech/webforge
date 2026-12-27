@@ -1,9 +1,9 @@
 import { refusal, t } from "@webforge/i18n";
 import { anchorFrom, type NodeAdvanced, type SiteDoc, siteToSnapshot } from "@webforge/model";
-import { appearanceClassGroups } from "@webforge/site-components";
+import { itemClassGroups } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
-import type { ItemCssApi } from "../editor/item-css.js";
+import { classNames, groupsDrawn, type ItemCssApi } from "../editor/item-css.js";
 import { elementName } from "../editor/labels.js";
 import { classesOfHtml, siteSelectors } from "../editor/site-css.js";
 
@@ -139,6 +139,19 @@ function rootClasses(html: string): Set<string> {
   return new Set(classesOfHtml(tag));
 }
 
+/**
+ * Whether a Background's `classes` give the text on it another colour than the page's (#2974), which
+ * the cards, form fields and tabs inside are told of, so each keeps one that can be read.
+ */
+const tellsInside = (classes: string): boolean =>
+  classNames(classes).some((name) => /(?:^|:)text-(?!base-)[a-z]+-content!$/.test(name));
+
+/** Whether something in the element in `html` draws in a text colour it was told of. */
+const isTold = (html: string): boolean =>
+  classesOfHtml(html).some((name) =>
+    /(?:^|:)(?:text-(?:base-content|inherit)|\[--btn-rest-fg:currentColor\])$/.test(name),
+  );
+
 /** What *Move this look to CSS* did. */
 export type Moved =
   | { readonly caret: number; readonly moved: number; readonly kept: number }
@@ -157,8 +170,8 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   if (target === undefined) return { refused: t("stylesheet.target.none") };
   const { pageId } = session.ui.getState();
   const site = session.history.document.getState();
-  const groups = appearanceClassGroups(target.node.props);
-  if (groups.length === 0) return { refused: refusal("stylesheet.move.nothing") };
+  const all = itemClassGroups(target.node.props);
+  if (all.length === 0) return { refused: refusal("stylesheet.move.nothing") };
   const answer = await api.itemHtml({
     snapshot: siteToSnapshot(site, new Map()),
     sizes: {},
@@ -169,12 +182,16 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
     return { refused: t("stylesheet.move.failed") };
   }
   const onElement = rootClasses(answer.html);
-  const split = (classes: string) => classes.split(/\s+/).filter((name) => name !== "");
-  const movable = groups.filter((group) =>
-    split(group.classes).every((name) => onElement.has(name)),
+  const groups = groupsDrawn(all, new Set(classesOfHtml(answer.html)));
+  const told = isTold(answer.html);
+  const movable = groups.filter(
+    (group) =>
+      classNames(group.classes).every((name) => onElement.has(name)) &&
+      // Its Background also tells what's inside which text colour to keep, as a rule can't.
+      !(told && tellsInside(group.classes)),
   );
   if (movable.length === 0) return { refused: refusal("stylesheet.move.inside") };
-  const classes = [...new Set(movable.flatMap((group) => split(group.classes)))];
+  const classes = [...new Set(movable.flatMap((group) => classNames(group.classes)))];
   const compiled = await api.classCss(site.theme, classes);
   if (compiled.status === "failed") return { refused: t("stylesheet.move.failed") };
   const className = await newClassFor(session, target, site, api);

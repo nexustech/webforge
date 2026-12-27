@@ -205,6 +205,44 @@ describe("moveLookToCss (CT-8)", () => {
     expect(node("hours")?.props.lookOpacity).toBeUndefined();
   });
 
+  it("moves a Background with the text colour that goes with it, as one setting (#2974)", async () => {
+    const TEXT = "text-primary-content! wf-links-as-text";
+    const move = async (rootClass: string) => {
+      const { session, node, css } = setUp([heading("hours", { lookBackground: "primary" })]);
+      session.select("hours");
+      const known = `bg-primary! ${TEXT}`.split(" ");
+      const done = await moveLookToCss(session, worker(rootClass, known));
+      return { done, css: css(), left: node("hours")?.props.lookBackground };
+    };
+    const all = await move(`bg-primary! ${TEXT}`);
+    expect(all).toMatchObject({ done: { moved: 1, kept: 0 }, left: undefined });
+    expect(all.css.match(/--set/g)).toHaveLength(3);
+
+    // Its place left the text's colour out: a Text colour was chosen round it.
+    const without = await move("bg-primary! wf-links-as-text");
+    expect(without).toMatchObject({ done: { moved: 1, kept: 0 }, left: undefined });
+    expect(without.css.match(/--set/g)).toHaveLength(2);
+  });
+
+  it("leaves a Background whose text colour something inside was told of (#2974)", async () => {
+    const { session, node } = setUp([
+      heading("hours", { lookBackground: "primary", lookOpacity: "50" }),
+    ]);
+    session.select("hours");
+    const root = "bg-primary! text-primary-content! wf-links-as-text opacity-50!";
+    const inner = worker(root, root.split(" "));
+    const done = await moveLookToCss(session, {
+      ...inner,
+      itemHtml: async () => ({
+        status: "html" as const,
+        html: `<div class="${root}"><p class="bg-base-200 text-base-content">Monday</p></div>`,
+      }),
+    });
+    expect(done).toMatchObject({ moved: 1, kept: 1 });
+    expect(node("hours")?.props.lookBackground).toBe("primary");
+    expect(node("hours")?.props.lookOpacity).toBeUndefined();
+  });
+
   it("says when there's no look of its own to move", async () => {
     const { session, labels } = setUp([heading("hours")]);
     session.select("hours");

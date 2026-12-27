@@ -3,7 +3,7 @@ export {
   APPEARANCE_FIELDS,
   APPEARANCE_GROUP,
   appearanceBoxClasses,
-  appearanceClassGroups,
+  type ClassGroup,
   STYLE_GROUPS,
 } from "./appearance.js";
 export { backToTopHtml } from "./back-to-top.js";
@@ -132,3 +132,4 @@ export { withStoredComponents } from "./stored-component.js";
 export { storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export { type ColourUse, colourUseOf } from "./text-colour-fields.js";
+export { itemClassGroups } from "./text-on-background.js";

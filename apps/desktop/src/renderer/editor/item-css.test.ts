@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { type ItemCssApi, itemCssOf, tokensIn } from "./item-css.js";
+import { groupsDrawn, type ItemCssApi, itemCssOf, tokensIn } from "./item-css.js";
 
 /** The canvas styles worker, answering with `html` and a rule for each class but `none`. */
 function fakeApi(html: string | null | "failed"): ItemCssApi {
@@ -57,6 +57,34 @@ describe("itemCssOf (3.14)", () => {
     expect(await itemCssOf(site, page, "hero", fakeApi(""))).toEqual({ status: "hidden" });
     expect(await itemCssOf(site, page, "hero", fakeApi(null))).toEqual({ status: "failed" });
     expect(await itemCssOf(site, page, "hero", fakeApi("failed"))).toEqual({ status: "failed" });
+  });
+});
+
+describe("groupsDrawn (#2974)", () => {
+  const groups = [
+    { field: "lookBackground", classes: "bg-primary!", fromLook: true },
+    { field: "lookOpacity", classes: "opacity-50!" },
+    { field: "lookBackground", classes: "text-primary-content!", byPlace: true },
+    { field: "lookBackground", classes: "wf-links-as-text", byPlace: true },
+  ] as const;
+
+  it("puts the text's colour with the Background it goes with", () => {
+    const drawn = new Set(["bg-primary!", "text-primary-content!", "wf-links-as-text"]);
+    expect(groupsDrawn(groups, drawn)).toEqual([
+      {
+        field: "lookBackground",
+        classes: "bg-primary! text-primary-content! wf-links-as-text",
+        fromLook: true,
+      },
+      { field: "lookOpacity", classes: "opacity-50!" },
+    ]);
+  });
+
+  it("leaves out what the item's place did, never a control's own classes", () => {
+    expect(groupsDrawn(groups, new Set()).map(({ classes }) => classes)).toEqual([
+      "bg-primary!",
+      "opacity-50!",
+    ]);
   });
 });
 

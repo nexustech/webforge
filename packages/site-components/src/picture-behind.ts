@@ -36,3 +36,21 @@ export function drawsPictureBehind(
       imageValueSchema.safeParse(values[field]).success,
   );
 }
+
+/**
+ * Whether `component`, with `values`, covers its Background with a picture's ground (#2974): it
+ * {@link drawsPictureBehind} its content, or has the layout for one, whose overlay is drawn without
+ * a picture too (the Hero's *Image behind the text*). Its text is then the overlay's to colour.
+ */
+export function coversBackground(
+  component: Behind,
+  values: Readonly<Record<string, unknown>>,
+): boolean {
+  const variant = values.variant ?? component.defaults?.variant;
+  return (
+    drawsPictureBehind(component, values) ||
+    (component.pictureBehind ?? []).some(
+      ({ variants }) => typeof variant === "string" && variants?.includes(variant) === true,
+    )
+  );
+}

@@ -16,10 +16,12 @@ import {
   appearanceTextClasses,
   DIALOG_ELEMENT_FIELDS,
   DIALOG_FIELDS,
+  hasHoverColour,
+  hasOwnBackground,
 } from "./appearance.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { textValue } from "./bindings.js";
-import { ElementBoxText } from "./box-text.js";
+import { ElementBoxText, textAround } from "./box-text.js";
 import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
 import type { BusinessFact, When } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
@@ -28,6 +30,7 @@ import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
+import { PAGE_TEXT, textOnBackgroundClasses } from "./text-on-background.js";
 import { PageHeadingHere, SectionTitleAppearance } from "./typography.js";
 
 /** The longest name an option group may have (UX-13), in characters. */
@@ -143,6 +146,11 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
    * root (2.22b): the Button's button, not the row that aligns it. Only these are searched.
    */
   readonly lookTarget?: boolean;
+  /**
+   * An element whose text has a colour of its own, whatever the text around it has: a Button's
+   * label. A Text colour chosen round it doesn't reach its text, so its Background still sets it.
+   */
+  readonly ownText?: true;
 };
 
 /** `value`, or with `one` applied to each device's value if it is set per device (F-ED-4). */
@@ -376,7 +384,15 @@ function build<const F extends Fields, const Variant extends string = never>(
   spec: ComponentSpec<F, Variant>,
   framed: boolean,
 ): ComponentDef {
-  const { variants, render, textStyle, behaviours, lookTarget = false, ...def } = spec;
+  const {
+    variants,
+    render,
+    textStyle,
+    behaviours,
+    lookTarget = false,
+    ownText = false,
+    ...def
+  } = spec;
   const name = def.label.trim() === "" ? "A component" : `'${def.label}'`;
   function fail(problem: string): never {
     throw new Error(`${name} ${problem}`);
@@ -538,7 +554,17 @@ function build<const F extends Fields, const Variant extends string = never>(
         context: props.context,
       });
       if (!appearance) return output;
-      const classes = [appearanceTextClasses(values), appearanceBoxClasses(values)]
+      const classes = [
+        appearanceTextClasses(values),
+        appearanceBoxClasses(values),
+        hasOwnBackground(values) || hasHoverColour(values)
+          ? textOnBackgroundClasses(
+              values,
+              ownText ? PAGE_TEXT : textAround(),
+              !ownText && def.graphic !== true,
+            )
+          : "",
+      ]
         .filter((part) => part !== "")
         .join(" ");
       return withAppearance(output, values, classes, lookTarget);

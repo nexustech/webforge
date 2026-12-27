@@ -1,5 +1,5 @@
+import { IconButton } from "./icon-button.js";
 import { StrokeIcon } from "./stroke-icon.js";
-import { BUTTON_CLASSES } from "./typography.js";
 
 const PAUSE_ICON = "M8 5v14M16 5v14";
 const PLAY_ICON = "M7 4v16l13-8z";
@@ -38,9 +38,8 @@ export function PauseButton({
 }) {
   const classes = ICON_CLASSES[group];
   return (
-    <button
-      type="button"
-      className={BUTTON_CLASSES.iconSmall}
+    <IconButton
+      size="small"
       {...{ [attribute]: "" }}
       data-label-stop={stopLabel}
       data-label-start={startLabel}
@@ -52,6 +51,6 @@ export function PauseButton({
       <span className={classes.stopped}>
         <StrokeIcon path={PLAY_ICON} />
       </span>
-    </button>
+    </IconButton>
   );
 }

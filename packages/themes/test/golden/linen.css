@@ -426,6 +426,10 @@
   background-color: var(--wf-turn, var(--color-base-200)) !important;
   color: var(--wf-turn-text, var(--color-base-content));
 }
+@utility wf-links-as-text {
+  --wf-link-color: currentColor !important;
+  --wf-link-decoration: underline !important;
+}
 @layer utilities {
   :is(h1, h2, h3, h4, h5, h6).font-heading {
     font-variant-caps: all-small-caps;

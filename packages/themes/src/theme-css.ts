@@ -5,6 +5,7 @@ import {
   DEFAULT_THEME,
   type FontRef,
   INVERSE_THEME,
+  LINKS_AS_TEXT_CLASS,
   type Oklch,
   OWN_COLOR_PREFIX,
   SHADE_STEPS,
@@ -422,6 +423,20 @@ function buttonRules(tokens: ThemeTokens): string[] {
 }
 
 /**
+ * What makes the links of an item with a Background take its text's colour, underlined whatever the
+ * theme says, as nothing else tells one from the text around it (WCAG 1.4.1): the theme's own link
+ * colour is Brand, which can't be read on every Background (#2974). A utility, so it's in the
+ * stylesheet only where a page has such an item. Marked to win: a reversed section's own rule, which
+ * is in no layer, sets the link colour on the same element.
+ */
+const LINKS_AS_TEXT_RULE = [
+  `@utility ${LINKS_AS_TEXT_CLASS} {`,
+  "  --wf-link-color: currentColor !important;",
+  "  --wf-link-decoration: underline !important;",
+  "}",
+] as const;
+
+/**
  * Cards that take the theme's colours in turn (#1641), as utilities, so they're in the stylesheet
  * only where a page has such a row: a site without one exports as it did.
  * - The row (`wf-card-turns`) gives each of its cards that takes a turn (`wf-turned-card`) its two
@@ -679,6 +694,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "}",
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
+    ...LINKS_AS_TEXT_RULE,
     ...styleRules(tokens, [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])]),
   ].join("\n");
 }

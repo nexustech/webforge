@@ -1,14 +1,13 @@
 import { type PageId, type SiteDoc, siteToSnapshot } from "@webforge/model";
+import type { ClassGroup as AppearanceGroup } from "@webforge/site-components";
 import type { CanvasApi } from "../../shared/ipc/canvas.js";
 import { classesOfHtml } from "./site-css.js";
 
 /** At most this many classes in one `classCss` call (`MAX_CLASS_CSS`). */
 const CLASSES_PER_CALL = 200;
 
-/** One Appearance control's classes on an item, as the control set them (`appearanceClassGroups`). */
-export type ClassGroup = {
-  readonly field: string;
-  readonly classes: string;
+/** One Appearance control's classes on an item, as the control set them (`itemClassGroups`). */
+export type ClassGroup = AppearanceGroup & {
   /** Set by its kind's look in the theme (3.12), not by the item itself. */
   readonly fromLook?: boolean;
 };
@@ -70,6 +69,32 @@ export async function itemCssOf(
     });
   }
   return { status: "ready", html: answer.html, rules };
+}
+
+/** The class names in `classes`, written as an attribute holds them. */
+export const classNames = (classes: string): string[] =>
+  classes.split(/\s+/).filter((name) => name !== "");
+
+/**
+ * `groups` as an item whose own markup has the classes `drawn` shows them: without those its place
+ * left out (`byPlace`), and one for each control.
+ */
+export function groupsDrawn(
+  groups: readonly ClassGroup[],
+  drawn: ReadonlySet<string>,
+): readonly ClassGroup[] {
+  const byField = new Map<string, ClassGroup>();
+  for (const group of groups) {
+    if (group.byPlace === true && !classNames(group.classes).every((name) => drawn.has(name))) {
+      continue;
+    }
+    const before = byField.get(group.field);
+    byField.set(
+      group.field,
+      before === undefined ? group : { ...before, classes: `${before.classes} ${group.classes}` },
+    );
+  }
+  return [...byField.values()];
 }
 
 /** The theme tokens `css` uses: `--color-primary` for `var(--color-primary)`, once each. */

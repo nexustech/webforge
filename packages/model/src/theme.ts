@@ -221,6 +221,13 @@ export const CARD_TURNS_CLASS = "wf-card-turns";
 export const TURNED_CARD_CLASS = "wf-turned-card";
 
 /**
+ * The class that draws an item's links in its text's colour, underlined (#2974): on a Background in
+ * a theme colour, where the theme's link colour, Brand, may not be readable. The theme's stylesheet
+ * says how.
+ */
+export const LINKS_AS_TEXT_CLASS = "wf-links-as-text";
+
+/**
  * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
  * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).
  */

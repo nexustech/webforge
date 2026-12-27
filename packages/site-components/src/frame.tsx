@@ -34,7 +34,7 @@ import {
   SECTION_ENTRANCE_FIELDS,
   sectionEntrance,
 } from "./motion.js";
-import { drawsPictureBehind } from "./picture-behind.js";
+import { coversBackground, drawsPictureBehind } from "./picture-behind.js";
 import type {
   DefaultsOf,
   FieldDef,
@@ -43,6 +43,7 @@ import type {
   SpareHeight,
   ValuesOf,
 } from "./schema.js";
+import { textOnBackgroundClasses } from "./text-on-background.js";
 import {
   PageHeadingHere,
   SectionSubtitleAppearance,
@@ -527,11 +528,14 @@ export function defineSection<const F extends Fields, const Variant extends stri
           ? { "data-wf-fills": "" }
           : {};
       const ownFrame = frame(values, place);
+      // Its Background is under a picture's overlay, which its text goes with (#2974).
+      const covered = coversBackground({ pictureBehind, defaults: rest.defaults }, stored);
       const classes = [
         `site-${name}`,
         ownFrame,
         `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
+        covered ? "" : textOnBackgroundClasses(stored),
         backgroundClasses(stored),
         // It takes the height left over on a page shorter than the window (#2809).
         props.context.spareHeight?.section === props.id
@@ -568,9 +572,10 @@ export function defineSection<const F extends Fields, const Variant extends stri
               {/* Its title is the page's main heading where it has none of its own (#1173). */}
               <PageHeadingHere value={props.id === props.context.pageHeading}>
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
-                  {/* What the boxes in it need: the text colour its frame or its picture sets (#2965). */}
+                  {/* What the boxes in it need: the text colour it has (#2965, #2974). */}
                   <SectionBoxText
                     text={sectionTextColour(frameText(ownFrame), stored)}
+                    picture={covered}
                     values={stored}
                   >
                     <TextGroundContext value={textGround}>{render(props)}</TextGroundContext>
