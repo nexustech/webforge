@@ -505,8 +505,9 @@ const pxClassesOfList = new WeakMap<
 >();
 
 /**
- * The classes `nodes`' sides set in px draw with (C4a), found from their `box` fields with no
- * render, so at every change: hidden elements' too, as the canvas shows them.
+ * The classes `nodes`' sides set in px draw with (C4a), and those that follow a padding
+ * (`followsPadding`), found from their `box` fields with no render, so at every change: hidden
+ * elements' too, as the canvas shows them.
  */
 function listPxClasses(
   nodes: readonly NodeDoc[],
@@ -525,6 +526,9 @@ function listPxClasses(
         for (const each of boxFieldClasses(field.property, node.props[name])) {
           if (each.endsWith("px]") || each.endsWith("px)]")) found.add(each);
         }
+      }
+      for (const each of def.followsPadding?.({ ...def.defaults, ...node.props }) ?? []) {
+        found.add(each);
       }
     },
     { includeHidden: true },

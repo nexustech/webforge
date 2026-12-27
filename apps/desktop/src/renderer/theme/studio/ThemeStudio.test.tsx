@@ -3,6 +3,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
+import { focusByKey } from "@webforge/editor-ui/testing";
 import { t } from "@webforge/i18n";
 import {
   DEFAULT_THEME,
@@ -508,7 +509,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     expect(reset().getAttribute("aria-disabled")).toBe("false");
     // Available, its tooltip says what it does alone.
     await act(async () => {
-      reset().focus();
+      focusByKey(reset());
     });
     expect((await screen.findByRole("tooltip")).textContent).toBe(
       t("theme.components.resetHelp", { item: "Button" }),
