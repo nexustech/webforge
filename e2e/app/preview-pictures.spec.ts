@@ -1,9 +1,10 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import type { NodeDoc, SharedSectionId } from "@webforge/model";
-import { addShopPicture, blogSite, SHOP } from "./blog-site.js";
+import { blogSite } from "./blog-site.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { hoverUntilShown } from "./hover.js";
+import { addShopPicture, SHOP } from "./shop-front.js";
 import { expect, test } from "./test.js";
 
 // The previews of the site's own items show its pictures (#2837): Style This…'s, and a shared

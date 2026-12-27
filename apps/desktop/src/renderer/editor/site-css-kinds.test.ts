@@ -1,4 +1,5 @@
-import { mediaIdSchema, type NodeDoc, type SiteCollection, type SiteDoc } from "@webforge/model";
+import { mediaIdSchema, type NodeDoc, type SiteCollection } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import {
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
@@ -11,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { canvasSettingsContext, shownPostContext } from "../site-settings/index.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { classesOfHtml, siteClasses, siteSelectors } from "./site-css.js";
+import { classesOfHtml, idsOfHtml, siteClasses, siteSelectors } from "./site-css.js";
 
 // The canvas's CSS has the classes of whatever an element can show there (#2955): every kind in the
 // library, drawn as the canvas draws it with each part of its context filled in and left empty,
@@ -124,24 +125,13 @@ function drawnAs(type: string): NodeDoc[] {
       // Its layouts too, a field most sections have, each with its own.
       .filter(([name]) => name === "variant" || (KINDS_WITH.get(name) ?? 0) <= 10)
       .flatMap(([name, field]) =>
-        choicesOf(field).map((value) => node(`${name}-${String(value)}`, { [name]: value })),
+        choicesOf(field)
+          // As added already.
+          .filter((value) => value !== def.defaults[name])
+          .map((value) => node(`${name}-${String(value)}`, { [name]: value })),
       ),
   ];
 }
-
-/** A site with `nodes` on its home page, or in its Header or Footer, and nothing else. */
-function siteOf(nodes: NodeDoc[], place: string): SiteDoc {
-  const site = starterSite();
-  site.layout.header = [];
-  site.layout.footer = [];
-  for (const page of Object.values(site.pages)) page.doc.content = [];
-  const home = site.pages[site.homePageId];
-  if (place === "layout") site.layout.header = nodes;
-  else if (home !== undefined) home.doc.content = nodes;
-  return site;
-}
-
-const idsOf = (html: string) => [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
 
 describe("every kind in the library, alone on a site (#2955)", () => {
   const contexts = canvasContexts();
@@ -150,16 +140,19 @@ describe("every kind in the library, alone on a site (#2955)", () => {
     const ids = drawnAs("LatestPosts").map((node) => node.props.id);
 
     expect(ids).toEqual(
-      expect.arrayContaining(["as-added", "variant-list", "showPicture-false", "allPosts-true"]),
+      expect.arrayContaining(["as-added", "variant-list", "showPicture-false", "allPosts-false"]),
     );
   });
 
   it.each(Object.keys(siteLibrary.components))("%s has its classes, and no other id", (type) => {
     const nodes = drawnAs(type);
-    const site = siteOf(nodes, siteLibrary.components[type]?.place ?? "");
+    const inLayout = siteLibrary.components[type]?.place === "layout";
+    const site = inLayout
+      ? testSite([], { layout: { header: nodes, footer: [] } })
+      : testSite(nodes);
     const session = sessionWith(site);
     const collected = new Set(siteClasses(site, session));
-    const ids = new Set<string | undefined>(["main"]);
+    const ids = new Set(["main"]);
     const missing: string[] = [];
     for (const [index, node] of nodes.entries()) {
       for (const [when, context] of Object.entries(contexts)) {
@@ -167,7 +160,7 @@ describe("every kind in the library, alone on a site (#2955)", () => {
         // for the Header's, whose look changes with what is around it: those in every state too.
         if (index > 0 && type !== "Header" && when !== "empty" && when !== "full") continue;
         const html = renderNodesToHtml([node], siteLibrary, context, { includeHidden: true });
-        for (const id of idsOf(html)) ids.add(id);
+        for (const id of idsOfHtml(html)) ids.add(id);
         for (const name of new Set(classesOfHtml(html))) {
           if (!collected.has(name)) missing.push(`${node.props.id}, ${when}: ${name}`);
         }

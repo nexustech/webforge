@@ -123,9 +123,6 @@ const PLACEHOLDER_POST: Readonly<Record<string, ItemValue>> = {
   tags: { kind: "tags", tags: [{ name: "Tag", path: "blog/tag/tag" }] },
 };
 
-/** How many posts the collected classes' Blog has: more than one of its pages lists. */
-const PLACEHOLDER_POSTS = POSTS_PER_PAGE + 1;
-
 /** A Blog of `count` posts, all {@link PLACEHOLDER_POST}. */
 const blogOf = (count: number): SiteCollection => ({
   id: "blog",
@@ -139,37 +136,13 @@ const blogOf = (count: number): SiteCollection => ({
 });
 
 /**
- * The parts the canvas sets that both contexts below leave as {@link EDITOR_RENDER_CONTEXT} has
- * them, or out, as none changes a class but by a way of its own:
- *
- * - `siteText` and `language` change words only;
- * - `link` and `href` change where a link goes, never how it looks;
- * - `previews` mark an element with an attribute, which the canvas's own CSS styles;
- * - `pageHeading` changes a title's tag, not its classes;
- * - `looks` are the site's own, added as each list is collected (`listCollect`);
- * - `striped` and `ownMargins` only decide which section takes a short page's spare height, whose
- *   classes only the export draws;
- * - `drawing`: the classes in what the site's own components drew come with it (`DrawnClasses`).
- */
-type PartLeftAlone =
-  | "siteText"
-  | "language"
-  | "link"
-  | "href"
-  | "previews"
-  | "pageHeading"
-  | "looks"
-  | "striped"
-  | "ownMargins"
-  | "drawing";
-
-/**
  * Each part of what the canvas draws the site with, `filled` in and `empty`: what an element shows
- * with it and without (#371, #2955). Left out of either, that context hasn't the part. A part added
- * to what the canvas sets fails to compile until it's here, or among {@link PartLeftAlone} with why.
+ * with it and without (#371, #2955). A side left out has the part as {@link EDITOR_RENDER_CONTEXT}
+ * has it, if at all; the last parts leave out both, with why they change no class here. A part added
+ * to what the canvas sets fails to compile until it's in this table.
  */
 const PARTS: {
-  readonly [Part in Exclude<CanvasContextPart, PartLeftAlone>]: {
+  readonly [Part in CanvasContextPart]: {
     readonly filled?: RenderContext[Part];
     readonly empty?: RenderContext[Part];
   };
@@ -215,11 +188,28 @@ const PARTS: {
     empty: [],
   },
   pageLinks: { filled: [{ label: "Page", href: "#", current: true }] },
-  posts: { filled: () => blogOf(PLACEHOLDER_POSTS), empty: () => blogOf(0) },
+  // More posts than one of the Blog's own pages lists, so it links to the older ones.
+  posts: { filled: () => blogOf(POSTS_PER_PAGE + 1), empty: () => blogOf(0) },
   // On a post, and on a page that isn't one, where what is bound to a post shows its own text.
   item: { filled: (field) => PLACEHOLDER_POST[field] },
   emptyItem: { filled: () => "" },
   pageAddress: { filled: "https://example.com" },
+  // Words, and where a link goes: never how either looks.
+  siteText: {},
+  language: {},
+  link: {},
+  href: {},
+  // An attribute on an element, which the canvas's own CSS styles.
+  previews: {},
+  // A title's tag, not its classes.
+  pageHeading: {},
+  // The site's own, added as each list is collected (`listCollect`).
+  looks: {},
+  // Which section takes a short page's spare height, whose classes only the export draws.
+  striped: {},
+  ownMargins: {},
+  // The classes in what the site's own components drew come with it (`DrawnClasses`).
+  drawing: {},
 };
 
 /** The editor's context with {@link PARTS} as `side` has them. */
@@ -284,7 +274,7 @@ export const cssCandidates = (classes: readonly string[]): string[] =>
   [...new Set(classes)].filter((name) => name.length <= CANDIDATE_LENGTH_MAX).sort();
 
 /** The ids in static `html`, in order. */
-const idsOfHtml = (html: string): string[] =>
+export const idsOfHtml = (html: string): string[] =>
   [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
 
 /**

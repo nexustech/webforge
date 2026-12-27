@@ -106,8 +106,9 @@ test.describe("site CSS on the canvas", () => {
     test("a Latest posts alone on its page looks as it does on the site", async () => {
       const card = canvas().locator(".site-post-card");
       const title = card.getByRole("heading", { name: "Our spring menu" });
-      await expect(title).toHaveCSS("font-size", "20px");
-      await expect(title).toHaveCSS("font-weight", "700");
+      // The theme's level 4 heading.
+      await expect(title).toHaveCSS("font-size", "18px");
+      await expect(title).toHaveCSS("font-weight", "600");
 
       // The picture fills its column, cut to 3:2.
       const shape = () =>

@@ -1,37 +1,9 @@
-import { type CollectionId, type MediaId, newCollection, type PageId } from "@webforge/model";
-import { heroPhoto } from "@webforge/test-utils";
+import { type CollectionId, newCollection, type PageId } from "@webforge/model";
+import { addShopPicture, SHOP } from "./shop-front.js";
 import type { SiteFile } from "./test.js";
-
-/** The shop's picture, in Media with {@link addShopPicture}. */
-export const SHOP = "shop" as MediaId;
 
 const BLOG = "blog" as CollectionId;
 const POST = "spring-menu" as PageId;
-
-/** Puts the shop's picture in the site's Media. */
-export const addShopPicture: SiteFile["build"] = (site, store) => {
-  const { hash } = store.putAsset({
-    mediaId: SHOP,
-    data: heroPhoto(),
-    mime: "image/jpeg",
-    width: 1600,
-    height: 1000,
-    originalName: "Shop front.jpg",
-  });
-  site.media = {
-    [SHOP]: {
-      id: SHOP,
-      hash,
-      name: "shop-front",
-      fileName: "Shop front.jpg",
-      kind: "image",
-      mimeType: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      alt: "Our shop front",
-    },
-  };
-};
 
 /**
  * A site with a Blog: a home page holding only a Latest posts titled "News", and one post, "Our

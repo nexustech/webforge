@@ -8,7 +8,7 @@ import type {
   SiteDoc,
 } from "@webforge/model";
 import { DEFAULT_THEME, newCollection } from "@webforge/model";
-import { testComponent, testNode } from "@webforge/model/testing";
+import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import { unusedCssRules } from "@webforge/site-check";
 import {
   type ComponentLibrary,
@@ -25,6 +25,7 @@ import {
   canvasChannels,
 } from "../../shared/ipc/canvas.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { insertPost } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { stubFrames } from "../testing/frames.test-helper.js";
 import { createEditorSession } from "./editor-session.js";
@@ -81,16 +82,6 @@ function siteWithShared(hours: Record<string, unknown> = {}): SiteDoc {
 const HOURS = "shared-hours" as SharedSectionId;
 const MAP = "shared-map" as SharedSectionId;
 
-/** The starter site with nothing on it but `node`, on its home page. */
-function siteWithOnly(node: NodeDoc): SiteDoc {
-  const site = starterSite();
-  site.layout.header = [];
-  site.layout.footer = [];
-  for (const page of Object.values(site.pages)) page.doc.content = [];
-  site.pages[site.homePageId]?.doc.content.push(node);
-  return site;
-}
-
 /** What a Latest posts draws its posts' cards with: the picture, the date, the title and its link. */
 const CARDS = [
   "site-post-card",
@@ -113,23 +104,6 @@ const blogCollection = (id: CollectionId) =>
     labels: { date: "Date", summary: "Summary", picture: "Picture", tags: "Tags" },
     design: { before: [], after: [{ type: "PostTags", props: { id: "tags" } }] },
   });
-
-/** A post of the Blog `blog`, at `slug`. */
-const postPage = (site: SiteDoc, blog: CollectionId, slug: string): PageEntry => {
-  const home = site.pages[site.homePageId];
-  if (home === undefined) throw new Error("no home page");
-  return {
-    ...home,
-    id: slug as PageId,
-    kind: "page",
-    slug,
-    folder: "blog",
-    title: slug,
-    collection: blog,
-    entry: { date: "2026-03-01" },
-    doc: { root: { props: {} }, content: [] },
-  };
-};
 
 /**
  * The canvas styled for `site`: the compiles it asks for, answered one by one with `reply`. Unless
@@ -309,7 +283,7 @@ describe("siteClasses", () => {
   ] satisfies [string, NodeDoc, string[]][])(
     "collects the classes of %s, alone on a site (#2955)",
     (_name, node, expected) => {
-      const site = siteWithOnly(node);
+      const site = testSite([node]);
 
       expect(siteClasses(site, sessionWith(site))).toEqual(expect.arrayContaining(expected));
     },
@@ -699,25 +673,24 @@ describe("connectSiteCss", () => {
 
   it("collects no list again as a post is added, or its picture chosen or removed (#2955)", () => {
     const BLOG = "blog" as CollectionId;
-    const site = siteWithOnly({ type: "LatestPosts", props: { id: "latest", title: "News" } });
+    const POST = "spring-menu" as PageId;
+    const site = testSite([{ type: "LatestPosts", props: { id: "latest", title: "News" } }]);
     site.collections[BLOG] = blogCollection(BLOG);
     const { session, compile, edit } = setup(undefined, { site });
-    const compiles = compile.mock.calls.length;
     renderNodesToHtml.mockClear();
 
     edit("Added Post", (draft) => {
-      const post = postPage(draft, BLOG, "spring-menu");
-      draft.pages[post.id] = post;
-      draft.pageOrder.push(post.id);
+      insertPost(draft, BLOG, POST, "Our spring menu", {}, "2026-03-01");
     });
     // The new post's own page alone, in each of the contexts classes are collected in.
-    const added = session.history.document.getState().pages["spring-menu" as PageId]?.doc.content;
-    expect(new Set(renderNodesToHtml.mock.calls.map(([nodes]) => nodes))).toEqual(new Set([added]));
-    expect(renderNodesToHtml.mock.calls.every(([nodes]) => nodes === added)).toBe(true);
+    const drawn = new Set(renderNodesToHtml.mock.calls.map(([nodes]) => nodes));
+    expect([...drawn]).toEqual([session.history.document.getState().pages[POST]?.doc.content]);
 
+    // Its own text may have asked for a compile; its picture asks for none.
+    const compiles = compile.mock.calls.length;
     renderNodesToHtml.mockClear();
     const choose = (entry: PageEntry["entry"]) => (draft: SiteDoc) => {
-      const post = draft.pages["spring-menu" as PageId];
+      const post = draft.pages[POST];
       if (post !== undefined) post.entry = entry;
     };
     edit("Chose picture", choose({ date: "2026-03-01", picture: "photo" as MediaId }));
@@ -1132,17 +1105,19 @@ describe("siteSelectors (6.8)", () => {
   });
 
   it("has what a Latest posts, Social links and Post tags show, and no id made up for them (#2955)", () => {
-    const site = siteWithOnly({
-      type: "Section",
-      props: {
-        id: "s",
-        content: [
-          { type: "SocialLinks", props: { id: "social" } },
-          { type: "PostTags", props: { id: "tags" } },
-        ],
+    const site = testSite([
+      {
+        type: "Section",
+        props: {
+          id: "s",
+          content: [
+            { type: "SocialLinks", props: { id: "social" } },
+            { type: "PostTags", props: { id: "tags" } },
+          ],
+        },
       },
-    });
-    site.pages[site.homePageId]?.doc.content.push({ type: "LatestPosts", props: { id: "latest" } });
+      { type: "LatestPosts", props: { id: "latest" } },
+    ]);
     const css =
       ".site-post-card {} .site-post-tags {} .site-social {} #below {} #blog {} #post-0 {} #logo {}";
 
@@ -1159,7 +1134,7 @@ describe("siteSelectors on a site with a Blog and no Latest posts of its own (#2
     unusedCssRules(css, siteSelectors(site, sessionWith(site))).map((rule) => rule.selector);
 
   it("has what the Blog's own pages show, which only the export writes", () => {
-    const site = siteWithOnly({ type: "Heading", props: { id: "heading", text: "Hello" } });
+    const site = testSite([{ type: "Heading", props: { id: "heading", text: "Hello" } }]);
     // Without a Blog, none of them is on any page.
     expect(unused(site)).toContain(".site-post-card");
     const withBlog = { ...site, collections: { [BLOG]: blogCollection(BLOG) } };
