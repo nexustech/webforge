@@ -40,6 +40,7 @@ const NOTED_BYTES = BUDGET_BYTES - 50_000;
  * `apps/desktop/src/main/first-use.ts`), or add it here with the reason.
  */
 const ALLOWED_AT_START: Readonly<Record<string, string>> = {
+  "apps/desktop": "main's own code",
   electron: "the app itself",
   "better-sqlite3": "a site's file, opened before the window",
   "electron-log": "the log file, written from main's first line",
@@ -115,33 +116,30 @@ const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
 /** A module of the bundle, by the path the bundler's own comment gives it. */
 const MODULE_PATH = /^\/\/ (\S+\/\S+)$/gm;
 
-/** What no package's path comment covers, in {@link StaticGraph.packages}. */
+/** What is in no package, in {@link StaticGraph.packages}: no path comment, or one of another kind. */
 const UNNAMED = "(no path)";
 
-/** The package the module at `path` is in, or `undefined` for a comment that is no such path. */
-function packageAt(path: string): string | undefined {
+/** The package the module at `path` is in: an npm one, Webforge's own, or the app itself. */
+function packageAt(path: string): string {
   const [, npm] = /.*\bnode_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path) ?? [];
   if (npm !== undefined) return npm;
   const [, own] = /^(?:\.\.\/)+packages\/([^/]+)\//.exec(path) ?? [];
   if (own !== undefined) return `@webforge/${own}`;
-  return path.startsWith("src/") ? MAIN_ITSELF : undefined;
+  return path.startsWith("src/") ? "apps/desktop" : UNNAMED;
 }
-
-/** Main's own code, `apps/desktop/src`, which is always there. */
-const MAIN_ITSELF = "apps/desktop";
 
 /** Which of {@link AT_FIRST_USE} are in `code`, each by its module's comment. */
 const atFirstUseIn = (code: string) => {
-  const modules = [...code.matchAll(/^\/\/ (\S+\.\w+)$/gm)].map(([, path = ""]) => `/${path}`);
+  const modules = [...code.matchAll(MODULE_PATH)].map(([, path = ""]) => `/${path}`);
   return AT_FIRST_USE.filter((name) => modules.some((path) => path.endsWith(`/${name}`)));
 };
 
 type StaticGraph = {
-  /** The bytes of every file loaded, by its path in `out/main`. */
-  readonly files: ReadonlyMap<string, number>;
+  /** Every file loaded, by its path in `out/main`. */
+  readonly files: ReadonlySet<string>;
   /**
-   * The bytes of every package bundled into those files, {@link MAIN_ITSELF} and {@link UNNAMED}
-   * too. One they import from `node_modules` has 0: it loads as well, but isn't in the build.
+   * The bytes of every package bundled into those files, with {@link UNNAMED}'s: together, all
+   * they weigh. One they import from `node_modules` has 0: it loads as well, but isn't in the build.
    */
   readonly packages: ReadonlyMap<string, number>;
   /** The first of the site components' own strings in those files, if any. */
@@ -153,7 +151,7 @@ type StaticGraph = {
 /** `out/main/index.js` and every file it imports statically, with the packages in them. */
 function staticGraph(): StaticGraph {
   const root = join(desktopDir, "out/main");
-  const files = new Map<string, number>();
+  const files = new Set<string>();
   const packages = new Map<string, number>();
   const weigh = (name: string, text: string) =>
     packages.set(name, (packages.get(name) ?? 0) + Buffer.byteLength(text));
@@ -163,7 +161,7 @@ function staticGraph(): StaticGraph {
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
     if (files.has(file)) continue;
     const code = readFileSync(join(root, file), "utf8");
-    files.set(file, Buffer.byteLength(code));
+    files.add(file);
     componentString ??= COMPONENT_STRING.exec(code)?.[0];
     editorString ??= EDITOR_STRING.exec(code)?.[0];
     for (const [, target = ""] of code.matchAll(STATIC_IMPORT)) {
@@ -173,10 +171,8 @@ function staticGraph(): StaticGraph {
     let name = UNNAMED;
     let from = 0;
     for (const { 1: path = "", index } of code.matchAll(MODULE_PATH)) {
-      const next = packageAt(path);
-      if (next === undefined) continue;
       weigh(name, code.slice(from, index));
-      name = next;
+      name = packageAt(path);
       from = index;
     }
     weigh(name, code.slice(from));
@@ -192,7 +188,7 @@ function packageOf(specifier: string): string {
 
 test("main's start-up loads only the packages it may, within its limit (#892, #2991)", () => {
   const { files, packages, componentString, editorString } = staticGraph();
-  const bytes = [...files.values()].reduce((sum, size) => sum + size, 0);
+  const bytes = [...packages.values()].reduce((sum, weight) => sum + weight, 0);
   const size = `Main's static graph: ${files.size} files, ${bytes} bytes`;
   console.log(size);
   const byPackage = [...packages]
@@ -207,7 +203,7 @@ test("main's start-up loads only the packages it may, within its limit (#892, #2
       "The share of main's start-up in no package: a large file with no path comment has come in, or the bundler's comments have changed, so a package could load unseen",
     )
     .toBeLessThanOrEqual(MOST_UNNAMED);
-  const loaded = [...packages.keys()].filter((name) => name !== MAIN_ITSELF && name !== UNNAMED);
+  const loaded = [...packages.keys()].filter((name) => name !== UNNAMED);
   expect
     .soft(
       loaded.filter((name) => !Object.hasOwn(ALLOWED_AT_START, name)),
