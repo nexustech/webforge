@@ -1,5 +1,11 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { createContext, useContext } from "react";
+import {
+  CAROUSEL_CHANGES,
+  CAROUSEL_DOTS,
+  CAROUSEL_SLIDE_CLASSES,
+  carouselFrame,
+} from "../carousel-frame.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD, SectionWidthContext } from "../frame.js";
@@ -11,8 +17,7 @@ import {
   pictureToDraw,
 } from "../picture.js";
 import { starterItems } from "../section-items.js";
-import { StrokeIcon } from "../stroke-icon.js";
-import { BUTTON_CLASSES, LEAD_TEXT_CLASSES } from "../typography.js";
+import { LEAD_TEXT_CLASSES } from "../typography.js";
 import { ColumnsLayoutContext, imageSizes, spansWindow } from "./column-layouts.js";
 import { IMAGE_SHAPE } from "./image-shapes.js";
 
@@ -25,27 +30,46 @@ const INTERVALS = ["5", "7", "10"] as const;
 /** Autoplay's options, shown together in the Edit panel. */
 const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
 
-const PREVIOUS_ICON = "m15 18-6-6 6-6";
-const NEXT_ICON = "m9 18 6-6-6-6";
-const PAUSE_ICON = "M8 5v14M16 5v14";
-const PLAY_ICON = "M7 4v16l13-8z";
+/**
+ * A logo's share of the strip: half of it on a phone and a quarter from there up, less the strip's
+ * `gap-4` between them, so those in view fit it exactly and none is cut (#2981). In the theme's
+ * unit, as the gap is: a theme's Spacing changes it, and 1rem would be cut in a Roomy one.
+ */
+const LOGO_SLIDE_CLASSES =
+  "group-data-[layout=logos]/carousel:basis-[calc((100%-var(--spacing)*4)/2)] md:group-data-[layout=logos]/carousel:basis-[calc((100%-var(--spacing)*12)/4)]";
 
 /**
  * Slides of images, testimonials or logos (2.10, G9): one image after another in a strip that
  * swipes and scrolls by itself without JavaScript, its slides snapping into place. `webforge.js`'s
- * "carousel" behaviour adds the previous and next buttons, the arrow keys and, if it is set to play
- * automatically, a button to stop it (WCAG 2.2.2); it never plays when the visitor prefers reduced
- * motion, and pauses while the pointer or the focus is on it. On the canvas each slide shows, one
- * under another, to be edited.
+ * "carousel" behaviour adds the previous and next buttons, the arrow keys, the dots and the fade if
+ * it has them (#1543) and, if it is set to play automatically, a button to stop it (WCAG 2.2.2); it
+ * never plays when the visitor prefers reduced motion, and pauses while the pointer or the focus is
+ * on it. On the canvas each slide shows, one under another, to be edited.
  */
 const carousel = defineComponent({
   label: t("element.carousel"),
   icon: "gallery-horizontal",
   category: t("category.media"),
-  variants: optionsOf("field.carouselLayout.", CAROUSEL_LAYOUTS),
+  variants: optionsOf("field.carouselLayout.", CAROUSEL_LAYOUTS).map((layout) => ({
+    ...layout,
+    // Logos always slide: several are in view at once, and fading shows one slide.
+    ...(layout.value === "logos" ? { hides: ["change"] as const } : {}),
+  })),
   fields: {
     label: { kind: "text", label: t("field.carouselLabel") },
     slides: { kind: "slot", label: t("field.slides"), allow: ["CarouselSlide"] },
+    dots: {
+      kind: "select",
+      label: t("field.carouselDots"),
+      help: t("field.carouselDots.help"),
+      options: optionsOf("field.carouselDots.", CAROUSEL_DOTS),
+    },
+    change: {
+      kind: "select",
+      label: t("field.carouselChange"),
+      help: t("field.carouselChange.help"),
+      options: optionsOf("field.carouselChange.", CAROUSEL_CHANGES),
+    },
     autoplay: {
       kind: "toggle",
       label: t("field.autoplay"),
@@ -60,7 +84,14 @@ const carousel = defineComponent({
     },
     margin: MARGIN_FIELD,
   },
-  defaults: { label: t("starter.carouselLabel"), slides: [], autoplay: false, interval: "7" },
+  defaults: {
+    label: t("starter.carouselLabel"),
+    slides: [],
+    dots: "none",
+    change: "slide",
+    autoplay: false,
+    interval: "7",
+  },
   // Its previews show slides to see its look against (#1450): three, each saying what it's for.
   sample: {
     slides: starterItems(
@@ -73,78 +104,21 @@ const carousel = defineComponent({
   behaviours: ["carousel"],
   render: ({ values, slots, context }) => {
     const Slides = slots.slides;
-    const button = BUTTON_CLASSES.iconSmall;
-    return (
-      // A labelled <section> is a region landmark: the carousel's own, named by its label.
-      <section
-        className={`site-carousel group/carousel space-y-3${marginClasses(values.margin)}`}
-        aria-roledescription={context.siteText("siteText.carousel")}
-        // Named even with its name left empty: a nameless region is no landmark (axe).
-        aria-label={values.label.trim() === "" ? t("starter.carouselLabel") : values.label}
-        data-layout={values.variant}
-        data-wf-carousel=""
-        data-slide-label={context.siteText("siteText.slide")}
-        data-slide-of={context.siteText("siteText.slideOf", { n: "{n}", total: "{total}" })}
-        data-slides-of={context.siteText("siteText.slidesOf", {
-          from: "{from}",
-          to: "{to}",
-          total: "{total}",
-        })}
-        {...(values.autoplay ? { "data-interval": `${Number(values.interval) * 1000}` } : {})}
-      >
-        {/* Shown by the script, which makes them work; the rotation button comes first (APG). */}
-        <div className="flex items-center justify-end gap-1" data-wf-carousel-controls="" hidden>
-          {values.autoplay ? (
-            <button
-              type="button"
-              className={button}
-              data-wf-carousel-play=""
-              data-label-stop={context.siteText("siteText.stopSlides")}
-              data-label-start={context.siteText("siteText.startSlides")}
-              aria-label={context.siteText("siteText.stopSlides")}
-            >
-              <span className="hidden group-data-[playing]/carousel:inline">
-                <StrokeIcon path={PAUSE_ICON} />
-              </span>
-              <span className="group-data-[playing]/carousel:hidden">
-                <StrokeIcon path={PLAY_ICON} />
-              </span>
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className={button}
-            data-wf-carousel-previous=""
-            aria-label={context.siteText("siteText.previousSlide")}
-          >
-            <StrokeIcon path={PREVIOUS_ICON} />
-          </button>
-          <button
-            type="button"
-            className={button}
-            data-wf-carousel-next=""
-            aria-label={context.siteText("siteText.nextSlide")}
-          >
-            <StrokeIcon path={NEXT_ICON} />
-          </button>
-        </div>
-        {/* Focusable, so the keyboard can scroll it without the script too. */}
-        {/* biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls. */}
-        <div
-          className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto"
-          data-wf-carousel-track=""
-          role="group"
-          aria-label={context.siteText("siteText.slides")}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region the keyboard must reach (axe's scrollable-region-focusable).
-          tabIndex={0}
-        >
-          <CarouselLayoutContext value={values.variant}>
-            <Slides />
-          </CarouselLayoutContext>
-        </div>
-        <p className="sr-only" data-wf-carousel-status="" aria-live="polite" />
-      </section>
-    );
+    return carouselFrame({
+      // Named even with its name left empty: a nameless region is no landmark (axe).
+      label: values.label.trim() === "" ? t("starter.carouselLabel") : values.label,
+      siteText: context.siteText,
+      className: marginClasses(values.margin).trim(),
+      layout: values.variant,
+      dots: values.dots,
+      change: values.variant === "logos" ? "slide" : values.change,
+      autoplayMs: values.autoplay ? Number(values.interval) * 1000 : undefined,
+      children: (
+        <CarouselLayoutContext value={values.variant}>
+          <Slides />
+        </CarouselLayoutContext>
+      ),
+    });
   },
 });
 
@@ -200,7 +174,7 @@ const carouselSlide = defineComponent({
     // The slide's place in the strip, which the script names "slide, 2 of 5" (role="group"); the
     // figure inside it fills it. A <figure> with a caption may not take that role (#1156).
     return (
-      <div className="site-carousel-slide flex shrink-0 basis-full snap-start group-data-[layout=logos]/carousel:basis-1/2 md:group-data-[layout=logos]/carousel:basis-1/4">
+      <div className={`site-carousel-slide ${CAROUSEL_SLIDE_CLASSES} ${LOGO_SLIDE_CLASSES}`}>
         <figure className="flex w-full flex-col items-center gap-4 text-center group-data-[layout=logos]/carousel:justify-center">
           <SlidePicture
             placed={values.image}

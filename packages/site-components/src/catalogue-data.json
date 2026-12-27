@@ -4970,6 +4970,40 @@
             "CarouselSlide"
           ]
         },
+        "dots": {
+          "kind": "select",
+          "label": "Dots",
+          "help": "They show visitors where they are, and take them to a slide. On a full-width Carousel, dots under the slides can start off the bottom of the screen. See them in Preview.",
+          "options": [
+            {
+              "label": "Off",
+              "value": "none"
+            },
+            {
+              "label": "Above",
+              "value": "above"
+            },
+            {
+              "label": "Under",
+              "value": "under"
+            }
+          ]
+        },
+        "change": {
+          "kind": "select",
+          "label": "Change by",
+          "help": "How one slide gives way to the next. For visitors who prefer less motion, it changes at once. See it in Preview.",
+          "options": [
+            {
+              "label": "Sliding",
+              "value": "slide"
+            },
+            {
+              "label": "Fading",
+              "value": "fade"
+            }
+          ]
+        },
         "autoplay": {
           "kind": "toggle",
           "label": "Play automatically",
@@ -5037,8 +5071,15 @@
         "variant": "images",
         "label": "Highlights",
         "slides": [],
+        "dots": "none",
+        "change": "slide",
         "autoplay": false,
         "interval": "7"
+      },
+      "variantHides": {
+        "logos": [
+          "change"
+        ]
       }
     },
     "CarouselSlide": {

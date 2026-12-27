@@ -2,7 +2,7 @@
 
 The editor is put together from **areas**: folders under `apps/desktop/src/renderer/` (`site/`, `layers/`, `media/`…), each adding panels, commands, toolbars or connections to the canvas through a few registries. This page says where each kind of addition goes, how it's registered, and what checks it. It comes from plan item 2.20 (#322) and the extensibility review in `docs/reviews/`.
 
-A site component (a Hero, a Heading) is a different thing: it's what people place on their pages, and [docs/components.md](components.md) is its guide.
+A site component (a Hero, a Heading) is a different thing: it's what people place on their pages, and [docs/components.md](components.md) is its guide. Anything on a site that moves by itself has the shared `PauseButton` (_Behaviours_ there), so visitors can stop it.
 
 Before writing either, read [docs/anti-patterns.md](anti-patterns.md): the mistakes reviews keep finding here that no check catches.
 

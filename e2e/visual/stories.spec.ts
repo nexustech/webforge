@@ -514,6 +514,13 @@ for (const build of BUILDS) {
         if (story.tags.includes("hovered")) {
           await page.locator("[data-story-hover]").first().hover();
         }
+        // No site component makes its page scroll sideways (#2973).
+        if (build.package === "site-components") {
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+            `${story.title} › ${story.name} is wider than its window by this many px`,
+          ).toBeLessThanOrEqual(0);
+        }
         if (SCREENSHOTS && screenshotted(build, theme)) {
           const name = screenshotName(story.id, theme, device);
           const quarantined = QUARANTINED_SCREENSHOTS.get(name);
