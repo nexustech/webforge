@@ -17,10 +17,16 @@ import {
 // on. This is the one place that says where; `wf-on-ground` in the theme's stylesheet says how a
 // button is drawn there, as only the theme knows whether its main buttons are outlined.
 
-/** Whether `ref` is one of the page's own surfaces, see-through or not. */
-function isSurface(ref: string): boolean {
-  const base = parseColorRef(ref)?.base;
-  return base !== undefined && "role" in base && /^base-\d/.test(base.role);
+/**
+ * Whether a text is on one of the page's own surfaces. A see-through one shows what's behind it, so
+ * it counts only where the text there is the page's, not where it's a Background's.
+ */
+function isOnSurface({ text, on }: TextOn): boolean {
+  const colour = parseColorRef(on);
+  if (colour === undefined) return false;
+  const { base, opacity = 100 } = colour;
+  if (!("role" in base) || !/^base-\d/.test(base.role)) return false;
+  return opacity >= FOLLOWED_FROM || text === "base-content";
 }
 
 /**
@@ -35,9 +41,9 @@ function isSurface(ref: string): boolean {
 export type ButtonPlace = "around" | "band" | "header" | "box";
 
 /** Whether a button in `place` takes the text's colour on `on`. */
-const follows = ({ on, by }: TextOn, place: Exclude<ButtonPlace, "box">): boolean => {
-  if (place === "band") return by === "background";
-  return !isSurface(on) && (by !== "frame" || place === "header");
+const follows = (text: TextOn, place: Exclude<ButtonPlace, "box">): boolean => {
+  if (place === "band") return text.by === "background";
+  return !isOnSurface(text) && (text.by !== "frame" || place === "header");
 };
 
 /**
@@ -139,7 +145,7 @@ export function useMarkColour(
   const around = textAround();
   if (inBox) return main;
   const isMain = (device: Breakpoint) =>
-    isSurface(around[device].rest.on) && isSurface(around[device].hovered.on);
+    isOnSurface(around[device].rest) && isOnSurface(around[device].hovered);
   const classes = byDevices((device) => (isMain(device) ? main : text));
   return classes === main ? main : `${classes} print:${main}`.trim();
 }

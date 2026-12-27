@@ -144,10 +144,10 @@ describe("a button and a mark straight on a section", () => {
 
   it("go by the nearest Background, of an element's own or its section's", () => {
     const inside = (lookBackground: string) =>
-      section(BRAND, node("Columns", { lookBackground, columns: undefined }));
-    expect(inside("base-100")).toBeDefined();
-    const own = section(BRAND, node("List", { icon: "check", lookBackground: "base-100" }));
-    expect(icon(own)).toEqual(["text-primary"]);
+      icon(section(BRAND, node("List", { icon: "check", lookBackground })));
+    expect(inside("base-100")).toEqual(["text-primary"]);
+    // The section's shows through this one.
+    expect(inside("base-100/20")).toEqual(["print:text-primary"]);
   });
 
   it("leave a Button's own colours alone, but for its focus ring", () => {
