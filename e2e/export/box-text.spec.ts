@@ -5,6 +5,7 @@ import {
   GROUND_SITES,
   HOVERED,
   PHONE_ONLY,
+  STYLED,
 } from "./sites/box-text.js";
 import { expect, openSite, pageSection, test } from "./test.js";
 import { readTexts } from "./text-reader.js";
@@ -103,8 +104,35 @@ test("keeps the text readable on a colour chosen for when it's hovered, and in t
   await openSite(page, GROUND_SITES[0], "hovered.html");
   for (const title of HOVERED) {
     const section = pageSection(page, title);
+    const background = () => section.evaluate((each) => getComputedStyle(each).backgroundColor);
+    const before = await background();
     await section.locator("h2").first().hover();
+    await expect.poll(background, { message: title }).not.toBe(before);
+    await section.evaluate((each) =>
+      Promise.all(each.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
     const texts = await readTexts(page);
+    expect(texts.read, title).toBeGreaterThan(10);
     expect(texts.failures, title).toEqual([]);
   }
+});
+
+test("wins over the site's own stylesheet on a chosen Background, !important or not (#2974)", async ({
+  page,
+}) => {
+  await openSite(page, GROUND_SITES[0], "styled.html");
+  for (const name of [STYLED.plain, STYLED.marked]) {
+    const colours = await page.locator(`main > section.${name}`).evaluate((section) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-primary-content)";
+      section.append(probe);
+      const paired = getComputedStyle(probe).color;
+      probe.remove();
+      return { paired, text: getComputedStyle(section).color };
+    });
+    expect(colours.text, name).toBe(colours.paired);
+    expect(colours.text, name).not.toBe(STYLED.color);
+  }
+  // The site's own stylesheet is there: it colours what has no Background.
+  await expect(page.locator(`main > section.${STYLED.free}`)).toHaveCSS("color", STYLED.color);
 });

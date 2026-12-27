@@ -171,11 +171,15 @@ const OTHER_GROUNDS = ["secondary", "accent", "neutral", "base-300"] as const;
  * - `grounds`: everything as it's placed, on each other colour with a text colour of its own;
  * - `elements`: every element with such a Background of its own, in a section on the page's colour,
  *   on the main one and over a picture;
- * - `hovered`: a section titled each of `hovered`, whose Background changes when it's hovered.
+ * - `hovered`: a section titled each of `hovered`, whose Background changes when it's hovered;
+ * - `styled`: a section on the main colour for each of `classes`, titled and classed so, which the
+ *   site's own stylesheet colours; the one of class `unfilled` has no Background.
  */
 export function everythingOnBackgrounds(
   components: Components,
   hovered: readonly [string, string],
+  classes: readonly string[],
+  unfilled: string,
 ): Readonly<Record<string, NodeDoc[]>> {
   const both = (make: (colors: (typeof BOTH_COLOURS)[number]) => NodeDoc[]) =>
     BOTH_COLOURS.flatMap(make);
@@ -241,6 +245,23 @@ export function everythingOnBackgrounds(
     hovered: withIds(
       [turning(toMain, "base-100", "primary"), turning(fromMain, "primary", "base-200")],
       "hover",
+    ),
+    styled: withIds(
+      classes.map((className) => ({
+        type: "Section",
+        props: {
+          id: "",
+          ...(className === unfilled ? {} : { lookBackground: "primary" }),
+          advanced: { className },
+          content: [
+            {
+              type: "Heading",
+              props: { ...components.Heading?.defaults, id: "", text: className },
+            },
+          ],
+        },
+      })),
+      "styled",
     ),
   };
 }

@@ -47,7 +47,16 @@ export const BOX_TEXT_THEMED_SITES = ["clarity", "workshop", "darkroom", "atelie
 /** The titles of the sections whose Background changes when hovered. */
 export const HOVERED = ["Main when hovered", "Main until hovered"] as const;
 
-/** The pages {@link groundSite} exports that are read as they are; `hovered.html` is hovered. */
+/** The colour the site's own stylesheet gives a section with each class, plainly and marked. */
+export const STYLED = {
+  color: "rgb(255, 215, 0)",
+  plain: "own-colour",
+  marked: "own-colour-important",
+  /** On a section with no Background, where it shows. */
+  free: "own-colour-free",
+} as const;
+
+/** The pages {@link groundSite} exports that are read as they are; the others have their tests. */
 const GROUND_PAGES = ["index.html", "grounds.html", "elements.html"] as const;
 
 /** Everything on a Background someone chose, for a section or for an element, in `theme` (#2974). */
@@ -60,7 +69,12 @@ const groundSite = (theme: string): FixtureSite & { readonly pages: readonly str
     const sample = sampleSite();
     const [home] = sample.pages;
     if (home === undefined) throw new Error("The fixture site has no pages");
-    const made = everythingOnBackgrounds(await siteComponents(), HOVERED);
+    const made = everythingOnBackgrounds(
+      await siteComponents(),
+      HOVERED,
+      [STYLED.plain, STYLED.marked, STYLED.free],
+      STYLED.free,
+    );
     const pages = await exportThroughPipeline(
       {
         ...sample,
@@ -69,6 +83,12 @@ const groundSite = (theme: string): FixtureSite & { readonly pages: readonly str
         media: [],
         documents: [],
         formService: { kind: "formspree", formId: "xyzAbc12" },
+        code: {
+          css: `.${STYLED.plain}, .${STYLED.free} { color: ${STYLED.color}; }\n.${STYLED.marked} { color: ${STYLED.color} !important; }`,
+          js: "",
+          head: "",
+          bodyEnd: "",
+        },
         pages: Object.entries(made).map(([path, content]) => ({
           ...home,
           id: path === "index" ? home.id : path,
@@ -78,7 +98,7 @@ const groundSite = (theme: string): FixtureSite & { readonly pages: readonly str
       },
       dir,
     );
-    expect(pages).toEqual(expect.arrayContaining([...GROUND_PAGES, "hovered.html"]));
+    expect(pages).toEqual(expect.arrayContaining([...GROUND_PAGES, "hovered.html", "styled.html"]));
   },
 });
 
