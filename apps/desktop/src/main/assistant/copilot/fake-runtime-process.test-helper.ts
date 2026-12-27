@@ -19,7 +19,7 @@ export type RuntimePlan = {
   readonly deaf?: boolean;
   /** Its list of models, or `refused`. */
   readonly models?: readonly unknown[] | "refused" | "hangs";
-  /** Where a session asks its model: `fakeModel`'s address, in the test itself. */
+  /** Where a session opened from now asks its model: `fakeModel`'s address, in the test itself. */
   readonly model?: string;
   /** What becomes of a new session: refused as GitHub refuses a token, or never answered. */
   readonly session?: "refused" | "hangs";
@@ -129,6 +129,8 @@ const readable = (input: unknown): object =>
 function createSession(params: SessionParams, { send, ask, plan }: Wire) {
   const { sessionId } = params;
   const offered = params.tools.definitions ?? [];
+  // Its own to the end: one that has ended may ask once more, once the next test has its own model.
+  const { model: address = "" } = plan();
   let over = false;
   let lastEvent: string | null = null;
   const event = (type: string, data: object) => {
@@ -220,7 +222,7 @@ function createSession(params: SessionParams, { send, ask, plan }: Wire) {
         type: "function",
         function: { name, description, parameters },
       }));
-      const turn = await turnOf(plan().model ?? "", { messages, tools });
+      const turn = await turnOf(address, { messages, tools });
       if (turn.refused !== undefined) {
         if (typeof turn.refused === "number") {
           event("model.call_failure", { model: params.model, statusCode: turn.refused });
