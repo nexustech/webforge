@@ -285,6 +285,9 @@ export function everythingOnBackgrounds(
   };
 }
 
+/** The main colour, too see-through to choose the text's colour by. */
+const FAINT = "primary/20";
+
 /** A link for a button: one without isn't drawn. */
 const LINK = { kind: "url", href: "https://example.com/" } as const;
 
@@ -309,6 +312,8 @@ export function buttonsAndMarks(components: Components, hovered: string): NodeDo
   const buttons = ["theme", "outline", "primary", "secondary"].map((style) =>
     made("Button", { label: `Book (${style})`, link: LINK, style }),
   );
+  /** A faint Background shows the page under it, not the band a banner's text is chosen for. */
+  const isFaint = (ground: Props) => ground.lookBackground === FAINT;
   const on = (ground: Props): NodeDoc[] => [
     made("Section", {
       ...ground,
@@ -336,7 +341,9 @@ export function buttonsAndMarks(components: Components, hovered: string): NodeDo
         ),
       }),
     ),
-    made("CallToAction", { ...ground, variant: "banner", buttonLink: LINK }),
+    ...(isFaint(ground)
+      ? []
+      : [made("CallToAction", { ...ground, variant: "banner", buttonLink: LINK })]),
     // A Hero takes no background image: its own picture is hero-overlay.spec.ts's.
     ...(ground === PICTURE
       ? []
@@ -359,7 +366,7 @@ export function buttonsAndMarks(components: Components, hovered: string): NodeDo
       ...BOTH_COLOURS.flatMap((colors) =>
         grounds.flatMap((ground) => on(ground).map((each) => withProps(each, { colors }))),
       ),
-      ...on({ lookBackground: "primary/20" }),
+      ...on({ lookBackground: FAINT }),
       made("Section", {
         lookHoverColor: "primary",
         content: [made("Heading", { text: hovered }), list, ...buttons],
