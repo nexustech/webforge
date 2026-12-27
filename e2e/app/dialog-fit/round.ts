@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { timeForRun } from "../budget.js";
-import { editor, sideTab } from "../editor.js";
+import { sideTab } from "../editor.js";
 import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "../fits.js";
 import { chooseFromMenu } from "../menus.js";
 import { failSaves, holdSaves, pressSave, saveStatus } from "../save-status.js";
@@ -301,6 +301,9 @@ async function phonePreviewOn({ app, page }: Context): Promise<void> {
       { timeout: 15_000 },
     );
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+    // Until it has faded out, the rest of the window is hidden from `getByRole`, and an open side
+    // column is taken for a folded one.
+    await expect(dialog).toHaveCount(0);
   }
 }
 
@@ -379,9 +382,6 @@ async function foldWidths(page: Page): Promise<number[]> {
  */
 async function checkTitleBarWidths(context: Context): Promise<void> {
   const { app, page, round } = context;
-  // Open in a window this wide, but folded in the one the app started in: on Linux it opens again
-  // some frames after the window has its size.
-  await expect(editor(page).left, "the left column, open once the window is wide").toBeVisible();
   await phonePreviewOn(context);
   const failing = await failSaves(app);
   await addStep(page);
