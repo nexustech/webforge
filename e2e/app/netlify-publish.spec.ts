@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { insertPage, newId } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
+import { timeForRun } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { needsKeychain } from "./launch.js";
@@ -324,7 +325,7 @@ test.describe(() => {
 });
 
 test.describe(() => {
-  /** A section of the site's own whose code fails as it's drawn, on a page nobody has opened. */
+  /** A section of the site's own that can't be drawn with its values, on a page nobody has opened. */
   const FAULTY = storedOwn("pricecard0000000", "Price card", `throw new Error("no prices");`);
   test.use({
     siteFile: rosasWithAddress((site) => {
@@ -351,15 +352,18 @@ test.describe(() => {
     // Counted before anything is sent, though its page has never been opened.
     await publishButton.click();
     const dialog = page.getByRole("dialog", { name: "Publish", exact: true });
-    await expect(dialog.getByText("1 item will be left out of your website.")).toBeVisible();
+    await expect(dialog.getByText("1 item will be left out of your website.")).toBeVisible({
+      // The first drawing starts the compiler and the hidden view, and a fault is tried twice.
+      timeout: timeForRun(30_000),
+    });
     expect(netlify.uploads()).toEqual([]);
 
     // Site Check lists it, with why, and shows it on its page.
     await dialog.getByRole("button", { name: "Show in Site Check" }).click();
     await expect(dialog).toHaveCount(0);
-    const found = page.getByRole("button", { name: /Price card on “About us”/ });
+    const found = page.getByRole("button", { name: "Show Price card on “About us”" });
     await expect(found).toBeVisible();
-    await expect(page.getByText("Its code has a mistake").first()).toBeVisible();
+    await expect(page.getByText("It shows nothing with what's in its fields")).toBeVisible();
     await found.click();
     await expect(
       editor(page).right.getByRole("heading", { name: "Price card", exact: true }),
@@ -368,13 +372,10 @@ test.describe(() => {
     // It doesn't stop the publish, which says what it was published without.
     await publishButton.click();
     await dialog.getByRole("button", { name: /^Publish/ }).click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Keep the code", exact: true })
-      .click();
     const live = page.getByRole("dialog", { name: "Your Site Is Live" });
-    const line = "On “About us”, “Price card” was left out: its code has a mistake.";
-    await expect(live.getByRole("listitem")).toHaveText([line]);
+    const line =
+      "On “About us”, “Price card” was left out: it shows nothing with what’s in its fields.";
+    await expect(live.getByRole("listitem")).toHaveText([line], { timeout: timeForRun(30_000) });
     expect(netlify.uploads()).toContain("about-us.html");
 
     // So does a version saved earlier, republished once Netlify no longer keeps its deploy.
@@ -385,7 +386,10 @@ test.describe(() => {
     netlify.dropDeploy((await netlify.live(siteId)) ?? "");
     expect(await publish(page, sessionId, destinationId, versionId)).toMatchObject({
       status: "published",
-      leftOut: { warningCount: 1, warnings: [{ code: "item-faulty", detail: "Price card" }] },
+      leftOut: {
+        warningCount: 1,
+        warnings: [{ code: "item-nothing-shown", detail: "Price card" }],
+      },
     });
   });
 });
