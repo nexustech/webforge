@@ -7,7 +7,7 @@ import {
   FieldRenderersProvider,
 } from "@webforge/editor-ui";
 import { componentReason } from "@webforge/i18n/components";
-import { copiedNodeId, type MediaId, type PageDoc } from "@webforge/model";
+import { copiedNodeId, type MediaId, nodeDocSchema, type PageDoc } from "@webforge/model";
 import {
   BACKGROUND_FIELDS,
   type ComponentLibrary,
@@ -1522,5 +1522,35 @@ describe("the Custom Code element's code (#649)", () => {
 
     expect(codeOf("mine")).toBe("<script>skim()</script>");
     expect(written).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pricing's note under the plans (#3010)", () => {
+  it("is its own text, not the person's private note, and a site can be saved once it's emptied", async () => {
+    const site = siteWithHero();
+    const props = {
+      ...structuredClone(siteLibrary.components.Pricing?.defaults ?? {}),
+      id: "prices",
+      note: "Check these with Sam",
+    };
+    site.pages[site.homePageId]?.doc.content.push({ type: "Pricing", props });
+    const session = sessionWith(site);
+    session.select("prices");
+    render(<EditPanelHost session={session} flush={vi.fn()} />);
+    const user = userEvent.setup({ delay: null });
+    const stored = () => currentPage(session)?.doc.content.at(-1);
+    const field = screen.getByLabelText<HTMLInputElement>("Note under the plans");
+    expect(field.value).toBe("");
+
+    await user.type(field, "Prices include VAT.");
+    expect(stored()?.props).toMatchObject({
+      planNote: "Prices include VAT.",
+      note: "Check these with Sam",
+    });
+    expect(session.history.entries().at(-1)?.label).toBe("Edited Pricing note under the plans");
+
+    await user.clear(field);
+    expect(stored()?.props.note).toBe("Check these with Sam");
+    expect(nodeDocSchema.safeParse(stored()).success).toBe(true);
   });
 });
