@@ -1,6 +1,7 @@
 /* The editor theme (UI1 tokens, Tailwind, shadcn/ui), then the renderer's own classes. */
 @import "@webforge/editor-ui/theme.css";
 @source "./";
+@source not "./**/*.test.{ts,tsx}";
 
 /* The canvas; the window layout (ShellLayout) and the panels use Tailwind and the theme tokens. */
 
