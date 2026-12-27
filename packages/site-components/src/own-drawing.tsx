@@ -25,6 +25,7 @@ export function filledDrawing(
   const shown = drawing === undefined ? undefined : cleanedDrawing(drawing);
   if (shown === undefined || "problem" in shown) return shown;
   const html = fillHoles(shown.html, def, element);
+  if (html === undefined) return { problem: "values" };
   return isEmpty(html) ? { problem: "empty" } : { html };
 }
 

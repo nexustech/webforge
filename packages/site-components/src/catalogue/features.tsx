@@ -82,7 +82,7 @@ const features = defineSection({
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <FeaturesItems layout={values.variant} hover={hoverClasses(values)}>
+        <FeaturesItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <Items className={gridClass(values.variant, values.cardHeight)} />
         </FeaturesItems>
       </div>

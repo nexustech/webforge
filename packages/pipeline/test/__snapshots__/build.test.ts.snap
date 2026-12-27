@@ -116,7 +116,7 @@ exports[`buildSite: cancelled, followed, and reading bytes when needed (R15) > w
 exports[`buildSite: golden output (X4: byte-stable, readable) > writes the expected files 1`] = `
 [
   "about.html",
-  "assets/css/site.b9c39a5908.css",
+  "assets/css/site.536afd5bbe.css",
   "assets/fonts/inter-latin-ext-wght-italic.woff2",
   "assets/fonts/inter-latin-ext-wght-normal.woff2",
   "assets/fonts/inter-latin-wght-italic.woff2",
@@ -127,7 +127,7 @@ exports[`buildSite: golden output (X4: byte-stable, readable) > writes the expec
   "assets/img/hero-1600.webp",
   "assets/img/hero-640.jpg",
   "assets/img/hero-640.webp",
-  "assets/js/webforge.17ada0eb63.js",
+  "assets/js/webforge.e8bd555b53.js",
   "files/price-list.pdf",
   "index.html",
   "robots.txt",

@@ -325,7 +325,7 @@ export function ownDrawingKey(
   props: Readonly<Record<string, unknown>>,
 ): string {
   const values = Object.keys(descriptor.fields).map((name) =>
-    Object.hasOwn(props, name) ? [name, props[name]] : [name],
+    Object.hasOwn(props, name) && props[name] !== undefined ? [name, props[name]] : [name],
   );
   return `${type}:${JSON.stringify(values)}`;
 }

@@ -391,16 +391,19 @@ Measured in CI, on unpackaged Electron (24 Dec 2026):
 Point 7 as built. It says how a value that needs the site's files or pages gets into a drawing, and what a drawing may hold.
 
 - **A token is the name of a field, not an asset's or a page's id.** `<Picture>`, `<Link>` and `<RichText>` draw a place that names its field: `<img data-wf-field="photo">`, `<a data-wf-field="more">`, `<div data-wf-field="blurb">`. After the draw and the cleaning, Webforge puts the element's own value there (`filledDrawing`, in `packages/site-components`), on the canvas and in a build alike. So:
-  - one draw serves every page, and changing a picture, a link or a text draws nothing again;
+  - one draw serves every page, and changing a picture, a link or a text for another draws nothing again: a drawing is kept by whether there is one;
+  - a text is cleaned once for all its places, and a drawing that comes to more than 500,000 characters with them isn't shown (`OWN_FILLED_MAX`), as one text can be in thousands of places. That's room for 100,000 of the component's own and twenty of the longest texts a field holds (20,000 each);
   - a component that writes a place by hand gets no more than its own field's value;
   - `srcset`, `<picture>`, `<source>` and `loading` aren't let through the cleaning at all, as only Webforge writes them, after it.
 - **A component learns only whether there is one.** Each value is an object React refuses to print, and `undefined` while its field is empty. A picture's width, height and alt text aren't given to it: no component has needed them, and they can come with a later number.
 - **A picture and a link have no default,** as a component can't know a site's pictures or pages. They start empty.
-- **The alt text is always the person's own,** whatever a component writes. An empty picture shows the canvas's hint, and nothing on the website. An empty link still shows what's in it, going nowhere.
+- **The alt text is always the person's own,** whatever a component writes. An empty picture shows the canvas's hint, at the size and shape the component gave the picture, and nothing on the website. An empty link still shows what's in it, going nowhere.
 - **Site Settings tokens are dropped** until a component's field can be bound to a setting, as nothing would use them.
 - **The cleaning is stricter than Custom Code's,** which it starts from (`cleanOwnHtml`), as nothing cleans a drawing again on its way to a visitor. The canvas and the website get the same:
-  - a component's own `<a href>` goes only to `mailto:`, `tel:` or `#…`, and its own `<img src>` is only `data:`. Anywhere else is a field's, where its owner can change it and Site Check reads it;
-  - a class that names an address is dropped, and so is one that styles the page round the component: a variant in brackets that doesn't start with `&` or `@`, and the daisyUI classes that style `:root`. A test compiles every class and fails if that list is out of date;
+  - a component's own `<a href>` goes only to `mailto:`, `tel:` or `#…`, and its own `<img src>` is only a PNG, JPEG, GIF, WebP or AVIF written into the code (`data:`): never an SVG, as nothing in one is cleaned and its clips can keep Chromium drawing without end. Anywhere else is a field's, where its owner can change it and Site Check reads it;
+  - a class that names an address is dropped, and so is one that styles the page round the component: a variant in brackets with a selector in its list that doesn't start with `&`, and the daisyUI classes that style `:root`. A test compiles every class and fails if that list is out of date;
+  - a class may be written only with the characters Tailwind's own use, a `/` only between two values, as Tailwind writes it into the stylesheet as it is: a comment, a `{`, a `}` or a `;` in one would switch off the rules after it. A test holds that every class of Tailwind and daisyUI passes. An at-rule in brackets is a condition (`@media`, `@supports`, `@container`, `@starting-style`) or it's dropped;
+  - only SVG's own tags are kept in an `<svg>`: a page's parser ends the drawing at any other, and a closing tag left over would close the component's own element;
   - ids, and what refers to them, start with the element's id, so two copies of a component don't share them.
 - **Clips aren't supported.** `<clipPath>` stays out of the cleaning, as clips that clip each other keep Chromium drawing without end and no rule against that holds (PR 2962). A clipped shape shows uncut on the canvas and on the website, which the contract says and #2166's check names.
 - **`<button>` and the behaviours' `data-wf-*`** come with those behaviours (C6, #2164).

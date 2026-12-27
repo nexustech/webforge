@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMPONENT_CONTRACT, type FieldData, type ListItemFieldData } from "@webforge/model";
 import { runComponent } from "@webforge/pipeline/testing";
-import { OWN_DRAWING_MAX } from "@webforge/site-components";
+import { OWN_DRAWING_MAX, OWN_FILLED_MAX } from "@webforge/site-components";
 import {
   type DEFINED_COMMON_OPTIONS,
   type DEFINED_FIELD_OPTIONS,
@@ -59,6 +59,7 @@ describe("the contract's types and the module's code (#2803)", () => {
     expect(CONTRACT).toContain(
       `up to ${OWN_DRAWING_MAX.toLocaleString("en-GB")} characters of HTML`,
     );
+    expect(CONTRACT).toContain(`up to ${OWN_FILLED_MAX.toLocaleString("en-GB")}:`);
   });
 
   it("offer the same names, and none of the contract's private ones", () => {
