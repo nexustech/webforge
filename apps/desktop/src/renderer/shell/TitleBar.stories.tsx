@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type EditorLevel, EditorLevelProvider, MenuClearance } from "@webforge/editor-ui";
+import { Button, type EditorLevel, EditorLevelProvider, MenuClearance } from "@webforge/editor-ui";
 import type { HistoryState } from "@webforge/history";
 import { reason } from "@webforge/i18n";
-import { CheckIcon } from "lucide-react";
+import { BotIcon, PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
@@ -11,14 +11,20 @@ import type { AutosaveState } from "../storage/autosave.js";
 import { SaveStatus } from "../storage/SaveStatus.js";
 import { LONG_NAMES, longStepLabel } from "../testing/fixtures.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
+import { CommandButton } from "./CommandButton.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandSpec, createCommandRegistry } from "./commands.js";
 import { ModeToggle } from "./ModeToggle.js";
-import { TitleBar } from "./TitleBar.js";
+import { PanelsMenu } from "./PanelsMenu.js";
+import { TitleBar, type TitleBarProps } from "./TitleBar.js";
+import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
 import { UndoStepsMenu } from "./UndoStepsMenu.js";
 
 const noop = () => undefined;
+
+/** What the window's own buttons take of the bar on Windows at 100%, in place of its 4 px. */
+const WINDOW_CONTROLS_PX = 133;
 
 /** The commands the title bar shows once every area has contributed its own. */
 const COMMANDS: readonly CommandSpec[] = [
@@ -64,7 +70,8 @@ function WithCommands({
   searchHelp,
   level = "simple",
   tools,
-  saveStatus,
+  saveStatus = savedAs({ status: "saved" }),
+  aiStatus,
   textZoom = 1,
 }: {
   readonly commands: readonly CommandSpec[];
@@ -80,7 +87,9 @@ function WithCommands({
   /** Design | Content and what App puts beside it: nothing unless given. */
   readonly tools?: ReactNode;
   /** The save status: "Saved" unless given. */
-  readonly saveStatus?: ReactNode;
+  readonly saveStatus?: TitleBarProps["saveStatus"];
+  /** The AI apps' status: nothing unless given. */
+  readonly aiStatus?: ReactNode;
   /**
    * The interface's text size, as Settings sets it (1.25 for 125%): the window's `width` drawn at
    * that zoom, `width / textZoom` CSS px wide, as the app draws it.
@@ -101,14 +110,8 @@ function WithCommands({
             undoSteps={undoSteps}
             searchHelp={searchHelp}
             tools={tools}
-            saveStatus={
-              saveStatus ?? (
-                <span className="flex items-center gap-1 px-1 text-xs text-save-status">
-                  <CheckIcon className="size-3.5" />
-                  Saved
-                </span>
-              )
-            }
+            saveStatus={saveStatus}
+            aiStatus={aiStatus}
           />
         </div>
       </EditorLevelProvider>
@@ -162,18 +165,23 @@ export const At1440: Story = {
   render: () => <WithCommands commands={COMMANDS} width={1440} />,
 };
 
-/** Site Check found nothing to fix and no tips (#1009). */
+/** Site Check found nothing to fix and no tips (#1009): "0 to fix" in a 960 px window (#2475). */
 export const NoProblems: Story = {
   tags: ["wide-window"],
   render: () => (
-    <WithCommands
-      commands={COMMANDS.map((command) =>
-        command.id === COMMAND_IDS.siteCheck
-          ? { ...command, status: "No problems", shortStatus: "No problems" }
-          : command,
-      )}
-      width={1280}
-    />
+    <div className="flex flex-col gap-2">
+      {[1280, 960].map((width) => (
+        <WithCommands
+          key={width}
+          commands={COMMANDS.map((command) =>
+            command.id === COMMAND_IDS.siteCheck
+              ? { ...command, status: "No problems", shortStatus: "0 to fix" }
+              : command,
+          )}
+          width={width}
+        />
+      ))}
+    </div>
   ),
 };
 
@@ -224,7 +232,7 @@ const MODES = (
   <>
     <ModeToggle mode="design" onModeChange={noop} />
     <AdvancedModeMark />
-    <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+    <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
   </>
 );
 
@@ -267,6 +275,74 @@ export const EveryMarkAt960: Story = {
       width={960}
       undoSteps={<UndoStepsMenu state={STEPS} undoTo={() => true} />}
     />
+  ),
+};
+
+/**
+ * Every optional control's commands, the panel buttons' too (each in a menu of its own, so all five
+ * have a title), with Site Check's longest count.
+ */
+const EVERYTHING: readonly CommandSpec[] = [
+  ...PHONE_ON.map((command) =>
+    command.id === COMMAND_IDS.siteCheck
+      ? { ...command, status: "99 to fix · 99 tips", shortStatus: "99 to fix" }
+      : command,
+  ),
+  { id: COMMAND_IDS.toggleLeftPanels, label: "Show or Hide Left Panels", menu: "view", run: noop },
+  { id: COMMAND_IDS.toggleDrawer, label: "Show or Hide Bottom Panel", menu: "site", run: noop },
+  {
+    id: COMMAND_IDS.toggleRightPanels,
+    label: "Show or Hide Right Panels",
+    menu: "help",
+    run: noop,
+  },
+];
+
+/** What App puts between the search box and Site Check, in `level`'s folds. */
+const panelTools = (level: EditorLevel) => (
+  <>
+    {MODES}
+    <div className={TITLE_BAR_FOLDS[level].panelButtons.whole}>
+      <CommandButton commandId={COMMAND_IDS.toggleLeftPanels} icon={<PanelLeftIcon />} />
+      <CommandButton commandId={COMMAND_IDS.toggleDrawer} icon={<PanelBottomIcon />} />
+      <CommandButton commandId={COMMAND_IDS.toggleRightPanels} icon={<PanelRightIcon />} />
+    </div>
+    <div className={TITLE_BAR_FOLDS[level].panelsMenu.whole}>
+      <PanelsMenu />
+    </div>
+    <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+  </>
+);
+
+/** An AI app's sign, as AiAppsStatus draws it while one is connected. */
+const AI_APP = (
+  <Button variant="ghost" size="sm" aria-label="Connected: Claude">
+    <BotIcon className="text-primary" aria-hidden />
+  </Button>
+);
+
+/**
+ * Advanced mode with every optional control on, at 1280 px (the size the app opens at) and 1440 px,
+ * where the bar ran under the window's own buttons (#2475). The story has none of those: each bar is
+ * drawn as wide as the room between them.
+ */
+export const EveryMarkInAdvanced: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <div className="flex flex-col gap-2">
+      {[1280, 1440].map((width) => (
+        <WithCommands
+          key={width}
+          commands={[...EVERYTHING, USE_SIMPLE]}
+          level="advanced"
+          tools={panelTools("advanced")}
+          aiStatus={AI_APP}
+          width={width - WINDOW_CONTROLS_PX}
+          undoSteps={<UndoStepsMenu state={STEPS} undoTo={() => true} />}
+          saveStatus={savedAs({ status: "error", failure: "unknown" })}
+        />
+      ))}
+    </div>
   ),
 };
 
@@ -566,36 +642,85 @@ export const EditMenuNothingSelected: Story = {
  * The title bar's save status as autosave left it: the real SaveStatus, from a store, below the
  * title bar's clearance as the window sets it.
  */
-function savedAs(state: AutosaveState): ReactNode {
-  return (
+function savedAs(state: AutosaveState): TitleBarProps["saveStatus"] {
+  const status = createStore<AutosaveState>()(() => state);
+  return (fit) => (
     <MenuClearance top={TITLE_BAR_HEIGHT}>
-      <SaveStatus status={createStore<AutosaveState>()(() => state)} />
+      <SaveStatus status={status} {...fit} />
     </MenuClearance>
   );
 }
 
-/** A failed save, at 960 px: its mark alone, in the error colour, named "Not saved" (#2447). */
-export const SaveFailedAt960: Story = {
+/** Saved, Saving… and Not saved, one bar under another. */
+function EachStatus(props: Omit<Parameters<typeof WithCommands>[0], "saveStatus">) {
+  return (
+    <div className="flex flex-col gap-2">
+      {(["saved", "saving", "error"] as const).map((status) => (
+        <WithCommands key={status} {...props} saveStatus={savedAs({ status })} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Each save status in a 1366 px window: in words, "Not saved" with its mark, after Redo so none
+ * moves Undo (#2514, #2515, #2846).
+ */
+export const SaveStatusesAt1366: Story = {
+  tags: ["wide-window"],
+  render: () => <EachStatus commands={COMMANDS} width={1366} />,
+};
+
+/**
+ * Each in a 960 px window with Design | Content and the panel buttons: still in words, the site's
+ * name whole beside them (#2515). Drawn as wide as the room between the window's own buttons.
+ */
+export const SaveStatusesAt960: Story = {
   tags: ["wide-window"],
   render: () => (
-    <WithCommands
-      commands={COMMANDS}
-      width={960}
-      saveStatus={savedAs({ status: "error", failure: "unknown" })}
+    <EachStatus
+      commands={EVERYTHING}
+      tools={panelTools("simple")}
+      width={960 - WINDOW_CONTROLS_PX}
     />
   ),
 };
 
-/** A failed save, at 960 px with the interface's text at 125% (#2447). */
-export const SaveFailedAt960Text125: Story = {
+/**
+ * Each on a 1024 px screen with the interface's text at 125%, the least room there is, and a long
+ * site name: its mark, all three as wide (#2515).
+ */
+export const SaveStatusesAt1024Text125: Story = {
   tags: ["wide-window"],
   render: () => (
-    <WithCommands
-      commands={COMMANDS}
-      width={960}
+    <EachStatus
+      commands={EVERYTHING}
+      tools={panelTools("simple")}
+      width={1024 - WINDOW_CONTROLS_PX}
+      siteName={LONG_NAMES.site}
       textZoom={1.25}
-      saveStatus={savedAs({ status: "error", failure: "unknown" })}
     />
+  ),
+};
+
+/**
+ * The words while the site's name shows whole, and the mark where a longer one needs their room
+ * (#2514): the one bar's site renamed.
+ */
+export const SaveStatusRenamed: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <div className="flex flex-col gap-2">
+      {["Rosa's", LONG_NAMES.site].map((siteName) => (
+        <WithCommands
+          key={siteName}
+          commands={EVERYTHING}
+          tools={panelTools("simple")}
+          width={960}
+          siteName={siteName}
+        />
+      ))}
+    </div>
   ),
 };
 

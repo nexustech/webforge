@@ -17,6 +17,7 @@ import {
   hasElementRoot,
   ownDrawingElement,
   type RenderContext,
+  useTextAroundKey,
   withAdvanced,
   withLook,
 } from "@webforge/site-components";
@@ -30,7 +31,12 @@ import {
 } from "react";
 import { hasExamples } from "./examples.js";
 import { ownNotice } from "./own-notice.js";
-import { EXAMPLE_ATTRIBUTE, NOTE_ATTRIBUTE, SECTIONS_ZONE_CLASS } from "./puck-dom.js";
+import {
+  EXAMPLE_ATTRIBUTE,
+  LEFT_OUT_ATTRIBUTE,
+  NOTE_ATTRIBUTE,
+  SECTIONS_ZONE_CLASS,
+} from "./puck-dom.js";
 import {
   type ContextTracker,
   createContextTracker,
@@ -162,7 +168,9 @@ function toPuckComponent(
           : def.render({ id, values, slots, context }),
         values.advanced,
       );
-    const marked = values.hidden === true ? markedHidden(output) : output;
+    const isLeftOut = shown !== undefined && "html" in shown && shown.leftOut === true;
+    const left = isLeftOut ? markedWith(output, LEFT_OUT_ATTRIBUTE) : output;
+    const marked = values.hidden === true ? markedHidden(left) : left;
     const noted = typeof values.note === "string" ? markedWith(marked, NOTE_ATTRIBUTE) : marked;
     // A text holding an example (#1228): outlined until the person checks it.
     const drawn = hasExamples(values.examples) ? markedExample(noted) : noted;
@@ -228,18 +236,21 @@ function Drawn({
 }) {
   const [tracker] = useState(() => createContextTracker(context));
   const version = useSyncExternalStore(tracker.subscribe, tracker.snapshot, tracker.snapshot);
-  return <>{drawWith(tracker, draw, props, version)}</>;
+  // A component's `render` reads this from React's context (#2974), which a memoised call misses.
+  const textAround = useTextAroundKey();
+  return <>{drawWith(tracker, draw, props, version, textAround)}</>;
 }
 
 /**
  * `draw` with a context that records what it reads. `version` is what changes when a part read
- * changes, so a memoised call draws again then.
+ * changes, and `textAround` the colour of the text around, so a memoised call draws again then.
  */
 function drawWith(
   tracker: ContextTracker,
   draw: (props: Record<string, unknown>, context: RenderContext) => ReactNode,
   props: Record<string, unknown>,
   _version: number,
+  _textAround: string,
 ): ReactNode {
   return draw(props, tracker.track());
 }

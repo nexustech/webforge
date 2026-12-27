@@ -2,6 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { listPath, type SiteCollection, type SiteCollectionItem } from "@webforge/model";
 import { use } from "react";
 import { dateText, stringValue } from "../bindings.js";
+import { useByText } from "../box-text.js";
 import { CARD_ROWS, cardPictureSizes, twoThenThree } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
@@ -88,6 +89,8 @@ function PostCard({
   // `PageHeadingHere`, which its render is called above.
   const Title = ownPage || use(PageHeadingHere) ? "h2" : "h3";
   const sectionPx = use(SectionWidthContext);
+  // Not faded on a Background its text follows, as `useFaded`'s lines aren't (#2974).
+  const fade = useByText(({ colour }) => (colour === "background" ? "" : "opacity-75"));
   const { title, date, summary, picture } = item.values;
   const href = context.link(item.path);
   const image =
@@ -112,7 +115,7 @@ function PostCard({
         />
       )}
       {showDate && date?.kind === "date" ? (
-        <time dateTime={date.date} className="text-small opacity-75">
+        <time dateTime={date.date} className={`text-small ${fade}`.trim()}>
           {dateText(date.date, context.language)}
         </time>
       ) : null}

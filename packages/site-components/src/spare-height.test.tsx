@@ -1,4 +1,5 @@
 import { INVERSE_THEME, type NodeDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import type { ComponentLibrary } from "./component-def.js";
@@ -8,6 +9,7 @@ import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderPage } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
 import { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
+import { withStoredComponents } from "./stored-component.js";
 
 // The end of a page shorter than the window (#2809): which of its sections takes the height left
 // over, so a coloured last one is never parted from the Footer by a strip of the page's colour.
@@ -248,5 +250,39 @@ describe("a rendered page's spare height (#2809)", () => {
     });
     expect(classesOf(page.main)).toEqual([[], []]);
     expect(page.mainColumn).toBe(false);
+  });
+});
+
+describe("a section of the site's own components on a short page (C5, #2163)", () => {
+  const banner = testComponent("banner0000000000", { place: "section" });
+  const library = withStoredComponents(siteLibrary, [banner], () => () => ({
+    html: '<div class="bg-primary">Hi</div>',
+  }));
+  const own = (id: string) => testNode(banner.type, id);
+
+  it("follows the Footer, as only its HTML knows its colour, the space going above it", () => {
+    expect(spare([text("a"), own("b")], {}, library)).toEqual({ section: "b", grows: false });
+    expect(spare([text("a"), own("b"), dark("c")], {}, library)).toEqual({
+      section: "b",
+      grows: false,
+    });
+  });
+
+  it("never grows, as the space in it would be the page's colour", () => {
+    expect(spare([own("a")], {}, library)).toBeUndefined();
+    expect(spare([own("a"), dark("b")], {}, library)).toEqual({ section: "b", grows: true });
+  });
+
+  it("counts for the theme's stripes", () => {
+    const striped = { striped: true };
+    expect(spare([own("a"), text("b")], striped, library)).toEqual({ section: "b", grows: true });
+    expect(spare([text("a"), own("b"), text("c")], striped, library)).toBeUndefined();
+  });
+
+  it("is written with what moves it down", () => {
+    const page = { header: [], content: [text("a"), own("b")], footer: [] };
+    const { main, mainColumn } = renderPage(page, library, EDITOR_RENDER_CONTEXT);
+    expect(mainColumn).toBe(true);
+    expect(main).toMatch(/<section class="wf-own [^"]* mt-auto">/);
   });
 });

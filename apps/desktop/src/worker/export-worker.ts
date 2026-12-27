@@ -91,8 +91,12 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),
     "class-css": (job) => classes.css(job),
-    "item-html": async (job) =>
-      itemHtmlFor(job, await libraryFor(job.snapshot, job.snapshot.drawings)),
+    "item-html": async (job) => {
+      // Its snapshot has none of the Media, as no picture is read: the sizes name each one.
+      const media = Object.keys(job.sizes).map((id) => ({ id }));
+      const library = await libraryFor({ ...job.snapshot, media }, job.snapshot.drawings);
+      return itemHtmlFor(job, library);
+    },
     "compile-css": compileCss,
   },
   (message) => process.parentPort.postMessage(message),

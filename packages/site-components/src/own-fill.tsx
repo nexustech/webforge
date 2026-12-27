@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { linkAttributes } from "./bindings.js";
 import type { ComponentDef } from "./component-def.js";
 import { placedValue } from "./drawn-values.js";
+import { isButton, replaceDeadButtons } from "./own-cleaned.js";
 import { HOLE_ATTRIBUTE, HOLE_TAGS } from "./own-html.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureToDraw, placedImage } from "./picture.js";
 import { sanitizeRichText } from "./rich-text-html.js";
@@ -107,12 +108,43 @@ export function fillClasses(
   def: Pick<ComponentDef, "fields" | "defaults">,
   values: PlacedElement["values"],
 ): string[] {
-  return Object.entries(def.fields).flatMap(([name, { kind }]) => {
+  const placed = Object.entries(def.fields).flatMap(([name, { kind }]) => {
     if (kind === "media")
       return `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} size-6 sr-only`.split(" ");
     const html = kind === "richtext" ? (values[name] ?? def.defaults[name]) : undefined;
     return typeof html === "string" ? TEXT_MARK_CLASSES.filter((mark) => html.includes(mark)) : [];
   });
+  return [...placed, DISABLED_BUTTON, ...BUTTON_HINT.split(" ")];
+}
+
+/** What the canvas gives a button without its link, and the hint after it (#1256). */
+const DISABLED_BUTTON = "btn-disabled";
+const BUTTON_HINT = "mt-2 block text-sm";
+
+/** The classes that make a link look like one, or answer the pointer: `link`, `hover:underline`. */
+const LINK_LOOK = /^(?:link(?:-.*)?|underline|cursor-pointer|(?:.*:)?(?:group-)?hover:.*)$/;
+
+/**
+ * The attributes of an `<a>` that goes nowhere: without the look of a link, so what's in it reads
+ * as text, or greyed as a button, which only the canvas shows.
+ */
+function deadLink(attributes: readonly Attribute[]): Attribute[] {
+  const classes = attributeOf(attributes, "class") ?? "";
+  if (isButton(classes)) {
+    const others = attributes.filter(([each]) => each !== "class" && each !== "aria-disabled");
+    return [["class", `${classes} ${DISABLED_BUTTON}`], ...others, ["aria-disabled", "true"]];
+  }
+  return attributes.map(([name, value]) =>
+    name === "class" && value !== undefined
+      ? [
+          name,
+          value
+            .split(/\s+/)
+            .filter((each) => !LINK_LOOK.test(each))
+            .join(" "),
+        ]
+      : [name, value],
+  );
 }
 
 /** What a component's empty picture has besides: its hint may be more than the size it's given. */
@@ -198,13 +230,16 @@ export function fillHoles(
     const hole = attributeOf(all, HOLE_ATTRIBUTE);
     const attributes = all.filter(([each]) => each !== HOLE_ATTRIBUTE);
     const tag = (own: readonly Attribute[]) => `<${name}${written(own)}${end}>`;
+    if (hole === undefined && name === "a" && attributeOf(attributes, "href") === undefined) {
+      return tag(deadLink(attributes));
+    }
     if (hole === undefined || !Object.hasOwn(HOLE_TAGS, name)) return tag(attributes);
 
     const kind = HOLE_TAGS[name as keyof typeof HOLE_TAGS];
     if (kind === "richtext") return `${tag(attributes)}${textOf(hole)}`;
     const value = valueIn(hole, kind, def, values);
     if (kind === "link") {
-      if (value === undefined) return tag(attributes);
+      if (value === undefined) return tag(deadLink(attributes));
       const link = Object.entries(linkAttributes(value, context)).map(
         ([each, text]): Attribute => [each, escapeHtml(text)],
       );
@@ -233,5 +268,16 @@ export function fillHoles(
     );
   };
 
-  return html.replace(TAG, (_, name: string, text: string, end = "") => fill(name, text, end));
+  // As a Button without its link: not in a website, and on the canvas greyed, with a hint (#1256).
+  const hint = context.elementHint?.("buttonLink");
+  const hinted =
+    hint === undefined || hint === null
+      ? undefined
+      : renderToStaticMarkup(<span className={BUTTON_HINT}>{hint}</span>);
+  const shown = replaceDeadButtons(html, (button, isField) => {
+    if (hinted === undefined) return "";
+    // A link the component wrote itself has no field in the Edit panel to choose it in.
+    return isField ? `${button}${hinted}` : button;
+  });
+  return shown.replace(TAG, (_, name: string, text: string, end = "") => fill(name, text, end));
 }

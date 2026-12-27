@@ -1,13 +1,21 @@
-import { Button, PointPopover, useMenuClearance, WithTooltip } from "@webforge/editor-ui";
+import {
+  Button,
+  cn,
+  PointPopover,
+  RoomFor,
+  useMenuClearance,
+  WithTooltip,
+} from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { CheckIcon, CircleAlertIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { CheckIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import type { SaveStatusFit } from "../shell/title-bar-fit.js";
 import type { AutosaveState } from "./autosave.js";
 
 /** Props of {@link SaveStatus}. */
-export type SaveStatusProps = {
+export type SaveStatusProps = SaveStatusFit & {
   readonly status: StoreApi<AutosaveState>;
 };
 
@@ -27,51 +35,63 @@ function failedKey(failure: AutosaveState["failure"]) {
 
 /**
  * "Saved" or "Saving…" in the title bar (P2), instead of an unsaved-changes dot: a change waiting
- * for its save already counts as saving. While the title bar is narrow (#1195), "Saved" is its
- * tick, its words in its tooltip and still read out; saving keeps its words.
+ * for its save already counts as saving. Where the title bar has no room for its `words` (#1195,
+ * #2515), either is its mark, its words in its tooltip and still read out. The two take the same
+ * room, in words or as marks, so an ordinary edit moves nothing beside them.
  *
  * A failed save is "Not saved" with a mark in the error colour, as a button (#2447): its message,
  * which says what went wrong and what to do next, is too long for the title bar (two or three
  * lines at 960 px). The message is its tooltip and its description, and a click shows it until
- * dismissed, so it never lives on hover alone. It's the mark alone, named "Not saved", at every
- * width: its words don't fit beside every other optional control in any window dialog-fit checks
- * (rule 6), and the mark is narrower than "Saved"'s words, so it never crowds the bar.
+ * dismissed, so it never lives on hover alone. The mark has "Not saved" beside it where there's
+ * room for its `words` (#2514), and is named by them where there isn't.
  *
  * One live region holds every state, so a screen reader reads out each change, a failure's
  * message included: a region that arrives with its words already in it isn't reliably read.
  */
-export function SaveStatus({ status }: SaveStatusProps) {
+export function SaveStatus({ status, words, onFailed }: SaveStatusProps) {
   const current = useStore(status, (state) => state.status);
   const failure = useStore(status, (state) => state.failure);
+  const failed = current === "error";
+  // Before paint, so the bar is fitted to the longer words before they're seen.
+  useLayoutEffect(() => onFailed(failed), [failed, onFailed]);
   return (
     <div role="status" data-status={current} className="flex items-center">
-      {current === "error" ? (
-        <SaveFailed message={t(failedKey(failure))} />
+      {failed ? (
+        <SaveFailed message={t(failedKey(failure))} words={words} />
       ) : (
-        <SavedOrSaving saved={current === "saved"} />
+        <SavedOrSaving saved={current === "saved"} words={words} />
       )}
     </div>
   );
 }
 
-/** "Saved", or "Saving…". */
-function SavedOrSaving({ saved }: { readonly saved: boolean }) {
-  const label = saved ? t("storage.saved") : t("storage.saving");
+/** "Saved", or "Saving…": as wide as the longer in words, and as an icon button as a mark. */
+function SavedOrSaving({ saved, words }: { readonly saved: boolean; readonly words: boolean }) {
+  const [label, other] = saved
+    ? [t("storage.saved"), t("storage.saving")]
+    : [t("storage.saving"), t("storage.saved")];
+  // Still, not spinning: every edit is saved, and none should set something moving.
+  const Mark = saved ? CheckIcon : LoaderCircleIcon;
   return (
     <WithTooltip tooltip={label}>
-      <p className="m-0 flex items-center text-sm text-muted-foreground">
-        {/* Written out in full: Tailwind finds its classes in the source as they are. */}
-        {saved ? <CheckIcon aria-hidden className="size-4 @min-[960px]/title-bar:hidden" /> : null}
-        <span className={saved ? "sr-only @min-[960px]/title-bar:not-sr-only" : undefined}>
+      <p
+        className={cn(
+          "m-0 flex items-center text-sm whitespace-nowrap text-muted-foreground",
+          words ? "px-1.5" : "size-7 justify-center",
+        )}
+      >
+        {words ? null : <Mark aria-hidden className="size-4" />}
+        {/* The same element in either form: a live region reads out words put into it. */}
+        <RoomFor room={other} className={words ? "" : "sr-only"}>
           {label}
-        </span>
+        </RoomFor>
       </p>
     </WithTooltip>
   );
 }
 
 /** A failed save's status: "Not saved", whose tooltip, description and popover say `message`. */
-function SaveFailed({ message }: { readonly message: string }) {
+function SaveFailed({ message, words }: { readonly message: string; readonly words: boolean }) {
   // How far below the button the popover opens, while it's open.
   const [offset, setOffset] = useState<number | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -88,6 +108,7 @@ function SaveFailed({ message }: { readonly message: string }) {
           ref={button}
           variant="ghost"
           size="icon"
+          className={words ? "w-auto gap-1.5 px-1.5" : undefined}
           aria-describedby={described}
           aria-expanded={offset !== null}
           aria-haspopup="dialog"
@@ -100,9 +121,10 @@ function SaveFailed({ message }: { readonly message: string }) {
           }
         >
           {/* The mark carries the colour, as the title bar's other icons do (UI1): the error red
-              is under 4.5:1 as text on the title bar, and 3:1 as a mark (contrast.test.ts). */}
+              is under 4.5:1 as text on the title bar, and 3:1 as a mark (contrast.test.ts). Its
+              words are in the bar's own text colour. */}
           <CircleAlertIcon aria-hidden className="size-3.5 text-destructive-text" />
-          <span className="sr-only">{t("storage.notSaved")}</span>
+          <span className={words ? undefined : "sr-only"}>{t("storage.notSaved")}</span>
         </Button>
       </WithTooltip>
       {/* Its description, and what the live region reads out when the save fails. */}

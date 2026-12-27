@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { withAdvanced } from "./advanced.js";
 import { stringValue } from "./bindings.js";
+import { TextAroundIs, useTextAroundKey } from "./box-text.js";
 import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
 import { FooterColumnContext } from "./column-form.js";
 import { type ComponentDef, type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
@@ -38,6 +39,11 @@ type NodeListOptions = {
    * CSS tab draws an element there alone, as the export writes it.
    */
   readonly inFooterColumn?: boolean;
+  /**
+   * The top-level node that holds the one drawn, for one drawn alone (the CSS tab): it's told of the
+   * text around it there (#2974), as the export draws it.
+   */
+  readonly heldBy?: NodeDoc;
 };
 
 /**
@@ -193,6 +199,8 @@ type Rendering = {
   readonly library: ComponentLibrary;
   readonly context: RenderContext;
   readonly keep: (node: NodeDoc) => boolean;
+  /** Told of the text around each node as it's drawn ({@link useTextAroundKey}). */
+  readonly onTextAround?: (id: string, around: string) => void;
 };
 
 function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
@@ -252,6 +260,7 @@ function renderNodes(nodes: readonly NodeDoc[], rendering: Rendering): ReactNode
 }
 
 function StaticNode(props: { readonly node: NodeDoc; readonly rendering: Rendering }) {
+  props.rendering.onTextAround?.(props.node.props.id, useTextAroundKey());
   return <>{renderNode(props.node, props.rendering)}</>;
 }
 
@@ -397,12 +406,21 @@ export function renderNodesToHtml(
     // Every list drawn is filtered by it, so each node left out is told of as the render meets it.
     keep: keeps(options, library),
   };
-  const drawn = renderNodes(nodes, rendering);
-  return renderToStaticMarkup(
-    options.inFooterColumn === true ? (
-      <FooterColumnContext value>{drawn}</FooterColumnContext>
-    ) : (
-      drawn
-    ),
-  );
+  const markup = (list: readonly NodeDoc[], how: Rendering, around?: string) => {
+    const drawn = renderNodes(list, how);
+    const placed =
+      around === undefined ? drawn : <TextAroundIs around={around}>{drawn}</TextAroundIs>;
+    return renderToStaticMarkup(
+      options.inFooterColumn === true ? (
+        <FooterColumnContext value>{placed}</FooterColumnContext>
+      ) : (
+        placed
+      ),
+    );
+  };
+  const { heldBy } = options;
+  if (heldBy === undefined) return markup(nodes, rendering);
+  const texts = new Map<string, string>();
+  markup([heldBy], { ...rendering, onTextAround: (id, around) => texts.set(id, around) });
+  return markup(nodes, rendering, texts.get(nodes[0]?.props.id ?? ""));
 }

@@ -1,8 +1,11 @@
 import {
   BOX_SIDES,
   CARD_TURNS_CLASS,
+  ONE_PLAN_CLASS,
+  PAGE_PALETTE_CLASS,
   SHADE_STEPS,
   SPACING_TOKENS,
+  TICKS_CLASS,
   TURNED_CARD_CLASS,
 } from "@webforge/model";
 import fc from "fast-check";
@@ -14,6 +17,7 @@ import { COLUMN_LAYOUT_CLASS, COLUMN_LAYOUTS } from "./catalogue/column-layouts.
 import { SECTION_PADDING } from "./frame.js";
 import { DEVICE_RANGE } from "./responsive-classes.js";
 import { responsiveClasses } from "./responsive-value-classes.js";
+import { textOnBackgroundClasses } from "./text-on-background.js";
 
 /** Every class an `@source inline("…")` pattern stands for, its `{a,b}` groups expanded. */
 function expand(pattern: string): string[] {
@@ -94,6 +98,21 @@ describe("the site Storybook's CSS", () => {
     }
   });
 
+  it("compiles the text's colour on every Background with one, and its links', per device (#2974)", () => {
+    const paired = APPEARANCE_FIELDS.lookBackground.options.filter(
+      ({ value }) => textOnBackgroundClasses({ lookBackground: value }) !== "",
+    );
+    expect(paired.length).toBeGreaterThan(5);
+    for (const { value } of paired) {
+      const classes = textOnBackgroundClasses({ lookBackground: value, lookHoverColor: value });
+      for (const each of classes.split(" ")) {
+        for (const range of Object.values(DEVICE_RANGE)) {
+          expect(inline).toContain(`${range}${each}`);
+        }
+      }
+    }
+  });
+
   it("compiles every theme colour the Appearance group offers, with each shade (2.22)", () => {
     const colours = ["lookColor", "lookBackground", "lookBorderColor"] as const;
     for (const name of colours) {
@@ -108,7 +127,14 @@ describe("the site Storybook's CSS", () => {
     }
   });
 
-  it("compiles the colours of cards that take turns (#1641)", () => {
-    for (const name of [CARD_TURNS_CLASS, TURNED_CARD_CLASS]) expect(inline).toContain(name);
+  it("compiles the classes the components take from the model (#1641, #1589)", () => {
+    const names = [
+      CARD_TURNS_CLASS,
+      TURNED_CARD_CLASS,
+      PAGE_PALETTE_CLASS,
+      TICKS_CLASS,
+      ONE_PLAN_CLASS,
+    ];
+    for (const name of names) expect(inline).toContain(name);
   });
 });

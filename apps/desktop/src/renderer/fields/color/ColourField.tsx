@@ -98,6 +98,11 @@ export type ColourFieldContext = {
    * background, rather than the page's; the page's while none is known.
    */
   readonly surface?: (() => Surface) | undefined;
+  /**
+   * The colour *Text* (`default`) draws the element in where it is, as a colour ref: the one that
+   * goes with a Background it's on (#2974). The theme's text colour while none is known.
+   */
+  readonly textThere?: (() => string) | undefined;
 };
 
 /**
@@ -237,6 +242,7 @@ export function ColourField({
   themeOnly = false,
   use: colourUse = byName,
   surface: surfaceOfField,
+  textThere,
 }: FieldRendererProps<"color"> & ColourFieldContext) {
   const theme = useDocument(session, (site) => site.theme);
   // Simple mode's warning has no ratio (UI rules §8.3, #1738).
@@ -325,6 +331,11 @@ export function ColourField({
     ref === undefined
       ? undefined
       : resolveColorRef(theme, formatColorRef(ref), drawnAs, surface.palette);
+  // Measured as it's drawn there, though the swatch shows the theme's text colour.
+  const drawn =
+    value === "default" && textThere !== undefined
+      ? resolveColorRef(theme, textThere(), "mark", surface.palette)
+      : shown;
   // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
   const use = name === undefined ? undefined : colourUse(name);
   // On a gradient, on the end where it's hardest to read (CT-13).
@@ -332,9 +343,9 @@ export function ColourField({
   /** `color`'s contrast with what it is drawn on, at the chosen opacity. */
   const ratioOf = (color: Oklch) => contrastOn(surface, color, shown?.opacity);
   const ratio =
-    use === undefined || shown === undefined || surface.overPicture
+    use === undefined || drawn === undefined || surface.overPicture
       ? undefined
-      : ratioOf(shown.color);
+      : contrastOn(surface, drawn.color, drawn.opacity);
   const graphic = use?.graphic === true;
   const needed = graphic ? AA_LARGE : contrastNeeded(theme, use?.styles ?? []);
   const warning = (() => {

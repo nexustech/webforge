@@ -69,6 +69,9 @@
  *   a phone number (`tel:`) or a place on the same page (`#prices`): any other address is taken out.
  * - **It's styled with Tailwind CSS and daisyUI class names.** The site's theme gives the colours:
  *   `bg-primary` is the brand colour, and `text-primary-content` the text that reads on it.
+ *   A box of its own in a page colour (`bg-base-100`, `bg-base-200` or `bg-base-300`) needs
+ *   `text-base-content` with it: without it, its text takes the section's colour, which may not
+ *   read there.
  * - **Lists and tables are whole:** every `<li>` is in a `<ul>` or `<ol>`, every row and cell in a
  *   `<table>`, and all a table shows in a cell or its `<caption>`. A component that starts with an
  *   `<li>` or a `<td>` isn't shown, wherever it's put: wrap it in a `<ul>`, or in a `<table>` with its
@@ -317,8 +320,10 @@ export declare function Picture(props: {
 
 /**
  * An `<a>` to where a `link` field goes: `<Link value={button} className="btn btn-primary">{label}</Link>`.
- * While it's empty, what's in it still shows, but goes nowhere: leave a button out then, with
- * `{button && <Link value={button}>{label}</Link>}`. Never put one link in another.
+ * While it's empty, a button (one with the class `btn`) isn't on the website, and the editor shows it
+ * greyed. What's in any other still shows, without the look of a link (`link`, `underline`, `hover:…`).
+ * Leave out what's round a button too, with `{button && <p><Link value={button}>{label}</Link></p>}`.
+ * Never put one link in another.
  */
 export declare function Link(props: {
   readonly value: LinkValue | undefined;
