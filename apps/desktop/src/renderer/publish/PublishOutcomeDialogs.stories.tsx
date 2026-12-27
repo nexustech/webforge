@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
+import { expect, screen, within } from "storybook/test";
 import { LONG_NAMES, LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { createPublishOutcomes, PublishOutcomeDialogs } from "./PublishOutcomeDialogs.js";
 import type { LivePublish } from "./publish-flow.js";
@@ -16,6 +17,11 @@ const LIVE: LivePublish = {
 
 /** The line for the component `name` left out of the page `page`. */
 const leftOutOf = (name: string, page: string) => t("export.report.itemFaulty", { name, page });
+
+const MANY_LEFT_OUT = {
+  issues: Array.from({ length: 12 }, () => leftOutOf(LONGEST_COMPONENT_NAME, LONG_NAMES.page)),
+  more: 3,
+};
 
 /** The publish's dialogs with *Your site is live* open for `live`, Site Check listing `toFix`. */
 const liveState = (live: LivePublish, toFix = 0) => {
@@ -69,13 +75,28 @@ export const LiveWithManyLeftOut: Story = {
   args: {
     state: liveState({
       ...LIVE,
-      leftOut: {
-        issues: Array.from({ length: 12 }, () =>
-          leftOutOf(LONGEST_COMPONENT_NAME, LONG_NAMES.page),
-        ),
-        more: 3,
-      },
+      leftOut: MANY_LEFT_OUT,
     }),
+  },
+};
+
+/** The same in the smallest window, with every note there is: the list scrolls, not the dialog. */
+export const LiveWithManyLeftOutAndNotes: Story = {
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+    const list = within(dialog).getByRole("list").parentElement;
+    await expect(list?.scrollHeight).toBeGreaterThan(list?.clientHeight ?? Infinity);
+  },
+  args: {
+    state: (() => {
+      const outcomes = createPublishOutcomes();
+      const live = { ...LIVE, check: "different", versionSaved: false } as const;
+      outcomes.showLive({ ...live, leftOut: MANY_LEFT_OUT }, 15);
+      outcomes.markProtected(LIVE.operationId);
+      return outcomes.state;
+    })(),
   },
 };
 

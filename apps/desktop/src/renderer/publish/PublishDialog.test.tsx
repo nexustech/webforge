@@ -151,8 +151,8 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     });
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("2 items will be left out of your website.")).toBeTruthy();
-    // What's known is said: nothing says it's still being checked.
-    expect(within(dialog).queryByText("Checking what can be shown…")).toBeNull();
+    // What's known so far, and that there may be more.
+    expect(await within(dialog).findByText("Checking what can be shown…")).toBeTruthy();
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(document.activeElement?.textContent).not.toBe("Show in Site Check");
   });

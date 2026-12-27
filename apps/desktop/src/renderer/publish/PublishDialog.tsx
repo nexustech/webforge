@@ -481,11 +481,6 @@ export function PublishDialog({
                 </ul>
               )}
               {/* Under the destinations, so none of their buttons moves when it comes. */}
-              {leftOut === undefined ? null : (
-                <Loading busy={leftOut.checking && leftOut.count === 0} className="items-start">
-                  {t("publish.leftOut.checking")}
-                </Loading>
-              )}
               {leftOut === undefined || leftOut.count === 0 ? null : (
                 <NotOnWebsiteLine
                   icon={TriangleAlertIcon}
@@ -493,6 +488,12 @@ export function PublishDialog({
                   show={{ label: t("siteCheck.report.show"), run: leftOut.show }}
                   onClose={onClose}
                 />
+              )}
+              {/* Beside the count too: until it's done, there may be more on pages not opened yet. */}
+              {leftOut === undefined ? null : (
+                <Loading busy={leftOut.checking} className="items-start">
+                  {t("publish.leftOut.checking")}
+                </Loading>
               )}
               <DialogFooter>
                 {listed.status === "failed" || none ? null : (

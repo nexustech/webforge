@@ -140,7 +140,7 @@ function Report({
         if (!open) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent className="flex flex-col">
         <DialogHeader>
           <DialogTitle>{t("export.report.title")}</DialogTitle>
           <DialogDescription>{where}</DialogDescription>

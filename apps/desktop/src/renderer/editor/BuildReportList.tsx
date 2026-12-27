@@ -8,13 +8,14 @@ const SHOWN_WHOLE = 3;
 
 /**
  * What a build warned of, under `title`: Export's report and *Your site is live* alike (#2937). A
- * long list scrolls by itself, so the dialog's title and buttons stay where they are.
+ * long list scrolls by itself, so the dialog's title and buttons stay where they are: in a flex
+ * column, it's as short as a small window needs it to be, down to its title and two lines or so.
  */
 export function BuildReportList({ title, issues, more }: ReportLines & { readonly title: string }) {
   const id = useId();
   const long = issues.length > SHOWN_WHOLE;
   return (
-    <section aria-labelledby={id} className="space-y-2 text-sm">
+    <section aria-labelledby={id} className={cn("flex flex-col gap-2 text-sm", long && "min-h-24")}>
       <h3 id={id} className="font-medium">
         {title}
       </h3>
@@ -24,7 +25,8 @@ export function BuildReportList({ title, issues, more }: ReportLines & { readonl
         tabIndex={long ? 0 : undefined}
         className={cn(
           "space-y-2",
-          long && "max-h-60 overflow-y-auto rounded-sm outline-none focus-visible:focus-ring-inset",
+          long &&
+            "max-h-60 min-h-0 overflow-y-auto rounded-sm outline-none focus-visible:focus-ring-inset",
         )}
       >
         <ul className="list-disc space-y-1 pl-5">

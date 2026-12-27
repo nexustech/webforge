@@ -1,15 +1,19 @@
 import {
   createSite,
+  eachNode,
   type NodeDoc,
   ownDrawingKey,
   type PublishDestination,
   type SiteDoc,
+  type StoredComponent,
 } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { codeHash, createPipeline, type PipelineResources } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
 import { type DestinationPublisher, PublishError, type publisherFor } from "@webforge/publish";
+import { leftOutCount, leftOutRule } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
+import { catalogueWith } from "@webforge/site-components/catalogue-data";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { fontFacesFor } from "@webforge/themes";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -310,6 +314,67 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
         },
       });
       expect(await publishOf(own([broken]))).not.toHaveProperty("leftOut");
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "leaves out the very items Publish counts before it starts, for the same reasons (#2937)",
+    async () => {
+      const [card, blank, unasked] = [
+        "pricecard0000000",
+        "openinghours0000",
+        "newsletter000000",
+      ].map((id) => ({
+        ...testComponent(id),
+        descriptor: { ...testComponent(id).descriptor, label: id },
+      })) as [StoredComponent, StoredComponent, StoredComponent];
+      const doc = site();
+      doc.components = { [card.id]: card, [blank.id]: blank, [unasked.id]: unasked };
+      const home = doc.pages[doc.homePageId]?.doc.content ?? [];
+      home.push(
+        testNode(card.type, "faulty", { text: "Buns" }),
+        testNode(card.type, "good", { text: "Cakes" }),
+        testNode(card.type, "off", { text: "Buns", hidden: true }),
+        testNode("Section", "holder", { content: [testNode(blank.type, "blank")] }),
+        testNode("NoSuchComponent", "newer"),
+      );
+      doc.layout.header.push(testNode(card.type, "head", { text: "Buns" }));
+      const drawings = {
+        [ownDrawingKey(card, { text: "Buns" })]: { problem: "code" as const },
+        [ownDrawingKey(card, { text: "Cakes" })]: { html: "<p>Cakes</p>" },
+        [ownDrawingKey(blank, {})]: { html: "<p></p>" },
+      };
+
+      // What Site Check's rule finds, as the report's codes: Publish's number is how many.
+      const catalogue = catalogueWith(
+        Object.values(doc.components),
+        (component) => (props) => drawings[ownDrawingKey(component, props as NodeDoc["props"])],
+      );
+      const typesOf = new Map(
+        [...eachNode([...doc.layout.header, ...home])].map(({ node }) => [
+          node.props.id,
+          node.type,
+        ]),
+      );
+      const codes = { code: "item-faulty", empty: "item-nothing-shown", unknown: "item-left-out" };
+      const counted = leftOutRule.check({ site: doc, catalogue }).map(({ place, values }) => {
+        if (place.kind !== "element") throw new Error(`not an element: ${place.kind}`);
+        const of = Object.values(doc.components).find(
+          ({ type }) => type === typesOf.get(place.nodeId),
+        );
+        const code = codes[values?.leftOut as keyof typeof codes];
+        return [place.on === "header" ? "header" : "index", code, of?.descriptor.label ?? ""];
+      });
+      expect(leftOutCount({ site: doc, catalogue })).toBe(4);
+
+      const live = await runPublish({ ...(await job(doc)), drawings }, loadResources, {
+        ...channel(fakePublisher().make),
+        library: componentsToBuild({ ...doc, drawings }),
+      });
+      const warnings = live.type === "published" ? (live.leftOut?.warnings ?? []) : [];
+      const built = warnings.map(({ code, page, place, detail }) => [place ?? page, code, detail]);
+      expect(built.sort()).toEqual(counted.sort());
     },
     scaledTestTimeout(60_000),
   );

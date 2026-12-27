@@ -225,8 +225,8 @@ const hasContent = (html: string, placedIn: ReturnType<typeof placesOf>): boolea
 
 /**
  * Whether `html`, what an element of `def` with `props` drew, cleaned, has a button with something
- * in it whose link, one of the component's fields, isn't chosen: one the person can put right,
- * unlike a button the component gave no link itself. A website has neither.
+ * to see in it, if only an icon, whose link, one of the component's fields, isn't chosen: one the
+ * person can put right, unlike a button the component gave no link itself. A website has neither.
  */
 export function hasUnlinkedButton(
   html: string,
@@ -237,7 +237,7 @@ export function hasUnlinkedButton(
   const placedIn = placesOf(def, props);
   let found = false;
   replaceDeadButtons(html, (button, isField) => {
-    found ||= isField && hasContent(button, placedIn);
+    found ||= isField && (!isEmpty(button) || isFilled(placedIn(button)));
     return "";
   });
   return found;

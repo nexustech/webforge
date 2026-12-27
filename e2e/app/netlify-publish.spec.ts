@@ -7,6 +7,7 @@ import { editor } from "./editor.js";
 import { needsKeychain } from "./launch.js";
 import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
 import { storedOwn, trustSources } from "./own-components.js";
+import { answerQuestion } from "./questions.js";
 import { addShopPicture, SHOP } from "./shop-front.js";
 import { expect, type SiteFile } from "./test.js";
 
@@ -392,5 +393,41 @@ test.describe(() => {
         warnings: [{ code: "item-nothing-shown", detail: "Price card" }],
       },
     });
+  });
+});
+
+test.describe(() => {
+  /** A section of the site's own with nothing wrong, whose code its owner hasn't been asked about. */
+  const CARD = storedOwn("pricecard0000000", "Price card", `return <h2>Fresh rolls</h2>;`);
+  test.use({
+    siteFile: rosasWithAddress((site) => {
+      site.components[CARD.id] = CARD;
+      site.pages[site.homePageId]?.doc.content.push(testNode(CARD.type, "prices"));
+    }),
+  });
+
+  test("says nothing is left out for code that's kept as the publish asks (#2937)", async ({
+    page,
+    netlify,
+  }) => {
+    const siteId = await netlify.addSite("rosas-bakery");
+    await publishable(page);
+    await addNetlify(page, netlify, siteId);
+
+    // Whether it'll be left out isn't known until its owner answers, so nothing is said of it.
+    await page.getByRole("banner").getByRole("button", { name: "Publish" }).click();
+    const dialog = page.getByRole("dialog", { name: "Publish", exact: true });
+    await dialog.getByRole("button", { name: /^Publish/ }).click();
+    const asked = page.getByRole("alertdialog", {
+      name: "This site contains code that will run for your visitors",
+    });
+    await expect(asked).toBeVisible();
+    await expect(page.getByText(/will be left out of your website/)).toHaveCount(0);
+    await answerQuestion(asked, "Keep the code", "The question about the site's code");
+
+    const live = page.getByRole("dialog", { name: "Your Site Is Live" });
+    await expect(live).toBeVisible({ timeout: timeForRun(30_000) });
+    await expect(live.getByText("Left out of your website")).toHaveCount(0);
+    expect(netlify.file(siteId, "index.html")).toMatch(/<h2>\s*Fresh rolls\s*<\/h2>/);
   });
 });

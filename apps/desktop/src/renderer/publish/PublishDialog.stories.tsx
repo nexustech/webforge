@@ -124,14 +124,23 @@ export const WithUnpublishedAndLeftOut: Story = {
   },
 };
 
+/** Waits for the checking line, which comes only once the check takes a while. */
+const saysItIsChecking = async () => {
+  await screen.findByText("Checking what can be shown…", undefined, {
+    timeout: LOADING_DELAY_MS + 2_000,
+  });
+};
+
 /** What the site's own components draw still being found out, once that takes a while (#2937). */
 export const CheckingWhatIsLeftOut: Story = {
   args: { leftOut: { count: 0, checking: true, show: () => undefined } },
-  play: async () => {
-    await screen.findByText("Checking what can be shown…", undefined, {
-      timeout: LOADING_DELAY_MS + 2_000,
-    });
-  },
+  play: saysItIsChecking,
+};
+
+/** One known already, while the pages not opened yet are still being checked. */
+export const CheckingWithLeftOut: Story = {
+  args: { leftOut: { count: 1, checking: true, show: () => undefined } },
+  play: saysItIsChecking,
 };
 
 /** Republishing a saved version (4.6b) with elements set to Don't Publish: no Show (#1512). */

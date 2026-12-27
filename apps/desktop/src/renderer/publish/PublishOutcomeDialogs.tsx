@@ -112,7 +112,7 @@ export function PublishOutcomeDialogs({
   return (
     <>
       <Dialog open={live !== undefined} onOpenChange={(next) => (next ? undefined : close())}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="flex flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("publish.live.title")}</DialogTitle>
             <DialogDescription className="break-all">
@@ -131,7 +131,7 @@ export function PublishOutcomeDialogs({
             </div>
           )}
           {live !== undefined && (
-            <div className="space-y-2 text-sm">
+            <div className="flex min-h-0 flex-col gap-2 text-sm">
               {(live.check === "different" || live.check === "unreachable") && (
                 <p>{t(`publish.live.check.${live.check}`)}</p>
               )}

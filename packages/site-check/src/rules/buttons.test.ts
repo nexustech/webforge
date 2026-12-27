@@ -76,6 +76,9 @@ describe("buttons without a link (#1256)", () => {
     expect(placesIn(button(' data-wf-field="-"'))).toEqual([
       { kind: "element", on: site.homePageId, nodeId: "card" },
     ]);
+    // Only an icon in it (#2937).
+    const icon = '<svg viewBox="0 0 24 24"><path d="M4 12h16"></path></svg>';
+    expect(placesIn(button(' data-wf-field="-"', icon))).toHaveLength(1);
     // One chosen, one the component gave no link itself, one with nothing in it, and no button.
     expect(placesIn(button(' data-wf-field="link"'))).toEqual([]);
     expect(placesIn(button(""))).toEqual([]);
