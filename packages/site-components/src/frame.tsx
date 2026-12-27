@@ -81,6 +81,24 @@ export const TEXT_FIELD = {
 } as const satisfies FieldDef;
 
 /**
+ * A section's text under its title that can be left out (#2966): the switch, off unless it's set,
+ * and the text, as {@link TEXT_FIELD}. For a section that gains a text its saved sites don't have:
+ * spread both into its fields, give `text` starter wording and `showText: false` in its defaults,
+ * and draw them with `SectionHeader`'s `showText`. While it's off the text is hidden everywhere
+ * (`hiddenFieldsOf`): not drawn, exported or checked. Turned on for a section stored without the
+ * text, it stores the starter wording in the same step, so there is something to click and change.
+ */
+export const OPTIONAL_TEXT_FIELDS = {
+  showText: {
+    kind: "toggle",
+    label: t("field.showText"),
+    help: t("field.showText.help"),
+    partners: (on, { text }) => (on === true ? { text } : {}),
+  },
+  text: { ...TEXT_FIELD, help: t("field.showText.textHelp") },
+} as const satisfies Readonly<Record<string, FieldDef>>;
+
+/**
  * Plain text written on the canvas (#1997): a line with no formatting (a Hero's or a Call to
  * action's lead, a slide's quote, a list item), labelled "Text" as {@link TEXT_FIELD} is.
  */
@@ -505,9 +523,10 @@ export function defineSection<const F extends Fields, const Variant extends stri
         (place.belowHeader || place.joined) && rest.fillsWindow?.(values) === true
           ? { "data-wf-fills": "" }
           : {};
+      const ownFrame = frame(values, place);
       const classes = [
         `site-${name}`,
-        frame(values, place),
+        ownFrame,
         `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
         backgroundClasses(stored),
@@ -521,7 +540,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
         drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
         hasOwnBackground(stored)
           ? "other"
-          : onSurface(frameGround(frame(values, place)))
+          : onSurface(frameGround(ownFrame))
             ? "surface"
             : "band";
       const theme = stored.colors === "inverse" ? { "data-theme": INVERSE_THEME } : {};

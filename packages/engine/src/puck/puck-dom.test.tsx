@@ -2,9 +2,19 @@
 
 import { Puck, useGetPuck } from "@puckeditor/core";
 import puckCss from "@puckeditor/core/puck.css?raw";
-import { DEFAULT_THEME, type PageDoc, TURNED_CARD_CLASS } from "@webforge/model";
+import {
+  DEFAULT_THEME,
+  type PageDoc,
+  TURNED_CARD_CLASS,
+  UNPUBLISHED_BADGE_CLASS,
+} from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
-import { type ComponentLibrary, textValue, withStoredComponents } from "@webforge/site-components";
+import {
+  type ComponentLibrary,
+  OPTIONAL_TEXT_FIELDS,
+  textValue,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -408,6 +418,12 @@ describe("the canvas's cards that take turns (#1641)", () => {
       [...element.querySelectorAll(`.row > :nth-child(3n + ${n} of ${CANVAS_TURNING_CARD})`)].map(
         (wrapper) => wrapper.querySelector(".card")?.textContent,
       );
+    // The unpublished card is told by its badge, in its wrapper beside the card: without that hook
+    // (renamed, moved, or not drawn) the colours after it would shift, with nothing else to say so.
+    const badges = [...element.querySelectorAll(`.row > * > .${UNPUBLISHED_BADGE_CLASS}`)];
+    expect(badges.map((badge) => badge.parentElement?.querySelector(".card")?.textContent)).toEqual(
+      ["unpublished"],
+    );
     // As the site counts them: the unpublished and the featured shift no other card's colour.
     const turns = () => [turn(1), turn(2), turn(3)];
     expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
@@ -418,6 +434,60 @@ describe("the canvas's cards that take turns (#1641)", () => {
     held?.after(place);
     expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
     place.remove();
+    engine.destroy();
+    await settle();
+    element.remove();
+  });
+});
+
+describe("a section's text with a switch (#2966)", () => {
+  it("draws no editor while it's off or was never set, and its own as it's turned on and off", async () => {
+    const library: ComponentLibrary = {
+      components: {
+        Intro: {
+          label: "Intro",
+          place: "section",
+          fields: OPTIONAL_TEXT_FIELDS,
+          defaults: { showText: false, text: "<p>Starter</p>" },
+          render: ({ id, values }) => (
+            <section data-id={id}>
+              {values.showText === true ? (values.text as ReactNode) : null}
+            </section>
+          ),
+        },
+      },
+    };
+    const element = document.createElement("div");
+    document.body.append(element);
+    const engine = createPuckEngine({ iframe: false });
+    const load = async (switched: boolean) => {
+      const props = { showText: switched, text: "<p>Baked each morning.</p>" };
+      await act(async () => {
+        engine.loadPage(
+          {
+            root: { props: {} },
+            content: [
+              { type: "Intro", props: { id: "stored" } },
+              { type: "Intro", props: { id: "switched", ...props } },
+            ],
+          },
+          { header: [], footer: [] },
+        );
+      });
+      await settle(50);
+    };
+    const editors = () =>
+      [...element.querySelectorAll(`section ${RICH_TEXT}`)].map((text) => [
+        text.closest("section")?.getAttribute("data-id"),
+        text.textContent,
+      ]);
+    await act(async () => {
+      engine.mount(element, { library, theme: { ...DEFAULT_THEME, preset: "test" } });
+    });
+    for (const switched of [false, true, false, true]) {
+      await load(switched);
+      expect(editors()).toEqual(switched ? [["switched", "Baked each morning."]] : []);
+    }
     engine.destroy();
     await settle();
     element.remove();

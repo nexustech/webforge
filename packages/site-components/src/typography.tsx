@@ -221,17 +221,24 @@ type SectionHeaderPlace =
  * (the default), `centre` or `narrow`; `bare` draws them without a wrapper, in a column of the
  * section's own (the Text section's). A section with a title alone draws `SectionTitle`. An intro
  * whose text is missing (a section stored without one) is still drawn, empty, as the canvas draws
- * it, so the export and the canvas keep the same space under the title.
+ * it, so the export and the canvas keep the same space under the title. With `showText` false, the
+ * intro isn't drawn at all, on the canvas or in the export: a section whose text has a switch
+ * (`OPTIONAL_TEXT_FIELDS`, #2966) gives it `values.showText === true`.
  */
 export function SectionHeader({
   title,
   text,
+  showText = true,
   ...place
-}: { readonly title: ReactNode; readonly text: ReactNode } & SectionHeaderPlace) {
+}: {
+  readonly title: ReactNode;
+  readonly text: ReactNode;
+  readonly showText?: boolean;
+} & SectionHeaderPlace) {
   const header = (
     <>
       <SectionTitle>{title}</SectionTitle>
-      <SectionIntro className="mt-4">{text}</SectionIntro>
+      {showText ? <SectionIntro className="mt-4">{text}</SectionIntro> : null}
     </>
   );
   if (place.bare === true) return header;
