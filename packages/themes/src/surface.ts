@@ -210,6 +210,10 @@ function chainTo(nodes: readonly NodeDoc[], nodeId: string): readonly NodeDoc[] 
   return [];
 }
 
+/** Element `nodeId` kept at `on`, after those that hold it, from the top; none if it isn't there. */
+export const nodesDownTo = (site: SiteDoc, on: ElementPlace, nodeId: string): readonly NodeDoc[] =>
+  chainTo(elementsAt(site, on), nodeId);
+
 /** Whether an element, with its values, draws a picture behind its content, as its component does. */
 type PictureBehindNode = (node: NodeDoc, values: Readonly<Record<string, unknown>>) => boolean;
 
@@ -253,5 +257,5 @@ export function surfaceAt(
   pictureBehind: PictureBehindNode,
   ownSurface?: OwnSurfaceOfNode,
 ): Surface {
-  return surfaceUnder(site.theme, chainTo(elementsAt(site, on), nodeId), pictureBehind, ownSurface);
+  return surfaceUnder(site.theme, nodesDownTo(site, on, nodeId), pictureBehind, ownSurface);
 }

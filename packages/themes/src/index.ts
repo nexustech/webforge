@@ -62,6 +62,7 @@ export type { Surface } from "./surface.js";
 export {
   contrastNeeded,
   contrastOn,
+  nodesDownTo,
   readableTextColour,
   surfaceAt,
   surfaceOf,

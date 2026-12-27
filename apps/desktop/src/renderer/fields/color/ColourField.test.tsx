@@ -19,6 +19,7 @@ import {
   type OneOffToOwn,
   shownRatio,
 } from "./ColourField.js";
+import { colourField } from "./field.js";
 
 afterEach(cleanup);
 
@@ -38,6 +39,7 @@ function setUp(
   options: {
     readonly textStyles?: readonly TextStyle[];
     readonly surface?: Surface;
+    readonly textThere?: string;
     readonly graphic?: boolean;
     readonly name?: string;
     readonly site?: SiteDoc;
@@ -73,6 +75,7 @@ function setUp(
             : () => ({ graphic: options.graphic === true, styles: options.textStyles ?? [] })
         }
         surface={options.surface === undefined ? undefined : () => options.surface as Surface}
+        textThere={options.textThere === undefined ? undefined : () => options.textThere as string}
       />
     </>,
     { wrapper: atLevel(options.level ?? "advanced") },
@@ -328,6 +331,64 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       surface: { palette: "colors", background: DEFAULT_THEME.colors.primary, overPicture: true },
     });
     expect(screen.queryByText(/Hard to read/)).toBeNull();
+  });
+
+  it("measures *Text* as the colour it's drawn in on a Background (#2974)", () => {
+    const { colors } = DEFAULT_THEME;
+    // A Brand on which the page's text can't be read, and Brand's own can.
+    const surface = { palette: "colors", background: colors.primary } as const;
+    expect(contrastRatio(colors["base-content"], colors.primary)).toBeLessThan(4.5);
+    setUp("default", { surface });
+    expect(screen.getByText(/Hard to read/)).toBeTruthy();
+    cleanup();
+    setUp("default", { surface, textThere: "primary-content" });
+    expect(screen.queryByText(/Hard to read/)).toBeNull();
+    cleanup();
+    // One chosen is measured as itself.
+    setUp("primary", { surface, textThere: "primary-content" });
+    expect(screen.getByText(/Hard to read/)).toBeTruthy();
+  });
+
+  it("finds that colour for the element selected on the page (#2974)", () => {
+    const warns = (section: object, own: object = {}) => {
+      const site = structuredClone(starterSite());
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("No home page");
+      home.doc.content = [
+        {
+          type: "Section",
+          props: {
+            id: "s",
+            ...section,
+            content: [{ type: "Heading", props: { id: "h", text: "Hours", ...own } }],
+          },
+        },
+      ];
+      const session = sessionWith(site);
+      session.select("h");
+      const Field = colourField({ session, toOwn: undefined });
+      render(
+        <Field
+          id="field-color"
+          labelId="label"
+          name="color"
+          field={FIELD}
+          value="default"
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+      const found = screen.queryByText(/Hard to read/) !== null;
+      cleanup();
+      return found;
+    };
+    expect(warns({})).toBe(false);
+    expect(warns({ lookBackground: "primary" })).toBe(false);
+    expect(warns({}, { lookBackground: "primary" })).toBe(false);
+    // A Text colour chosen for the section is what it's drawn in.
+    expect(warns({ lookBackground: "primary", lookColor: "primary" })).toBe(true);
   });
 
   it("measures text on a gradient at its harder end, and names a colour that reads on both (CT-13)", () => {
