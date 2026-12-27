@@ -306,7 +306,7 @@ export function buttonsAndMarks(components: Components, hovered: string): NodeDo
     icon: "check",
     items: [made("ListItem", { text: "Fresh every morning" })],
   });
-  const buttons = ["theme", "outline", "filled", "secondary"].map((style) =>
+  const buttons = ["theme", "outline", "primary", "secondary"].map((style) =>
     made("Button", { label: `Book (${style})`, link: LINK, style }),
   );
   const on = (ground: Props): NodeDoc[] => [

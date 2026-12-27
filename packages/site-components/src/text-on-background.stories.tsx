@@ -84,9 +84,15 @@ const buttonsAndMarks = (id: string): NodeDoc[] => [
       props: { id: `on-item-${at}-${id}`, text },
     })),
   }),
-  ...(["theme", "outline", "filled"] as const).map((style) =>
-    node("Button", `button-${style}-${id}`, {
-      label: `Book now (${style})`,
+  ...(
+    [
+      ["theme", "theme"],
+      ["outline", "outline"],
+      ["filled", "primary"],
+    ] as const
+  ).map(([name, style]) =>
+    node("Button", `button-${name}-${id}`, {
+      label: `Book now (${name})`,
       link: { kind: "url", href: "https://example.com/" },
       style,
     }),

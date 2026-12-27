@@ -162,7 +162,7 @@ function onBackgroundsPage(): string {
               items: [node("ListItem", `item-${lookBackground}`, { text: "Fresh every morning" })],
             }),
             node("Button", `main-${lookBackground}`, { label: "Book now" }),
-            node("Button", `filled-${lookBackground}`, { label: "Order bread", style: "filled" }),
+            node("Button", `filled-${lookBackground}`, { label: "Order bread", style: "primary" }),
           ],
         }),
       ),
