@@ -22,10 +22,9 @@ const facts = {
   valuesOf: (node: NodeDoc) => node.props,
 };
 
-const { document } = openWindow();
-/** What `nodes` draw, as elements. */
-function drawn(nodes: readonly NodeDoc[]) {
-  const root = document.createElement("div");
+/** What `nodes` draw, as elements of `window`. */
+function drawn(nodes: readonly NodeDoc[], window: ReturnType<typeof openWindow>) {
+  const root = window.document.createElement("div");
   root.innerHTML = renderNodesToHtml(nodes, library, EDITOR_RENDER_CONTEXT);
   return root;
 }
@@ -87,17 +86,15 @@ function* placed(): Generator<{ node: NodeDoc; row: NodeDoc | undefined }> {
 // A test for each section and element, as all together are near the time a test has.
 const KINDS = [...Map.groupBy(placed(), ({ node, row }) => (row ?? node).type)];
 
-it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (type, cases) => {
-  let flipped = 0;
-  let turned = 0;
+it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (_type, cases) => {
+  const window = openWindow();
   for (const { node, row } of cases) {
     const what = `${JSON.stringify(node)} in ${JSON.stringify(row?.props)}`;
-    const html = drawn([row ?? node]);
+    const html = drawn([row ?? node], window);
     const says = ownSurfaceOf(facts, node, row) === "flipped";
     // In the row only: a Reversed section carries the other palette itself, on its outer element.
     const within = row === undefined ? html : html.firstElementChild;
     expect(within?.querySelector(`[data-theme="${INVERSE_THEME}"]`) != null, what).toBe(says);
-    if (says) flipped += 1;
     for (const card of html.querySelectorAll(`.${TURNED_CARD_CLASS}`)) {
       // Neither a fade nor the main colour can be read on all three colours (`cardColours`).
       const faint = [...card.querySelectorAll("*")].filter((each) =>
@@ -109,9 +106,22 @@ it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (ty
         faint.map((each) => each.outerHTML),
         what,
       ).toEqual([]);
-      turned += 1;
     }
   }
-  // The example has both, so neither check passes by finding nothing.
-  expect(type !== "TurningCards" || (flipped > 0 && turned > 0)).toBe(true);
+});
+
+it("reaches a card flipped, and one turned, by a setting of its row that isn't the layout", () => {
+  const window = openWindow();
+  const example = KINDS.find(([type]) => type === "TurningCards")?.[1] ?? [];
+  // Each by that setting alone: the card doesn't stand out, and the list layout turns none.
+  const by = (setting: string, found: string) =>
+    example.filter(
+      ({ node, row }) =>
+        row?.props[setting] === true &&
+        row.props.variant === "list" &&
+        node.props.featured !== true &&
+        drawn([row], window).querySelector(found) !== null,
+    ).length;
+  expect(by("reversed", `[data-theme="${INVERSE_THEME}"]`)).toBeGreaterThan(0);
+  expect(by("turned", `.${TURNED_CARD_CLASS}`)).toBeGreaterThan(0);
 });
