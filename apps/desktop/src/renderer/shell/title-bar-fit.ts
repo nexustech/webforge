@@ -19,6 +19,13 @@ export type SaveStatusFit = {
 /** The levels of the title bar's measured words, each folding one more. */
 const FIT = { all: 0, statusMark: 1, shortCount: 2 } as const;
 
+/**
+ * What the words leave the search box over its least, in CSS px. Once it's at its least the bar
+ * itself overflows, and `nextFitLevel` lets content run a pixel past its room, which would put
+ * Publish that far under the window's own buttons.
+ */
+const SPARE = 5;
+
 /** The parts of the title bar it's measured by. */
 export type TitleBarParts = {
   /** The header itself. */
@@ -94,9 +101,9 @@ function measureTitleBar(
   };
 }
 
-/** The width `box` would take with the site's name whole, between its least and its most. */
+/** The width `box` would take with the site's name whole: {@link SPARE} over its least, to its most. */
 function wholeNameWidth(box: HTMLElement): number {
   const { minWidth, maxWidth } = getComputedStyle(box);
   const whole = widthOf(box) + textShortfall(box);
-  return Math.max(px(minWidth, 0), Math.min(whole, px(maxWidth, Number.POSITIVE_INFINITY)));
+  return Math.max(px(minWidth, 0) + SPARE, Math.min(whole, px(maxWidth, Number.POSITIVE_INFINITY)));
 }

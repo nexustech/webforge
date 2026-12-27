@@ -197,6 +197,22 @@ describe("the title bar's measured words (#2514, #2515)", () => {
     },
   );
 
+  it("never runs past its room for the words, by a pixel's leeway either (#2475)", () => {
+    // The name needs less than the search box's least, which its class gives it in the app: past
+    // that, the bar itself overflows.
+    const least = document.createElement("style");
+    least.textContent = `[data-slot='title-bar'] [aria-haspopup='dialog'] { min-width: ${LEAST}px }`;
+    document.head.append(least);
+    const bar = drawBar(1300, "Rosa's");
+    for (let others = 940; others <= 975; others += 0.5) {
+      bar.others(others);
+      const end = screen.getByRole("banner").lastElementChild?.getBoundingClientRect().right;
+      expect(end, `${others} px of others, ${shown()}`).toBeLessThanOrEqual(1300);
+    }
+    expect(shown()).toBe("mark, tips");
+    least.remove();
+  });
+
   it("doesn't flick at the edge, where a pixel's leeway keeps what's drawn", () => {
     const bar = drawBar(1300);
     for (const others of [929, 930, 931, 932, 931, 930, 929]) {

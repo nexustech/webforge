@@ -51,8 +51,8 @@ describe("SaveStatus (P2, #1195)", () => {
       expect(screen.getByText(label)).toBe(words);
       expect(words.closest(".sr-only")).not.toBeNull();
       expect(region.querySelectorAll("svg")).toHaveLength(1);
-      // The least a button may be, as "Not saved" is there: no wider, for a 960 px bar.
-      expect(region.querySelector("p")?.className).toContain("h-7 w-6");
+      // As wide as "Not saved"'s button is as its mark.
+      expect(region.querySelector("p")?.className).toContain("size-7");
     },
   );
 
@@ -79,8 +79,7 @@ describe("SaveStatus (P2, #1195)", () => {
     expect(screen.getByRole("button", { name: "Not saved" })).toBe(button);
     expect(within(button).getByText("Not saved").className).toBe("sr-only");
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    // As wide as the other two's mark: Undo and what follows it stay put (#2846).
-    expect(button.className).toContain("h-7 w-6");
+    expect(button.className).toContain("size-7");
   });
 
   it("is a short Not saved button when a save failed, described by the message (#2447)", () => {

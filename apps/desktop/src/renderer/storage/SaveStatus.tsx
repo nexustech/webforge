@@ -65,13 +65,7 @@ export function SaveStatus({ status, words, onFailed }: SaveStatusProps) {
   );
 }
 
-/**
- * A mark's box, the same for each status: 24 px wide, the least a button may be, as the title bar
- * has under 30 px to spare at 960 px (#2515).
- */
-const MARK_BOX = "h-7 w-6 justify-center";
-
-/** "Saved", or "Saving…": as wide as the longer in words, and as "Not saved" is as a mark. */
+/** "Saved", or "Saving…": as wide as the longer in words, and as an icon button as a mark. */
 function SavedOrSaving({ saved, words }: { readonly saved: boolean; readonly words: boolean }) {
   const [label, other] = saved
     ? [t("storage.saved"), t("storage.saving")]
@@ -83,7 +77,7 @@ function SavedOrSaving({ saved, words }: { readonly saved: boolean; readonly wor
       <p
         className={cn(
           "m-0 flex items-center text-sm whitespace-nowrap text-muted-foreground",
-          words ? "px-1.5" : MARK_BOX,
+          words ? "px-1.5" : "size-7 justify-center",
         )}
       >
         {words ? null : <Mark aria-hidden className="size-4" />}
@@ -114,7 +108,7 @@ function SaveFailed({ message, words }: { readonly message: string; readonly wor
           ref={button}
           variant="ghost"
           size="icon"
-          className={words ? "w-auto gap-1.5 px-1.5" : MARK_BOX}
+          className={words ? "w-auto gap-1.5 px-1.5" : undefined}
           aria-describedby={described}
           aria-expanded={offset !== null}
           aria-haspopup="dialog"

@@ -240,13 +240,18 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
 /** Rule 6: `context`'s title bar fits as it is now, or as {@link KNOWN_FAULTS} has it for `name`. */
 async function expectTitleBarFits(name: string, { page, round }: Context): Promise<void> {
   let faults: FitFault[] = [];
+  let spare = 0;
   await expect
     .poll(async () => {
-      faults = titleBarFaults(await titleBarLayout(page, "99 to fix", "99 to fix · 99 tips"));
+      const layout = await titleBarLayout(page, "99 to fix", "99 to fix · 99 tips");
+      spare = layout.searchWidth - 140;
+      faults = titleBarFaults(layout);
       return faults.length;
     })
     .toBe(0)
     .catch(() => undefined);
+  // How near each fold is to its limit, which differs by system: its type is wider on Linux.
+  console.log(`[dialog-fit] ${name}: ${spare.toFixed(1)} px of the search box to spare`);
   expectFaults(name, round, faults);
 }
 
