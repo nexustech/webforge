@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { CATALOGUE, colourUseOf } from "./catalogue-data.js";
+import { renderComponent } from "./component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
-import { COLOUR_FIELDS } from "./text-colour-fields.js";
+import { COLOUR_FIELDS, isGroundField } from "./text-colour-fields.js";
 
 describe("COLOUR_FIELDS (#2945)", () => {
   it("has every colour field of the library and no other, so a new one says what it colours", () => {
@@ -18,6 +19,31 @@ describe("COLOUR_FIELDS (#2945)", () => {
       }
     }
     expect([...found].sort()).toEqual(Object.keys(COLOUR_FIELDS).sort());
+  });
+
+  it("agrees with what each field draws, on every kind: a ground is a background or a gradient (#2946)", () => {
+    // The theme draws one of the person's colours as chosen in these classes, and fitted in others.
+    const GROUND = /^(bg|from|to)-/;
+    const drawn = new Set<string>();
+    for (const [type, def] of Object.entries(siteLibrary.components)) {
+      const colours = Object.entries(def.fields).filter(([, field]) => field.kind === "color");
+      for (const [name] of colours) {
+        const html = renderComponent(type, {
+          title: "Our story",
+          lookBorder: "thin",
+          lookGradientDirection: "toRight",
+          [name]: "own-sky",
+        });
+        for (const [, utility = ""] of html.matchAll(/[\s":]((?:[a-z]+-)+)own-sky\b/g)) {
+          drawn.add(name);
+          expect(GROUND.test(utility), `${type}'s ${name}: ${utility}own-sky`).toBe(
+            isGroundField(name),
+          );
+        }
+      }
+    }
+    // Each was drawn by some kind, so none is passed by drawing nothing.
+    expect([...drawn].sort()).toEqual(Object.keys(COLOUR_FIELDS).sort());
   });
 });
 

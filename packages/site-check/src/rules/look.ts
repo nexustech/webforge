@@ -142,7 +142,7 @@ export const contrastRule: CheckRule = {
         if (role === undefined) continue;
         surface ??= surfaceOfPlaced(input, placed);
         if (surface.overPicture) return;
-        const shown = resolveColorRef(theme, role, surface.palette);
+        const shown = resolveColorRef(theme, role, "mark", surface.palette);
         if (shown === undefined) continue;
         const ratio = contrastOn(surface, shown.color);
         if (ratio < AA_TEXT) {
@@ -178,7 +178,7 @@ export const contrastRule: CheckRule = {
       if (typeof ref !== "string") return;
       const surface = surfaceOfPlaced(input, placed);
       if (surface.overPicture) return;
-      const shown = resolveColorRef(theme, ref, surface.palette);
+      const shown = resolveColorRef(theme, ref, "mark", surface.palette);
       if (shown === undefined) return;
       const ratio = contrastOn(surface, shown.color, shown.opacity);
       const required = use.graphic ? AA_LARGE : contrastNeeded(theme, use.styles);

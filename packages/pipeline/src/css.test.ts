@@ -94,6 +94,12 @@ describe("siteStylesheetSource's accent font (3.22)", () => {
   });
 });
 
+/** The rule for `selector` (as CSS escapes it) in `css`, from it to its closing brace. */
+const rule = (css: string, selector: string) => {
+  const at = css.indexOf(`${selector} {`);
+  return at === -1 ? "" : css.slice(at, css.indexOf("}", at) + 1);
+};
+
 describe("buildSiteCss", () => {
   it("shrinks a capped Header's bar once its <header> has scrolled (HF-10)", async () => {
     const css = await buildSiteCss(resources, {
@@ -271,6 +277,31 @@ describe("buildSiteCss", () => {
     expect(again).not.toBe(css);
   });
 
+  it("draws one of the person's colours as chosen behind others, and fitted on them (#2946)", async () => {
+    const theme = {
+      ...DEFAULT_THEME,
+      ownColors: [{ id: "sky", name: "Sky", color: { l: 0.62, c: 0.14, h: 240 } }],
+    };
+    const classes = ["bg", "from", "to", "text", "border", "fill"].map((each) => `${each}-own-sky`);
+    const css = await buildSiteCss(resources, {
+      theme,
+      candidates: [...classes, "bg-own-sky-300", "bg-own-sky/50", "hover:bg-own-sky"],
+      fontsUrl: "",
+    });
+    for (const ground of [".bg-own-sky", ".from-own-sky", ".to-own-sky"]) {
+      expect(rule(css, ground), ground).toContain("var(--wf-ground-own-sky)");
+    }
+    expect(rule(css, String.raw`.bg-own-sky\/50`)).toContain("var(--wf-ground-own-sky)");
+    expect(css.slice(css.indexOf(String.raw`.hover\:bg-own-sky`))).toMatch(
+      /^[^}]*var\(--wf-ground-own-sky\)/,
+    );
+    for (const mark of [".text-own-sky", ".border-own-sky", ".fill-own-sky"]) {
+      expect(rule(css, mark), mark).toContain("var(--wf-color-own-sky)");
+    }
+    // A shade has one value for both.
+    expect(rule(css, ".bg-own-sky-300")).toContain("var(--wf-color-own-sky-300)");
+  });
+
   it("fails when a Tailwind stylesheet is missing from the resources", async () => {
     const options = { theme: DEFAULT_THEME, candidates: [], fontsUrl: "" };
 
@@ -281,12 +312,6 @@ describe("buildSiteCss", () => {
 });
 
 describe("the Appearance group's classes (2.22, ST-1)", () => {
-  /** The rule for `selector` (as CSS escapes it) in `css`, from it to its closing brace. */
-  const rule = (css: string, selector: string) => {
-    const at = css.indexOf(`${selector} {`);
-    return at === -1 ? "" : css.slice(at, css.indexOf("}", at) + 1);
-  };
-
   /** The site's CSS for `nodes`, as the export compiles it. */
   async function cssFor(nodes: Parameters<typeof renderNodesToHtml>[0]) {
     const html = renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT);
