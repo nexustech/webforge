@@ -1,5 +1,6 @@
 import {
   allowListText,
+  hasPicture,
   type OwnDrawingsByKey,
   type PublishDestination,
   publishedSite,
@@ -293,7 +294,9 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                     (drawings: OwnDrawingsByKey | undefined) =>
                       catalogueWith(
                         Object.values(kept.components),
-                        drawings === undefined ? undefined : drawnForBuild(drawings),
+                        drawings === undefined
+                          ? undefined
+                          : drawnForBuild(drawings, (id) => hasPicture(kept.media, id)),
                       ),
                 ),
               ]);

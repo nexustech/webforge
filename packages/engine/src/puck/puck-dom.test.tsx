@@ -342,6 +342,62 @@ describe("the canvas's every second section (2.13d, A19)", () => {
   });
 });
 
+describe("the canvas's main heading, with a component of the site's own (C5, #2163)", () => {
+  it("is the first section's title until the component draws one, and again once it doesn't", async () => {
+    const titled: ComponentLibrary = {
+      components: {
+        Titled: {
+          label: "Titled",
+          place: "section",
+          fields: { title: { kind: "text", label: "Title" } },
+          defaults: { title: "" },
+          titleField: "title",
+          render: ({ id, values, context }) => (
+            <section className="t-titled" data-level={context.pageHeading === id ? "h1" : "h2"}>
+              {textValue(values.title)}
+            </section>
+          ),
+        },
+      },
+    };
+    const own = testComponent("pricecard0000000", { place: "section" });
+    const element = document.createElement("div");
+    document.body.append(element);
+    const engine = createPuckEngine({ iframe: false });
+    await act(async () => {
+      engine.mount(element, {
+        library: withStoredComponents(titled, [own]),
+        theme: { ...DEFAULT_THEME, preset: "test" },
+      });
+      engine.loadPage(
+        {
+          root: { props: {} },
+          content: [
+            { type: "Titled", props: { id: "a", title: "Our story" } },
+            { type: own.type, props: { id: "own" } },
+          ],
+        },
+        { header: [], footer: [] },
+      );
+    });
+    await settle(50);
+    const level = () => element.querySelector<HTMLElement>(".t-titled")?.dataset.level;
+    const draws = async (html: string) => {
+      await act(async () => engine.setDrawings(() => ({ html })));
+      await settle();
+    };
+
+    expect(level()).toBe("h1");
+    await draws("<h1>Cakes</h1>");
+    expect(level()).toBe("h2");
+    await draws("<h2>Cakes</h2>");
+    expect(level()).toBe("h1");
+    engine.destroy();
+    await settle();
+    element.remove();
+  });
+});
+
 describe("a slot drawn as a list (#1134)", () => {
   it("is Puck's drop zone as the <ol> the component asks for, its items in their wrappers", async () => {
     const steps: ComponentLibrary = {

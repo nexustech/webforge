@@ -8,6 +8,7 @@ import {
   type ListItemFieldData,
 } from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
+import { isRecord } from "./is-record.js";
 import { responsiveSchema } from "./responsive.js";
 
 /**
@@ -329,6 +330,24 @@ export type OwnDrawingsByKey = Readonly<Record<string, OwnDrawing>>;
 
 /** See {@link OwnDrawingsByKey}. */
 export const ownDrawingsByKeySchema = z.record(z.string(), ownDrawingSchema);
+
+/**
+ * `props`, of an element of a component with `fields`, without the pictures `hasPicture` doesn't
+ * know: one deleted from Media counts as not chosen, so the component is told there's none (C5,
+ * #2163). The same object when none is gone.
+ */
+export function withoutGonePictures<Props extends Readonly<Record<string, unknown>>>(
+  fields: StoredComponent["descriptor"]["fields"],
+  props: Props,
+  hasPicture: (mediaId: string) => boolean,
+): Props {
+  const gone = Object.entries(fields).filter(([name, field]) => {
+    const value = field.kind === "media" && Object.hasOwn(props, name) ? props[name] : undefined;
+    return isRecord(value) && typeof value.mediaId === "string" && !hasPicture(value.mediaId);
+  });
+  if (gone.length === 0) return props;
+  return { ...props, ...Object.fromEntries(gone.map(([name]) => [name, undefined])) };
+}
 
 /**
  * Names what an element of `component` with `props` is drawn from: the component, and its own

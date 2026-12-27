@@ -50,14 +50,19 @@ export function filledDrawing(
 /**
  * `shown` as an element of the page: a `<section>` for a section, as Webforge's own are, or a
  * `<div>`. It keeps what's in it to itself: its margins (`flow-root`), what it places
- * (`relative`) and what it stacks (`isolate`). Nothing where there is nothing to show.
+ * (`relative`) and what it stacks (`isolate`). `placed` is what places it on a short page
+ * (`RenderContext.spareHeight`). Nothing where there is nothing to show.
  */
-export function ownDrawingElement(shown: FilledDrawing | undefined, isSection: boolean): ReactNode {
+export function ownDrawingElement(
+  shown: FilledDrawing | undefined,
+  isSection: boolean,
+  placed = "",
+): ReactNode {
   if (shown === undefined || "problem" in shown) return null;
   const Root = isSection ? "section" : "div";
   return (
     <Root
-      className={[OWN_DRAWING_CLASS, ...OWN_DRAWING_CLASSES].join(" ")}
+      className={[OWN_DRAWING_CLASS, ...OWN_DRAWING_CLASSES, placed].join(" ").trimEnd()}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: cleaned, and filled by Webforge, in filledDrawing.
       dangerouslySetInnerHTML={{ __html: shown.html }}
     />

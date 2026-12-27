@@ -339,7 +339,8 @@ type SectionPlace = {
 /** The classes on the section that takes a short page's spare height (`RenderContext.spareHeight`). */
 const SPARE_HEIGHT = { above: "mt-auto", grows: "grow content-center" } as const;
 
-const spareHeightClasses = ({ grows }: SpareHeight): string =>
+/** {@link SPARE_HEIGHT}'s classes for `spare`. */
+export const spareHeightClasses = ({ grows }: SpareHeight): string =>
   grows ? SPARE_HEIGHT.grows : SPARE_HEIGHT.above;
 
 /** Each class of {@link SPARE_HEIGHT}, which only an exported page has: Site Check knows them. */

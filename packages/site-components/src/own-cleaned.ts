@@ -42,6 +42,25 @@ const SHOWS_WITHOUT_TEXT = new RegExp(
   "i",
 );
 
+/** A link in cleaned HTML, which never has one in another: its attributes, and all of it. */
+const LINK = /<a(\s[^>]*)?>[\s\S]*?<\/a>/gi;
+
+/** Whether `classes` make a button of a link: daisyUI's `btn`. */
+export const isButton = (classes: string): boolean => /(?:^|\s)btn(?:\s|$)/.test(classes);
+
+/**
+ * `html`, cleaned, with `write` in place of each button that goes nowhere: with no address, nor a
+ * place for one (#2163). A website has none, as it has no Button without its link (#1256).
+ */
+export const replaceDeadButtons = (html: string, write: (button: string) => string): string =>
+  html.replace(LINK, (link, attributes = "") =>
+    isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
+    !/\shref="/i.test(attributes) &&
+    !attributes.includes(` ${HOLE_ATTRIBUTE}="`)
+      ? write(link)
+      : link,
+  );
+
 /** Whether `html`, cleaned, would leave nothing on the page to see or click. */
 export const isEmpty = (html: string): boolean =>
   !SHOWS_WITHOUT_TEXT.test(html) && plainText(html) === "";
@@ -112,8 +131,8 @@ function placedIn(html: string, def: OwnFields, props: Readonly<Record<string, u
  * Why `html`, what an element of the site's own component `def` with `props` drew, cleaned, shows
  * nothing once its pictures, links and rich text are in it, or undefined for one that shows. The
  * one rule, asked before any is put in: the canvas goes by it (`filledDrawing`), and so do a build
- * and Site Check, which say what's left out (`leftOutBy`). A picture that's chosen shows here, even
- * one since deleted from Media, which the build's report names itself.
+ * and Site Check, which say what's left out (`leftOutBy`). One deleted from Media has no place here:
+ * the component was drawn as if none were chosen (`withoutGonePictures`).
  */
 export function nothingIn(
   html: string,
@@ -130,7 +149,7 @@ export function nothingIn(
   if (length > OWN_FILLED_MAX) return "values";
   // A link alone is nothing to see: what's in it is the component's own.
   const isFilled = placed.some(({ kind, value }) => kind !== "link" && value !== undefined);
-  return isFilled || !isEmpty(html) ? undefined : "empty";
+  return isFilled || !isEmpty(replaceDeadButtons(html, () => "")) ? undefined : "empty";
 }
 
 /** Why `drawing`, of an element of `def` with `props`, shows nothing: {@link nothingIn}, or its own problem. */

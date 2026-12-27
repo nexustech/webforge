@@ -1,11 +1,14 @@
-import type { NodeDoc } from "@webforge/model";
+import { type NodeDoc, ownDrawingKey } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
+import { catalogueWith, drawnForBuild } from "./catalogue-data.js";
 import { type HeadingKind, mainHeadingsOf, pageHeadings } from "./main-heading.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
+import { withStoredComponents } from "./stored-component.js";
 import { PageHeadingHere, SectionTitle } from "./typography.js";
 
 /** `<h1>` start tags in `html`. */
@@ -342,5 +345,61 @@ describe("heading levels under the page's main heading (#1922)", () => {
         new RegExp(`<${LEVEL[size]} class="[^"]*${LOOK[size]}[^"]*">Explore</${LEVEL[size]}>`),
       );
     }
+  });
+});
+
+describe("a main heading one of the site's own components drew (C5, #2163)", () => {
+  const own = testComponent("banner0000000000", { place: "section" });
+  const drawings = {
+    [ownDrawingKey(own, { text: "Cakes" })]: { html: '<h1 class="p-2">Cakes</h1>' },
+    [ownDrawingKey(own, { text: "Buns" })]: { html: "<h2>Buns</h2>" },
+    [ownDrawingKey(own, { text: "" })]: { html: "<h1></h1>" },
+    [ownDrawingKey(own, { text: "Pies" })]: { problem: "code" as const },
+  };
+  const library = withStoredComponents(siteLibrary, [own], drawnForBuild(drawings));
+  const page = (text: string): NodeDoc[] => [
+    testNode("TextSection", "t", { title: "Our story" }),
+    testNode(own.type, "own", { text }),
+  ];
+
+  it("is the page's, so no section's title is made one", () => {
+    const html = (text: string) =>
+      renderPage({ header: [], content: page(text), footer: [] }, library, EDITOR_RENDER_CONTEXT)
+        .main;
+    expect(html("Cakes")).toMatch(/<h2[^>]*>Our story[\s\S]*<h1 class="p-2">Cakes/);
+    expect(h1s(html("Cakes"))).toBe(1);
+    expect(html("Buns")).toMatch(/<h1[^>]*>Our story/);
+  });
+
+  it("is counted alike by the build's list, Site Check's catalogue and the canvas", () => {
+    const canvas = withStoredComponents(siteLibrary, [own]);
+    const kinds = catalogueWith([own], drawnForBuild(drawings));
+    for (const [text, count] of [
+      ["Cakes", 1],
+      ["Buns", 0],
+      ["", 0],
+      ["Pies", 0],
+    ] as const) {
+      const found = { own: count, promoted: count === 0 ? "t" : undefined };
+      const drawing = drawings[ownDrawingKey(own, { text })];
+      expect(
+        pageHeadings([page(text)], (type) => library.components[type]),
+        text,
+      ).toEqual(found);
+      expect(
+        pageHeadings([page(text)], (type) => kinds[type]),
+        text,
+      ).toEqual(found);
+      expect(
+        pageHeadings(
+          [page(text)],
+          (type) => canvas.components[type],
+          (id) => (id === "own" ? drawing : undefined),
+        ),
+        text,
+      ).toEqual(found);
+    }
+    // Not drawn yet, nothing is said of it.
+    expect(pageHeadings([page("Cakes")], (type) => canvas.components[type]).own).toBe(0);
   });
 });

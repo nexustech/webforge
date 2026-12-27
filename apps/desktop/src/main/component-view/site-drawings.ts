@@ -10,6 +10,7 @@ import {
   type SnapshotComponent,
   sameJson,
   walk,
+  withoutGonePictures,
 } from "@webforge/model";
 import type { DrawnComponent, DrawResult } from "../../shared/ipc/components.js";
 import type { BuildProgress } from "../../shared/ipc/site.js";
@@ -50,7 +51,7 @@ export type DrawnForBuild =
 const PASSES_MAX = 4;
 
 /** The parts of a site that say which of its components a build shows, and with what. */
-type DrawnSite = Pick<SiteSnapshot, "components" | "layout" | "pages">;
+type DrawnSite = Pick<SiteSnapshot, "components" | "layout" | "pages" | "media">;
 
 /** {@link drawOwnComponents} for the open site, as main's builds call it. */
 export type DrawForBuild = (
@@ -67,9 +68,13 @@ function wantedIn(site: DrawnSite): Map<string, Wanted> {
   const components = new Map(Object.values(site.components ?? {}).map((each) => [each.type, each]));
   const wanted = new Map<string, Wanted>();
   if (components.size === 0) return wanted;
-  const visit = ({ type, props }: NodeDoc) => {
+  const pictures = new Set<string>(site.media.map(({ id }) => id));
+  const visit = ({ type, props: given }: NodeDoc) => {
     const component = isStoredComponentType(type) ? components.get(type) : undefined;
-    if (component !== undefined) wanted.set(ownDrawingKey(component, props), { component, props });
+    if (component === undefined) return;
+    const { fields } = component.descriptor;
+    const props = withoutGonePictures(fields, given, (id) => pictures.has(id));
+    wanted.set(ownDrawingKey(component, props), { component, props });
   };
   walk(site.layout.header, "header", visit, true);
   walk(site.layout.footer, "footer", visit, true);

@@ -1117,11 +1117,11 @@ describe("buildSite: checks (X5)", () => {
     const library = withStoredComponents(
       siteLibrary,
       [card],
-      drawnForBuild({
-        [ownDrawingKey(card, props)]: {
-          html: '<p>Cakes</p><img data-wf-field="photo" class="h-40"><a data-wf-field="more">More</a>',
-        },
-      }),
+      drawnForBuild(
+        // Drawn as it is with nothing chosen, which leaves no place for the picture.
+        { [ownDrawingKey(card, {})]: { html: "<p>Cakes</p><a>More</a>" } },
+        () => false,
+      ),
     );
     const site = siteWith([{ type: card.type, props: { id: "card", ...props } }]);
 

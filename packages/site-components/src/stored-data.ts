@@ -8,11 +8,13 @@ import {
   type OwnDrawingsByKey,
   ownDrawingKey,
   type SnapshotComponent,
+  withoutGonePictures,
 } from "@webforge/model";
 import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
 import type { MayBeLeftOut } from "./left-out.js";
-import { nothingShownBy } from "./own-cleaned.js";
+import { type HeadingKind, headingsIn } from "./main-heading.js";
+import { cleanedDrawing, nothingShownBy } from "./own-cleaned.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /**
@@ -117,12 +119,16 @@ type DrawingOf = (props: Readonly<Record<string, unknown>>) => OwnDrawing | unde
  */
 export type DrawingsOf = (component: SnapshotComponent) => DrawingOf;
 
-/** `drawings` as main made them for a build: an element without one can't be shown. */
+/**
+ * `drawings` as main made them for a build: an element without one can't be shown. Main has a
+ * picture that `hasPicture` doesn't know, gone from Media, drawn as not chosen.
+ */
 export const drawnForBuild =
-  (drawings: OwnDrawingsByKey): DrawingsOf =>
+  (drawings: OwnDrawingsByKey, hasPicture: (mediaId: string) => boolean = () => true): DrawingsOf =>
   (component) =>
   (props) => {
-    const key = ownDrawingKey(component, props);
+    const { fields } = component.descriptor;
+    const key = ownDrawingKey(component, withoutGonePictures(fields, props, hasPicture));
     return Object.hasOwn(drawings, key) ? drawings[key] : { problem: "values" };
   };
 
@@ -134,5 +140,18 @@ export function leftOutOf(
   return (props) => {
     const drawing = drawingOf(props);
     return drawing === undefined ? undefined : nothingShownBy(data, drawing, props);
+  };
+}
+
+/** The main headings an element of the component whose data is `data` drew: none if it shows nothing. */
+export function drawnHeadingsOf(
+  data: StoredData,
+  drawingOf?: DrawingOf,
+): NonNullable<HeadingKind["drawnHeadings"]> {
+  return (props, drawing = drawingOf?.(props)) => {
+    if (drawing === undefined) return 0;
+    const shown = cleanedDrawing(drawing);
+    const count = "html" in shown ? headingsIn(shown.html) : 0;
+    return count === 0 || nothingShownBy(data, drawing, props) !== undefined ? 0 : count;
   };
 }

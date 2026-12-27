@@ -317,8 +317,10 @@ export declare function Picture(props: {
 
 /**
  * An `<a>` to where a `link` field goes: `<Link value={button} className="btn btn-primary">{label}</Link>`.
- * While it's empty, what's in it still shows, but goes nowhere: leave a button out then, with
- * `{button && <Link value={button}>{label}</Link>}`. Never put one link in another.
+ * While it's empty, a button (one with the class `btn`) isn't on the website, and the editor shows it
+ * greyed. What's in any other still shows, without the look of a link (`link`, `underline`, `hover:…`).
+ * Leave out what's round a button too, with `{button && <p><Link value={button}>{label}</Link></p>}`.
+ * Never put one link in another.
  */
 export declare function Link(props: {
   readonly value: LinkValue | undefined;

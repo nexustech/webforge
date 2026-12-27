@@ -7,7 +7,7 @@ import {
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
-import { testComponent, testNode } from "@webforge/model/testing";
+import { testComponent, testImage, testNode } from "@webforge/model/testing";
 import { OWN_DRAWING_CLASSES, OWN_DRAWING_MAX } from "@webforge/site-components";
 import { leftOutBy } from "@webforge/site-components/catalogue-data";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
@@ -319,6 +319,28 @@ describe("the site's own components drawn for the canvas (C4)", () => {
 
     set({ blurb: "<p></p>" });
     expect(asks).toHaveLength(2);
+  });
+
+  it("draws a picture gone from Media as none, and again once an Undo brings it back (#2163)", async () => {
+    const cake = testImage("cake");
+    const { asks, drawings, edit, session, shown } = setUp([
+      of(placed, "a", { photo: { mediaId: "cake" } }),
+    ]);
+    expect(asks.map((ask) => ask.props)).toEqual([{}]);
+    await asks[0]?.answer(drawn("<p></p>"));
+    const reason = () =>
+      leftOutBy(drawings.catalogue(), of(placed, "any", { photo: { mediaId: "cake" } }));
+    expect(reason()).toBe("empty");
+
+    edit((_, site) => {
+      site.media[cake.id] = cake;
+    });
+    expect(asks.at(-1)?.props).toEqual({ photo: { mediaId: "cake" } });
+    await asks.at(-1)?.answer(drawn('<img data-wf-field="photo">'));
+    expect(reason()).toBeUndefined();
+    session.history.undo();
+    expect(shown("a")).toEqual({ html: "<p></p>" });
+    expect(reason()).toBe("empty");
   });
 
   it("draws one in the Header, and in a copy of a shared section, by the id the canvas has", async () => {

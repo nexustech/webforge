@@ -4,7 +4,7 @@ import type { Collects } from "./collects.js";
 import type { ShowsBusiness } from "./component-facts.js";
 import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
 import type { MayBeLeftOut } from "./left-out.js";
-import type { MainHeading } from "./main-heading.js";
+import type { HeadingKind, MainHeading } from "./main-heading.js";
 import type { PictureBehind } from "./picture-behind.js";
 import type {
   BehaviourName,
@@ -207,7 +207,8 @@ export type ComponentDef = {
     readonly contract: number;
     readonly drawingOf?: (props: Readonly<Record<string, unknown>>) => OwnDrawing | undefined;
   };
-} & MayBeLeftOut;
+} & MayBeLeftOut &
+  Pick<HeadingKind, "drawnHeadings">;
 
 /** One of {@link ComponentDef}'s `themeControls`. */
 export type ThemeControl = "buttons" | "cardStyle";

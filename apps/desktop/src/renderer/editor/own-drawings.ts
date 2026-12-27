@@ -3,12 +3,14 @@ import {
   createRecentlyUsed,
   eachNode,
   expandSharedCopies,
+  hasPicture,
   type NodeDoc,
   type OwnDrawing,
   type OwnDrawingsByKey,
   ownDrawingKey,
   type SiteDoc,
   type StoredComponent,
+  withoutGonePictures,
 } from "@webforge/model";
 import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
 import {
@@ -87,7 +89,7 @@ export type OwnDrawings = DrawnClasses & {
   /**
    * The session's catalogue with which of the site's own components are left out of a website, as
    * far as is known: what Site Check reads, and what stops an export or a publish, so the two agree.
-   * The same object while the site's components and the drawings are.
+   * The same object while the site's components, its Media and the drawings are.
    */
   catalogue(): Catalogue;
   /**
@@ -133,7 +135,7 @@ function wantedOn(
   const wanted: Wanted[] = [];
   for (const { node } of eachNode([...header, ...content, ...footer])) {
     const component = components.get(node.type);
-    if (component !== undefined) wanted.push(wantedFor(node, component, nameOf(component)));
+    if (component !== undefined) wanted.push(wantedFor(site, node, component, nameOf(component)));
   }
   return wanted;
 }
@@ -156,6 +158,13 @@ function valuesOf(props: NodeDoc["props"], { descriptor }: StoredComponent): str
   return values;
 }
 
+/** `props` as `component` is drawn with them: without a picture gone from `site`'s Media (C5, #2163). */
+const drawnProps = (
+  { media }: Pick<SiteDoc, "media">,
+  props: NodeDoc["props"],
+  { descriptor }: StoredComponent,
+): NodeDoc["props"] => withoutGonePictures(descriptor.fields, props, (id) => hasPicture(media, id));
+
 /** The {@link Wanted.key} of an element of `component`, whose version is `name`, with `props`. */
 const keyOf = (props: NodeDoc["props"], component: StoredComponent, name: number): string =>
   `${name}:${valuesOf(props, component)}`;
@@ -165,16 +174,22 @@ const keyOf = (props: NodeDoc["props"], component: StoredComponent, name: number
  * key is what the component is given, which of a picture, a link or a text is only whether there is
  * one, so changing one for another draws nothing again either.
  */
-function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wanted {
+function wantedFor(
+  site: Pick<SiteDoc, "media">,
+  node: NodeDoc,
+  component: StoredComponent,
+  name: number,
+): Wanted {
+  const given = drawnProps(site, node.props, component);
   const own = Object.keys(component.descriptor.fields).filter((field) =>
-    Object.hasOwn(node.props, field),
+    Object.hasOwn(given, field),
   );
-  const props = Object.fromEntries(own.map((field) => [field, node.props[field]]));
+  const props = Object.fromEntries(own.map((field) => [field, given[field]]));
   return {
     nodeId: node.props.id,
     component,
     props,
-    key: keyOf(node.props, component, name),
+    key: keyOf(given, component, name),
   };
 }
 
@@ -477,23 +492,35 @@ export function createOwnDrawings({
       }),
     );
 
-  let last: { components: SiteDoc["components"]; count: number; catalogue: Catalogue } | undefined;
+  let last:
+    | (Pick<SiteDoc, "components" | "media"> & { count: number; catalogue: Catalogue })
+    | undefined;
   const catalogue = () => {
-    const { components } = session.history.document.getState();
+    const { components, media } = session.history.document.getState();
     const own = Object.values(components);
     if (own.length === 0) return session.catalogue();
-    if (last?.components !== components || last.count !== count.getState()) {
+    if (
+      last?.components !== components ||
+      last.media !== media ||
+      last.count !== count.getState()
+    ) {
       // Looked up as an element is asked about, so an edit of a page works nothing out here.
       const drawingsOf: DrawingsOf = ({ id }) => {
         const component = components[id];
         if (component === undefined) return () => undefined;
         const name = nameOf(component);
         return (props) => {
-          const key = keyOf(props as NodeDoc["props"], component, name);
+          const given = drawnProps({ media }, props as NodeDoc["props"], component);
+          const key = keyOf(given, component, name);
           return toldByMain.get(key) ?? known({ component, key });
         };
       };
-      last = { components, count: count.getState(), catalogue: catalogueWith(own, drawingsOf) };
+      last = {
+        components,
+        media,
+        count: count.getState(),
+        catalogue: catalogueWith(own, drawingsOf),
+      };
     }
     return last.catalogue;
   };
@@ -539,6 +566,7 @@ function classesOf(drawing: OwnDrawing): readonly string[] {
 /** Whether page `pageId` shows the same of `before` and `after`, as far as drawings go. */
 const shownAlike = (before: SiteDoc, after: SiteDoc, pageId: SiteDoc["homePageId"]): boolean =>
   before.components === after.components &&
+  before.media === after.media &&
   before.pages[pageId]?.doc === after.pages[pageId]?.doc &&
   before.sharedSections === after.sharedSections &&
   canvasLayout(before, pageId) === canvasLayout(after, pageId);

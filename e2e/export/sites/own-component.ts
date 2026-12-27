@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect } from "@playwright/test";
 import { type NodeDoc, ownDrawingKey } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
@@ -48,10 +49,27 @@ const CARDS: readonly NodeDoc[] = [
   }),
 ];
 
+/** A short page of a striped theme: every second section is one of the site's own. */
+const SHORT = {
+  content: [
+    testNode("TextSection", "story", { title: "Our story", text: "<p>Since 1998.</p>" }),
+    card("banner", { title: "Banner" }),
+    testNode("TextSection", "place", { title: "Our place", text: "<p>By the sea.</p>" }),
+    card("order", { title: "Order" }),
+  ],
+  drawings: {
+    [ownDrawingKey(CARD, { title: "Banner" })]: { html: '<h1 class="p-4 text-4xl">Banner</h1>' },
+    // Its link is empty, so the component was given none.
+    [ownDrawingKey(CARD, { title: "Order" })]: {
+      html: '<div class="p-4"><h2>Order</h2><a class="btn">Order now</a><a class="link">Our menu</a></div>',
+    },
+  },
+};
+
 /**
  * A page with two of a component of the site's own, each with a picture, a text and a link of its
  * own (C5, #2163), and one that can't be drawn. What they drew is written here, as the app's hidden
- * view would send it: `app/own-component-canvas.spec.ts` exports one the app drew.
+ * view would send it: `app/own-component-canvas.spec.ts` exports one the app drew. In `short/`, {@link SHORT}.
  */
 export const OWN_COMPONENT_SITE: FixtureSite = {
   title: "export a page with components of the site's own (C5)",
@@ -77,5 +95,16 @@ export const OWN_COMPONENT_SITE: FixtureSite = {
       dir,
     );
     expect(pages).toEqual(expect.arrayContaining(["index.html", "about.html"]));
+    const { sections } = sample.theme;
+    await exportThroughPipeline(
+      {
+        ...sample,
+        theme: { ...sample.theme, sections: { ...sections, rhythm: "alternating" } },
+        components: { [id]: { id, type, contract, descriptor } },
+        drawings: SHORT.drawings,
+        pages: [{ ...home, doc: { root: { props: {} }, content: SHORT.content } }, ...others],
+      },
+      join(dir, "short"),
+    );
   },
 };
