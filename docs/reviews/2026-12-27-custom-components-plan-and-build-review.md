@@ -2,7 +2,7 @@
 
 **Date:** 27 Dec 2026 · **Commit:** `main` at `37c5a8c` · **Refs:** [ADR 0028](../adr/0028-custom-components.md), [the security review](2026-12-07-custom-components-security-review.md), [product/33](../../research/product/33-motion-and-ai.md) §8, [the plan of 7 Dec](2026-12-07-motion-and-ai-plan.md), `spec/02` §7 items 87, 88 and 105, issues #2158–#2174, #2803, #2853, #2937, #2942, #2975.
 
-**Scope.** A read of the specs, ADRs, research note and the closed and open issues, then of the code for C1 to C4 and the part of C5 that has merged. Nothing was run, nothing was changed, and no issue was filed. Its statements were then checked against the ADRs, the code and the issues, and corrected where they didn't hold. **Its suggestions are proposals: none has been decided, and none changes the plan or the order of work.** Each finding is labelled **Observed** (read in the repository or an issue), **Computed** (my arithmetic from what is written) or **Hypothesis** (a judgement to test).
+**Scope.** A read of the specs, ADRs, research note and the closed and open issues, then of the code for C1 to C3, C4's limits and messages, and main's side of the part of C5 that has merged. Nothing was run, nothing was changed, and no issue was filed. Its statements were then checked against the ADRs, the code and the issues, and corrected where they didn't hold. **Its suggestions are proposals: none has been decided, and none changes the plan or the order of work.** Each finding is labelled **Observed** (read in the repository or an issue), **Computed** (my arithmetic from what is written) or **Hypothesis** (a judgement to test).
 
 ## Summary
 
@@ -22,32 +22,32 @@ The five that matter most:
 
 ### F-1. Plumbing first, no user and no evidence of demand · **Observed** · high
 
-- C1 to C4 and F1 are merged: the file part, the compiler, the hidden view, the canvas and the site's own list. C5 is half in. **A person still cannot add a component.** `e2e/app/own-components.ts` writes one into a site's file and calls `trust.trust` by hand. Nothing in `docs/help/` mentions custom components.
+- C1 to C4 and F1 are merged: the file part, the compiler, the hidden view, the canvas and the site's own list. C5 is half in. **A person still cannot add a component.** `e2e/app/own-components.ts` writes one into a site's file and calls `trust.trust` by hand. The help (`elements.md`, "A section or element made for your site") says what one is and why one may not show, and not how to add one.
 - Issue #2853 says it outright: C7 is "the first time a person can add a custom component".
 - Product/33 §8.5 names the risk: "Code is the furthest thing from an owner who isn't technical, and the beta hasn't yet shown how many would ask for a component of their own." §9 lists "How many owners would ask for a component of their own" as unknown. MO-11's original answer was to build after the first beta sessions. PH6-22 (22 Dec) reversed that, and the stated reason was priority ("AI and custom components are more important now"), not new evidence on demand.
-- The beta starts on 19 March 2027 (#2942). If the build lands before it, the beta can measure demand, but only if the beta's testers can reach the feature. A plan that ends the "hand-written, tiers 1 and 2" phase at C7 gives them an import button and a text file, not a reason to want one.
+- The beta starts on 19 March 2027 (#2942). If the build lands before it, the beta can measure demand, but only if the beta's testers can reach the feature. A plan that ends the "written by hand, tiers 1 and 2" phase at C7 gives them an import button and a text file, not a reason to want one.
 
 **Suggestion.** Cut a thin vertical slice and put it in front of the first beta sessions, even if rough: one built-in "example component" a person can add, see in the Edit panel, and publish, built from the same path. Add an explicit demand measure to the beta's script (#82 or #83), so the 18 days of C8–C16 (12 of them planned before the beta) aren't decided blind. Decide before C10 whether the code view belongs in the beta at all.
 
 ### F-2. Estimates are drifting, and the raise-at-plan practice hides it · **Computed** · medium
 
-| Item                                 | ADR 0028 estimate | Actual / current estimate                  |
-| ------------------------------------ | ----------------: | ------------------------------------------ |
-| F1 (#2158)                           |                 4 | 4 actual (estimate raised to 4.5 at plan)  |
-| C1 (#2159)                           |                 2 | 3.5 actual (raised to 3 at plan)           |
-| C2 (#2160)                           |               1.5 | 2.5 actual (raised to 2 at plan)           |
-| #2803 (contract, new foundation)     |                 – | 1.5 actual                                 |
-| C3 (#2161)                           |                 3 | 3.5 actual (raised to 3.5 at plan)         |
-| C4 (#2162)                           |               2.5 | 2.5 actual                                 |
-| **Done**                             |            **13** | **17.5 with the foundation (1.35×)**       |
-| C5 (#2163) + #2937                   |                 3 | 6 estimated (4.5 + 1.5), still open        |
-| #2853 rich text, #2942 list pictures |                 – | 2.5 + 3.5 = 6 new, found while building C5 |
-| C6–C13                               |                15 | not yet re-estimated                       |
-| C14–C16                              |                 6 | not yet re-estimated                       |
+| Item                                 | ADR 0028 estimate | Actual / current estimate                                |
+| ------------------------------------ | ----------------: | -------------------------------------------------------- |
+| F1 (#2158)                           |                 4 | 4 actual (estimate raised to 4.5 at plan)                |
+| C1 (#2159)                           |                 2 | 3.5 actual (raised to 3 at plan)                         |
+| C2 (#2160)                           |               1.5 | 2.5 actual (raised to 2 at plan)                         |
+| #2803 (contract, new foundation)     |                 – | 1.5 actual                                               |
+| C3 (#2161)                           |                 3 | 3.5 actual (raised to 3.5 at plan)                       |
+| C4 (#2162)                           |               2.5 | 2.5 actual                                               |
+| **Done**                             |            **13** | **17.5 with the foundation (1.35×)**                     |
+| C5 (#2163) + #2937                   |                 3 | 6 estimated (4.5 + 1.5), still open                      |
+| #2853 rich text, #2942 list pictures |                 – | 2.5 + 3.5 = 6 new, found in #2803's review and C5's plan |
+| C6–C13                               |                15 | not yet re-estimated                                     |
+| C14–C16                              |                 6 | not yet re-estimated                                     |
 
-- Like for like, without #2803, the ADR's six items took 16 days against 13 (1.23×).
+- Like for like, without #2803, the five of the ADR's items that are done took 16 days against 13 (1.23×).
 - The ADR says "about 37 days with F1, inside product/33's guess of 30 to 45". At 1.35×, 37 days is **about 50**, and #2853 and #2942 add 6 more. That is outside the guess the product owner decided on.
-- Each issue's estimate is raised when its plan is posted, which is good practice, but the ADR's table, `spec/02` and `spec/04` keep the old figures, so the drift never shows in one place. The weekly look back should carry a running "custom components: ADR estimate vs actual vs remaining" line.
+- Each issue's estimate is raised when its plan is posted, which is good practice, and `spec/04` carries most of the raises (C3's and C5's not yet), but the ADR's table and `spec/02` keep "about 37 days", and no place sets the estimates beside the actual days, so the drift never shows in one place. The weekly look back should carry a running "custom components: ADR estimate vs actual vs remaining" line.
 - Remaining stream B work to C10 is roughly 19 days at today's estimates (what is left of #2163, then #2937, #2853, #2942 and C6–C10). At 1.35× that is about 26, and stream B also carries other items (#2948, and #1223, which C10 needs). The beta date is not out of reach, but there is little slack. **Hypothesis:** C9 (type check, a second hidden process) and C10 (code view) are the ones most likely to grow, as C3 did.
 
 ### F-3. The sandbox is a long deny-list, and the alternative was never written down · **Observed (the list), Hypothesis (the alternative)** · medium
@@ -57,7 +57,7 @@ The five that matter most:
 - The memory, time and blame machinery is a consequence of the same choice. `shared-view.ts` is a 319-line state machine (`sharing`, `doubted`, `late`, `afresh`, `marks`, `HEARD_LATE`, `LATE_MAX`, `IN_A_ROW_MAX`, three timeouts), and `drawOwnComponents` has a four-pass fixed-point loop on top. Its tests exist, but no property test (fast-check is already the project's tool for undo invariants) explores the interleavings.
 - **ADR 0028 does not record that a runtime with no ambient authority was considered.** A JavaScript engine compiled to WebAssembly (QuickJS, MIT, with `quickjs-emscripten`) has no network, DNS, blobs or storage to close, a built-in interrupt handler for CPU time and a hard memory limit, and runs in an ordinary utility process. `renderToStaticMarkup` needs no DOM. It would also remove "which component is to blame" for shared realms (one context per component is cheap). The costs are real: slower execution, fewer built-ins, a React SSR bundle to prove in it. I have not tried it, so this is a hypothesis, but it is the obvious alternative, and the ADR's "Consequences" should say why it lost.
 
-**Suggestion.** A half-day spike (the trial's own hostile components, three systems) and a paragraph in the ADR. If it fails, record why; if it works, it removes C3's largest cost and the ongoing Electron-upgrade check. At minimum add a "re-verify the view's isolation" item to the Electron upgrade checklist.
+**Suggestion.** A half-day spike (the trial's own hostile components, three systems) and a paragraph in the ADR. If it fails, record why; if it works, it removes C3's largest cost and the ongoing Electron-upgrade check. At minimum write down that an Electron upgrade has the view's isolation looked at again: there is no list of what to check on one today.
 
 ### F-4. Confirm before check, confirm before read · **Observed** · medium
 
@@ -69,19 +69,19 @@ The five that matter most:
 
 ### F-5. Nobody has measured whether an AI can write a component this contract accepts · **Observed (the contract), Hypothesis (the failure rate)** · medium
 
-- The contract in `packages/component/src/contract.d.ts` lists, in prose, what is **taken out** of a drawing: any `<a href>` but `mailto:`, `tel:` and `#…`; an `<img>` that isn't a `data:` PNG, JPEG, GIF, WebP or AVIF; `<clipPath>` and `<use>`; HTML inside `<svg>`; classes that name an address, style the page, hold `{ } ; \` or a comment, or use `theme(…)`. Nothing on the canvas says so. `<button>`, `<form>` and `<input>` are out until C6.
+- The contract in `packages/component/src/contract.d.ts` lists, in prose, what is **taken out** of a drawing: any `<a href>` but `mailto:`, `tel:` and `#…`; an `<img>` that isn't a `data:` PNG, JPEG, GIF, WebP or AVIF; `<clipPath>` and `<use>`; HTML inside `<svg>`; classes that name an address, style the page, hold `{ } ; \` or a comment, or use `theme(…)`. Nothing on the canvas says so. `<button>` is out until C6; `<form>` and `<input>` are taken out too, and no item adds them. The contract's page names none of these three.
 - Three other limits stop the whole drawing, and the canvas does say why: more than 400 different classes, and a loose `<li>` or table part, each by name (`canvas.own.*`). More than 100,000 characters of HTML gives only "can’t be shown with what’s in it now", which doesn't name the length.
-- A model writing a "hero with three buttons and a carousel" (product/33's own example) will hit several of these on the first try. The plan's answer is the check's errors going back to the AI (C8, C11). But as built, **what is taken out is not an error**: the drawing is cleaned and shown with the offending part gone, and the check that could say so is C8, still unbuilt. #2166's text says the check "names" the clip limitation.
+- A model writing a "hero with three buttons and a carousel" (product/33's own example) will hit several of these on the first try. The plan's answer is the check's errors going back to the AI (C8, C11). But as built, **what is taken out is not an error**: the drawing is cleaned and shown with the offending part gone, and what would say so is still unbuilt. C7 has part of it: #2165's criteria have the component's own error name each class that was refused and why. For the tags, links and pictures that are taken out, nothing is planned by name but clips, which a comment on #2166 asks C8's check to name.
 - The product/33 trial that would measure this (#2177, "a site from a description") is a different question (whole sites, not components).
-- Tier 1's examples ("flip card, gradients, shimmer, a running strip") need `@keyframes`. A component can't write its own (no `<style>`, and the class gate takes classes by what each compiles to), so only Tailwind's and daisyUI's own animations exist. **Hypothesis:** a running strip or shimmer cannot be authored today. I did not try one.
+- Tier 1's examples (product/33's "the card that flips, gradients, shimmer, a running strip") need `@keyframes`. A component can't write its own (no `<style>`, and the class gate takes classes by what each compiles to), so only Tailwind's and daisyUI's own animations exist. **Hypothesis:** a running strip or shimmer cannot be authored today. I did not try one.
 
-**Suggestion.** Before C11 (the AI's tools), run a short measured trial: 20 prompts a small-business owner would give, the contract's `.d.ts` as the only guide, count how many produce a component that draws what was asked with nothing silently dropped. That number decides how much weight C8's wording and C11's retry loop must carry. Make every silent drop a named, visible warning in the Edit panel when C8 lands, not a line in the docs.
+**Suggestion.** Before C11 (the AI's tools), run a short measured trial: 20 prompts a small-business owner would give, the contract's `.d.ts` as the only guide, count how many produce a component that draws what was asked with nothing silently dropped. That number decides how much weight C8's wording and C11's retry loop must carry. Add the tags, links and pictures to what C7 already does for classes, so that every silent drop has a named, visible message.
 
 ### F-6. Format churn for a feature nobody uses yet · **Observed** · medium
 
 - C1 took format 26. #2942 (list items with pictures and links) is another format version, "has to merge before the beta starts" and "in contract version 1, which #2165 closes". So one component contract and its file shape are changed twice in a fortnight, and each step needs a migration, a fixture and the **templates stored again** (`pnpm templates-upgrade`).
 - `StoredComponent.kept` (`packages/model/src/components.ts`) is a flag a hostile file can set to anything. It is a label on purpose, and never trust: the code's comment and ADR 0028 point 2 both say so, and a build never gets it. Its one reader for display, `isUnkeptDraft`, waits for C12's review card; the _Keep_ step sets it. So today it does nothing a person sees: a draft left on its review card, once the site is reopened, is "a component to confirm" regardless. **Observed:** the ADR itself says a draft's `kept: false` and a hostile file's `kept: true` "are all untrusted code". The question is only whether the label earns its place in a format whose fields are hard to take back: if C12 can tell a draft from the session, it needn't be in the file.
-- The descriptor is stored beside the source "so the editor learns a component's shape without running its code", but `definedDescriptorSchema` then has to catch every case where the source's own self-description disagrees with the stored one (`faultOf` returns `"definition"`). The two copies are written "in the same history step" (point 4), which means C10's code edit must draw in the hidden view, and succeed, **inside** a `HistoryManager` step. If the draw times out or fails, what the step does is not written down. This is the least specified part of C10.
+- The descriptor is stored beside the source "so the editor learns a component's shape without running its code", but the view then has to catch every case where the source's own description disagrees with the stored one (`faultOf` in `shared-view.ts`, which answers `"definition"`). The two copies are written "in the same history step" (point 4), which means C10's code edit must draw in the hidden view, and succeed, **inside** a `HistoryManager` step. #2168 says that saving with errors keeps the last good version drawn, but not what the undo step then holds. This is the least specified part of C10.
 
 **Suggestion.** Settle `kept` and the edit-while-undo flow in C1's follow-up or C10's plan, before a second format step is cut. Fold #2942's format change into one step with anything else that touches the part.
 
@@ -89,7 +89,7 @@ The five that matter most:
 
 - A drawing's HTML passes: the sanitiser (`cleanOwnHtml`, stricter than Custom Code's), the class name rules, `OwnClassGate` (each class compiled alone by Tailwind and refused by what it styles, 286 lines), `parse5` containment (a second check in the build worker), a 400-class limit, a 500,000-character limit, a 3,000/800-class canvas budget, a post-draw token fill, and id rewriting. Each was added for a real case (a crafted SVG clip hanging Chromium; a variant that styles the page), and each has a security test.
 - But the components that reach this code are **only those the owner trusts** (ADR 0019): untrusted code is not drawn at all. So the gate defends a trusted owner against their own (or their AI's) component styling the page around it. That is a correctness check, not a boundary, and **#2975 shows how such a list falls short**: Custom Code's sanitiser, which came first, lets through an SVG picture with the clips that PR #2962 took out of an inline `<svg>`. A site's own components already refuse these (PR #2969). Custom Code is published as written, so there a visitor's browser meets the same hang, which no canvas-side rule fixes.
-- **Hypothesis:** the hard refusals that protect the editor (script, handlers, `javascript:`, anything loading from the web) are the ones worth being strict about. The "styles outside itself" and "clips" rules could be warnings from C8 rather than silent removal, which would also help F-5. I would keep the 2 MB, class-count and size limits, which bound work.
+- **Hypothesis:** the hard refusals that protect the editor (script, handlers, `javascript:`, anything loading from the web) are the ones worth being strict about. The "styles outside itself" and "clips" rules could be warnings rather than silent removal, which would also help F-5. I would keep the 2 MB, class-count and size limits, which bound work.
 
 ### F-8. Two behaviours worth adding to the security review's checklist · **Hypothesis** · low
 
@@ -99,20 +99,20 @@ The five that matter most:
 ### F-9. Resource footprint on small computers · **Observed (figures), Hypothesis (impact)** · low
 
 - Helper processes at rest, from the ADR: the hidden view 83–112 MB, the compiler 98–142 MB, and C9's type check 248–268 MB. A person writing in the code view could hold all three, plus Chromium's editor, plus the export worker. Limits allow a view to grow to 512 MB, a second view for an AI draft (C12) to the same, and the compiler's thread 256 MB.
-- All have idle timeouts (two minutes), which helps. The ADR measured CI runners, not a 4 or 8 GB Windows laptop, which is a plausible customer. **Suggestion:** add a combined-peak measurement (editor + view + compiler + type check, a code-view session) on a constrained machine to C9's acceptance criteria.
+- The view and the compiler stop after two idle minutes, and the type check is to stop when the code view closes, which helps. The ADR measured CI runners, not a 4 or 8 GB Windows laptop, which is a plausible customer. **Suggestion:** add a combined-peak measurement (editor + view + compiler + type check, a code-view session) on a constrained machine to C9's acceptance criteria.
 
 ---
 
 ## 2. Findings on documents
 
-### D-1. ADR 0028 is now six layers deep and contradicts itself
+### D-1. ADR 0028 is now six layers deep and hard to read as a manual
 
-**Observed.** The ADR is 67 KB with six dated amendments. Some of the text above them points down to the amendment that replaced it (in points 1, 2 and 3), and some doesn't, so a reader has to check each point against all six. Examples:
+**Observed.** The ADR is 67 KB with six dated amendments. Most of the points above them carry a dated note, and the last amendment wins where point 7 differs. But the replaced text stays in place beside its note, so a reader has to work out what still holds. Examples:
 
 - Point 1: the compile "runs in the canvas styles worker", with a note in the same bullet that since 24 Dec it doesn't.
 - Point 3: a long section on the component search by memory stop, marked "(Replaced …)" but left in place; the 24 Dec "which component is to blame" is the current rule.
-- Point 7: "Site Settings bindings: resolved before the draw", with no note, while the 27 Dec amendment says Site Settings tokens are dropped until a field can be bound.
-- _The build, proposed_: C5 is "the tokens for pictures, links, rich text and Settings", "Proposed milestones: … after the first beta sessions", and the table shows the original estimates. The first two were later overturned, with no note there.
+- Point 7: "Site Settings bindings: resolved before the draw". The note at the top of the point sends the reader to the last amendment, which says Site Settings tokens are dropped until a field can be bound.
+- _The build, proposed_: it says it is "the proposal as it was put", so its estimates and its order are the old ones on purpose. C5's "and Settings" has no note.
 
 **Suggestion.** Move the current design into one maintained page beside `docs/components.md` (what the compiler, the view, the drawing's cleaning and the build's drawing do, with their limits), and leave the ADR as the decision and its reasoning. The ADR rule "record new decisions as ADRs" does not need the ADR to also be the manual. This also gives the help and extending docs one thing to point at.
 
@@ -120,7 +120,7 @@ The five that matter most:
 
 - #2163's body still lists `withKeptCode` for a publish, and Site Settings tokens, and `<button>` (moved to #2164). Its estimate line is current; its scope text is not. Several issues carry long "Was: …" trails in `Planned:` lines.
 - `spec/02` item 87 says the build is "after the first beta sessions", then amends it in brackets. Its later sub-point gives the old timing with no amendment, and item 88 amends it only at its end, so a reader can meet either answer.
-- Nothing in `docs/help/` or `docs/extending.md` says custom components exist. That is right while no person can use them, but C7's PR will need the page, the Add panel entry and the glossary wording together; the terms ("component", "section", "element", "own component") should be settled in `research/product/01-terminology.md` first, since the code uses "own component", the ADR "custom component" and the Add panel will need a word an owner uses.
+- The help and `docs/extending.md` already cover a site's own components, except how to add one, which C7's PR brings with the Add panel's entry. The words aren't settled in `research/product/01-terminology.md`: the help says "made for your site", the code "own component" and the ADR "custom component". Settle the one an owner reads before C7.
 
 ---
 
@@ -147,6 +147,6 @@ The five that matter most:
 ## What this review did not do
 
 - It ran nothing: no tests, no app, no trial. Every figure is from the ADR, the issues or the code as written.
-- It read C1–C4's code and the main-side parts of C5 (`site-drawings.ts`, `own-class-gate.ts`' outline), not every file, and not the renderer's canvas side or the Edit panel.
+- It read the code of C1 to C3, C4's limits and messages, and the main-side parts of C5 (`site-drawings.ts`, `own-class-gate.ts`' outline), not every file, and not the rest of the renderer's canvas side or the Edit panel.
 - It did not read C6 onward beyond their issues, as none is built.
-- The QuickJS suggestion, the AI failure rate, the keyframes limit and the small-computer footprint are hypotheses, flagged as such above.
+- The QuickJS suggestion, the AI failure rate, the keyframes limit, the count of mitigations and the small-computer footprint are hypotheses, flagged as such above.
