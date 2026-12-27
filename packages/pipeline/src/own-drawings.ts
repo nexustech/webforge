@@ -5,7 +5,7 @@ import {
   type OwnDrawingsByKey,
   type ThemeTokens,
 } from "@webforge/model";
-import { cleanedDrawing, withoutClasses } from "@webforge/site-components";
+import { cleanedDrawing, withoutClasses, withoutDeadButtons } from "@webforge/site-components";
 import {
   classCandidates,
   type StyleResources,
@@ -34,8 +34,9 @@ const faultIn = (html: string) => (/<table\b/i.test(html) ? "loose-in-table" : "
  * would refuse, by what it compiles to ({@link createOwnClassGate}), is taken out of the HTML. So
  * it's in no page, and neither the site's stylesheet nor the one a developer makes again from its
  * pages has it. One a browser would read as more than its own element ({@link staysInPlace}) can't be
- * shown, as for any other fault of the component's code. A drawing with neither is the same object,
- * and a site without any loads nothing.
+ * shown, as for any other fault of the component's code: it's read as a website has it, without the
+ * buttons that go nowhere. A drawing with neither is the same object, and a site without any loads
+ * nothing.
  */
 export function createDrawingsCheck(): DrawingsCheck {
   let gate: OwnClassGate | undefined;
@@ -55,7 +56,7 @@ export function createDrawingsCheck(): DrawingsCheck {
     const changed: Record<string, OwnDrawing> = {};
     for (const [key, { html, names }] of classesOf) {
       const plain = names.some((name) => refused.has(name)) ? withoutClasses(html, refused) : html;
-      if (parse !== undefined && !staysInPlace(plain, parse))
+      if (parse !== undefined && !staysInPlace(withoutDeadButtons(plain), parse))
         changed[key] = { problem: faultIn(plain) };
       else if (plain !== html) changed[key] = { html: plain };
     }

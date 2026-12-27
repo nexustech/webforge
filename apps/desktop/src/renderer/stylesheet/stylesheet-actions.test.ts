@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { NodeDoc, SiteDoc } from "@webforge/model";
+import { testImage } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import type { ItemCssApi } from "../editor/item-css.js";
@@ -17,8 +18,8 @@ const heading = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
 });
 
 /** A session on a site whose home page has `nodes`, with `css` as its stylesheet. */
-function setUp(nodes: NodeDoc[], css = "") {
-  const site: SiteDoc = structuredClone(starterSite());
+function setUp(nodes: NodeDoc[], css = "", media: SiteDoc["media"] = {}) {
+  const site: SiteDoc = { ...structuredClone(starterSite()), media };
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("No home page");
   home.doc.content = nodes;
@@ -203,6 +204,20 @@ describe("moveLookToCss (CT-8)", () => {
     expect(done).toMatchObject({ moved: 1, kept: 1 });
     expect(node("hours")?.props.lookCorners).toBe("large");
     expect(node("hours")?.props.lookOpacity).toBeUndefined();
+  });
+
+  it("sends the pictures the site has, or one of its own components with a picture is left out (#2163)", async () => {
+    const cake = testImage("cake");
+    const { session } = setUp([heading("hours", { lookOpacity: "50" })], "", { [cake.id]: cake });
+    session.select("hours");
+    const sent = api("opacity-50!");
+
+    await moveLookToCss(session, sent);
+
+    const { width, height } = cake;
+    expect(sent.itemHtml).toHaveBeenCalledWith(
+      expect.objectContaining({ sizes: { cake: { width, height } } }),
+    );
   });
 
   it("says when there's no look of its own to move", async () => {

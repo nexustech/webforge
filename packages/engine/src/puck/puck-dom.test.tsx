@@ -11,6 +11,7 @@ import {
 import { testComponent } from "@webforge/model/testing";
 import {
   type ComponentLibrary,
+  EDITOR_RENDER_CONTEXT,
   OPTIONAL_TEXT_FIELDS,
   textValue,
   withStoredComponents,
@@ -347,6 +348,79 @@ describe("the canvas's every second section (2.13d, A19)", () => {
     expect(element.querySelector("section.wf-own")?.textContent).toBe("Drawn");
     // Drawn, it's a section of the page's as the others are (C5, #2163).
     expect(striped()).toEqual(["Drawn", "d"]);
+    // With only a hint to show, a build leaves it out: a button with no link, a picture not chosen.
+    await act(async () => {
+      engine.setSettings({ ...EDITOR_RENDER_CONTEXT, elementHint: () => "Add a link" });
+      engine.setImages(
+        () => null,
+        () => "No image yet",
+      );
+    });
+    for (const html of [
+      '<a data-wf-field="-" class="btn">Go</a>',
+      '<img data-wf-field="-" class="w-full">',
+    ]) {
+      const hinted = { html };
+      await act(async () => engine.setDrawings(() => hinted));
+      expect(element.querySelector("section.wf-own")?.textContent, html).not.toBe("");
+      expect(striped(), html).toEqual(["c", "e"]);
+    }
+    engine.destroy();
+    await settle();
+    element.remove();
+  });
+});
+
+describe("the canvas's main heading, with a component of the site's own (C5, #2163)", () => {
+  it("is the first section's title until the component draws one, and again once it doesn't", async () => {
+    const titled: ComponentLibrary = {
+      components: {
+        Titled: {
+          label: "Titled",
+          place: "section",
+          fields: { title: { kind: "text", label: "Title" } },
+          defaults: { title: "" },
+          titleField: "title",
+          render: ({ id, values, context }) => (
+            <section className="t-titled" data-level={context.pageHeading === id ? "h1" : "h2"}>
+              {textValue(values.title)}
+            </section>
+          ),
+        },
+      },
+    };
+    const own = testComponent("pricecard0000000", { place: "section" });
+    const element = document.createElement("div");
+    document.body.append(element);
+    const engine = createPuckEngine({ iframe: false });
+    await act(async () => {
+      engine.mount(element, {
+        library: withStoredComponents(titled, [own]),
+        theme: { ...DEFAULT_THEME, preset: "test" },
+      });
+      engine.loadPage(
+        {
+          root: { props: {} },
+          content: [
+            { type: "Titled", props: { id: "a", title: "Our story" } },
+            { type: own.type, props: { id: "own" } },
+          ],
+        },
+        { header: [], footer: [] },
+      );
+    });
+    await settle(50);
+    const level = () => element.querySelector<HTMLElement>(".t-titled")?.dataset.level;
+    const draws = async (html: string) => {
+      await act(async () => engine.setDrawings(() => ({ html })));
+      await settle();
+    };
+
+    expect(level()).toBe("h1");
+    await draws("<h1>Cakes</h1>");
+    expect(level()).toBe("h2");
+    await draws("<h2>Cakes</h2>");
+    expect(level()).toBe("h1");
     engine.destroy();
     await settle();
     element.remove();

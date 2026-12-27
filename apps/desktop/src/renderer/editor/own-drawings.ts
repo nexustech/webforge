@@ -3,12 +3,14 @@ import {
   createRecentlyUsed,
   eachNode,
   expandSharedCopies,
+  hasPicture,
   type NodeDoc,
   type OwnDrawing,
   type OwnDrawingsByKey,
   ownDrawingKey,
   type SiteDoc,
   type StoredComponent,
+  withoutGonePictures,
 } from "@webforge/model";
 import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
 import {
@@ -88,7 +90,7 @@ export type OwnDrawings = DrawnClasses & {
    * The session's catalogue with which of the site's own components are left out of a website, as
    * far as is known: what Site Check reads. One that hung or crashed counts as not known until main
    * says so of a publish: a build tries it once more, and may well draw it. The same object while
-   * the site's components and the drawings are.
+   * the site's components, its Media and the drawings are.
    */
   catalogue(): Catalogue;
   /**
@@ -143,7 +145,7 @@ function wantedOn(
   const wanted: Wanted[] = [];
   for (const { node } of eachNode([...header, ...content, ...footer])) {
     const component = components.get(node.type);
-    if (component !== undefined) wanted.push(wantedFor(node, component, nameOf(component)));
+    if (component !== undefined) wanted.push(wantedFor(site, node, component, nameOf(component)));
   }
   return wanted;
 }
@@ -166,6 +168,13 @@ function valuesOf(props: NodeDoc["props"], { descriptor }: StoredComponent): str
   return values;
 }
 
+/** `props` as `component` is drawn with them: without a picture gone from `site`'s Media (C5, #2163). */
+const drawnProps = (
+  { media }: Pick<SiteDoc, "media">,
+  props: NodeDoc["props"],
+  { descriptor }: StoredComponent,
+): NodeDoc["props"] => withoutGonePictures(descriptor.fields, props, (id) => hasPicture(media, id));
+
 /** The {@link Wanted.key} of an element of `component`, whose version is `name`, with `props`. */
 const keyOf = (props: NodeDoc["props"], component: StoredComponent, name: number): string =>
   `${name}:${valuesOf(props, component)}`;
@@ -175,16 +184,22 @@ const keyOf = (props: NodeDoc["props"], component: StoredComponent, name: number
  * key is what the component is given, which of a picture, a link or a text is only whether there is
  * one, so changing one for another draws nothing again either.
  */
-function wantedFor(node: NodeDoc, component: StoredComponent, name: number): Wanted {
+function wantedFor(
+  site: Pick<SiteDoc, "media">,
+  node: NodeDoc,
+  component: StoredComponent,
+  name: number,
+): Wanted {
+  const given = drawnProps(site, node.props, component);
   const own = Object.keys(component.descriptor.fields).filter((field) =>
-    Object.hasOwn(node.props, field),
+    Object.hasOwn(given, field),
   );
-  const props = Object.fromEntries(own.map((field) => [field, node.props[field]]));
+  const props = Object.fromEntries(own.map((field) => [field, given[field]]));
   return {
     nodeId: node.props.id,
     component,
     props,
-    key: keyOf(node.props, component, name),
+    key: keyOf(given, component, name),
   };
 }
 
@@ -247,10 +262,14 @@ export function createOwnDrawings({
    * as a build checks more of a drawing than the canvas does. Gone once any of it may be out of date.
    */
   let toldByMain = new Map<string, OwnDrawing>();
-  const known = ({ component, key }: Pick<Wanted, "component" | "key">): OwnDrawing | undefined =>
+  /** What's sure of an element: not that its component hung or crashed, which a build tries again. */
+  const sureOf = ({ component, key }: Pick<Wanted, "component" | "key">): OwnDrawing | undefined =>
     untrusted.has(component)
       ? UNTRUSTED
-      : (byComponent.get(component) ?? died.get(component) ?? byValues.get(key)?.drawing);
+      : (byComponent.get(component) ?? byValues.get(key)?.drawing);
+  /** What it shows: its own drawing if there is one, as a build gives it, whatever others came to. */
+  const known = (one: Pick<Wanted, "component" | "key">): OwnDrawing | undefined =>
+    sureOf(one) ?? died.get(one.component);
 
   const changed = () => count.setState((drawn) => drawn + 1, true);
   const forgetTold = () => {
@@ -494,10 +513,12 @@ export function createOwnDrawings({
       }),
     );
 
-  let last: { components: SiteDoc["components"]; count: number; catalogue: Catalogue } | undefined;
+  let last:
+    | (Pick<SiteDoc, "components" | "media"> & { count: number; catalogue: Catalogue })
+    | undefined;
   /** The catalogue with what's left out by `drawingOf`, which says what's known of an element. */
   const catalogueBy = (
-    components: SiteDoc["components"],
+    { components, media }: Pick<SiteDoc, "components" | "media">,
     drawingOf: (one: Pick<Wanted, "component" | "key">) => OwnDrawing | undefined,
   ): Catalogue => {
     // Looked up as an element is asked about, so an edit of a page works nothing out here.
@@ -505,27 +526,31 @@ export function createOwnDrawings({
       const component = components[id];
       if (component === undefined) return () => undefined;
       const name = nameOf(component);
-      return (props) =>
-        drawingOf({ component, key: keyOf(props as NodeDoc["props"], component, name) });
+      return (props) => {
+        const given = drawnProps({ media }, props as NodeDoc["props"], component);
+        return drawingOf({ component, key: keyOf(given, component, name) });
+      };
     };
     return catalogueWith(Object.values(components), drawingsOf);
   };
-  /** What the canvas is sure of: not that one hung or crashed, which a build tries again. */
-  const sureOf = (one: Pick<Wanted, "component" | "key">): OwnDrawing | undefined =>
-    died.has(one.component) && !untrusted.has(one.component) ? undefined : known(one);
   const catalogue = () => {
-    const { components } = session.history.document.getState();
+    const site = session.history.document.getState();
+    const { components, media } = site;
     if (Object.keys(components).length === 0) return session.catalogue();
-    if (last?.components !== components || last.count !== count.getState()) {
-      const drawn = catalogueBy(components, (one) => toldByMain.get(one.key) ?? sureOf(one));
-      last = { components, count: count.getState(), catalogue: drawn };
+    if (
+      last?.components !== components ||
+      last.media !== media ||
+      last.count !== count.getState()
+    ) {
+      const drawn = catalogueBy(site, (one) => toldByMain.get(one.key) ?? sureOf(one));
+      last = { components, media, count: count.getState(), catalogue: drawn };
     }
     return last.catalogue;
   };
   const catalogueForPublish = () => {
-    const { components } = session.history.document.getState();
-    if (Object.keys(components).length === 0) return session.catalogue();
-    return catalogueBy(components, (one) => {
+    const site = session.history.document.getState();
+    if (Object.keys(site.components).length === 0) return session.catalogue();
+    return catalogueBy(site, (one) => {
       const told = toldByMain.get(one.key);
       const mayPass = told !== undefined && "problem" in told && told.problem === "code";
       return (mayPass ? undefined : told) ?? sureOf(one);
@@ -574,6 +599,7 @@ function classesOf(drawing: OwnDrawing): readonly string[] {
 /** Whether page `pageId` shows the same of `before` and `after`, as far as drawings go. */
 const shownAlike = (before: SiteDoc, after: SiteDoc, pageId: SiteDoc["homePageId"]): boolean =>
   before.components === after.components &&
+  before.media === after.media &&
   before.pages[pageId]?.doc === after.pages[pageId]?.doc &&
   before.sharedSections === after.sharedSections &&
   canvasLayout(before, pageId) === canvasLayout(after, pageId);

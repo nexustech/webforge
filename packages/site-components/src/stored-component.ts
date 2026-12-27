@@ -1,9 +1,19 @@
-import type { SnapshotComponent } from "@webforge/model";
+import type { NodeDoc, OwnDrawing, SnapshotComponent } from "@webforge/model";
 import type { ComponentDef, ComponentLibrary } from "./component-def.js";
+import { kindIn } from "./component-facts.js";
 import { withComponents } from "./define.js";
+import { spareHeightClasses } from "./frame.js";
+import { nothingShownBy } from "./own-cleaned.js";
 import { filledDrawing, ownDrawingElement } from "./own-drawing.js";
+import { placedImage } from "./picture.js";
 import type { FieldDef } from "./schema.js";
-import { type DrawingsOf, leftOutOf, storedDataOf } from "./stored-data.js";
+import {
+  type DrawingsOf,
+  drawnHeadingsOf,
+  leftOutOf,
+  type StoredData,
+  storedDataOf,
+} from "./stored-data.js";
 
 /**
  * One of the site's own components (C1, ADR 0028) as the list holds it: its name, place, group,
@@ -25,9 +35,17 @@ function storedComponentDef(component: SnapshotComponent, drawings?: DrawingsOf)
     render: ({ id, values, context }) => {
       const drawn =
         drawingOf === undefined ? context : { ...context, drawing: () => drawingOf(values) };
+      // Each picture is asked for, whether it's drawn or not: a build names one gone from Media,
+      // which the component was told isn't chosen.
+      for (const [name, { kind }] of Object.entries(data.fields)) {
+        const placed = kind === "media" ? placedImage(values[name]) : undefined;
+        if (placed !== undefined) context.image(placed.mediaId);
+      }
+      const spare = context.spareHeight?.section === id ? context.spareHeight : undefined;
       return ownDrawingElement(
         filledDrawing(data, { id, values, context: drawn }),
         data.place === "section",
+        spare === undefined ? "" : spareHeightClasses(spare),
       );
     },
     stored: {
@@ -35,6 +53,7 @@ function storedComponentDef(component: SnapshotComponent, drawings?: DrawingsOf)
       contract: component.contract,
       ...(drawingOf === undefined ? {} : { drawingOf }),
     },
+    drawnHeadings: drawnHeadingsOf(stored, drawingOf),
     ...(drawingOf === undefined ? {} : { leftOut: leftOutOf(stored, drawingOf) }),
   };
 }
@@ -58,3 +77,21 @@ export function withStoredComponents(
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return { ...withComponents(library, added), key: `own:${JSON.stringify(named)}` };
 }
+
+/**
+ * `nodes` without the site's own components that `drawing`, by element, says have nothing to show:
+ * the canvas's list doesn't say which a build leaves out. One not drawn yet stays.
+ */
+export const withoutUndrawn = (
+  nodes: readonly NodeDoc[],
+  { components }: ComponentLibrary,
+  drawing: ((nodeId: string) => OwnDrawing | undefined) | undefined,
+): readonly NodeDoc[] =>
+  nodes.filter(({ type, props }) => {
+    const def = kindIn(components, type);
+    const drawn = def?.stored === undefined ? undefined : drawing?.(props.id);
+    if (def === undefined || drawn === undefined) return true;
+    // A site's own component's fields are its descriptor's: the two types differ by `undefined` alone.
+    const fields = def.fields as unknown as StoredData["fields"];
+    return nothingShownBy({ fields, defaults: def.defaults }, drawn, props) === undefined;
+  });

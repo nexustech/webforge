@@ -22,7 +22,8 @@ export const OWN_DRAWING_CLASSES = [
 
 /** A drawing with its pictures, links and rich text, or why there's none, `empty` with nothing to show. */
 export type FilledDrawing =
-  | { readonly html: string }
+  /** `leftOut` when only the canvas has something to show, its hints: a website has none of it. */
+  | { readonly html: string; readonly leftOut?: true }
   | { readonly problem: OwnDrawingProblem | "empty" };
 
 /**
@@ -40,24 +41,29 @@ export function filledDrawing(
   // A site's own component's fields are its descriptor's: the two types differ by `undefined` alone.
   const fields = def.fields as unknown as StoredData["fields"];
   const { defaults } = def;
-  if (nothingIn(shown.html, { fields, defaults }, element.values) === "values") {
-    return { problem: "values" };
-  }
+  const nothing = nothingIn(shown.html, { fields, defaults }, element.values);
+  if (nothing === "values") return { problem: "values" };
   const html = fillHoles(shown.html, def, element);
-  return isEmpty(html) ? { problem: "empty" } : { html };
+  if (isEmpty(html)) return { problem: "empty" };
+  return nothing === undefined ? { html } : { html, leftOut: true };
 }
 
 /**
  * `shown` as an element of the page: a `<section>` for a section, as Webforge's own are, or a
  * `<div>`. It keeps what's in it to itself: its margins (`flow-root`), what it places
- * (`relative`) and what it stacks (`isolate`). Nothing where there is nothing to show.
+ * (`relative`) and what it stacks (`isolate`). `placed` is what places it on a short page
+ * (`RenderContext.spareHeight`). Nothing where there is nothing to show.
  */
-export function ownDrawingElement(shown: FilledDrawing | undefined, isSection: boolean): ReactNode {
+export function ownDrawingElement(
+  shown: FilledDrawing | undefined,
+  isSection: boolean,
+  placed = "",
+): ReactNode {
   if (shown === undefined || "problem" in shown) return null;
   const Root = isSection ? "section" : "div";
   return (
     <Root
-      className={[OWN_DRAWING_CLASS, ...OWN_DRAWING_CLASSES].join(" ")}
+      className={[OWN_DRAWING_CLASS, ...OWN_DRAWING_CLASSES, placed].join(" ").trimEnd()}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: cleaned, and filled by Webforge, in filledDrawing.
       dangerouslySetInnerHTML={{ __html: shown.html }}
     />

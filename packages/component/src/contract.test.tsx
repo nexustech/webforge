@@ -129,7 +129,7 @@ describe("the contract's types and the check main makes (#2803)", () => {
     const parsed = definedDescriptorSchema.parse(descriptor);
     expect(parsed).toEqual(descriptor);
     expect(drawn(draw(drawnValues(parsed, {})))).toBe(
-      '<div class="sm lg">HELLO 2026-12-24<div data-wf-field="blurb"></div><img data-wf-field="-"/><a>More</a><p class="sm">One</p></div>',
+      '<div class="sm lg">HELLO 2026-12-24<div data-wf-field="blurb"></div><img data-wf-field="-"/><a data-wf-field="-">More</a><p class="sm">One</p></div>',
     );
   });
 });

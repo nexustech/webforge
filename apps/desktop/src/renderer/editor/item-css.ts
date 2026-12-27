@@ -52,7 +52,7 @@ export type ItemCssState =
   | { readonly status: "failed" };
 
 /** Each image's size in Media, by id: what the worker names its exported files from. */
-function imageSizes(site: SiteDoc): Record<string, { width: number; height: number }> {
+export function imageSizes(site: SiteDoc): Record<string, { width: number; height: number }> {
   return Object.fromEntries(
     Object.values(site.media).flatMap((item) =>
       item.kind === "image" ? [[item.id, { width: item.width, height: item.height }]] : [],

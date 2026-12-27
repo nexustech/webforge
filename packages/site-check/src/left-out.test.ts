@@ -8,6 +8,7 @@ import {
   brokenLinksRule,
   draftLinksRule,
   leftOutLinksRule,
+  missingImagesRule,
   placeholdersRule,
   unpublishedLinksRule,
 } from "./rules/content.js";
@@ -174,6 +175,26 @@ describe.each([
     expect(found(unpublishedRule, testSite([inside]))).toHaveLength(1);
     const usedSelectors = { classes: new Set<string>(), ids: new Set<string>() };
     expect(findIn(unusedCssRulesRule, site, { catalogue, usedSelectors })).toEqual([]);
+  });
+});
+
+describe("a picture deleted from Media (#2163)", () => {
+  it("is named in a component of the site's own that's left out for want of it, not in what one holds", () => {
+    const framed = testComponent("framed0000000000", {
+      fields: { photo: { kind: "media", label: "Photo" } },
+      defaults: {},
+    });
+    const kinds = catalogueWith([framed], drawnForBuild({}));
+    const gone = { mediaId: "gone" };
+    const site = testSite([
+      testNode(framed.type, "card", { photo: gone }),
+      testNode("NoSuchComponent", "newer", { content: [testNode("Image", "in", { image: gone })] }),
+    ]);
+
+    const found = findIn(missingImagesRule, site, { catalogue: kinds });
+    expect(found.map(({ place }) => place)).toEqual([
+      { kind: "element", on: site.homePageId, nodeId: "card" },
+    ]);
   });
 });
 
