@@ -497,8 +497,8 @@ export function budgetVerdict(
 }
 
 /** A note as a GitHub Actions warning, which the run's summary page shows. */
-export function overBudgetWarning(description: string): string {
-  return workflowCommand("warning", "Over budget", description);
+export function overBudgetWarning(description: string, label = "Over budget"): string {
+  return workflowCommand("warning", label, description);
 }
 
 /**
@@ -507,17 +507,19 @@ export function overBudgetWarning(description: string): string {
  * - in the job's log, as `Over budget: …`, since the list reporter doesn't show annotations;
  * - on GitHub Actions, as a warning on the run's summary page, and as a line of the job's summary,
  *   so a miss that fails nothing (on macOS, #2386) is seen without reading the log.
+ *
+ * `label` is for a figure noted before its budget is met, which isn't over it.
  */
-export function reportOverBudget(description: string): void {
-  test.info().annotations.push({ type: "over budget", description });
-  console.log(`Over budget: ${description}`);
+export function reportOverBudget(description: string, label = "Over budget"): void {
+  test.info().annotations.push({ type: label.toLowerCase(), description });
+  console.log(`${label}: ${description}`);
   if (process.env.GITHUB_ACTIONS !== "true") return;
   // A retry's miss says so, so it can be told from the first try's.
   const { retry } = test.info();
   const tried = retry > 0 ? ` (retry ${retry})` : "";
-  console.log(overBudgetWarning(`${description}${tried}`));
+  console.log(overBudgetWarning(`${description}${tried}`, label));
   const [first] = description.split("\n");
-  appendStepSummary(`- Over budget (${process.platform}${tried}): ${first}`);
+  appendStepSummary(`- ${label} (${process.platform}${tried}): ${first}`);
 }
 
 /**
