@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { BindableSetting } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { hiddenFieldsOf } from "../hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext } from "../schema.js";
@@ -123,5 +124,17 @@ describe("the Contact buttons (#1136)", () => {
     expect(html).toContain('aria-label="Rufen Sie uns an"');
     expect(html).toContain('aria-label="Schreiben Sie uns auf WhatsApp"');
     expect(html).toContain('aria-label="Schreiben Sie uns eine E-Mail"');
+  });
+
+  it("hides a button's own detail while the button is off, as data Site Check reads too", () => {
+    const def = siteLibrary.components.ContactButtons;
+    if (def === undefined) throw new Error("no Contact buttons");
+    const details = { call: "phone", whatsapp: "whatsappNumber", email: "emailAddress" };
+    for (const [button, detail] of Object.entries(details)) {
+      for (const on of [true, false]) {
+        const hidden = hiddenFieldsOf(def, { ...def.defaults, [button]: on });
+        expect(hidden.has(detail), `${button} ${on}`).toBe(!on);
+      }
+    }
   });
 });
