@@ -118,6 +118,7 @@ test("turns on a Testimonials' text under its title, typed over on the canvas (#
   await expect(text).toHaveCount(0);
 
   // It was saved before it had a text, so the switch gives it words to click and change.
+  await panel().getByRole("tab", { name: "Style" }).click();
   await panel().getByRole("switch", { name: "Text under the title" }).click();
   await canvas().getByText("Say in a sentence who your customers are.").click();
   await text.click();

@@ -77,7 +77,7 @@ A set of images, each with an optional caption.
 
 What your customers say: a quote, their name, who they are and an optional image. **Layouts:** _Cards_, _Large quotes_ or _Image beside each quote_.
 
-- **Text under the title:** turn it on in the Edit panel to add a line or two, such as "Families I've worked with since 2015". Click the text on the page to change it.
+- **Text under the title:** turn it on in the **Style** tab to add a line or two, such as "Families I've worked with since 2015". Click the text on the page to change it.
 
 ## Team
 
