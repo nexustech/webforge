@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import { ownDrawingsForTest } from "../testing/fixtures.js";
 import { panelStory } from "../testing/stories.js";
 import { registerSiteCheckPanel } from "./register-site-check-panel.js";
 
@@ -12,6 +13,7 @@ type Story = StoryObj<typeof meta>;
 export const SiteCheck: Story = panelStory((panels, session) =>
   registerSiteCheckPanel(panels, {
     session,
+    drawings: ownDrawingsForTest(session),
     settings: createSettingsRegistry(),
     commands: { run: () => false },
     pageSettings: { show: () => undefined },

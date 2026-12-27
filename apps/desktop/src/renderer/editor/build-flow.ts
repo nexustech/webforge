@@ -154,6 +154,7 @@ export const countedFromOne = ({ done, total }: { done: number; total: number })
 /** What a build of the site has reached, under the toast's title: "Preparing image 3 of 12". */
 export function buildProgressText(progress: BuildProgress): string {
   switch (progress.stage) {
+    case "components":
     case "images":
     case "pages":
       return t(`build.progress.${progress.stage}`, countedFromOne(progress));

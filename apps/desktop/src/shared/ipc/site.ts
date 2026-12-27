@@ -1,5 +1,6 @@
 import {
   bundledFileSchema,
+  COMPONENT_SOURCE_MAX,
   cropSchema,
   exportChoicesSchema,
   FILE_MIME_TYPES,
@@ -55,6 +56,11 @@ const exportRequestSchema = z.strictObject({
   snapshot: siteSnapshotSchema,
   media: z.array(exportMediaSchema).max(10_000),
   documents: z.array(exportDocumentSchema).max(10_000).optional(),
+  /**
+   * The source of each of the site's own components a shown element uses, by its id (C5, #2163):
+   * what main has drawn for the build, if it's trusted here. It never goes to the worker.
+   */
+  sources: z.record(z.string(), z.string().max(COMPONENT_SOURCE_MAX)).optional(),
   choices: exportChoicesSchema,
   /** *Minify output* and *Include developer files*, as this export applies them. */
   output: z.strictObject({ minify: z.boolean(), developerFiles: z.boolean() }),
@@ -71,6 +77,7 @@ export const siteContentSchema = exportRequestSchema.pick({
   snapshot: true,
   media: true,
   documents: true,
+  sources: true,
 });
 
 /** The site as a build takes it from the renderer. */
@@ -81,6 +88,8 @@ export const EXPORT_FAILURES = [
   "folder-not-empty",
   "build-failed",
   "write-failed",
+  // One of the site's own components couldn't be drawn just then, for no fault of its own (C5).
+  "not-drawn",
   // Too large for a ZIP file (3.3): a folder takes it.
   "too-large",
   ...NAMED_BUILD_FAILURES,
@@ -100,7 +109,10 @@ export type ExportFailure = (typeof EXPORT_FAILURES)[number];
  * `missing-logo-on-dark`: the logo for dark backgrounds was, so the Header shows the logo (HH-2).
  * `custom-script`: the site's `custom.js` has a mistake; `detail` is its line (3.9).
  * `item-left-out`: a section or element of a component the site's list lacks wasn't drawn (#2158).
- * `item-not-ready`: one of the site's own components isn't drawn yet (C1); `detail` is its name.
+ * `item-untrusted`, `item-nothing-shown`, `item-faulty`, `item-newer`: one of the site's own
+ * components wasn't (C5), as its code isn't confirmed here, it shows nothing with its values, its
+ * code is at fault (`item-loose-*` names the fault), or it needs a newer Webforge; `detail` is its
+ * name.
  * `place`: the Header or Footer it's in, said once for the pages that show it, `page` then "" (#2791).
  */
 export const exportWarningSchema = z.strictObject({
@@ -116,7 +128,14 @@ export const exportWarningSchema = z.strictObject({
     "custom-script",
     "missing-kept-file",
     "item-left-out",
-    "item-not-ready",
+    "item-untrusted",
+    "item-nothing-shown",
+    "item-faulty",
+    "item-loose-list-item",
+    "item-loose-table-part",
+    "item-loose-in-table",
+    "item-too-many-classes",
+    "item-newer",
   ]),
   page: z.string().max(1024),
   detail: z.string().max(2048),
@@ -170,7 +189,8 @@ export type ExportResult = z.infer<typeof exportResultSchema>;
  */
 export const buildProgressSchema = z.discriminatedUnion("stage", [
   z.strictObject({
-    stage: z.enum(["images", "pages"]),
+    // `components`: the site's own, drawn before the build starts (C5, #2163).
+    stage: z.enum(["components", "images", "pages"]),
     done: z.int().nonnegative(),
     total: z.int().nonnegative(),
   }),

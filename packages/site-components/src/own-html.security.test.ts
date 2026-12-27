@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanOwnHtml, isOwnClass } from "./own-html.js";
+import { cleanOwnHtml, isOwnClass, looseTagIn } from "./own-html.js";
 
 // What a site's own component drew reaches visitors with this cleaning alone (S22, ADR 0028 point
 // 7): someone else's code wrote it. Each thing it keeps has a hostile twin here that it refuses.
@@ -207,5 +207,28 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
         '<p>Hi</p><script>x()</script><form action="https://x.example"><input></form><iframe src="/a"></iframe><svg><clipPath id="c"><rect /></clipPath></svg>',
       ),
     ).toBe("<p>Hi</p><svg></svg>");
+  });
+});
+
+describe("a tag out of its place, which would end the page's own list or table (#2163)", () => {
+  it.each([
+    ["<li>Cakes</li>", "loose-list-item"],
+    ["<div><p><li>Cakes</li></p></div>", "loose-list-item"],
+    ["<ul><li>Cakes</li></ul><li>Tarts</li>", "loose-list-item"],
+    ["<g><li>Cakes</li></g>", "loose-list-item"],
+    ["<td>Cakes</td>", "loose-table-part"],
+    ["<div><tr><td>Cakes</td></tr></div>", "loose-table-part"],
+    ["<table><tbody><tr><td>Cakes</td></tr></tbody></table><col />", "loose-table-part"],
+  ])("is named: %s", (html, problem) => {
+    expect(looseTagIn(html)).toBe(problem);
+  });
+
+  it.each([
+    "<ul><li>Cakes<ol><li>Tarts</li></ol></li></ul>",
+    "<table><caption>Hours</caption><tbody><tr><td><ul><li>Mon</li></ul></td></tr></tbody></table>",
+    '<div class="card"><img /><p>Cakes<br />Tarts</p></div>',
+    "",
+  ])("isn't seen in: %s", (html) => {
+    expect(looseTagIn(html)).toBeUndefined();
   });
 });

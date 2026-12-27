@@ -91,7 +91,7 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
 const LINKS: Readonly<Record<string, { place: string; detail: string }>> = {
   "to-own": {
     place: "Button on “Home”",
-    detail: t("siteCheck.detail.notReadySection", { section: LONGEST_COMPONENT_NAME }),
+    detail: t("siteCheck.detail.leftOutSection", { section: LONGEST_COMPONENT_NAME }),
   },
   "to-newer": { place: "Menu item Prices", detail: t("siteCheck.detail.unknownSection") },
   "to-hidden": {

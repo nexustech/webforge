@@ -8,8 +8,8 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { testImage, testNode, testSite } from "@webforge/model/testing";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { testComponent, testImage, testNode, testSite } from "@webforge/model/testing";
+import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { runRule } from "../check.js";
 import { findIn } from "../test-site.test-helper.js";
@@ -246,6 +246,25 @@ describe("missing images and alt text", () => {
     const [linked, plain] = findIn(altTextRule, site);
     expect(linked?.values).toEqual({ image: "bare.jpg", mediaId: "bare", linked: 1 });
     expect(plain?.values).toEqual({ image: "bare.jpg", mediaId: "bare" });
+  });
+
+  it("never says so of a picture in one of the site's own components, whose link can be another's (#2163)", () => {
+    const own = testComponent("pricecard0000000", {
+      fields: { image: { kind: "media", label: "Photo" }, link: { kind: "link", label: "More" } },
+      defaults: {},
+    });
+    const site = testSite(
+      [
+        testNode(own.type, "own", {
+          image: { mediaId: "bare" },
+          link: { kind: "page", pageId: "about" },
+        }),
+      ],
+      { media: media(testImage("bare", { alt: "" })) },
+    );
+
+    const found = findIn(altTextRule, site, { catalogue: catalogueWith([own]) });
+    expect(found.map(({ values }) => values)).toEqual([{ image: "bare.jpg", mediaId: "bare" }]);
   });
 
   it("asks no alt text of a picture its layout doesn't show: a Text only Hero's (#670)", () => {

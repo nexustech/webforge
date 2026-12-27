@@ -25,14 +25,15 @@ const drawResultSchema = z.discriminatedUnion("status", [
     "newer",
     // What its source says of itself isn't what the site keeps of it, or isn't allowed.
     "definition",
-    // Its source was refused, or ran out of time or memory twice.
+    // Its source was refused.
     "compile",
     ...VIEW_FAILURES,
     // Its view was ended for something that isn't known to be its doing, or its source ran out of
     // time or memory for the first time, as on a slow computer: worth asking again.
     "stopped",
-    // It hung, crashed or broke a view that has held no other, or filled its memory: it isn't drawn
-    // again until its source changes or its site closes.
+    // It hung, crashed or broke a view that has held no other, or filled its memory, or its source
+    // ran out of time or memory twice as it compiled: it isn't drawn again until its source changes,
+    // its site closes, or an export or a publish gives it one more try.
     "failing",
     // The compiler or the view couldn't start: worth asking again a minute later.
     "start",
@@ -63,7 +64,10 @@ export const componentsChannels = {
 
 /** Messages the main process sends to the renderer in the `components` domain. */
 export const componentsEvents = {
-  /** Some of what was drawn before no longer holds: another component broke the view it was drawn in. */
+  /**
+   * Some of what was answered before no longer holds: another component broke the view it was drawn
+   * in, or one said to be `failing` no longer is.
+   */
   spoiled: { channel: "components:spoiled", args: z.tuple([]) },
 } as const satisfies Record<string, IpcEvent>;
 
@@ -71,7 +75,7 @@ export const componentsEvents = {
 export type ComponentsApi = DomainApi<
   typeof componentsChannels,
   {
-    /** Calls `listener` each time some of what was drawn no longer holds. Returns a stop function. */
+    /** Calls `listener` each time some of what was answered no longer holds. Returns a stop function. */
     readonly onSpoiled: (listener: () => void) => () => void;
   }
 >;

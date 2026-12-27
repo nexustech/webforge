@@ -8,6 +8,7 @@ import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import {
   OnNetlify,
+  OwnDrawings,
   PageSettings,
   PublishedYear,
   SiteCheckIgnored,
@@ -64,7 +65,7 @@ export const siteCheckArea: Area<WindowContext> = {
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
     provide(SiteCheckToFix, () => createStore<number>()(() => 0)),
   ],
-  uses: [PublishedYear, OnNetlify, TrustedCode, TipPlaces, PageSettings],
+  uses: [PublishedYear, OnNetlify, TrustedCode, TipPlaces, PageSettings, OwnDrawings],
   register: ({ api, panels, session, settings, commands, windowDialogs, use }) => {
     const siteCheckIgnored = use(SiteCheckIgnored);
     const codeTrust = use(TrustedCode);
@@ -80,6 +81,7 @@ export const siteCheckArea: Area<WindowContext> = {
     });
     const removePanel = registerSiteCheckPanel(panels, {
       session,
+      drawings: use(OwnDrawings),
       settings,
       commands,
       pageSettings: use(PageSettings),

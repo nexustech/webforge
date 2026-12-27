@@ -15,6 +15,7 @@ function dispatchOf(handlers: Partial<JobHandlers>) {
       export: unexpected,
       preview: unexpected,
       publish: unexpected,
+      "check-drawings": unexpected,
       thumbnail: unexpected,
       "class-catalogue": unexpected,
       "class-css": unexpected,

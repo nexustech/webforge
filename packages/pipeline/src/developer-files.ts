@@ -47,11 +47,24 @@ export function developerFiles(
     [`${DEVELOPER_FOLDER}/package.json`, `${JSON.stringify(packageJson, null, 2)}\n`],
     [`${DEVELOPER_FOLDER}/design-tokens.json`, `${JSON.stringify(site.theme, null, 2)}\n`],
     [`${DEVELOPER_FOLDER}/site.json`, `${JSON.stringify(settings, null, 2)}\n`],
-    [`${DEVELOPER_FOLDER}/README.md`, readme(site, cssPath)],
+    [
+      `${DEVELOPER_FOLDER}/README.md`,
+      readme(site, cssPath, css.ownCandidates === undefined ? READS_PAGES : LISTS_CLASSES),
+    ],
   ]);
 }
 
-function readme(site: SiteSnapshot, cssPath: string): string {
+/** How a class a developer adds to a page gets into the stylesheet (`siteStylesheetSource`). */
+const READS_PAGES = `Tailwind reads the classes from every \`.html\` file of the site as well as those \`input.css\`
+lists, so a class added to a page is compiled in. The script writes the file the pages link to.`;
+
+/** The same for a site with components of its own, whose pages aren't read. */
+const LISTS_CLASSES = `Tailwind compiles only the classes \`input.css\` lists. It doesn't read the pages, as some of their
+sections were made for this site alone, and Webforge left out any class of theirs that would change
+the rest of the page. To use a class you add to a page, add a line for it to \`input.css\`, such as
+\`@source inline("underline");\`. The script writes the file the pages link to.`;
+
+function readme(site: SiteSnapshot, cssPath: string, classesLine: string): string {
   return `# ${site.name}: developer files
 
 This site was made with Webforge. Its pages work as they are: open \`index.html\` from disk or
@@ -85,8 +98,7 @@ npm install
 npm run build-css
 \`\`\`
 
-Tailwind reads the classes from every \`.html\` file of the site as well as those \`input.css\`
-lists, so a class added to a page is compiled in. The script writes the file the pages link to.
+${classesLine}
 
 Edits made here are not read back into Webforge: the next export from Webforge writes the site
 again from the site file.

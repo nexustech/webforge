@@ -29,6 +29,7 @@ export const exportSite = {
   "export.webAddress.dontAsk": "Don't ask again for this site",
   "export.working": "Exporting…",
   // A build's stages, under an export's, a publish's and a saved page's own title.
+  "build.progress.components": "Drawing items made for your site ({done} of {total})",
   "build.progress.images": "Preparing image {done} of {total}",
   "build.progress.pages": "Getting page {done} of {total} ready",
   "build.progress.styles": "Getting the styles ready",
@@ -66,12 +67,38 @@ export const exportSite = {
     "On “{page}”, an item this version of {appName} can’t show was left out.",
   "export.report.itemLeftOutIn":
     "In the {region}, an item this version of {appName} can’t show was left out.",
-  // One of the site's own components, named by the person, which only the canvas shows until C5
-  // (#2163).
-  "export.report.itemNotReady":
-    "On “{page}”, “{name}” was left out: {appName} can’t put it in a website yet.",
-  "export.report.itemNotReadyIn":
-    "In the {region}, “{name}” was left out: {appName} can’t put it in a website yet.",
+  // One of the site's own components, by its name, with why (C5, #2163): the canvas's notice in its
+  // place says the same (`canvas.own`).
+  "export.report.itemUntrusted":
+    "On “{page}”, “{name}” was left out: you haven’t chosen to keep its code.",
+  "export.report.itemUntrustedIn":
+    "In the {region}, “{name}” was left out: you haven’t chosen to keep its code.",
+  "export.report.itemNothingShown":
+    "On “{page}”, “{name}” was left out: it shows nothing with what’s in its fields.",
+  "export.report.itemNothingShownIn":
+    "In the {region}, “{name}” was left out: it shows nothing with what’s in its fields.",
+  "export.report.itemFaulty": "On “{page}”, “{name}” was left out: its code has a mistake.",
+  "export.report.itemFaultyIn": "In the {region}, “{name}” was left out: its code has a mistake.",
+  "export.report.itemLooseListItem":
+    "On “{page}”, “{name}” was left out: its code has a list item that isn’t in a list.",
+  "export.report.itemLooseListItemIn":
+    "In the {region}, “{name}” was left out: its code has a list item that isn’t in a list.",
+  "export.report.itemLooseTablePart":
+    "On “{page}”, “{name}” was left out: its code has a table row or cell that isn’t in a table.",
+  "export.report.itemLooseTablePartIn":
+    "In the {region}, “{name}” was left out: its code has a table row or cell that isn’t in a table.",
+  "export.report.itemLooseInTable":
+    "On “{page}”, “{name}” was left out: its code has something in a table that isn’t in a cell.",
+  "export.report.itemLooseInTableIn":
+    "In the {region}, “{name}” was left out: its code has something in a table that isn’t in a cell.",
+  "export.report.itemTooManyClasses":
+    "On “{page}”, “{name}” was left out: its code has more than 400 different classes.",
+  "export.report.itemTooManyClassesIn":
+    "In the {region}, “{name}” was left out: its code has more than 400 different classes.",
+  "export.report.itemNewer":
+    "On “{page}”, “{name}” was left out: it needs a newer version of {appName}.",
+  "export.report.itemNewerIn":
+    "In the {region}, “{name}” was left out: it needs a newer version of {appName}.",
   "export.report.notMinified":
     "“{page}” wasn't made smaller: its Custom Code isn't valid HTML. It was saved as it is.",
   "export.report.more.one": "And {count} more.",
@@ -91,6 +118,13 @@ export const exportSite = {
     "That folder already contains other files. Choose an empty folder or a previous export.",
   "export.failed.buildFailed":
     "Something went wrong preparing your site, so nothing was changed on disk. Try again, and if it happens again, report it from Help › Report a Problem.",
+  // One of the site's own components couldn't be drawn just then, twice over (C5, #2163), as a
+  // publish and a page being saved say it too; `{where}` is where it is (build.where).
+  "export.failed.not-drawn":
+    "{appName} couldn't draw “{item}” {where} just now, so nothing was changed on disk. Try again in a minute, or set it to Don't publish and export without it.",
+  "build.where.page": "on the page “{page}”",
+  "build.where.header": "in the Header",
+  "build.where.footer": "in the Footer",
   "export.failed.writeFailed":
     "Your site couldn't be saved there. Choose another folder, or free some space on the disk, then try again.",
   "export.failed.tooLarge": "Your site is too large for a ZIP file. Export it to a folder instead.",

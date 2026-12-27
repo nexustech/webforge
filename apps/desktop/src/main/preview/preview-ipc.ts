@@ -147,7 +147,9 @@ export function createPreview(deps: PreviewDeps): Preview {
         const started = await opening.start(sessionId);
         started.shown = true;
         const { server } = started;
-        const built = await buildOnce(deps, sessionId, site, started.stopped);
+        const built = await buildOnce(deps, sessionId, site, started.stopped, {
+          goesOn: true,
+        });
         if (built?.type !== "previewed") {
           log.error("Webforge could not build a version's preview", {
             detail: built?.detail ?? "stopped",

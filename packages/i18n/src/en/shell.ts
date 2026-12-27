@@ -206,6 +206,8 @@ export const shell = {
     "The page can't be saved: the image “{image}” is larger than 50 megapixels, or its file is damaged. Replace it in Media and save the page again.",
   "preview.save.reserved-name":
     "The page can't be saved: Windows keeps the name of the page “{page}”, or its folder's, for itself. Rename it in the Pages panel and save the page again.",
+  "preview.save.not-drawn":
+    "{appName} couldn't draw “{item}” {where} just now, so the page wasn't saved. Try again in a minute, or set it to Don't publish and save the page without it.",
   // A PDF that couldn't be made, even after a second go (#1508): the picture is the other way.
   "preview.save.pdfFailed":
     "{appName} couldn't make the PDF. Try again, or save the page as an image.",
