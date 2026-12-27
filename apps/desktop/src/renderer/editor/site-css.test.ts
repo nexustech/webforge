@@ -1127,6 +1127,44 @@ describe("siteSelectors (6.8)", () => {
   });
 });
 
+describe("a Footer's links to pages it chooses (#2955)", () => {
+  const FOOTER: NodeDoc = { type: "Footer", props: { id: "footer", text: "", links: ["privacy"] } };
+  const inColumn: NodeDoc = {
+    type: "Footer",
+    props: {
+      id: "footer",
+      text: "",
+      columns: [
+        {
+          type: "FooterColumn",
+          props: {
+            id: "column",
+            content: [
+              { type: "MenuLinks", props: { id: "links", leaveOut: [], add: ["privacy"] } },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  const siteWith = (footer: NodeDoc) => testSite([], { layout: { header: [], footer: [footer] } });
+
+  it("has the classes of its own small links, and of those its Menu links adds", () => {
+    const site = siteWith(FOOTER);
+    const css = ".site-footer-links {} .site-footer-column {}";
+
+    expect(siteClasses(site, sessionWith(site))).toEqual(
+      expect.arrayContaining(["site-footer-links", "gap-x-4", "link", "link-hover"]),
+    );
+    expect(
+      unusedCssRules(css, siteSelectors(site, sessionWith(site))).map((rule) => rule.selector),
+    ).toEqual([".site-footer-column"]);
+    expect(siteClasses(siteWith(inColumn), sessionWith(siteWith(inColumn)))).toEqual(
+      expect.arrayContaining(["link", "link-hover"]),
+    );
+  });
+});
+
 describe("siteSelectors on a site with a Blog and no Latest posts of its own (#2955)", () => {
   const BLOG = "blog" as CollectionId;
   const css = ".site-post-card {} .site-latest-posts {} .justify-between {} .site-post-row {}";

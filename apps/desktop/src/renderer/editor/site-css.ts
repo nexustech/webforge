@@ -22,7 +22,9 @@ import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
+  type NavLink,
   POSTS_PER_PAGE,
+  pageIdsOf,
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
@@ -141,7 +143,7 @@ const blogOf = (count: number): SiteCollection => ({
  * has it, if at all; the last parts leave out both, with why they change no class here. A part added
  * to what the canvas sets fails to compile until it's in this table.
  */
-const PARTS: {
+export const PARTS: {
   readonly [Part in CanvasContextPart]: {
     readonly filled?: RenderContext[Part];
     readonly empty?: RenderContext[Part];
@@ -187,13 +189,15 @@ const PARTS: {
     ],
     empty: [],
   },
-  pageLinks: { filled: [{ label: "Page", href: "#", current: true }] },
   // More posts than one of the Blog's own pages lists, so it links to the older ones.
   posts: { filled: () => blogOf(POSTS_PER_PAGE + 1), empty: () => blogOf(0) },
   // On a post, and on a page that isn't one, where what is bound to a post shows its own text.
   item: { filled: (field) => PLACEHOLDER_POST[field] },
-  emptyItem: { filled: () => "" },
   pageAddress: { filled: "https://example.com" },
+  // The hint for a field the post hasn't filled in, in the element that shows the field's value.
+  emptyItem: {},
+  // The pages a list's own fields choose, added as it is collected ({@link pageLinksOf}).
+  pageLinks: {},
   // Words, and where a link goes: never how either looks.
   siteText: {},
   language: {},
@@ -213,7 +217,7 @@ const PARTS: {
 };
 
 /** The editor's context with {@link PARTS} as `side` has them. */
-const contextWith = (side: "filled" | "empty"): RenderContext => ({
+export const contextWith = (side: "filled" | "empty"): RenderContext => ({
   ...EDITOR_RENDER_CONTEXT,
   // Each part under its own name, with a value of its type: `PARTS` is checked above.
   ...(Object.fromEntries(
@@ -301,6 +305,20 @@ function typedForOwn(nodes: readonly NodeDoc[], library: ComponentLibrary): stri
     .filter((name) => name !== "");
 }
 
+/**
+ * A link to each page the fields of `nodes` choose (a Footer's own small links, the pages its Menu
+ * links adds), as those draw only the links to them. From the nodes alone, whether the site has the
+ * page or not, so what's collected still changes only with the list.
+ */
+function pageLinksOf(nodes: readonly NodeDoc[], library: ComponentLibrary): NavLink[] {
+  const ids = [...eachNode(nodes)].flatMap(({ node }) =>
+    Object.entries(library.components[node.type]?.fields ?? {})
+      .filter(([, field]) => field.kind === "pages")
+      .flatMap(([name]) => [...pageIdsOf(node.props[name])]),
+  );
+  return [...new Set(ids)].map((pageId) => ({ pageId, label: "Page", href: "#", current: false }));
+}
+
 /** The classes and ids of `nodes` as they render, collected once for each list (see above). */
 function listCollect(
   nodes: readonly NodeDoc[],
@@ -313,10 +331,9 @@ function listCollect(
   const kept = keptCollect(nodes, library, looks);
   if (kept !== undefined) return kept;
   // Hidden elements too: the canvas shows them, dimmed, so it needs their styles (#142).
+  const own = { pageLinks: pageLinksOf(nodes, library), ...(looks === undefined ? {} : { looks }) };
   const html = CLASS_CONTEXTS.map((context) =>
-    renderNodesToHtml(nodes, library, looks === undefined ? context : { ...context, looks }, {
-      includeHidden: true,
-    }),
+    renderNodesToHtml(nodes, library, { ...context, ...own }, { includeHidden: true }),
   );
   const collected = {
     library,

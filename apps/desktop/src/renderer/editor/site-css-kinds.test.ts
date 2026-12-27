@@ -12,7 +12,14 @@ import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { canvasSettingsContext, shownPostContext } from "../site-settings/index.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { classesOfHtml, idsOfHtml, siteClasses, siteSelectors } from "./site-css.js";
+import {
+  classesOfHtml,
+  contextWith,
+  idsOfHtml,
+  PARTS,
+  siteClasses,
+  siteSelectors,
+} from "./site-css.js";
 
 // The canvas's CSS has the classes of whatever an element can show there (#2955): every kind in the
 // library, drawn as the canvas draws it with each part of its context filled in and left empty,
@@ -43,6 +50,9 @@ const JOURNAL: SiteCollection = {
   items: [{ pageId: "spring-menu", path: "journal/spring-menu", values: POST }],
 };
 
+/** The page a link goes to, which a field that takes pages chooses. */
+const ABOUT = "about";
+
 /** The canvas's context on a new site: its hints, and nothing filled in. */
 function newSiteContext(): RenderContext {
   return {
@@ -61,7 +71,7 @@ function canvasContexts(): Readonly<Record<string, RenderContext>> {
   settings.contact.openingHours = [{ days: ["tue", "wed"], opens: "07:00", closes: "15:00" }];
   settings.social.profiles = [{ network: "instagram", url: "https://example.com/rosa" }];
   settings.forms.service = { kind: "formspree", formId: "rosa1" };
-  const page = { label: "About", href: "#", current: true };
+  const page = { label: "About", href: "#", current: true, pageId: ABOUT };
   const full: RenderContext = {
     ...empty,
     ...canvasSettingsContext(settings),
@@ -102,8 +112,15 @@ function canvasContexts(): Readonly<Record<string, RenderContext>> {
 function choicesOf(field: FieldDef): readonly unknown[] {
   if (field.kind === "toggle") return [true, false];
   if (field.kind === "select") return field.options.map(({ value }) => value);
+  if (field.kind === "pages") return [[ABOUT]];
   return [];
 }
+
+/** Choices a kind draws something more with only together, besides each alone. */
+const TOGETHER: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  // Its two logos: one on its first section's dark colour, the other once the page has scrolled.
+  Header: { background: "section", sticky: true },
+};
 
 /** How many kinds have a field of each name: one most have (Animation) is the frame's own. */
 const KINDS_WITH = new Map<string, number>();
@@ -121,6 +138,7 @@ function drawnAs(type: string): NodeDoc[] {
   });
   return [
     node("as-added"),
+    ...(TOGETHER[type] === undefined ? [] : [node("together", TOGETHER[type])]),
     ...Object.entries(def.fields)
       // Its layouts too, a field most sections have, each with its own.
       .filter(([name]) => name === "variant" || (KINDS_WITH.get(name) ?? 0) <= 10)
@@ -170,5 +188,25 @@ describe("every kind in the library, alone on a site (#2955)", () => {
     expect(missing).toEqual([]);
     // An id only what the classes are collected with has would hide a CSS rule that matches nothing.
     expect([...siteSelectors(site, session).ids].filter((id) => !ids.has(id))).toEqual([]);
+  });
+});
+
+describe("what the classes are collected with (#2955)", () => {
+  const filled = contextWith("filled");
+  const parts = (Object.keys(PARTS) as (keyof typeof PARTS)[]).filter(
+    (part) => PARTS[part].filled !== undefined,
+  );
+  const classesOf = (type: string, context: RenderContext) =>
+    classesOfHtml(renderNodesToHtml(drawnAs(type), siteLibrary, context, { includeHidden: true }));
+
+  // One that draws nothing, a link its element passes over say, leaves that element's classes out.
+  it.each(parts)("has a class of some kind only with %s filled in", (part) => {
+    const context = { ...filled, [part]: EDITOR_RENDER_CONTEXT[part] };
+    const needsIt = Object.keys(siteLibrary.components).find((type) => {
+      const without = new Set(classesOf(type, context));
+      return classesOf(type, filled).some((name) => !without.has(name));
+    });
+
+    expect(needsIt).toBeDefined();
   });
 });
