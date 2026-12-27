@@ -45,7 +45,7 @@ export function useTooltipRoot(whenCut: boolean) {
       return holder !== undefined && holder === target ? holder : undefined;
     };
     const onFocus = (event: FocusEvent) => {
-      if (!movedByKey() || holderOf(event.target) === undefined) return;
+      if (!movedByKey(event.target) || holderOf(event.target) === undefined) return;
       if (cut(trigger.current)) setOpen(true);
     };
     const onBlur = (event: FocusEvent) => {

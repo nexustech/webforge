@@ -138,10 +138,10 @@ test("opens none as a dialog or a menu closed with Escape gives the focus back, 
   const publish = bar.getByRole("button", { name: "Publish", exact: true });
   await publish.click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await offIt().catch(() => undefined);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(publish).toBeFocused();
+  await offIt();
   await expectNoTooltip("after Publish");
 
   // A menu.
@@ -172,6 +172,28 @@ test("opens none as a dialog or a menu closed with Escape gives the focus back, 
   await page.keyboard.press("F6");
   await expect(undoHistory).toBeFocused();
   await expect(openTooltip()).toContainText("Your recent steps");
+});
+
+test("a menu opened with a key shows its first item's tooltip, a field's Reset that's off, and closing it none (#2836)", async () => {
+  await waitForCanvas(page);
+  await editor(page).selectSection();
+  const { right } = editor(page);
+  await right.getByRole("tab", { name: "Style", exact: true }).click();
+  // Beside a field's label, whose menu it opens: the arrow for its rows per device.
+  const perDevice = right.getByRole("button", { name: "Space between elements on each device" });
+  await perDevice.focus();
+  await expectNoTooltip("after a focus with no key");
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveCount(1);
+  const reset = menu.getByRole("menuitem", { name: "Reset to Default" });
+  await expect(reset).toBeFocused();
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await expect(openTooltip()).toHaveText("Already the default.");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(perDevice).toBeFocused();
+  await expectNoTooltip("after the menu");
 });
 
 test("a focus that leaves the canvas opens a tooltip after a key there, not after the mouse (#2836)", async () => {

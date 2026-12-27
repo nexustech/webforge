@@ -391,6 +391,20 @@ test("rule 8 waits for the tooltip of a button that's off, and catches the focus
       ).toEqual([8]);
       expect(faults[0]?.says, how).toMatch(/went to the dialog itself at key \d+, past .*"Reset /);
     }
+
+    // The dialog's last control: Tab has come round before the focus is thrown, with no next key.
+    await reset.evaluate((button) => {
+      const dialog = button.closest('[role="dialog"]');
+      for (const each of dialog?.querySelectorAll<HTMLElement>("*") ?? []) {
+        const after = button.compareDocumentPosition(each) & Node.DOCUMENT_POSITION_FOLLOWING;
+        if (after !== 0 && !button.contains(each) && each.tabIndex >= 0) each.tabIndex = -1;
+      }
+      button.dataset.throwAfter = "400";
+    });
+    const faults = await tabRoundFaults(page, studio);
+    expect(faults[0]?.says).toMatch(
+      /went to the dialog itself after key \d+, past .*"Reset [^"]*"$/,
+    );
   } finally {
     await app.close();
   }

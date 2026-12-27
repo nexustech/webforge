@@ -253,7 +253,7 @@ export function TooltipTrigger({
     (event: E) => {
       handler?.(event);
       if (event.defaultPrevented) return;
-      if (name === "onFocus" && !movedByKey()) return;
+      if (name === "onFocus" && !movedByKey(event.target)) return;
       relay.hear(name, event);
     };
   const Comp = asChild ? Slot.Root : "button";
