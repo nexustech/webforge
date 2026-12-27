@@ -145,6 +145,29 @@ describe("editFromAction", () => {
     ).toMatchObject({ field: "text", patch: { nodeId: "e", field: "text", value: "b" } });
   });
 
+  it("reports the field edited after a list whose elements Puck copied, and a list that did change (#1598)", () => {
+    const section = (text: string, item: string): NodeDoc => ({
+      // The text comes last, as in a section saved before it had one.
+      type: "Section",
+      props: { id: "s", content: [heading("i", item)], text },
+    });
+    const edited = (after: NodeDoc) =>
+      editFromAction(
+        { type: "replace", destinationIndex: 0, destinationZone: ROOT, data: after },
+        state([after]),
+        state([section("a", "Same")]),
+        library,
+      );
+
+    expect(edited(section("b", "Same"))).toMatchObject({
+      field: "text",
+      patch: { nodeId: "s", field: "text", value: "b" },
+    });
+    const changed = edited(section("a", "Other"));
+    expect(changed).toMatchObject({ kind: "props", field: "content" });
+    expect(changed).not.toHaveProperty("patch");
+  });
+
   it("reports other changed fields as property edits", () => {
     const changed: NodeDoc = { type: "Heading", props: { id: "a", text: "a", size: "large" } };
     const next = state([changed, heading("b")]);
