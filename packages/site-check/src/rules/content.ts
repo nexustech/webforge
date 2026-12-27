@@ -125,7 +125,8 @@ export const leftOutLinksRule: CheckRule = {
  * each a link field naming the text field that labels it (`button`). The export leaves such a
  * button out, as a Buy button with no payment link. *Should fix* on export and publish alike, so it
  * never blocks publishing (product owner, 21 Nov 2026). Jumping to it selects the element, with its
- * link in the Edit panel.
+ * link in the Edit panel. An element of the site's own components is listed once, by what it drew
+ * (#2937): which of its fields the button's link is, a drawing doesn't say.
  */
 export const buttonLinksRule: CheckRule = {
   id: "buttonLinks",
@@ -142,6 +143,18 @@ export const buttonLinksRule: CheckRule = {
       if (plainText(placed.value).trim() === "" || hasLink(placed.node.props[link])) return;
       found.push({ key: fieldKey({ ...placed, field: link }), place: elementPlace(placed) });
     });
+    const { site, catalogue } = input;
+    if (Object.keys(site.components).length === 0) return found;
+    const exported = exportedPlaces(site);
+    eachElement(
+      site,
+      (node, on) => {
+        if (!exported(on) || catalogue[node.type]?.drewUnlinkedButton?.(node.props) !== true)
+          return;
+        found.push({ key: `${on}/${node.props.id}`, place: elementPlace({ on, node }) });
+      },
+      { skipHidden: true },
+    );
     return found;
   },
 };

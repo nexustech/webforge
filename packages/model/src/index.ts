@@ -448,6 +448,7 @@ export {
   eachElement,
   elementAt,
   elementsAt,
+  leftOutRoots,
   mapSiteElements,
   pageWithCopy,
   shownSharedSections,

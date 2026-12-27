@@ -17,7 +17,14 @@ import { BUSINESS_FACTS } from "./component-facts.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind } from "./main-heading.js";
 import { withPlacedSlots } from "./placed-slots.js";
-import { type DrawingsOf, drawnHeadingsOf, leftOutOf, storedDataOf } from "./stored-data.js";
+import {
+  type DrawingsOf,
+  drawnHeadingsOf,
+  drewUnlinkedButtonOf,
+  leftOutOf,
+  type MayLackLinks,
+  storedDataOf,
+} from "./stored-data.js";
 
 export { type Collects, collectsOf } from "./collects.js";
 export {
@@ -56,7 +63,7 @@ export {
   hiddenFieldsOf,
   hideableFieldsOf,
 } from "./hidden-fields.js";
-export { leftOutBy } from "./left-out.js";
+export { type LeftOutReason, leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 // What a component draws itself on (#1641).
@@ -205,6 +212,7 @@ export const catalogueComponentSchema = z.strictObject({
 /** See {@link catalogueComponentSchema}. */
 export type CatalogueComponent = z.infer<typeof catalogueComponentSchema> &
   MayBeLeftOut &
+  MayLackLinks &
   Pick<HeadingKind, "drawnHeadings">;
 
 /** The whole catalogue as data, by component type. */
@@ -320,6 +328,7 @@ export function catalogueWith(
     const drawn = {
       leftOut: leftOutOf(data, drawingOf),
       drawnHeadings: drawnHeadingsOf(data, drawingOf),
+      drewUnlinkedButton: drewUnlinkedButtonOf(data, drawingOf),
     };
     return [component.type, { ...data, ...drawn }] as const;
   });

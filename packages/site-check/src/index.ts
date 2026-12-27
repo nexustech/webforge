@@ -2,6 +2,7 @@ export {
   blockingCount,
   checkSite,
   ignoreKey,
+  leftOutCount,
   reportOf,
   runRule,
   SITE_CHECK_RULES,

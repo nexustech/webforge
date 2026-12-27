@@ -214,12 +214,33 @@ export function headingsShownIn(
   props: Readonly<Record<string, unknown>>,
 ): number {
   const placedIn = placesOf(def, props);
-  return [...withoutDeadButtons(html).matchAll(MAIN_HEADING)].filter(
-    ([, inside = ""]) =>
-      plainText(inside) !== "" ||
-      /<img\s[^>]*?\bsrc="[^"]/i.test(inside) ||
-      isFilled(placedIn(inside)),
+  return [...withoutDeadButtons(html).matchAll(MAIN_HEADING)].filter(([, inside = ""]) =>
+    hasContent(inside, placedIn),
   ).length;
+}
+
+/** Whether `html`, cleaned, has words or a picture in it, those put in its places among them. */
+const hasContent = (html: string, placedIn: ReturnType<typeof placesOf>): boolean =>
+  plainText(html) !== "" || /<img\s[^>]*?\bsrc="[^"]/i.test(html) || isFilled(placedIn(html));
+
+/**
+ * Whether `html`, what an element of `def` with `props` drew, cleaned, has a button with something
+ * in it whose link, one of the component's fields, isn't chosen: one the person can put right,
+ * unlike a button the component gave no link itself. A website has neither.
+ */
+export function hasUnlinkedButton(
+  html: string,
+  def: OwnFields,
+  props: Readonly<Record<string, unknown>>,
+): boolean {
+  if (!html.includes(NOT_CHOSEN)) return false;
+  const placedIn = placesOf(def, props);
+  let found = false;
+  replaceDeadButtons(html, (button, isField) => {
+    found ||= isField && hasContent(button, placedIn);
+    return "";
+  });
+  return found;
 }
 
 /** Why `drawing`, of an element of `def` with `props`, shows nothing: {@link nothingIn}, or its own problem. */

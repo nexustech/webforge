@@ -14,7 +14,12 @@ import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind } from "./main-heading.js";
-import { cleanedDrawing, headingsShownIn, nothingShownBy } from "./own-cleaned.js";
+import {
+  cleanedDrawing,
+  hasUnlinkedButton,
+  headingsShownIn,
+  nothingShownBy,
+} from "./own-cleaned.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /**
@@ -142,6 +147,22 @@ export function leftOutOf(
     return drawing === undefined ? undefined : nothingShownBy(data, drawing, props);
   };
 }
+
+/** A component whose list knows what the site's own drew: what Site Check says of its buttons. */
+export type MayLackLinks = {
+  /** Whether an element of it with `props` drew a button whose link isn't chosen (#2937). */
+  readonly drewUnlinkedButton?: (props: Readonly<Record<string, unknown>>) => boolean;
+};
+
+/** Whether an element of the component whose data is `data` drew a button with no link chosen. */
+export const drewUnlinkedButtonOf =
+  (data: StoredData, drawingOf: DrawingOf): NonNullable<MayLackLinks["drewUnlinkedButton"]> =>
+  (props) => {
+    const drawing = drawingOf(props);
+    if (drawing === undefined) return false;
+    const shown = cleanedDrawing(drawing);
+    return "html" in shown && hasUnlinkedButton(shown.html, data, props);
+  };
 
 /** The main headings an element of the component whose data is `data` drew: none if it shows nothing. */
 export function drawnHeadingsOf(

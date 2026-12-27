@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NodeDoc } from "./documents.js";
-import type { CollectionId, SharedSectionId } from "./ids.js";
+import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
 import { SHARED_COPY_TYPE } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
 import {
@@ -8,6 +8,7 @@ import {
   eachElement,
   elementAt,
   elementsAt,
+  leftOutRoots,
   mapSiteElements,
   pageWithCopy,
   unpublishedRoots,
@@ -134,6 +135,63 @@ describe("pageWithCopy (#988)", () => {
     });
     expect(pageWithCopy(base, HOURS, home)).toEqual({ pageId: home, copyId: "on-home" });
     expect(pageWithCopy(base, "other", home)).toBeUndefined();
+  });
+});
+
+describe("leftOutRoots (#2937)", () => {
+  /** An element a build leaves out, as far as these tests go. */
+  const gone = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
+    type: "Gone",
+    props: { id, ...props },
+  });
+  const ids = (doc: SiteDoc) =>
+    leftOutRoots(doc, ({ type }) => type === "Gone" || type === "SharedSectionCopy").map(
+      ({ node: each, on }) => `${on}:${each.props.id}`,
+    );
+
+  it("lists the outermost of each once, and none in an element set to Don't Publish", () => {
+    const doc = site();
+    const home = doc.pages[doc.homePageId];
+    const shared = doc.sharedSections[HOURS];
+    if (home === undefined || shared === undefined) throw new Error("no home page");
+    const copy = (id: string) => ({
+      type: "SharedSectionCopy",
+      props: { id, sharedSectionId: HOURS },
+    });
+    doc.layout.header.push(gone("header-gone"));
+    shared.section = node("shared", { content: [gone("shared-gone")] });
+    home.doc.content.push(
+      gone("outer", { content: [gone("inner")] }),
+      gone("hidden-gone", { hidden: true }),
+      node("off", { hidden: true, content: [gone("in-hidden")] }),
+      node("shown", { content: [gone("in-shown")] }),
+      // On the page twice: its section is one, and a copy is never left out itself.
+      copy("one"),
+      copy("two"),
+    );
+    expect(ids(doc)).toEqual([
+      "header:header-gone",
+      `${home.id}:outer`,
+      `${home.id}:in-shown`,
+      `${HOURS}:shared-gone`,
+    ]);
+    // On another page: left out once it's published, and not while it's a draft.
+    const id = "other-page" as PageId;
+    const withOther = (draft: boolean): SiteDoc => ({
+      ...doc,
+      pageOrder: [...doc.pageOrder, id],
+      pages: {
+        ...doc.pages,
+        [id]: {
+          ...home,
+          id,
+          settings: { ...home.settings, draft },
+          doc: { ...home.doc, content: [gone("on-other")] },
+        },
+      },
+    });
+    expect(ids(withOther(false))).toContain("other-page:on-other");
+    expect(ids(withOther(true))).not.toContain("other-page:on-other");
   });
 });
 

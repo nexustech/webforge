@@ -126,26 +126,33 @@ export function pageWithCopy(
   return undefined;
 }
 
-/** An element set to Don't Publish that no such element holds, and where it's kept (#1512). */
-export type UnpublishedRoot = { readonly node: NodeDoc; readonly on: ElementPlace };
+/** An element that isn't on the website, held by none that isn't either, and where it's kept. */
+export type NotShownRoot = { readonly node: NodeDoc; readonly on: ElementPlace };
 
-/** Adds to `found` each element of `nodes` (kept `on`) set to Don't Publish with none such holding it. */
+/** Which elements to find, the outermost only: those set to Don't Publish, or others. */
+type Sought = {
+  readonly is: (node: NodeDoc) => boolean;
+  /** Passes over what's set to Don't Publish, and everything in it. */
+  readonly skipHidden: boolean;
+};
+
+const UNPUBLISHED: Sought = { is: (node) => node.props.hidden === true, skipHidden: false };
+
+/** Adds to `found` each element of `nodes` (kept `on`) that's `sought` with none such holding it. */
 function rootsIn(
   nodes: readonly NodeDoc[],
   on: ElementPlace,
-  found: UnpublishedRoot[],
-): UnpublishedRoot[] {
+  found: NotShownRoot[],
+  { is, skipHidden }: Sought = UNPUBLISHED,
+): void {
   walk(
     nodes,
     on,
     (node, place, ancestors) => {
-      if (node.props.hidden === true && !ancestors.some((held) => held.props.hidden === true)) {
-        found.push({ node, on: place });
-      }
+      if (is(node) && !ancestors.some(is)) found.push({ node, on: place });
     },
-    false,
+    skipHidden,
   );
-  return found;
 }
 
 /**
@@ -159,10 +166,10 @@ export const shownSharedSections = (content: readonly NodeDoc[]): SharedSectionI
     .map((copy) => copy.props.sharedSectionId);
 
 /** The elements left out of page `pageId` of `site`, in the order it's drawn (#1512). */
-function pageRoots(site: SiteDoc, pageId: PageId): UnpublishedRoot[] {
+function pageRoots(site: SiteDoc, pageId: PageId): NotShownRoot[] {
   const page = site.pages[pageId];
   if (page === undefined) return [];
-  const found: UnpublishedRoot[] = [];
+  const found: NotShownRoot[] = [];
   if (page.settings.hideHeader !== true) rootsIn(site.layout.header, "header", found);
   const design = page.collection === undefined ? undefined : designAt(site, page.collection);
   if (design !== undefined) rootsIn(design.design.before, design.id, found);
@@ -188,30 +195,47 @@ function pageRoots(site: SiteDoc, pageId: PageId): UnpublishedRoot[] {
 export function unpublishedRoots(
   site: SiteDoc,
   { page }: { readonly page?: PageId } = {},
-): UnpublishedRoot[] {
-  if (page !== undefined) return pageRoots(site, page);
+): NotShownRoot[] {
+  return page === undefined ? publishedRoots(site, UNPUBLISHED) : pageRoots(site, page);
+}
+
+/**
+ * The elements of `site` that a build leaves out for want of a component to draw them with, as
+ * `leaves` says (#2937): the outermost only, each once, where {@link unpublishedRoots} of the whole
+ * site finds its own. None in an element set to Don't Publish, which isn't there to be left out.
+ */
+export const leftOutRoots = (site: SiteDoc, leaves: (node: NodeDoc) => boolean): NotShownRoot[] =>
+  publishedRoots(site, {
+    // A copy isn't an element of its own: what's left out is in its shared section.
+    is: (node) => !isSharedCopy(node) && leaves(node),
+    skipHidden: true,
+  });
+
+/** The outermost elements `sought` in the whole of `site` as it's published, each place once. */
+function publishedRoots(site: SiteDoc, sought: Sought): NotShownRoot[] {
   const published = site.pageOrder.flatMap((id) => {
     const entry = site.pages[id];
     return entry === undefined || isDraftPage(site, entry) ? [] : [entry];
   });
-  const found: UnpublishedRoot[] = [];
+  const found: NotShownRoot[] = [];
   if (published.some((entry) => entry.settings.hideHeader !== true)) {
-    rootsIn(site.layout.header, "header", found);
+    rootsIn(site.layout.header, "header", found, sought);
   }
   if (published.some((entry) => entry.settings.hideFooter !== true)) {
-    rootsIn(site.layout.footer, "footer", found);
+    rootsIn(site.layout.footer, "footer", found, sought);
   }
-  for (const entry of published) rootsIn(entry.doc.content, entry.id, found);
+  for (const entry of published) rootsIn(entry.doc.content, entry.id, found, sought);
   const shown = new Set(published.flatMap((entry) => shownSharedSections(entry.doc.content)));
   for (const entry of Object.values(site.sharedSections)) {
-    if (shown.has(entry.id)) rootsIn([entry.section], entry.id, found);
+    if (shown.has(entry.id)) rootsIn([entry.section], entry.id, found, sought);
   }
   const designs = new Set(
     published.flatMap((entry) => (entry.collection === undefined ? [] : [entry.collection])),
   );
   for (const collection of Object.values(site.collections)) {
     if (designs.has(collection.id)) {
-      rootsIn([...collection.design.before, ...collection.design.after], collection.id, found);
+      const { before, after } = collection.design;
+      rootsIn([...before, ...after], collection.id, found, sought);
     }
   }
   return found;
