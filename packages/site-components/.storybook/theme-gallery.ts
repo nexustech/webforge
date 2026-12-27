@@ -65,7 +65,7 @@ export function writeThemeStylesheets(): void {
   const sources = readFileSync(join(import.meta.dirname, "sources.css"), "utf8")
     .split("\n")
     .filter((line) => line.startsWith("@source"))
-    .map((line) => line.replace('"../src"', '"../../src"'));
+    .map((line) => line.replace('"../src', '"../../src'));
   for (const preset of THEME_PRESETS) {
     for (const face of fontFacesFor(preset)) {
       copyFileSync(
