@@ -1,8 +1,17 @@
 import { DEFAULT_THEME, type Oklch, type ThemeTokens } from "@webforge/model";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, hexOf, hexToOklch, inverseColors } from "./colors.js";
-import { AA_LARGE, AA_TEXT, contrastIssues, drawnColor, SURFACES } from "./contrast.js";
+import {
+  AA_LARGE,
+  AA_TEXT,
+  contrastRatio,
+  drawnColor,
+  hexOf,
+  hexToOklch,
+  inverseColors,
+  SURFACES,
+} from "./colors.js";
+import { contrastIssues } from "./contrast.js";
 import {
   brandedTheme,
   brandFromImage,

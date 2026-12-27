@@ -4,23 +4,35 @@ import { type Hiding, hiddenFieldsOf, onEachDevice } from "./hidden-fields.js";
 /**
  * Every colour field a component of Webforge's has, by name, and what it colours (#2945): the
  * element's own text, or its drawing on a graphic component (an Icon, Social links); a section's
- * title; its subtitle; or neither, for a background, a gradient's ends or a border. A test walks
- * the library and fails on a colour field missing here, so a new one has to choose. A site's own
- * components can't have a colour field.
+ * title; its subtitle; the ground under it, for a background (`lookHoverColor` is one too) or a
+ * gradient's ends; or its border. A test walks the library and fails on a colour field missing
+ * here, so a new one has to choose. A site's own components can't have a colour field.
  *
- * `lookHoverColor` is a background's too. Text on a hovered background isn't measured.
+ * Text on a hovered background isn't measured.
  */
 export const COLOUR_FIELDS = {
   color: "own",
   lookColor: "own",
   lookTitleColor: "title",
   lookSubtitleColor: "subtitle",
-  lookBackground: "neither",
-  lookGradientFrom: "neither",
-  lookGradientTo: "neither",
-  lookBorderColor: "neither",
-  lookHoverColor: "neither",
-} as const satisfies Readonly<Record<string, "own" | "title" | "subtitle" | "neither">>;
+  lookBackground: "ground",
+  lookGradientFrom: "ground",
+  lookGradientTo: "ground",
+  lookBorderColor: "border",
+  lookHoverColor: "ground",
+} as const satisfies Readonly<Record<string, "own" | "title" | "subtitle" | "ground" | "border">>;
+
+/** What colour field `field` colours, as {@link COLOUR_FIELDS} says; nothing for another field. */
+const colouredBy = (field: string) =>
+  Object.hasOwn(COLOUR_FIELDS, field)
+    ? COLOUR_FIELDS[field as keyof typeof COLOUR_FIELDS]
+    : undefined;
+
+/**
+ * Whether colour field `field` colours a ground, not a mark on one (#2946): one of the person's
+ * colours is drawn there as chosen, in reversed sections too.
+ */
+export const isGroundField = (field: string): boolean => colouredBy(field) === "ground";
 
 /** What {@link colourUseOf} reads of a component, as data. */
 type Coloured = Hiding & {
@@ -80,10 +92,8 @@ export function colourUseOf(
   field: string,
   own: Values,
 ): ColourUse | undefined {
-  const use = Object.hasOwn(COLOUR_FIELDS, field)
-    ? COLOUR_FIELDS[field as keyof typeof COLOUR_FIELDS]
-    : "neither";
-  if (use === "neither") return undefined;
+  const use = colouredBy(field);
+  if (use === undefined || use === "ground" || use === "border") return undefined;
   const values = { ...component?.defaults, ...own };
   switch (use) {
     case "own":

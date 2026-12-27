@@ -14,9 +14,9 @@ A site's theme (2.1) as CSS, its colours and contrast checks, and the starter pr
   - `contrastRatio(foreground, background, opacity?)`: WCAG 2, with a see-through foreground laid over the background first;
   - `shadeOf(color, step)`;
   - `hexToOklch(hex)`: a colour field's own `#rrggbb` colour, for contrast and swatches;
-  - `resolveColorRef(tokens, ref, palette?)`: what a colour style field's value shows, for swatches and contrast;
+  - `resolveColorRef(tokens, ref, as, palette?)`: what a colour style field's value shows, for swatches and contrast. `as` says what it's drawn as: a `mark` (text, an icon, a border) or a `ground` (a background, a gradient's end). One of the person's own colours differs in reversed sections: a mark is fitted to their three surfaces at 3:1, a ground is as chosen (#2946);
   - `inverseColors(tokens)`.
-- **`contrastIssues(tokens)`:** the pairs below AA in the page's colours and the inverse sections'. Text needs `AA_TEXT` (4.5); brand colours on every surface need `AA_LARGE` (3).
+- **`contrastIssues(tokens)`:** the pairs below AA in the page's colours and the inverse sections'. Text needs `AA_TEXT` (4.5), and so does Brand on every surface; Accent and Second accent there need `AA_LARGE` (3).
 - **`oklchCss(color)`:** a colour as daisyUI writes it.
 - **`THEME_PRESETS`** and **`themePreset(name)`:** light (a new site's), dark and high-contrast-rounded.
 - **`switchedTheme(site, next, isColorField)`:** what the site's theme becomes when another is taken, whoever takes it: `next`, with the site's own colours and its site-wide settings (Animations) kept (#2788, #2109). `sameLook(a, b)` says whether two themes look the same.
