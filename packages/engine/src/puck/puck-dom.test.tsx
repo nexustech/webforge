@@ -11,6 +11,7 @@ import {
 import { testComponent } from "@webforge/model/testing";
 import {
   type ComponentLibrary,
+  EDITOR_RENDER_CONTEXT,
   OPTIONAL_TEXT_FIELDS,
   textValue,
   withStoredComponents,
@@ -347,6 +348,23 @@ describe("the canvas's every second section (2.13d, A19)", () => {
     expect(element.querySelector("section.wf-own")?.textContent).toBe("Drawn");
     // Drawn, it's a section of the page's as the others are (C5, #2163).
     expect(striped()).toEqual(["Drawn", "d"]);
+    // With only a hint to show, a build leaves it out: a button with no link, a picture not chosen.
+    await act(async () => {
+      engine.setSettings({ ...EDITOR_RENDER_CONTEXT, elementHint: () => "Add a link" });
+      engine.setImages(
+        () => null,
+        () => "No image yet",
+      );
+    });
+    for (const html of [
+      '<a data-wf-field="-" class="btn">Go</a>',
+      '<img data-wf-field="-" class="w-full">',
+    ]) {
+      const hinted = { html };
+      await act(async () => engine.setDrawings(() => hinted));
+      expect(element.querySelector("section.wf-own")?.textContent, html).not.toBe("");
+      expect(striped(), html).toEqual(["c", "e"]);
+    }
     engine.destroy();
     await settle();
     element.remove();

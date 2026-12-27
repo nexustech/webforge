@@ -22,7 +22,8 @@ export const OWN_DRAWING_CLASSES = [
 
 /** A drawing with its pictures, links and rich text, or why there's none, `empty` with nothing to show. */
 export type FilledDrawing =
-  | { readonly html: string }
+  /** `leftOut` when only the canvas has something to show, its hints: a website has none of it. */
+  | { readonly html: string; readonly leftOut?: true }
   | { readonly problem: OwnDrawingProblem | "empty" };
 
 /**
@@ -40,11 +41,11 @@ export function filledDrawing(
   // A site's own component's fields are its descriptor's: the two types differ by `undefined` alone.
   const fields = def.fields as unknown as StoredData["fields"];
   const { defaults } = def;
-  if (nothingIn(shown.html, { fields, defaults }, element.values) === "values") {
-    return { problem: "values" };
-  }
+  const nothing = nothingIn(shown.html, { fields, defaults }, element.values);
+  if (nothing === "values") return { problem: "values" };
   const html = fillHoles(shown.html, def, element);
-  return isEmpty(html) ? { problem: "empty" } : { html };
+  if (isEmpty(html)) return { problem: "empty" };
+  return nothing === undefined ? { html } : { html, leftOut: true };
 }
 
 /**

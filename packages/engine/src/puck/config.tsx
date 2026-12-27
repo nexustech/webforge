@@ -30,7 +30,12 @@ import {
 } from "react";
 import { hasExamples } from "./examples.js";
 import { ownNotice } from "./own-notice.js";
-import { EXAMPLE_ATTRIBUTE, NOTE_ATTRIBUTE, SECTIONS_ZONE_CLASS } from "./puck-dom.js";
+import {
+  EXAMPLE_ATTRIBUTE,
+  LEFT_OUT_ATTRIBUTE,
+  NOTE_ATTRIBUTE,
+  SECTIONS_ZONE_CLASS,
+} from "./puck-dom.js";
 import {
   type ContextTracker,
   createContextTracker,
@@ -162,7 +167,9 @@ function toPuckComponent(
           : def.render({ id, values, slots, context }),
         values.advanced,
       );
-    const marked = values.hidden === true ? markedHidden(output) : output;
+    const isLeftOut = shown !== undefined && "html" in shown && shown.leftOut === true;
+    const left = isLeftOut ? markedWith(output, LEFT_OUT_ATTRIBUTE) : output;
+    const marked = values.hidden === true ? markedHidden(left) : left;
     const noted = typeof values.note === "string" ? markedWith(marked, NOTE_ATTRIBUTE) : marked;
     // A text holding an example (#1228): outlined until the person checks it.
     const drawn = hasExamples(values.examples) ? markedExample(noted) : noted;
