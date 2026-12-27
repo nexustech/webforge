@@ -56,7 +56,10 @@ export type DrawnForBuild =
 const PASSES_MAX = 4;
 
 /** The parts of a site that say which of its components a build shows, and with what. */
-type DrawnSite = Pick<SiteSnapshot, "components" | "layout" | "pages" | "media">;
+type DrawnSite = Pick<SiteSnapshot, "components" | "layout" | "pages"> & {
+  /** Every picture in its Media: one that isn't here counts as deleted. */
+  readonly media: readonly Pick<SiteSnapshot["media"][number], "id">[];
+};
 
 /** {@link drawOwnComponents} for the open site, as main's builds call it. */
 export type DrawForBuild = (

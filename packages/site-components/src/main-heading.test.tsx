@@ -355,6 +355,8 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
     [ownDrawingKey(own, { text: "Buns" })]: { html: "<h2>Buns</h2>" },
     [ownDrawingKey(own, { text: "" })]: { html: "<h1></h1>" },
     [ownDrawingKey(own, { text: "Pies" })]: { problem: "code" as const },
+    // In a button that goes nowhere, which a website leaves out.
+    [ownDrawingKey(own, { text: "Order" })]: { html: '<p>Tarts</p><a class="btn"><h1>Go</h1></a>' },
   };
   const library = withStoredComponents(siteLibrary, [own], drawnForBuild(drawings));
   const page = (text: string): NodeDoc[] => [
@@ -369,6 +371,8 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
     expect(html("Cakes")).toMatch(/<h2[^>]*>Our story[\s\S]*<h1 class="p-2">Cakes/);
     expect(h1s(html("Cakes"))).toBe(1);
     expect(html("Buns")).toMatch(/<h1[^>]*>Our story/);
+    expect(html("Order")).toMatch(/<h1[^>]*>Our story[\s\S]*Tarts/);
+    expect(h1s(html("Order"))).toBe(1);
   });
 
   it("is counted alike by the build's list, Site Check's catalogue and the canvas", () => {
@@ -379,6 +383,7 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
       ["Buns", 0],
       ["", 0],
       ["Pies", 0],
+      ["Order", 0],
     ] as const) {
       const found = { own: count, promoted: count === 0 ? "t" : undefined };
       const drawing = drawings[ownDrawingKey(own, { text })];

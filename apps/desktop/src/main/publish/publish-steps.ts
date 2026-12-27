@@ -3,6 +3,7 @@
 // components they read, as main's start-up has no use for them (#892).
 import {
   hasPicture,
+  isImageMeta,
   type OwnDrawingsByKey,
   type PublishDestination,
   publishedSite,
@@ -128,8 +129,10 @@ async function drawFor(
   { drawOwn, runner }: PublishCheckDeps,
   { site, signal, onProgress }: PublishToCheck,
 ): Promise<Drawn | Stopped> {
-  const snapshot = siteToSnapshot(publishedSite(site), new Map());
-  const drawn = await drawOwn(snapshot, sourcesOf(site), { signal, onProgress });
+  // Without the pictures' bytes, a snapshot has none of its Media.
+  const media = Object.values(site.media).filter(isImageMeta);
+  const shown = { ...siteToSnapshot(publishedSite(site), new Map()), media };
+  const drawn = await drawOwn(shown, sourcesOf(site), { signal, onProgress });
   if (drawn.status === "cancelled") return { stop: { status: "cancelled" } };
   if (drawn.status === "not-drawn") return { stop: failedRunResult(drawn.problem) };
   const { drawings = {} } = drawn;

@@ -14,7 +14,7 @@ import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import { type HeadingKind, headingsIn } from "./main-heading.js";
-import { cleanedDrawing, nothingShownBy } from "./own-cleaned.js";
+import { cleanedDrawing, nothingShownBy, withoutDeadButtons } from "./own-cleaned.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /**
@@ -151,7 +151,7 @@ export function drawnHeadingsOf(
   return (props, drawing = drawingOf?.(props)) => {
     if (drawing === undefined) return 0;
     const shown = cleanedDrawing(drawing);
-    const count = "html" in shown ? headingsIn(shown.html) : 0;
+    const count = "html" in shown ? headingsIn(withoutDeadButtons(shown.html)) : 0;
     return count === 0 || nothingShownBy(data, drawing, props) !== undefined ? 0 : count;
   };
 }

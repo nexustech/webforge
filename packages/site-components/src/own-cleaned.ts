@@ -61,6 +61,9 @@ export const replaceDeadButtons = (html: string, write: (button: string) => stri
       : link,
   );
 
+/** `html`, cleaned, as a website has it: without its buttons that go nowhere. */
+export const withoutDeadButtons = (html: string): string => replaceDeadButtons(html, () => "");
+
 /** Whether `html`, cleaned, would leave nothing on the page to see or click. */
 export const isEmpty = (html: string): boolean =>
   !SHOWS_WITHOUT_TEXT.test(html) && plainText(html) === "";
@@ -152,7 +155,7 @@ export function nothingIn(
   if (length > OWN_FILLED_MAX) return "values";
   // A link alone is nothing to see: what's in it is the component's own.
   const isFilled = placed.some(({ kind, value }) => kind !== "link" && value !== undefined);
-  return isFilled || !isEmpty(replaceDeadButtons(html, () => "")) ? undefined : "empty";
+  return isFilled || !isEmpty(withoutDeadButtons(html)) ? undefined : "empty";
 }
 
 /** Why `drawing`, of an element of `def` with `props`, shows nothing: {@link nothingIn}, or its own problem. */

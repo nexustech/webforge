@@ -1,12 +1,13 @@
 import type { Page } from "@playwright/test";
-import { insertPage, newId, type SiteDoc } from "@webforge/model";
+import { insertPage, newId } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { needsKeychain } from "./launch.js";
 import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
 import { storedOwn, trustSources } from "./own-components.js";
-import { expect } from "./test.js";
+import { addShopPicture, SHOP } from "./shop-front.js";
+import { expect, type SiteFile } from "./test.js";
 
 // Publishing to Netlify (4.2, #70) through 4.5's flow, against a mock of Netlify's API on this
 // computer (`netlify-mock.ts`), which only an unpackaged app is pointed at. The destination is
@@ -66,11 +67,11 @@ const test = netlifyTest;
 needsKeychain("the sign-in is kept in the OS keychain, Windows' and macOS's (ADR 0006 §5)");
 
 /** Rosa's Bakery, with its web address, as `build` changes it (the fixture's `siteFile`). */
-const rosasWithAddress = (build: (site: SiteDoc) => void) => ({
+const rosasWithAddress = (build: SiteFile["build"]): SiteFile => ({
   name: "Rosa's Bakery",
-  build: (site: SiteDoc) => {
+  build: (site, store) => {
     site.settings.address.url = "https://rosas-bakery.netlify.app";
-    build(site);
+    build(site, store);
   },
 });
 
@@ -271,17 +272,20 @@ test.describe(() => {
   const CARD = storedOwn(
     "pricecard0000000",
     "Price card",
-    `if (title !== "loose") return <h2 className="p-4">{title}</h2>;
+    `if (photo) return <Picture value={photo} className="h-40" />;
+    if (title !== "loose") return <h2 className="p-4">{title}</h2>;
     const row = <table><tbody><tr><td>{title}</td></tr></tbody></table>;
     return <table><main>{row}</main></table>;`,
   );
   test.use({
-    siteFile: rosasWithAddress((site) => {
+    siteFile: rosasWithAddress((site, store) => {
       site.components[CARD.id] = CARD;
+      addShopPicture(site, store);
       const link = { kind: "page", pageId: site.homePageId, anchor: "prices" };
       const props = { title: "Cakes from £10", advanced: { anchorId: "prices" } };
       site.pages[site.homePageId]?.doc.content.unshift(
         testNode(CARD.type, "price", props),
+        testNode(CARD.type, "photo", { photo: { mediaId: SHOP } }),
         testNode("Section", "holder", {
           content: [testNode("Button", "to-prices", { label: "See our prices", link })],
         }),
@@ -301,6 +305,7 @@ test.describe(() => {
     expect(netlify.file(siteId, "index.html")).toMatch(
       /<h2 class="p-4">\s*Cakes from £10\s*<\/h2>/,
     );
+    expect(netlify.file(siteId, "index.html")).toMatch(/<img[^>]*alt="Our shop front"/);
 
     // The editor hasn't heard that its code is trusted, so its notice is in its place.
     const { canvas, right } = editor(page);
@@ -310,7 +315,7 @@ test.describe(() => {
     const refused = await publish(page, sessionId, destinationId);
     expect(refused).toMatchObject({ status: "must-fix", count: 1 });
     // Only the worker reads the markup as a browser does.
-    expect(Object.values(refused.drawings ?? {})).toEqual([{ problem: "loose-in-table" }]);
+    expect(Object.values(refused.drawings ?? {})).toContainEqual({ problem: "loose-in-table" });
     expect(netlify.uploads()).toHaveLength(sent);
     expect(netlify.file(siteId, "index.html")).toContain("Cakes from £10");
   });
