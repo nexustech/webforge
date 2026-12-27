@@ -313,14 +313,17 @@ const TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
   shadow: "motion-safe:transition-[box-shadow]",
   darken: "motion-safe:transition-[filter]",
 };
-/** The same on a picture with a colour when hovered (`lookHoverColor`), which fades with it. */
+/**
+ * The same on a picture with a colour when hovered (`lookHoverColor`), which fades with it, and so
+ * does an Icon's own colour, which follows it (#2974).
+ */
 const COLOURED_TRANSITION_CLASS: Readonly<Record<Timed, string>> = {
-  lift: "motion-safe:transition-[translate,background-color]",
-  grow: "motion-safe:transition-[scale,background-color]",
-  tilt: "motion-safe:transition-[rotate,background-color]",
-  liftShadow: "motion-safe:transition-[translate,box-shadow,background-color]",
-  shadow: "motion-safe:transition-[box-shadow,background-color]",
-  darken: "motion-safe:transition-[filter,background-color]",
+  lift: "motion-safe:transition-[translate,background-color,color]",
+  grow: "motion-safe:transition-[scale,background-color,color]",
+  tilt: "motion-safe:transition-[rotate,background-color,color]",
+  liftShadow: "motion-safe:transition-[translate,box-shadow,background-color,color]",
+  shadow: "motion-safe:transition-[box-shadow,background-color,color]",
+  darken: "motion-safe:transition-[filter,background-color,color]",
 };
 /**
  * The same on a button, after daisyUI's own fade of its colours (`--wf-button-fade`), which keeps

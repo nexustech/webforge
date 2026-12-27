@@ -419,6 +419,198 @@
   background-color: var(--wf-turn, var(--color-base-200)) !important;
   color: var(--wf-turn-text, var(--color-base-content));
 }
+@utility wf-links-as-text {
+  --wf-link-color: currentColor !important;
+  --wf-link-decoration: underline !important;
+}
+@utility wf-ticks {
+  &.wf-ticks ul {
+    list-style-type: "";
+    padding: 0;
+  }
+  & ul > li {
+    position: relative;
+    padding-inline-start: 1.75em;
+  }
+  & ul > li::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: calc((var(--text-body--line-height, 1.5) - 1) * 0.5em);
+    width: 1em;
+    height: 1em;
+    background-color: var(--wf-tick, currentColor);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    print-color-adjust: exact;
+  }
+  @media (forced-colors: active) {
+    & ul > li::before {
+      background-color: CanvasText;
+      forced-color-adjust: none;
+    }
+  }
+}
+@utility wf-one-plan {
+  @media (width >= 48rem) {
+    & > .site-pricing-plan:only-child {
+      width: 100%;
+    }
+    & > .site-pricing-plan:only-child {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      grid-template-rows: repeat(6, auto) 1fr;
+      gap: 0 calc(var(--spacing) * 10);
+    }
+    & > .site-pricing-plan:only-child > * {
+      grid-column: 1;
+    }
+    & > .site-pricing-plan:only-child > * + * {
+      margin-top: calc(var(--spacing) * 4);
+    }
+    & > .site-pricing-plan:only-child > .site-pricing-details {
+      grid-area: 1 / 2 / -1;
+      margin-top: 0;
+    }
+    & > .site-pricing-plan:only-child > .site-pricing-details :is(ul, ol):not(li *) {
+      columns: 2;
+      column-gap: calc(var(--spacing) * 10);
+    }
+    & > .site-pricing-plan:only-child > .site-pricing-details :is(ul, ol):not(li *):first-child {
+      margin-top: 0;
+    }
+    & > .site-pricing-plan:only-child > .site-pricing-details li {
+      break-inside: avoid;
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty):not(:has(> picture)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty):not(:has(> picture)) > .site-pricing-details {
+      grid-area: auto / 1;
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty):has(> picture) > * {
+      grid-area: auto / 2;
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty) > picture {
+      grid-area: 1 / 1 / -1;
+    }
+    & > .site-pricing-plan:only-child:has(> .site-pricing-details:empty, > .site-pricing-details > div:empty, > .site-pricing-details > div > p:only-child:empty) > picture + * {
+      margin-top: 0;
+    }
+  }
+}
+@utility wf-page-palette {
+  color-scheme: dark;
+  --color-base-100: oklch(20% 0.03 240);
+  --color-base-200: oklch(24% 0.035 240);
+  --color-base-300: oklch(29% 0.04 240);
+  --color-base-content: oklch(95% 0.01 200);
+  --color-primary: oklch(78% 0.1 185);
+  --color-primary-content: oklch(20% 0.03 240);
+  --color-secondary: oklch(84% 0.06 85);
+  --color-secondary-content: oklch(20% 0.03 240);
+  --color-accent: oklch(76% 0.1 35);
+  --color-accent-content: oklch(20% 0.03 240);
+  --color-neutral: oklch(95% 0.01 200);
+  --color-neutral-content: oklch(20% 0.03 240);
+  --color-info: oklch(78% 0.1 245);
+  --color-info-content: oklch(20% 0.03 245);
+  --color-success: oklch(78% 0.12 150);
+  --color-success-content: oklch(20% 0.03 150);
+  --color-warning: oklch(84% 0.15 85);
+  --color-warning-content: oklch(20% 0.02 85);
+  --color-error: oklch(75% 0.13 27);
+  --color-error-content: oklch(20% 0.03 27);
+  --wf-link-color: currentColor;
+  --wf-color-primary-50: oklch(97% 0.025 185);
+  --wf-color-primary-100: oklch(94% 0.04 185);
+  --wf-color-primary-200: oklch(88% 0.06 185);
+  --wf-color-primary-300: oklch(80% 0.08 185);
+  --wf-color-primary-400: oklch(71% 0.095 185);
+  --wf-color-primary-500: oklch(62% 0.1 185);
+  --wf-color-primary-600: oklch(53% 0.1 185);
+  --wf-color-primary-700: oklch(45% 0.095 185);
+  --wf-color-primary-800: oklch(38% 0.085 185);
+  --wf-color-primary-900: oklch(31% 0.075 185);
+  --wf-color-primary-950: oklch(23% 0.06 185);
+  --wf-color-secondary-50: oklch(97% 0.015 85);
+  --wf-color-secondary-100: oklch(94% 0.024 85);
+  --wf-color-secondary-200: oklch(88% 0.036 85);
+  --wf-color-secondary-300: oklch(80% 0.048 85);
+  --wf-color-secondary-400: oklch(71% 0.057 85);
+  --wf-color-secondary-500: oklch(62% 0.06 85);
+  --wf-color-secondary-600: oklch(53% 0.06 85);
+  --wf-color-secondary-700: oklch(45% 0.057 85);
+  --wf-color-secondary-800: oklch(38% 0.051 85);
+  --wf-color-secondary-900: oklch(31% 0.045 85);
+  --wf-color-secondary-950: oklch(23% 0.036 85);
+  --wf-color-accent-50: oklch(97% 0.025 35);
+  --wf-color-accent-100: oklch(94% 0.04 35);
+  --wf-color-accent-200: oklch(88% 0.06 35);
+  --wf-color-accent-300: oklch(80% 0.08 35);
+  --wf-color-accent-400: oklch(71% 0.095 35);
+  --wf-color-accent-500: oklch(62% 0.1 35);
+  --wf-color-accent-600: oklch(53% 0.1 35);
+  --wf-color-accent-700: oklch(45% 0.095 35);
+  --wf-color-accent-800: oklch(38% 0.085 35);
+  --wf-color-accent-900: oklch(31% 0.075 35);
+  --wf-color-accent-950: oklch(23% 0.06 35);
+  --wf-color-neutral-50: oklch(97% 0.0025 200);
+  --wf-color-neutral-100: oklch(94% 0.004 200);
+  --wf-color-neutral-200: oklch(88% 0.006 200);
+  --wf-color-neutral-300: oklch(80% 0.008 200);
+  --wf-color-neutral-400: oklch(71% 0.0095 200);
+  --wf-color-neutral-500: oklch(62% 0.01 200);
+  --wf-color-neutral-600: oklch(53% 0.01 200);
+  --wf-color-neutral-700: oklch(45% 0.0095 200);
+  --wf-color-neutral-800: oklch(38% 0.0085 200);
+  --wf-color-neutral-900: oklch(31% 0.0075 200);
+  --wf-color-neutral-950: oklch(23% 0.006 200);
+  --wf-color-info-50: oklch(97% 0.025 245);
+  --wf-color-info-100: oklch(94% 0.04 245);
+  --wf-color-info-200: oklch(88% 0.06 245);
+  --wf-color-info-300: oklch(80% 0.08 245);
+  --wf-color-info-400: oklch(71% 0.095 245);
+  --wf-color-info-500: oklch(62% 0.1 245);
+  --wf-color-info-600: oklch(53% 0.1 245);
+  --wf-color-info-700: oklch(45% 0.095 245);
+  --wf-color-info-800: oklch(38% 0.085 245);
+  --wf-color-info-900: oklch(31% 0.075 245);
+  --wf-color-info-950: oklch(23% 0.06 245);
+  --wf-color-success-50: oklch(97% 0.03 150);
+  --wf-color-success-100: oklch(94% 0.048 150);
+  --wf-color-success-200: oklch(88% 0.072 150);
+  --wf-color-success-300: oklch(80% 0.096 150);
+  --wf-color-success-400: oklch(71% 0.114 150);
+  --wf-color-success-500: oklch(62% 0.12 150);
+  --wf-color-success-600: oklch(53% 0.12 150);
+  --wf-color-success-700: oklch(45% 0.114 150);
+  --wf-color-success-800: oklch(38% 0.102 150);
+  --wf-color-success-900: oklch(31% 0.09 150);
+  --wf-color-success-950: oklch(23% 0.072 150);
+  --wf-color-warning-50: oklch(97% 0.0375 85);
+  --wf-color-warning-100: oklch(94% 0.06 85);
+  --wf-color-warning-200: oklch(88% 0.09 85);
+  --wf-color-warning-300: oklch(80% 0.12 85);
+  --wf-color-warning-400: oklch(71% 0.1425 85);
+  --wf-color-warning-500: oklch(62% 0.15 85);
+  --wf-color-warning-600: oklch(53% 0.15 85);
+  --wf-color-warning-700: oklch(45% 0.1425 85);
+  --wf-color-warning-800: oklch(38% 0.1275 85);
+  --wf-color-warning-900: oklch(31% 0.1125 85);
+  --wf-color-warning-950: oklch(23% 0.09 85);
+  --wf-color-error-50: oklch(97% 0.0325 27);
+  --wf-color-error-100: oklch(94% 0.052 27);
+  --wf-color-error-200: oklch(88% 0.078 27);
+  --wf-color-error-300: oklch(80% 0.104 27);
+  --wf-color-error-400: oklch(71% 0.1235 27);
+  --wf-color-error-500: oklch(62% 0.13 27);
+  --wf-color-error-600: oklch(53% 0.13 27);
+  --wf-color-error-700: oklch(45% 0.1235 27);
+  --wf-color-error-800: oklch(38% 0.1105 27);
+  --wf-color-error-900: oklch(31% 0.0975 27);
+  --wf-color-error-950: oklch(23% 0.078 27);
+}
 @layer components {
   #main > section:nth-child(even of section):not([data-theme]) {
     background-color: var(--color-base-200);

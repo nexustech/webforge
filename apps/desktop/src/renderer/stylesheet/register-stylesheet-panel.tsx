@@ -74,7 +74,11 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
         }
         show();
         caret.setState({ at: done.caret }, true);
-        if (done.kept > 0) toast(plural("stylesheet.move.kept", done.kept));
+        const kept = [
+          ...(done.kept > 0 ? [plural("stylesheet.move.kept", done.kept)] : []),
+          ...(done.keptColours ? [t("stylesheet.move.keptColours")] : []),
+        ];
+        if (kept.length > 0) toast(kept.join(" "));
       })
       .catch((error: unknown) => reportFailure("stylesheet.moveLook", error));
   };

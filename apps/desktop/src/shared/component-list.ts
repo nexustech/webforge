@@ -9,6 +9,9 @@ import {
 /** A site's own components by id, as its file or a build's snapshot has them (C1). */
 type OwnComponents = Readonly<Record<string, SnapshotComponent>>;
 
+/** One of its Media: a picture, unless it says otherwise. */
+type MediaEntry = { readonly id: string; readonly kind?: string };
+
 /** Each part's list, made once while the part is the same object: a site edit leaves it so. */
 const lists = new WeakMap<OwnComponents, ComponentLibrary>();
 
@@ -38,9 +41,14 @@ export function componentsFor(site: {
 export function componentsToBuild(site: {
   readonly components?: OwnComponents | undefined;
   readonly drawings?: OwnDrawingsByKey | undefined;
+  /** Its Media: a snapshot's pictures, or every item of the site's own. */
+  readonly media: Readonly<Record<string, MediaEntry>> | readonly MediaEntry[];
 }): ComponentLibrary {
   const own = Object.values(site.components ?? {});
-  return own.length === 0
-    ? siteLibrary
-    : withStoredComponents(siteLibrary, own, drawnForBuild(site.drawings ?? {}));
+  if (own.length === 0) return siteLibrary;
+  const pictures = new Set(
+    Object.values(site.media).flatMap(({ id, kind = "image" }) => (kind === "image" ? [id] : [])),
+  );
+  const drawn = drawnForBuild(site.drawings ?? {}, (id) => pictures.has(id));
+  return withStoredComponents(siteLibrary, own, drawn);
 }

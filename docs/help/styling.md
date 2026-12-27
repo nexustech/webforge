@@ -39,6 +39,8 @@ Choose **Another colour…** for a colour that isn't in your theme, in the [colo
 
 Once you use the same colour like this a second time, {appName} offers to **add it to your colours**. Give it a name and click **Add to Your Colours** (it waits for a name, and says so): it joins [your colours](themes.md#your-colours), and everything on your site that uses it now uses that colour, each at its own opacity, so changing it in the Theme tab or Theme Studio changes them all. In a section set to **Reversed**, your colours are made a little lighter or darker for text, icons and borders where they'd be hard to see, so a use there may change slightly once it's one of yours. A background or a gradient always shows the colour you chose. It's one step you can undo. **Not Now** leaves them as they are. You can add any such colour at any time with **Add to Your Colours…**, under it or in the colour picker.
 
+When you choose a **Background** in one of the theme's colours for a section or an element, its text changes to the colour the theme has for text on it, links included, so it can be read. Cards, form fields and other boxes inside keep the page's text colour. A **Text colour** you choose yourself always wins. The text doesn't change on a lighter or darker shade, a colour of your own, a gradient, or a Background you've made more than a little see-through: check it there, and choose a Text colour if it's hard to read.
+
 A section's **Colours** option is _Page colours_ or _Reversed_. Reversed swaps the theme's light and dark colours, to make a dark band on a light page.
 
 ## Hover effects

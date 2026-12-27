@@ -1,0 +1,118 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { NodeDoc } from "@webforge/model";
+import { siteLibrary } from "./catalogue/index.js";
+import { SiteNodes } from "./stories/site-nodes.js";
+
+// Text on a Background someone chose (#2974): in the colour the theme pairs with it, its links with
+// it, and the text in the boxes on it in the page's.
+
+const meta = {
+  title: "Site components/Text on a chosen Background",
+  component: SiteNodes,
+} satisfies Meta<typeof SiteNodes>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** `type` as it's placed, with `props`. */
+const node = (type: string, id: string, props: Readonly<Record<string, unknown>>): NodeDoc => ({
+  type,
+  props: { ...siteLibrary.components[type]?.defaults, ...props, id: `on-${id}` },
+});
+
+const GROUNDS = ["primary", "secondary", "accent", "neutral", "base-200"] as const;
+
+const LINKED = '<p>Baked before seven, every day. <a href="#">See what is in the oven</a>.</p>';
+
+/** An element on each kind of Background. */
+const elements = (colors: "page" | "inverse"): NodeDoc =>
+  node("Section", `elements-${colors}`, {
+    colors,
+    content: GROUNDS.map((lookBackground) =>
+      node("Text", `text-${lookBackground}-${colors}`, {
+        text: LINKED,
+        lookBackground,
+        lookPadding: "m",
+      }),
+    ),
+  });
+
+/** Text on each colour, on the page and in reversed colours. */
+export const Elements: Story = { args: { nodes: [elements("page"), elements("inverse")] } };
+
+/**
+ * What draws in a colour of its own on the page: a required mark and a tick box. A Tabs' labels and
+ * a Carousel's arrows are made by the site's script, so no story draws them: the export's walk
+ * reads them (`e2e/export/box-text.spec.ts`).
+ */
+const OWN_COLOURS = [
+  node("Tabs", "tabs", {}),
+  node("Form", "form", {
+    fields: [
+      ["text", "Name"],
+      ["checkbox", "Send me the news"],
+    ].map(([kind, label]) => ({
+      type: "FormField",
+      props: { id: `on-${kind}`, kind, label, required: true },
+    })),
+  }),
+  node("Carousel", "carousel", {}),
+];
+
+/** Sections on the main colour: a list of questions, then what draws in a colour of its own. */
+export const Sections: Story = {
+  args: {
+    nodes: [
+      node("Faq", "faq", { lookBackground: "primary" }),
+      node("Section", "band", {
+        lookBackground: "primary",
+        content: [
+          node("Heading", "heading", { text: "Order a cake" }),
+          node("Text", "text", { text: LINKED }),
+          ...OWN_COLOURS,
+        ],
+      }),
+    ],
+  },
+};
+
+/** The same over a picture with a Neutral overlay, whose text colour they take. */
+export const OverAPicture: Story = {
+  args: {
+    nodes: [
+      node("Section", "picture", {
+        backgroundImage: { mediaId: "photo" },
+        overlay: "60",
+        overlayColor: "neutral",
+        content: OWN_COLOURS,
+      }),
+    ],
+  },
+};
+
+/** What wins over it: a Text colour of the element's, and one of its section's. */
+export const ChosenTextColour: Story = {
+  args: {
+    nodes: [
+      node("Section", "chosen", {
+        content: [
+          node("Text", "chosen-text", {
+            text: LINKED,
+            lookBackground: "primary",
+            lookColor: "secondary-content",
+            lookPadding: "m",
+          }),
+        ],
+      }),
+      node("Section", "chosen-round", {
+        lookColor: "accent",
+        content: [
+          node("Text", "chosen-round-text", {
+            text: LINKED,
+            lookBackground: "base-200",
+            lookPadding: "m",
+          }),
+        ],
+      }),
+    ],
+  },
+};

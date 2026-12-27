@@ -1,4 +1,4 @@
-import { hasLink } from "@webforge/model";
+import { hasLink, TICKS_CLASS } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { linkAttributes } from "./bindings.js";
 import type { RenderContext } from "./schema.js";
@@ -43,11 +43,13 @@ export const PageHeadingHere = createContext(false);
 
 /**
  * What small text sits on, for {@link SmallLine} (#1640): one of the page's `surface`s; a `band` in
- * a theme colour (a Call to action's banner), where the main colour can't be read; or `other`,
- * whose colours can't be known or leave no room to fade: a picture, a background or a text colour of
- * the person's own, a card in one of the brand colours (#1641). `defineSection` says it for a section.
+ * a theme colour (a Call to action's banner), where the main colour can't be read; `other`, whose
+ * colours can't be known or leave no room to fade: a picture, a background of the person's own, a
+ * card in one of the brand colours (#1641); or `chosen`, anything in a section whose Text colour the
+ * person chose, which a plain card in it keeps (`cardColours`) and nothing fades. `defineSection`
+ * says it for a section.
  */
-export type TextGround = "surface" | "band" | "other";
+export type TextGround = "surface" | "band" | "other" | "chosen";
 export const TextGroundContext = createContext<TextGround>("surface");
 
 /** The heading level of each title size: a page has one h1. */
@@ -166,11 +168,13 @@ const SMALL_LINE_CLASSES = {
     surface: "text-small opacity-80",
     band: "text-small opacity-80",
     other: "text-small",
+    chosen: "text-small",
   },
   eyebrow: {
     surface: "font-accent text-small text-primary",
     band: "font-accent text-small",
     other: "font-accent text-small",
+    chosen: "font-accent text-small",
   },
 } as const satisfies Readonly<Record<string, Readonly<Record<TextGround, string>>>>;
 
@@ -200,6 +204,20 @@ export function SmallLine({
   const classes = SMALL_LINE_CLASSES[look][ground];
   return <p className={className === undefined ? classes : `${className} ${classes}`}>{line}</p>;
 }
+
+/** The classes of a mark in the main colour, and of one in the text's. */
+const MARK_CLASSES = {
+  main: { icon: "text-primary", ticks: `${TICKS_CLASS} [--wf-tick:var(--color-primary)]` },
+  text: { icon: "", ticks: TICKS_CLASS },
+} as const;
+
+/**
+ * The colour of a small mark in running content (#1589, #1593), as classes for an `icon` and for
+ * text whose lists have `ticks`: the main colour on one of the page's surfaces, and the text's own
+ * where the main colour can't be sure to show ({@link TextGround}). The one place that says so.
+ */
+export const useMark = (): (typeof MARK_CLASSES)[keyof typeof MARK_CLASSES] =>
+  MARK_CLASSES[useContext(TextGroundContext) === "surface" ? "main" : "text"];
 
 /** Where a {@link SectionHeader} puts its title and intro: the wrapper's classes. */
 const HEADER_CLASSES = {

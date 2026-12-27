@@ -1,4 +1,4 @@
-import { TURNED_CARD_CLASS } from "@webforge/model";
+import { INVERSE_THEME, PAGE_PALETTE_CLASS, TURNED_CARD_CLASS } from "@webforge/model";
 import type { TextGround } from "./typography.js";
 
 // Cards that take the theme's colours in turn (#1641): Brand, Accent, Second accent and again. Which
@@ -46,5 +46,30 @@ const TURNED: CardColours = {
   ground: "other",
 };
 
-/** The colour classes of a card that is `turned`, taking the theme's colours in turn, or isn't. */
-export const cardColours = (turned: boolean): CardColours => (turned ? TURNED : PLAIN);
+/**
+ * The colour classes of a card that is `turned`, taking the theme's colours in turn, or isn't, with
+ * `around` the card's own `TextGroundContext`: a Text colour the person chose for the section is a
+ * plain card's too, so its small line isn't faded there either.
+ */
+export const cardColours = (turned: boolean, around: TextGround): CardColours => {
+  if (turned) return TURNED;
+  return around === "chosen" ? { ...PLAIN, ground: around } : PLAIN;
+};
+
+/** How a card in the other palette draws itself: its classes, and an attribute for its root. */
+export type FlippedCard = {
+  readonly card: string;
+  readonly attributes: { readonly "data-theme"?: typeof INVERSE_THEME };
+};
+
+/**
+ * A card in the other palette (#1592), by the *Colours* of the section it's in: the reversed colours
+ * on the page, and the page's in a *Reversed* section. It sets its background and its text together,
+ * so a Background or a Text colour of the section's own doesn't reach into it. Wrap what it holds in
+ * `TextGroundContext` with `surface`, as that is what it's on now, and declare `ownSurface` with
+ * `draws: "flipped"`.
+ */
+export const flippedCard = (sectionColors: string | undefined): FlippedCard =>
+  sectionColors === "inverse"
+    ? { card: `bg-base-100 text-base-content ${PAGE_PALETTE_CLASS}`, attributes: {} }
+    : { card: "bg-base-100 text-base-content", attributes: { "data-theme": INVERSE_THEME } };

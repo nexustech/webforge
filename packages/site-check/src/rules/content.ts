@@ -206,17 +206,20 @@ export const unpublishedLinksRule: CheckRule = {
 
 /**
  * An image placed on a page that was deleted from Media (F-ED-5): the export leaves it out, with a
- * warning, so the page has a gap there.
+ * warning, so the page has a gap there. One of the site's own components left out for having nothing
+ * else to show counts too (#2163), as the deleted image is why; what's inside one doesn't.
  */
 export const missingImagesRule: CheckRule = {
   id: "missingImages",
   level: "should",
+  leftOut: true,
   check: (input) => {
     const found: Finding[] = [];
     eachFieldValue(input, ["media"], (placed) => {
       const image = imageValueSchema.safeParse(placed.value);
       if (!image.success) return;
-      if (mediaItem(input.site.media, image.data.mediaId)?.kind !== "image") {
+      const isGone = mediaItem(input.site.media, image.data.mediaId)?.kind !== "image";
+      if (isGone && !placed.ancestors.some((node) => leftOutBy(input.catalogue, node))) {
         found.push({ key: fieldKey(placed), place: elementPlace(placed) });
       }
     });
@@ -307,6 +310,20 @@ const PROMPT_START =
 const LOREM = /\blorem ipsum\b/i;
 /** The domains kept for examples: a link or e-mail address there goes nowhere. */
 const EXAMPLE_DOMAIN = /(^|[@./])example\.(com|org|net)(?=$|[/:?#"'\s])/i;
+
+/**
+ * The lines of a new plan's list (#1589), each found while the others are changed. Not every starter
+ * text is looked for line by line: *What you do* is one, and a fine title for a line of someone's own.
+ */
+const STARTER_LINES = [
+  "starter.planLineOne",
+  "starter.planLineTwo",
+  "starter.planLineThree",
+] as const;
+
+/** Whether rich text's `html` has a line of a list that is still one of {@link STARTER_LINES}. */
+const hasStarterLine = (html: string, lines: ReadonlySet<string>) =>
+  html.includes("<li") && html.split(/<\/(?:p|li)>/i).some((line) => lines.has(plainText(line)));
 
 /** Whether `text`, a field's plain text, is placeholder text. */
 function isPlaceholderText(text: string, prompts: ReadonlySet<string>): boolean {
@@ -454,6 +471,7 @@ export const placeholdersRule: CheckRule = {
   strictOnPublish: true,
   check: (input) => {
     const prompts = new Set(STARTER_PROMPTS.map((key) => plainText(t(key))));
+    const lines = new Set(STARTER_LINES.map((key) => plainText(t(key))));
     const found: Finding[] = [];
     eachFieldValue(input, ["text", "richtext", "link"], (placed) => {
       const { value } = placed;
@@ -464,6 +482,7 @@ export const placeholdersRule: CheckRule = {
         text === undefined
           ? isExampleLink(value)
           : isPlaceholderText(text, prompts) ||
+            hasStarterLine(value as string, lines) ||
             isNamingDefault(text, placed, input.catalogue) ||
             linksToExample(value as string);
       if (placeholder) found.push({ key: fieldKey(placed), place: elementPlace(placed) });

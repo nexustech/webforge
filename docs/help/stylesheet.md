@@ -4,7 +4,7 @@ id: stylesheet
 title: The Stylesheet panel
 summary: Write CSS of your own for your site, with suggestions, warnings and a live view on the page.
 related: [custom-code, edit-panel, styling, site-check]
-updated: 2026-12-03
+updated: 2026-12-27
 ---
 
 # The Stylesheet panel
@@ -15,7 +15,9 @@ In Advanced mode, open it with **Site › Stylesheet**, or the **Stylesheet** ta
 
 ## Writing CSS
 
-What you type shows on the page as you type it. Your stylesheet comes after {appName}'s own, so your rules win where they overlap, and a new theme still changes everything you haven't styled yourself.
+What you type shows on the page as you type it. Your stylesheet comes after {appName}'s own, so your rules win where they overlap, and a new theme still changes everything you haven't styled yourself. Colours chosen in an item's **Style** tab win over your rules, though.
+
+That includes the text's colour on a **Background** in one of the theme's colours, which {appName} sets so it can be read. Not even `!important` changes it: choose a **Text colour** in the Style tab, or move the item's look to CSS with **Move This Look to CSS**.
 
 As you type, the panel suggests:
 
@@ -39,7 +41,7 @@ Select an element on the page, then:
 Both buttons work on the element selected on the page: with nothing selected they're greyed out, and say so when you point at them or reach them with Tab.
 
 - **Target This Element** adds a rule for it at the end of your stylesheet, ready to type into. An element with an **Anchor ID** is styled by it (`#opening-times`). Any other element gets a class named after it, added to its **CSS classes** in the Advanced tab (`.opening-times`), and numbered (`.heading-2`) when {appName}'s styles or your site already use that name. A copy of the element, made with **Duplicate** or Copy and Paste, keeps the class, so it keeps the look too; an anchor isn't copied.
-- **Move This Look to CSS** turns the element's own Style settings, such as its colours, corners and border, into a rule in your stylesheet, and clears them from its Style tab. The rule uses your theme's variables, so it still follows your theme. Settings that style a part inside the element, such as a section's title, stay in its Style tab.
+- **Move This Look to CSS** turns the element's own Style settings, such as its colours, corners and border, into a rule in your stylesheet, and clears them from its Style tab. The rule uses your theme's variables, so it still follows your theme. Settings that style a part inside the element, such as a section's title, stay in its Style tab. So do its text colour and background when moving them would change how the page looks: when the text in a card, a form field or a tab on it goes by them, or the Header joined to it, or when your theme gives every item of its kind colours that would come back.
 
 Both are one step for Undo.
 

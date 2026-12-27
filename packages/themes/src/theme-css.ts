@@ -5,13 +5,17 @@ import {
   DEFAULT_THEME,
   type FontRef,
   INVERSE_THEME,
+  LINKS_AS_TEXT_CLASS,
   type Oklch,
+  ONE_PLAN_CLASS,
   OWN_COLOR_PREFIX,
+  PAGE_PALETTE_CLASS,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,
   TEXT_STYLES,
   type ThemeTokens,
+  TICKS_CLASS,
   TURNED_CARD_CLASS,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
@@ -222,6 +226,12 @@ export function oklchCss({ l, c, h }: Oklch): string {
 /** `font` as a CSS font stack. The model's family names never contain `"`, `\` or `;`. */
 const fontStack = (font: FontRef) => `"${font.family}", ${FALLBACKS[font.fallback]}`;
 
+/** The colour scheme and the colour roles of a palette, as each daisyUI theme declares them. */
+const roleValues = (colors: ThemeTokens["colors"], scheme: ThemeTokens["scheme"]) => [
+  `  color-scheme: ${scheme};`,
+  ...COLOR_ROLES.map((role) => `  --color-${role}: ${oklchCss(colors[role])};`),
+];
+
 /**
  * The values one daisyUI theme of `tokens` declares, with `colors` and `scheme`, in two groups: its
  * colours and corners, then its border, depth and noise. A daisyUI theme puts its sizes between them.
@@ -233,8 +243,7 @@ function daisyValueGroups(
 ): readonly [readonly string[], readonly string[]] {
   return [
     [
-      `  color-scheme: ${scheme};`,
-      ...COLOR_ROLES.map((role) => `  --color-${role}: ${oklchCss(colors[role])};`),
+      ...roleValues(colors, scheme),
       `  --radius-selector: ${RADIUS[tokens.radius.selector]};`,
       `  --radius-field: ${RADIUS[tokens.radius.field]};`,
       `  --radius-box: ${RADIUS[tokens.radius.box]};`,
@@ -275,9 +284,13 @@ const daisyValues = (
   scheme: ThemeTokens["scheme"],
 ): string[] => daisyValueGroups(tokens, colors, scheme).flat();
 
-/** Links not always underlined are in the main colour, apart from the text (WCAG 1.4.1). */
-const linkColorOf = (tokens: ThemeTokens) =>
-  tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)";
+/**
+ * The links' colour, which each palette declares: a custom property inherits as its value, already
+ * resolved with the colours around it. Links not always underlined are in the main colour, apart
+ * from the text (WCAG 1.4.1).
+ */
+const linkColorValue = (tokens: ThemeTokens) =>
+  `  --wf-link-color: ${tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)"};`;
 
 /** Whether the theme's links are underlined, as the variable its link rules read. */
 const linkDecoration = (tokens: ThemeTokens) =>
@@ -339,6 +352,25 @@ const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
           ),
         ];
   });
+
+/** What a palette declares besides its roles and its links' colour: the shades and own colours. */
+const shadeValues = (tokens: ThemeTokens, palette: "colors" | "inverse") => [
+  ...roleShades(palette === "inverse" ? inverseColors(tokens) : tokens.colors),
+  ...ownColorValues(tokens, palette),
+];
+
+/**
+ * The page's palette again, for a card in a Reversed section ({@link PAGE_PALETTE_CLASS}, #1592):
+ * all that a Reversed section changes, from the functions the page's own block is written with, and
+ * nothing else of the theme's, as its corners, spacing and hover timing are already around the
+ * card. It means the palette the page shows, not a light one: a second palette for the page (#1036)
+ * gives this class the same.
+ */
+const pagePaletteValues = (tokens: ThemeTokens) => [
+  ...roleValues(tokens.colors, tokens.scheme),
+  linkColorValue(tokens),
+  ...shadeValues(tokens, "colors"),
+];
 
 /**
  * The colour utilities of the person's own colours (TC-1a): each one's, and its shades', reading
@@ -427,6 +459,20 @@ function buttonRules(tokens: ThemeTokens): string[] {
 }
 
 /**
+ * What makes the links of an item with a Background take its text's colour, underlined whatever the
+ * theme says, as nothing else tells one from the text around it (WCAG 1.4.1): the theme's own link
+ * colour is Brand, which can't be read on every Background (#2974). A utility, so it's in the
+ * stylesheet only where a page has such an item. Marked to win: a reversed section's own rule, which
+ * is in no layer, sets the link colour on the same element.
+ */
+const LINKS_AS_TEXT_RULE = [
+  `@utility ${LINKS_AS_TEXT_CLASS} {`,
+  "  --wf-link-color: currentColor !important;",
+  "  --wf-link-decoration: underline !important;",
+  "}",
+] as const;
+
+/**
  * Cards that take the theme's colours in turn (#1641), as utilities, so they're in the stylesheet
  * only where a page has such a row: a site without one exports as it did.
  * - The row (`wf-card-turns`) gives each of its cards that takes a turn (`wf-turned-card`) its two
@@ -456,6 +502,121 @@ function cardTurnRules(turningCards: readonly string[]): string[] {
     "  --wf-link-decoration: underline;",
     "  background-color: var(--wf-turn, var(--color-base-200)) !important;",
     "  color: var(--wf-turn-text, var(--color-base-content));",
+    "}",
+  ];
+}
+
+/** Lucide's tick (ISC), as a mask: only its shape counts, so it's in whatever colour is behind it. */
+const TICK =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")";
+
+/**
+ * Bulleted lists with ticks for bullets (#1589), at any depth in the text it's on; a numbered list
+ * keeps its numbers. A utility, so only a site that uses it has it.
+ * - An empty `::before` with a mask, so a screen reader reads an item's text alone, in `--wf-tick`,
+ *   else the text's colour.
+ * - An empty marker, never `list-style: none`, with which Safari no longer says it's a list.
+ * - A visitor's own high-contrast colours, and a printer, leave out a background: the tick is one,
+ *   so it takes the system's text colour in the first and is kept in the second.
+ */
+const TICK_RULES: readonly string[] = [
+  `@utility ${TICKS_CLASS} {`,
+  // The class twice, to outweigh running text's own list classes.
+  `  &.${TICKS_CLASS} ul {`,
+  '    list-style-type: "";',
+  "    padding: 0;",
+  "  }",
+  "  & ul > li {",
+  "    position: relative;",
+  "    padding-inline-start: 1.75em;",
+  "  }",
+  "  & ul > li::before {",
+  '    content: "";',
+  "    position: absolute;",
+  "    inset-inline-start: 0;",
+  // In the middle of the first line, whatever the theme's line height.
+  "    top: calc((var(--text-body--line-height, 1.5) - 1) * 0.5em);",
+  "    width: 1em;",
+  "    height: 1em;",
+  "    background-color: var(--wf-tick, currentColor);",
+  // Chrome and Edge know only the prefixed one until 120, and would draw a filled square without it.
+  `    -webkit-mask: ${TICK} center / contain no-repeat;`,
+  `    mask: ${TICK} center / contain no-repeat;`,
+  "    print-color-adjust: exact;",
+  "  }",
+  "  @media (forced-colors: active) {",
+  "    & ul > li::before {",
+  "      background-color: CanvasText;",
+  "      forced-color-adjust: none;",
+  "    }",
+  "  }",
+  "}",
+];
+
+/** The most parts of a plan beside its details: its image or icon, name, price, description, button and a canvas hint. */
+const PLAN_PARTS = 6;
+
+/**
+ * A single plan as wide as its section (#1589), as a utility on its row, so only a site that uses
+ * it has it. From where cards sit side by side: its details take two thirds, their lists in two
+ * columns, and the rest of it one third; below that it's a card as any other. `shownCards` are more
+ * selectors of a row's child, besides the site's own: the canvas's, where the child is Puck's
+ * wrapper, and one a visitor wouldn't see doesn't count. With nothing under *What's included*, the
+ * rest of the plan has the whole width, or what its image leaves: `emptyTexts` are more selectors of what's only in a text
+ * with nothing in it, besides the site's own. A browser without `:has()` leaves the room empty.
+ */
+function onePlanRules(shownCards: readonly string[], emptyTexts: readonly string[]): string[] {
+  const rule = (selector: string, ...declarations: readonly string[]) => [
+    `    ${selector} {`,
+    ...declarations.map((each) => `      ${each};`),
+    "    }",
+  ];
+  const gap = "calc(var(--spacing) * 10)";
+  const empty = [
+    "> .site-pricing-details:empty",
+    ...["> div:empty", "> div > p:only-child:empty", ...emptyTexts].map(
+      (text) => `> .site-pricing-details ${text}`,
+    ),
+  ].join(", ");
+  const alone = [
+    { child: "& > .site-pricing-plan:only-child", plan: "& > .site-pricing-plan:only-child" },
+    ...shownCards.map((card) => {
+      const child = `& > :nth-child(1 of ${card}):nth-last-child(1 of ${card})`;
+      return { child, plan: `${child} > .site-pricing-plan` };
+    }),
+  ];
+  return [
+    `@utility ${ONE_PLAN_CLASS} {`,
+    `  @media (width >= ${PHONE_WIDTH}) {`,
+    ...alone.flatMap(({ child, plan }) => {
+      const details = `${plan} > .site-pricing-details`;
+      const bare = `${plan}:has(${empty})`;
+      return [
+        ...rule(child, "width: 100%"),
+        // The gaps between the parts are margins: a row with none would leave a gap of its own.
+        ...rule(
+          plan,
+          "display: grid",
+          "grid-template-columns: minmax(0, 1fr) minmax(0, 2fr)",
+          `grid-template-rows: repeat(${PLAN_PARTS}, auto) 1fr`,
+          `gap: 0 ${gap}`,
+        ),
+        ...rule(`${plan} > *`, "grid-column: 1"),
+        ...rule(`${plan} > * + *`, "margin-top: calc(var(--spacing) * 4)"),
+        ...rule(details, "grid-area: 1 / 2 / -1", "margin-top: 0"),
+        ...rule(`${details} :is(ul, ol):not(li *)`, "columns: 2", `column-gap: ${gap}`),
+        // Level with the image or the name beside it.
+        ...rule(`${details} :is(ul, ol):not(li *):first-child`, "margin-top: 0"),
+        ...rule(`${details} li`, "break-inside: avoid"),
+        ...rule(`${bare}:not(:has(> picture))`, "grid-template-columns: minmax(0, 1fr)"),
+        ...rule(`${bare}:not(:has(> picture)) > .site-pricing-details`, "grid-area: auto / 1"),
+        // An image keeps its third, the size it's fetched at, and the rest goes beside it.
+        ...rule(`${bare}:has(> picture) > *`, "grid-area: auto / 2"),
+        ...rule(`${bare} > picture`, "grid-area: 1 / 1 / -1"),
+        ...rule(`${bare} > picture + *`, "margin-top: 0"),
+      ];
+    }),
+    "  }",
     "}",
   ];
 }
@@ -599,6 +760,17 @@ export type ThemeCssOptions = {
    * (`CANVAS_TURNING_CARD`), as {@link evenSections} does, so no export carries it.
    */
   readonly turningCards?: readonly string[];
+  /**
+   * More selectors of a row's child that a visitor sees (#1589), besides the site's own, whose
+   * every child is one: the canvas's CSS gives the engine's (`CANVAS_SHOWN_CARD`).
+   */
+  readonly shownCards?: readonly string[];
+  /**
+   * More selectors of what's only in a rich text with nothing in it (#1589), from the element that
+   * holds the text, besides the site's own: the canvas's CSS gives the engine's
+   * (`CANVAS_EMPTY_TEXT`).
+   */
+  readonly emptyTexts?: readonly string[];
 };
 
 /**
@@ -623,7 +795,6 @@ export type ThemeCssOptions = {
  */
 export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): string {
   const inverse = inverseColors(tokens);
-  const linkColor = linkColorOf(tokens);
   const themes = [
     daisyTheme(tokens, tokens.preset, tokens.colors, { default: true, scheme: tokens.scheme }),
     daisyTheme(tokens, INVERSE_THEME, inverse, {
@@ -662,7 +833,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // Underlined on hover and focus whatever the theme says: a link must show it's one (WCAG
     // 1.4.1), and in the main colour when it isn't always underlined, apart from the text.
     "  --wf-link-hover-decoration: underline;",
-    `  --wf-link-color: ${linkColor};`,
+    linkColorValue(tokens),
     `  --wf-hover-shadow: ${HOVER_SHADOW[tokens.shadow]};`,
     // What a button with a timed hover (2.28) transitions: daisyUI's own fade of its colours, which
     // a transition of the hover's alone would replace, then the hover's at its speed and easing,
@@ -672,18 +843,21 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "  --wf-hover-easing: cubic-bezier(0.4, 0, 0.2, 1);",
     `  --wf-button-radius: ${BUTTON_RADIUS[tokens.buttons.shape]};`,
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
-    ...roleShades(tokens.colors),
-    ...ownColorValues(tokens, "colors"),
+    ...shadeValues(tokens, "colors"),
     "}",
     `[data-theme="${INVERSE_THEME}"] {`,
-    // Declared again, so its main colour is the inverse one: a custom property inherits as
-    // its value, already resolved with the page's colours.
-    `  --wf-link-color: ${linkColor};`,
-    ...roleShades(inverse),
-    ...ownColorValues(tokens, "inverse"),
+    linkColorValue(tokens),
+    ...shadeValues(tokens, "inverse"),
     "}",
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
+    ...LINKS_AS_TEXT_RULE,
+    ...TICK_RULES,
+    ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
+    // A utility, so only a site with such a card has it.
+    `@utility ${PAGE_PALETTE_CLASS} {`,
+    ...pagePaletteValues(tokens),
+    "}",
     ...styleRules(tokens, [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])]),
   ].join("\n");
 }
@@ -766,7 +940,6 @@ export const THEME_VALUES_MARKER = "/* The theme's values (Webforge preview) */"
  */
 export function themeValuesCss(tokens: ThemeTokens): string {
   const inverse = inverseColors(tokens);
-  const linkColor = linkColorOf(tokens);
   return [
     THEME_VALUES_MARKER,
     `:root, [data-theme="${tokens.preset}"] {`,
@@ -774,17 +947,18 @@ export function themeValuesCss(tokens: ThemeTokens): string {
     `  --spacing: ${SPACING_UNIT[tokens.spacing]};`,
     ...typeScaleDeclarations(tokens),
     linkDecoration(tokens),
-    `  --wf-link-color: ${linkColor};`,
+    linkColorValue(tokens),
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
-    ...roleShades(tokens.colors),
-    ...ownColorValues(tokens, "colors"),
+    ...shadeValues(tokens, "colors"),
     "}",
     ...phoneTitleRules(tokens),
     `[data-theme="${INVERSE_THEME}"] {`,
     ...daisyValues(tokens, inverse, schemeOf(inverse)),
-    `  --wf-link-color: ${linkColor};`,
-    ...roleShades(inverse),
-    ...ownColorValues(tokens, "inverse"),
+    linkColorValue(tokens),
+    ...shadeValues(tokens, "inverse"),
+    "}",
+    `.${PAGE_PALETTE_CLASS} {`,
+    ...pagePaletteValues(tokens),
     "}",
   ].join("\n");
 }

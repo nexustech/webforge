@@ -1,53 +1,88 @@
-import { createContext, createElement, type ReactNode, useContext } from "react";
-import { byDevices, textColourDevices } from "./appearance.js";
-import { DEVICES } from "./responsive-classes.js";
+import { createContext, createElement, type ReactNode, use } from "react";
+import { byDevices } from "./appearance.js";
+import {
+  givenText,
+  PAGE_TEXT,
+  type TextAround,
+  type TextOn,
+  type TextsAround,
+  textInside,
+} from "./text-on-background.js";
 
-// The colour of the text in a box (#2965): a card, a question, a form's field, a recommended plan.
-// A box is filled with one of the page's surfaces and sets no text colour, so its text takes the
-// colour of the text around it. Over a picture with a Neutral overlay that is Neutral's text
-// colour, made for the overlay, which can't be read on the page's surface.
-
-/**
- * The devices on which the text around isn't the page's colour, though nobody chose its colour, as
- * their names in order ("mobile tablet"), "" for none. Which devices, never why, so another reason
- * is added where it's worked out ({@link boxTextOn}) and no box changes. A string, so a section
- * drawn again with the same value draws none of its boxes again.
- */
-type TextNotPages = string;
-
-/** {@link TextNotPages} where the section's own drawing sets the colour: every device. */
-const EVERY_DEVICE: TextNotPages = DEVICES.join(" ");
-
-const TextNotPagesContext = createContext<TextNotPages>("");
+// The colour of the text around something (#2965, #2974), for what can't just inherit it. A box (a
+// card, a question, a form's field, a recommended plan) is filled with one of the page's surfaces
+// and sets no text colour, so its text would take the colour of the text around it: over a picture
+// with a Neutral overlay, or on a Background in the main colour, that can't be read on the page's
+// surface. What draws in the page's text colour by itself (a tab's label, a tick) has the opposite
+// fault.
 
 /**
- * What an item passes on to the boxes in it: what's `around` it, less the devices on which its own
- * Text colour is set. A colour the person chose is for the text in the boxes too.
+ * {@link TextsAround} as a string, so a section drawn again with the same value draws nothing in it
+ * again.
  */
-function boxTextOn(around: TextNotPages, values: Readonly<Record<string, unknown>>): TextNotPages {
-  const chosen = textColourDevices(values);
-  return DEVICES.filter((device) => around.includes(device) && !chosen.includes(device)).join(" ");
+type Told = string;
+
+const told = (around: TextsAround): Told => JSON.stringify(around);
+
+/** Only {@link told} writes these words. */
+const heard = (words: Told): TextsAround => JSON.parse(words) as TextsAround;
+
+const TextAroundContext = createContext<Told>(told(PAGE_TEXT));
+
+/** The colour of the text around what's being drawn. With `use`, so it may be read only if needed. */
+export const textAround = (): TextsAround => heard(use(TextAroundContext));
+
+/**
+ * {@link textAround} as one string, for the canvas: it keeps what an element's `render` drew, and
+ * has to draw it again when this changes. `render` reads it, for the element's own Background.
+ */
+export const useTextAroundKey = (): string => use(TextAroundContext);
+
+/** Draws `children` with `around`, what {@link useTextAroundKey} gave elsewhere, as the text around. */
+export function TextAroundIs({
+  around,
+  children,
+}: {
+  readonly around: string;
+  readonly children: ReactNode;
+}) {
+  return createElement(TextAroundContext, { value: around }, children);
 }
 
+/** The Appearance fields a picture behind the text covers. */
+const NO_BACKGROUND = {
+  lookBackground: undefined,
+  lookGradientDirection: undefined,
+  lookHoverColor: undefined,
+} as const;
+
 /**
- * Round what a section draws: `text` is the colour its frame or its picture gives its text, as a
- * colour ref (`neutral-content`), `undefined` for the page's. Always drawn, with the value alone
- * changing: one that came and went would mount the canvas's texts again, and lose the caret.
+ * The text around what a section draws: `given` is what its frame or its picture gives it. A
+ * picture behind its text covers its Background, so only a Text colour counts there.
+ */
+const sectionTexts = (given: TextOn, values: Readonly<Record<string, unknown>>): TextsAround =>
+  textInside(given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values, givenText(given));
+
+/**
+ * Round what a section draws ({@link sectionTexts}). Always drawn, with the value alone changing:
+ * one that came and went would mount the canvas's texts again, and lose the caret.
  */
 export function SectionBoxText({
-  text,
+  given,
   values,
   children,
 }: {
-  readonly text: string | undefined;
+  readonly given: TextOn;
   readonly values: Readonly<Record<string, unknown>>;
   readonly children: ReactNode;
 }) {
-  const around = text === undefined || text === "base-content" ? "" : EVERY_DEVICE;
-  return createElement(TextNotPagesContext, { value: boxTextOn(around, values) }, children);
+  return createElement(TextAroundContext, { value: told(sectionTexts(given, values)) }, children);
 }
 
-/** Inside an element's root: the section's value, less the element's own Text colour. Always drawn. */
+/**
+ * Inside an element's root: the text around it, with the element's own Background and Text colour
+ * taken in. Always drawn.
+ */
 export function ElementBoxText({
   values,
   children,
@@ -55,8 +90,11 @@ export function ElementBoxText({
   readonly values: Readonly<Record<string, unknown>>;
   readonly children?: ReactNode;
 }) {
-  const around = useContext(TextNotPagesContext);
-  return createElement(TextNotPagesContext, { value: boxTextOn(around, values) }, children);
+  return createElement(
+    TextAroundContext,
+    { value: told(textInside(values, textAround())) },
+    children,
+  );
 }
 
 /**
@@ -69,11 +107,37 @@ export function ElementBoxText({
  * return <div className={box("rounded-box bg-base-200 p-6")}>…</div>;
  * ```
  *
- * Not for a box with only a border, which shows what's behind it, nor for one that sets its own
- * text colour.
+ * Not where someone chose that other colour: it's for the text in the boxes too. Not for a box with
+ * only a border, which shows what's behind it, nor for one that sets its own text colour.
  */
 export function useBox(): (classes: string) => string {
-  const devices = useContext(TextNotPagesContext);
-  const added = byDevices((device) => (devices.includes(device) ? "text-base-content" : ""));
+  const added = useByText(({ colour, chosen }) =>
+    colour === "page" || chosen ? "" : "text-base-content",
+  );
   return (classes) => (added === "" ? classes : `${classes} ${added}`);
+}
+
+/**
+ * For a lesser line of text in a section's items, such as a price's period: gives the function its
+ * classes go through, which fades it, but not on a Background it follows. A theme promises its text
+ * there at full strength only (#2974).
+ *
+ * ```tsx
+ * const faded = useFaded();
+ * return <span className={faded("text-sm")}>…</span>;
+ * ```
+ */
+export function useFaded(): (classes?: string) => string {
+  const fade = useByText(({ colour }) => (colour === "background" ? "" : "opacity-80"));
+  return (classes = "") => [classes, fade].filter((each) => each !== "").join(" ");
+}
+
+/**
+ * The classes `classesFor` gives on each device by the text around it, for what doesn't take that
+ * text's colour by itself: it's drawn in a colour that reads on the page's surfaces alone, such as a
+ * tick box's tick.
+ */
+export function useByText(classesFor: (around: TextAround) => string): string {
+  const around = textAround();
+  return byDevices((device) => classesFor(around[device]));
 }

@@ -322,6 +322,23 @@ describe("placeholders", () => {
     ).toEqual(["starter/text", "blank/text"]);
   });
 
+  it("finds a starter plan's sentence, and each line of its list while the others are changed (#1589)", () => {
+    const list = (...lines: string[]) =>
+      `<ul>${lines.map((line) => `<li><p>${line}</p></li>`).join("")}</ul>`;
+    const plan = (id: string, details: string) => testNode("PricingPlan", id, { details });
+    expect(
+      keys([
+        plan("sentence", `<p>${t("starter.planDetails")}</p>`),
+        plan("one", list(t("starter.planLineOne"), "Hedges")),
+        plan("two", list("Mowing", t("starter.planLineTwo"), "Hedges")),
+        plan("three", list("Mowing", t("starter.planLineThree"))),
+        plan("written", list("Mowing", "Hedges")),
+        // A line in someone's own words, though a team member's starter role is the same.
+        plan("own", `<h3>${t("starter.teamMemberRole")}</h3>${list(t("starter.teamMemberRole"))}`),
+      ]),
+    ).toEqual(["sentence/details", "one/details", "two/details", "three/details"]);
+  });
+
   it("finds a default that only names its element, dummy Latin and example links", () => {
     expect(
       keys([

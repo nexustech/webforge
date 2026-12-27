@@ -3,9 +3,11 @@ import { appearanceColourClasses, backgroundColoursOf } from "./appearance.js";
 import { overlayOf, sectionTextColour } from "./background.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";
+import { coversBackground } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 import { sectionGroundOf } from "./section-ground.js";
 import { HEADER, isShown, shownHeaderIn } from "./shown-header.js";
+import { textOnBackgroundAtRest } from "./text-on-background.js";
 
 /**
  * The page's Header joined to its first section (HH-1), from the Header it shows (`header`, the
@@ -15,8 +17,8 @@ import { HEADER, isShown, shownHeaderIn } from "./shown-header.js";
  * content's first, unless it draws on the page's own colours, where the Header keeps its band, as
  * it looks the same. The section's colours
  * (its reversed ones, 2.4) and the classes that set its text colour come with it, as the section
- * draws them: the person's Colour (Appearance, per device), else its frame's for its layout or its
- * background image's overlay. And the colours it sits on (HH-2), for the logo it shows. The export's
+ * draws them: the person's Colour (Appearance, per device), else the one that goes with their
+ * Background (#2974), else its frame's for its layout or its background image's overlay. And the colours it sits on (HH-2), for the logo it shows. The export's
  * pages and the canvas both take it from here.
  */
 export function joinedHeaderOf(
@@ -44,7 +46,11 @@ export function joinedHeaderOf(
   // On the page's own colours the Header looks as it does with its own background: it keeps it.
   if (pageColoured) return undefined;
   const drawn = sectionTextColour(def.sectionText?.(values), values);
-  const text = [drawn === undefined ? "" : `text-${drawn}`, appearanceColourClasses(values)]
+  const text = [
+    drawn === undefined ? "" : `text-${drawn}`,
+    coversBackground(def, values) ? "" : textOnBackgroundAtRest(values),
+    appearanceColourClasses(values),
+  ]
     .filter((part) => part !== "")
     .join(" ");
   return { section: first.props.id, inverse, text, grounds: groundsOf(values, picture, ground) };

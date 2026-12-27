@@ -87,6 +87,37 @@ describe("a box over a picture on the canvas (#2965)", () => {
     expect(box()?.classList.contains("text-base-content")).toBe(false);
   });
 
+  it("does the same as a Background, then a Text colour, is chosen for the section (#2974)", async () => {
+    const plain = { backgroundImage: undefined };
+    const root = () => element.querySelector("section.site-section");
+    await show(page(plain, {}));
+    const [boxBefore, rootBefore] = [box(), root()];
+    expect(rootBefore).not.toBeNull();
+
+    await show(page({ ...plain, lookBackground: "primary" }, {}));
+    expect(root()?.classList.contains("text-primary-content!")).toBe(true);
+    expect(box()?.classList.contains("text-base-content")).toBe(true);
+
+    await show(page({ ...plain, lookBackground: "primary", lookColor: "accent" }, {}));
+    expect(root()?.classList.contains("text-primary-content!")).toBe(false);
+    expect(box()?.classList.contains("text-base-content")).toBe(false);
+    // The same elements throughout, so a text being written keeps its caret.
+    expect(root()).toBe(rootBefore);
+    expect(box()).toBe(boxBefore);
+  });
+
+  it("reaches an element's own Background, and a Text colour chosen round it (#2974)", async () => {
+    const accordion = () => element.querySelector(".site-accordion");
+    const before = accordion();
+    await show(page({ overlayColor: "base" }, { lookBackground: "primary" }));
+    expect(accordion()).toBe(before);
+    expect(accordion()?.classList.contains("text-primary-content!")).toBe(true);
+
+    await show(page({ overlayColor: "base", lookColor: "accent" }, { lookBackground: "primary" }));
+    expect(accordion()).toBe(before);
+    expect(accordion()?.classList.contains("text-primary-content!")).toBe(false);
+  });
+
   it("draws the same element again, so a text being written keeps its caret", async () => {
     const before = box();
     expect(before).not.toBeNull();

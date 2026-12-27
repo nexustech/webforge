@@ -222,6 +222,34 @@ describe("siteClasses", () => {
     );
   });
 
+  it("collects the text's colour on a Background, and what goes with it, on its devices (#2974)", () => {
+    const site = structuredClone(starterSite());
+    const pale = testNode("Accordion", "questions", {
+      ...siteLibrary.components.Accordion?.defaults,
+      lookBackground: "accent-100",
+    });
+    site.pages[site.homePageId]?.doc.content.push(
+      testNode("Section", "band", {
+        content: [pale],
+        lookBackground: { $responsive: { mobile: "default", desktop: "primary" } },
+        lookHoverColor: "neutral",
+      }),
+    );
+    const session = sessionWith(site);
+
+    const classes = siteClasses(session.history.document.getState(), session);
+    for (const name of [
+      "md:text-primary-content!",
+      "md:wf-links-as-text",
+      "hover:text-neutral-content!",
+      "hover:wf-links-as-text",
+      // The pale Accordion goes back to the page's.
+      "text-base-content!",
+    ]) {
+      expect(classes).toContain(name);
+    }
+  });
+
   it("collects the classes the canvas puts in one of the site's own components (#2163)", () => {
     const card = testComponent("photocard0000000", {
       place: "section",

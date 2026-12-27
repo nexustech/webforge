@@ -10,7 +10,7 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { valuesWithLook } from "@webforge/model";
-import { type ComponentLibrary, colourUseOf } from "@webforge/site-components";
+import { type ComponentLibrary, colourUseOf, inheritedTextColour } from "@webforge/site-components";
 import { surfaceUnder } from "@webforge/themes";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
@@ -145,6 +145,10 @@ export function ThemeStudio({
         surface={() => {
           const { node, theme: drawn } = previewed(session, studio);
           return surfaceUnder(drawn, [node], ...surfaceReads(session, drawn));
+        }}
+        textThere={() => {
+          const { node, theme: drawn } = previewed(session, studio);
+          return inheritedTextColour([valuesWithLook(node.props, lookIn(drawn, node.type))]);
         }}
       />
     ),

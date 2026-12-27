@@ -116,12 +116,18 @@ export function itemHtml(
   const own = regions.content.some((each) => each.props.id === nodeId);
   const drawn =
     region === "content" && !own ? withoutAnimations(contexts.content) : contexts[region];
+  const heldBy = regions[region].find(
+    (each) => each.props.id !== nodeId && findNode([each], nodeId) !== undefined,
+  );
   const html = renderNodesToHtml(
     [node],
     library,
     drawn,
-    // A section in a Footer column in its column form, as the export draws it there (5.39).
-    { inFooterColumn: region === "footer" && inFooterColumn(regions.footer, nodeId) },
+    // Told of the text around it by what holds it (#2974); and a section in a Footer column in its column form, as the export draws it there (5.39).
+    {
+      inFooterColumn: region === "footer" && inFooterColumn(regions.footer, nodeId),
+      ...(heldBy === undefined ? {} : { heldBy }),
+    },
   );
   return html === "" ? "" : formatHtml(html);
 }

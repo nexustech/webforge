@@ -1,4 +1,5 @@
 import { DEFAULT_THEME } from "@webforge/model";
+import { withoutDeadButtons } from "@webforge/site-components";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { loadNodeResources } from "../src/node-resources.js";
 import { createDrawingsCheck, drawnApart } from "../src/own-drawings.js";
@@ -60,6 +61,21 @@ describe("what a site's own components drew, before a build uses it (#2163)", ()
     });
 
     expect(drawings).toEqual({ card, bad: { problem: "loose-in-table" } });
+  });
+
+  it("is read as a website has it, without the buttons that go nowhere", async () => {
+    const held = '<p>Hi</p><a class="btn"></div>Go</a>';
+    // The merge review of PR 3001: a link the cleaning leaves deep in a button.
+    const nested =
+      '<a class="btn"><div><div>Go <a>in</a></div></div></a><p class="fixed inset-0">Bye</p>';
+    // Out of its place with the button round it, which is what no page has.
+    const inside =
+      '<a class="btn"><table><main><table><tr><td>x</td></tr></table></main></table></a><p>k</p>';
+    const given = { held: { html: held }, nested: { html: nested }, inside: { html: inside } };
+
+    expect(await checked(given)).toEqual(given);
+    // So what's left of it closes no tag it didn't open.
+    expect(withoutDeadButtons(nested)).toBe('<p class="fixed inset-0">Bye</p>');
   });
 });
 

@@ -455,7 +455,7 @@ describe("hover transitions and transforms (2.28, ST-7)", () => {
   it("fades a picture's colour when hovered with its effect, never a card's (#2572)", () => {
     const both = { hover: "lift", lookHoverColor: "primary" };
     expect(html("Icon", { icon: "star", ...both })).toContain(
-      "motion-safe:transition-[translate,background-color]",
+      "motion-safe:transition-[translate,background-color,color]",
     );
     // An effect alone changes no colour.
     expect(html("Icon", { icon: "star", hover: "lift" })).not.toContain("background-color");
@@ -469,7 +469,7 @@ describe("hover transitions and transforms (2.28, ST-7)", () => {
         "picture",
       ),
     ).toMatch(
-      /max-md:motion-safe:transition-\[translate\].* md:motion-safe:transition-\[translate,background-color\]/,
+      /max-md:motion-safe:transition-\[translate\].* md:motion-safe:transition-\[translate,background-color,color\]/,
     );
     // The section's own colour, not its cards'.
     const cards = html("Features", {

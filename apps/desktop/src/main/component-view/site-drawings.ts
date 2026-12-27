@@ -10,6 +10,7 @@ import {
   type SnapshotComponent,
   sameJson,
   walk,
+  withoutGonePictures,
 } from "@webforge/model";
 import type { DrawnComponent, DrawResult } from "../../shared/ipc/components.js";
 import type { BuildProgress } from "../../shared/ipc/site.js";
@@ -55,7 +56,10 @@ export type DrawnForBuild =
 const PASSES_MAX = 4;
 
 /** The parts of a site that say which of its components a build shows, and with what. */
-type DrawnSite = Pick<SiteSnapshot, "components" | "layout" | "pages">;
+type DrawnSite = Pick<SiteSnapshot, "components" | "layout" | "pages"> & {
+  /** Every picture in its Media: one that isn't here counts as deleted. */
+  readonly media: readonly Pick<SiteSnapshot["media"][number], "id">[];
+};
 
 /** {@link drawOwnComponents} for the open site, as main's builds call it. */
 export type DrawForBuild = (
@@ -77,11 +81,14 @@ function wantedIn(site: DrawnSite): Map<string, Wanted> {
   const components = new Map(Object.values(site.components ?? {}).map((each) => [each.type, each]));
   const wanted = new Map<string, Wanted>();
   if (components.size === 0) return wanted;
+  const pictures = new Set<string>(site.media.map(({ id }) => id));
   const visitIn =
     (at: Wanted["at"]) =>
-    ({ type, props }: NodeDoc) => {
+    ({ type, props: given }: NodeDoc) => {
       const component = isStoredComponentType(type) ? components.get(type) : undefined;
       if (component === undefined) return;
+      const { fields } = component.descriptor;
+      const props = withoutGonePictures(fields, given, (id) => pictures.has(id));
       const key = ownDrawingKey(component, props);
       if (!wanted.has(key)) wanted.set(key, { component, props, at });
     };
