@@ -100,16 +100,15 @@ class Relay {
       this.#spend();
     }
     const opens = name === "onPointerMove" || name === "onFocus";
-    if (this.#waiting.length > 0) {
-      // Radix, not mounted yet, hears only what may still open the tooltip. Told of the focus and
-      // its loss at once, it would open the tooltip and miss the second.
-      if (opens) this.#waiting.push({ name, event });
-      else this.#drop(name);
-    } else if (this.#radix !== null) {
+    if (this.#radix !== null && this.#waiting.length === 0) {
       this.#answer({ name, event });
     } else if (opens) {
       this.#waiting.push({ name, event });
       this.#setLive(true);
+    } else if (this.#waiting.length > 0) {
+      // Radix is to hear only what may still open the tooltip. Told of the focus and its loss at
+      // once, it would open the tooltip and miss the second.
+      this.#drop(name);
     }
   }
 
@@ -288,7 +287,12 @@ function Stand({ ref, ...radix }: RadixTrigger & { readonly ref?: Ref<HTMLElemen
   });
   const { "aria-describedby": describes, "data-state": state } = radix;
   useLayoutEffect(() => {
-    setSaid({ describedBy: describes, state });
+    // The same as closed, as it mounts: nothing to draw again.
+    setSaid(
+      describes === undefined && state === CLOSED.state
+        ? CLOSED
+        : { describedBy: describes, state },
+    );
   }, [setSaid, describes, state]);
   useEffect(() => {
     // Once mounted for good: React's strict mode mounts it twice, and Radix drops its timer then.

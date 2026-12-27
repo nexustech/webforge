@@ -1,3 +1,5 @@
+import { typesCharacter } from "./typed-character.js";
+
 /** The keys that move the focus: Tab, a group's or a list's own, and F6 between the window's parts. */
 const MOVING_KEYS: ReadonlySet<string> = new Set([
   "Tab",
@@ -15,16 +17,14 @@ const MOVING_KEYS: ReadonlySet<string> = new Set([
 /** Whether `event`'s key moves the focus: one of those, or a letter in a menu, to its item. */
 function moves(event: KeyboardEvent): boolean {
   if (MOVING_KEYS.has(event.key)) return true;
-  if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (!typesCharacter(event)) return false;
   // Not `instanceof`: the canvas frame's elements are of its own window's classes.
   const target = event.target as Partial<Element> | null;
   return target?.closest?.('[role="menu"]') != null;
 }
 
-/** Whether a key that moves the focus is being answered now. */
-let moving = false;
-/** Counts the keys and presses heard, so an earlier key's timer doesn't end a later one. */
-let heard = 0;
+/** The key moving the focus, while it's being answered. */
+let moving: KeyboardEvent | undefined;
 
 /**
  * Whether the person's own key is moving the focus: true from a key that moves it until that key's
@@ -32,7 +32,7 @@ let heard = 0;
  * no such key behind it, though after Escape the browser shows it as the keyboard's (#2836).
  */
 export function movedByKey(): boolean {
-  return moving;
+  return moving !== undefined;
 }
 
 /**
@@ -43,21 +43,18 @@ export function movedByKey(): boolean {
  */
 export function watchMovingKeys(target: Window): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
-    heard += 1;
-    moving = moves(event);
-    if (!moving) return;
-    const key = heard;
+    moving = moves(event) ? event : undefined;
+    if (moving === undefined) return;
     // Radix moves the focus inside a group in a timer it sets while the key is answered: this ends
     // one timer after that one, in order, however slow the machine.
     setTimeout(() =>
       setTimeout(() => {
-        if (heard === key) moving = false;
+        if (moving === event) moving = undefined;
       }),
     );
   };
   const onPointerDown = () => {
-    heard += 1;
-    moving = false;
+    moving = undefined;
   };
   target.addEventListener("keydown", onKeyDown, true);
   target.addEventListener("pointerdown", onPointerDown, true);

@@ -169,3 +169,9 @@ export function focusByKey(element: HTMLElement): void {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
   element.focus();
 }
+
+/** Lays `element` out as a test's page can't: `scrollWidth` wide in a box `clientWidth` wide. */
+export function laidOut(element: Element, scrollWidth: number, clientWidth: number): void {
+  Object.defineProperty(element, "scrollWidth", { configurable: true, value: scrollWidth });
+  Object.defineProperty(element, "clientWidth", { configurable: true, value: clientWidth });
+}

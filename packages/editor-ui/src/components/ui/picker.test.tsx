@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLayoutEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { laidOut } from "../../testing.js";
 import { Picker, type PickerItem } from "./picker.js";
 
 afterEach(cleanup);
@@ -87,8 +88,7 @@ describe("Picker (UX-15)", () => {
     const name = bread.querySelector(".truncate");
     if (name === null) throw new Error("no name");
     // A test's page lays nothing out: cut short by hand.
-    Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
-    Object.defineProperty(name, "clientWidth", { configurable: true, value: 100 });
+    laidOut(name, 400, 100);
 
     act(() => bread.focus());
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));

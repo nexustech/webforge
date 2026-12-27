@@ -264,22 +264,21 @@ export function Editor({
     );
     // The areas' connections to the canvas, and their commands on it (2.20, B1).
     const detach = host.attach({ engine, connection });
-    let stopFrameKeys: (() => void) | undefined;
+    const frameStops: (() => void)[] = [];
+    const stopFrameKeys = () => {
+      for (const stop of frameStops.splice(0)) stop();
+    };
     const stopFrameWindow = engine.onFrameWindow((frameWindow) => {
-      stopFrameKeys?.();
-      stopFrameKeys = undefined;
+      stopFrameKeys();
       if (frameWindow === null) return;
       // The keys that move the focus out of the canvas, before the shortcuts: F6 is one (#2836).
-      const stops = [watchMovingKeys(frameWindow), installCommandShortcuts(frameWindow, registry)];
-      stopFrameKeys = () => {
-        for (const stop of stops) stop();
-      };
+      frameStops.push(watchMovingKeys(frameWindow), installCommandShortcuts(frameWindow, registry));
     });
 
     return () => {
       setEngine(null);
       stopFrameWindow();
-      stopFrameKeys?.();
+      stopFrameKeys();
       detach();
       removeKeys();
       // An Undo held for a change's version has no editor to run in any more.

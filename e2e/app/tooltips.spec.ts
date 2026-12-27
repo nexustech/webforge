@@ -82,8 +82,7 @@ for (const { name, ...size } of [
     app,
   }) => {
     await waitForCanvas(page);
-    await sizeWindow(app, page, size);
-    const inner = await page.evaluate(() => window.innerWidth);
+    const inner = await sizeWindow(app, page, size);
     const bar = page.getByRole("banner");
     const { left, leftStrip } = editor(page);
 
@@ -108,12 +107,11 @@ for (const { name, ...size } of [
     if (box === null) throw new Error("no tooltip drawn");
     expect(box.width).toBeLessThanOrEqual(TOOLTIP_WIDEST);
     expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(inner);
+    expect(box.x + box.width).toBeLessThanOrEqual(inner.width);
     // Off it, near the window's foot: wrapped, it covers the top of the left panels. Then on away
     // from it, as a tooltip stays while the pointer goes towards it. What's there may show its own.
-    const { height } = await page.evaluate(() => ({ height: window.innerHeight }));
-    await page.mouse.move(60, height - 60);
-    await page.mouse.move(40, height - 40);
+    await page.mouse.move(60, inner.height - 60);
+    await page.mouse.move(40, inner.height - 40);
     await expect(tooltip().filter({ hasText: /^Not saved/ })).toHaveCount(0);
 
     // One click where the tooltip was opens the tab under it: by its place, as Playwright's own

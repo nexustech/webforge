@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { laidOut } from "@webforge/editor-ui/testing";
 import type { HistoryEntry, HistoryState } from "@webforge/history";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -73,8 +74,7 @@ describe("UndoHistoryPanel", () => {
     const label = added?.querySelector(".truncate");
     if (added === undefined || label == null) throw new Error("no label");
     // A test's page lays nothing out: cut short by hand.
-    Object.defineProperty(label, "scrollWidth", { configurable: true, value: 400 });
-    Object.defineProperty(label, "clientWidth", { configurable: true, value: 100 });
+    laidOut(label, 400, 100);
     const tip = () => document.querySelector('[role="tooltip"]')?.textContent;
     const pass = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 

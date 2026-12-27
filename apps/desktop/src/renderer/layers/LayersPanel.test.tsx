@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { isMac, QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
+import { laidOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { LucideIcon } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
@@ -961,8 +962,7 @@ describe("a cut name's tooltip on the keyboard (#2836)", () => {
     // A test's page lays nothing out: cut Hours's name short by hand.
     const name = item(/Hours/).querySelector(".truncate");
     if (name === null) throw new Error("no name");
-    Object.defineProperty(name, "scrollWidth", { configurable: true, value: 400 });
-    Object.defineProperty(name, "clientWidth", { configurable: true, value: 100 });
+    laidOut(name, 400, 100);
 
     act(() => first().focus());
     await userEvent.keyboard("{ArrowDown}");
