@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
-import { holdToBudget, OPEN_WAIT } from "../app/budget.js";
+import { holdToBudget, median, OPEN_WAIT } from "../app/budget.js";
 import { launchDesktopApp, removeWhenFree } from "../app/launch.js";
 import { stubFileDialogs } from "../app/sites.js";
 import { stepsSince } from "../app/steps.js";
@@ -88,7 +88,7 @@ for (const template of TEMPLATES) {
     const openings: { readonly ms: number; readonly steps: string }[] = [];
     for (let run = 0; run < OPENINGS; run++) openings.push(await openOnce(template));
     const openingsMs = openings.map((each) => each.ms);
-    const medianMs = [...openingsMs].sort((a, b) => a - b)[Math.floor(OPENINGS / 2)] ?? 0;
+    const medianMs = median(openingsMs);
     record(template.title, { openingsMs, medianMs });
     console.log(
       `${template.title}: opened in ${openingsMs.join(", ")} ms, median ${medianMs} ms (budget ${OPEN_BUDGET_MS} ms)`,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, expect, test } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
-import { OPEN_WAIT, reportOverBudget } from "../app/budget.js";
+import { median, OPEN_WAIT, reportOverBudget } from "../app/budget.js";
 import { editor } from "../app/editor.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 
@@ -23,12 +23,6 @@ import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
  */
 const BUDGET_MS = 1_000;
 const OPENINGS = 5;
-
-/** The median of `values`. */
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? Number.POSITIVE_INFINITY;
-}
 
 // Not in test-results/: Playwright empties that folder at the start of every run.
 const RESULTS = join(import.meta.dirname, "../perf-results/version-before-change.json");
