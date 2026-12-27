@@ -1,7 +1,8 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { PADDED_COLUMN_CLASS } from "@webforge/model";
+import { PADDED_COLUMN_CLASS, resolveResponsive, responsiveBoxOf } from "@webforge/model";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
+import { boxTokenPixels } from "../box-classes.js";
 import type { ComponentDef } from "../component-def.js";
 import {
   CONTENT_WIDTH_PX,
@@ -9,6 +10,7 @@ import {
   contentWidthClass,
   defineSection,
   PLAIN_TEXT_FIELD,
+  SECTION_PADDING,
   sectionPadding,
   TITLE_FIELD,
 } from "../frame.js";
@@ -67,21 +69,31 @@ const HALF_UNDER_HEADER = "md:top-(--wf-header-h) md:h-[calc(100%-var(--wf-heade
  */
 const LONG_WORDS = "wrap-anywhere";
 
+/** Between the text and the image that fills the other half (#1587), in pixels. */
+const HALF_GAP_PX = 40;
+
 /**
- * The text beside an image that fills the section's other half (#1587), in a column as wide as its
- * own half: at most half of the content's width, against the image, so it starts where the next
- * section's text does. The column holds the section's padding, so no Space inside puts the text
- * under the image, and none of these classes changes with it: the canvas follows a drag at once.
- * Each is half of `CONTENT_WIDTH_CLASS`'s, less the padding the column has by default, `px-4`; the
- * gap to the image is that and `pr-6`.
+ * The gap between the text's half of its column and an image that fills the section's other half
+ * (#1587), on each device. The column's middle is off the section's, to the right, by half of what
+ * its left padding has over its right, so the gap is that much wider and the text never runs under
+ * the image. Always in px, the default too: the Hero's `followsPadding` says so, and the canvas
+ * lays such a class over its CSS at once, while a handle is dragged.
  */
-const HALF_TEXT = "w-full md:ml-auto md:pr-6";
-const HALF_TEXT_WIDTH: Readonly<Record<ContentWidth, string>> = {
-  narrow: "md:max-w-[23rem]",
-  medium: "md:max-w-[27rem]",
-  wide: "md:max-w-[35rem]",
-  full: "",
-};
+function halfGapClasses(padding: unknown): string[] {
+  const stored = responsiveBoxOf(padding);
+  const sizes = boxTokenPixels("padding");
+  const gap = (device: "tablet" | "desktop") => {
+    const box = resolveResponsive(stored, device);
+    const px = (side: "left" | "right") => {
+      const size = box[side];
+      if (size === undefined) return SECTION_PADDING[side] * 4;
+      return typeof size === "number" ? size : sizes[size];
+    };
+    return `pr-[${HALF_GAP_PX + Math.max(0, Math.ceil((px("left") - px("right")) / 2))}px]`;
+  };
+  const [tablet, desktop] = [gap("tablet"), gap("desktop")];
+  return [`md:${tablet}`, ...(desktop === tablet ? [] : [`lg:${desktop}`])];
+}
 
 /** The `sizes` of an inset image (#1588): the window less its margins, `m-4` and `lg:m-6`. */
 const INSET_SIZES = "(min-width: 1024px) calc(100vw - 48px), calc(100vw - 32px)";
@@ -317,6 +329,8 @@ const hero = defineSection({
     { draws: { ground: "base-100" }, when: { variant: "background" } },
     { draws: { ground: "base-200" } },
   ],
+  followsPadding: (values) =>
+    heroImageFit(values) === "half" ? halfGapClasses(values.padding) : [],
   // Its padding is round its text (#1587, #1588): the image reaches past it.
   paddedColumn: (values) => {
     const fit = heroImageFit(values);
@@ -412,10 +426,6 @@ const hero = defineSection({
       const joined = id === context.joinedHeader?.section;
       // Centred, the text's box is centred in its half too, or on a phone in the whole width.
       const box = aligned === "text-center" ? "text-center *:mx-auto" : aligned;
-      const place =
-        image === null
-          ? `mx-auto w-full ${width}`
-          : `${HALF_TEXT} ${HALF_TEXT_WIDTH[values.contentWidth]}`;
       return (
         <>
           {image !== null && (
@@ -430,9 +440,20 @@ const hero = defineSection({
             />
           )}
           <div
-            className={`${PADDED_COLUMN_CLASS} flex grow flex-col justify-center ${image === null ? "" : "md:w-1/2 "}${sectionPadding(values.padding)}`}
+            className={`${PADDED_COLUMN_CLASS} flex grow flex-col justify-center ${sectionPadding(values.padding)}`}
           >
-            <div className={`${place} ${LONG_WORDS} ${box}`}>{copy}</div>
+            {/* The left half of the content's width, so the text starts where other sections' does. */}
+            <div className={`mx-auto w-full ${width} ${LONG_WORDS}`}>
+              <div
+                className={
+                  image === null
+                    ? box
+                    : `${box} md:w-1/2 ${halfGapClasses(values.padding).join(" ")}`
+                }
+              >
+                {copy}
+              </div>
+            </div>
           </div>
         </>
       );

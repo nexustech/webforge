@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { boxPxRules } from "../box-classes.js";
 import { fieldsHiddenBy } from "../component-def.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
-import { boxFieldClasses } from "../frame.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { heroImageFit } from "./hero.js";
@@ -114,28 +114,45 @@ describe("an image that fills its half (#1587)", () => {
     expect(section?.lastElementChild?.className).toContain("pt-[24px]");
   });
 
-  it("draws any Space inside with the section's padding classes alone, which the canvas has at once", () => {
-    // The column is the text's half, so its padding keeps the text off the image (#1587); a class
-    // beside it that followed the padding would be missing on the canvas until it's compiled.
-    const drawnWith = (padding: unknown) => {
-      const section = drawn({ ...half, padding }).querySelector("section");
-      const column = section?.lastElementChild;
-      const own = boxFieldClasses("padding", padding).flatMap((each) => each.split(" "));
-      return {
-        column: [...(column?.classList ?? [])].filter((each) => !own.includes(each)),
-        rest: [section?.className, section?.firstElementChild?.outerHTML, column?.innerHTML],
-      };
-    };
-    const even = drawnWith(undefined);
-    expect(even.column).toContain("md:w-1/2");
+  it("keeps the text off the image where the left Space inside is wider (#1587)", () => {
+    const text = (padding: unknown) =>
+      drawn({ ...half, padding }).querySelector("h1")?.parentElement?.parentElement?.className;
+    expect(text(undefined)).toContain("md:w-1/2 md:pr-[40px]");
+    expect(text({ right: 200 })).toContain("md:w-1/2 md:pr-[40px]");
+    // Half of what the left has over the right's 16 px, besides the gap of 40.
+    expect(text({ left: 200 })).toContain("md:w-1/2 md:pr-[132px]");
+    expect(text({ left: "xl", right: "none" })).toContain("md:pr-[104px]");
+    expect(text({ $responsive: { desktop: { left: 300 }, tablet: { left: "s" } } })).toContain(
+      "md:pr-[48px] lg:pr-[182px]",
+    );
+  });
+
+  it("says every class its gap is drawn with, each one the canvas can lay over its CSS at once", () => {
+    const { Hero } = siteLibrary.components;
+    const follows = (padding: unknown, values: Record<string, unknown> = half) =>
+      Hero?.followsPadding?.({ ...Hero.defaults, image: { mediaId: "photo" }, ...values, padding });
+    // Even, wider on the left as a handle takes it there, a value per device, and back again.
     for (const padding of [
+      undefined,
+      {},
+      { left: "xl", right: "xl" },
       { left: "xl", right: "none" },
+      { left: 17 },
       { left: 200 },
       { right: 200 },
       { $responsive: { desktop: { left: 300 }, tablet: { left: "s" } } },
+      { $responsive: { desktop: {}, tablet: { left: 200 } } },
     ]) {
-      expect(drawnWith(padding)).toEqual(even);
+      const text = drawn({ ...half, padding }).querySelector("h1")?.parentElement?.parentElement;
+      const gap = [...(text?.classList ?? [])].filter((each) => /(^|:)p[rx]-/.test(each));
+      expect(gap.length, JSON.stringify(padding)).toBeGreaterThan(0);
+      expect(follows(padding)).toEqual(gap);
+      for (const each of gap) {
+        expect(boxPxRules([each]), each).toContain("padding-right: ");
+      }
     }
+    expect(follows({ left: 200 }, { variant: "split", imageFit: "own" })).toEqual([]);
+    expect(follows({ left: 200 }, { ...half, image: null })).toEqual([]);
   });
 
   it("gives the text the whole width once its image has gone from Media", () => {

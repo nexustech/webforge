@@ -70,8 +70,27 @@ for (const [width, height] of [
       ] as const) {
         const at = await open(page, folder);
         expect(at.image.left, folder).toBeCloseTo(at.width / 2, 0);
-        // The text's own box, whose lines can be full: 24 px away, and the right Space inside.
-        expect(at.text.right, folder).toBeLessThanOrEqual(at.image.left - 23);
+        // The text's own box, whose lines can be full, and the gap an even padding leaves it.
+        expect(at.text.right, folder).toBeLessThanOrEqual(at.image.left - 39);
+        expect(at.titleCut, folder).toBe(false);
+        expect(at.sideways, folder).toBe(false);
+      }
+    });
+
+    test("takes half of an even Space inside from the text's width, as other sections do", async ({
+      page,
+    }) => {
+      // The column's half, less the 40 px to the image; at 768 px, 280, 248 and 216.
+      for (const [folder, space] of [
+        ["half-even-m", 64],
+        ["half-even-l", 96],
+        ["half-even-xl", 128],
+      ] as const) {
+        const at = await open(page, folder);
+        // A new Hero's content is at most Wide, 1152 px.
+        const column = Math.min(at.width - 2 * space, 1152);
+        expect(at.text.right - at.text.left, folder).toBeCloseTo(column / 2 - 40, 0);
+        expect(at.text.right, folder).toBeCloseTo(at.image.left - 40, 0);
         expect(at.titleCut, folder).toBe(false);
         expect(at.sideways, folder).toBe(false);
       }

@@ -109,6 +109,13 @@ export type ComponentDef = {
    * (`RenderContext.belowHeader`).
    */
   readonly fillsWindow?: (values: Readonly<Record<string, unknown>>) => boolean;
+  /**
+   * The classes it draws that change with its section's **Space inside**, besides the section's own
+   * padding, from its values with their defaults: a Hero's gap between its text and the image that
+   * fills its other half (#1587). Each is a padding or margin in px, its default too (`pr-[40px]`,
+   * never `pr-10`), which the canvas lays over its CSS at once while a handle is dragged (#1944).
+   */
+  readonly followsPadding?: (values: Readonly<Record<string, unknown>>) => readonly string[];
   readonly render: (props: ComponentRenderProps) => ReactNode;
   /**
    * Scripts the exported site must include when this component is used: always, or as its values

@@ -23,6 +23,10 @@ const inset = { variant: "background", imageFit: "inset" };
 const VARIANTS = {
   half: ["own", half],
   "half-screen": ["own", { ...half, height: "screen" }],
+  // Space inside the same on both sides, by name.
+  "half-even-m": ["own", { ...half, padding: { left: "m", right: "m" } }],
+  "half-even-l": ["own", { ...half, padding: { left: "l", right: "l" } }],
+  "half-even-xl": ["own", { ...half, padding: { left: "xl", right: "xl" } }],
   // Space inside far wider on one side than the other: a size, and px as a dragged handle sets it.
   "half-left-xl": ["own", { ...half, padding: { left: "xl", right: "none" } }],
   "half-left-200": ["own", { ...half, padding: { left: 200 } }],
