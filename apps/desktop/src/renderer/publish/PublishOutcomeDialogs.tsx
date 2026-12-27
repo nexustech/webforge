@@ -131,7 +131,9 @@ export function PublishOutcomeDialogs({
             </div>
           )}
           {live !== undefined && (
-            <div className="flex min-h-0 flex-col gap-2 text-sm">
+            // Past the list's least height this scrolls, never lying over the buttons. The room at its
+            // edges keeps the focus ring whole.
+            <div className="-mx-4 -my-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1 text-sm">
               {(live.check === "different" || live.check === "unreachable") && (
                 <p>{t(`publish.live.check.${live.check}`)}</p>
               )}

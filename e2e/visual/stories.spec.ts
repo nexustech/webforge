@@ -409,6 +409,10 @@ for (const build of BUILDS) {
         if (story.tags.includes("short-window")) {
           await page.setViewportSize({ width: 960, height: 600 });
         }
+        // 960 × 600 at 125% text, as a small screen can leave the app (`fitWindowToZoom`).
+        if (story.tags.includes("large-text-window")) {
+          await page.setViewportSize({ width: 768, height: 480 });
+        }
         if (device !== undefined) {
           await page.setViewportSize({ width: device.width, height: device.height });
         }

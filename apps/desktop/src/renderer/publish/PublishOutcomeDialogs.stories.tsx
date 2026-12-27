@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { expect, screen, within } from "storybook/test";
+import type { ReportLines } from "../editor/build-report.js";
 import { LONG_NAMES, LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { createPublishOutcomes, PublishOutcomeDialogs } from "./PublishOutcomeDialogs.js";
 import type { LivePublish } from "./publish-flow.js";
@@ -27,6 +28,14 @@ const MANY_LEFT_OUT = {
 const liveState = (live: LivePublish, toFix = 0) => {
   const outcomes = createPublishOutcomes();
   outcomes.showLive(live, toFix);
+  return outcomes.state;
+};
+
+/** *Your site is live* with every note it can have, and `leftOut`. */
+const withEveryNote = (leftOut: ReportLines) => {
+  const outcomes = createPublishOutcomes();
+  outcomes.showLive({ ...LIVE, check: "different", versionSaved: false, leftOut }, 15);
+  outcomes.markProtected(LIVE.operationId);
   return outcomes.state;
 };
 
@@ -89,14 +98,27 @@ export const LiveWithManyLeftOutAndNotes: Story = {
     const list = within(dialog).getByRole("list").parentElement;
     await expect(list?.scrollHeight).toBeGreaterThan(list?.clientHeight ?? Infinity);
   },
+  args: { state: withEveryNote(MANY_LEFT_OUT) },
+};
+
+/**
+ * Three under the longest names, too few to scroll by themselves, with every note there is and large
+ * text on a small screen: what's above the buttons scrolls, and never lies over them.
+ */
+export const LiveWithLargeText: Story = {
+  tags: ["large-text-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    const list = within(dialog).getByRole("list");
+    list.scrollIntoView({ block: "end" });
+    const buttons = within(dialog).getByRole("button", { name: t("publish.live.done") });
+    await expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      buttons.getBoundingClientRect().top,
+    );
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+  },
   args: {
-    state: (() => {
-      const outcomes = createPublishOutcomes();
-      const live = { ...LIVE, check: "different", versionSaved: false } as const;
-      outcomes.showLive({ ...live, leftOut: MANY_LEFT_OUT }, 15);
-      outcomes.markProtected(LIVE.operationId);
-      return outcomes.state;
-    })(),
+    state: withEveryNote({ issues: MANY_LEFT_OUT.issues.slice(0, 3), more: 0 }),
   },
 };
 

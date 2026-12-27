@@ -338,12 +338,14 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
         testNode(card.type, "off", { text: "Buns", hidden: true }),
         testNode("Section", "holder", { content: [testNode(blank.type, "blank")] }),
         testNode("NoSuchComponent", "newer"),
+        testNode(unasked.type, "news"),
       );
       doc.layout.header.push(testNode(card.type, "head", { text: "Buns" }));
       const drawings = {
         [ownDrawingKey(card, { text: "Buns" })]: { problem: "code" as const },
         [ownDrawingKey(card, { text: "Cakes" })]: { html: "<p>Cakes</p>" },
         [ownDrawingKey(blank, {})]: { html: "<p></p>" },
+        [ownDrawingKey(unasked, {})]: { problem: "untrusted" as const },
       };
 
       // What Site Check's rule finds, as the report's codes: Publish's number is how many.
@@ -374,7 +376,9 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
       });
       const warnings = live.type === "published" ? (live.leftOut?.warnings ?? []) : [];
       const built = warnings.map(({ code, page, place, detail }) => [place ?? page, code, detail]);
-      expect(built.sort()).toEqual(counted.sort());
+      // Only the publish names one whose code its owner hasn't kept: Publish asks about it instead.
+      const notCounted = ["index", "item-untrusted", unasked.descriptor.label];
+      expect(built.sort()).toEqual([...counted, notCounted].sort());
     },
     scaledTestTimeout(60_000),
   );
