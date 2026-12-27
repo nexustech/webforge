@@ -1104,6 +1104,35 @@ describe("buildSite: checks (X5)", () => {
     expect(text(result, sheet ?? "")).toContain("overflow-clip-margin: 40px");
   });
 
+  it("writes no address for a component's empty link, and nothing for its deleted picture (#2163)", async () => {
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      fields: {
+        photo: { kind: "media", label: "Picture" },
+        more: { kind: "link", label: "Link" },
+      },
+      defaults: {},
+    });
+    const props = { photo: { mediaId: "gone", alt: "Our shop" } };
+    const library = withStoredComponents(
+      siteLibrary,
+      [card],
+      drawnForBuild({
+        [ownDrawingKey(card, props)]: {
+          html: '<p>Cakes</p><img data-wf-field="photo" class="h-40"><a data-wf-field="more">More</a>',
+        },
+      }),
+    );
+    const site = siteWith([{ type: card.type, props: { id: "card", ...props } }]);
+
+    const result = await buildSite(site, library, resources);
+
+    expect(text(result, "index.html")).toContain("<p>Cakes</p><a>More</a>");
+    expect(result.report.warnings).toContainEqual(
+      expect.objectContaining({ code: "missing-image", page: "index" }),
+    );
+  });
+
   it(
     "gives its stylesheet and its developer files no class of a component's that reaches past it (#2163)",
     async () => {

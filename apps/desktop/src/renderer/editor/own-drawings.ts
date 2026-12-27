@@ -36,6 +36,9 @@ export const UNSTYLED_MS = 1000;
  * alone first: an ordinary one takes a tenth of a millisecond, but daisyUI's take up to 100 times as
  * long, and a variant makes a new one of each without end (`max-[1px]:select`). With 4,900 of those
  * every compile ran out of its time, and nothing on the canvas was styled again (#2163).
+ *
+ * One page past either by itself shows the components that don't fit without their styles, on the
+ * canvas only, and nothing says so yet: the component's own error could (#2165).
  */
 export const CLASSES_MAX = 3_000;
 export const VARIANT_CLASSES_MAX = 800;
