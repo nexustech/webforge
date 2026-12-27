@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fieldsHiddenBy } from "../component-def.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
+import { hiddenFieldsOf } from "../hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { heroImageFit } from "./hero.js";
@@ -146,5 +147,106 @@ describe("an inset image (#1588)", () => {
   it("keeps the text at the bottom of the card when asked", () => {
     const card = drawn({ ...inset, textPlace: "bottom" }).querySelector("section > div");
     expect(card?.classList.contains("items-end")).toBe(true);
+  });
+});
+
+describe("the small lines round a Hero's text (#1585, #1586)", () => {
+  const LAYOUTS = ["split", "centred", "background", "minimal"];
+  const lines = { eyebrow: "Family bakery since 1982", note: "We reply within a day" };
+
+  it("draws the line above the title and the note under the buttons, in every layout", () => {
+    for (const variant of LAYOUTS) {
+      for (const imageFit of ["own", "half", "inset"]) {
+        const page = drawn({ variant, imageFit, ...lines, buttonLink: "https://example.com" });
+        const copy = page.querySelector("h1")?.parentElement;
+        const texts = [...(copy?.children ?? [])].map((each) => each.textContent);
+        expect(texts[0], variant).toBe(lines.eyebrow);
+        expect(texts.at(-1), variant).toBe(lines.note);
+        // Never a heading, so the page's outline is as it was.
+        expect(copy?.firstElementChild?.tagName).toBe("P");
+      }
+    }
+  });
+
+  it("is in the overlay's text colour over an image, never the main colour or faded", () => {
+    for (const imageFit of ["edge", "inset"]) {
+      const copy = drawn({ variant: "background", imageFit, ...lines }).querySelector(
+        "h1",
+      )?.parentElement;
+      expect(copy?.firstElementChild?.className).not.toContain("text-primary");
+      expect(copy?.lastElementChild?.className).not.toContain("opacity");
+    }
+    expect(html({ variant: "split", ...lines })).toContain("text-primary");
+  });
+
+  it("shows the note with no button, under the text", () => {
+    const page = drawn({ variant: "minimal", buttonLabel: "", note: lines.note });
+    expect(page.querySelector("h1")?.parentElement?.lastElementChild?.textContent).toBe(lines.note);
+  });
+});
+
+describe("a Hero's email sign-up (#1637)", () => {
+  const signUp = { under: "signup", action: "https://example.com/join", emailName: "EMAIL" };
+  const buttons = {
+    buttonLabel: "Book a table",
+    buttonLink: "https://example.com",
+    secondButtonLabel: "See the menu",
+    secondButtonLink: "https://example.com",
+    note: "We reply within a day",
+  };
+
+  it("draws the Newsletter's form in place of the buttons and their note, in every layout", () => {
+    for (const variant of ["split", "centred", "background", "minimal"]) {
+      const page = drawn({ variant, ...buttons, ...signUp, consent: "One email a month" });
+      const form = page.querySelector("form");
+      expect(form?.getAttribute("action"), variant).toBe("https://example.com/join");
+      expect(form?.querySelector('input[type="email"]')?.getAttribute("name")).toBe("EMAIL");
+      expect(form?.querySelector('input[name="_gotcha"]')).not.toBeNull();
+      expect(form?.querySelector("button")?.textContent).toBe("Sign up");
+      const words = page.querySelector("section")?.textContent;
+      expect(words).toContain("One email a month");
+      expect(page.querySelector("a")).toBeNull();
+      expect(words).not.toContain("We reply within a day");
+    }
+  });
+
+  it("draws the buttons as before while they are chosen, whatever the sign-up keeps", () => {
+    const kept = { ...signUp, under: "buttons", consent: "One email a month" };
+    expect(html({ ...buttons, ...kept })).toBe(html(buttons));
+  });
+
+  it("shows its own fields only, and says so as data, so Site Check knows it too", () => {
+    const hidden = (values: Record<string, unknown>) =>
+      hiddenFieldsOf(hero, { ...hero.defaults, ...values });
+    const under = {
+      buttons: ["buttonLabel", "buttonLink", "secondButtonLabel", "secondButtonLink", "note"],
+      signup: ["signUpLabel", "askName", "action", "emailName", "consent"],
+    };
+    for (const name of under.buttons) {
+      expect(hidden({ under: "signup" }).has(name), name).toBe(true);
+      expect(hidden({}).has(name), name).toBe(false);
+    }
+    for (const name of under.signup) {
+      expect(hidden({ under: "signup" }).has(name), name).toBe(false);
+      expect(hidden({}).has(name), name).toBe(true);
+    }
+  });
+
+  it("ships the forms' script only with a sign-up", () => {
+    const behaviours = (values: Record<string, unknown>) =>
+      typeof hero.behaviours === "function"
+        ? hero.behaviours({ ...hero.defaults, ...values })
+        : hero.behaviours;
+    expect(behaviours({ under: "signup" })).toContain("form");
+    expect(behaviours({})).not.toContain("form");
+  });
+
+  it("sets what is typed on an inset image in the page's text colour, over Neutral", () => {
+    const typed = (values: Record<string, unknown>) =>
+      drawn({ variant: "background", imageFit: "inset", ...signUp, ...values }).querySelector(
+        'input[type="email"]',
+      )?.className;
+    expect(typed({ overlayColor: "neutral" })).toContain("text-base-content");
+    expect(typed({ overlayColor: "base" })).not.toContain("text-base-content");
   });
 });

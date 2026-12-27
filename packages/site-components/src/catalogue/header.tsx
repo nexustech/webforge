@@ -155,13 +155,11 @@ const header = defineComponent({
     buttonLabel: {
       kind: "text",
       label: t("field.buttonLabel"),
-      shownWhen: (values) => values.button === true,
     },
     buttonLink: {
       kind: "link",
       label: t("field.buttonLink"),
       button: "buttonLabel",
-      shownWhen: (values) => values.button === true,
     },
     contentWidth: CONTENT_WIDTH_FIELD,
     // On every page, on its first section's picture or colour (HH-1), or a band of its own.
@@ -186,6 +184,11 @@ const header = defineComponent({
       help: t("field.sectionHighlight.help"),
       shownWhen: (_values, site) => site.menuLinksToSections,
     },
+  },
+  // As data, so Site Check passes over a button that is switched off, as the export does.
+  hidesWhen: {
+    buttonLabel: { unless: { button: true } },
+    buttonLink: { unless: { button: true } },
   },
   defaults: {
     siteName: t("site.untitledName"),

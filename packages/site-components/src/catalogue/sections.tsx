@@ -6,11 +6,12 @@ import {
   defineSection,
   narrowerWidth,
   PLAIN_TEXT_FIELD,
+  smallLineField,
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
-import { ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";
+import { ButtonLink, SectionHeader, SectionLead, SectionTitle, SmallLine } from "../typography.js";
 import { imageSizes } from "./column-layouts.js";
 
 const TEXT_IMAGE_LAYOUTS = ["imageRight", "imageLeft"] as const;
@@ -109,12 +110,14 @@ const callToAction = defineSection({
     text: PLAIN_TEXT_FIELD,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
+    note: smallLineField(t("field.buttonNote"), t("field.buttonNote.help")),
   },
   // Its text beside the button was Wide before 3.21; format 10 keeps those saved then.
   defaults: {
     title: t("starter.ctaTitle"),
     text: t("starter.ctaText"),
     buttonLabel: t("starter.ctaButton"),
+    note: "",
     contentWidth: "narrow",
   },
   // What its frame fills it with, as data, for the contrast of text on it (#2935).
@@ -131,6 +134,16 @@ const callToAction = defineSection({
   render: ({ values, context }) => {
     const banner = values.variant === "banner";
     const width = contentWidthClass(values.contentWidth);
+    const button = (
+      <ButtonLink
+        label={values.buttonLabel}
+        link={values.buttonLink}
+        context={context}
+        kind="primaryLarge"
+        className={banner ? "mt-8" : "shrink-0"}
+      />
+    );
+    const note = <SmallLine text={values.note} className={banner ? "mt-4" : "mt-3"} />;
     return (
       <div
         className={
@@ -143,13 +156,18 @@ const callToAction = defineSection({
           <SectionTitle>{values.title}</SectionTitle>
           <SectionLead className="mt-4">{values.text}</SectionLead>
         </div>
-        <ButtonLink
-          label={values.buttonLabel}
-          link={values.buttonLink}
-          context={context}
-          kind="primaryLarge"
-          className={banner ? "mt-8" : "shrink-0"}
-        />
+        {banner || values.note.trim() === "" ? (
+          <>
+            {button}
+            {note}
+          </>
+        ) : (
+          // One column for the two, so the note stays under its button and a long one wraps.
+          <div className="md:max-w-64 md:shrink-0">
+            {button}
+            {note}
+          </div>
+        )}
       </div>
     );
   },

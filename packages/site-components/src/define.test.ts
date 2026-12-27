@@ -310,11 +310,15 @@ describe("defineComponent (2.5)", () => {
   it("hides the Hero's image in its text-only layout, its alignment when centred, and where its text sits but on a picture", () => {
     const hero = siteLibrary.components.Hero;
     if (hero === undefined) throw new Error("no Hero");
-    expect(layoutHides(hero, { variant: "minimal" })).toEqual(new Set(["image", "textPlace"]));
-    expect(layoutHides(hero, { variant: "centred" })).toEqual(new Set(["alignment", "textPlace"]));
-    expect(layoutHides(hero, { variant: "split" })).toEqual(new Set(["textPlace", "textWidth"]));
+    // Its sign-up's fields are hidden by another choice than its layout (#1637).
+    const signUp = layoutHides(hero, { variant: "background" });
+    const hides = (variant: string) =>
+      new Set([...layoutHides(hero, { variant })].filter((name) => !signUp.has(name)));
+    expect(hides("minimal")).toEqual(new Set(["image", "textPlace"]));
+    expect(hides("centred")).toEqual(new Set(["alignment", "textPlace"]));
+    expect(hides("split")).toEqual(new Set(["textPlace", "textWidth"]));
     // Where its text sits, with its alignment, only over its picture (HH-6).
-    expect(layoutHides(hero, { variant: "background" })).toEqual(new Set());
+    expect(signUp).toEqual(new Set(["signUpLabel", "askName", "action", "emailName", "consent"]));
   });
 
   it("knows the behaviours of behaviours/, by file name", () => {

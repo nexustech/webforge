@@ -13,9 +13,17 @@
     "overlay": "60",
     "overlayColor": "neutral",
     "title": "Fresh ideas, made by hand",
+    "eyebrow": "",
     "text": "Say in one sentence what makes your business special.",
+    "under": "buttons",
     "buttonLabel": "Get in touch",
     "secondButtonLabel": "",
+    "note": "",
+    "signUpLabel": "Sign up",
+    "askName": false,
+    "action": "",
+    "emailName": "email",
+    "consent": "",
     "alignment": "centre",
     "imageFit": "own",
     "height": "fit",
@@ -48,6 +56,7 @@
     "title": "Ready to visit?",
     "text": "Tell visitors the one thing you would like them to do next.",
     "buttonLabel": "Contact us",
+    "note": "",
     "contentWidth": "narrow"
   },
   "Faq": {
@@ -146,9 +155,10 @@
     "title": "Stay in the loop",
     "text": "<p>News and offers, once a month. Unsubscribe at any time.</p>",
     "askName": false,
-    "buttonLabel": "Sign up",
     "action": "",
     "emailName": "email",
+    "consent": "",
+    "buttonLabel": "Sign up",
     "contentWidth": "wide"
   },
   "Features": {

@@ -22,7 +22,11 @@ import {
   SITE_NAME_MAX,
   type SiteDoc,
 } from "@webforge/model";
-import { type ComponentLibrary, MAX_TEXT_LENGTH } from "@webforge/site-components";
+import {
+  type ComponentDef,
+  type ComponentLibrary,
+  MAX_TEXT_LENGTH,
+} from "@webforge/site-components";
 
 // Find and replace across the site (6.2): the text the owner writes, wherever it is kept, searched
 // and replaced without React, so the panel and its tests share one set of rules.
@@ -256,11 +260,12 @@ function setField(draft: SiteDoc, spot: TextSpot, value: string): void {
 const TEXT_KINDS = { text: false, richtext: true } as const;
 
 /**
- * Text fields a service reads rather than visitors, by component and field: a replacement there
- * would break what they do. Fields marked `sensitive` (payment links, form addresses) and values
- * that are web addresses (a video's, a map's) are left out too.
+ * The text field of `component` a service reads rather than visitors, if it has one: a sign-up's
+ * name for the email address, which a replacement would break. Fields marked `sensitive` (payment
+ * links, form addresses) and values that are web addresses (a video's, a map's) are left out too.
  */
-const NOT_PROSE: ReadonlySet<string> = new Set(["Newsletter.emailName"]);
+const serviceFieldOf = (component: ComponentDef | undefined) =>
+  component?.collects?.what === "signup" ? component.collects.emailNameField : undefined;
 
 /** Whether `value` is a web address, an e-mail or phone link: never replaced as text. */
 const isAddress = (value: string) => /^\s*(?:https?:|mailto:|tel:|www\.)/i.test(value);
@@ -279,12 +284,13 @@ export function* textFieldsOf(
   node: NodeDoc,
   library: ComponentLibrary,
 ): Generator<TextFieldRef & { readonly value: string; readonly rich: boolean }> {
-  const fields = library.components[node.type]?.fields ?? {};
-  for (const [name, def] of Object.entries(fields)) {
+  const component = library.components[node.type];
+  const forService = serviceFieldOf(component);
+  for (const [name, def] of Object.entries(component?.fields ?? {})) {
     const value = node.props[name];
     if (def.kind === "text" || def.kind === "richtext") {
       if (typeof value !== "string" || def.sensitive === true || isAddress(value)) continue;
-      if (NOT_PROSE.has(`${node.type}.${name}`)) continue;
+      if (name === forService) continue;
       // A field showing a Site Settings value: what it shows is found in Site Settings. One
       // showing a post's field (#936) shows each post's: found in its Page Settings or title.
       if (bindingOf(node.props.bindings, name) !== undefined) continue;

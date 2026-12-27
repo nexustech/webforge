@@ -72,7 +72,7 @@ const STRING_FACTS: Readonly<Record<string, (value: string) => boolean>> = {
   on: oneOf("gradient"),
   // An outside file's kind, and why a form can't send.
   kind: oneOf("script", "style", "font", "image", "media", "frame", "other"),
-  form: oneOf("service", "newsletter"),
+  form: oneOf("service", "signup"),
   reason: oneOf(...FORM_UNSET),
   // The page or Media item a finding points to, by id.
   pageId: (value) => /^[A-Za-z0-9_-]{1,64}$/.test(value),

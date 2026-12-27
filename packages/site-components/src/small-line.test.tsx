@@ -32,8 +32,9 @@ const drawn = (values: Readonly<Record<string, unknown>>) =>
   );
 const FADED_NOTE = '<p class="mt-3 text-small opacity-80">No booking fee</p>';
 const PLAIN_NOTE = '<p class="mt-3 text-small">No booking fee</p>';
-const BRAND_EYEBROW = '<p class="mb-2 font-accent text-small text-primary">Since 1987</p>';
-const PLAIN_EYEBROW = '<p class="mb-2 font-accent text-small">Since 1987</p>';
+const BRAND_EYEBROW =
+  '<p class="mb-2 wf-eyebrow font-accent text-small text-primary">Since 1987</p>';
+const PLAIN_EYEBROW = '<p class="mb-2 wf-eyebrow font-accent text-small">Since 1987</p>';
 
 describe("smallLineField (#1640)", () => {
   it("is one line of plain text, typed in the Edit panel, with its section's own label", () => {

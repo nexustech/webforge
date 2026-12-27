@@ -2,6 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
+import { SectionBoxText } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import {
   CONTENT_WIDTH_PX,
@@ -10,11 +11,13 @@ import {
   defineSection,
   PLAIN_TEXT_FIELD,
   sectionPadding,
+  smallLineField,
   TITLE_FIELD,
 } from "../frame.js";
 import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
-import { ButtonLink, SectionLead, SectionTitle } from "../typography.js";
+import { ButtonLink, SectionLead, SectionTitle, SmallLine } from "../typography.js";
 import { imageSizes, widen } from "./column-layouts.js";
+import { NewsletterForm, SIGN_UP_COLLECTS, SIGN_UP_DEFAULTS, SIGN_UP_FIELDS } from "./forms.js";
 import { IMAGE_SHAPE } from "./image-shapes.js";
 
 /** How wide a Hero's picture beside its text is at most, at any content width: `max-w-xl`. */
@@ -157,6 +160,17 @@ function heroMinHeight(height: HeroHeight, floored: boolean, place: HeroPlace): 
     : "min-h-[var(--wf-viewport-h,100svh)]";
 }
 
+/** What a Hero has under its text (#1637): its buttons, or a form for an email address. */
+const HERO_UNDER = ["buttons", "signup"] as const;
+/** The fields of its buttons, hidden while the sign-up shows, and the sign-up's, until it does. */
+const BUTTON_FIELDS = [
+  "buttonLabel",
+  "buttonLink",
+  "secondButtonLabel",
+  "secondButtonLink",
+  "note",
+] as const;
+
 /** Where the Hero's text sits on its picture, from top to bottom (HH-6). */
 const HERO_TEXT_PLACES = ["middle", "bottom"] as const;
 const textPlaceClass = (place: (typeof HERO_TEXT_PLACES)[number]) =>
@@ -217,7 +231,14 @@ const hero = defineSection({
   })),
   fields: {
     title: TITLE_FIELD,
+    eyebrow: smallLineField(t("field.eyebrow"), t("field.eyebrow.help")),
     text: PLAIN_TEXT_FIELD,
+    under: {
+      kind: "select",
+      label: t("field.heroUnder"),
+      help: t("field.heroUnder.help"),
+      options: optionsOf("field.heroUnder.", HERO_UNDER),
+    },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
     // A second button beside the first, empty until given text (HH-5). Its link is a button's, so
@@ -232,6 +253,10 @@ const hero = defineSection({
       label: t("field.secondButtonLink"),
       button: "secondButtonLabel",
     },
+    note: smallLineField(t("field.buttonNote"), t("field.buttonNote.help")),
+    // The Newsletter's own fields (#1637), with a button text of its own.
+    signUpLabel: { kind: "text", label: t("field.buttonLabel") },
+    ...SIGN_UP_FIELDS,
     alignment: {
       kind: "select",
       label: t("field.alignment"),
@@ -268,13 +293,29 @@ const hero = defineSection({
       options: optionsOf("field.heroTextWidth.", HERO_TEXT_WIDTHS),
     },
   },
+  // Its buttons or its sign-up, whichever it draws (#1637); the others keep their values.
+  hidesWhen: {
+    ...Object.fromEntries(BUTTON_FIELDS.map((name) => [name, { when: { under: "signup" } }])),
+    ...Object.fromEntries(
+      ["signUpLabel", ...Object.keys(SIGN_UP_FIELDS)].map((name) => [
+        name,
+        { unless: { under: "signup" } },
+      ]),
+    ),
+  },
+  collects: { ...SIGN_UP_COLLECTS, when: { under: "signup" } },
   // Its layouts' widths before 3.21 were Wide, Medium (centred) and Narrow (text only); format 10
   // keeps those saved then.
   defaults: {
     title: t("starter.heroTitle"),
+    eyebrow: "",
     text: t("starter.heroText"),
+    under: "buttons",
     buttonLabel: t("starter.heroButton"),
     secondButtonLabel: "",
+    note: "",
+    signUpLabel: t("starter.newsletterButton"),
+    ...SIGN_UP_DEFAULTS,
     alignment: "centre",
     imageFit: "own",
     height: "fit",
@@ -293,7 +334,11 @@ const hero = defineSection({
   // Its height (HH-4): as its content, Tall or Whole screen, the content centred from top to bottom.
   fillsWindow: (values) => values.height === "screen",
   // At Whole screen, the script that measures the Header above it (`joined.js`, HH-4).
-  behaviours: (values) => (values.height === "screen" ? ["joined"] : []),
+  // With a sign-up, the check that a robot didn't send it at once, as every form has (3.7).
+  behaviours: (values) => [
+    ...(values.height === "screen" ? (["joined"] as const) : []),
+    ...(values.under === "signup" ? (["form"] as const) : []),
+  ],
   // What its frame fills it with, as data, for the contrast of text on it (#2935): its overlay's
   // colour behind the text, which shows until it has a picture.
   ownSurface: [
@@ -371,6 +416,26 @@ const hero = defineSection({
           />
         </div>
       );
+    const under =
+      values.under === "signup" ? (
+        <NewsletterForm
+          id={id}
+          values={{ ...values, buttonLabel: values.signUpLabel }}
+          context={context}
+          row
+          // As wide as a Narrow Hero's text, at Wide too: an email box needs no more.
+          className={aligned === "text-center" ? "mx-auto max-w-xl" : "max-w-xl"}
+        />
+      ) : (
+        <>
+          {buttons}
+          {/* Without a button, it's under the text, which has its own space below. */}
+          <SmallLine
+            text={values.note}
+            {...(firstLabel === "" && secondLabel === "" ? {} : { className: "mt-4" })}
+          />
+        </>
+      );
     // Narrow, a reading width; Wide, as wide as the content width allows (#1631).
     const wide = values.textWidth === "wide" && layout !== "split";
     // Text only and centred, the box is centred in its row as its words are (#1648); behind the
@@ -386,9 +451,10 @@ const hero = defineSection({
     const wideWidth = aligned === "text-center" ? `mx-auto ${HERO_WIDE_TEXT}` : HERO_WIDE_TEXT;
     const copy = (
       <div className={wide ? wideWidth : copyWidth}>
+        <SmallLine text={values.eyebrow} look="eyebrow" className="mb-3" />
         <SectionTitle size="page">{values.title}</SectionTitle>
         <SectionLead className="py-6">{values.text}</SectionLead>
-        {buttons}
+        {under}
       </div>
     );
     const fit = heroImageFit(values);
@@ -460,7 +526,10 @@ const hero = defineSection({
         <div
           className={`${PADDED_COLUMN_CLASS} relative m-4 flex min-w-0 grow ${textPlaceClass(values.textPlace)} justify-center overflow-hidden rounded-box lg:m-6 ${overlay.ground} ${sectionPadding(values.padding)}`}
         >
-          {drawn}
+          {/* The section's own ground is the page round the card: a box in it is on the overlay. */}
+          <SectionBoxText text={overlay.textColour} values={values}>
+            {drawn}
+          </SectionBoxText>
         </div>
       );
     }

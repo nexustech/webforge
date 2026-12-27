@@ -550,6 +550,15 @@ function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): strin
   const utilities = [
     // Titles, never a pull quote or a price in the heading font.
     ...(heading.length === 0 ? [] : [`  ${TITLES} {`, ...heading, "  }"]),
+    // The line above a title (#1586), in capitals as the titles are; small capitals would be too small.
+    ...(headings.case === "uppercase"
+      ? [
+          "  .wf-eyebrow {",
+          "    text-transform: uppercase;",
+          `    letter-spacing: ${CAPS_TRACKING}em;`,
+          "  }",
+        ]
+      : []),
     // `section` outweighs the cards' own background class.
     ...(card.length === 0
       ? []

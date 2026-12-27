@@ -112,14 +112,12 @@ const contactButtons = defineSection({
       kind: "text",
       label: t("field.contactButtons.phone"),
       help: t("field.contactButtons.phone.help", { section: t("site.settings.section.contact") }),
-      shownWhen: (values) => values.call === true,
     },
     whatsapp: { kind: "toggle", label: t("field.contactButtons.whatsapp") },
     whatsappNumber: {
       kind: "text",
       label: t("field.contactButtons.whatsappNumber"),
       help: t("field.contactButtons.whatsappNumber.help"),
-      shownWhen: (values) => values.whatsapp === true,
     },
     email: { kind: "toggle", label: t("field.contactButtons.email") },
     emailAddress: {
@@ -128,8 +126,12 @@ const contactButtons = defineSection({
       help: t("field.contactButtons.emailAddress.help", {
         section: t("site.settings.section.contact"),
       }),
-      shownWhen: (values) => values.email === true,
     },
+  },
+  hidesWhen: {
+    phone: { unless: { call: true } },
+    whatsappNumber: { unless: { whatsapp: true } },
+    emailAddress: { unless: { email: true } },
   },
   defaults: {
     call: true,

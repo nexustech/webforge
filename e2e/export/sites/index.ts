@@ -9,6 +9,7 @@ import { FIXTURE_SITE } from "./fixture.js";
 import { HERO_HEIGHT_SITE } from "./hero-height.js";
 import { HERO_IMAGE_FIT_SITE } from "./hero-image-fit.js";
 import { HERO_OVERLAY_SITE } from "./hero-overlay.js";
+import { HERO_SIGN_UP_SITE } from "./hero-sign-up.js";
 import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
 import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
@@ -30,6 +31,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   JOINED_SITE,
   LOGO_ON_DARK_SITE,
   HERO_OVERLAY_SITE,
+  HERO_SIGN_UP_SITE,
   BOX_TEXT_SITE,
   ...BOX_TEXT_THEMED_SITES,
   HERO_HEIGHT_SITE,

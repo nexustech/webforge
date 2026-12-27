@@ -31,6 +31,32 @@ const ctaFrame = (props: Record<string, unknown>) => {
   return { classes: section?.className ?? "", theme: section?.getAttribute("data-theme") };
 };
 
+describe("the Call to action's note under the button (#1585)", () => {
+  const cta = (props: Record<string, unknown>) =>
+    pageOf(
+      renderNodesToHtml(
+        [
+          {
+            type: "CallToAction",
+            props: { id: "cta", buttonLabel: "Call", buttonLink: "tel:+441234567890", ...props },
+          },
+        ],
+        siteLibrary,
+        EDITOR_RENDER_CONTEXT,
+      ),
+    );
+
+  it("is straight after the button in both layouts, and nothing changes without one", () => {
+    for (const variant of ["banner", "split"]) {
+      const next = cta({ variant, note: "Open every day" }).querySelector("a")?.nextElementSibling;
+      expect(next?.textContent, variant).toBe("Open every day");
+      const frame = (props: Record<string, unknown>) =>
+        cta({ variant, ...props }).querySelector("section")?.innerHTML;
+      expect(frame({ note: " " })).toBe(frame({}));
+    }
+  });
+});
+
 describe("the Call to action's colours (#1257)", () => {
   it("draws the Banner in the theme's dark colour on the page's colours", () => {
     const { classes, theme } = ctaFrame({ variant: "banner" });

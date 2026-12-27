@@ -429,6 +429,10 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
+  .wf-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
   img.rounded-box {
     border-radius: 0;
   }

@@ -92,6 +92,19 @@ export function everythingOverAPicture(
         props: { ...def.defaults, ...PICTURE, ...props, colors, id: "" },
       })),
     ),
+    // A Hero's sign-up over its own image, edge to edge and inset (#1637).
+    ...["edge", "inset"].map((imageFit) => ({
+      type: "Hero",
+      props: {
+        ...components.Hero?.defaults,
+        variant: "background",
+        image: { mediaId: "hero-photo" },
+        imageFit,
+        under: "signup",
+        colors,
+        id: "",
+      },
+    })),
     ...elements.flatMap(([type, def]) =>
       drawnWith(def, new Set()).map((props) => ({
         type: "Section",

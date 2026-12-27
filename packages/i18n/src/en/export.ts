@@ -49,7 +49,7 @@ export const exportSite = {
   // One in the Header or Footer (`{region}`), said once however many pages show it (#2791).
   "export.report.missingImageIn": "In the {region}, an image deleted from Media was left out.",
   "export.report.formUnset":
-    "On “{page}”, a form has nowhere to send its messages. Choose a form service in Site Settings, or give the Newsletter its form address.",
+    "On “{page}”, a form has nowhere to send its messages. Choose a form service in Site Settings, or give the email sign-up its form address.",
   "export.report.missingIcon":
     "The site icon was deleted from Media, so pages have no icon in the browser tab. Choose another in Site Settings.",
   "export.report.missingLogo":

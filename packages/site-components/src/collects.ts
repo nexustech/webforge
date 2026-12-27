@@ -16,6 +16,8 @@ export type Collects =
       readonly what: "signup";
       /** The field holding the address the sign-up posts to. */
       readonly addressField: string;
+      /** The field holding what the service calls the email address: for it to read, not visitors. */
+      readonly emailNameField?: string | undefined;
       readonly when?: When | undefined;
     };
 

@@ -55,6 +55,20 @@ describe("buttons without a link (#1256)", () => {
     ]);
   });
 
+  it("passes a button that isn't drawn: a Header's switched off, a Hero's behind its sign-up", () => {
+    const site = testSite([
+      testNode("Hero", "signup", { under: "signup", buttonLabel: "Book", buttonLink: "" }),
+    ]);
+    const header = (button: boolean) => [
+      testNode("Header", "header", { button, buttonLabel: "Call us", buttonLink: "" }),
+    ];
+
+    site.layout.header = header(false);
+    expect(findIn(buttonLinksRule, site)).toEqual([]);
+    site.layout.header = header(true);
+    expect(findIn(buttonLinksRule, site)).toMatchObject([{ key: "header/header/buttonLink" }]);
+  });
+
   it("passes a button with a link, one with no text, and a hidden one", () => {
     const site = testSite([
       testNode("Hero", "linked", { buttonLabel: "Book", buttonLink: PAGE_LINK }),

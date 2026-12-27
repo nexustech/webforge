@@ -131,6 +131,8 @@ const OVERLAY_CLASSES: Readonly<Record<OverlayColor, Readonly<Record<Overlay, st
 export function overlayLayer(values: BackgroundValues): {
   readonly layer: string;
   readonly text: string;
+  /** The same as a colour ref, for the boxes on it (`SectionBoxText`). */
+  readonly textColour: "neutral-content" | "base-content";
   /** The overlay's colour as a background, for the section where it has no picture. */
   readonly ground: string;
   /**
@@ -144,6 +146,7 @@ export function overlayLayer(values: BackgroundValues): {
   return {
     layer: OVERLAY_CLASSES[color][opacity],
     text: neutral ? "text-neutral-content" : "text-base-content",
+    textColour: neutral ? "neutral-content" : "base-content",
     ground: neutral ? "bg-neutral" : "bg-base-100",
     button: neutral
       ? "[--btn-color:var(--color-neutral-content)] [--btn-fg:var(--color-neutral)]"

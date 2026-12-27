@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { SiteNodes } from "../stories/site-nodes.js";
 
 const meta = {
@@ -256,6 +257,90 @@ export const HeroInset: Story = {
   },
 };
 
+/** A line above the title and a note under the buttons (#1585, #1586). */
+const lines = { eyebrow: "Family bakery since 1982", note: "We reply within a day." };
+
+/** The small lines in each of the Hero's layouts, on the page, reversed and over its image. */
+export const HeroSmallLines: Story = {
+  args: {
+    nodes: [
+      hero("left", { id: "hero-lines-split", ...lines, ...twoButtons }),
+      hero("centre", {
+        id: "hero-lines-centred",
+        variant: "minimal",
+        colors: "inverse",
+        ...lines,
+      }),
+      hero("left", { id: "hero-lines-background", variant: "background", ...lines }),
+      hero("centre", {
+        id: "hero-lines-inset",
+        variant: "background",
+        imageFit: "inset",
+        overlayColor: "base",
+        ...lines,
+      }),
+    ],
+  },
+};
+
+const signUp = {
+  under: "signup",
+  action: "https://example.com/join",
+  consent: "One email a month. Unsubscribe at any time.",
+};
+/** Types an address in every sign-up, so the screenshots show it on its box. */
+const typeAddresses: NonNullable<Story["play"]> = async ({ canvasElement }) => {
+  for (const box of within(canvasElement).getAllByRole("textbox", { name: /Email/ })) {
+    await userEvent.type(box, "sam@example.com");
+  }
+  // Out of the last box, whose caret would blink.
+  await userEvent.tab();
+};
+
+/** An email sign-up in place of the buttons (#1637): beside the image, filled, centred, text only. */
+export const HeroSignUp: Story = {
+  args: {
+    nodes: [
+      hero("left", { id: "hero-signup-split", ...signUp }),
+      hero("left", { id: "hero-signup-half", imageFit: "half", askName: true, ...signUp }),
+      hero("centre", { id: "hero-signup-minimal", variant: "minimal", ...signUp }),
+      hero("left", {
+        id: "hero-signup-wide",
+        variant: "minimal",
+        textWidth: "wide",
+        colors: "inverse",
+        ...signUp,
+      }),
+    ],
+  },
+};
+
+/**
+ * The sign-up over its image (#1637), an address typed in it, in each overlay colour, then on an
+ * inset image: the labels are in the overlay's text colour, what's typed in the page's.
+ */
+export const HeroSignUpOverImage: Story = {
+  args: {
+    nodes: [
+      hero("centre", { id: "hero-signup-neutral", variant: "background", ...signUp }),
+      hero("left", {
+        id: "hero-signup-page",
+        variant: "background",
+        overlayColor: "base",
+        ...signUp,
+      }),
+      hero("left", {
+        id: "hero-signup-inset",
+        variant: "background",
+        imageFit: "inset",
+        askName: true,
+        ...signUp,
+      }),
+    ],
+  },
+  play: typeAddresses,
+};
+
 /** The Hero with text only (2.6). */
 export const HeroMinimal: Story = {
   args: { nodes: [hero("centre", { variant: "minimal", contentWidth: "narrow" })] },
@@ -406,6 +491,23 @@ export const CallToActionBannerReversed: Story = {
 
 /** A Call to action with its button beside the text (2.6). */
 export const CallToActionSplit: Story = { args: { nodes: [callToAction("split", "wide")] } };
+
+/** A note under a Call to action's button (#1585): the banner, reversed, and beside the text. */
+export const CallToActionNote: Story = {
+  args: {
+    nodes: (
+      [
+        ["banner", "page"],
+        ["banner", "inverse"],
+        ["split", "page"],
+      ] as const
+    ).map(([variant, colors]) => {
+      const node = callToAction(variant, "wide", colors);
+      const note = "We reply within a day, and on Saturdays by noon.";
+      return { ...node, props: { ...node.props, id: `cta-note-${variant}-${colors}`, note } };
+    }),
+  },
+};
 
 /** An FAQ: each question opens with the keyboard or a click, without JavaScript. */
 export const Faq: Story = {

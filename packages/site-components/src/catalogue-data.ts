@@ -175,6 +175,7 @@ export const catalogueComponentSchema = z.strictObject({
       z.strictObject({
         what: z.literal("signup"),
         addressField: z.string(),
+        emailNameField: z.string().optional(),
         when: whenSchema.optional(),
       }),
     ])

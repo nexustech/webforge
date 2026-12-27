@@ -434,6 +434,10 @@
     text-transform: uppercase;
     letter-spacing: 0.1em;
   }
+  .wf-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
   section .wf-card {
     background-color: var(--color-base-100);
     border: var(--border) solid var(--color-base-300);
