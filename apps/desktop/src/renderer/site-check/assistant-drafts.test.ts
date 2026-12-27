@@ -127,7 +127,8 @@ describe("Site Check's drafts by the assistant (#873)", () => {
       if (page === undefined) throw new Error("no home page");
       const props = { id: "words", title: "Kind words", text: "<p>Since 2015.</p>", showText };
       page.doc.content = [{ type: "Testimonials", props }];
-      return draftRequestFor({ kind: "description", pageId: home }, site, siteLibrary)?.page.text;
+      const request = draftRequestFor({ kind: "description", pageId: home }, site, siteLibrary);
+      return request?.kind === "description" ? request.page.text : undefined;
     };
     expect(text(false)).toBe("Kind words");
     expect(text(true)).toBe("Kind words\nSince 2015.");
