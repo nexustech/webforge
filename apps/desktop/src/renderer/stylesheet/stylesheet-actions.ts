@@ -3,7 +3,7 @@ import { anchorFrom, type NodeAdvanced, type SiteDoc, siteToSnapshot } from "@we
 import { appearanceClassGroups } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
-import type { ItemCssApi } from "../editor/item-css.js";
+import { type ItemCssApi, imageSizes } from "../editor/item-css.js";
 import { elementName } from "../editor/labels.js";
 import { classesOfHtml, siteSelectors } from "../editor/site-css.js";
 
@@ -161,7 +161,7 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   if (groups.length === 0) return { refused: refusal("stylesheet.move.nothing") };
   const answer = await api.itemHtml({
     snapshot: siteToSnapshot(site, new Map()),
-    sizes: {},
+    sizes: imageSizes(site),
     pageId,
     nodeId: target.id,
   });

@@ -264,7 +264,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     const { promoted } =
       components === undefined
         ? { promoted: undefined }
-        : pageHeadings([page.composed().content], (type) => components[type]);
+        : pageHeadings([page.composed().content], (type) => components[type], parts.drawing);
     if (parts.pageHeading === promoted) return;
     const doc = canvasDocument();
     const typing = doc?.activeElement as HTMLElement | null | undefined;
@@ -668,6 +668,9 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
     setDrawings(drawing) {
       changeContext({ parts: withParts(parts, { drawing }) });
+      // What one drew may have a heading, or nothing to show.
+      followPageHeading();
+      followPageFoot();
     },
 
     setPreviews(previews) {

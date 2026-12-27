@@ -206,17 +206,20 @@ export const unpublishedLinksRule: CheckRule = {
 
 /**
  * An image placed on a page that was deleted from Media (F-ED-5): the export leaves it out, with a
- * warning, so the page has a gap there.
+ * warning, so the page has a gap there. One of the site's own components left out for having nothing
+ * else to show counts too (#2163), as the deleted image is why; what's inside one doesn't.
  */
 export const missingImagesRule: CheckRule = {
   id: "missingImages",
   level: "should",
+  leftOut: true,
   check: (input) => {
     const found: Finding[] = [];
     eachFieldValue(input, ["media"], (placed) => {
       const image = imageValueSchema.safeParse(placed.value);
       if (!image.success) return;
-      if (mediaItem(input.site.media, image.data.mediaId)?.kind !== "image") {
+      const isGone = mediaItem(input.site.media, image.data.mediaId)?.kind !== "image";
+      if (isGone && !placed.ancestors.some((node) => leftOutBy(input.catalogue, node))) {
         found.push({ key: fieldKey(placed), place: elementPlace(placed) });
       }
     });

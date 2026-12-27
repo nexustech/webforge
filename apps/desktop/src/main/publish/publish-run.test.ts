@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { ownDrawingKey, type PublishDestination, pageId, type SiteDoc } from "@webforge/model";
-import { testComponent, testNode } from "@webforge/model/testing";
+import { testComponent, testImage, testNode } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishJob, PublishOutcome } from "../../shared/export-worker-protocol.js";
 import { publishChannels } from "../../shared/ipc/publish.js";
-import type { DrawnForBuild } from "../component-view/site-drawings.js";
+import { type DrawnForBuild, drawOwnComponents } from "../component-view/site-drawings.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { type ClosableWindow, createFlushOnClose } from "../flush-on-close.js";
@@ -328,6 +328,36 @@ describe("Publish (4.5, ADR 0018)", () => {
       expect(texts).not.toContain("draft");
       expect(sources).toEqual({ [card.id]: TRUSTED });
       expect(jobOf(runner).drawings).toEqual(DRAWN);
+    });
+
+    it("draws one with the picture chosen for it, and without one gone from Media", async () => {
+      const framed = testComponent("photocard0000000", {
+        place: "section",
+        fields: { photo: { kind: "media", label: "Photo" } },
+        defaults: {},
+      });
+      const cake = testImage("cake");
+      const placed = (id: string) =>
+        testNode(framed.type, `${id}photo0000000`, { photo: { mediaId: id } });
+      const site = publishable((made) => {
+        made.components[framed.id] = { ...framed, source: TRUSTED };
+        made.media[cake.id] = cake;
+        made.pages[made.homePageId]?.doc.content.push(placed("cake"), placed("gone"));
+      });
+      const html = (props: object) =>
+        "photo" in props && props.photo ? "<p>One</p>" : "<p>No</p>";
+      const drawOwn: PublishRunDeps["drawOwn"] = (shown, sources, options) =>
+        drawOwnComponents(shown, sources, {
+          ...options,
+          draw: async (_, props) => ({ status: "drawn", html: html(props) }),
+        });
+      const { publish, runner } = handlers({ site, drawOwn });
+
+      expect(await publish()).toMatchObject({ status: "published" });
+      expect(jobOf(runner).drawings).toEqual({
+        [ownDrawingKey(framed, placed("cake").props)]: { html: "<p>One</p>" },
+        [ownDrawingKey(framed, {})]: { html: "<p>No</p>" },
+      });
     });
 
     it("gives no code its owner hasn't trusted to be drawn", async () => {

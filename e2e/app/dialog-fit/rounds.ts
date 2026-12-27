@@ -35,6 +35,11 @@ export type Round = {
   readonly changes: boolean;
   /** Whether only dialogs are opened, not menus or panels. */
   readonly dialogsOnly?: true;
+  /**
+   * Whether it opens nothing, and checks the title bar at every width it folds at instead (#2475):
+   * `round.ts`' `checkTitleBarWidths`.
+   */
+  readonly titleBarOnly?: true;
 };
 
 export const ROUNDS: readonly Round[] = [
@@ -146,5 +151,19 @@ export const ROUNDS: readonly Round[] = [
     theme: "dark",
     rules: [2, 3, 4, 6, 9, 10],
     changes: false,
+  },
+  // The title bar alone, at 1440 × 900 and then at each side of every width something in it folds
+  // at (#2475): the rounds above draw it at 960, 1093, 1229, 1280 and 1366 px, and it ran under
+  // the window's own buttons at widths between and above them.
+  {
+    name: "1440 × 900, the title bar, Dark",
+    slug: "1440-bar",
+    width: 1440,
+    height: 900,
+    zoom: 1,
+    theme: "dark",
+    rules: [6],
+    changes: false,
+    titleBarOnly: true,
   },
 ];

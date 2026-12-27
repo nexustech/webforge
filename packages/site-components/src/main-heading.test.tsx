@@ -1,12 +1,22 @@
-import type { NodeDoc } from "@webforge/model";
+import { type NodeDoc, ownDrawingKey } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
+import { catalogueWith, drawnForBuild } from "./catalogue-data.js";
 import { type HeadingKind, mainHeadingsOf, pageHeadings } from "./main-heading.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
+import { sanitizeStoredRichText } from "./rich-text-html.js";
 import type { RenderContext } from "./schema.js";
+import { withStoredComponents } from "./stored-component.js";
 import { PageHeadingHere, SectionTitle } from "./typography.js";
+
+// As it is, and counting how often it's asked.
+vi.mock("./rich-text-html.js", async (original) => {
+  const real = await original<typeof import("./rich-text-html.js")>();
+  return { ...real, sanitizeStoredRichText: vi.fn(real.sanitizeStoredRichText) };
+});
 
 /** `<h1>` start tags in `html`. */
 const h1s = (html: string) => html.match(/<h1[\s>]/gi)?.length ?? 0;
@@ -342,5 +352,101 @@ describe("heading levels under the page's main heading (#1922)", () => {
         new RegExp(`<${LEVEL[size]} class="[^"]*${LOOK[size]}[^"]*">Explore</${LEVEL[size]}>`),
       );
     }
+  });
+});
+
+describe("a main heading one of the site's own components drew (C5, #2163)", () => {
+  const own = testComponent("banner0000000000", { place: "section" });
+  const drawings = {
+    [ownDrawingKey(own, { text: "Cakes" })]: { html: '<h1 class="p-2">Cakes</h1>' },
+    [ownDrawingKey(own, { text: "Buns" })]: { html: "<h2>Buns</h2>" },
+    [ownDrawingKey(own, { text: "" })]: { html: "<h1></h1>" },
+    // Its title cleared, with more to show: an empty one is no heading of the page's.
+    [ownDrawingKey(own, { text: "Tea" })]: { html: '<h1 class="p-2"> <b></b></h1><p>Tea</p>' },
+    [ownDrawingKey(own, { text: "Logo" })]: {
+      html: '<h1><img src="data:image/png;base64,AA=="></h1>',
+    },
+    [ownDrawingKey(own, { text: "Pies" })]: { problem: "code" as const },
+    // In a button that goes nowhere, which a website leaves out.
+    [ownDrawingKey(own, { text: "Order" })]: { html: '<p>Tarts</p><a class="btn"><h1>Go</h1></a>' },
+  };
+  const library = withStoredComponents(siteLibrary, [own], drawnForBuild(drawings));
+  const page = (text: string): NodeDoc[] => [
+    testNode("TextSection", "t", { title: "Our story" }),
+    testNode(own.type, "own", { text }),
+  ];
+
+  it("is the page's, so no section's title is made one", () => {
+    const html = (text: string) =>
+      renderPage({ header: [], content: page(text), footer: [] }, library, EDITOR_RENDER_CONTEXT)
+        .main;
+    expect(html("Cakes")).toMatch(/<h2[^>]*>Our story[\s\S]*<h1 class="p-2">Cakes/);
+    expect(h1s(html("Cakes"))).toBe(1);
+    expect(html("Buns")).toMatch(/<h1[^>]*>Our story/);
+    expect(html("Order")).toMatch(/<h1[^>]*>Our story[\s\S]*Tarts/);
+    expect(h1s(html("Order"))).toBe(1);
+    expect(html("Tea")).toMatch(/<h1[^>]*>Our story/);
+  });
+
+  it("is counted alike by the build's list, Site Check's catalogue and the canvas", () => {
+    const canvas = withStoredComponents(siteLibrary, [own]);
+    const kinds = catalogueWith([own], drawnForBuild(drawings));
+    for (const [text, count] of [
+      ["Cakes", 1],
+      ["Buns", 0],
+      ["", 0],
+      ["Pies", 0],
+      ["Order", 0],
+      ["Tea", 0],
+      ["Logo", 1],
+    ] as const) {
+      const found = { own: count, promoted: count === 0 ? "t" : undefined };
+      const drawing = drawings[ownDrawingKey(own, { text })];
+      expect(
+        pageHeadings([page(text)], (type) => library.components[type]),
+        text,
+      ).toEqual(found);
+      expect(
+        pageHeadings([page(text)], (type) => kinds[type]),
+        text,
+      ).toEqual(found);
+      expect(
+        pageHeadings(
+          [page(text)],
+          (type) => canvas.components[type],
+          (id) => (id === "own" ? drawing : undefined),
+        ),
+        text,
+      ).toEqual(found);
+    }
+    // A picture in its place counts, as a logo's does, and one not chosen doesn't.
+    const framed = testComponent("framed0000000000", {
+      fields: { photo: { kind: "media", label: "Photo" } },
+      defaults: {},
+    });
+    const kind = withStoredComponents(siteLibrary, [framed]).components[framed.type];
+    const drawn = { html: '<h1><img data-wf-field="photo"></h1><p>Hi</p>' };
+    expect(kind?.drawnHeadings?.({ photo: { mediaId: "logo" } }, drawn)).toBe(1);
+    expect(kind?.drawnHeadings?.({}, drawn)).toBe(0);
+    // Not drawn yet, nothing is said of it.
+    expect(pageHeadings([page("Cakes")], (type) => canvas.components[type]).own).toBe(0);
+  });
+
+  it("cleans a rich text no more often for a thousand of them than for one", () => {
+    const text = testComponent("titled0000000000", {
+      fields: { blurb: { kind: "richtext", label: "Text" } },
+      defaults: {},
+    });
+    const kind = withStoredComponents(siteLibrary, [text]).components[text.type];
+    const cleanings = (headings: number) => {
+      const heading = '<h1><div data-wf-field="blurb"></div></h1>';
+      const drawn = { html: `<p>Hi</p>${heading.repeat(headings)}` };
+      vi.mocked(sanitizeStoredRichText).mockClear();
+      expect(kind?.drawnHeadings?.({ blurb: "<p></p>" }, drawn)).toBe(0);
+      return vi.mocked(sanitizeStoredRichText).mock.calls.length;
+    };
+
+    expect(cleanings(1)).toBeGreaterThan(0);
+    expect(cleanings(1_000)).toBe(cleanings(1));
   });
 });

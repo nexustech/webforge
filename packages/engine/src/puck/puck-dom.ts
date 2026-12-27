@@ -35,6 +35,12 @@ export const EXAMPLE_ATTRIBUTE = "data-webforge-example";
  */
 export const NOT_READY_CLASS = "wf-not-ready";
 
+/**
+ * Marks one of the site's own components that shows only the canvas's hints, for a picture or a
+ * link not chosen yet (#2163): a build leaves it out, so it's no section of the page's.
+ */
+export const LEFT_OUT_ATTRIBUTE = "data-webforge-left-out";
+
 /** The class the canvas gives the page's drop zone, its list of sections (config.tsx). */
 export const SECTIONS_ZONE_CLASS = "wf-sections";
 
@@ -43,9 +49,10 @@ export const SECTIONS_ZONE_CLASS = "wf-sections";
  * (`themeCss`'s `evenSections`): each section is in a wrapper of Puck's in the page's drop zone,
  * and only wrappers of a shown section count, never one hidden in Layers (which the export leaves
  * out) or Puck's place for a dragged one. Nor one of the site's own components with nothing to
- * show, whose notice (`NOT_READY_CLASS`) isn't a section: a build leaves it out (C5, #2163).
+ * show, whose notice (`NOT_READY_CLASS`) isn't a section, or only hints ({@link
+ * LEFT_OUT_ATTRIBUTE}): a build leaves it out (C5, #2163).
  */
-export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}]))) > section`;
+export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}], [${LEFT_OUT_ATTRIBUTE}]))) > section`;
 
 /** dnd-kit's placeholder for the element being dragged, where it would drop. */
 const DND_PLACEHOLDER = "[data-dnd-placeholder]";

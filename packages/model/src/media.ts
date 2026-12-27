@@ -128,6 +128,10 @@ export function mediaItem(
 ): MediaMeta | undefined {
   return isKeyOf(media, id) ? media[id] : undefined;
 }
+/** Whether a site's `media` has the picture `id`: false once it's deleted from Media. */
+export const hasPicture = (media: Readonly<Record<MediaId, MediaMeta>>, id: string): boolean =>
+  mediaItem(media, id)?.kind === "image";
+
 /** An image in Media. */
 export type ImageMeta = z.infer<typeof imageMetaSchema>;
 /** A downloadable file in Media. */

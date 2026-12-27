@@ -75,6 +75,7 @@ export {
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
   componentDescriptorSchema,
+  gonePictures,
   isStoredComponentType,
   type OwnDrawing,
   type OwnDrawingProblem,
@@ -86,6 +87,7 @@ export {
   type StoredComponent,
   storableComponent,
   storedComponentType,
+  withoutGonePictures,
 } from "./components.js";
 export { cssVariablesUsed } from "./css-variables.js";
 export { csvRecords } from "./csv.js";
@@ -252,6 +254,7 @@ export {
   FILE_MIME_TYPES,
   fileNameSchema,
   focalPointSchema,
+  hasPicture,
   IMAGE_MIME_TYPES,
   imageChangeOf,
   imageValueSchema,

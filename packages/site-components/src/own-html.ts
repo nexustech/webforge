@@ -15,6 +15,12 @@ import {
  */
 export const HOLE_ATTRIBUTE = "data-wf-field";
 
+/**
+ * The field a picture or a link with nothing chosen names, which none can be called:
+ * `@webforge/component`'s `NO_FIELD`, and the same test holds the two equal.
+ */
+export const NO_FIELD = "-";
+
 /** The tag each kind of field's place is: the attribute is kept on no other. */
 export const HOLE_TAGS = { img: "media", a: "link", div: "richtext" } as const;
 

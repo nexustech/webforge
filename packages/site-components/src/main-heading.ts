@@ -1,4 +1,4 @@
-import { isChildList, type NodeDoc } from "@webforge/model";
+import { isChildList, type NodeDoc, type OwnDrawing } from "@webforge/model";
 import { matchesWhen } from "./component-facts.js";
 
 /**
@@ -15,6 +15,9 @@ export type MainHeading = {
 /** `<h1>` start tags in HTML of a component's own. */
 const H1_TAG = /<h1[\s>]/gi;
 
+/** How many main headings, `<h1>`, `html` has. */
+const headingsIn = (html: string): number => html.match(H1_TAG)?.length ?? 0;
+
 /** `text` has words in it, formatting aside. */
 const hasWords = (text: unknown) =>
   typeof text === "string" && text.replace(/<[^>]*>/g, "").trim() !== "";
@@ -29,8 +32,7 @@ export function mainHeadingsOf(
 ): number {
   if (heading === undefined || !matchesWhen(heading.when, values)) return 0;
   const text = values[heading.field];
-  if (heading.html === true)
-    return typeof text === "string" ? (text.match(H1_TAG)?.length ?? 0) : 0;
+  if (heading.html === true) return typeof text === "string" ? headingsIn(text) : 0;
   return hasWords(text) ? 1 : 0;
 }
 
@@ -47,6 +49,13 @@ export type HeadingKind = {
    * large Heading is an `<h2>` in the look of an `<h1>`.
    */
   readonly noMainHeading?: true | undefined;
+  /**
+   * How many an element of one of the site's own components with `props` drew (C5, #2163), from
+   * `drawing`, or what its list was made with: none while neither is known.
+   */
+  readonly drawnHeadings?:
+    | ((props: Readonly<Record<string, unknown>>, drawing?: OwnDrawing) => number)
+    | undefined;
 };
 
 /** A page's main headings, as {@link pageHeadings} finds them. */
@@ -67,14 +76,16 @@ export type PageHeadings = {
 function ownHeadings(
   nodes: readonly NodeDoc[],
   kindOf: (type: string) => HeadingKind | undefined,
+  drawing: ((nodeId: string) => OwnDrawing | undefined) | undefined,
 ): number {
   let count = 0;
   for (const node of nodes) {
     const kind = kindOf(node.type);
     if (node.props.hidden === true || kind?.noMainHeading === true) continue;
     count += mainHeadingsOf(kind?.mainHeading, node.props);
+    count += kind?.drawnHeadings?.(node.props, drawing?.(node.props.id)) ?? 0;
     for (const value of Object.values(node.props)) {
-      if (isChildList(value)) count += ownHeadings(value, kindOf);
+      if (isChildList(value)) count += ownHeadings(value, kindOf, drawing);
     }
   }
   return count;
@@ -86,13 +97,15 @@ function ownHeadings(
  * and, when it has none, the first section shown whose title has words, which writes its title as
  * the page's `<h1>` in the look of a section's title. The one rule the canvas, the export and Site
  * Check all follow, so the heading the canvas draws is the one exported and the one Site Check
- * counts. React-free, so Site Check reads `kindOf` from the catalogue as data.
+ * counts. React-free, so Site Check reads `kindOf` from the catalogue as data. `drawing` is what
+ * each element of the site's own components drew, by its id, where the list doesn't say: the canvas's.
  */
 export function pageHeadings(
   regions: readonly (readonly NodeDoc[])[],
   kindOf: (type: string) => HeadingKind | undefined,
+  drawing?: (nodeId: string) => OwnDrawing | undefined,
 ): PageHeadings {
-  const own = regions.reduce((count, nodes) => count + ownHeadings(nodes, kindOf), 0);
+  const own = regions.reduce((count, nodes) => count + ownHeadings(nodes, kindOf, drawing), 0);
   if (own > 0) return { own, promoted: undefined };
   const titled = regions.flat().find((node) => {
     const field = kindOf(node.type)?.titleField;
