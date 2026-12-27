@@ -47,6 +47,12 @@ const follows = (text: TextOn, place: Exclude<ButtonPlace, "box">): boolean => {
 };
 
 /**
+ * Whether `text` names a colour the site's stylesheet works out for a Background the theme pairs
+ * with none, such as a shade (`on-primary-300`, #2974), whose variable is `--wf-` and the name.
+ */
+const isWorkedOut = (text: string) => text.startsWith("on-");
+
+/**
  * A colour ref as a CSS value; the name of a variable (`--wf-turn`) as that variable, or a plain
  * card's colour where its row gave it none (`cardColours`).
  */
@@ -54,6 +60,7 @@ function colourValue(ref: string, use: "text" | "ground"): string {
   if (ref.startsWith("--")) {
     return `var(${ref},var(--color-${use === "text" ? "base-content" : "base-200"}))`;
   }
+  if (isWorkedOut(ref)) return `var(--wf-${ref})`;
   const colour = parseColorRef(ref);
   if (colour === undefined) return "currentColor";
   const { base, shade } = colour;
@@ -70,7 +77,7 @@ function colourValue(ref: string, use: "text" | "ground"): string {
  */
 function labelOn({ text, on }: TextOn): string {
   if (text === "base-content") return "base-100";
-  const pair = text.replace(/-content$/, "");
+  const pair = isWorkedOut(text) ? text : text.replace(/-content$/, "");
   if (pair !== text) return pair;
   return (parseColorRef(on)?.opacity ?? 100) < FOLLOWED_FROM ? "base-100" : on;
 }

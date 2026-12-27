@@ -1,6 +1,7 @@
 import type { NodeDoc } from "@webforge/model";
 import { ON_GROUND_CLASS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { textAroundKey } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
 import { joinedHeaderOf } from "./joined-header.js";
@@ -8,6 +9,7 @@ import { joinedButtonClasses } from "./on-ground.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
+import { onEveryDevice } from "./text-on-background.js";
 
 // Buttons and marks on a Background someone chose (#2979). That each can be read, at rest and
 // hovered, in every kind of theme, is e2e/export/box-text.spec.ts's.
@@ -140,6 +142,31 @@ describe("a button and a mark straight on a section", () => {
     expect(ground(own)[2]).toBe("[--wf-paper:var(--wf-ground-own-sky)]");
     const faint = section({ lookBackground: "primary/20", lookColor: "[#000000]" }, button());
     expect(ground(faint)[2]).toBe("[--wf-paper:var(--color-base-100)]");
+  });
+
+  it("follow a text colour worked out for a Background the theme has none for (#2974)", () => {
+    const joined = (text: string, on: string) => {
+      const texts = { text, on, by: "background" } as const;
+      const around = onEveryDevice({
+        colour: "background",
+        chosen: false,
+        rest: texts,
+        hovered: texts,
+      });
+      return joinedButtonClasses({ around: textAroundKey(around) })
+        .replaceAll("not-in-data-scrolled:", "")
+        .split(" ")
+        .slice(1);
+    };
+    expect(joined("on-primary-300", "primary-300")).toEqual([
+      "[--wf-ink:var(--wf-on-primary-300)]",
+      "[--wf-paper:var(--wf-color-primary-300)]",
+    ]);
+    // Its name ends as a theme's pair does, but it isn't one.
+    expect(joined("on-base-content", "base-content")).toEqual([
+      "[--wf-ink:var(--wf-on-base-content)]",
+      "[--wf-paper:var(--color-base-content)]",
+    ]);
   });
 
   it("go by the nearest Background, of an element's own or its section's", () => {
