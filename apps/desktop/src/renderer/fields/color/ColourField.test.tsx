@@ -58,7 +58,7 @@ function setUp(
       <ColourField
         id="field-color"
         labelId="label"
-        {...(options.name === undefined ? {} : { name: options.name })}
+        name={options.name ?? "color"}
         field={FIELD}
         value={value}
         onChange={onChange}
@@ -67,9 +67,12 @@ function setUp(
         session={session}
         themeOnly={options.themeOnly}
         toOwn={options.toOwn}
-        textStyles={options.textStyles === undefined ? undefined : () => options.textStyles ?? []}
+        use={
+          options.textStyles === undefined && options.graphic === undefined
+            ? undefined
+            : () => ({ graphic: options.graphic === true, styles: options.textStyles ?? [] })
+        }
         surface={options.surface === undefined ? undefined : () => options.surface as Surface}
-        graphic={options.graphic === undefined ? undefined : () => options.graphic === true}
       />
     </>,
     { wrapper: atLevel(options.level ?? "advanced") },
@@ -350,10 +353,30 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     setUp("accent-100", { surface: light, name: "lookTitleColor" });
     expect(screen.getByText(/Text reads on both ends\.$/)).toBeTruthy();
     cleanup();
+  });
 
-    // A gradient's own colours, and a background on it, aren't text: measured as before.
-    setUp("primary", { surface: gradient, name: "lookGradientTo" });
-    expect(screen.queryByText(/on the gradient/)).toBeNull();
+  it("neither warns of nor offers a shade for a colour that's no text's or drawing's (#2945)", () => {
+    // On the page a background in the same colour is as low as contrast goes.
+    const pale: Surface = { palette: "colors", background: hexToOklch("#f5d0c5") };
+    for (const level of ["simple", "advanced"] as const) {
+      for (const name of [
+        "lookBackground",
+        "lookGradientFrom",
+        "lookGradientTo",
+        "lookBorderColor",
+        "lookHoverColor",
+      ]) {
+        setUp("[#f5d0c5]", { name, level, surface: pale });
+        expect(screen.queryByText(/Hard to/), `${name} in ${level}`).toBeNull();
+        expect(screen.queryByRole("button", { name: /shade/ }), `${name} in ${level}`).toBeNull();
+        cleanup();
+      }
+      // The same colour as text says so, and offers the shade.
+      setUp("[#f5d0c5]", { name: "lookTitleColor", level, surface: pale });
+      expect(screen.getByText(/Hard to read/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: /shade/ })).toBeTruthy();
+      cleanup();
+    }
   });
 
   it("names a suggested colour as people see it", () => {

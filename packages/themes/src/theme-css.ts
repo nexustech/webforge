@@ -1,4 +1,6 @@
 import {
+  CARD_TURN_COLORS,
+  CARD_TURNS_CLASS,
   COLOR_ROLES,
   DEFAULT_THEME,
   type FontRef,
@@ -10,6 +12,7 @@ import {
   TEXT_SIZES,
   TEXT_STYLES,
   type ThemeTokens,
+  TURNED_CARD_CLASS,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
 
@@ -419,6 +422,40 @@ function buttonRules(tokens: ThemeTokens): string[] {
 }
 
 /**
+ * Cards that take the theme's colours in turn (#1641), as utilities, so they're in the stylesheet
+ * only where a page has such a row: a site without one exports as it did.
+ * - The row (`wf-card-turns`) gives each of its cards that takes a turn (`wf-turned-card`) its two
+ *   colours, by its place among them, in {@link CARD_TURN_COLORS}' order. `turningCards` are more
+ *   selectors of such a child of a row, besides the site's own: the canvas's, where the child is
+ *   Puck's wrapper. Each is a rule of its own, so a browser that can't read one keeps the others.
+ * - The card draws in them, whatever card style the theme has (`!important`: `section .wf-card`
+ *   outweighs a class), and so do its links, underlined whatever the theme says, as nothing else
+ *   tells one from the text around it (WCAG 1.4.1). Where nothing gave it colours (an unpublished card on
+ *   the canvas; a browser without `:nth-child(… of …)`), it draws in a plain card's.
+ */
+function cardTurnRules(turningCards: readonly string[]): string[] {
+  const turns = [`.${TURNED_CARD_CLASS}`, ...turningCards].flatMap((card) =>
+    CARD_TURN_COLORS.flatMap((role, index) => [
+      `  & > :nth-child(${CARD_TURN_COLORS.length}n + ${index + 1} of ${card}) {`,
+      `    --wf-turn: var(--color-${role});`,
+      `    --wf-turn-text: var(--color-${role}-content);`,
+      "  }",
+    ]),
+  );
+  return [
+    `@utility ${CARD_TURNS_CLASS} {`,
+    ...turns,
+    "}",
+    `@utility ${TURNED_CARD_CLASS} {`,
+    "  --wf-link-color: currentColor;",
+    "  --wf-link-decoration: underline;",
+    "  background-color: var(--wf-turn, var(--color-base-200)) !important;",
+    "  color: var(--wf-turn-text, var(--color-base-content));",
+    "}",
+  ];
+}
+
+/**
  * What comes in one after another on a Lively theme (5.45, MO-1): the cards of Features, Stats,
  * Team and Testimonials (`wf-card`, in their card layouts) and Pricing's plans, by its own class so
  * a plan doesn't take the theme's card look. A component whose items should stagger joins here.
@@ -551,6 +588,12 @@ export type ThemeCssOptions = {
    * carries the canvas's rules (A19).
    */
   readonly evenSections?: readonly string[];
+  /**
+   * More selectors of a row's child that is a card taking its turn of the theme's colours (#1641),
+   * besides the site's own (`.wf-turned-card`): the canvas's CSS gives the engine's
+   * (`CANVAS_TURNING_CARD`), as {@link evenSections} does, so no export carries it.
+   */
+  readonly turningCards?: readonly string[];
 };
 
 /**
@@ -635,6 +678,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...ownColorValues(tokens, "inverse"),
     "}",
     ...buttonRules(tokens),
+    ...cardTurnRules(options.turningCards ?? []),
     ...styleRules(tokens, [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])]),
   ].join("\n");
 }

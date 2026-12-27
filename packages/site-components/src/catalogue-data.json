@@ -1429,7 +1429,14 @@
         "columns": [],
         "links": [],
         "contentWidth": "full"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "base-200"
+          }
+        }
+      ]
     },
     "FooterColumn": {
       "label": "Footer column",
@@ -3663,6 +3670,31 @@
       "mainHeading": {
         "field": "title"
       },
+      "subtitleField": "text",
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "neutral"
+          },
+          "when": {
+            "variant": "background",
+            "overlayColor": "neutral"
+          }
+        },
+        {
+          "draws": {
+            "ground": "base-100"
+          },
+          "when": {
+            "variant": "background"
+          }
+        },
+        {
+          "draws": {
+            "ground": "base-200"
+          }
+        }
+      ],
       "opensPage": true
     },
     "TextSection": {
@@ -3873,7 +3905,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "TextImage": {
       "label": "Text + Image",
@@ -4103,7 +4136,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "CallToAction": {
       "label": "Call to action",
@@ -4339,7 +4373,27 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text",
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "base-200"
+          },
+          "when": {
+            "variant": "split"
+          }
+        },
+        {
+          "draws": {
+            "ground": "neutral"
+          },
+          "when": {
+            "variant": "banner",
+            "colors": "page"
+          }
+        }
+      ]
     },
     "Faq": {
       "label": "FAQ",
@@ -5338,6 +5392,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "embedsThirdParty": true
     },
     "Map": {
@@ -5574,6 +5629,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "embedsThirdParty": true
     },
     "EmbedVideo": {
@@ -6047,6 +6103,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "showsBusiness": [
         {
           "fact": "hours",
@@ -6306,6 +6363,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "collects": {
         "what": "message"
       }
@@ -6610,10 +6668,18 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "collects": {
         "what": "signup",
         "addressField": "action"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "base-200"
+          }
+        }
+      ]
     },
     "Form": {
       "label": "Form",
@@ -7183,7 +7249,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Feature": {
       "label": "Feature",
@@ -7949,7 +8016,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "TeamMember": {
       "label": "Team member",
@@ -8347,6 +8415,7 @@
         }
       ],
       "titleField": "title",
+      "subtitleField": "text",
       "listsPrices": true
     },
     "PricingPlan": {
@@ -9320,7 +9389,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Stat": {
       "label": "Stat",
@@ -9594,6 +9664,16 @@
       "pictureBehind": [
         {
           "field": "backgroundImage"
+        }
+      ],
+      "ownSurface": [
+        {
+          "draws": {
+            "ground": "neutral"
+          },
+          "when": {
+            "colors": "page"
+          }
         }
       ],
       "expires": {
@@ -10324,7 +10404,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "Step": {
       "label": "Step",
@@ -10749,7 +10830,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "MenuItem": {
       "label": "Dish or drink",

@@ -30,14 +30,12 @@ import {
   SHADED_ROLES,
   type ShadeStep,
   type SiteDoc,
-  type TextStyle,
 } from "@webforge/model";
-import { TEXT_COLOUR_FIELDS } from "@webforge/site-components";
+import { type ColourUse, colourUseOf } from "@webforge/site-components";
 import {
   AA_LARGE,
   contrastNeeded,
   contrastOn,
-  contrastRatio,
   hexOf,
   hexToOklch,
   nearestReadable,
@@ -90,20 +88,16 @@ export type ColourFieldContext = {
    */
   readonly themeOnly?: boolean | undefined;
   /**
-   * The text styles of the element being edited (a Heading's h2, a Text's body; one per device if
-   * they differ), which set how much contrast it needs; the stricter 4.5:1 while none is known.
+   * What the field of this name colours on the element being edited (#2945): text, in which text
+   * styles, or a drawing, which set how much contrast it needs; nothing for a colour that's
+   * neither, such as a background's, which gets no warning. By the name alone while not given.
    */
-  readonly textStyles?: (() => readonly TextStyle[]) | undefined;
+  readonly use?: ((name: string) => ColourUse | undefined) | undefined;
   /**
    * What the element's text is drawn on (#670): a Reversed section's colours, or an Appearance
    * background, rather than the page's; the page's while none is known.
    */
   readonly surface?: (() => Surface) | undefined;
-  /**
-   * Whether the element's colour colours a drawing, not text (an Icon, Social links): graphics
-   * need 3:1 (WCAG 1.4.11), whatever its text styles (#670).
-   */
-  readonly graphic?: (() => boolean) | undefined;
 };
 
 /**
@@ -223,9 +217,9 @@ const FIELD_WORDS: ShortfallWords = {
  * either mode (TC-2, #1219), _Another colour…_: one of the field's own (hex), chosen in the colour
  * picker, which offers the site's other one-off colours, marked off the theme, which theme changes
  * leave as it is; a shade of it that reads is suggested when it doesn't. Below them, a warning
- * when the colour is hard to read on the page (below what WCAG AA
- * asks of text of its size, `contrastNeeded`, or 3:1 of an icon or logo), measured on what the
- * text is drawn on: a Reversed section's colours or an Appearance background (#670); none over a
+ * when the colour is a text's or a drawing's (`use`, #2945) and hard to read on the page (below
+ * what WCAG AA asks of text of its size, `contrastNeeded`, or 3:1 of an icon or logo), measured on
+ * what it is drawn on: a Reversed section's colours or an Appearance background (#670); none over a
  * picture behind the content (a section's background image, a Hero's), whose colours can't be
  * known. Each choice is one change.
  */
@@ -241,9 +235,8 @@ export function ColourField({
   session,
   toOwn,
   themeOnly = false,
-  textStyles,
+  use: colourUse = byName,
   surface: surfaceOfField,
-  graphic: isGraphic,
 }: FieldRendererProps<"color"> & ColourFieldContext) {
   const theme = useDocument(session, (site) => site.theme);
   // Simple mode's warning has no ratio (UI rules §8.3, #1738).
@@ -329,18 +322,18 @@ export function ColourField({
   const surface = surfaceOfField?.() ?? { palette: "colors", background: theme.colors["base-100"] };
   const shown =
     ref === undefined ? undefined : resolveColorRef(theme, formatColorRef(ref), surface.palette);
-  // Text on a gradient, on the end where it's hardest to read (CT-13); its own rows, a background
-  // or a border on it, aren't text.
-  const onGradient =
-    surface.gradient !== undefined && name !== undefined && TEXT_COLOUR_FIELDS.has(name);
+  // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
+  const use = name === undefined ? undefined : colourUse(name);
+  // On a gradient, on the end where it's hardest to read (CT-13).
+  const onGradient = surface.gradient !== undefined;
   /** `color`'s contrast with what it is drawn on, at the chosen opacity. */
-  const ratioOf = (color: Oklch) =>
-    onGradient
-      ? contrastOn(surface, color, shown?.opacity)
-      : contrastRatio(color, surface.background, shown?.opacity);
-  const ratio = shown === undefined || surface.overPicture ? undefined : ratioOf(shown.color);
-  const graphic = isGraphic?.() ?? false;
-  const needed = graphic ? AA_LARGE : contrastNeeded(theme, textStyles?.() ?? []);
+  const ratioOf = (color: Oklch) => contrastOn(surface, color, shown?.opacity);
+  const ratio =
+    use === undefined || shown === undefined || surface.overPicture
+      ? undefined
+      : ratioOf(shown.color);
+  const graphic = use?.graphic === true;
+  const needed = graphic ? AA_LARGE : contrastNeeded(theme, use?.styles ?? []);
   const warning = (() => {
     if (ratio === undefined || ratio >= needed) return undefined;
     // A theme text colour that reads on both ends of a gradient, if one does.
@@ -528,6 +521,9 @@ export function ColourField({
     </div>
   );
 }
+
+/** What a field colours by its name alone, for a kind that isn't known. */
+const byName = (name: string) => colourUseOf(undefined, name, {});
 
 /** No colour declined: for a field that offers none. The same list each time it's read. */
 const NONE: readonly string[] = [];

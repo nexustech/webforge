@@ -36,6 +36,11 @@ export type SiteCssOptions = {
    */
   readonly evenSections?: readonly string[];
   /**
+   * More selectors of a card taking its turn of the theme's colours, besides the exported page's:
+   * the canvas's, for the canvas's CSS only (`themeCss`'s `turningCards`, #1641).
+   */
+  readonly turningCards?: readonly string[];
+  /**
    * The custom properties the site's own `custom.css` reads (6.8, `cssVariablesUsed`): the theme's
    * that no class uses are kept for it, as a look moved to CSS needs them (`--text-xl`).
    */
@@ -117,10 +122,10 @@ export function siteStylesheetSource(
     "@custom-variant wf-waiting (:root[data-wf-animate] &:not([data-wf-shown]));",
     // ...and while it moves in, which its delay applies to, not to later changes.
     "@custom-variant wf-entering (&[data-wf-shown]:not([data-wf-done]));",
-    themeCss(
-      options.theme,
-      options.evenSections === undefined ? {} : { evenSections: options.evenSections },
-    ),
+    themeCss(options.theme, {
+      ...(options.evenSections === undefined ? {} : { evenSections: options.evenSections }),
+      ...(options.turningCards === undefined ? {} : { turningCards: options.turningCards }),
+    }),
     keptVariablesRule(options.keptVariables ?? []),
     // The accent font's files only when something is set in it (3.22, C8).
     fontFaces(
