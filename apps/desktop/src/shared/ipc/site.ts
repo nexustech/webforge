@@ -115,7 +115,7 @@ export type ExportFailure = (typeof EXPORT_FAILURES)[number];
  * name.
  * `place`: the Header or Footer it's in, said once for the pages that show it, `page` then "" (#2791).
  */
-export const exportWarningSchema = z.strictObject({
+const exportWarningSchema = z.strictObject({
   code: z.enum([
     "broken-link",
     "missing-image",
