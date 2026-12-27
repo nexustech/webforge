@@ -69,6 +69,9 @@
  *   a phone number (`tel:`) or a place on the same page (`#prices`): any other address is taken out.
  * - **It's styled with Tailwind CSS and daisyUI class names.** The site's theme gives the colours:
  *   `bg-primary` is the brand colour, and `text-primary-content` the text that reads on it.
+ *   A box of its own in a page colour (`bg-base-100`, `bg-base-200` or `bg-base-300`) needs
+ *   `text-base-content` with it: without it, its text takes the section's colour, which may not
+ *   read there.
  * - **Lists and tables are whole:** every `<li>` is in a `<ul>` or `<ol>`, every row and cell in a
  *   `<table>`, and all a table shows in a cell or its `<caption>`. A component that starts with an
  *   `<li>` or a `<td>` isn't shown, wherever it's put: wrap it in a `<ul>`, or in a `<table>` with its
