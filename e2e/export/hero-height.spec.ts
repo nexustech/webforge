@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { HERO_HEIGHT_SITE } from "./sites/hero-height.js";
-import { expect, openSite, test } from "./test.js";
+import { expect, openSite, test, untilStill } from "./test.js";
 
 // A Whole screen Hero (HH-4) on an exported site, opened from disk: it fills the window under a
 // Header with its own band, and the whole window with the Header joined to it. With an Announcement
@@ -23,31 +23,10 @@ const placed = (page: Page) =>
     };
   });
 
-/**
- * Waits until the page stops moving: the Hero starts at the same place twice, 300 ms apart. What's
- * above it can still grow after the page loads (in CI, by 8 px in macOS WebKit and 21 px in Linux
- * WebKit, the fonts' load not settling it), and the Hero follows, so a size read earlier changes. Synchronous reads only:
- * an awaited promise never settles in Firefox with JavaScript off.
- */
-const settled = (page: Page) => {
-  let last = Number.NaN;
-  return expect
-    .poll(
-      async () => {
-        const now = (await placed(page)).heroTop;
-        const still = now === last;
-        last = now;
-        return still;
-      },
-      { intervals: [300] },
-    )
-    .toBe(true);
-};
-
 /** Opens the exported page in `folder`, once it has stopped moving. */
 const open = async (page: Page, folder: string) => {
   await openSite(page, HERO_HEIGHT_SITE, `${folder}/index.html`);
-  await settled(page);
+  await untilStill(async () => (await placed(page)).heroTop);
 };
 
 for (const [width, height] of [
@@ -110,7 +89,7 @@ for (const [width, height] of [
 
       // The next page, with the bar closed already: the same from the start.
       await page.reload();
-      await settled(page);
+      await untilStill(async () => (await placed(page)).heroTop);
       await expect.poll(async () => (await placed(page)).heroBottom).toBeCloseTo(height, 0);
       const next = await placed(page);
       expect(next.barShown).toBe(false);

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { descriptionsOf, shownReasonsIn } from "../../testing.js";
+import { descriptionsOf, focusByKey, shownReasonsIn } from "../../testing.js";
 import { QUIET_CONTROL_CLASSES } from "../ui/row-actions.js";
 import { EditPanel, hasBuiltInRenderer } from "./edit-panel.js";
 import type { EditPanelField } from "./edit-panel-types.js";
@@ -732,9 +732,9 @@ describe("EditPanel", () => {
     await user.unhover(summary);
     await user.keyboard("{Escape}");
     // On the keyboard's focus of its row, and gone as the focus leaves it.
-    cut.focus();
+    focusByKey(cut);
     expect((await screen.findByRole("tooltip")).textContent).toBe(LONG);
-    fits.focus();
+    focusByKey(fits);
     await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
   });
 

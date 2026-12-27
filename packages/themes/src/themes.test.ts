@@ -800,7 +800,7 @@ describe("themeCss (2.1)", () => {
         const reversed = `[data-theme="${INVERSE_THEME}"] {`;
         const site = themeCss(theme);
         const daisy = (name: string) => `@plugin "daisyui/theme" {\n  name: "${name}";`;
-        const values = themeValuesCss(theme);
+        const values = themeValuesCss(theme, []);
         const sheets = [
           {
             page: [...block(site, daisy(theme.preset)), ...block(site, page)],
