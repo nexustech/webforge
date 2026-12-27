@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@webforge/editor-ui";
+import { focusByKey } from "@webforge/editor-ui/testing";
 import { ArchiveRestoreIcon, HistoryIcon, SquarePlusIcon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -236,7 +237,7 @@ describe("ShellLayout", () => {
     /** The tooltip `control` shows on the keyboard's focus. */
     async function tooltipOf(control: HTMLElement): Promise<string | null> {
       await act(async () => {
-        control.focus();
+        focusByKey(control);
       });
       await screen.findByRole("tooltip");
       return document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? null;
@@ -730,7 +731,7 @@ describe("ShellLayout", () => {
       const tab = left.getByRole("tab", { name: "Version History" });
 
       await act(async () => {
-        tab.focus();
+        focusByKey(tab);
       });
 
       // It shows the name over the purpose, and describes the tab by the purpose alone: the
