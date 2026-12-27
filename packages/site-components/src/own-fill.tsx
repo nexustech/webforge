@@ -274,8 +274,10 @@ export function fillHoles(
     hint === undefined || hint === null
       ? undefined
       : renderToStaticMarkup(<span className={BUTTON_HINT}>{hint}</span>);
-  const shown = replaceDeadButtons(html, (button) =>
-    hinted === undefined ? "" : `${button}${hinted}`,
-  );
+  const shown = replaceDeadButtons(html, (button, isField) => {
+    if (hinted === undefined) return "";
+    // A link the component wrote itself has no field in the Edit panel to choose it in.
+    return isField ? `${button}${hinted}` : button;
+  });
   return shown.replace(TAG, (_, name: string, text: string, end = "") => fill(name, text, end));
 }

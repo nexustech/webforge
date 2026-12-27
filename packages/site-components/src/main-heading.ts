@@ -16,7 +16,7 @@ export type MainHeading = {
 const H1_TAG = /<h1[\s>]/gi;
 
 /** How many main headings, `<h1>`, `html` has. */
-export const headingsIn = (html: string): number => html.match(H1_TAG)?.length ?? 0;
+const headingsIn = (html: string): number => html.match(H1_TAG)?.length ?? 0;
 
 /** `text` has words in it, formatting aside. */
 const hasWords = (text: unknown) =>

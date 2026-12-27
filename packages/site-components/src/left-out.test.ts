@@ -65,6 +65,11 @@ describe("leftOutBy (#2791)", () => {
 
     expect(by("cake")).toBeUndefined();
     expect(by("gone")).toBe("empty");
+    // A picture shows nowhere in a button that isn't there.
+    const inButton = { html: '<a class="btn"><img data-wf-field="photo"></a>' };
+    const cake = { photo: { mediaId: "cake" } };
+    const catalogue = catalogueWith([card], () => () => inButton);
+    expect(leftOutBy(catalogue, testNode(card.type, "n", cake))).toBe("empty");
   });
 
   it("says the same by the editor's list, its catalogue and main's, for every component", () => {

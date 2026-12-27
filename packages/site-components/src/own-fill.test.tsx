@@ -173,19 +173,32 @@ describe("a link in a component's drawing (#2163)", () => {
   });
 
   it("isn't on the website as a button while it's empty, and is greyed on the canvas (#1256)", () => {
-    const button = '<a class="btn btn-primary">Go <b>now</b></a>';
+    const button = '<a data-wf-field="-" class="btn btn-primary">Go <b>now</b></a>';
     const elementHint = (missing: string) => `[${missing}]`;
     expect(filled(`<p>Hi</p>${button}<p>Bye</p>`)).toBe("<p>Hi</p><p>Bye</p>");
     expect(filled(button)).toBe("empty");
     expect(filled(button, {}, { elementHint })).toMatch(
       /^<a class="btn[^"]* btn-disabled" aria-disabled="true">.*<\/a><span class="[^"]+">\[buttonLink\]<\/span>$/,
     );
+    // One the component wrote itself has no field to choose a link in, whatever it had written.
+    for (const own of ['<a class="btn">Go</a>', '<a href="https://x.example" class="btn">Go</a>']) {
+      expect(filled(own, {}, { elementHint })).toBe(
+        '<a class="btn btn-disabled" aria-disabled="true">Go</a>',
+      );
+      expect(filled(own)).toBe("empty");
+    }
     // Its link just cleared, before the component is drawn again.
     expect(filled(LINK, { more: "" })).toContain('aria-disabled="true"');
     // One that goes somewhere stays, and so does a link inside a button, which the cleaning parts.
     const mail = '<a href="mailto:x@example.com" class="btn">Mail</a>';
     expect(filled(`${button}${mail}`)).toBe(mail);
     expect(filled('<a class="btn">Go <a>in</a> now</a><p>Bye</p>')).toBe("<a>in</a> now<p>Bye</p>");
+    // Deeper, the cleaning leaves it there: the button goes with all that's in it, and no more.
+    const deep = `<a class="btn"><div><div>Go ${mail}</div></div></a>`;
+    expect(filled(`<p>Hi</p>${deep}<p>Bye</p>`)).toBe("<p>Hi</p><p>Bye</p>");
+    expect(filled(`<a class="card"><div>${button}Hi</div></a>`)).toBe(
+      '<a class="card"><div>Hi</div></a>',
+    );
   });
 });
 

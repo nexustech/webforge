@@ -354,6 +354,11 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
     [ownDrawingKey(own, { text: "Cakes" })]: { html: '<h1 class="p-2">Cakes</h1>' },
     [ownDrawingKey(own, { text: "Buns" })]: { html: "<h2>Buns</h2>" },
     [ownDrawingKey(own, { text: "" })]: { html: "<h1></h1>" },
+    // Its title cleared, with more to show: an empty one is no heading of the page's.
+    [ownDrawingKey(own, { text: "Tea" })]: { html: '<h1 class="p-2"> <b></b></h1><p>Tea</p>' },
+    [ownDrawingKey(own, { text: "Logo" })]: {
+      html: '<h1><img src="data:image/png;base64,AA=="></h1>',
+    },
     [ownDrawingKey(own, { text: "Pies" })]: { problem: "code" as const },
     // In a button that goes nowhere, which a website leaves out.
     [ownDrawingKey(own, { text: "Order" })]: { html: '<p>Tarts</p><a class="btn"><h1>Go</h1></a>' },
@@ -373,6 +378,7 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
     expect(html("Buns")).toMatch(/<h1[^>]*>Our story/);
     expect(html("Order")).toMatch(/<h1[^>]*>Our story[\s\S]*Tarts/);
     expect(h1s(html("Order"))).toBe(1);
+    expect(html("Tea")).toMatch(/<h1[^>]*>Our story/);
   });
 
   it("is counted alike by the build's list, Site Check's catalogue and the canvas", () => {
@@ -384,6 +390,8 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
       ["", 0],
       ["Pies", 0],
       ["Order", 0],
+      ["Tea", 0],
+      ["Logo", 1],
     ] as const) {
       const found = { own: count, promoted: count === 0 ? "t" : undefined };
       const drawing = drawings[ownDrawingKey(own, { text })];
@@ -404,6 +412,15 @@ describe("a main heading one of the site's own components drew (C5, #2163)", () 
         text,
       ).toEqual(found);
     }
+    // A picture in its place counts, as a logo's does, and one not chosen doesn't.
+    const framed = testComponent("framed0000000000", {
+      fields: { photo: { kind: "media", label: "Photo" } },
+      defaults: {},
+    });
+    const kind = withStoredComponents(siteLibrary, [framed]).components[framed.type];
+    const drawn = { html: '<h1><img data-wf-field="photo"></h1><p>Hi</p>' };
+    expect(kind?.drawnHeadings?.({ photo: { mediaId: "logo" } }, drawn)).toBe(1);
+    expect(kind?.drawnHeadings?.({}, drawn)).toBe(0);
     // Not drawn yet, nothing is said of it.
     expect(pageHeadings([page("Cakes")], (type) => canvas.components[type]).own).toBe(0);
   });

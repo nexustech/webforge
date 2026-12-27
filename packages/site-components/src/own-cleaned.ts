@@ -7,7 +7,14 @@ import {
 } from "@webforge/model";
 import { kindIn } from "./component-facts.js";
 import { placedValue } from "./drawn-values.js";
-import { classesIn, cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS, looseTagIn } from "./own-html.js";
+import {
+  classesIn,
+  cleanOwnHtml,
+  HOLE_ATTRIBUTE,
+  HOLE_TAGS,
+  looseTagIn,
+  NO_FIELD,
+} from "./own-html.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned and after: cleaning runs
@@ -42,24 +49,50 @@ const SHOWS_WITHOUT_TEXT = new RegExp(
   "i",
 );
 
-/** A link in cleaned HTML, which never has one in another: its attributes, and all of it. */
-const LINK = /<a(\s[^>]*)?>[\s\S]*?<\/a>/gi;
+/** A link's tag in cleaned HTML, opening or closing, and its attributes. */
+const LINK_TAG = /<(\/?)a(\s[^>]*)?>/gi;
+
+/** The place of a link with nothing chosen, which a component's own `<a>` hasn't. */
+const NOT_CHOSEN = ` ${HOLE_ATTRIBUTE}="${NO_FIELD}"`;
 
 /** Whether `classes` make a button of a link: daisyUI's `btn`. */
 export const isButton = (classes: string): boolean => /(?:^|\s)btn(?:\s|$)/.test(classes);
 
+/** Whether a link with `attributes` is a button that goes nowhere: no address, nor a place for one. */
+const isDeadButton = (attributes: string): boolean =>
+  isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
+  !/\shref="/i.test(attributes) &&
+  (attributes.includes(NOT_CHOSEN) || !attributes.includes(` ${HOLE_ATTRIBUTE}="`));
+
 /**
- * `html`, cleaned, with `write` in place of each button that goes nowhere: with no address, nor a
- * place for one (#2163). A website has none, as it has no Button without its link (#1256).
+ * `html`, cleaned, with `write` in place of each button that goes nowhere (#2163): a website has
+ * none, as it has no Button without its link (#1256). `isField` is whether its link is one of the
+ * component's fields, so there to choose. The cleaning can leave a link deep in another, so a
+ * button ends at its own closing tag, not the first: what's left has every tag closed too.
  */
-export const replaceDeadButtons = (html: string, write: (button: string) => string): string =>
-  html.replace(LINK, (link, attributes = "") =>
-    isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
-    !/\shref="/i.test(attributes) &&
-    !attributes.includes(` ${HOLE_ATTRIBUTE}="`)
-      ? write(link)
-      : link,
-  );
+export function replaceDeadButtons(
+  html: string,
+  write: (button: string, isField: boolean) => string,
+): string {
+  let written = "";
+  let from = 0;
+  let button: { readonly start: number; readonly isField: boolean; open: number } | undefined;
+  for (const { 0: tag, 1: closing, 2: attributes = "", index } of html.matchAll(LINK_TAG)) {
+    if (button === undefined) {
+      if (closing !== "" || !isDeadButton(attributes)) continue;
+      button = { start: index, isField: attributes.includes(NOT_CHOSEN), open: 1 };
+      continue;
+    }
+    button.open += closing === "" ? 1 : -1;
+    if (button.open > 0) continue;
+    const end = index + tag.length;
+    written += html.slice(from, button.start);
+    written += write(html.slice(button.start, end), button.isField);
+    from = end;
+    button = undefined;
+  }
+  return written + html.slice(from);
+}
 
 /** `html`, cleaned, as a website has it: without its buttons that go nowhere. */
 export const withoutDeadButtons = (html: string): string => replaceDeadButtons(html, () => "");
@@ -146,6 +179,8 @@ export function nothingIn(
   props: Readonly<Record<string, unknown>>,
 ): "values" | "empty" | undefined {
   const placed = placedIn(html, def, props);
+  // What a website has of it: neither what's in a button that goes nowhere, nor a place in one.
+  const shown = withoutDeadButtons(html);
   let length = html.length;
   for (const { kind, value } of placed) {
     if (value === undefined) continue;
@@ -153,10 +188,32 @@ export function nothingIn(
     if (kind === "media") length += PICTURE_LENGTH;
   }
   if (length > OWN_FILLED_MAX) return "values";
-  // A link alone is nothing to see: what's in it is the component's own.
-  const isFilled = placed.some(({ kind, value }) => kind !== "link" && value !== undefined);
-  return isFilled || !isEmpty(withoutDeadButtons(html)) ? undefined : "empty";
+  if (!isEmpty(shown)) return undefined;
+  return isFilled(shown === html ? placed : placedIn(shown, def, props)) ? undefined : "empty";
 }
+
+/** Whether a picture or a text goes in one of `placed`: a link's words are the component's own. */
+const isFilled = (placed: ReturnType<typeof placedIn>): boolean =>
+  placed.some(({ kind, value }) => kind !== "link" && value !== undefined);
+
+/** A main heading in cleaned HTML, and what's in it. */
+const MAIN_HEADING = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/gi;
+
+/**
+ * How many main headings a website has of `html`, what an element of `def` with `props` drew,
+ * cleaned: each `<h1>` with words or a picture in it, as an empty one is no heading of the page's.
+ */
+export const headingsShownIn = (
+  html: string,
+  def: OwnFields,
+  props: Readonly<Record<string, unknown>>,
+): number =>
+  [...withoutDeadButtons(html).matchAll(MAIN_HEADING)].filter(
+    ([, inside = ""]) =>
+      plainText(inside) !== "" ||
+      /<img\s[^>]*?\bsrc="[^"]/i.test(inside) ||
+      isFilled(placedIn(inside, def, props)),
+  ).length;
 
 /** Why `drawing`, of an element of `def` with `props`, shows nothing: {@link nothingIn}, or its own problem. */
 export function nothingShownBy(

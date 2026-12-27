@@ -13,8 +13,8 @@ import {
 import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
 import type { MayBeLeftOut } from "./left-out.js";
-import { type HeadingKind, headingsIn } from "./main-heading.js";
-import { cleanedDrawing, nothingShownBy, withoutDeadButtons } from "./own-cleaned.js";
+import type { HeadingKind } from "./main-heading.js";
+import { cleanedDrawing, headingsShownIn, nothingShownBy } from "./own-cleaned.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /**
@@ -151,7 +151,9 @@ export function drawnHeadingsOf(
   return (props, drawing = drawingOf?.(props)) => {
     if (drawing === undefined) return 0;
     const shown = cleanedDrawing(drawing);
-    const count = "html" in shown ? headingsIn(withoutDeadButtons(shown.html)) : 0;
-    return count === 0 || nothingShownBy(data, drawing, props) !== undefined ? 0 : count;
+    if ("problem" in shown || !shown.html.includes("<h1")) return 0;
+    // Asked first, as it holds what's put in its places to the limit.
+    if (nothingShownBy(data, drawing, props) !== undefined) return 0;
+    return headingsShownIn(shown.html, data, props);
   };
 }

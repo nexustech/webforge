@@ -81,7 +81,13 @@ export {
   navigationFor,
   pageLinksFor,
 } from "./navigation.js";
-export { cleanedDrawing, OWN_CLASSES_MAX, OWN_DRAWING_MAX, OWN_FILLED_MAX } from "./own-cleaned.js";
+export {
+  cleanedDrawing,
+  OWN_CLASSES_MAX,
+  OWN_DRAWING_MAX,
+  OWN_FILLED_MAX,
+  withoutDeadButtons,
+} from "./own-cleaned.js";
 export {
   type FilledDrawing,
   filledDrawing,
