@@ -67,7 +67,8 @@ function Dots({ siteText }: { readonly siteText: SiteText }) {
  * The markup `webforge.js`'s "carousel" behaviour reads, around any children, each child a slide
  * (#1646): a named region, the buttons' row, the strip that swipes and scrolls by itself without
  * the script, and the line that says which slide shows. A component that draws it names the
- * behaviour in its `behaviours`.
+ * behaviour in its `behaviours`. The strip clips what's in it, so a menu that opens inside a slide
+ * would be cut at its edge.
  *
  * Called, not drawn as `<CarouselFrame>`: a component's Appearance and Advanced options go on its
  * output's root element, and are dropped when the root is another component.
@@ -149,10 +150,11 @@ export function carouselFrame({
           <StrokeIcon path={NEXT_ICON} />
         </button>
       </div>
-      {/* Focusable, so the keyboard can scroll it without the script too. */}
+      {/* Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
+          names hidden in its slides: they'd widen the page (#2973). */}
       {/* biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls. */}
       <div
-        className={`flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto${change === "fade" ? ` ${FADING_CLASSES}` : ""}`}
+        className={`relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto${change === "fade" ? ` ${FADING_CLASSES}` : ""}`}
         data-wf-carousel-track=""
         role="group"
         aria-label={siteText("siteText.slides")}
