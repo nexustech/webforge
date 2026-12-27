@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createOwnDrawings } from "../editor/own-drawings.js";
 import { OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
 import { editorContextForTest } from "../testing/editor-context.js";
-import { registriesForTest } from "../testing/fixtures.js";
+import { registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
 import { ownThemesForTest } from "../testing/theme-fixtures.js";
 import { editPanelArea } from "./area.js";
@@ -20,7 +20,7 @@ describe("editPanelArea (#668)", () => {
           OwnDrawings,
           createOwnDrawings({
             draw: vi.fn(),
-            session: registries.session,
+            session: sessionWith(),
             sessionId: () => "",
             onTrusted: () => () => undefined,
             onSpoiled: () => () => undefined,
