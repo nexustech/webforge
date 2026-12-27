@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { HERO_IMAGE_FIT_SITE, type HeroFit } from "./sites/hero-image-fit.js";
-import { expect, openSite, test } from "./test.js";
+import { expect, openSite, test, untilStill } from "./test.js";
 
 // How a Hero's image fits (#1587, #1588) on an exported site, opened from disk: filling its half of
 // the section to the window's edge, above the text on a phone, below a Header joined to it; and
@@ -25,7 +25,6 @@ const placed = (page: Page) =>
       })(),
       after: box(".site-text-section h2"),
       width: document.documentElement.clientWidth,
-      window: window.innerHeight,
       sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
@@ -33,18 +32,7 @@ const placed = (page: Page) =>
 /** Opens `folder`'s page, once the script has measured its Header and the Hero has its height. */
 async function open(page: Page, folder: HeroFit) {
   await openSite(page, HERO_IMAGE_FIT_SITE, `${folder}/index.html`);
-  let last = Number.NaN;
-  await expect
-    .poll(
-      async () => {
-        const { bottom } = (await placed(page)).section;
-        const still = bottom === last;
-        last = bottom;
-        return still;
-      },
-      { intervals: [300] },
-    )
-    .toBe(true);
+  await untilStill(async () => (await placed(page)).section.bottom);
   return placed(page);
 }
 

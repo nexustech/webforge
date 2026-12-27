@@ -1,23 +1,20 @@
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import type { NodeDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import { blackPng, sampleSite } from "@webforge/test-utils";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
 /** The title each Hero has: a long one, in the language with the longest words. */
 const TITLE = "Geschwindigkeitsbegrenzungen für Handwerksbäckereien";
 
-const hero = (props: Readonly<Record<string, unknown>>): NodeDoc => ({
-  type: "Hero",
-  props: {
-    id: "hero",
+const hero = (props: Readonly<Record<string, unknown>>) =>
+  testNode("Hero", "hero", {
     title: TITLE,
     text: "Sourdough, cakes and pastries.",
     alignment: "left",
     image: { mediaId: "photo", alt: "Loaves" },
     ...props,
-  },
-});
+  });
 
 const half = { variant: "split", imageFit: "half" };
 const inset = { variant: "background", imageFit: "inset" };
@@ -46,17 +43,18 @@ export const HERO_IMAGE_FIT_SITE: FixtureSite = {
     const [home] = sample.pages;
     const [header, ...rest] = sample.layout.header;
     if (home === undefined || header === undefined) throw new Error("The fixture site has no home");
-    const after: NodeDoc = {
-      type: "TextSection",
-      props: { id: "story", title: "Our story", text: "<p>Since 1998.</p>", contentWidth: "wide" },
-    };
+    const after = testNode("TextSection", "story", {
+      title: "Our story",
+      text: "<p>Since 1998.</p>",
+      contentWidth: "wide",
+    });
+    // Small, so each export makes one file of it: only where it shows is checked here.
+    const data = blackPng(600, 400);
     for (const [folder, [background, props]] of Object.entries(VARIANTS)) {
       const pages = await exportThroughPipeline(
         {
           ...sample,
-          media: [
-            { id: "photo", name: "photo", mimeType: "image/png", data: blackPng(1500, 1000) },
-          ],
+          media: [{ id: "photo", name: "photo", mimeType: "image/png", data }],
           documents: [],
           layout: {
             ...sample.layout,

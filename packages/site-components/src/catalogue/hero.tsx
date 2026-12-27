@@ -15,6 +15,7 @@ import {
 import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import { ButtonLink, SectionLead, SectionTitle } from "../typography.js";
 import { imageSizes, widen } from "./column-layouts.js";
+import { IMAGE_SHAPE } from "./image-shapes.js";
 
 /** How wide a Hero's picture beside its text is at most, at any content width: `max-w-xl`. */
 const BESIDE_PX = 576;
@@ -72,7 +73,7 @@ const INSET_SIZES = "(min-width: 1024px) calc(100vw - 48px), calc(100vw - 32px)"
 /** Taller than most Heroes that fit their content, in pixels, which {@link halfSizes} asks for. */
 const HALF_FIT_PX = 640;
 /** An image above its text on a phone: its width ÷ its height, `aspect-4/3`. */
-const PHONE_RATIO = 4 / 3;
+const PHONE_RATIO = IMAGE_SHAPE.landscape.ratio;
 
 /**
  * The `sizes` of an image that fills its half (#1587), its own shape `ratio`: cropped to fill a
@@ -158,6 +159,8 @@ function heroMinHeight(height: HeroHeight, floored: boolean, place: HeroPlace): 
 
 /** Where the Hero's text sits on its picture, from top to bottom (HH-6). */
 const HERO_TEXT_PLACES = ["middle", "bottom"] as const;
+const textPlaceClass = (place: (typeof HERO_TEXT_PLACES)[number]) =>
+  place === "bottom" ? "items-end" : "items-center";
 
 /**
  * How wide the Hero's title and text are (#1631): Narrow, a reading width, as every Hero's was;
@@ -299,7 +302,10 @@ const hero = defineSection({
     { draws: { ground: "base-200" } },
   ],
   // Its padding is round its text (#1587, #1588): the image reaches past it.
-  paddedColumn: (values) => ["half", "inset"].includes(heroImageFit(values) ?? ""),
+  paddedColumn: (values) => {
+    const fit = heroImageFit(values);
+    return fit === "half" || fit === "inset";
+  },
   frame: (values, place) => {
     const fit = heroImageFit(values);
     const behind = values.variant === "background";
@@ -312,7 +318,7 @@ const hero = defineSection({
     if (fit === "inset") return `flex bg-base-100 ${tall}`;
     if (fit === "half") return `relative flex flex-col overflow-hidden bg-base-200 ${tall}`.trim();
     if (behind) {
-      return `relative flex ${tall} ${values.textPlace === "bottom" ? "items-end" : "items-center"} justify-center overflow-hidden ${overlayLayer(values).ground}`;
+      return `relative flex ${tall} ${textPlaceClass(values.textPlace)} justify-center overflow-hidden ${overlayLayer(values).ground}`;
     }
     if (values.variant === "minimal") {
       return tall === "" ? "bg-base-200" : `flex items-center bg-base-200 ${tall}`;
@@ -452,7 +458,7 @@ const hero = defineSection({
       // A card with the page round it (#1588): it holds the section's padding, round its text.
       return (
         <div
-          className={`${PADDED_COLUMN_CLASS} relative m-4 flex min-w-0 grow ${values.textPlace === "bottom" ? "items-end" : "items-center"} justify-center overflow-hidden rounded-box lg:m-6 ${overlay.ground} ${sectionPadding(values.padding)}`}
+          className={`${PADDED_COLUMN_CLASS} relative m-4 flex min-w-0 grow ${textPlaceClass(values.textPlace)} justify-center overflow-hidden rounded-box lg:m-6 ${overlay.ground} ${sectionPadding(values.padding)}`}
         >
           {drawn}
         </div>

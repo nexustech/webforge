@@ -148,12 +148,8 @@ export function hiddenFieldsOf(
     if (from === undefined) continue;
     // A parent's values come with its defaults; an element's own may not (`HidingParent`).
     const defaults = of === "parent" ? {} : component.defaults;
-    if (
-      unless === undefined
-        ? matchesWhen(when, from, defaults)
-        : !matchesWhen(unless, from, defaults)
-    )
-      hidden.add(name);
+    const matches = matchesWhen(when ?? unless, from, defaults);
+    if (matches === (unless === undefined)) hidden.add(name);
   }
   const fields = component.fields ?? {};
   // A section's text under its title, only while its switch is on (#2966, `OPTIONAL_TEXT_FIELDS`).
