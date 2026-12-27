@@ -200,7 +200,7 @@ export function App({
                         />
                         {/* Advanced mode's mark while it's on, beside the other mode (UR-9). */}
                         <AdvancedModeMark />
-                        <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+                        <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
                         {/* One Panels menu while the title bar is narrow (#1195). */}
                         <div className={titleBarFolds.panelButtons.whole}>
                           <CommandButton
@@ -221,7 +221,7 @@ export function App({
                         <div className={titleBarFolds.panelsMenu.whole}>
                           <PanelsMenu />
                         </div>
-                        <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+                        <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
                       </>
                     }
                   />

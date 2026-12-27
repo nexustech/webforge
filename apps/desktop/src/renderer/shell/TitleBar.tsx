@@ -97,7 +97,7 @@ export function TitleBar({
       {...{ [REGION_ATTRIBUTE]: "" }}
       // As tall as the native window controls, whatever the type scale makes a rem (#484).
       style={{ height: TITLE_BAR_HEIGHT }}
-      className="@container/title-bar flex shrink-0 items-center gap-1 border-b border-border-strong bg-titlebar pr-[max(calc(100vw-env(titlebar-area-x,0px)-env(titlebar-area-width,100vw)),4px)] pl-[max(env(titlebar-area-x,0px),4px)] select-none [-webkit-app-region:drag]"
+      className="@container/title-bar flex shrink-0 items-center gap-0.5 border-b border-border-strong bg-titlebar pr-[max(calc(100vw-env(titlebar-area-x,0px)-env(titlebar-area-width,100vw)),4px)] pl-[max(env(titlebar-area-x,0px),4px)] select-none [-webkit-app-region:drag]"
     >
       {/* The window's heading for screen readers; the window title says the same. */}
       <h1 className="sr-only">{t("app.name")}</h1>

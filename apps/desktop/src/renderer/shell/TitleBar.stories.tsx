@@ -227,7 +227,7 @@ const MODES = (
   <>
     <ModeToggle mode="design" onModeChange={noop} />
     <AdvancedModeMark />
-    <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+    <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
   </>
 );
 
@@ -305,7 +305,7 @@ const panelTools = (level: EditorLevel) => (
     <div className={TITLE_BAR_FOLDS[level].panelsMenu.whole}>
       <PanelsMenu />
     </div>
-    <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+    <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
   </>
 );
 
@@ -667,8 +667,8 @@ export const SaveStatusesAt1366: Story = {
 };
 
 /**
- * Each in a 960 px window with Design | Content and the panel buttons: its mark, all three as wide
- * (#2515). Drawn as wide as the room between the window's own buttons.
+ * Each in a 960 px window with Design | Content and the panel buttons: still in words, the site's
+ * name whole beside them (#2515). Drawn as wide as the room between the window's own buttons.
  */
 export const SaveStatusesAt960: Story = {
   tags: ["wide-window"],
@@ -681,7 +681,10 @@ export const SaveStatusesAt960: Story = {
   ),
 };
 
-/** Each on a 1024 px screen with the interface's text at 125%, the least room there is (#2515). */
+/**
+ * Each on a 1024 px screen with the interface's text at 125%, the least room there is, and a long
+ * site name: its mark, all three as wide (#2515).
+ */
 export const SaveStatusesAt1024Text125: Story = {
   tags: ["wide-window"],
   render: () => (
@@ -689,6 +692,7 @@ export const SaveStatusesAt1024Text125: Story = {
       commands={EVERYTHING}
       tools={panelTools("simple")}
       width={1024 - WINDOW_CONTROLS_PX}
+      siteName={LONG_NAMES.site}
       textZoom={1.25}
     />
   ),

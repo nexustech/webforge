@@ -6,9 +6,10 @@ import type { EditorLevel } from "@webforge/editor-ui";
 //
 // Each width is the bar's ROOM: its container, the header, less its padding, so it's what's between
 // the window's own controls (137 px of them on Windows at 100%, macOS's traffic lights on the
-// left). One number then serves every system and text size. They were measured with every optional
-// control showing and Site Check at "99 to fix · 99 tips", and `e2e/app/dialog-fit`'s "1440-bar"
-// round checks the bar on each side of every one.
+// left). One number then serves every system and text size, as long as Linux has room by it: its
+// type is the widest. They were measured with every optional control showing and Site Check at "99 to
+// fix · 99 tips", and `e2e/app/dialog-fit`'s "1440-bar" round checks the bar on each side of every
+// one, and prints what's spare there.
 //
 // Two rows aren't here, as their words' length varies: the save status's words, then Site Check's
 // tips, are measured (`TitleBar.tsx`). They fold before everything below where they don't fit, and
@@ -34,17 +35,17 @@ const PHONE_CUE = {
     folded: "flex @min-[1299px]/title-bar:hidden",
   },
   advanced: {
-    from: 1360,
-    whole: "hidden @min-[1360px]/title-bar:flex",
-    folded: "flex @min-[1360px]/title-bar:hidden",
+    from: 1374,
+    whole: "hidden @min-[1374px]/title-bar:flex",
+    folded: "flex @min-[1374px]/title-bar:hidden",
   },
 } as const satisfies Record<EditorLevel, TitleBarFold>;
 
 /** "Advanced" to its icon (#1749): in Simple mode there's no mark. */
 const ADVANCED_MARK = {
-  from: 1200,
-  whole: "hidden @min-[1200px]/title-bar:flex",
-  folded: "flex @min-[1200px]/title-bar:hidden",
+  from: 1208,
+  whole: "hidden @min-[1208px]/title-bar:flex",
+  folded: "flex @min-[1208px]/title-bar:hidden",
 } as const satisfies TitleBarFold;
 
 /**

@@ -172,7 +172,7 @@ function Window({
             tools={
               <>
                 <ModeToggle mode="design" onModeChange={noop} />
-                <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+                <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
                 <CommandButton commandId={COMMAND_IDS.toggleLeftPanels} icon={<PanelLeftIcon />} />
                 <CommandButton commandId={COMMAND_IDS.toggleDrawer} icon={<PanelBottomIcon />} />
                 <CommandButton
