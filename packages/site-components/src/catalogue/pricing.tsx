@@ -215,9 +215,10 @@ function usePlanMark(
     const shape = IMAGE_SHAPE.landscape;
     const drawn =
       layout === "list"
-        ? { className: "size-16 shrink-0", sizes: "64px" }
+        ? { className: "size-16", sizes: "64px", place: "shrink-0" }
         : {
             className: `${shape.classes} w-full`,
+            place: undefined,
             // A single plan as wide as its section has it as wide as one of three.
             sizes: cardPictureSizes({
               across: [
@@ -234,6 +235,8 @@ function usePlanMark(
         {...picture}
         sizes={drawn.sizes}
         className={`${drawn.className} rounded-box object-cover`}
+        // The element beside the name, so long text there can't squeeze the image in it.
+        pictureClassName={drawn.place}
         shaped
       />
     );

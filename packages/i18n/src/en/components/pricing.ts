@@ -29,7 +29,8 @@ export const pricing = {
   "field.onePlanWide": "Full width for one plan",
   "field.onePlanWide.help":
     "A single plan is as wide as the section, with what's included beside its price.",
-  "field.onePlanWide.unavailable": "For a single plan only: this section has more than one.",
+  "field.onePlanWide.unavailable":
+    "This section has more than one plan: remove or unpublish the others to use this.",
   "field.highlightStyle": "Highlighted plan",
   "field.highlightStyle.help":
     "Reversed shows it in your theme's opposite colours: dark on a light page, light on a dark one.",
