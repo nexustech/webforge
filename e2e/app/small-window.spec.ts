@@ -141,7 +141,7 @@ test("shows the menus' titles again in a wide window, all of it fitting (#1166)"
   // The narrowest with them, Site Check's whole count at its widest beside them: nothing over
   // anything else or cut off, though with nothing to spare on Linux, whose type is wider (30 px on
   // Windows, 0 on Linux).
-  await expectTitleBarFits("99 to fix · 99 tips", 1280, 0);
+  await expectTitleBarFits("99 to fix", 1280, 0, "99 to fix · 99 tips");
 });
 
 /**
@@ -178,9 +178,6 @@ for (const [zoom, screen] of [
   });
 }
 
-/** The title bar's width from which its phone preview cue shows its words and Stop (#1438). */
-const PHONE_CUE_WORDS = 1440;
-
 // The window's least is 960 px times the text size (#1195): at 125%, 1200 px, or a 1024 px
 // screen's width, the smallest the title bar is drawn at.
 for (const [width, height, zoom] of [
@@ -211,15 +208,10 @@ for (const [width, height, zoom] of [
     // Advanced mode's mark beside Design | Content, at every width (UR-9).
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await expect(banner.getByRole("button", { name: "Advanced", exact: true })).toBeVisible();
-    const words = banner.getByRole("button", { name: "Stop Phone Preview" });
+    // Its icon at each of these: its words need a wider bar (dialog-fit's 1440-bar round).
     const icon = banner.getByRole("button", { name: "Phone preview on" });
-    if (css >= PHONE_CUE_WORDS) {
-      await expect(words).toBeVisible();
-      await expect(icon).toBeHidden();
-    } else {
-      await expect(icon).toBeVisible();
-      await expect(words).toBeHidden();
-    }
+    await expect(icon).toBeVisible();
+    await expect(banner.getByRole("button", { name: "Stop Phone Preview" })).toBeHidden();
     for (const count of ["99 to fix", "99 tips", "No problems"]) {
       // The narrowest, with Site Check's widest short count beside the cue: nothing over anything
       // else or cut off, though with less than the usual room to spare (1.6 px on Windows).
@@ -228,20 +220,18 @@ for (const [width, height, zoom] of [
     await expect(banner.getByRole("button", { name: "Publish" })).toHaveText("Publish");
 
     // The icon opens the dialog for the preview as it is, with Stop, which stops it.
-    if (css < PHONE_CUE_WORDS) {
-      await icon.click();
-      await expect(
-        dialog.getByRole("img", { name: "QR code of the preview's address" }),
-      ).toBeVisible();
-      await dialog.getByRole("button", { name: "Stop Phone Preview" }).click();
-      await expect(dialog).toHaveCount(0);
-      await expect(icon).toHaveCount(0);
-    }
+    await icon.click();
+    await expect(
+      dialog.getByRole("img", { name: "QR code of the preview's address" }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Stop Phone Preview" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(icon).toHaveCount(0);
   });
 }
 
-// New and Open fold into the Menu's File below 960 px, or below 1024 px while Advanced mode's mark
-// takes room in the bar (#1749): Simple, the default, keeps them in a 1000 px bar.
+// New and Open fold into the Menu's File sooner while Advanced mode's mark takes room in the bar
+// (#1749; title-bar-folds.ts): Simple, the default, keeps them in a 1000 px bar.
 test("keeps New and Open in a 1000 px title bar in Simple mode, and folds them in Advanced (#1749)", async ({
   app,
 }) => {
@@ -289,14 +279,20 @@ test("folds the panel buttons into one Panels menu in a narrow title bar, ticked
 });
 
 /**
- * Checks the title bar with Site Check showing `count` ({@link titleBarLayout}): nothing over
+ * Checks the title bar with Site Check showing `count`, or `whole` where that has room
+ * ({@link titleBarLayout}): nothing over
  * anything else or cut off, nothing in the window controls' area, and `spare` px or more to spare.
  */
-async function expectTitleBarFits(count: string, width: number, spare = 4): Promise<void> {
+async function expectTitleBarFits(
+  count: string,
+  width: number,
+  spare = 4,
+  whole = count,
+): Promise<void> {
   // Measured again until it settles: on Linux, the window controls' overlay reports the title
   // bar's room for the window's size before a resize for a moment after it.
   await expect(async () => {
-    const layout = await titleBarLayout(page, count);
+    const layout = await titleBarLayout(page, count, whole);
     console.log(
       `[work] ${width} px title bar, "${count}": Publish ends at ${layout.publishRight.toFixed(1)} of ${layout.room} px, ${(layout.searchWidth - 140).toFixed(1)} px to spare`,
     );

@@ -3,7 +3,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
-import { useFitLevel } from "./toolbar-fit.js";
+import { type FitOptions, useFitLevel } from "./toolbar-fit.js";
 
 /**
  * A toolbar fitted by {@link useFitLevel}, with a control showing each of `texts`, and its level
@@ -127,5 +127,37 @@ describe("useFitLevel (#2488)", () => {
     act(() => rerender(<Toolbar texts={["Home"]} shown="176" />));
 
     expect(getByRole("toolbar").dataset.level).toBe("0");
+  });
+});
+
+describe("useFitLevel with a measure of its own (#2514)", () => {
+  /** A bar measured by `measure`, folding one thing. */
+  function Bar({ measure }: { readonly measure: FitOptions["measure"] }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const level = useFitLevel(ref, 1, { measure });
+    return <div ref={ref} role="toolbar" data-level={level} />;
+  }
+
+  it("goes by it, not by the toolbar's own widths", () => {
+    setUp();
+    // The toolbar's own widths say it fits: something in it shrank.
+    const { getByRole } = render(<Bar measure={() => ({ width: 100, content: 130 })} />);
+    expect(getByRole("toolbar").dataset.level).toBe("1");
+  });
+
+  it("starts afresh as its layout changes: what one needed says nothing of the next", () => {
+    const observers = setUp();
+    const size = { width: 100, content: 200, layout: "wide" };
+    const { getByRole } = render(<Bar measure={() => size} />);
+    const bar = getByRole("toolbar");
+    expect(bar.dataset.level).toBe("1");
+
+    // Narrower, and needing less there: 90 px would never do for the 200 it needed.
+    Object.assign(size, { width: 90, content: 80 });
+    observers.resize(bar);
+    expect(bar.dataset.level).toBe("1");
+    size.layout = "narrow";
+    observers.resize(bar);
+    expect(bar.dataset.level).toBe("0");
   });
 });

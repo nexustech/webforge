@@ -12,6 +12,7 @@ import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandRegistry, createCommandRegistry } from "./commands.js";
 import { TitleBar } from "./TitleBar.js";
+import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
 import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 /** About {appName}, as the window's shell registers it (#2008). */
@@ -33,7 +34,11 @@ function renderTitleBar(
   render(
     <CommandRegistryProvider registry={registry}>
       <TooltipProvider>
-        <TitleBar siteName="Bloom Bakery" saveStatus={<span>Saved</span>} searchHelp={searchHelp} />
+        <TitleBar
+          siteName="Bloom Bakery"
+          saveStatus={() => <span>Saved</span>}
+          searchHelp={searchHelp}
+        />
         <WindowDialogs registry={aboutDialog(registry)} />
       </TooltipProvider>
     </CommandRegistryProvider>,
@@ -47,7 +52,7 @@ describe("TitleBar", () => {
     render(
       <CommandRegistryProvider registry={createCommandRegistry()}>
         <TooltipProvider delayDuration={0}>
-          <TitleBar siteName={name} saveStatus={<span>Saved</span>} />
+          <TitleBar siteName={name} saveStatus={() => <span>Saved</span>} />
         </TooltipProvider>
       </CommandRegistryProvider>,
     );
@@ -101,10 +106,10 @@ describe("TitleBar", () => {
     });
     renderTitleBar(registry);
 
-    // Two menu bars, one shown at a time by the title bar's width: the titles from 1280 px.
+    // Two menu bars, one shown at a time by the title bar's room.
     const [wide, narrow] = screen.getAllByRole("menubar", { name: "App menu" });
-    expect(wide?.className).toContain("hidden @min-[1280px]/title-bar:flex");
-    expect(narrow?.className).toContain("@min-[1280px]/title-bar:hidden");
+    expect(wide?.className).toContain(TITLE_BAR_FOLDS.simple.menus.whole);
+    expect(narrow?.className).toContain(TITLE_BAR_FOLDS.simple.menus.folded);
     expect(
       within(wide as HTMLElement)
         .getAllByRole("menuitem")
@@ -131,7 +136,7 @@ describe("TitleBar", () => {
     expect(within(banner).getByText("Saved")).toBeTruthy();
   });
 
-  it("folds New and Open below 960 px, and below 1024 px with Undo's steps below 900 px only in Advanced (#1749)", () => {
+  it("folds New and Open, then Undo's steps, as each mode's list says (#1749, #2475)", () => {
     // The widths are the bar's container queries, which happy-dom doesn't apply: the classes say.
     const folds = (level: EditorLevel) => {
       const registry = createCommandRegistry();
@@ -151,14 +156,32 @@ describe("TitleBar", () => {
       cleanup();
       return found;
     };
-    expect(folds("simple")).toEqual({
-      newAndOpen: "hidden @min-[960px]/title-bar:contents",
-      undoSteps: "contents",
-    });
-    expect(folds("advanced")).toEqual({
-      newAndOpen: "hidden @min-[1024px]/title-bar:contents",
-      undoSteps: "hidden @min-[900px]/title-bar:contents",
-    });
+    for (const level of ["simple", "advanced"] as const) {
+      const { newAndOpen, undoSteps } = TITLE_BAR_FOLDS[level];
+      expect(folds(level)).toEqual({ newAndOpen: newAndOpen.whole, undoSteps: undoSteps.whole });
+    }
+  });
+
+  it("has the save status and the AI apps after Redo, so neither moves Undo (#2846)", () => {
+    const registry = createCommandRegistry();
+    registry.register({ id: COMMAND_IDS.undo, label: "Undo", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.redo, label: "Redo", run: vi.fn() });
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <TooltipProvider>
+          <TitleBar
+            siteName="Bloom Bakery"
+            undoSteps={<button type="button">Steps</button>}
+            saveStatus={() => <button type="button">Status</button>}
+            aiStatus={<button type="button">AI</button>}
+          />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
+    const names = within(screen.getByRole("banner"))
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(names.slice(0, 5)).toEqual(["Undo", "Steps", "Redo", "Status", "AI"]);
   });
 
   it("shows no button for a command nobody has registered, as on the start screen (#1009)", () => {
@@ -181,14 +204,14 @@ describe("TitleBar", () => {
     registry.register({ id: COMMAND_IDS.publish, label: "Publish…", run: vi.fn() });
     renderTitleBar(registry);
 
-    // Its container: the names show from 1180 px, by a container query.
-    expect(screen.getByRole("banner").parentElement?.className).toContain("@container/title-bar");
+    // Itself the container, so what folds goes by its room between the window's controls (#2475).
+    expect(screen.getByRole("banner").className).toContain("@container/title-bar");
     for (const name of ["Preview", "Export", "Publish"]) {
       const button = screen.getByRole("button", { name });
       expect(button.textContent).toBe(name);
       // Publish's at every width; Preview's and Export's while it's wide (#1166).
       expect(within(button).getByText(name).className).toBe(
-        name === "Publish" ? "" : "hidden @min-[1180px]/title-bar:inline",
+        name === "Publish" ? "" : TITLE_BAR_FOLDS.simple.words.whole,
       );
       expect(button.className.includes("bg-primary")).toBe(name === "Publish");
     }
@@ -229,9 +252,11 @@ describe("TitleBar", () => {
     renderTitleBar(registry);
 
     const button = screen.getByRole("button", { name: "Site Check: 12 to fix · 23 tips" });
-    expect(within(button).getByText("12 to fix").className).toBe("@min-[1180px]/title-bar:hidden");
+    expect(within(button).getByText("12 to fix").className).toBe(
+      TITLE_BAR_FOLDS.simple.words.folded,
+    );
     expect(within(button).getByText("12 to fix · 23 tips").className).toBe(
-      "hidden @min-[1180px]/title-bar:inline",
+      TITLE_BAR_FOLDS.simple.words.whole,
     );
 
     // Nothing shorter to say: the one count, at every width.

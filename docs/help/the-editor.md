@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # The editor
@@ -12,16 +12,16 @@ updated: 2026-12-26
 When a site is open, the editor fills the window, and the window's title names the site, as the taskbar and the window switcher show it.
 
 - **Title bar:**
-  - the menus, **File**, **Edit**, **View**, **Site** and **Help** (on a Mac they're in the menu bar at the top of the screen). **Site** holds what sets up the whole site: **Site Settings…**, **Show Theme Tab**, **Theme Studio…** and, in Advanced mode, **Stylesheet**; then **Site Check** and **Version History**, which open their panels. Each menu lists its items in groups. **File:** opening a site; saving a version or a copy; previewing, exporting and publishing; settings; closing. **View:** searching commands and moving about the window; the panels, with **Undo History**; the device and outlines; zoom; the interface's size; appearance and modes. **Edit:** undo, the clipboard, arranging, notes and find, with three submenus between them: **Style**, **Select** and **Shared Section**. Point at a submenu, or press the right arrow key on it, to open it; the left arrow key closes it. In a window narrower than about 1280 px, the menus fold into one **Menu** button, three lines, to leave room for the rest: click it, then the menu you want, which opens beside it with the same items;
-  - **New** and **Open**;
-  - whether your work is saved: _Saved_, _Saving…_, or that a save failed;
+  - the menus, **File**, **Edit**, **View**, **Site** and **Help** (on a Mac they're in the menu bar at the top of the screen). **Site** holds what sets up the whole site: **Site Settings…**, **Show Theme Tab**, **Theme Studio…** and, in Advanced mode, **Stylesheet**; then **Site Check** and **Version History**, which open their panels. Each menu lists its items in groups. **File:** opening a site; saving a version or a copy; previewing, exporting and publishing; settings; closing. **View:** searching commands and moving about the window; the panels, with **Undo History**; the device and outlines; zoom; the interface's size; appearance and modes. **Edit:** undo, the clipboard, arranging, notes and find, with three submenus between them: **Style**, **Select** and **Shared Section**. Point at a submenu, or press the right arrow key on it, to open it; the left arrow key closes it. In a window narrower than about 1250 px, the menus fold into one **Menu** button, three lines, to leave room for the rest: click it, then the menu you want, which opens beside it with the same items;
+  - **New** and **Open**. When the window is short of room, they're in the **File** menu only: in Advanced mode, narrower than about 1300 px;
   - **Undo** and **Redo**;
+  - whether your work is saved: _Saved_, _Saving…_ or _Not saved_, or its mark alone where there's no room for the words (see [Saving](saving-and-backups.md#saving));
   - the command search;
   - the **Design | Content** switch;
-  - in [Advanced mode](#simple-and-advanced-mode), **Advanced**, or in a window narrower than about 1280 px its icon, angle brackets: click it to choose **Use Simple Mode**;
+  - in [Advanced mode](#simple-and-advanced-mode), **Advanced**, or in a window narrower than about 1350 px its icon, angle brackets: click it to choose **Use Simple Mode**;
   - buttons to show or hide the side panels and the bottom panel;
-  - while your phone can open the preview, **Phone preview on** with **Stop**, or, in a window narrower than about 1440 px, a screen sending out waves, with a green dot: click it to see the [phone preview](preview.md#on-your-phone)'s code again and to stop it;
-  - [Site Check](site-check.md)'s button, showing what it found, such as _5 to fix · 13 tips_ or _No problems_. In a window narrower than about 1200 px it shows only what most needs doing, such as _5 to fix_, or _13 tips_ when there's nothing to fix; hover over it for the whole count. Click it to open Site Check;
+  - while your phone can open the preview, **Phone preview on** with **Stop**, or, in a window narrower than about 1500 px, a screen sending out waves, with a green dot: click it to see the [phone preview](preview.md#on-your-phone)'s code again and to stop it;
+  - [Site Check](site-check.md)'s button, showing what it found, such as _5 to fix · 13 tips_ or _No problems_. Where there's no room for all of it, it shows only what most needs doing, such as _5 to fix_, or _13 tips_ when there's nothing to fix; hover over it for the whole count. Click it to open Site Check;
   - **Preview**, **Export** and **Publish**, with **Publish** filled in colour. In a window narrower than about 1200 px, **Preview** and **Export** show only their icons, a play triangle and a down arrow; hover over one to see its name. **Publish** and Site Check's count keep their words at every width.
 - **Left column:** the [Add](add-panel.md) panel, [Undo History](undo-and-history.md), [Version History](version-history.md) and the [Assistant](assistant.md) as tabs, with [Layers](layers.md) underneath. These four tabs show icons: a square with a plus for Add, a clock with an arrow for Undo History, a box with an arrow for Version History and sparkles for the Assistant. Hover over one, or move to it with the keyboard, to see its name and what it's for.
 - **Middle:** your page, as visitors will see it. Above it are the canvas toolbar and a line showing where the selected item sits on the page. At that line's right end are the selected item's own buttons, if it has any (see [Toolbars for some elements](editing-on-the-page.md#toolbars-for-some-elements)). When the line is short of room, the steps between the page and the item fold into **…**: point at it to see them, or click it to choose one. A step with a long name ends in **…** too: point at it, or reach it with **Tab**, to see the whole name.
@@ -79,7 +79,7 @@ The **Design | Content** switch in the title bar sets what you can change.
 
 Switch with **View › Use Advanced Mode**, or in [Settings](settings.md#interface). The mode is yours, not the site's: it doesn't change your site.
 
-While Advanced mode is on, the title bar shows **Advanced** beside **Design** and **Content** (in a window narrower than about 1280 px, its icon, angle brackets). To go back, press it and choose **Use Simple Mode**, or use **View › Use Simple Mode**. In Simple mode the title bar shows nothing.
+While Advanced mode is on, the title bar shows **Advanced** beside **Design** and **Content** (in a window narrower than about 1350 px, its icon, angle brackets). To go back, press it and choose **Use Simple Mode**, or use **View › Use Simple Mode**. In Simple mode the title bar shows nothing.
 
 ## Devices and zoom
 

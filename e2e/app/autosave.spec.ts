@@ -9,7 +9,9 @@ import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { type LargeSiteEdits, largeSiteEdits } from "./large-site.js";
 import type { WebforgeApp } from "./launch.js";
+import { answerInMain } from "./main-answers.js";
 import { IDLE_MS, pressSave, saveStatus } from "./save-status.js";
+import { settled } from "./settled.js";
 import type { RendererWindow } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
 
@@ -426,6 +428,35 @@ test.describe("autosave", () => {
         saved.close();
       }
     });
+  });
+
+  test("a save that fails while searching commands moves nothing there (#2514)", async ({
+    app,
+    page,
+  }) => {
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", UNTIL_SAVED);
+    const refuse = await answerInMain(app, "project:commit", {
+      held: true,
+      answer: { status: "failed", reason: "no-copy" },
+    });
+    await typeIntoHeading(page, " today");
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
+    // In an edited heading the key is the page's: the button in the title bar opens the same box.
+    await page
+      .getByRole("banner")
+      .getByRole("button", { name: /^Search commands/ })
+      .click();
+    const search = page.getByRole("dialog", { name: "Commands", exact: true });
+    await search.getByRole("combobox").fill("pre");
+    const before = await settled(search);
+
+    await pressSave(app);
+    await refuse();
+    // Behind the dialog, which hides the title bar from a screen reader: found by its attribute.
+    await expect(page.locator('[data-status="error"]')).toHaveCount(1, { timeout: 15_000 });
+    expect(await search.boundingBox()).toEqual(before);
+    await expect(search.getByRole("combobox")).toHaveValue("pre");
+    await expect(search.getByRole("combobox")).toBeFocused();
   });
 
   test("Ctrl/Cmd+S saves now", async ({ app, page }, testInfo) => {

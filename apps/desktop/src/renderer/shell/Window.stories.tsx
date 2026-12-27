@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
 import {
   ArchiveRestoreIcon,
-  CheckIcon,
   HistoryIcon,
   PanelBottomIcon,
   PanelLeftIcon,
@@ -10,6 +9,9 @@ import {
   SquarePlusIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { createStore } from "zustand/vanilla";
+import type { AutosaveState } from "../storage/autosave.js";
+import { SaveStatus } from "../storage/SaveStatus.js";
 import { CommandButton } from "./CommandButton.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -25,6 +27,9 @@ import { TitleBar } from "./TitleBar.js";
 // panels standing in for the ones later items add (Add, Layers, Edit, Site, Site Check).
 
 const noop = () => undefined;
+
+/** Everything saved, as autosave says it. */
+const SAVED = createStore<AutosaveState>()(() => ({ status: "saved" }));
 
 const COMMANDS: readonly CommandSpec[] = [
   { id: COMMAND_IDS.newSite, label: "New Site…", menu: "file", run: noop },
@@ -163,12 +168,7 @@ function Window({
         <div className="flex h-screen flex-col">
           <TitleBar
             siteName="Bloom Bakery"
-            saveStatus={
-              <span className="flex items-center gap-1 px-1 text-xs text-save-status">
-                <CheckIcon className="size-3.5" />
-                Saved
-              </span>
-            }
+            saveStatus={(fit) => <SaveStatus status={SAVED} {...fit} />}
             tools={
               <>
                 <ModeToggle mode="design" onModeChange={noop} />

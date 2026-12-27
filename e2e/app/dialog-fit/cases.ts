@@ -113,16 +113,7 @@ export type KnownFault = {
   readonly change?: string;
 };
 
-export const KNOWN_FAULTS: readonly KnownFault[] = [
-  // Between 1280 px, where the app menu unfolds, and about 1450 px, the bar in Advanced mode has
-  // no room for every optional control: Publish ran 25 px past the window controls at 1280 (#2475).
-  {
-    case: "the title bar in Advanced mode",
-    rule: 6,
-    issue: 2475,
-    rounds: ["1280 × 670 at 150% scaling, Dark"],
-  },
-];
+export const KNOWN_FAULTS: readonly KnownFault[] = [];
 
 /** A case the start screen has as well as the editor (#2370). */
 const BOTH: readonly FitWindow[] = ["editor", "start"];
@@ -1355,6 +1346,14 @@ export const CASES: readonly FitCase[] = [
  */
 export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
   return answerInMain(app, COMMIT, { answer: { status: "failed", reason: "no-copy" } });
+}
+
+/**
+ * Has main leave every save unanswered until the function it returns lets them go, so the save
+ * status stays "Saving…" (#2515).
+ */
+export function holdSaves(app: WebforgeApp): Promise<() => Promise<void>> {
+  return answerInMain(app, COMMIT, { held: true });
 }
 
 /** Lets saves through again after {@link failSaves}. */
