@@ -666,30 +666,50 @@ export const SaveStatusesAt1366: Story = {
   render: () => <EachStatus commands={COMMANDS} width={1366} />,
 };
 
-/** Each at 960 px with Design | Content and the panel buttons: its mark, each as wide (#2515). */
+/**
+ * Each in a 960 px window with Design | Content and the panel buttons: its mark, all three as wide
+ * (#2515). Drawn as wide as the room between the window's own buttons.
+ */
 export const SaveStatusesAt960: Story = {
   tags: ["wide-window"],
-  render: () => <EachStatus commands={EVERYTHING} tools={panelTools("simple")} width={960} />,
+  render: () => (
+    <EachStatus
+      commands={EVERYTHING}
+      tools={panelTools("simple")}
+      width={960 - WINDOW_CONTROLS_PX}
+    />
+  ),
 };
 
-/** Each at 960 px with the interface's text at 125%: its mark (#2515). */
-export const SaveStatusesAt960Text125: Story = {
+/** Each on a 1024 px screen with the interface's text at 125%, the least room there is (#2515). */
+export const SaveStatusesAt1024Text125: Story = {
   tags: ["wide-window"],
   render: () => (
-    <EachStatus commands={EVERYTHING} tools={panelTools("simple")} width={960} textZoom={1.25} />
+    <EachStatus
+      commands={EVERYTHING}
+      tools={panelTools("simple")}
+      width={1024 - WINDOW_CONTROLS_PX}
+      textZoom={1.25}
+    />
   ),
 };
 
 /**
- * The words while the site's name shows whole, and the mark where a longer one is cut (#2514): the
- * one bar's site renamed.
+ * The words while the site's name shows whole, and the mark where a longer one needs their room
+ * (#2514): the one bar's site renamed.
  */
 export const SaveStatusRenamed: Story = {
   tags: ["wide-window"],
   render: () => (
     <div className="flex flex-col gap-2">
       {["Rosa's", LONG_NAMES.site].map((siteName) => (
-        <WithCommands key={siteName} commands={COMMANDS} width={1180} siteName={siteName} />
+        <WithCommands
+          key={siteName}
+          commands={EVERYTHING}
+          tools={panelTools("simple")}
+          width={960}
+          siteName={siteName}
+        />
       ))}
     </div>
   ),
