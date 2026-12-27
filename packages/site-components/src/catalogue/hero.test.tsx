@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fieldsHiddenBy } from "../component-def.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
+import { boxFieldClasses } from "../frame.js";
 import { hiddenFieldsOf } from "../hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
@@ -114,17 +115,28 @@ describe("an image that fills its half (#1587)", () => {
     expect(section?.lastElementChild?.className).toContain("pt-[24px]");
   });
 
-  it("keeps the text off the image where the left Space inside is wider (#1587)", () => {
-    const text = (padding: unknown) =>
-      drawn({ ...half, padding }).querySelector("h1")?.parentElement?.parentElement?.className;
-    expect(text(undefined)).toContain("md:w-1/2 md:pr-10");
-    expect(text({ right: 200 })).toContain("md:w-1/2 md:pr-10");
-    // Half of what the left has over the right's 16 px, besides the gap of 40.
-    expect(text({ left: 200 })).toContain("md:w-1/2 md:pr-[132px]");
-    expect(text({ left: "xl", right: "none" })).toContain("md:pr-[104px]");
-    expect(text({ $responsive: { desktop: { left: 300 }, tablet: { left: "s" } } })).toContain(
-      "md:pr-[48px] lg:pr-[182px]",
-    );
+  it("draws any Space inside with the section's padding classes alone, which the canvas has at once", () => {
+    // The column is the text's half, so its padding keeps the text off the image (#1587); a class
+    // beside it that followed the padding would be missing on the canvas until it's compiled.
+    const drawnWith = (padding: unknown) => {
+      const section = drawn({ ...half, padding }).querySelector("section");
+      const column = section?.lastElementChild;
+      const own = boxFieldClasses("padding", padding).flatMap((each) => each.split(" "));
+      return {
+        column: [...(column?.classList ?? [])].filter((each) => !own.includes(each)),
+        rest: [section?.className, section?.firstElementChild?.outerHTML, column?.innerHTML],
+      };
+    };
+    const even = drawnWith(undefined);
+    expect(even.column).toContain("md:w-1/2");
+    for (const padding of [
+      { left: "xl", right: "none" },
+      { left: 200 },
+      { right: 200 },
+      { $responsive: { desktop: { left: 300 }, tablet: { left: "s" } } },
+    ]) {
+      expect(drawnWith(padding)).toEqual(even);
+    }
   });
 
   it("gives the text the whole width once its image has gone from Media", () => {
