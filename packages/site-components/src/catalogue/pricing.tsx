@@ -1,14 +1,35 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
-import type { ReactNode } from "react";
+import { type ImageValue, nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
+import { type ReactNode, useContext } from "react";
 import { useBox } from "../box-text.js";
-import { CARD_ROWS } from "../card-rows.js";
+import { flippedCard } from "../card-colours.js";
+import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
+import {
+  contentWidthClass,
+  defineSection,
+  SectionWidthContext,
+  smallLineField,
+  TEXT_FIELD,
+  TITLE_FIELD,
+} from "../frame.js";
+import { isIconName, LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
+import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import type { RenderContext } from "../schema.js";
-import { createItemsContext, starterItems } from "../section-items.js";
-import { BodyText, ButtonLink, SectionHeader, SectionTitle } from "../typography.js";
+import { createFactsContext, createItemsContext, starterItems } from "../section-items.js";
+import { isShown } from "../shown-header.js";
+import {
+  BodyText,
+  ButtonLink,
+  SectionHeader,
+  SectionTitle,
+  SmallLine,
+  TextGroundContext,
+  useMark,
+} from "../typography.js";
+import { IMAGE_SHAPE } from "./image-shapes.js";
 
 const PRICING_LAYOUTS = ["cards", "list"] as const;
 type PricingLayout = (typeof PRICING_LAYOUTS)[number];
@@ -21,6 +42,37 @@ const GRID_CLASS = {
 
 /** The layout of the Pricing section a plan is in, and its cards' hover effect's classes. */
 const [PricingItems, usePricingItems] = createItemsContext<PricingLayout>("cards");
+
+/** How the section draws its highlighted plans (#1592). */
+const HIGHLIGHT_STYLES = ["outlined", "reversed"] as const;
+
+/** What marks each line of the lists in the plans' details (#1589). */
+const LIST_STYLES = ["bullets", "ticks"] as const;
+
+/** What the section tells each plan besides its layout. */
+type PlanFacts = {
+  readonly listStyle: (typeof LIST_STYLES)[number];
+  /** Whether a single plan is as wide as the section, its details beside the rest of it (#1589). */
+  readonly onePlanWide: boolean;
+  readonly highlight: (typeof HIGHLIGHT_STYLES)[number];
+  /** The section's Colours, which say what a reversed plan reverses to. */
+  readonly colors: "page" | "inverse";
+};
+const [PlanFactsProvider, usePlanFacts] = createFactsContext<PlanFacts>({
+  listStyle: "bullets",
+  onePlanWide: false,
+  highlight: "outlined",
+  colors: "page",
+});
+
+/** What a new plan includes: a list, so *List style* has something to change. */
+const STARTER_DETAILS = `<ul>${[
+  t("starter.planLineOne"),
+  t("starter.planLineTwo"),
+  t("starter.planLineThree"),
+]
+  .map((line) => `<li><p>${line}</p></li>`)
+  .join("")}</ul>`;
 
 /** The starter plans: three steps up, the middle one highlighted. */
 const STARTER_PLANS = [
@@ -48,11 +100,43 @@ const pricing = defineSection({
     title: TITLE_FIELD,
     text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.plans"), allow: ["PricingPlan"] },
+    note: smallLineField(t("field.pricingNote"), t("field.pricingNote.help")),
+    listStyle: {
+      kind: "select",
+      label: t("field.pricingListStyle"),
+      help: t("field.pricingListStyle.help"),
+      options: optionsOf("field.pricingListStyle.", LIST_STYLES),
+    },
+    onePlanWide: {
+      kind: "toggle",
+      label: t("field.onePlanWide"),
+      help: t("field.onePlanWide.help"),
+      // A price list's plans are all as wide as each other.
+      shownWhen: (values) => values.variant === "cards",
+      // One that isn't published doesn't count, as neither the site nor the canvas counts it.
+      unavailable: ({ items }) =>
+        nodesIn(items).filter(isShown).length > 1
+          ? componentReason("field.onePlanWide.unavailable")
+          : undefined,
+    },
+    highlightStyle: {
+      kind: "select",
+      label: t("field.highlightStyle"),
+      help: t("field.highlightStyle.help"),
+      options: optionsOf("field.highlightStyle.", HIGHLIGHT_STYLES),
+      unavailable: ({ items }) =>
+        nodesIn(items).some((plan) => plan.props.featured === true)
+          ? undefined
+          : componentReason("field.highlightStyle.unavailable"),
+    },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
   },
   defaults: {
     contentWidth: "wide",
+    listStyle: "bullets",
+    onePlanWide: false,
+    highlightStyle: "outlined",
     title: t("starter.pricingTitle"),
     text: `<p>${t("starter.pricingText")}</p>`,
     items: starterItems(
@@ -62,7 +146,7 @@ const pricing = defineSection({
         name: t(plan.name),
         price: t(plan.price),
         period: t("starter.planPeriod"),
-        details: `<p>${t("starter.planDetails")}</p>`,
+        details: STARTER_DETAILS,
         buttonLabel: t("starter.planButton"),
         featured: plan.featured,
         badge: t("starter.planBadge"),
@@ -71,22 +155,110 @@ const pricing = defineSection({
   },
   render: ({ values, slots }) => {
     const Items = slots.items;
+    const onePlanWide = values.variant === "cards" && values.onePlanWide === true;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
         <PricingItems layout={values.variant} hover={hoverClasses(values, "card")}>
-          <Items className={GRID_CLASS[values.variant]} />
+          <PlanFactsProvider
+            facts={{
+              listStyle: values.listStyle,
+              onePlanWide,
+              highlight: values.highlightStyle,
+              colors: values.colors,
+            }}
+          >
+            <Items
+              className={`${GRID_CLASS[values.variant]}${onePlanWide ? ` ${ONE_PLAN_CLASS}` : ""}`}
+            />
+          </PlanFactsProvider>
         </PricingItems>
+        {/* Closer to its plans than the plans are to the title. */}
+        <SmallLine text={values.note} className="-mt-4 text-center" />
       </div>
     );
   },
 });
 
+/** Whether a plan is drawn in the other palette: a highlighted one, where the section says so. */
+const isReversed = (featured: boolean, { highlight }: PlanFacts) =>
+  featured && highlight === "reversed";
+
+/**
+ * What a plan's small line and marks sit on: a reversed plan is a surface of its own, whatever
+ * its section has behind it. Always drawn, so the canvas's texts aren't mounted again.
+ */
+function PlanGround({
+  featured,
+  children,
+}: {
+  readonly featured: boolean;
+  readonly children: ReactNode;
+}) {
+  const around = useContext(TextGroundContext);
+  const ground = isReversed(featured, usePlanFacts()) ? "surface" : around;
+  return <TextGroundContext value={ground}>{children}</TextGroundContext>;
+}
+
+/**
+ * A plan's image, or its icon where it has none (#1593), as its layout draws it: across the top of a
+ * card, or small beside the name in a price list. Nothing without either.
+ */
+function usePlanMark(
+  image: ImageValue | undefined,
+  icon: string | undefined,
+  context: RenderContext,
+) {
+  const { layout } = usePricingItems();
+  const sectionPx = useContext(SectionWidthContext);
+  const mark = useMark();
+  const picture = pictureToDraw(image, context);
+  if (picture !== null) {
+    if (layout === "list") {
+      return (
+        <Picture
+          {...picture}
+          sizes="64px"
+          className="size-16 rounded-box object-cover"
+          // The element beside the name, so long text there can't squeeze the image in it.
+          pictureClassName="shrink-0"
+          shaped
+        />
+      );
+    }
+    const shape = IMAGE_SHAPE.landscape;
+    // A single plan as wide as its section has it as wide as one of three.
+    const sizes = cardPictureSizes({
+      across: [
+        [768, 3],
+        [0, 1],
+      ],
+      sectionPx,
+      shape: shape.ratio,
+      ratio: pictureRatio(picture.image),
+    });
+    return (
+      <Picture
+        {...picture}
+        sizes={sizes}
+        className={`${shape.classes} w-full rounded-box object-cover`}
+        shaped
+      />
+    );
+  }
+  return isIconName(icon) ? (
+    <LucideIcon name={icon} className={`size-8 shrink-0 ${mark.icon}`.trim()} />
+  ) : null;
+}
+
 /** A plan as its section's layout draws it. */
 function PricingPlanView({
+  image,
+  icon,
   name,
   price,
   period,
+  description,
   details,
   buttonLabel,
   link,
@@ -94,9 +266,13 @@ function PricingPlanView({
   badge,
   context,
 }: {
+  readonly image: ImageValue | undefined;
+  readonly icon: string | undefined;
   readonly name: ReactNode;
   readonly price: ReactNode;
   readonly period: ReactNode;
+  /** One small line (#1590): none for a plan stored before there was one. */
+  readonly description: string | undefined;
   readonly details: ReactNode;
   readonly buttonLabel: string;
   readonly link: unknown;
@@ -106,7 +282,31 @@ function PricingPlanView({
   readonly context: RenderContext;
 }) {
   const { layout, hover } = usePricingItems();
+  const facts = usePlanFacts();
+  const reversed = isReversed(featured, facts) ? flippedCard(facts.colors) : undefined;
+  const root = {
+    "data-featured": featured ? "" : undefined,
+    ...reversed?.attributes,
+  };
+  const mark = useMark();
+  const picture = usePlanMark(image, icon, context);
+  /** What's included, placed by `place`: its lists marked as the section says. */
+  const included = (place: string) => (
+    <BodyText
+      className={`${place}${facts.listStyle === "ticks" ? ` ${mark.ticks}` : ""}${
+        facts.onePlanWide ? " site-pricing-details" : ""
+      }`}
+    >
+      {details}
+    </BodyText>
+  );
   const box = useBox();
+  /** The card's edge and background, `highlighted` those of an outlined highlighted plan. */
+  const edge = (highlighted: string) => {
+    // Faint, in its own text's colour: on a Background as dark as the plan it still has an edge.
+    if (reversed !== undefined) return `border border-current/30 ${reversed.card}`;
+    return featured ? box(highlighted) : "border border-base-300";
+  };
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (
@@ -127,17 +327,28 @@ function PricingPlanView({
     </p>
   );
   if (layout === "list") {
+    const words = (
+      <div>
+        {title}
+        <SmallLine text={description} className="mt-1" />
+        {included("mt-2")}
+      </div>
+    );
     return (
       <div
-        className={`site-pricing-plan flex flex-col gap-4 rounded-box p-5 sm:flex-row sm:items-start sm:justify-between ${
-          featured ? box("border-l-4 border-primary bg-base-200") : "border border-base-300"
-        }${hover}`}
-        data-featured={featured ? "" : undefined}
+        className={`site-pricing-plan flex flex-col gap-4 rounded-box p-5 sm:flex-row sm:items-start sm:justify-between ${edge(
+          "border-l-4 border-primary bg-base-200",
+        )}${hover}`}
+        {...root}
       >
-        <div>
-          {title}
-          <BodyText className="mt-2">{details}</BodyText>
-        </div>
+        {picture === null ? (
+          words
+        ) : (
+          <div className="flex items-start gap-4">
+            {picture}
+            {words}
+          </div>
+        )}
         <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
           {amount("text-2xl")}
           <ButtonLink
@@ -154,15 +365,16 @@ function PricingPlanView({
     <div
       className={`site-pricing-plan flex flex-col gap-4 rounded-box p-6 ${
         // A ring, which takes no room: the plans line up with or without it.
-        featured
-          ? box("border border-primary bg-base-200 ring-1 ring-primary")
-          : "border border-base-300"
+        edge("border border-primary bg-base-200 ring-1 ring-primary")
       }${hover}`}
-      data-featured={featured ? "" : undefined}
+      {...root}
     >
+      {picture}
       {title}
       {amount("font-heading text-4xl")}
-      <BodyText className="flex-1">{details}</BodyText>
+      {/* Under the price, so a plan's own can't move it out of line with the others' (#1590). */}
+      <SmallLine text={description} />
+      {included("flex-1")}
       <ButtonLink
         label={buttonLabel}
         link={link}
@@ -178,10 +390,25 @@ const pricingPlan = defineComponent({
   label: t("element.pricingPlan"),
   icon: "credit-card",
   place: "child",
+  // Its section's *Highlighted plan: Reversed* draws a highlighted one in the other palette (#1592).
+  ownSurface: [
+    { draws: "flipped", when: { featured: true }, whenParent: { highlightStyle: "reversed" } },
+  ],
   fields: {
+    image: pictureField(t("field.image")),
+    icon: {
+      kind: "icon",
+      label: t("field.icon"),
+      // The image is never off in turn: an app that set both would leave neither to change.
+      unavailable: ({ image }) =>
+        placedImage(image) === undefined
+          ? undefined
+          : componentReason("field.planIcon.unavailable"),
+    },
     name: { kind: "text", label: t("field.planName"), inline: true },
     price: { kind: "text", label: t("field.planPrice"), inline: true },
     period: { kind: "text", label: t("field.pricePeriod"), inline: true },
+    description: smallLineField(t("field.planDescription"), t("field.planDescription.help")),
     details: { kind: "richtext", label: t("field.planDetails"), inline: true },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     // Where a visitor goes to buy the plan: an AI app's change to it is always asked about
@@ -204,23 +431,28 @@ const pricingPlan = defineComponent({
     name: t("starter.planNameStandard"),
     price: t("starter.planPriceStandard"),
     period: t("starter.planPeriod"),
-    details: `<p>${t("starter.planDetails")}</p>`,
+    details: STARTER_DETAILS,
     buttonLabel: t("starter.planButton"),
     featured: false,
     badge: t("starter.planBadge"),
   },
   render: ({ values, context }) => (
-    <PricingPlanView
-      name={values.name}
-      price={values.price}
-      period={values.period}
-      details={values.details}
-      buttonLabel={values.buttonLabel.trim()}
-      link={values.link}
-      featured={values.featured}
-      badge={values.badge.trim()}
-      context={context}
-    />
+    <PlanGround featured={values.featured}>
+      <PricingPlanView
+        image={values.image}
+        icon={values.icon}
+        name={values.name}
+        price={values.price}
+        period={values.period}
+        description={values.description}
+        details={values.details}
+        buttonLabel={values.buttonLabel.trim()}
+        link={values.link}
+        featured={values.featured}
+        badge={values.badge.trim()}
+        context={context}
+      />
+    </PlanGround>
   ),
 });
 

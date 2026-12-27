@@ -311,6 +311,20 @@ const LOREM = /\blorem ipsum\b/i;
 /** The domains kept for examples: a link or e-mail address there goes nowhere. */
 const EXAMPLE_DOMAIN = /(^|[@./])example\.(com|org|net)(?=$|[/:?#"'\s])/i;
 
+/**
+ * The lines of a new plan's list (#1589), each found while the others are changed. Not every starter
+ * text is looked for line by line: *What you do* is one, and a fine title for a line of someone's own.
+ */
+const STARTER_LINES = [
+  "starter.planLineOne",
+  "starter.planLineTwo",
+  "starter.planLineThree",
+] as const;
+
+/** Whether rich text's `html` has a line of a list that is still one of {@link STARTER_LINES}. */
+const hasStarterLine = (html: string, lines: ReadonlySet<string>) =>
+  html.includes("<li") && html.split(/<\/(?:p|li)>/i).some((line) => lines.has(plainText(line)));
+
 /** Whether `text`, a field's plain text, is placeholder text. */
 function isPlaceholderText(text: string, prompts: ReadonlySet<string>): boolean {
   return prompts.has(text) || LOREM.test(text) || PROMPT_START.test(text);
@@ -457,6 +471,7 @@ export const placeholdersRule: CheckRule = {
   strictOnPublish: true,
   check: (input) => {
     const prompts = new Set(STARTER_PROMPTS.map((key) => plainText(t(key))));
+    const lines = new Set(STARTER_LINES.map((key) => plainText(t(key))));
     const found: Finding[] = [];
     eachFieldValue(input, ["text", "richtext", "link"], (placed) => {
       const { value } = placed;
@@ -467,6 +482,7 @@ export const placeholdersRule: CheckRule = {
         text === undefined
           ? isExampleLink(value)
           : isPlaceholderText(text, prompts) ||
+            hasStarterLine(value as string, lines) ||
             isNamingDefault(text, placed, input.catalogue) ||
             linksToExample(value as string);
       if (placeholder) found.push({ key: fieldKey(placed), place: elementPlace(placed) });

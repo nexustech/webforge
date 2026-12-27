@@ -52,3 +52,5 @@
  * these too.
  */
 @source inline("{wf-card-turns,wf-turned-card}");
+/* And a card in the page's palette, text with ticks and a row for one plan (#1589, #1592). */
+@source inline("{wf-page-palette,wf-ticks,wf-one-plan}");

@@ -1,8 +1,11 @@
 import {
   BOX_SIDES,
   CARD_TURNS_CLASS,
+  ONE_PLAN_CLASS,
+  PAGE_PALETTE_CLASS,
   SHADE_STEPS,
   SPACING_TOKENS,
+  TICKS_CLASS,
   TURNED_CARD_CLASS,
 } from "@webforge/model";
 import fc from "fast-check";
@@ -108,7 +111,14 @@ describe("the site Storybook's CSS", () => {
     }
   });
 
-  it("compiles the colours of cards that take turns (#1641)", () => {
-    for (const name of [CARD_TURNS_CLASS, TURNED_CARD_CLASS]) expect(inline).toContain(name);
+  it("compiles the classes the components take from the model (#1641, #1589)", () => {
+    const names = [
+      CARD_TURNS_CLASS,
+      TURNED_CARD_CLASS,
+      PAGE_PALETTE_CLASS,
+      TICKS_CLASS,
+      ONE_PLAN_CLASS,
+    ];
+    for (const name of names) expect(inline).toContain(name);
   });
 });

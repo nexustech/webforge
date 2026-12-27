@@ -17,6 +17,13 @@ export const EXPORTED_SITE_DIR =
  */
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
 
+/** `target`'s box in the window, which fails when it isn't drawn. */
+export async function boxOf(target: Locator) {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("Not visible");
+  return box;
+}
+
 /** Springy, a hover's Movement: the theme's `--ease-spring`, as a browser gives it. */
 export const SPRINGY = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
