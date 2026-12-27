@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { blogSite } from "./blog-site.js";
 import { editor } from "./editor.js";
 import { expect, test } from "./test.js";
 
@@ -95,6 +96,45 @@ test.describe("site CSS on the canvas", () => {
     }));
 
     expect(leaks).toEqual({ linkedStylesheets: 0, editorRules: 0 });
+  });
+
+  // The site's only post, and nothing else on its pages that brings these classes.
+  test.describe("a Blog's posts (#2955)", () => {
+    test.use({ siteFile: { name: "Blog", build: blogSite } });
+
+    test("a Latest posts alone on its page looks as it does on the site", async () => {
+      const card = canvas().locator(".site-post-card");
+      const title = card.getByRole("heading", { name: "Our spring menu" });
+      await expect(title).toHaveCSS("font-size", "20px");
+      await expect(title).toHaveCSS("font-weight", "700");
+
+      // The picture fills its column, cut to 3:2.
+      const shape = () =>
+        card.locator("img").evaluate((picture) => {
+          const { width, height } = picture.getBoundingClientRect();
+          const column = picture.closest("li")?.getBoundingClientRect().width ?? Number.NaN;
+          return { filled: Math.round(column - width), ratio: Math.round((width / height) * 100) };
+        });
+      await expect.poll(shape).toEqual({ filled: 0, ratio: 150 });
+
+      const allPosts = canvas().getByRole("link", { name: "All posts" });
+      await expect(allPosts).toHaveCSS("text-decoration-line", "underline");
+      await expect(allPosts.locator("..")).toHaveCSS("text-align", "center");
+    });
+
+    test("a post's tags and Share buttons have their borders", async () => {
+      await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
+      await editor(page)
+        .right.getByRole("list", { name: "Pages" })
+        .getByRole("button", { name: /^Our spring menu/ })
+        .click();
+
+      for (const name of ["Menus", "Facebook"]) {
+        const link = canvas().getByRole("link", { name });
+        await expect(link).toHaveCSS("border-top-style", "solid");
+        await expect(link).toHaveCSS("border-top-width", "1px");
+      }
+    });
   });
 
   test.describe("a hover on the canvas (#2572)", () => {

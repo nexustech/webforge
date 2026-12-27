@@ -1,6 +1,15 @@
-import type { NodeDoc, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
-import { DEFAULT_THEME } from "@webforge/model";
+import type {
+  CollectionId,
+  MediaId,
+  NodeDoc,
+  PageEntry,
+  PageId,
+  SharedSectionId,
+  SiteDoc,
+} from "@webforge/model";
+import { DEFAULT_THEME, newCollection } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
+import { unusedCssRules } from "@webforge/site-check";
 import {
   type ComponentLibrary,
   renderNodesToHtml as renderNodesToHtmlMock,
@@ -71,6 +80,45 @@ function siteWithShared(hours: Record<string, unknown> = {}): SiteDoc {
 }
 const HOURS = "shared-hours" as SharedSectionId;
 const MAP = "shared-map" as SharedSectionId;
+
+/** The starter site with nothing on it but `node`, on its home page. */
+function siteWithOnly(node: NodeDoc): SiteDoc {
+  const site = starterSite();
+  site.layout.header = [];
+  site.layout.footer = [];
+  for (const page of Object.values(site.pages)) page.doc.content = [];
+  site.pages[site.homePageId]?.doc.content.push(node);
+  return site;
+}
+
+/** What a Latest posts draws its posts' cards with: the picture, the date, the title and its link. */
+const CARDS = [
+  "site-post-card",
+  "aspect-[3/2]",
+  "object-cover",
+  "text-small",
+  "text-h4",
+  "link-hover",
+  "link",
+  "text-center",
+];
+
+/** A post of the Blog `blog`, at `slug`. */
+const postPage = (site: SiteDoc, blog: CollectionId, slug: string): PageEntry => {
+  const home = site.pages[site.homePageId];
+  if (home === undefined) throw new Error("no home page");
+  return {
+    ...home,
+    id: slug as PageId,
+    kind: "page",
+    slug,
+    folder: "blog",
+    title: slug,
+    collection: blog,
+    entry: { date: "2026-03-01" },
+    doc: { root: { props: {} }, content: [] },
+  };
+};
 
 /**
  * The canvas styled for `site`: the compiles it asks for, answered one by one with `reply`. Unless
@@ -229,6 +277,32 @@ describe("siteClasses", () => {
       expect.arrayContaining(["h-auto", "aspect-video", "block", "bg-base-200"]),
     );
   });
+
+  it.each([
+    ["Latest posts as cards", { type: "LatestPosts", props: { id: "it", title: "News" } }, CARDS],
+    [
+      "Latest posts as a list",
+      { type: "LatestPosts", props: { id: "it", title: "News", variant: "list" } },
+      ["site-post-row", "text-small", "text-h4", "link-hover", "link", "text-center"],
+    ],
+    [
+      "Post tags",
+      { type: "PostTags", props: { id: "it" } },
+      ["site-post-tags", "badge", "badge-outline"],
+    ],
+    [
+      "Share buttons",
+      { type: "ShareButtons", props: { id: "it" } },
+      ["btn", "btn-outline", "btn-sm"],
+    ],
+  ] satisfies [string, NodeDoc, string[]][])(
+    "collects the classes of %s, alone on a site (#2955)",
+    (_name, node, expected) => {
+      const site = siteWithOnly(node);
+
+      expect(siteClasses(site, sessionWith(site))).toEqual(expect.arrayContaining(expected));
+    },
+  );
 
   it("adds every spacing class a handle can drag to, styled before the next compile (1.32)", () => {
     const session = sessionWith();
@@ -610,6 +684,43 @@ describe("connectSiteCss", () => {
       draft.code.css = ".heading { font-size: var(--text-xl); color: red; }";
     });
     expect(compile).toHaveBeenCalledTimes(2);
+  });
+
+  it("collects no list again as a post is added, or its picture chosen or removed (#2955)", () => {
+    const BLOG = "blog" as CollectionId;
+    const site = siteWithOnly({ type: "LatestPosts", props: { id: "latest", title: "News" } });
+    site.collections[BLOG] = newCollection({
+      id: BLOG,
+      preset: "blog",
+      name: "Blog",
+      folder: "blog",
+      labels: { date: "Date", summary: "Summary", picture: "Picture", tags: "Tags" },
+      design: { before: [], after: [{ type: "PostTags", props: { id: "tags" } }] },
+    });
+    const { session, compile, edit } = setup(undefined, { site });
+    const compiles = compile.mock.calls.length;
+    renderNodesToHtml.mockClear();
+
+    edit("Added Post", (draft) => {
+      const post = postPage(draft, BLOG, "spring-menu");
+      draft.pages[post.id] = post;
+      draft.pageOrder.push(post.id);
+    });
+    // The new post's own page alone, in each of the contexts classes are collected in.
+    const added = session.history.document.getState().pages["spring-menu" as PageId]?.doc.content;
+    expect(new Set(renderNodesToHtml.mock.calls.map(([nodes]) => nodes))).toEqual(new Set([added]));
+    expect(renderNodesToHtml.mock.calls.every(([nodes]) => nodes === added)).toBe(true);
+
+    renderNodesToHtml.mockClear();
+    const choose = (entry: PageEntry["entry"]) => (draft: SiteDoc) => {
+      const post = draft.pages["spring-menu" as PageId];
+      if (post !== undefined) post.entry = entry;
+    };
+    edit("Chose picture", choose({ date: "2026-03-01", picture: "photo" as MediaId }));
+    edit("Removed picture", choose({ date: "2026-03-01" }));
+
+    expect(renderNodesToHtml).not.toHaveBeenCalled();
+    expect(compile).toHaveBeenCalledTimes(compiles);
   });
 
   it("waits for the document to be still before collecting classes", () => {
@@ -1014,6 +1125,26 @@ describe("siteSelectors (6.8)", () => {
     expect(used.classes).toContain("site-section");
     expect(used.classes).toContain("min-h-screen");
     expect([...used.ids]).toEqual(expect.arrayContaining(["main", "hours", "hours-2"]));
+  });
+
+  it("has what a Latest posts, Social links and Post tags show, and no id made up for them (#2955)", () => {
+    const site = siteWithOnly({
+      type: "Section",
+      props: {
+        id: "s",
+        content: [
+          { type: "SocialLinks", props: { id: "social" } },
+          { type: "PostTags", props: { id: "tags" } },
+        ],
+      },
+    });
+    site.pages[site.homePageId]?.doc.content.push({ type: "LatestPosts", props: { id: "latest" } });
+    const css =
+      ".site-post-card {} .site-post-tags {} .site-social {} #below {} #blog {} #post-0 {} #logo {}";
+
+    const unused = unusedCssRules(css, siteSelectors(site, sessionWith(site)));
+
+    expect(unused.map((rule) => rule.selector)).toEqual(["#below", "#blog", "#post-0", "#logo"]);
   });
 });
 

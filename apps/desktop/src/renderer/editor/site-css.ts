@@ -1,4 +1,4 @@
-import type { CanvasEngine, Unsubscribe } from "@webforge/engine";
+import type { CanvasContextPart, CanvasEngine, Unsubscribe } from "@webforge/engine";
 import type { ReadonlyStore } from "@webforge/history";
 import {
   anchorsIn,
@@ -6,9 +6,12 @@ import {
   cssVariablesUsed,
   eachNode,
   expandSharedCopies,
+  type ItemValue,
   isSharedCopy,
+  mediaIdSchema,
   type NodeDoc,
   type PageId,
+  type SiteCollection,
   type SiteDoc,
 } from "@webforge/model";
 import type { UsedSelectors } from "@webforge/site-check";
@@ -110,40 +113,140 @@ const PLACEHOLDER_IMAGE: ResolvedImage = {
   alt: "",
 };
 
+/** The post the collected classes' Blog holds, by field: one of each kind of value. */
+const PLACEHOLDER_POST: Readonly<Record<string, ItemValue>> = {
+  title: { kind: "text", text: "Post" },
+  date: { kind: "date", date: "2026-01-01" },
+  summary: { kind: "text", text: "Summary" },
+  picture: { kind: "image", mediaId: mediaIdSchema.parse("picture") },
+  tags: { kind: "tags", tags: [{ name: "Tag", path: "blog/tag/tag" }] },
+};
+
+/** A Blog of `count` posts, all {@link PLACEHOLDER_POST}. */
+const blogOf = (count: number): SiteCollection => ({
+  id: "blog",
+  name: "Blog",
+  folder: "blog",
+  items: Array.from({ length: count }, (_, index) => ({
+    pageId: `post-${index}`,
+    path: `blog/post-${index}`,
+    values: PLACEHOLDER_POST,
+  })),
+});
+
 /**
- * What classes are collected with (#371): the editor's context, rendered twice, once with every
- * placed image resolving and once with none, an Image without one showing its hint either way. The
- * canvas can show an element either way at any moment (an image picked, or removed from Media, or a
- * new Gallery image), so both are compiled before it does. With the editor's context alone, images
- * rendered nothing, so none of their classes were compiled. Only whether an image resolves changes
- * an element's classes, never which image or its alt text, so a change to Media collects nothing
- * again. The first has a logo too, for the Header's (HF-1), so choosing one collects nothing again,
- * and a logo for dark backgrounds on a joined Header over a dark colour (HH-2), which a Header that
- * stays at the top swaps for the logo once scrolled: its classes are collected with the logo's.
- * The second draws a Header joined to its first section (HH-1) as joined, with the classes of its
- * own it then has; the section's text colours it takes are the section's, and its room for the
- * Header is in `BOX_CLASS_SAFELIST`, so a page whose first section changes collects nothing again.
- * A top padding in px has no class there (C4a): each px top collected adds its own room for the
- * Header (`underHeaderPxClasses`), whichever section it is.
+ * The parts the canvas sets that both contexts below leave as {@link EDITOR_RENDER_CONTEXT} has
+ * them, or out, as none changes a class but by a way of its own:
+ *
+ * - `siteText` and `language` change words only;
+ * - `link` and `href` change where a link goes, never how it looks;
+ * - `previews` mark an element with an attribute, which the canvas's own CSS styles;
+ * - `pageHeading` changes a title's tag, not its classes;
+ * - `looks` are the site's own, added as each list is collected (`listCollect`);
+ * - `striped` and `ownMargins` only decide which section takes a short page's spare height, whose
+ *   classes only the export draws;
+ * - `drawing`: the classes in what the site's own components drew come with it (`DrawnClasses`).
  */
-const CLASS_CONTEXTS: readonly RenderContext[] = [
-  {
-    ...EDITOR_RENDER_CONTEXT,
-    image: () => PLACEHOLDER_IMAGE,
-    emptyImage: () => "",
-    logo: "logo",
-    logoOnDark: "logo",
-    darkGrounds: { colors: ["neutral"], inverse: [] },
-    joinedHeader: { section: "", inverse: false, text: "", grounds: ["neutral"] },
+type PartLeftAlone =
+  | "siteText"
+  | "language"
+  | "link"
+  | "href"
+  | "previews"
+  | "pageHeading"
+  | "looks"
+  | "striped"
+  | "ownMargins"
+  | "drawing";
+
+/**
+ * Each part of what the canvas draws the site with, `filled` in and `empty`: what an element shows
+ * with it and without (#371, #2955). Left out of either, that context hasn't the part. A part added
+ * to what the canvas sets fails to compile until it's here, or among {@link PartLeftAlone} with why.
+ */
+const PARTS: {
+  readonly [Part in Exclude<CanvasContextPart, PartLeftAlone>]: {
+    readonly filled?: RenderContext[Part];
+    readonly empty?: RenderContext[Part];
+  };
+} = {
+  image: { filled: () => PLACEHOLDER_IMAGE, empty: () => null },
+  emptyImage: { filled: () => "", empty: () => "" },
+  // The Header's logo (HF-1), and the one for dark backgrounds on a joined Header over a dark
+  // colour (HH-2), which a Header that stays at the top swaps for the logo once scrolled.
+  logo: { filled: "logo" },
+  logoOnDark: { filled: "logo" },
+  darkGrounds: { filled: { colors: ["neutral"], inverse: [] } },
+  // A Header joined to its first section (HH-1), with the classes of its own it then has, and one
+  // on its own band above a section that fills the window (HH-4). The section's text colours it
+  // takes are the section's, and the section's room for it is in `BOX_CLASS_SAFELIST`.
+  joinedHeader: { filled: { section: "", inverse: false, text: "", grounds: ["neutral"] } },
+  belowHeader: { empty: "below" },
+  // A phone number and an email address that work, as Contact buttons draw only for those.
+  setting: {
+    filled: (key) => (key === "contact.email" ? "a@example.com" : "+441632960000"),
+    empty: () => undefined,
   },
-  // A Header joined to a first section (HH-1) has classes of its own: the section's are its own.
-  {
-    ...EDITOR_RENDER_CONTEXT,
-    image: () => null,
-    emptyImage: () => "",
-    joinedHeader: { section: "", inverse: false, text: "", grounds: [] },
+  emptySetting: { empty: () => "" },
+  openingHours: { filled: [{ days: ["mon"], opens: "09:00", closes: "17:00" }] },
+  socialProfiles: { filled: [{ network: "facebook", url: "https://example.com" }] },
+  socialHint: { empty: () => "" },
+  formService: { filled: { kind: "formspree", formId: "abcd" } },
+  formHint: { empty: () => "" },
+  elementHint: { empty: () => "" },
+  // A page, a button and a submenu, the page shown among each.
+  navigation: {
+    filled: [
+      { label: "Page", href: "#", current: true },
+      { label: "Button", href: "#", current: true, button: true },
+      {
+        label: "Submenu",
+        current: true,
+        children: [
+          { label: "Page", href: "#", current: true },
+          { label: "Other", href: "#", current: false },
+        ],
+      },
+    ],
+    empty: [],
   },
-];
+  pageLinks: { filled: [{ label: "Page", href: "#", current: true }] },
+  posts: { filled: () => blogOf(1), empty: () => blogOf(0) },
+  // On a post, and on a page that isn't one, where what is bound to a post shows its own text.
+  item: { filled: (field) => PLACEHOLDER_POST[field] },
+  emptyItem: { filled: () => "" },
+  pageAddress: { filled: "https://example.com" },
+};
+
+/** The editor's context with {@link PARTS} as `side` has them. */
+const contextWith = (side: "filled" | "empty"): RenderContext => ({
+  ...EDITOR_RENDER_CONTEXT,
+  // Each part under its own name, with a value of its type: `PARTS` is checked above.
+  ...(Object.fromEntries(
+    Object.entries(PARTS).flatMap(([part, values]) =>
+      values[side] === undefined ? [] : [[part, values[side]]],
+    ),
+  ) as Partial<RenderContext>),
+});
+
+/**
+ * What classes are collected with (#371, #2955): the editor's context, rendered twice, once with
+ * every part the canvas can fill in filled in, and once with none. The canvas can show an element
+ * either way at any moment (an image picked, or removed from Media, a first post added, a phone
+ * number typed), so both are compiled before it does. With the editor's context alone, an element
+ * without its images, posts or details rendered nothing, so none of its classes were compiled.
+ *
+ * They're constants, never the site's own: only whether a part is there changes an element's
+ * classes, never what it says, so a change to Media, the Blog or Site Settings collects nothing
+ * again. A page whose first section changes collects nothing again either, its Header collected
+ * joined and not. A top padding in px has no class in the safelist (C4a): each px top collected
+ * adds its own room for the Header (`underHeaderPxClasses`), whichever section it is.
+ *
+ * The canvas alone draws some of these classes (a hint's line, a button without its link), and a
+ * site may lack what others need, so {@link siteSelectors} counts a class as used that no exported
+ * page has: a rule in `custom.css` wrongly said to match nothing would be worse.
+ */
+const CLASS_CONTEXTS: readonly RenderContext[] = [contextWith("filled"), contextWith("empty")];
 
 /** The class names in static `html`, in order, repeats included. */
 export function classesOfHtml(html: string): string[] {
