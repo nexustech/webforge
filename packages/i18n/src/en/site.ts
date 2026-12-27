@@ -292,6 +292,8 @@ export const site = {
   // A Custom Code element on a page, in the prompt's list: "Custom Code element on Home"
   // (product owner, 1 Nov 2026). Site Check keeps its "{element} on {page}".
   "site.code.trust.place.page": "{element} element on “{page}”",
+  // One of the site's own components, by the name it has, in the canvas notice's words (C5, #2163).
+  "site.code.trust.component": "The code in “{name}”",
   "site.code.trust.review": "Review",
   "site.code.trust.leave": "Leave It Out",
   "site.code.trust.keep": "Keep the Code",
