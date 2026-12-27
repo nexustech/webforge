@@ -144,7 +144,9 @@ describe("a Lively theme's cards (5.45, MO-1)", () => {
 
   it("waits 100 ms more for each card, and 500 ms at most however many there are", () => {
     const delays = [
-      ...css("lively").matchAll(/:nth-child\(([^)]+)\) \{\s*transition-delay: (\d+)ms;/g),
+      ...css("lively").matchAll(
+        /:nth-child\(([^)]+)\) \{\s*transition-delay: calc\(var\(--wf-entrance-delay\) \+ (\d+)ms\);/g,
+      ),
     ].map(([, nth, ms]) => [nth, Number(ms)]);
 
     expect(delays).toEqual([
@@ -154,6 +156,10 @@ describe("a Lively theme's cards (5.45, MO-1)", () => {
       ["5", 400],
       ["n + 6", 500],
     ]);
+    // The first with its section, and each after the section's own Delay (#2153), which a section
+    // inside it doesn't take.
+    expect(css("lively")).toContain("transition-delay: var(--wf-entrance-delay);");
+    expect(css("lively")).toMatch(/\n {4}\[data-wf-entrance\] \{\s*--wf-entrance-delay: 0ms;/);
   });
 });
 

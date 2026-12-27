@@ -96,4 +96,42 @@ test.describe("site CSS on the canvas", () => {
 
     expect(leaks).toEqual({ linkedStylesheets: 0, editorRules: 0 });
   });
+
+  test.describe("a hover on the canvas (#2572)", () => {
+    test.use({
+      // About motion itself: with it off, nothing transitions (e2e/README.md).
+      launch: { motion: true },
+      siteFile: {
+        name: "Bakery",
+        build: (site) => {
+          site.pages[site.homePageId]?.doc.content.push({
+            type: "Section",
+            props: {
+              id: "visit",
+              content: [
+                // What each test here waits for.
+                { type: "Heading", props: { id: "visit-heading", text: "Visit us" } },
+                {
+                  type: "Button",
+                  props: {
+                    id: "find-us",
+                    label: "Find us",
+                    hover: "lift",
+                    link: { kind: "url", href: "https://example.com" },
+                  },
+                },
+              ],
+            },
+          });
+        },
+      },
+    });
+
+    test("transitions what it changes and the button's colours, never everything", async () => {
+      await expect(canvas().locator(".btn", { hasText: "Find us" })).toHaveCSS(
+        "transition-property",
+        "color, background-color, border-color, box-shadow, transform, translate",
+      );
+    });
+  });
 });
