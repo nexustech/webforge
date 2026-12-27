@@ -50,10 +50,13 @@ describe("textOnBackgroundClasses", () => {
     ["primary/70", `text-primary-content!${LINKS}`],
     ["primary/60", ""],
     ["base-200/50", ""],
-    // No pair: a shade, the page's text colour, one of the person's own.
-    ["primary-300", ""],
-    ["base-content", ""],
-    ["[#1f6feb]", ""],
+    // No pair: a shade, the page's text colour, one of the person's own, another colour.
+    ["primary-300", `text-(--wf-on-primary-300)!${LINKS}`],
+    ["base-content", `text-(--wf-on-base-content)!${LINKS}`],
+    ["own-sky", `text-(--wf-on-own-sky)!${LINKS}`],
+    ["[#1f6feb]", `text-(--wf-on-1f6feb)!${LINKS}`],
+    ["[#1f6feb]/70", `text-(--wf-on-1f6feb)!${LINKS}`],
+    ["primary-300/60", ""],
     ["default", ""],
     ["no such colour", ""],
   ])("on %s gives '%s'", (lookBackground, classes) => {
@@ -89,20 +92,23 @@ describe("textOnBackgroundClasses", () => {
     ).toBe("md:text-neutral-content! wf-links-as-text");
   });
 
-  it("goes back to the page's colour on one with no pair, where the text round it follows one", () => {
-    for (const lookBackground of ["primary-100", "[#ffffff]"]) {
-      expect(textOnBackgroundClasses({ lookBackground }, BACKGROUND)).toBe("text-base-content!");
-      // The colour an overlay or a frame gave is as it was before.
-      expect(textOnBackgroundClasses({ lookBackground }, SET)).toBe("");
-      expect(textOnBackgroundClasses({ lookBackground }, PAGE)).toBe("");
-      expect(textOnBackgroundClasses({ lookBackground }, around("background", true))).toBe("");
+  it("follows one with no pair whatever the text round it is, unless that was chosen", () => {
+    for (const text of [PAGE, SET, BACKGROUND]) {
+      expect(textOnBackgroundClasses({ lookBackground: "primary-100" }, text)).toBe(
+        `text-(--wf-on-primary-100)!${LINKS}`,
+      );
     }
+    expect(textOnBackgroundClasses({ lookBackground: "primary-100" }, around("set", true))).toBe(
+      "wf-links-as-text",
+    );
   });
 
-  it("goes by a gradient over the Background under it, unless it shows through", () => {
+  it("goes by both ends of a gradient over the Background under it, unless it shows through", () => {
     const over = { ...GRADIENT, lookBackground: "primary" };
-    expect(textOnBackgroundClasses(over)).toBe("");
-    expect(textOnBackgroundClasses(over, BACKGROUND)).toBe("text-base-content!");
+    expect(textOnBackgroundClasses(over)).toBe(`text-(--wf-on-primary--secondary)!${LINKS}`);
+    expect(textOnBackgroundClasses({ ...over, lookGradientFrom: "[#1f6feb]/80" })).toBe(
+      `text-(--wf-on-1f6feb--secondary)!${LINKS}`,
+    );
     expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/20" })).toContain(
       "text-primary-content!",
     );
@@ -118,8 +124,9 @@ describe("textOnBackgroundClasses", () => {
       "hover:wf-links-as-text",
     );
     expect(hovered({ lookHoverColor: "base-200" }, BACKGROUND)).toBe("hover:text-base-content!");
-    expect(hovered({ lookHoverColor: "primary-100" })).toBe("");
-    expect(hovered({ lookHoverColor: "primary-100" }, BACKGROUND)).toBe("hover:text-base-content!");
+    expect(hovered({ lookHoverColor: "primary-100" })).toBe(
+      "hover:text-(--wf-on-primary-100)! hover:wf-links-as-text",
+    );
     expect(hovered({ lookBackground: "primary", lookHoverColor: "accent/20" })).toBe(
       "text-primary-content! wf-links-as-text hover:text-inherit!",
     );
@@ -137,7 +144,7 @@ describe("textInside", () => {
     });
     expect(inside({ lookBackground: "base-200" }, BACKGROUND).colour).toBe("page");
     expect(inside({ lookBackground: "primary/20" }, SET).colour).toBe("set");
-    expect(inside({ lookBackground: "[#ffffff]" }, BACKGROUND).colour).toBe("page");
+    expect(inside({ lookBackground: "[#ffffff]" }).colour).toBe("background");
     expect(inside({}, SET).colour).toBe("set");
   });
 
@@ -167,6 +174,7 @@ describe("the colour of text with none of its own (#2974)", () => {
     expect(inheritedTextColour([brand, {}])).toBe("primary-content");
     expect(inheritedTextColour([{}, brand])).toBe("primary-content");
     expect(inheritedTextColour([brand, { lookBackground: "base-200" }])).toBe("base-content");
+    expect(inheritedTextColour([{ lookBackground: "own-sky" }, {}])).toBe("on-own-sky");
     expect(inheritedTextColour([{ ...brand, lookColor: "accent" }, {}])).toBe("accent");
     // Its own is another field's, and a Reversed section inside starts from its own page.
     expect(inheritedTextColour([brand, { lookColor: "accent" }])).toBe("primary-content");
@@ -202,7 +210,11 @@ describe("what the text is on, for what draws by it (#2979)", () => {
   });
 
   it("is the colour a gradient starts with", () => {
-    expect(on({ ...GRADIENT, lookGradientFrom: "accent-200" }).rest.on).toBe("accent-200");
+    expect(on({ ...GRADIENT, lookGradientFrom: "accent-200" }).rest).toEqual({
+      text: "on-accent-200--secondary",
+      on: "accent-200",
+      by: "background",
+    });
   });
 
   it("has the Text colour chosen on it, or round it, in both states", () => {
@@ -424,6 +436,7 @@ describe("a Header joined to the page's first section (HH-1)", () => {
         siteLibrary,
       )?.text;
     expect(joined({ ...BRAND, lookHoverColor: "accent" })).toBe("text-primary-content!");
+    expect(joined({ lookBackground: "primary-300" })).toBe("text-(--wf-on-primary-300)!");
     expect(joined({ ...BRAND, lookColor: "accent" })).toBe("text-accent!");
     expect(joined({ ...BRAND, ...NEUTRAL })).toBe("text-neutral-content");
   });
@@ -439,5 +452,19 @@ describe("itemClassGroups", () => {
       { field: "lookHoverColor", classes: "hover:text-accent-content!", byPlace: true },
       { field: "lookHoverColor", classes: "hover:wf-links-as-text", byPlace: true },
     ]);
+  });
+
+  it("lists every colour class an item is drawn with, whatever Background is round it", () => {
+    for (const lookBackground of ["primary-100", "base-200", "accent", "[#1f6feb]", "primary/20"]) {
+      const listed = new Set(
+        itemClassGroups({ lookBackground }).flatMap(({ classes }) => classes.split(" ")),
+      );
+      for (const text of [PAGE, SET, BACKGROUND]) {
+        const drawnWith = textOnBackgroundClasses({ lookBackground }, text).split(" ");
+        for (const name of drawnWith.filter((each) => each !== "")) {
+          expect(listed, lookBackground).toContain(name);
+        }
+      }
+    }
   });
 });

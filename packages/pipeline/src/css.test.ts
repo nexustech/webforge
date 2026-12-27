@@ -9,7 +9,13 @@ import {
 } from "@webforge/site-components";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadClassCatalogue } from "./class-catalogue.js";
-import { buildSiteCss, classCandidates, createStyleCompiler, siteStylesheetSource } from "./css.js";
+import {
+  buildSiteCss,
+  classCandidates,
+  createStyleCompiler,
+  type SiteCssOptions,
+  siteStylesheetSource,
+} from "./css.js";
 import { loadNodeResources } from "./node-resources.js";
 import type { PipelineResources } from "./resources.js";
 
@@ -543,5 +549,34 @@ describe("the variables the site's own stylesheet reads (6.8)", () => {
       fontsUrl: "",
     });
     expect(without).not.toContain("--text-xl:");
+  });
+});
+
+describe("the text's colour on a Background the theme has none for (#2974)", () => {
+  const SHADE = "text-(--wf-on-primary-300)!";
+  const build = (more: Partial<SiteCssOptions>) =>
+    buildSiteCss(resources, { theme: DEFAULT_THEME, candidates: ["flex"], fontsUrl: "", ...more });
+
+  it("is a text colour, declared for the page and Reversed, only on a site that uses it", async () => {
+    const css = await build({ candidates: ["flex", SHADE, `max-md:hover:${SHADE}`] });
+    expect(css).toMatch(/\n\s*color: var\(--wf-on-primary-300\) !important;/);
+    expect(css.match(/--wf-on-primary-300: oklch\(/g)).toHaveLength(2);
+    expect(await build({})).not.toContain("--wf-on-");
+  });
+
+  it("is there for a look moved to the site's own stylesheet, and what its components drew", async () => {
+    const moved = await build({ keptVariables: ["--wf-on-primary--accent", "--wf-on-made-up"] });
+    expect(moved).toContain("--wf-on-primary--accent: oklch(");
+    expect(moved).not.toContain("--wf-on-made-up:");
+    expect(await build({ ownCandidates: [SHADE] })).toContain("--wf-on-primary-300: oklch(");
+  });
+
+  it("is in the source a developer rebuilds the site's styles from", () => {
+    const source = siteStylesheetSource(
+      { theme: DEFAULT_THEME, candidates: [SHADE], fontsUrl: "" },
+      "package",
+    );
+    expect(source).toContain(`@source inline("${SHADE}");`);
+    expect(source).toContain("--wf-on-primary-300: oklch(");
   });
 });

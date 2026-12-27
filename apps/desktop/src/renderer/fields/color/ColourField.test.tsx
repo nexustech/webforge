@@ -13,6 +13,7 @@ import {
   hexToOklch,
   inverseColors,
   type Surface,
+  shadeOf,
 } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -372,6 +373,14 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(screen.getByText(/Hard to read/)).toBeTruthy();
     cleanup();
     setUp("default", { surface, textThere: "primary-content" });
+    expect(screen.queryByText(/Hard to read/)).toBeNull();
+    cleanup();
+    // One the theme's CSS works out (#2974): the shade's, not the page's.
+    const dark = { palette: "colors", background: shadeOf(colors.primary, 900) } as const;
+    setUp("default", { surface: dark, textThere: "base-content" });
+    expect(screen.getByText(/Hard to read/)).toBeTruthy();
+    cleanup();
+    setUp("default", { surface: dark, textThere: "on-primary-900" });
     expect(screen.queryByText(/Hard to read/)).toBeNull();
     cleanup();
     // One chosen is measured as itself.

@@ -243,8 +243,8 @@ describe("siteClasses", () => {
       "md:wf-links-as-text",
       "hover:text-neutral-content!",
       "hover:wf-links-as-text",
-      // The pale Accordion goes back to the page's.
-      "text-base-content!",
+      // The pale Accordion's own, which the theme's CSS works out.
+      "text-(--wf-on-accent-100)!",
     ]) {
       expect(classes).toContain(name);
     }
@@ -560,6 +560,24 @@ describe("connectSiteCss", () => {
     endThemePreview(session, false);
     expect(engine.setThemePreviewCss).toHaveBeenLastCalledWith("");
     expect(compile).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves the text's colour on a shade with a theme colour being dragged (#2974)", async () => {
+    const { session, engine, compile, reply, edit } = setup();
+    edit("Changed background", (draft) => {
+      const [first] = draft.pages[draft.homePageId]?.doc.content ?? [];
+      if (first === undefined) throw new Error("No section");
+      first.props.lookBackground = "primary-300";
+      draft.code.css = ".x { color: var(--wf-on-primary--accent); }";
+    });
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+    await reply(compile.mock.calls.length - 1);
+    const frames = stubFrames();
+    previewTheme(session, session.history.document.getState().theme);
+    frames.run();
+    const shown = vi.mocked(engine.setThemePreviewCss).mock.lastCall?.[0] ?? "";
+    expect(shown).toContain("--wf-on-primary-300: oklch(");
+    expect(shown).toContain("--wf-on-primary--accent: oklch(");
   });
 
   it("keeps a chosen colour's preview until the CSS compiled with it is shown (5.30)", async () => {

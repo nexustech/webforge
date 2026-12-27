@@ -79,7 +79,7 @@ describe("the person's own colours (TC-1a, #1217)", () => {
     expect(themeCss(themeShape(more))).not.toBe(themeCss(themeShape(sky)));
     expect(themeCss(themeShape(DEFAULT_THEME))).not.toBe(themeCss(themeShape(sky)));
     // The values follow the shape's stylesheet, in both palettes.
-    const values = themeValuesCss(renamed);
+    const values = themeValuesCss(renamed, []);
     expect(block(values, PAGE)).toContain(
       `--wf-color-own-sky: ${oklchCss({ l: 0.4, c: 0.2, h: 30 })};`,
     );

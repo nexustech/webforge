@@ -70,6 +70,7 @@ export {
   TEXT_PX,
 } from "./surface.js";
 export { looksAsBuiltIn, sameLook, switchedTheme } from "./switched-theme.js";
+export { resolveTextColour, textOnGround } from "./text-on-ground.js";
 export type { ThemeContrast } from "./theme-contrast.js";
 export { MOST_CONTRAST_PAIRS, themeContrast, themeContrastSchema } from "./theme-contrast.js";
 export {

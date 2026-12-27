@@ -1,8 +1,11 @@
 import {
   type Breakpoint,
+  type ColorRef,
   type ColorRole,
   LINKS_AS_TEXT_CLASS,
   parseColorRef,
+  textOnName,
+  textOnVariable,
 } from "@webforge/model";
 import {
   appearanceClassGroups,
@@ -15,8 +18,8 @@ import {
 } from "./appearance.js";
 
 // The text's colour on a Background someone chose (#2974): the one the theme pairs with it, unless a
-// Text colour was chosen too. A shade, a colour of the person's own and a gradient have no pair:
-// their text keeps the colour it has, for now (#2974's second part).
+// Text colour was chosen too. A shade, a colour of the person's own and a gradient have no pair: the
+// theme's CSS works theirs out (`textOnGround` in `@webforge/themes`), and it's named here.
 
 /**
  * The colour of the text somewhere on a page, on one device:
@@ -28,7 +31,10 @@ type TextColour = "page" | "set" | "background";
 
 /** The text around an item and what's behind it, at rest or hovered, as colour refs (#2979). */
 export type TextOn = {
-  /** The text's colour as it's drawn, a chosen one included: `primary-content`. */
+  /**
+   * The text's colour as it's drawn, a chosen one included: a colour ref (`primary-content`), or the
+   * name of one the theme's CSS works out (`on-primary-300`, `textOnName`).
+   */
   readonly text: string;
   /** What it's on: `primary`, `primary/50`, or the colour a gradient starts with. */
   readonly on: string;
@@ -99,19 +105,21 @@ const PAIRED: Readonly<Partial<Record<ColorRole, ColorRole>>> = {
 const FOLLOWED_FROM = 70;
 
 /**
- * What a colour asks of the text on it: the role to draw it in; `unpaired`, a colour with none; or
+ * What a colour asks of the text on it: the colour to draw it in, as {@link TextOn} has it; or
  * `faint`, too see-through to decide.
  */
-type Asks = { readonly role: ColorRole } | "unpaired" | "faint";
+type Asks = { readonly text: string } | "faint";
+
+const isFaint = (colour: ColorRef) => (colour.opacity ?? 100) < FOLLOWED_FROM;
 
 /** What colour ref `ref` asks of the text on it, or `undefined` for no colour. */
 function askedBy(ref: string | undefined): Asks | undefined {
   const colour = ref === undefined ? undefined : parseColorRef(ref);
   if (colour === undefined) return undefined;
-  if ((colour.opacity ?? 100) < FOLLOWED_FROM) return "faint";
-  const role =
+  if (isFaint(colour)) return "faint";
+  const paired =
     "role" in colour.base && colour.shade === undefined ? PAIRED[colour.base.role] : undefined;
-  return role === undefined ? "unpaired" : { role };
+  return { text: paired ?? textOnName([colour]) };
 }
 
 type Values = Readonly<Record<string, unknown>>;
@@ -125,9 +133,10 @@ function backgroundAtRest(
   device: Breakpoint,
 ): { readonly asks: Asks | undefined; readonly on: string | undefined } {
   const ends = gradientEndsOn(values, device);
+  const colours = ends?.flatMap((end) => parseColorRef(end) ?? []) ?? [];
   // One see-through end shows the Background under it, which then decides as it would alone.
-  if (ends?.every((end) => askedBy(end) !== "faint") === true) {
-    return { asks: "unpaired", on: ends[0] };
+  if (colours.length > 0 && !colours.some(isFaint)) {
+    return { asks: { text: textOnName(colours) }, on: ends?.[0] };
   }
   const on = backgroundColourOn(values, device);
   return { asks: askedBy(on), on };
@@ -144,7 +153,11 @@ type Drawn = {
 };
 
 /** The colour of text a class of {@link Drawn} gives. */
-const colourOf = (role: ColorRole): TextColour => (role === "base-content" ? "page" : "background");
+const colourOf = (text: string): TextColour => (text === "base-content" ? "page" : "background");
+
+/** The class for `text`, a role or a {@link textOnName}, without its mark. */
+const textClass = (text: string) =>
+  text.startsWith("on-") ? `text-(${textOnVariable(text)})` : `text-${text}`;
 
 /** The one of two colours that is further from the page's: a box in it has to allow for either. */
 const further = (one: TextColour, other: TextColour): TextColour =>
@@ -155,19 +168,13 @@ const further = (one: TextColour, other: TextColour): TextColour =>
       : "page";
 
 function drawnOn(values: Values, around: TextAround, device: Breakpoint): Drawn {
-  // Where the text around it follows a Background, text on a colour with no pair keeps the page's
-  // colour, as before that Background was followed: a pale shade in a Brand section.
-  const roleFor = (asks: Asks | undefined, text: TextColour): ColorRole | undefined => {
-    if (asks === undefined || asks === "faint") return undefined;
-    if (asks === "unpaired") return text === "background" ? "base-content" : undefined;
-    return asks.role;
-  };
+  const textFor = (asks: Asks | undefined) => (typeof asks === "object" ? asks.text : undefined);
   const background = backgroundAtRest(values, device);
-  const rest = roleFor(background.asks, around.colour);
+  const rest = textFor(background.asks);
   const atRest = rest === undefined ? around.colour : colourOf(rest);
   const hoverOn = hoverColourOn(values, device);
   const hoverAsks = askedBy(hoverOn);
-  const hovered = roleFor(hoverAsks, atRest);
+  const hovered = textFor(hoverAsks);
   // Hovered, a faint colour shows what's behind the item, not its own Background: the text goes
   // back to the colour around it.
   const back = hoverAsks === "faint" && rest !== undefined;
@@ -175,16 +182,16 @@ function drawnOn(values: Values, around: TextAround, device: Breakpoint): Drawn 
   const own = textColourOn(values, device);
   const chosen = around.chosen || own !== undefined;
   /** What's in it finds: its own colours, else what's round it in the same state. */
-  const ground = (round: TextOn, role: ColorRole | undefined, on: string | undefined): TextOn => ({
-    text: own ?? (around.chosen ? round.text : (role ?? round.text)),
+  const ground = (round: TextOn, text: string | undefined, on: string | undefined): TextOn => ({
+    text: own ?? (around.chosen ? round.text : (text ?? round.text)),
     ...(on === undefined ? { on: round.on, by: round.by } : { on, by: "background" }),
   });
   return {
-    rest: chosen || rest === undefined ? "" : `text-${rest}!`,
+    rest: chosen || rest === undefined ? "" : `${textClass(rest)}!`,
     hovered: chosen
       ? ""
       : hovered !== undefined
-        ? `hover:text-${hovered}!`
+        ? `hover:${textClass(hovered)}!`
         : back
           ? "hover:text-inherit!"
           : "",
@@ -214,7 +221,7 @@ export function textInside(values: Values, around: TextsAround): TextsAround {
 }
 
 /**
- * The colour, as a ref, of an element's text that has none of its own, on a computer: what the
+ * The colour, as {@link TextOn} has it, of an element's text that has none of its own, on a computer: what the
  * colour field measures for a Heading's *Text* (#2974). `chain` is the values from its section's
  * down to its own, each with its kind's look. What a section's frame gives its text isn't known
  * here, so it counts as the page's. Its own Text colour isn't counted, being another field's.
@@ -233,7 +240,7 @@ export function inheritedTextColour(chain: readonly Values[]): string {
 
 /** Whether text on a colour that asks `asks` is another than the page's: it's no page surface. */
 const isBand = (asks: Asks | undefined) =>
-  typeof asks === "object" && colourOf(asks.role) === "background";
+  typeof asks === "object" && colourOf(asks.text) === "background";
 
 /**
  * The classes that make an item's text, and the links in it, readable on its own Background, by the
