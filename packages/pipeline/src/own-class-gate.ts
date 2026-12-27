@@ -215,10 +215,18 @@ export function isOwnCss(name: string, css: string): boolean {
   );
 }
 
+/** What the gate says of a class: `nothing` for one that isn't Tailwind's, so adds no CSS. */
+type ClassAnswer = "allowed" | "refused" | "nothing";
+
 /** Which of a component's classes a stylesheet may have; see {@link createOwnClassGate}. */
 export type OwnClassGate = {
   /** Those of `names` that may join the stylesheet `source` is of. Asked again, it costs nothing. */
   allowed(source: string, names: readonly string[]): Promise<string[]>;
+  /**
+   * Those of `names` it may not have. One that comes to nothing, such as `group` or a component's
+   * own, is in neither answer.
+   */
+  refused(source: string, names: readonly string[]): Promise<string[]>;
 };
 
 /**
@@ -235,33 +243,35 @@ export function createOwnClassGate(loaders: Loaders): OwnClassGate {
     | {
         readonly source: string;
         readonly design: Promise<Design>;
-        readonly answers: Map<string, boolean>;
+        readonly answers: Map<string, ClassAnswer>;
       }
     | undefined;
+  const answered = async (source: string, names: readonly string[], wanted: ClassAnswer) => {
+    if (names.length === 0) return [];
+    const current =
+      last?.source === source
+        ? last
+        : { source, design: loadDesign(source, loaders), answers: new Map<string, ClassAnswer>() };
+    last = current;
+    let design: Awaited<typeof current.design>;
+    try {
+      design = await current.design;
+    } catch (error) {
+      if (last === current) last = undefined;
+      throw error;
+    }
+    const { answers } = current;
+    const asked = [...new Set(names)].filter((name) => !answers.has(name));
+    const compiled = design.candidatesToCss(asked);
+    asked.forEach((name, index) => {
+      const css = compiled[index];
+      if (typeof css !== "string") answers.set(name, "nothing");
+      else answers.set(name, isOwnCss(name, css) ? "allowed" : "refused");
+    });
+    return names.filter((name) => answers.get(name) === wanted);
+  };
   return {
-    async allowed(source, names) {
-      if (names.length === 0) return [];
-      const current =
-        last?.source === source
-          ? last
-          : { source, design: loadDesign(source, loaders), answers: new Map<string, boolean>() };
-      last = current;
-      let design: Awaited<typeof current.design>;
-      try {
-        design = await current.design;
-      } catch (error) {
-        if (last === current) last = undefined;
-        throw error;
-      }
-      const { answers } = current;
-      const asked = [...new Set(names)].filter((name) => !answers.has(name));
-      const compiled = design.candidatesToCss(asked);
-      asked.forEach((name, index) => {
-        const css = compiled[index];
-        // One that comes to nothing isn't Tailwind's: it adds nothing to the stylesheet.
-        answers.set(name, typeof css === "string" && isOwnCss(name, css));
-      });
-      return names.filter((name) => answers.get(name) === true);
-    },
+    allowed: (source, names) => answered(source, names, "allowed"),
+    refused: (source, names) => answered(source, names, "refused"),
   };
 }

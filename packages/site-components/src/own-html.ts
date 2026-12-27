@@ -1,3 +1,4 @@
+import { unescapeHtml } from "@webforge/model";
 import sanitizeHtml from "sanitize-html";
 import {
   CUSTOM_CODE_ATTRIBUTES,
@@ -211,3 +212,12 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * It keeps one attribute more, {@link HOLE_ATTRIBUTE}, on the tags `fillHoles` reads it from.
  */
 export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));
+
+/** `html`, cleaned already, without the classes `refused`: a build's second check of them (#2163). */
+export const withoutClasses = (html: string, refused: ReadonlySet<string>): string =>
+  html.replace(ANY_TAG, (tag) =>
+    tag.replace(/ class="([^"]*)"/, (_was, names: string) => {
+      const kept = names.split(" ").filter((name) => !refused.has(unescapeHtml(name)));
+      return kept.length === 0 ? "" : ` class="${kept.join(" ")}"`;
+    }),
+  );
