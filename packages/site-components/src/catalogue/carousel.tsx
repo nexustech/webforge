@@ -35,8 +35,8 @@ const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
  * swipes and scrolls by itself without JavaScript, its slides snapping into place. `webforge.js`'s
  * "carousel" behaviour adds the previous and next buttons, the arrow keys, the dots and the fade if
  * it has them (#1543) and, if it is set to play automatically, a button to stop it (WCAG 2.2.2); it
- * never plays when the visitor prefers reduced motion, and pauses while the pointer or the focus is on it. On the canvas each slide shows, one
- * under another, to be edited.
+ * never plays when the visitor prefers reduced motion, and pauses while the pointer or the focus is
+ * on it. On the canvas each slide shows, one under another, to be edited.
  */
 const carousel = defineComponent({
   label: t("element.carousel"),

@@ -8,9 +8,9 @@ import { expect, openSite, test } from "./test.js";
 // at the strip's end (#1646). The strip, its buttons and autoplay are exported-site.spec.ts's.
 
 /** Opens the site's page `name` and finds its Carousel's parts. */
-async function open(page: Page, name: string, width = 1280, height = 800) {
+async function open(page: Page, name: string, width = 1280, height = 800, hash = "") {
   await page.setViewportSize({ width, height });
-  await openSite(page, CAROUSEL_SITE, `${name}.html`);
+  await openSite(page, CAROUSEL_SITE, `${name}.html`, hash);
   const carousel = page.getByRole("region", { name: "Our work" });
   const dots = carousel.getByRole("group", { name: "Choose a slide" });
   return {
@@ -78,6 +78,21 @@ for (const [name, place] of [
   });
 }
 
+for (const name of ["logos", "logos-off"]) {
+  for (const width of [375, 1280]) {
+    test(`keeps the page as wide as the window: ${name} at ${width} px`, async ({ page }) => {
+      const { slides, track } = await open(page, name, width);
+
+      // Ten logos are wider than the strip, and each one's name is there, hidden (#2973).
+      await expect(slides.locator("figcaption")).toHaveCount(10);
+      expect(
+        await track.evaluate((strip) => strip.scrollWidth - strip.clientWidth),
+      ).toBeGreaterThan(width / 2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+  }
+}
+
 test("has a dot for each page of logos, as many as the width has room for, the last one whole", async ({
   page,
 }) => {
@@ -100,6 +115,30 @@ test("has a dot for each page of logos, as many as the width has room for, the l
   await expect(dots.getByRole("button")).toHaveCount(5);
   await button("Slides 9 to 10 of 10").click();
   await expect.poll(cut).toBeLessThanOrEqual(1);
+});
+
+test("keeps four logos still on a computer: they all fit but for their gaps", async ({ page }) => {
+  const { dots, track, button, status } = await open(page, "logos-four");
+
+  await expect(dots).toBeHidden();
+  await button("Next slide").click();
+  await expect(status).toHaveText("1 to 4 of 4");
+  expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
+});
+
+test("reaches every slide where text runs from right to left", async ({ page }) => {
+  const { slides, track, button, status } = await open(page, "right-to-left");
+  /** How far slide `index` is from filling the strip. */
+  const off = async (index: number) =>
+    Math.abs((await box(slides.nth(index))).x - (await box(track)).x);
+
+  await button("Next slide").click();
+  await expect(status).toHaveText("2 of 5");
+  await expect.poll(() => off(1)).toBeLessThanOrEqual(1);
+  await button("Previous slide").click();
+  await button("Previous slide").click();
+  await expect(status).toHaveText("5 of 5");
+  await expect.poll(() => off(4)).toBeLessThanOrEqual(1);
 });
 
 for (const name of ["many-above", "many-under"]) {
@@ -255,7 +294,7 @@ function carouselMove(page: Page) {
 }
 
 test("loads a fading Carousel's pictures as they're reached, not all at once", async ({ page }) => {
-  const { slides, button } = await open(page, "fading-under", 375);
+  const { slides, track, button } = await open(page, "fading-under", 375);
   const loaded = () =>
     slides.evaluateAll((all) =>
       all.flatMap((slide, index) => {
@@ -265,11 +304,26 @@ test("loads a fading Carousel's pictures as they're reached, not all at once", a
     );
 
   await expect.poll(loaded).toEqual(expect.arrayContaining([0, 1, 9]));
-  expect((await loaded()).length).toBeLessThan(10);
+  // The far ones aren't even on their way. Chromium and WebKit start on those nearest the first
+  // before the script has run, as they do for any strip.
+  const waiting = track.locator("[data-waiting] img");
+  await expect(waiting).toHaveCount(7);
+  const sources = await waiting.evaluateAll((all) =>
+    all.map((image) => (image as HTMLImageElement).currentSrc),
+  );
+  expect(sources.slice(-3)).toEqual(["", "", ""]);
   // One far from the first: it and those beside it load as it's shown.
   await button("Slide 6 of 10").click();
   await expect.poll(loaded).toEqual(expect.arrayContaining([4, 5, 6]));
   await expect(slides.nth(5)).toBeInViewport();
+});
+
+test("shows a fading Carousel's slide that a link goes to", async ({ page }) => {
+  const { slides, marked } = await open(page, "fading-under", 1280, 800, "#fourth");
+
+  await expect(marked).toHaveAccessibleName("Slide 4 of 10");
+  await expect(slides.nth(3)).not.toHaveAttribute("inert");
+  await expect(slides.nth(3)).toBeInViewport();
 });
 
 test.describe("on a touch screen", () => {

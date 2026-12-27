@@ -18,6 +18,8 @@ const slides = (count: number) =>
       image: { mediaId: `photo-${index % PICTURES}`, alt: `Picture ${index + 1}` },
       text: `Slide ${index + 1}`,
       name: `Name ${index + 1}`,
+      // For a link to go to.
+      ...(index === 3 ? { advanced: { anchorId: "fourth" } } : {}),
     }),
   );
 
@@ -47,6 +49,10 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
   "fading-under": page(PICTURES, { dots: "under", change: "fade" }),
   playing: page(3, { dots: "under", change: "fade", autoplay: true, interval: "5" }),
   logos: page(10, { variant: "logos", dots: "above" }),
+  "logos-off": page(10, { variant: "logos" }),
+  "logos-four": page(4, { variant: "logos", dots: "above" }),
+  // From right to left, as a page in Arabic or Hebrew can be.
+  "right-to-left": page(5, { advanced: { attributes: { dir: "rtl" } } }),
   "many-above": page(12, { variant: "testimonials", dots: "above" }),
   "many-under": page(12, { variant: "testimonials", dots: "under" }),
   full: page(3, { dots: "above" }, { contentWidth: "full" }),

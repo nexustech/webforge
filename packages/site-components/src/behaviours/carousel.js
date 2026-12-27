@@ -7,7 +7,8 @@
 // `data-wf-carousel-step="item"` moves by one slide instead.
 // One with dots has one for each place the buttons stop, to see where it is and go there; its buttons
 // then go from dot to dot. One that fades has every slide in one place, only the current one
-// showing and in reach, and moves on a swipe of its own, as there's no strip to scroll.
+// showing and in reach, and moves on a swipe of its own, as there's no strip to scroll. A link to a
+// slide in it shows that slide.
 // One set to play automatically moves on every few seconds, with a button to stop it that comes
 // first (WCAG 2.2.2); it pauses while the pointer or the focus is in it, and never plays when the
 // visitor prefers reduced motion.
@@ -25,6 +26,15 @@
   const SWIPE = 50;
   /** How long after a swipe a click is still its own, in ms: it opens no link on the slide. */
   const CLICK = 300;
+  /** The page's #anchor, decoded: as it is when it isn't encoded right ("#100%"). */
+  const hashId = () => {
+    const hash = window.location.hash.slice(1);
+    try {
+      return decodeURIComponent(hash);
+    } catch {
+      return hash;
+    }
+  };
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
   for (const root of document.querySelectorAll("[data-wf-carousel]")) {
@@ -41,12 +51,15 @@
     /** "2 of 5", from the carousel's own wording. */
     const position = (/** @type {number} */ index, one = root.dataset.slideOf) =>
       (one ?? "{n} of {total}").replace("{n}", String(index + 1)).replace("{total}", String(total));
+    /** How far along the strip slide `index` starts: below 0 where text runs from right to left. */
+    const along = (/** @type {number} */ index) =>
+      (slides[index]?.offsetLeft ?? 0) - (slides[0]?.offsetLeft ?? 0);
+    /** How wide a slide is: they all are. */
+    const slideWidth = () => slides[0]?.offsetWidth ?? 0;
     /** How many slides show at once: one, or several logos. */
     const inView = () => {
-      const [first, second] = slides;
-      if (first === undefined || second === undefined) return 1;
-      const step = second.offsetLeft - first.offsetLeft;
-      const gap = step - first.offsetWidth;
+      const step = Math.abs(along(1));
+      const gap = step - slideWidth();
       return step > 0 ? Math.max(1, Math.round((track.clientWidth + gap) / step)) : 1;
     };
     /**
@@ -77,22 +90,23 @@
       controls.hidden = false;
     }
 
-    /** How far the strip can scroll. */
-    const furthest = () => track.scrollWidth - track.clientWidth;
     /**
      * The last slide a move can go to: where the last page is full (several logos at once), and
-     * never the first of a strip that scrolls at all, or its end couldn't be reached.
+     * never the first when the slides are wider than the strip, or its end couldn't be reached.
+     * Logos that all fit but for the gaps between them have nowhere to go: they'd only shift a
+     * little and back. (A pixel a slide for widths rounded up.)
      */
-    const lastStart = () => Math.max(total - inView(), furthest() > 1 ? 1 : 0);
+    const lastStart = () =>
+      Math.max(total - inView(), total * slideWidth() - track.clientWidth > total ? 1 : 0);
     /**
      * Where the strip scrolls to show slide `index`: its own place, and for the last a move can go
      * to, the strip's end. Several slides in view rarely fit it exactly, so the last one would
      * otherwise be cut off (#1646). Its own place when the strip can't tell (no layout).
      */
     const place = (/** @type {number} */ index) => {
-      const end = furthest();
-      if (end > 0 && index >= lastStart()) return end;
-      return (slides[index]?.offsetLeft ?? 0) - (slides[0]?.offsetLeft ?? 0);
+      const end = track.scrollWidth - track.clientWidth;
+      const own = along(index);
+      return end > 0 && index > 0 && index >= lastStart() ? end * Math.sign(own) : own;
     };
     /** Whether the buttons move by one slide, however many are in view, not by what's in view. */
     const oneByOne = root.dataset.wfCarouselStep === "item";
@@ -123,6 +137,11 @@
     let heading = null;
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let arriving;
+    /** The strip is no longer on its way anywhere, so nothing is to put it back where it was going. */
+    const settle = () => {
+      heading = null;
+      clearTimeout(arriving);
+    };
     /** Which stop of `list` it's at, or past: a resize can leave it between two. */
     const stopAt = (/** @type {number[]} */ list) =>
       list.filter((stop) => stop <= current).length - 1;
@@ -198,9 +217,9 @@
       // The strip's CSS sets how: smoothly, or at once for a visitor who prefers less motion.
       const left = place(current);
       // Already there (logos that all fit, say), it doesn't scroll, so nothing would arrive.
-      heading = Math.abs(left - track.scrollLeft) > 1 ? left : null;
-      clearTimeout(arriving);
-      if (heading !== null) {
+      settle();
+      if (Math.abs(left - track.scrollLeft) > 1) {
+        heading = left;
         arriving = setTimeout(() => {
           heading = null;
           const start = place(current);
@@ -220,7 +239,9 @@
      */
     const nearestTo = (/** @type {number} */ left) => {
       let nearest = 0;
+      const last = lastStart();
       for (const index of dots === null ? slides.keys() : stops()) {
+        if (index > last) break;
         if (Math.abs(place(index) - left) < Math.abs(place(nearest) - left)) nearest = index;
       }
       return nearest;
@@ -240,7 +261,7 @@
           const left = track.scrollLeft;
           if (heading !== null) {
             // Arrived, the current slide is the move's already.
-            if (Math.abs(left - heading) <= 1) heading = null;
+            if (Math.abs(left - heading) <= 1) settle();
             return;
           }
           setCurrent(nearestTo(left));
@@ -257,7 +278,7 @@
         type,
         (event) => {
           if (type === "focusin" && event.target === track) return;
-          heading = null;
+          settle();
         },
         { passive: true },
       );
@@ -337,6 +358,20 @@
       );
     }
     drawDots();
+    if (fades) {
+      // A link to a slide, or to something in one, shows it, as the page opens and after: the
+      // browser alone would go to a slide that's out of view. A strip that slides scrolls to it.
+      const followHash = () => {
+        const id = hashId();
+        const target = id === "" ? null : document.getElementById(id);
+        const index = target === null ? -1 : slides.findIndex((slide) => slide.contains(target));
+        if (target === null || index < 0) return;
+        goTo(index, false);
+        target.scrollIntoView();
+      };
+      window.addEventListener("hashchange", followHash);
+      followHash();
+    }
     root.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       // With a modifier the keys are the browser's or the system's (Alt+Left goes back).

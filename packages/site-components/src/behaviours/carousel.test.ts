@@ -75,18 +75,37 @@ function page(
   return { document, window, root, track, button, status, scrolled, resize: () => resized() };
 }
 
-/** Lays the strip's slides out `step` px apart (16 px of it a gap) in a strip `width` px wide. */
+/**
+ * Lays the strip's slides out `step` px apart (16 px of it a gap) in a strip `width` px wide. A
+ * negative `step` lays them out from right to left.
+ */
 const layOut = (track: HTMLElement, step: number, width: number) => {
   const slides = [...track.children];
   slides.forEach((slide, index) => {
     Object.defineProperty(slide, "offsetLeft", { value: index * step, configurable: true });
-    Object.defineProperty(slide, "offsetWidth", { value: step - 16, configurable: true });
+    Object.defineProperty(slide, "offsetWidth", {
+      value: Math.abs(step) - 16,
+      configurable: true,
+    });
   });
   Object.defineProperty(track, "clientWidth", { value: width, configurable: true });
   Object.defineProperty(track, "scrollWidth", {
-    value: slides.length * step - 16,
+    value: slides.length * Math.abs(step) - 16,
     configurable: true,
   });
+};
+
+/** The dots of a Carousel, their names, and the name of the one marked as in view. */
+const dotsOf = (root: HTMLElement) => {
+  const all = () => [...root.querySelectorAll<HTMLButtonElement>("[data-wf-carousel-dots] button")];
+  return {
+    all,
+    names: () => all().map((dot) => dot.getAttribute("aria-label")),
+    marked: () =>
+      all()
+        .filter((dot) => dot.getAttribute("aria-current") === "true")
+        .map((dot) => dot.getAttribute("aria-label")),
+  };
 };
 
 describe("the carousel behaviour (2.10)", () => {
@@ -436,6 +455,51 @@ describe("the carousel behaviour (2.10)", () => {
       expect(scrolled).toHaveBeenLastCalledWith({ left: 4_212 });
     });
 
+    it.each([
+      ["four on a computer", 4, 304, 1_152],
+      ["two on a phone", 2, 196, 375],
+    ])("keeps logos that all fit but for their gaps still: %s", (_, count, step, width) => {
+      const { root, track, window, button, status, scrolled } = page(
+        { variant: "logos", autoplay: true, interval: "5" },
+        count,
+        false,
+        (strip) => layOut(strip, step, width),
+      );
+
+      vi.advanceTimersByTime(15_000);
+      button("next").click();
+      button("previous").click();
+      for (const [to] of scrolled.mock.calls) expect(to).toEqual({ left: 0 });
+      expect(status()?.textContent).toBe(`1 to ${count} of ${count}`);
+      // Scrolled over the gaps by hand, it's still at the first.
+      track.scrollLeft = step * count - 16 - width;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(root.dataset.current).toBe("0");
+    });
+
+    it("goes the other way where text runs from right to left", () => {
+      const { root, track, window, button, status, scrolled } = page(
+        { variant: "logos" },
+        10,
+        false,
+        (strip) => layOut(strip, -304, 1_152),
+      );
+
+      button("next").click();
+      expect(status()?.textContent).toBe("5 to 8 of 10");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_216 });
+      button("next").click();
+      expect(status()?.textContent).toBe("7 to 10 of 10");
+      expect(scrolled).toHaveBeenLastCalledWith({ left: -1_872 });
+
+      track.dispatchEvent(new window.Event("pointerdown"));
+      track.scrollLeft = -608;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(150);
+      expect(root.dataset.current).toBe("2");
+    });
+
     it("reaches the end of a strip that scrolls by less than a slide", () => {
       const { track, button, status, scrolled } = page({}, 2);
       // Two slides that each take 60% of the strip: slide 2 can't start it, but can be shown whole.
@@ -448,20 +512,6 @@ describe("the carousel behaviour (2.10)", () => {
   });
 
   describe("dots (#1543)", () => {
-    const dotsOf = (root: HTMLElement) => {
-      const all = () => [
-        ...root.querySelectorAll<HTMLButtonElement>("[data-wf-carousel-dots] button"),
-      ];
-      return {
-        all,
-        names: () => all().map((dot) => dot.getAttribute("aria-label")),
-        marked: () =>
-          all()
-            .filter((dot) => dot.getAttribute("aria-current") === "true")
-            .map((dot) => dot.getAttribute("aria-label")),
-      };
-    };
-
     it.each(["above", "under"])("has one for each slide, %s the slides", (dots) => {
       const { root, button, status, document } = page({ dots });
       const { all, names, marked } = dotsOf(root);
@@ -505,8 +555,8 @@ describe("the carousel behaviour (2.10)", () => {
       expect(marked()).toEqual(["Slides 5 to 8 of 10"]);
     });
 
-    it("has none while every logo is in view", () => {
-      const { root } = page({ variant: "logos", dots: "above" }, 3, false, (track) =>
+    it.each([3, 4])("has none while every logo is in view: %i", (count) => {
+      const { root } = page({ variant: "logos", dots: "above" }, count, false, (track) =>
         layOut(track, 304, 1_152),
       );
 
@@ -522,6 +572,25 @@ describe("the carousel behaviour (2.10)", () => {
       track.dispatchEvent(new window.Event("scroll"));
       vi.advanceTimersByTime(150);
       expect(dotsOf(root).marked()).toEqual(["Slide 2 of 3"]);
+    });
+
+    it("leaves the strip where a visitor scrolls it after a press, between two dots", () => {
+      const { root, track, window, button, scrolled } = page(
+        { variant: "logos", dots: "above" },
+        10,
+        false,
+        (strip) => layOut(strip, 304, 1_152),
+      );
+
+      button("next").click();
+      expect(scrolled).toHaveBeenLastCalledWith({ left: 1_216 });
+      scrolled.mockClear();
+      track.dispatchEvent(new window.Event("wheel"));
+      track.scrollLeft = 1_520;
+      track.dispatchEvent(new window.Event("scroll"));
+      vi.advanceTimersByTime(5_000);
+      expect(dotsOf(root).marked()).toEqual(["Slides 5 to 8 of 10"]);
+      expect(scrolled).not.toHaveBeenCalled();
     });
 
     it("follows the strip's width, keeping the focus on a dot", () => {
@@ -602,6 +671,30 @@ describe("the carousel behaviour (2.10)", () => {
       );
       expect(shown(track)).toEqual([1]);
       expect(document.activeElement).toBe(track);
+    });
+
+    it("shows the slide a link goes to, or that holds what it goes to", () => {
+      const { root, track, window } = page({ change: "fade", dots: "under" }, 4, false, (strip) => {
+        const [, second, third] = strip.children;
+        if (second === undefined || third === undefined) throw new Error("Too few slides");
+        second.innerHTML = '<p id="offer">Offer</p>';
+        third.id = "our-shop";
+        const view = strip.ownerDocument.defaultView;
+        if (view !== null) view.location.hash = "#our-shop";
+      });
+      const go = (hash: string) => {
+        window.location.hash = hash;
+        window.dispatchEvent(new window.Event("hashchange"));
+      };
+
+      expect(shown(track)).toEqual([2]);
+      expect(dotsOf(root).marked()).toEqual(["Slide 3 of 4"]);
+      go("#offer");
+      expect(shown(track)).toEqual([1]);
+      // Not one of its slides', or not encoded right: it stays.
+      go("#elsewhere");
+      go("#100%");
+      expect(shown(track)).toEqual([1]);
     });
 
     it("isn't taken back to the first slide by its strip's last scroll", () => {
