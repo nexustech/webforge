@@ -1,6 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { BindableSetting } from "@webforge/model";
 import type { ReactNode } from "react";
+import { useFaded } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import { FooterColumnTitle } from "../footer-column.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
@@ -24,6 +25,7 @@ const settingOf = (context: RenderContext, key: BindableSetting): string | React
 
 /** The business's opening hours, one line for each group of days, and the note under them. */
 function Hours({ context }: { readonly context: RenderContext }) {
+  const faded = useFaded();
   const lines = openingHoursLines(context.openingHours ?? [], context.siteText, context.language);
   const note = settingOf(context, "contact.openingHoursNote");
   // Nothing to say in the export without hours or a note; the canvas still shows the note's hint.
@@ -44,7 +46,7 @@ function Hours({ context }: { readonly context: RenderContext }) {
           ))}
         </dl>
       )}
-      {note !== null && <p className="text-sm opacity-80">{note}</p>}
+      {note !== null && <p className={faded("text-sm")}>{note}</p>}
     </div>
   );
 }

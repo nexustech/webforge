@@ -1,6 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
-import { useBox } from "../box-text.js";
+import { useBox, useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -77,6 +77,7 @@ const stats = defineSection({
 function StatView({ number, label }: { readonly number: ReactNode; readonly label: ReactNode }) {
   const { layout } = useStatsItems();
   const box = useBox();
+  const faded = useFaded();
   // A <div>, not a <p>: on the canvas each text holds its editor.
   return (
     <div
@@ -92,7 +93,7 @@ function StatView({ number, label }: { readonly number: ReactNode; readonly labe
     >
       {/* The text's own colour: a theme's primary can be too light to read on its background. */}
       <span className="font-heading text-4xl font-bold">{number}</span>
-      <span className="opacity-80">{label}</span>
+      <span className={faded()}>{label}</span>
     </div>
   );
 }

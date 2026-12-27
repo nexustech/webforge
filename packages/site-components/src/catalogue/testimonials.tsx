@@ -1,7 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
 import type { ReactNode } from "react";
-import { useBox } from "../box-text.js";
+import { useBox, useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -108,10 +108,11 @@ function TestimonialView({
 }) {
   const { layout, hover } = useTestimonialsItems();
   const box = useBox();
+  const faded = useFaded();
   const caption = (
     <figcaption>
       <span className="block font-semibold">{name}</span>
-      <span className="block text-sm opacity-80">{role}</span>
+      <span className={faded("block text-sm")}>{role}</span>
     </figcaption>
   );
   if (layout === "photos") {

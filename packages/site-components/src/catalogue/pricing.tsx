@@ -1,7 +1,7 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import { type ImageValue, nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
 import { type ReactNode, useContext } from "react";
-import { useBox } from "../box-text.js";
+import { useBox, useFaded } from "../box-text.js";
 import { flippedCard } from "../card-colours.js";
 import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
@@ -301,6 +301,7 @@ function PricingPlanView({
     </BodyText>
   );
   const box = useBox();
+  const faded = useFaded();
   /** The card's edge and background, `highlighted` those of an outlined highlighted plan. */
   const edge = (highlighted: string) => {
     // Faint, in its own text's colour: on a Background as dark as the plan it still has an edge.
@@ -323,7 +324,7 @@ function PricingPlanView({
   const amount = (size: string) => (
     <p>
       <span className={`${size} font-bold`}>{price}</span>{" "}
-      <span className="text-sm opacity-80">{period}</span>
+      <span className={faded("text-sm")}>{period}</span>
     </p>
   );
   if (layout === "list") {

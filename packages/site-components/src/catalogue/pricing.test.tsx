@@ -137,6 +137,12 @@ describe("the Pricing section", () => {
         },
         other,
       ]);
+      // Nor does the text's colour on a Background reach into it (#2974).
+      const onBrand = pageOf(
+        render({ variant, items, highlightStyle: "reversed", lookBackground: "primary" }),
+      ).querySelector(".site-pricing-plan");
+      expect(onBrand?.className).toContain("bg-base-100 text-base-content");
+      expect(onBrand?.className).not.toContain("primary-content");
       expect(drawn("inverse"), variant).toEqual([
         {
           theme: null,
@@ -189,6 +195,8 @@ describe("the Pricing section", () => {
         { lookBackground: "secondary" },
         { lookBackground: "neutral" },
         { lookColor: "accent" },
+        // Hovered, the section's text goes with that colour (#2974), and a tick with the text.
+        { lookHoverColor: "primary" },
         { backgroundImage: { mediaId: "photo" } },
       ]) {
         expect(ticks({ variant, ...own }), JSON.stringify(own)).toEqual([
@@ -317,6 +325,16 @@ describe("the Pricing section", () => {
         variant,
       ).toEqual([null, null]);
     }
+  });
+
+  it("draws a plan's icon in the text's colour in a section with a colour when hovered (#2974)", () => {
+    const icon = (props: Record<string, unknown>) =>
+      pageOf(render({ items: [plan("one", { icon: "cake" })], ...props }))
+        .querySelector(".site-pricing-plan svg")
+        ?.classList.contains("text-primary");
+
+    expect(icon({})).toBe(true);
+    expect(icon({ lookHoverColor: "primary" })).toBe(false);
   });
 
   it("shows a note under the plans in either layout, and none when empty (#1591)", () => {

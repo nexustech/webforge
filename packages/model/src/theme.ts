@@ -221,6 +221,13 @@ export const CARD_TURNS_CLASS = "wf-card-turns";
 export const TURNED_CARD_CLASS = "wf-turned-card";
 
 /**
+ * The class that draws an item's links in its text's colour, underlined (#2974): on a Background in
+ * a theme colour, where the theme's link colour, Brand, may not be readable. The theme's stylesheet
+ * says how.
+ */
+export const LINKS_AS_TEXT_CLASS = "wf-links-as-text";
+
+/**
  * The class that gives a card in a *Reversed* section the page's own palette (#1592), as
  * `data-theme` gives one on the page the reversed palette ({@link INVERSE_THEME}): its colours
  * only. The theme's own name wouldn't do: it sets a hover's speed and easing back too.
