@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DEFAULT_THEME } from "@webforge/model";
 import { isOwnClass, PAGE_CLASSES } from "@webforge/site-components/testing";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -226,6 +229,21 @@ describe("a class in a component's drawing (#2163)", () => {
   ];
   it.each(LOADS)("is refused by what it compiles to when it names an address: %s", async (name) => {
     expect(await allowed([name])).toEqual([]);
+  });
+
+  it("is spelled out in no file the Storybook reads, which would lose the rules after it", () => {
+    const folder = dirname(fileURLToPath(import.meta.resolve("@webforge/site-components")));
+    const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter(
+      (file) => /\.tsx?$/.test(file) && !/\.security\.test\.tsx?$/.test(file),
+    );
+    const words = new Set(
+      files.flatMap((file) => readFileSync(join(folder, file), "utf8").split(/[\s"'`]+/)),
+    );
+    const names = [...words].filter((word) => word.includes("["));
+    const css = cssOf(names);
+
+    expect(css.filter(Boolean).length).toBeGreaterThan(100);
+    expect(names.filter((_, at) => !isClosed(css[at] ?? ""))).toEqual([]);
   });
 
   it("changes nothing else in the stylesheet it joins, however many are refused", async () => {
