@@ -39,7 +39,11 @@ const elements = (colors: "page" | "inverse"): NodeDoc =>
 /** Text on each colour, on the page and in reversed colours. */
 export const Elements: Story = { args: { nodes: [elements("page"), elements("inverse")] } };
 
-/** What draws in a colour of its own on the page: tabs, a required mark, a tick box, arrows. */
+/**
+ * What draws in a colour of its own on the page: a required mark and a tick box. A Tabs' labels and
+ * a Carousel's arrows are made by the site's script, so no story draws them: the export's walk
+ * reads them (`e2e/export/box-text.spec.ts`).
+ */
 const OWN_COLOURS = [
   node("Tabs", "tabs", {}),
   node("Form", "form", {

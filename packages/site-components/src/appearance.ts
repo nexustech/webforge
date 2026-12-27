@@ -728,9 +728,12 @@ const TEXT_COLOUR_FIELDS = Object.entries(COLOUR_FIELDS)
   .filter(([, use]) => use === "own")
   .map(([field]) => field);
 
-/** Whether a colour was chosen for an item's own text on `device`. */
-export const setsTextColour = (values: AppearanceValues, device: Breakpoint): boolean =>
-  TEXT_COLOUR_FIELDS.some((field) => ownColour(valueOn(values[field], device)));
+/**
+ * The colour chosen for an item's own text on `device`, as a colour ref, if one was: the group's
+ * over a Heading's own, as its class wins.
+ */
+export const textColourOn = (values: AppearanceValues, device: Breakpoint): string | undefined =>
+  TEXT_COLOUR_FIELDS.flatMap((field) => refOn(values[field], device) ?? []).at(-1);
 
 /**
  * Whether the Appearance group gives an item a background of its own on any device: a colour, or a
@@ -746,7 +749,7 @@ export const hasHoverColour = (values: AppearanceValues): boolean =>
 
 /** Whether the Appearance group's Text colour gives an item one of its own on any device. */
 export const hasOwnTextColour = (values: AppearanceValues): boolean =>
-  DEVICES.some((device) => setsTextColour(values, device));
+  DEVICES.some((device) => textColourOn(values, device) !== undefined);
 
 /** `value`, set once or per device, as `device` has it. */
 const valueOn = (value: unknown, device: Breakpoint): unknown =>
@@ -802,6 +805,17 @@ const GRADIENT_FIELDS: ReadonlySet<string> = new Set([
   "lookGradientDirection",
   "lookGradientFrom",
   "lookGradientTo",
+]);
+
+/**
+ * The Appearance fields that decide which colour an item's text is in, and what the text, boxes and
+ * marks in it go by (#2974): its Text colour, and its Background with all that's drawn over it.
+ */
+export const TEXT_GROUND_FIELDS: ReadonlySet<string> = new Set([
+  "lookColor",
+  "lookBackground",
+  "lookHoverColor",
+  ...GRADIENT_FIELDS,
 ]);
 
 /** A gradient opacity's class on the layer (CT-14), 50% for a value it doesn't have. */

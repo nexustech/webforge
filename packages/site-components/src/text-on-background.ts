@@ -11,7 +11,7 @@ import {
   type ClassGroup,
   gradientEndsOn,
   hoverColourOn,
-  setsTextColour,
+  textColourOn,
 } from "./appearance.js";
 
 // The text's colour on a Background someone chose (#2974): the one the theme pairs with it, unless a
@@ -24,13 +24,27 @@ import {
  * - `set`: another, which a section's frame or its picture's overlay gives it;
  * - `background`: another, which goes with a Background someone chose.
  */
-export type TextColour = "page" | "set" | "background";
+type TextColour = "page" | "set" | "background";
+
+/** The text around an item and what's behind it, at rest or hovered, as colour refs (#2979). */
+export type TextOn = {
+  /** The text's colour as it's drawn, a chosen one included: `primary-content`. */
+  readonly text: string;
+  /** What it's on: `primary`, `primary/50`, or the colour a gradient starts with. */
+  readonly on: string;
+  /** Whose that is: the section's frame's, its picture's overlay's, or a Background's. */
+  readonly by: "frame" | "picture" | "background";
+};
 
 /** What the text around an item is on one device: its colour, and whether someone chose it. */
 export type TextAround = {
+  /** The colour, counting the one when hovered all the time, as a box has to allow for both. */
   readonly colour: TextColour;
   /** A Text colour was chosen there, which outranks {@link colour}: what's beneath it, if not. */
   readonly chosen: boolean;
+  readonly rest: TextOn;
+  /** With the pointer on the item, and so on what's round it too. */
+  readonly hovered: TextOn;
 };
 
 /** {@link TextAround} on each device. */
@@ -43,8 +57,21 @@ export const onEveryDevice = (around: TextAround): TextsAround => ({
   desktop: around,
 });
 
+/** The text a section's frame, or its picture's overlay, gives what's in it, on every device. */
+export const givenText = (ground: TextOn): TextsAround =>
+  onEveryDevice({
+    colour: ground.text === "base-content" ? "page" : "set",
+    chosen: false,
+    rest: ground,
+    hovered: ground,
+  });
+
 /** The page's own text. */
-export const PAGE_TEXT: TextsAround = onEveryDevice({ colour: "page", chosen: false });
+export const PAGE_TEXT: TextsAround = givenText({
+  text: "base-content",
+  on: "base-100",
+  by: "frame",
+});
 
 /**
  * The text colour the theme pairs with each colour, which it promises can be read on it
@@ -89,12 +116,21 @@ function askedBy(ref: string | undefined): Asks | undefined {
 
 type Values = Readonly<Record<string, unknown>>;
 
-/** What an item's Background asks on `device`, or its gradient's, drawn over it. */
-function askedAtRest(values: Values, device: Breakpoint): Asks | undefined {
+/**
+ * What an item's Background is on `device`, or its gradient, drawn over it: what it asks, and its
+ * colour, the one a gradient starts with.
+ */
+function backgroundAtRest(
+  values: Values,
+  device: Breakpoint,
+): { readonly asks: Asks | undefined; readonly on: string | undefined } {
   const ends = gradientEndsOn(values, device);
   // One see-through end shows the Background under it, which then decides as it would alone.
-  if (ends?.every((end) => askedBy(end) !== "faint") === true) return "unpaired";
-  return askedBy(backgroundColourOn(values, device));
+  if (ends?.every((end) => askedBy(end) !== "faint") === true) {
+    return { asks: "unpaired", on: ends[0] };
+  }
+  const on = backgroundColourOn(values, device);
+  return { asks: askedBy(on), on };
 }
 
 /** What an item draws its text in on one device, and what's in it finds around it. */
@@ -126,15 +162,23 @@ function drawnOn(values: Values, around: TextAround, device: Breakpoint): Drawn 
     if (asks === "unpaired") return text === "background" ? "base-content" : undefined;
     return asks.role;
   };
-  const rest = roleFor(askedAtRest(values, device), around.colour);
+  const background = backgroundAtRest(values, device);
+  const rest = roleFor(background.asks, around.colour);
   const atRest = rest === undefined ? around.colour : colourOf(rest);
-  const hoverAsks = askedBy(hoverColourOn(values, device));
+  const hoverOn = hoverColourOn(values, device);
+  const hoverAsks = askedBy(hoverOn);
   const hovered = roleFor(hoverAsks, atRest);
   // Hovered, a faint colour shows what's behind the item, not its own Background: the text goes
   // back to the colour around it.
   const back = hoverAsks === "faint" && rest !== undefined;
   const whenHovered = hovered === undefined ? (back ? around.colour : atRest) : colourOf(hovered);
-  const chosen = around.chosen || setsTextColour(values, device);
+  const own = textColourOn(values, device);
+  const chosen = around.chosen || own !== undefined;
+  /** What's in it finds: its own colours, else what's round it in the same state. */
+  const ground = (round: TextOn, role: ColorRole | undefined, on: string | undefined): TextOn => ({
+    text: own ?? (around.chosen ? round.text : (role ?? round.text)),
+    ...(on === undefined ? { on: round.on, by: round.by } : { on, by: "background" }),
+  });
   return {
     rest: chosen || rest === undefined ? "" : `text-${rest}!`,
     hovered: chosen
@@ -144,7 +188,16 @@ function drawnOn(values: Values, around: TextAround, device: Breakpoint): Drawn 
         : back
           ? "hover:text-inherit!"
           : "",
-    inside: { colour: further(atRest, whenHovered), chosen },
+    inside: {
+      colour: further(atRest, whenHovered),
+      chosen,
+      rest: ground(around.rest, rest, background.on),
+      hovered: ground(
+        around.hovered,
+        hovered ?? (back ? undefined : rest),
+        hoverOn ?? background.on,
+      ),
+    },
   };
 }
 
@@ -158,6 +211,24 @@ export function textInside(values: Values, around: TextsAround): TextsAround {
     tablet: drawnOn(values, around.tablet, "tablet").inside,
     desktop: drawnOn(values, around.desktop, "desktop").inside,
   };
+}
+
+/**
+ * The colour, as a ref, of an element's text that has none of its own, on a computer: what the
+ * colour field measures for a Heading's *Text* (#2974). `chain` is the values from its section's
+ * down to its own, each with its kind's look. What a section's frame gives its text isn't known
+ * here, so it counts as the page's. Its own Text colour isn't counted, being another field's.
+ */
+export function inheritedTextColour(chain: readonly Values[]): string {
+  let around = PAGE_TEXT;
+  for (const [at, values] of chain.entries()) {
+    // A Reversed section starts again from its own page colour.
+    if (values.colors === "inverse") around = PAGE_TEXT;
+    const own =
+      at === chain.length - 1 ? { ...values, lookColor: undefined, color: undefined } : values;
+    around = textInside(own, around);
+  }
+  return around.desktop.rest.text;
 }
 
 /** Whether text on a colour that asks `asks` is another than the page's: it's no page surface. */
@@ -181,7 +252,7 @@ function textOnBackgroundGroups(
     { field: "lookBackground", classes: byDevices((device) => on(device).rest) },
     {
       field: "lookBackground",
-      classes: links((device) => askedAtRest(values, device), LINKS_AS_TEXT_CLASS),
+      classes: links((device) => backgroundAtRest(values, device).asks, LINKS_AS_TEXT_CLASS),
     },
     { field: "lookHoverColor", classes: byDevices((device) => on(device).hovered) },
     {

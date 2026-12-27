@@ -1,11 +1,10 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { byDevices } from "./appearance.js";
-import { DEVICES } from "./responsive-classes.js";
 import {
-  onEveryDevice,
+  givenText,
   PAGE_TEXT,
   type TextAround,
-  type TextColour,
+  type TextOn,
   type TextsAround,
   textInside,
 } from "./text-on-background.js";
@@ -18,33 +17,37 @@ import {
 // fault.
 
 /**
- * {@link TextsAround} as a string, a word a device ("page set background+chosen"), so a section
- * drawn again with the same value draws nothing in it again.
+ * {@link TextsAround} as a string, so a section drawn again with the same value draws nothing in it
+ * again.
  */
 type Told = string;
 
-const CHOSEN = "+chosen";
+const told = (around: TextsAround): Told => JSON.stringify(around);
 
-const told = (around: TextsAround): Told =>
-  DEVICES.map((device) => {
-    const { colour, chosen } = around[device];
-    return chosen ? `${colour}${CHOSEN}` : colour;
-  }).join(" ");
-
-function heard(words: Told): TextsAround {
-  const [mobile = "page", tablet = "page", desktop = "page"] = words.split(" ");
-  const text = (word: string): TextAround => ({
-    // Only `told` writes these words.
-    colour: word.replace(CHOSEN, "") as TextColour,
-    chosen: word.endsWith(CHOSEN),
-  });
-  return { mobile: text(mobile), tablet: text(tablet), desktop: text(desktop) };
-}
+/** Only {@link told} writes these words. */
+const heard = (words: Told): TextsAround => JSON.parse(words) as TextsAround;
 
 const TextAroundContext = createContext<Told>(told(PAGE_TEXT));
 
 /** The colour of the text around what's being drawn. With `use`, so it may be read only if needed. */
 export const textAround = (): TextsAround => heard(use(TextAroundContext));
+
+/**
+ * {@link textAround} as one string, for the canvas: it keeps what an element's `render` drew, and
+ * has to draw it again when this changes. `render` reads it, for the element's own Background.
+ */
+export const useTextAroundKey = (): string => use(TextAroundContext);
+
+/** Draws `children` with `around`, what {@link useTextAroundKey} gave elsewhere, as the text around. */
+export function TextAroundIs({
+  around,
+  children,
+}: {
+  readonly around: string;
+  readonly children: ReactNode;
+}) {
+  return createElement(TextAroundContext, { value: around }, children);
+}
 
 /** The Appearance fields a picture behind the text covers. */
 const NO_BACKGROUND = {
@@ -54,42 +57,26 @@ const NO_BACKGROUND = {
 } as const;
 
 /**
- * The text around what a section draws: `text` is the colour its frame or its picture gives its
- * text, as a colour ref (`neutral-content`), `undefined` for the page's. A `picture` behind its
- * text covers its Background, so only a Text colour counts there.
+ * The text around what a section draws: `given` is what its frame or its picture gives it. A
+ * picture behind its text covers its Background, so only a Text colour counts there.
  */
-function sectionTexts(
-  text: string | undefined,
-  picture: boolean,
-  values: Readonly<Record<string, unknown>>,
-): TextsAround {
-  const own = onEveryDevice({
-    colour: text === undefined || text === "base-content" ? "page" : "set",
-    chosen: false,
-  });
-  return textInside(picture ? { ...values, ...NO_BACKGROUND } : values, own);
-}
+const sectionTexts = (given: TextOn, values: Readonly<Record<string, unknown>>): TextsAround =>
+  textInside(given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values, givenText(given));
 
 /**
  * Round what a section draws ({@link sectionTexts}). Always drawn, with the value alone changing:
  * one that came and went would mount the canvas's texts again, and lose the caret.
  */
 export function SectionBoxText({
-  text,
-  picture,
+  given,
   values,
   children,
 }: {
-  readonly text: string | undefined;
-  readonly picture: boolean;
+  readonly given: TextOn;
   readonly values: Readonly<Record<string, unknown>>;
   readonly children: ReactNode;
 }) {
-  return createElement(
-    TextAroundContext,
-    { value: told(sectionTexts(text, picture, values)) },
-    children,
-  );
+  return createElement(TextAroundContext, { value: told(sectionTexts(given, values)) }, children);
 }
 
 /**

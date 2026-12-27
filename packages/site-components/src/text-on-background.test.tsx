@@ -1,14 +1,18 @@
 import type { Breakpoint, NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { textAround } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
+import { defineSection } from "./frame.js";
 import { joinedHeaderOf } from "./joined-header.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import {
+  inheritedTextColour,
   itemClassGroups,
   onEveryDevice,
   type TextAround,
+  type TextsAround,
   textInside,
   textOnBackgroundClasses,
 } from "./text-on-background.js";
@@ -16,7 +20,9 @@ import {
 // The text's colour on a Background someone chose (#2974). That it can be read, in every theme, is
 // e2e/export/box-text.spec.ts's.
 
-const around = (colour: TextAround["colour"], chosen = false) => onEveryDevice({ colour, chosen });
+const FRAME = { text: "base-content", on: "base-100", by: "frame" } as const;
+const around = (colour: TextAround["colour"], chosen = false) =>
+  onEveryDevice({ colour, chosen, rest: FRAME, hovered: FRAME });
 const PAGE = around("page");
 const SET = around("set");
 const BACKGROUND = around("background");
@@ -125,7 +131,10 @@ describe("textInside", () => {
   const inside = (values: Record<string, unknown>, text = PAGE) => textInside(values, text).desktop;
 
   it("is the Background's pair, the page's on a surface, and what's round it on a faint one", () => {
-    expect(inside({ lookBackground: "primary" })).toEqual({ colour: "background", chosen: false });
+    expect(inside({ lookBackground: "primary" })).toMatchObject({
+      colour: "background",
+      chosen: false,
+    });
     expect(inside({ lookBackground: "base-200" }, BACKGROUND).colour).toBe("page");
     expect(inside({ lookBackground: "primary/20" }, SET).colour).toBe("set");
     expect(inside({ lookBackground: "[#ffffff]" }, BACKGROUND).colour).toBe("page");
@@ -143,11 +152,96 @@ describe("textInside", () => {
   });
 
   it("remembers a Text colour chosen on it or round it, over the colour beneath", () => {
-    expect(inside({ lookBackground: "primary", lookColor: "accent" })).toEqual({
+    expect(inside({ lookBackground: "primary", lookColor: "accent" })).toMatchObject({
       colour: "background",
       chosen: true,
     });
-    expect(inside({}, around("set", true))).toEqual({ colour: "set", chosen: true });
+    expect(inside({}, around("set", true))).toMatchObject({ colour: "set", chosen: true });
+  });
+});
+
+describe("the colour of text with none of its own (#2974)", () => {
+  it("is what its section's and its own Background, and a Text colour round it, give", () => {
+    const brand = { lookBackground: "primary" };
+    expect(inheritedTextColour([{}, {}])).toBe("base-content");
+    expect(inheritedTextColour([brand, {}])).toBe("primary-content");
+    expect(inheritedTextColour([{}, brand])).toBe("primary-content");
+    expect(inheritedTextColour([brand, { lookBackground: "base-200" }])).toBe("base-content");
+    expect(inheritedTextColour([{ ...brand, lookColor: "accent" }, {}])).toBe("accent");
+    // Its own is another field's, and a Reversed section inside starts from its own page.
+    expect(inheritedTextColour([brand, { lookColor: "accent" }])).toBe("primary-content");
+    expect(inheritedTextColour([brand, { colors: "inverse" }, {}])).toBe("base-content");
+  });
+});
+
+describe("what the text is on, for what draws by it (#2979)", () => {
+  const on = (values: Record<string, unknown>, text: TextsAround = PAGE) => {
+    const { rest, hovered } = textInside(values, text).desktop;
+    return { rest, hovered };
+  };
+  const PRIMARY = { text: "primary-content", on: "primary", by: "background" };
+
+  it("is the Background and the text on it, one state apart from the other", () => {
+    expect(on({ lookBackground: "primary" })).toEqual({ rest: PRIMARY, hovered: PRIMARY });
+    expect(on({ lookHoverColor: "primary" })).toEqual({ rest: FRAME, hovered: PRIMARY });
+    expect(on({})).toEqual({ rest: FRAME, hovered: FRAME });
+  });
+
+  it("is a see-through one too, with the text of what's round it", () => {
+    expect(on({ lookBackground: "primary/50" }).rest).toEqual({
+      ...FRAME,
+      on: "primary/50",
+      by: "background",
+    });
+    const brand = textInside({ lookBackground: "primary" }, PAGE);
+    expect(on({ lookBackground: "accent", lookHoverColor: "accent/20" }, brand).hovered).toEqual({
+      text: "primary-content",
+      on: "accent/20",
+      by: "background",
+    });
+  });
+
+  it("is the colour a gradient starts with", () => {
+    expect(on({ ...GRADIENT, lookGradientFrom: "accent-200" }).rest.on).toBe("accent-200");
+  });
+
+  it("has the Text colour chosen on it, or round it, in both states", () => {
+    const chosen = textInside({ lookColor: "accent", color: "error" }, PAGE);
+    expect(chosen.desktop.rest.text).toBe("accent");
+    expect(on({ lookBackground: "primary", lookHoverColor: "neutral" }, chosen)).toEqual({
+      rest: { ...PRIMARY, text: "accent" },
+      hovered: { text: "accent", on: "neutral", by: "background" },
+    });
+  });
+
+  it("tells a frame's own band, and a picture's overlay, from a Background", () => {
+    /** What a section of `type` tells what's in it, on a computer. */
+    const told = (type: string, props: Readonly<Record<string, unknown>>) => {
+      let heard: TextAround | undefined;
+      const Reader = () => {
+        heard = textAround().desktop;
+        return null;
+      };
+      const def = defineSection({
+        label: type,
+        icon: "star",
+        name: "band",
+        fields: {},
+        defaults: { contentWidth: "wide" },
+        frame: () => "bg-neutral text-neutral-content",
+        render: () => <Reader />,
+      });
+      renderNodesToHtml(
+        [{ type, props: { id: "s", ...props } }],
+        { components: { [type]: def } },
+        EDITOR_RENDER_CONTEXT,
+      );
+      return heard?.rest;
+    };
+    const band = { text: "neutral-content", on: "neutral" };
+    expect(told("Band", {})).toEqual({ ...band, by: "frame" });
+    expect(told("Band", BRAND)).toEqual(PRIMARY);
+    expect(told("Band", { ...BRAND, ...NEUTRAL })).toEqual({ ...band, by: "picture" });
   });
 });
 

@@ -19,6 +19,7 @@ import {
   BACKGROUND_FIELD_NAMES,
   BACKGROUND_FIELDS,
   backgroundClasses,
+  overlayOf,
   SectionBackground,
   sectionTextColour,
 } from "./background.js";
@@ -543,6 +544,16 @@ export function defineSection<const F extends Fields, const Variant extends stri
           ? spareHeightClasses(props.context.spareHeight)
           : "",
       ].filter((part) => part !== "");
+      // The text its frame or its picture gives it, and what that's on (#2965, #2974).
+      const given = {
+        text: sectionTextColour(frameText(ownFrame), stored) ?? "base-content",
+        ...(covered
+          ? {
+              on: overlayOf(stored).color === "neutral" ? "neutral" : "base-100",
+              by: "picture" as const,
+            }
+          : { on: frameGround(ownFrame) ?? "base-100", by: "frame" as const }),
+      };
       // What its small lines sit on, and so whether they fade (#1640).
       const textGround: TextGround =
         drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
@@ -576,11 +587,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
               <PageHeadingHere value={props.id === props.context.pageHeading}>
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
                   {/* What the boxes in it need: the text colour it has (#2965, #2974). */}
-                  <SectionBoxText
-                    text={sectionTextColour(frameText(ownFrame), stored)}
-                    picture={covered}
-                    values={stored}
-                  >
+                  <SectionBoxText given={given} values={stored}>
                     <TextGroundContext value={textGround}>{render(props)}</TextGroundContext>
                   </SectionBoxText>
                 </SectionWidthContext>
