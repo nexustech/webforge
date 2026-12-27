@@ -12,7 +12,7 @@ The five that matter most:
 
 1. **The feature has no user, and the plan reaches one late.** Six items, 17.5 days, are merged, and the first time a person can add a component is C7 (#2165), with five open items ahead of it (#2163, #2937, #2853, #2942 and #2164). Nobody has yet shown that the audience wants it (product/33 §8.5, §9), and the decision to build before the beta removed the chance to find out first. (F-1)
 2. **Finished items took 1.23× the ADR's estimates (1.35× with the foundation issue added since), and C5 has doubled.** The ADR's "about 37 days" is no longer a safe figure. (F-2)
-3. **The sandbox is a deny-list of a browser's ambient authority.** About 20 mitigations were needed, found one at a time, and each Electron upgrade can reopen one. A runtime with no ambient authority was never recorded as an alternative. (F-3)
+3. **The sandbox is a deny-list of a browser's ambient authority.** Fifteen mitigations were needed (listed in F-3), some found only by testing, and each Electron upgrade can reopen one. A runtime with no ambient authority was never recorded as an alternative. (F-3)
 4. **The order puts "confirm this code" (C7) before "check this code" (C8) and "read this code" (C10),** so the owner is asked to confirm what they can't read. (F-4)
 5. **Nothing measures whether an AI can write a component this contract accepts,** yet the contract takes several things out of a drawing without a word on the canvas, and the AI is the way in for Simple-mode owners. (F-5)
 
@@ -71,11 +71,11 @@ The five that matter most:
 
 - The contract in `packages/component/src/contract.d.ts` lists, in prose, what is **taken out** of a drawing: any `<a href>` but `mailto:`, `tel:` and `#…`; an `<img>` that isn't a `data:` PNG, JPEG, GIF, WebP or AVIF; `<clipPath>` and `<use>`; HTML inside `<svg>`; classes that name an address, style the page, hold `{ } ; \` or a comment, or use `theme(…)`. Nothing on the canvas says so. `<button>` is out until C6; `<form>` and `<input>` are taken out too, and no item adds them. The contract's page names none of these three.
 - Three other limits stop the whole drawing, and the canvas does say why: more than 400 different classes, and a loose `<li>` or table part, each by name (`canvas.own.*`). More than 100,000 characters of HTML gives only "can’t be shown with what’s in it now", which doesn't name the length.
-- A model writing a "hero with three buttons and a carousel" (product/33's own example) will hit several of these on the first try. The plan's answer is the check's errors going back to the AI (C8, C11). But as built, **what is taken out is not an error**: the drawing is cleaned and shown with the offending part gone, and what would say so is still unbuilt. C7 has part of it: #2165's criteria have the component's own error name each class that was refused and why. For the tags, links and pictures that are taken out, nothing is planned by name but clips, which a comment on #2166 asks C8's check to name.
+- A model writing a "hero with three buttons and a carousel" (product/33's own example) will hit several of these on the first try. The plan's answer is the check's errors going back to the AI (C8, C11). But as built, **what is taken out is not an error**: the drawing is cleaned and shown with the offending part gone, and what would say so is still unbuilt. C7 has part of it: #2165's criteria have the component's own error name each class that was refused and why. C8's check (#2166) is to name a web address in the code, which covers most links and pictures, and a comment there asks it to name clips. Nothing planned names a relative link, an SVG picture, or the other tags that are taken out.
 - The product/33 trial that would measure this (#2177, "a site from a description") is a different question (whole sites, not components).
 - Tier 1's examples (product/33's "the card that flips, gradients, shimmer, a running strip") need `@keyframes`. A component can't write its own (no `<style>`, and the class gate takes classes by what each compiles to), so only Tailwind's and daisyUI's own animations exist. **Hypothesis:** a running strip or shimmer cannot be authored today. I did not try one.
 
-**Suggestion.** Before C11 (the AI's tools), run a short measured trial: 20 prompts a small-business owner would give, the contract's `.d.ts` as the only guide, count how many produce a component that draws what was asked with nothing silently dropped. That number decides how much weight C8's wording and C11's retry loop must carry. Add the tags, links and pictures to what C7 already does for classes, so that every silent drop has a named, visible message.
+**Suggestion.** Before C11 (the AI's tools), run a short measured trial: 20 prompts a small-business owner would give, the contract's `.d.ts` as the only guide, count how many produce a component that draws what was asked with nothing silently dropped. That number decides how much weight C8's wording and C11's retry loop must carry. Give what C7 and C8 don't cover (the tags, a relative link, an SVG picture) a message too, so that every silent drop has a named, visible one.
 
 ### F-6. Format churn for a feature nobody uses yet · **Observed** · medium
 
@@ -107,11 +107,11 @@ The five that matter most:
 
 ### D-1. ADR 0028 is now six layers deep and hard to read as a manual
 
-**Observed.** The ADR is 67 KB with six dated amendments. Most of the points above them carry a dated note, and the last amendment wins where point 7 differs. But the replaced text stays in place beside its note, so a reader has to work out what still holds. Examples:
+**Observed.** The ADR is 67 KB with six dated amendments. Most of the points above them carry a dated note, and the 27 Dec amendment on pictures, links and rich text wins where point 7 differs. But the replaced text stays in place beside its note, so a reader has to work out what still holds. Examples:
 
 - Point 1: the compile "runs in the canvas styles worker", with a note in the same bullet that since 24 Dec it doesn't.
 - Point 3: a long section on the component search by memory stop, marked "(Replaced …)" but left in place; the 24 Dec "which component is to blame" is the current rule.
-- Point 7: "Site Settings bindings: resolved before the draw". The note at the top of the point sends the reader to the last amendment, which says Site Settings tokens are dropped until a field can be bound.
+- Point 7: "Site Settings bindings: resolved before the draw". The note at the top of the point sends the reader to the 27 Dec amendment on pictures, links and rich text, which says Site Settings tokens are dropped until a field can be bound.
 - _The build, proposed_: it says it is "the proposal as it was put", so its estimates and its order are the old ones on purpose. C5's "and Settings" has no note.
 
 **Suggestion.** Move the current design into one maintained page beside `docs/components.md` (what the compiler, the view, the drawing's cleaning and the build's drawing do, with their limits), and leave the ADR as the decision and its reasoning. The ADR rule "record new decisions as ADRs" does not need the ADR to also be the manual. This also gives the help and extending docs one thing to point at.
@@ -149,4 +149,4 @@ The five that matter most:
 - It ran nothing: no tests, no app, no trial. Every figure is from the ADR, the issues or the code as written.
 - It read the code of C1 to C3, C4's limits and messages, and the main-side parts of C5 (`site-drawings.ts`, `own-class-gate.ts`' outline), not every file, and not the rest of the renderer's canvas side or the Edit panel.
 - It did not read C6 onward beyond their issues, as none is built.
-- The QuickJS suggestion, the AI failure rate, the keyframes limit, the count of mitigations and the small-computer footprint are hypotheses, flagged as such above.
+- The QuickJS suggestion, the AI failure rate, the keyframes limit and the small-computer footprint are hypotheses, flagged as such above.
