@@ -8,6 +8,7 @@ import { SITE_PICTURE } from "../../shared/site-picture.js";
 import type { AppElectron } from "../app-parts.js";
 import { type CodeTrust, withTrustedCode } from "../code-trust.js";
 import type { ComponentDrawing } from "../component-view/component-drawing.js";
+import type { DrawForBuild } from "../component-view/site-drawings.js";
 import type { NativeDialogs } from "../dialogs.js";
 import { netlifyApiFor } from "../e2e-netlify.js";
 import { createExportFeature } from "../export/export-feature.js";
@@ -30,7 +31,6 @@ import { publishRunFeature } from "../publish/publish-run.js";
 import { createPublishSecrets } from "../publish/publish-secrets.js";
 import { sendEvent } from "../send-event.js";
 import type { WorkerProcess } from "../worker-process.js";
-import type { DrawForBuild } from "./site-drawings.js";
 import type { SiteFonts } from "./site-fonts.js";
 
 /** What the site's output works with: its preview, its export and its publishing (#985). */
@@ -73,7 +73,7 @@ export function siteOutput(deps: SiteOutputDeps) {
   // The site's own components are drawn here, before a build's worker starts on it (C5, #2163).
   const drawOwn: DrawForBuild = async (site, sources, options) => {
     if (Object.keys(site.components ?? {}).length === 0) return { status: "drawn" };
-    const { drawOwnComponents } = await import("./site-drawings.js");
+    const { drawOwnComponents } = await import("../component-view/site-drawings.js");
     return drawOwnComponents(site, sources, {
       ...options,
       draw: async (component, props) => {

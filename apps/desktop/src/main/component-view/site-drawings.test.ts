@@ -2,7 +2,7 @@ import { ownDrawingKey, type SiteSnapshot } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { DrawResult } from "../../shared/ipc/components.js";
-import { siteContent } from "./site-content.test-helper.js";
+import { siteContent } from "../site/site-content.test-helper.js";
 import { type DrawOptions, type DrawOwn, drawOwnComponents } from "./site-drawings.js";
 
 const card = testComponent("pricecard0000000");

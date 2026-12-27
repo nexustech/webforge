@@ -294,9 +294,9 @@ export type SnapshotComponent = z.infer<typeof snapshotComponentSchema>;
  * confirmed on this computer, it can't be drawn with the values it has now, its code is at fault,
  * or it was written for a newer Webforge.
  */
-export const OWN_DRAWING_PROBLEMS = ["untrusted", "values", "code", "newer"] as const;
+const OWN_DRAWING_PROBLEMS = ["untrusted", "values", "code", "newer"] as const;
 
-/** One of {@link OWN_DRAWING_PROBLEMS}. */
+/** One of `OWN_DRAWING_PROBLEMS`. */
 export type OwnDrawingProblem = (typeof OWN_DRAWING_PROBLEMS)[number];
 
 /**

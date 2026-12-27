@@ -5,12 +5,12 @@ import type { ExportProgress, SiteContent } from "../../shared/ipc/site.js";
 import { siteChannels } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
+import type { OwnSources } from "../component-view/site-drawings.js";
 import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
 import type { SessionSite } from "../session-site.js";
-import type { OwnSources } from "../site/site-drawings.js";
 import { recordUsage } from "../usage/usage.js";
 
 /** Native dialogs, injected so the handler can be tested without Electron. */

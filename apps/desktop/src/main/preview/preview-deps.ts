@@ -2,8 +2,8 @@ import type { SiteSnapshot } from "@webforge/model";
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../../shared/ipc/preview.js";
 import type { BuildProgress } from "../../shared/ipc/site.js";
+import type { DrawOptions, OwnSources } from "../component-view/site-drawings.js";
 import type { SessionSite } from "../session-site.js";
-import type { DrawOptions, OwnSources } from "../site/site-drawings.js";
 import type { PreviewBuilder } from "./preview-builder.js";
 import type { PreviewServer } from "./preview-server.js";
 

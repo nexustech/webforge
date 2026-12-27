@@ -76,7 +76,6 @@ export {
   COMPONENT_SOURCE_MAX,
   componentDescriptorSchema,
   isStoredComponentType,
-  OWN_DRAWING_PROBLEMS,
   type OwnDrawing,
   type OwnDrawingProblem,
   type OwnDrawingsByKey,

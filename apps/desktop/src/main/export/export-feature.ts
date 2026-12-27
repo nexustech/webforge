@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
 import type { Shell } from "electron";
 import type { AppFeature } from "../app-feature.js";
-import type { DrawForBuild } from "../site/site-drawings.js";
+import type { DrawForBuild } from "../component-view/site-drawings.js";
 import type { SiteFonts } from "../site/site-fonts.js";
 import type { WorkerProcess } from "../worker-process.js";
 import { type ExportDeps, exportFeature, type RunExport } from "./export-ipc.js";

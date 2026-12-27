@@ -1,9 +1,13 @@
 // A drawing cleaned, and whether it shows anything (C4, C5): no React, so main reads it too.
-import { type OwnDrawing, type OwnDrawingProblem, plainText } from "@webforge/model";
+import {
+  type FieldData,
+  type OwnDrawing,
+  type OwnDrawingProblem,
+  plainText,
+} from "@webforge/model";
 import { kindIn } from "./component-facts.js";
 import { placedValue } from "./drawn-values.js";
 import { cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS } from "./own-html.js";
-import type { StoredData } from "./stored-data.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned: cleaning runs where
@@ -70,7 +74,11 @@ const PLACE = new RegExp(
   "g",
 );
 
-type OwnFields = Pick<StoredData, "fields" | "defaults">;
+/** The fields of one of the site's own components, and their defaults (`StoredData`). */
+type OwnFields = {
+  readonly fields: Readonly<Record<string, FieldData>>;
+  readonly defaults: Readonly<Record<string, unknown>>;
+};
 
 /** The value each place in `html` gets, by `placedValue`: undefined for one that's empty. */
 function placedIn(html: string, def: OwnFields, props: Readonly<Record<string, unknown>>) {

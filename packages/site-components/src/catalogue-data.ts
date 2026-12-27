@@ -58,9 +58,9 @@ export {
   hiddenFieldsOf,
   hideableFieldsOf,
 } from "./hidden-fields.js";
-export { type LeftOutReason, leftOutBy } from "./left-out.js";
+export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
-export { cleanedDrawing, OWN_DRAWING_MAX } from "./own-cleaned.js";
+export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 // Rich text from outside the editor is cleaned as the editor's is (4.8).
 export { sanitizeStoredRichText } from "./rich-text-html.js";
