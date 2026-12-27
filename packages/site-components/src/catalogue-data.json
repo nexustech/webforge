@@ -8082,7 +8082,7 @@
             "PricingPlan"
           ]
         },
-        "note": {
+        "planNote": {
           "kind": "text",
           "label": "Note under the plans",
           "help": "One small line for all the plans, such as what your prices include."

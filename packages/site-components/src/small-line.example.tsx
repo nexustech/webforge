@@ -36,7 +36,7 @@ const smallLines = defineSection({
     text: TEXT_FIELD,
     image: { kind: "media", label: t("field.image") },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
-    note: smallLineField(t("field.text"), t("field.image")),
+    smallNote: smallLineField(t("field.text"), t("field.image")),
   },
   defaults: {
     contentWidth: "wide",
@@ -44,7 +44,7 @@ const smallLines = defineSection({
     title: "Bread worth getting up for",
     text: "<p>Baked each morning, on the high street.</p>",
     buttonLabel: "Book a table",
-    note: "No booking fee",
+    smallNote: "No booking fee",
   },
   render: ({ values, context }) => {
     const image = values.variant === "picture" && values.image ? values.image.mediaId : undefined;
@@ -66,7 +66,7 @@ const smallLines = defineSection({
             context={context}
             className="mt-8"
           />
-          <SmallLine text={values.note} className="mt-3" />
+          <SmallLine text={values.smallNote} className="mt-3" />
         </div>
       </>
     );
