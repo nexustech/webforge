@@ -13,7 +13,8 @@ import { countsByLevel, toFixCount } from "./counts.js";
  * *Should fix* counted together, either left out at none, or "No problems" with nothing at all.
  * Where the title bar has no room for that, it says only what most needs doing (#1166): "5 to fix",
  * else "13 tips", else "0 to fix", as "No problems" is wider than any count and would put Publish
- * under the window's own buttons (#2475). Its name and tooltip are still the whole count.
+ * under the window's own buttons (#2475). Its tooltip is still the whole count, and its name
+ * holds both.
  */
 export function siteCheckStatus(report: CheckReport): {
   readonly status: string;

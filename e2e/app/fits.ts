@@ -538,10 +538,13 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
  * The title bar's layout with Site Check showing `count` where it has room for no more, and `whole`
  * where it has room for its tips too (#2475), once the bar has fitted itself to them. They're given
  * to its command, as a check that finds them does, so the app draws them: text written into the
- * page is put back as the bar folds. Whether any two of its controls are over each other or anything is cut off, where the controls end against the window's own buttons on the
- * right (Windows, Linux) and start against them on the left (macOS's traffic lights, #1549), and
- * how wide the search box is, which takes what's left (#1166). `area` says whether the window
- * controls' area was measured at all.
+ * page is put back as the bar folds.
+ *
+ * It says whether any two of its controls are over each other or anything is cut off, where the
+ * controls end against the window's own buttons on the right (Windows, Linux) and start against
+ * them on the left (macOS's traffic lights, #1549), and how wide the search box is, which takes
+ * what's left (#1166). `area` says whether the window controls' area was measured at all. It throws
+ * when it can't have the counts shown.
  */
 export function titleBarLayout(page: Page, count: string, whole = count) {
   return page.getByRole("banner").evaluate(
@@ -549,6 +552,7 @@ export function titleBarLayout(page: Page, count: string, whole = count) {
       const check = [...header.querySelectorAll("button")].find((button) =>
         (button.getAttribute("aria-label") ?? "").startsWith("Site Check:"),
       );
+      if (check === undefined) throw new Error("the title bar has no Site Check button");
       // The window's commands, which React has at the element that provides them.
       type Registry = { update(id: string, changes: Record<string, string>): void };
       type Fiber = { return?: Fiber; memoizedProps?: { registry?: Registry } };
@@ -559,11 +563,14 @@ export function titleBarLayout(page: Page, count: string, whole = count) {
       }
       const registry = fiber?.memoizedProps?.registry;
       if (registry === undefined) throw new Error("React no longer says what the commands are");
-      // Again if a check of the site's own put its count back meanwhile.
-      do {
-        const id = check?.dataset.command;
-        if (id !== undefined)
-          registry.update(id, { status: shown.whole, shortStatus: shown.count });
+      // Again if a check of the site's own put its count back meanwhile, but not for ever.
+      const isShown = () => check.getAttribute("aria-label")?.includes(`: ${shown.whole}`) === true;
+      for (let tries = 0; tries === 0 || !isShown(); tries += 1) {
+        if (tries === 5) throw new Error(`Site Check's button never showed “${shown.whole}”`);
+        registry.update(check.dataset.command ?? "", {
+          status: shown.whole,
+          shortStatus: shown.count,
+        });
         // The bar fits itself to them a frame or two later, and to a window just resized.
         await new Promise<void>((resolve) => {
           setTimeout(resolve, 250);
@@ -571,7 +578,7 @@ export function titleBarLayout(page: Page, count: string, whole = count) {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           );
         });
-      } while (check?.getAttribute("aria-label")?.includes(`: ${shown.whole}`) === false);
+      }
       const overlay = (
         navigator as Navigator & {
           windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect };

@@ -252,13 +252,19 @@ async function expectTitleBarFits(name: string, { page, round }: Context): Promi
   const found: FitFault[] = [];
   const spares: number[] = [];
   for (const [whole, short] of COUNTS) {
-    let faults: FitFault[] = [];
-    let spare = 0;
+    // A bar that couldn't be measured is a fault, never a pass.
+    let faults: FitFault[] = [{ rule: 6, says: "the title bar wasn't measured in time" }];
+    let spare = Number.NaN;
     await expect
       .poll(async () => {
-        const layout = await titleBarLayout(page, short, whole);
-        spare = layout.searchWidth - 140;
-        faults = titleBarFaults(layout);
+        try {
+          const layout = await titleBarLayout(page, short, whole);
+          spare = layout.searchWidth - 140;
+          faults = titleBarFaults(layout);
+        } catch (error) {
+          spare = Number.NaN;
+          faults = [{ rule: 6, says: `the title bar wasn't measured: ${String(error)}` }];
+        }
         return faults.length;
       })
       .toBe(0)
