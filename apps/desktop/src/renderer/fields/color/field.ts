@@ -1,13 +1,37 @@
 import type { FieldRenderer } from "@webforge/editor-ui";
-import { drawsPictureBehind, textStylesOf } from "@webforge/site-components";
+import type { NodeDoc, ThemeTokens } from "@webforge/model";
+import { colourUseOf, drawsPictureBehind, ownSurfaceOf, withLook } from "@webforge/site-components";
 import { surfaceAt, surfaceOf } from "@webforge/themes";
+import type { EditorSession } from "../../editor/editor-session.js";
 import { fieldTarget } from "../../editor/field-target.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { colourFieldRenderer } from "./ColourField.js";
 
 /**
+ * What the session's components say of what an element draws on, for `surfaceAt` and `surfaceUnder`
+ * in `theme` (#670, #1641): a picture behind its content, which nothing is measured on, and a
+ * surface of its own. Theme Studio's colour fields ask it of the kind they preview.
+ */
+export const surfaceReads = (
+  session: Pick<EditorSession, "library" | "catalogue">,
+  theme: ThemeTokens,
+) => {
+  const facts = {
+    componentOf: (type: string) => session.catalogue()[type],
+    valuesOf: (node: NodeDoc) => withLook(node.props, node.type, theme.looks),
+  };
+  return [
+    (node: NodeDoc, values: Readonly<Record<string, unknown>>) => {
+      const def = session.library.components[node.type];
+      return def !== undefined && drawsPictureBehind(def, values);
+    },
+    (node: NodeDoc, parent: NodeDoc | undefined) => ownSurfaceOf(facts, node, parent),
+  ] as const;
+};
+
+/**
  * The Edit panel's colour fields (1.37, UX-25): the theme's own colours and a contrast warning, for
- * the selected element's text styles wherever it is (the page, the shared Header or Footer, a
+ * what each colours on the selected element, wherever it is (the page, the shared Header or Footer, a
  * linked copy), as the Edit panel finds it; *Style this ‹kind›…*'s too (3.13a).
  */
 export const colourField = ({
@@ -17,33 +41,24 @@ export const colourField = ({
   colourFieldRenderer({
     session,
     toOwn,
-    textStyles: () => {
+    // What this field colours on the selected element, as Site Check asks it (#2945), with its
+    // kind's look (3.12): a look's size sets the large-text threshold too.
+    use: (name) => {
       const { pageId, nodeId } = session.ui.getState();
       const site = session.history.document.getState();
       const target = fieldTarget(site, session.library, pageId, nodeId);
-      // With its kind's look (3.12): a look's size or weight sets the large-text threshold too.
-      return target === undefined
-        ? []
-        : textStylesOf(target.node, session.library, site.theme.looks);
+      if (target === undefined) return colourUseOf(undefined, name, {});
+      const { type, props } = target.node;
+      return colourUseOf(session.catalogue()[type], name, withLook(props, type, site.theme.looks));
     },
-    // An Icon's or Social links' colour is a drawing's, measured as one (#670).
-    graphic: () => {
-      const { pageId, nodeId } = session.ui.getState();
-      const site = session.history.document.getState();
-      const target = fieldTarget(site, session.library, pageId, nodeId);
-      return target !== undefined && session.library.components[target.node.type]?.graphic === true;
-    },
-    // Where the element is kept: the Header or Footer, a shared section, or the page (#670).
+    // Where the element is kept: the Header or Footer, a shared section, a Blog's design, or the
+    // page (#670).
     surface: () => {
       const { pageId, nodeId } = session.ui.getState();
       const site = session.history.document.getState();
       const target = fieldTarget(site, session.library, pageId, nodeId);
       if (target === undefined) return surfaceOf(site.theme, []);
-      const on = target.region ?? target.inCopy?.shared.id ?? pageId;
-      // A picture behind the content, as its component draws one: nothing is measured on it.
-      return surfaceAt(site, on, target.node.props.id, (node, values) => {
-        const def = session.library.components[node.type];
-        return def !== undefined && drawsPictureBehind(def, values);
-      });
+      const on = target.region ?? target.inCopy?.shared.id ?? target.design?.collection ?? pageId;
+      return surfaceAt(site, on, target.node.props.id, ...surfaceReads(session, site.theme));
     },
   });

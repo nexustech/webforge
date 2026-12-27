@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { type ItemCssApi, itemCssOf, tokensIn } from "./item-css.js";
+import { sessionWith } from "../testing/fixtures.js";
+import { type ItemCssApi, itemCssApi, itemCssOf, tokensIn } from "./item-css.js";
 
 /** The canvas styles worker, answering with `html` and a rule for each class but `none`. */
 function fakeApi(html: string | null | "failed"): ItemCssApi {
@@ -68,5 +69,19 @@ describe("tokensIn (3.14)", () => {
       ),
     ).toEqual(["--color-primary", "--spacing"]);
     expect(tokensIn(".x { display: flex }")).toEqual([]);
+  });
+});
+
+describe("itemCssApi (C5, #2163)", () => {
+  it("asks with what the site's own components drew on that page", async () => {
+    const site = starterSite();
+    const api = fakeApi("<p>Cakes</p>");
+    const drawn = { card: { html: "<p>Cakes</p>" } };
+    const drawnOn = vi.fn(() => drawn);
+
+    await itemCssOf(site, site.homePageId, "hero", itemCssApi(api, sessionWith(site), { drawnOn }));
+
+    expect(drawnOn).toHaveBeenCalledWith(site, site.homePageId);
+    expect(vi.mocked(api.itemHtml).mock.calls[0]?.[0].snapshot.drawings).toEqual(drawn);
   });
 });

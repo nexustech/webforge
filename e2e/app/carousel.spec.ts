@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
+import { cutSelects, cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
+import { narrowestColumn, openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
+import { saveStatus } from "./save-status.js";
+import { readSite } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // The Carousel on the canvas (2.10): its slides are a repeating list in the Edit panel, and the
@@ -23,6 +27,8 @@ test.use({
                 id: "quotes",
                 label: "What customers say",
                 variant: "testimonials",
+                // A setting of a later version's Carousel, which this one doesn't have.
+                laterSetting: "kept",
                 slides: [
                   {
                     type: "CarouselSlide",
@@ -46,13 +52,20 @@ test.beforeEach(({ page: window }) => {
 const canvas = () => editor(page).canvas;
 const left = () => editor(page).left;
 const panel = () => editor(page).right;
-const slides = () => canvas().locator(".site-carousel-slide");
-
-test("adds slides from the Edit panel's list, and shows each one on the canvas", async () => {
-  await left()
+const selectCarousel = () =>
+  left()
     .getByRole("tree", { name: "Layers" })
     .getByRole("treeitem", { name: /^Carousel/ })
     .click();
+/** The Carousel's Style tab, with it selected in Layers. */
+const openStyle = async () => {
+  await selectCarousel();
+  await panel().getByRole("tab", { name: "Style", exact: true }).click();
+};
+const slides = () => canvas().locator(".site-carousel-slide");
+
+test("adds slides from the Edit panel's list, and shows each one on the canvas", async () => {
+  await selectCarousel();
   const list = panel().getByRole("group", { name: "Slides" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
 
@@ -81,3 +94,61 @@ test("adds slides from the Edit panel's list, and shows each one on the canvas",
   await left().getByRole("tab", { name: "Undo History" }).click();
   await expect(editor(page).undoSteps).toHaveText(["Added Slide", "Opened page"]);
 });
+
+test("sets where its dots go and how it changes, each one undo step, and keeps a setting it doesn't know (#1543)", async () => {
+  await openStyle();
+  const dots = panel().getByLabel("Dots", { exact: true });
+  const change = panel().getByLabel("Change by", { exact: true });
+  await expect(dots.locator("option")).toHaveText(["Off", "Above", "Under"]);
+  // A Carousel made before these settings has no dots, and slides.
+  await expect(dots.locator("option:checked")).toHaveText("Off");
+  await expect(change.locator("option:checked")).toHaveText("Sliding");
+
+  await dots.selectOption({ label: "Under" });
+  await dots.selectOption({ label: "Above" });
+  await change.selectOption({ label: "Fading" });
+  // Logos always slide, so they aren't asked; the choice is kept for when it's another layout.
+  await panel().getByLabel("Layout", { exact: true }).selectOption({ label: "Logos" });
+  await expect(change).toHaveCount(0);
+  await expect(dots).toBeVisible();
+
+  await left().getByRole("tab", { name: "Undo History" }).click();
+  await expect(editor(page).undoSteps).toHaveText([
+    "Changed Carousel layout",
+    "Changed Carousel change by",
+    "Changed Carousel dots",
+    "Changed Carousel dots",
+    "Opened page",
+  ]);
+
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+  const site = await readSite(page);
+  const saved = JSON.stringify(site?.pages[site.homePageId]?.doc.content);
+  expect(saved).toContain('"dots":"above"');
+  expect(saved).toContain('"change":"fade"');
+  expect(saved).toContain('"laterSetting":"kept"');
+});
+
+for (const size of [
+  { name: "960 × 600", width: 960, height: 600, zoom: 1 },
+  { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
+]) {
+  test(`shows its settings whole in the narrowest Edit panel at ${size.name} (#1543)`, async ({
+    app,
+  }) => {
+    await sizeWindow(app, page, size);
+    await openBothColumns(page);
+    await narrowestColumn(page, "right");
+    await openStyle();
+    const dots = panel().getByLabel("Dots", { exact: true });
+    await dots.selectOption({ label: "Under" });
+
+    const labels = await cutText(panel(), "[data-field-label]");
+    expect(labels.checked).toBeGreaterThan(3);
+    expect(labels.cut).toEqual([]);
+    expect((await cutSelects(panel())).cut).toEqual([]);
+    expect(await scrollingSideways(panel())).toEqual([]);
+    // Whole in the field itself, not only in the tooltip of one that's cut.
+    await expect(dots).not.toHaveAttribute("data-tooltip-text");
+  });
+}

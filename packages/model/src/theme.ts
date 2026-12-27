@@ -201,6 +201,26 @@ export const HIDDEN_ATTRIBUTE = "data-webforge-hidden";
 export const OWN_DRAWING_CLASS = "wf-own";
 
 /**
+ * The theme colours cards take in turn (#1641): the first card Brand, the next Accent, the one
+ * after Second accent, then Brand again, each with the text colour the theme pairs with it. The one
+ * list: the site's stylesheet, Site Check and the tests all read it.
+ */
+export const CARD_TURN_COLORS = [
+  "primary",
+  "secondary",
+  "accent",
+] as const satisfies readonly ColorRole[];
+
+/** The class on a row whose cards take the theme's colours in turn (#1641, `card-colours.ts`). */
+export const CARD_TURNS_CLASS = "wf-card-turns";
+
+/**
+ * The class on each card that takes its turn, the row's own child on the site (#1641). A card
+ * without it, such as a featured plan, isn't counted.
+ */
+export const TURNED_CARD_CLASS = "wf-turned-card";
+
+/**
  * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
  * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).
  */

@@ -1,9 +1,11 @@
-import type { TextStyle } from "@webforge/model";
+import type { OwnDrawing, TextStyle } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { Collects } from "./collects.js";
 import type { ShowsBusiness } from "./component-facts.js";
 import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
+import type { MayBeLeftOut } from "./left-out.js";
 import type { MainHeading } from "./main-heading.js";
+import type { OwnSurface } from "./own-surface.js";
 import type { PictureBehind } from "./picture-behind.js";
 import type {
   BehaviourName,
@@ -142,6 +144,12 @@ export type ComponentDef = {
    * a component's name. None for a component that collects nothing.
    */
   readonly collects?: Collects;
+  /**
+   * The surfaces it draws itself on, besides its Appearance's (#1641), by its fields: a card that
+   * takes the theme's colours in turn, one in the other palette's, or a layout with a ground of its
+   * own (a Call to action's banner, #2935). The colour field and Site Check measure text in it on them (`ownSurfaceOf`). None for a component that sits on its parent's.
+   */
+  readonly ownSurface?: readonly OwnSurface[];
   /** It shows something from another site, a video or a map, which may set cookies (#1995). */
   readonly embedsThirdParty?: true;
   /** The field holding its own HTML, CSS and script (#1995), which Site Check and the export read. */
@@ -166,6 +174,12 @@ export type ComponentDef = {
    * with a main heading of its own (a Hero).
    */
   readonly titleField?: string;
+  /**
+   * The field its subtitle is in, the line under its title that *Style this ‹component›…*'s
+   * subtitle settings style: a titled section's `text`, set by `defineSection`. The colour field
+   * and Site Check measure the subtitle's colour only on a component with one (#2945).
+   */
+  readonly subtitleField?: string;
   /**
    * Nothing in it writes the page's main heading (`pageHeadings`): a Footer column (5.39), whose
    * large Heading is an `<h2>` at the same size. What it holds draws so through
@@ -198,11 +212,15 @@ export type ComponentDef = {
   /**
    * One of the site's own components (C1, ADR 0028), not Webforge's: its id in the site's
    * `components` part and the contract it was written for. Its fields and defaults are its
-   * descriptor's; the canvas draws it (`RenderContext.drawing`), and no build does until C5
-   * (`leftOutBy`).
+   * descriptor's. The canvas draws it from `RenderContext.drawing`, a build from the drawings its
+   * list was made with (C5, #2163), by `drawingOf`.
    */
-  readonly stored?: { readonly id: string; readonly contract: number };
-};
+  readonly stored?: {
+    readonly id: string;
+    readonly contract: number;
+    readonly drawingOf?: (props: Readonly<Record<string, unknown>>) => OwnDrawing | undefined;
+  };
+} & MayBeLeftOut;
 
 /** One of {@link ComponentDef}'s `themeControls`. */
 export type ThemeControl = "buttons" | "cardStyle";

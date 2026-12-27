@@ -6,16 +6,20 @@ import {
 } from "@webforge/model";
 import { drawsPictureBehind, type PictureBehind } from "./picture-behind.js";
 
+/** `value`, set once or per device (F-ED-4), as each device has it: one value where it's the same. */
+export const onEachDevice = (value: unknown): readonly unknown[] =>
+  isResponsiveValue(value as Responsive<unknown>)
+    ? (["desktop", "tablet", "mobile"] as const).map((device) =>
+        resolveResponsive(value as Responsive<unknown>, device),
+      )
+    : [value];
+
 /**
  * Whether `on` holds for `value` on any device: the value itself, or one of its per-device values
  * (F-ED-4).
  */
-export function onAnyDevice(value: unknown, on: (one: unknown) => boolean): boolean {
-  if (!isResponsiveValue(value as Responsive<unknown>)) return on(value);
-  return (["mobile", "tablet", "desktop"] as const).some((device) =>
-    on(resolveResponsive(value as Responsive<unknown>, device)),
-  );
-}
+export const onAnyDevice = (value: unknown, on: (one: unknown) => boolean): boolean =>
+  onEachDevice(value).some(on);
 
 /**
  * A field shown only while a number field is at least `atLeast` (6.16c): the element's own, or with
@@ -41,7 +45,7 @@ export type HidingParent = {
 };
 
 /** What {@link hiddenFieldsOf} reads of a component: its layouts' hidden fields, and its fields. */
-type Hiding = {
+export type Hiding = {
   readonly variantHides?: Readonly<Record<string, readonly string[]>> | undefined;
   readonly columnHides?: readonly string[] | undefined;
   readonly shownAtLeast?: Readonly<Record<string, ShownAtLeast>> | undefined;
@@ -65,6 +69,20 @@ const HIDDEN_BY_VALUES = [
 ] as const;
 
 /**
+ * Whether `fields` have the switch for a section's text under its title (#2966): a toggle, so a
+ * site's own component with a choice it calls `showText` keeps its text.
+ */
+function hasTextSwitch(fields: NonNullable<Hiding["fields"]>): boolean {
+  const { showText } = fields;
+  return (
+    typeof showText === "object" &&
+    showText !== null &&
+    "kind" in showText &&
+    showText.kind === "toggle"
+  );
+}
+
+/**
  * The fields of `component` that {@link hiddenFieldsOf} can hide, with some values or other: its
  * layouts' and {@link HIDDEN_BY_VALUES} it has. A field not among them is never hidden, so a
  * reader can leave the work of hiding out for it (#670).
@@ -79,6 +97,7 @@ export function hideableFieldsOf(component: Hiding): Set<string> {
   for (const name of HIDDEN_BY_VALUES) {
     if (Object.hasOwn(fields, name)) names.add(name);
   }
+  if (hasTextSwitch(fields)) names.add("text");
   return names;
 }
 
@@ -111,6 +130,8 @@ export function hiddenFieldsOf(
     if (!(number >= atLeast)) hidden.add(name);
   }
   const fields = component.fields ?? {};
+  // A section's text under its title, only while its switch is on (#2966, `OPTIONAL_TEXT_FIELDS`).
+  if (hasTextSwitch(fields) && values.showText !== true) hidden.add("text");
   // The Appearance group's Border colour, only while it draws a border on some device (2.22b).
   if (
     Object.hasOwn(fields, "lookBorderColor") &&

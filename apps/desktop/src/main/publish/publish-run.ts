@@ -2,14 +2,13 @@ import {
   allowListText,
   type PublishDestination,
   type SiteDoc,
-  SiteFormatError,
   siteCodePieces,
   type VersionPublish,
   withKeptCode,
 } from "@webforge/model";
 import { codeHash } from "@webforge/pipeline/light";
-import type { ProjectStore, VersionManifest } from "@webforge/storage";
-import type { StaleReason } from "../../shared/ipc/project.js";
+import type { VersionManifest } from "@webforge/storage";
+import type { PublishJob } from "../../shared/export-worker-protocol.js";
 import type { PublishProgress, PublishResult } from "../../shared/ipc/publish.js";
 import { publishChannels } from "../../shared/ipc/publish.js";
 import type { HOST_KINDS } from "../../shared/usage.js";
@@ -25,80 +24,10 @@ import type { SiteFonts } from "../site/site-fonts.js";
 import type { SiteStore } from "../site/site-store.js";
 import { recordUsage } from "../usage/usage.js";
 import type { PublishSecrets } from "./publish-secrets.js";
-
-/**
- * Remembers in the site's file that it went live `at` (4.5). The publish has happened whatever
- * becomes of this, so a failure is logged, never reported as the publish's.
- */
-async function recordLive(site: Pick<SiteStore, "withStore">, at: Date): Promise<void> {
-  try {
-    await site.withStore(
-      "shared",
-      (store) => store.writeMeta("lastPublishedAt", at.toISOString()),
-      () => undefined,
-    );
-  } catch (error) {
-    logFailure("Webforge could not record when the site was published", error);
-  }
-}
-
-/**
- * Records on version `versionId` that a republish of it went live (4.6b, ADR 0018 §3), and gives
- * whether it did: not in a read-only site, nor once the version is gone. The publish has happened
- * whatever becomes of this, so a failure is logged, never reported as the publish's.
- */
-async function recordRepublish(
-  site: Pick<SiteStore, "withStore">,
-  versionId: string,
-  publishedTo: VersionPublish,
-): Promise<boolean> {
-  try {
-    return await site.withStore(
-      "shared",
-      (store) => !store.info.readOnly && store.recordPublish(versionId, publishedTo),
-      () => false,
-    );
-  } catch (error) {
-    logFailure("Webforge could not record where a version was republished", error);
-    return false;
-  }
-}
-
-/** Why a publish read nothing to publish. */
-type Unread = {
-  readonly reason: StaleReason | "no-version" | "unreadable-version";
-};
-
-/**
- * What a publish builds, in one turn of the event loop: the working copy as autosave left it, or
- * saved version `versionId` (4.6b), migrated as the site is; and the manifest of its documents,
- * held as it's read (`hold`), so no Clean up comes between.
- */
-function readToPublish(
-  store: ProjectStore,
-  versionId: string | undefined,
-  hold: (manifest: VersionManifest) => void,
-): { readonly site: SiteDoc; readonly manifest: VersionManifest } | Unread {
-  if (versionId === undefined) {
-    const manifest = store.readManifest();
-    hold(manifest);
-    return { site: store.readSite(), manifest };
-  }
-  const manifest = store.readVersionManifest(versionId);
-  if (manifest === undefined) return { reason: "no-version" };
-  hold(manifest);
-  try {
-    const site = store.readVersionSite(versionId);
-    return site === undefined ? { reason: "no-version" } : { site, manifest };
-  } catch (error) {
-    // Saved by a newer Webforge, or not a site this one can read: nothing to build.
-    if (error instanceof SiteFormatError) return { reason: "unreadable-version" };
-    throw error;
-  }
-}
+import type { PublishCheckDeps, Unread } from "./publish-steps.js";
 
 /** What the publish calls reach outside themselves; fakes in tests. */
-export type PublishRunDeps = {
+export type PublishRunDeps = Pick<PublishCheckDeps, "drawOwn"> & {
   /** The open site as opening `sessionId` reaches it (A13): its file, its Media. */
   readonly site: (
     sessionId: string,
@@ -109,7 +38,7 @@ export type PublishRunDeps = {
   readonly trusted: (projectId: string) => Promise<TrustedCode>;
   readonly fontsOf: SiteFonts["fontsOf"];
   /** The export worker's runner, which publishes too (ADR 0018 §1). */
-  readonly runner: Pick<ExportRunner, "publish">;
+  readonly runner: Pick<ExportRunner, "publish" | "checkDrawings">;
   /**
    * Asks the window to save its last changes (`app:flush`), as closing and Ctrl/Cmd+S do; resolves
    * once autosave has written them, or the window didn't answer in time.
@@ -159,7 +88,10 @@ const LIVE_KEPT = 5;
  *    event loop, so no autosave commit lands between them (§3), from the opening the call names
  *    (R6), and holds the manifest until the publish ends, so Clean up keeps what it reaches;
  * 2. leaves out the code its owner hasn't trusted here (#649), and runs Site Check's publish gate
- *    on what is left (§4): any *Must fix* stops it, with nothing built or saved;
+ *    on what is left (§4), with what the site's own components drew, checked as the build has it
+ *    (C5, #2163): any *Must fix* stops it, with nothing built or saved, and so does one that
+ *    couldn't be drawn just then. A version whose deploy the host may restore is drawn only once
+ *    that turns out to be gone, and the gate is run again with it;
  * 3. reads the destination's sign-in from the keychain, only for the destination it was typed for
  *    (S2), and publishes in the export worker, the sign-in passed for that job only (§1);
  * 4. once it is live, whatever the live check found, saves the version it went live with, from
@@ -194,6 +126,10 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
           async (signal, abort): Promise<PublishResult> => {
             let release: (() => void) | undefined;
             try {
+              // Not with main at start-up (#892).
+              const { checkPublish, readToPublish, recordLive, recordRepublish } = await import(
+                "./publish-steps.js"
+              );
               // 1. What the person sees, saved (a saved version needs nothing saved); then all at
               // once: `work` is synchronous, so nothing commits in between.
               if (versionId === undefined) await deps.flush();
@@ -236,52 +172,57 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               const trusted = await deps.trusted(projectId);
               const kept = withKeptCode(read.site, trusted);
               const allowed = kept.settings.allowedExternalUrls;
-              const allowListConfirmed = allowed.length === 0 || trusted(allowListText(allowed));
-              // Site Check's rules (and the site components they read) load with the first publish,
-              // not with main at start-up (#892).
-              const [publishGate, catalogue] = await Promise.all([
-                import("@webforge/site-check").then(({ publishGate }) => publishGate),
-                import("@webforge/site-components/catalogue-data").then(({ catalogueWith }) =>
-                  catalogueWith(Object.values(kept.components)),
-                ),
-              ]);
-              // Main reads the site from its file, never from the renderer (X5), so its catalogue
-              // is the file's: Webforge's components with the site's own (C1, #2159).
-              const mustFix = publishGate(kept, catalogue, {
-                allowListConfirmed,
-                host: destination.kind === "netlify" ? "netlify" : undefined,
-              });
-              if (mustFix > 0) return { status: "must-fix", count: mustFix };
+              const onProgress = (progress: PublishProgress) =>
+                deps.sendProgress(operationId, progress);
+              const toCheck = {
+                site: kept,
+                destination,
+                allowListConfirmed: allowed.length === 0 || trusted(allowListText(allowed)),
+                signal,
+                onProgress,
+              };
+              const passed = await checkPublish(deps, toCheck, restore === undefined);
+              if ("stop" in passed) return passed.stop;
 
               // 3. The sign-in, for this destination as the file names it now (S2).
               const saved = await deps.secrets.signInFor(projectId, destination);
               if (saved === undefined) return { status: "sign-in-needed" };
               if (signal.aborted) return cancelled;
-              const outcome = await deps.runner.publish(
-                {
-                  type: "publish",
-                  site: kept,
-                  destination,
-                  signIn: saved.signIn,
-                  trust: saved.trust,
-                  target: {
-                    site: { projectId, destinationId },
-                    ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
-                  },
-                  trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
-                  ...(await deps.fontsOf(kept.theme)),
-                  ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
-                    ? { netlifyApi: deps.netlifyApi }
-                    : {}),
-                  ...(restore === undefined ? {} : { restore }),
+              const job: PublishJob = {
+                type: "publish",
+                site: kept,
+                drawings: passed.drawings,
+                destination,
+                signIn: saved.signIn,
+                trust: saved.trust,
+                target: {
+                  site: { projectId, destinationId },
+                  ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
                 },
-                {
-                  // A site replaced while it publishes cancels it, as Cancel would (#663).
-                  readMedia: readMediaOrAbort(site, abort),
-                  signal,
-                  onProgress: (progress) => deps.sendProgress(operationId, progress),
-                },
-              );
+                trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
+                ...(await deps.fontsOf(kept.theme)),
+                ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
+                  ? { netlifyApi: deps.netlifyApi }
+                  : {}),
+                ...(restore === undefined ? {} : { restore }),
+              };
+              const options = {
+                // A site replaced while it publishes cancels it, as Cancel would (#663).
+                readMedia: readMediaOrAbort(site, abort),
+                signal,
+                onProgress,
+              };
+              let outcome = await deps.runner.publish(job, options);
+              if (outcome.type === "drawings-needed") {
+                // The host no longer has the version's deploy, so it's built after all.
+                const late = await checkPublish(deps, toCheck, true);
+                if ("stop" in late) return late.stop;
+                const { restore: _gone, ...build } = job;
+                outcome = await deps.runner.publish({ ...build, drawings: late.drawings }, options);
+              }
+              if (outcome.type === "drawings-needed") {
+                throw new Error("a publish asked for drawings it was given");
+              }
               if (outcome.type === "cancelled") return { status: "cancelled" };
               if (outcome.type === "failed") return failedRunResult(outcome);
 

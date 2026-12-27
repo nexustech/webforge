@@ -218,6 +218,13 @@ const hero = defineSection({
   fillsWindow: (values) => values.height === "screen",
   // At Whole screen, the script that measures the Header above it (`joined.js`, HH-4).
   behaviours: (values) => (values.height === "screen" ? ["joined"] : []),
+  // What its frame fills it with, as data, for the contrast of text on it (#2935): its overlay's
+  // colour behind the text, which shows until it has a picture.
+  ownSurface: [
+    { draws: { ground: "neutral" }, when: { variant: "background", overlayColor: "neutral" } },
+    { draws: { ground: "base-100" }, when: { variant: "background" } },
+    { draws: { ground: "base-200" } },
+  ],
   frame: (values, place) => {
     const behind = values.variant === "background";
     const tall = heroMinHeight(

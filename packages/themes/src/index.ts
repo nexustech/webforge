@@ -1,4 +1,7 @@
+export type { Srgb } from "./colors.js";
 export {
+  AA_LARGE,
+  AA_TEXT,
   contrastRatio,
   hexOf,
   hexToOklch,
@@ -7,11 +10,10 @@ export {
   resolveColorRef,
   shadeOf,
   shownColors,
+  srgbContrast,
 } from "./colors.js";
 export type { ContrastIssue, OwnColorIssue } from "./contrast.js";
 export {
-  AA_LARGE,
-  AA_TEXT,
   contrastIssues,
   nearestReadable,
   overlayContrastIssue,
@@ -63,6 +65,7 @@ export {
   readableTextColour,
   surfaceAt,
   surfaceOf,
+  surfaceUnder,
   TEXT_PX,
 } from "./surface.js";
 export { looksAsBuiltIn, sameLook, switchedTheme } from "./switched-theme.js";

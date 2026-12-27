@@ -10,6 +10,8 @@ import {
   appearanceTextClasses,
   DIALOG_FIELDS,
   DIALOG_TITLE_FIELDS,
+  hasOwnBackground,
+  hasOwnTextColour,
 } from "./appearance.js";
 import {
   BACKGROUND_DEFAULTS,
@@ -17,8 +19,10 @@ import {
   BACKGROUND_FIELDS,
   backgroundClasses,
   SectionBackground,
+  sectionTextColour,
 } from "./background.js";
 import { boxClasses } from "./box-classes.js";
+import { SectionBoxText } from "./box-text.js";
 import { FramedOrColumn } from "./column-form.js";
 import type { ComponentDef } from "./component-def.js";
 import { type ComponentSpec, defineFramedSection } from "./define.js";
@@ -30,6 +34,7 @@ import {
   SECTION_ENTRANCE_FIELDS,
   sectionEntrance,
 } from "./motion.js";
+import { drawsPictureBehind } from "./picture-behind.js";
 import type {
   DefaultsOf,
   FieldDef,
@@ -42,6 +47,8 @@ import {
   PageHeadingHere,
   SectionSubtitleAppearance,
   SectionTitleAppearance,
+  type TextGround,
+  TextGroundContext,
 } from "./typography.js";
 
 /** A section's own padding (`px-4 py-16`), for the sides left unset (1.32). */
@@ -77,6 +84,24 @@ export const TEXT_FIELD = {
 } as const satisfies FieldDef;
 
 /**
+ * A section's text under its title that can be left out (#2966): the switch, off unless it's set,
+ * and the text, as {@link TEXT_FIELD}. For a section that gains a text its saved sites don't have:
+ * spread both into its fields, give `text` starter wording and `showText: false` in its defaults,
+ * and draw them with `SectionHeader`'s `showText`. While it's off the text is hidden everywhere
+ * (`hiddenFieldsOf`): not drawn, exported or checked. Turned on for a section stored without the
+ * text, it stores the starter wording in the same step, so there is something to click and change.
+ */
+export const OPTIONAL_TEXT_FIELDS = {
+  showText: {
+    kind: "toggle",
+    label: t("field.showText"),
+    help: t("field.showText.help"),
+    partners: (on, { text }) => (on === true ? { text } : {}),
+  },
+  text: { ...TEXT_FIELD, help: t("field.showText.textHelp") },
+} as const satisfies Readonly<Record<string, FieldDef>>;
+
+/**
  * Plain text written on the canvas (#1997): a line with no formatting (a Hero's or a Call to
  * action's lead, a slide's quote, a list item), labelled "Text" as {@link TEXT_FIELD} is.
  */
@@ -85,6 +110,19 @@ export const PLAIN_TEXT_FIELD = {
   label: t("field.text"),
   inline: true,
 } as const satisfies FieldDef;
+
+/**
+ * One small line of plain text (#1640), drawn with `SmallLine`: a note under a button, a line above
+ * a title. `label` says which. It's typed in the Edit panel, as a button's label is, not on the
+ * canvas, where an empty text would still take its line; so while it's empty it draws nothing, and
+ * a section that gains one changes no saved site.
+ */
+export const smallLineField = (label: string, help?: string) =>
+  ({
+    kind: "text",
+    label,
+    ...(help === undefined ? {} : { help }),
+  }) as const satisfies FieldDef;
 
 /**
  * A section's padding, per side and device (1.32): *Space inside*, its CSS name in its help and
@@ -325,6 +363,10 @@ function frameGround(classes: string): string | undefined {
   )?.[1];
 }
 
+/** Whether a frame's ground is one of the page's surfaces, or none, which shows the page's. */
+const onSurface = (ground: string | undefined) =>
+  ground === undefined || ground.startsWith("base-");
+
 /** Where a section is on its page, for its frame (`SectionSpec.frame`). */
 type SectionPlace = {
   /**
@@ -403,6 +445,12 @@ export function defineSection<const F extends Fields, const Variant extends stri
     titled !== false && rest.mainHeading === undefined && declared.title?.kind === "text"
       ? "title"
       : undefined;
+  // The line under it, in the section's subtitle look (3.13b): its `text`, as `SectionLead` and
+  // `SectionIntro` draw it. A test draws each section and checks its subtitle's colour shows (#2945).
+  const subtitleField =
+    titled !== false && (declared.text?.kind === "text" || declared.text?.kind === "richtext")
+      ? "text"
+      : undefined;
   // The Style tab shows its groups in the order of their first fields (F23, #1180): the section's
   // own options (its layout among them), then Appearance with its background first, then its
   // text, then Spacing.
@@ -436,6 +484,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
     ...rest,
     ...(pictureBehind.length === 0 ? {} : { pictureBehind }),
     ...(titleField === undefined ? {} : { titleField }),
+    ...(subtitleField === undefined ? {} : { subtitleField }),
     ...(columnHides === undefined ? {} : { columnHides }),
     place: "section",
     // Its corners, left to the theme, are a box's (product/11, 3.12 note 7).
@@ -477,9 +526,10 @@ export function defineSection<const F extends Fields, const Variant extends stri
         (place.belowHeader || place.joined) && rest.fillsWindow?.(values) === true
           ? { "data-wf-fills": "" }
           : {};
+      const ownFrame = frame(values, place);
       const classes = [
         `site-${name}`,
-        frame(values, place),
+        ownFrame,
         `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
         backgroundClasses(stored),
@@ -488,6 +538,15 @@ export function defineSection<const F extends Fields, const Variant extends stri
           ? spareHeightClasses(props.context.spareHeight)
           : "",
       ].filter((part) => part !== "");
+      // What its small lines sit on, and so whether they fade (#1640).
+      const textGround: TextGround =
+        drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
+        hasOwnBackground(stored) ||
+        hasOwnTextColour(stored)
+          ? "other"
+          : onSurface(frameGround(ownFrame))
+            ? "surface"
+            : "band";
       const theme = stored.colors === "inverse" ? { "data-theme": INVERSE_THEME } : {};
       const framed = (
         <section
@@ -509,7 +568,13 @@ export function defineSection<const F extends Fields, const Variant extends stri
               {/* Its title is the page's main heading where it has none of its own (#1173). */}
               <PageHeadingHere value={props.id === props.context.pageHeading}>
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
-                  {render(props)}
+                  {/* What the boxes in it need: the text colour its frame or its picture sets (#2965). */}
+                  <SectionBoxText
+                    text={sectionTextColour(frameText(ownFrame), stored)}
+                    values={stored}
+                  >
+                    <TextGroundContext value={textGround}>{render(props)}</TextGroundContext>
+                  </SectionBoxText>
                 </SectionWidthContext>
               </PageHeadingHere>
             </SectionSubtitleAppearance.Provider>

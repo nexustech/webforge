@@ -1,18 +1,27 @@
 import {
   copiedNodeId,
   type NodeDoc,
+  type OwnDrawing,
+  ownDrawingKey,
   type SharedSectionId,
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
-import { OWN_DRAWING_MAX, type OwnDrawing } from "@webforge/site-components";
+import { OWN_DRAWING_CLASSES, OWN_DRAWING_MAX } from "@webforge/site-components";
+import { leftOutBy } from "@webforge/site-components/catalogue-data";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
-import { CLASSES_MAX, createOwnDrawings, DRAW_AGAIN_MS, UNSTYLED_MS } from "./own-drawings.js";
+import {
+  CLASSES_MAX,
+  createOwnDrawings,
+  DRAW_AGAIN_MS,
+  UNSTYLED_MS,
+  VARIANT_CLASSES_MAX,
+} from "./own-drawings.js";
 
 const card = testComponent("pricecard0000000", {
   label: "Price card",
@@ -140,14 +149,127 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawings.classes.getState()).toEqual(expect.arrayContaining(["p-8", "text-xl"]));
   });
 
-  it("keeps no more classes than one compile takes, the latest drawing's first", async () => {
-    const { asks, drawings } = setUp([of(card, "a"), of(badge, "b")]);
-    await asks[0]?.answer(drawn('<p class="p-8">Cakes</p>'));
-    const many = Array.from({ length: 18_000 }, (_, n) => `z${n.toString(36)}`);
-    await asks[1]?.answer(drawn(`<p class="${many.join(" ")}">Badge</p>`));
-    expect(drawings.classes.getState()).toHaveLength(CLASSES_MAX);
-    expect(drawings.classes.getState()).toContain("z0");
+  it("says what it has of a page's drawings, as a build is given them (3.14)", async () => {
+    const { asks, drawings, session, setTitle } = setUp([
+      of(card, "a", { title: "Cakes" }),
+      of(card, "b", { title: "Tarts" }),
+    ]);
+    const drawnOn = () => {
+      const site = session.history.document.getState();
+      return drawings.drawnOn(site, site.homePageId);
+    };
+    expect(drawnOn()).toEqual({});
+
+    const before = drawings.count.getState();
+    await asks[0]?.answer(drawn("<p>Cakes</p>"));
+    expect(drawings.count.getState()).toBeGreaterThan(before);
+    expect(drawnOn()).toEqual({
+      [ownDrawingKey(card, { title: "Cakes" })]: { html: "<p>Cakes</p>" },
+    });
+
+    // Never one drawn from other values.
+    setTitle("a", "Buns");
+    expect(drawnOn()).toEqual({});
   });
+
+  it("tells Site Check what's left out, by what the canvas drew and what main did (#2163)", async () => {
+    const { asks, drawings, edit, setTitle, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
+    edit((_, site) => {
+      const other = site.pageOrder.find((id) => id !== site.homePageId);
+      contentOf(site, other).push(of(card, "b", { title: "Buns" }));
+    });
+    const reason = (title: string) => leftOutBy(drawings.catalogue(), of(card, "any", { title }));
+    const reasons = () => ["Cakes", "Buns"].map(reason);
+    // Nothing is said of one not drawn yet, and the same is the same object.
+    expect(reasons()).toEqual([undefined, undefined]);
+    const same = drawings.catalogue();
+    edit((content) => content.push(testNode("Heading", "h", { text: "Hello" })));
+    expect(drawings.catalogue()).toBe(same);
+
+    await asks[0]?.answer(failed("threw"));
+    expect(reasons()).toEqual(["values", undefined]);
+
+    // The other page's, which only main has drawn, and more than the canvas finds in the first.
+    const before = drawings.count.getState();
+    const told = (title: string, problem: "values" | "loose-in-table") => ({
+      [ownDrawingKey(card, { title })]: { problem },
+    });
+    drawings.told({ ...told("Cakes", "loose-in-table"), ...told("Buns", "values") });
+    expect(drawings.count.getState()).toBeGreaterThan(before);
+    expect(reasons()).toEqual(["loose-in-table", "values"]);
+
+    // Not of other values, nor once what main drew no longer holds.
+    setTitle("a", "Pies");
+    expect(reason("Pies")).toBeUndefined();
+    spoil();
+    expect(reason("Buns")).toBeUndefined();
+  });
+
+  it("forgets a time-out or a crash on main's word, and never stops a publish for one (#2163)", async () => {
+    const { asks, drawings, shown, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
+    const leftOut = (catalogue = drawings.catalogueForPublish()) =>
+      leftOutBy(catalogue, of(card, "any", { title: "Cakes" }));
+    await asks[0]?.answer(failed("failing"));
+    expect(shown("a")).toEqual({ problem: "code" });
+    // Not known, as a build tries it once more.
+    expect([leftOut(), leftOut(drawings.catalogue())]).toEqual([undefined, undefined]);
+
+    // A publish found it at fault too: Site Check lists that, and the next publish tries it again.
+    drawings.told({ [ownDrawingKey(card, { title: "Cakes" })]: { problem: "code" } });
+    expect([leftOut(), leftOut(drawings.catalogue())]).toEqual([undefined, "code"]);
+
+    // That one drew it, and main says so.
+    spoil();
+    expect(asks).toHaveLength(2);
+    await asks[1]?.answer(drawn("<p>Cakes</p>"));
+    expect(shown("a")).toEqual({ html: "<p>Cakes</p>" });
+    expect(leftOut(drawings.catalogue())).toBeUndefined();
+  });
+
+  it("stops a publish for a component that can't be compiled, or that main can't fit (#2163)", async () => {
+    const { asks, drawings, spoil } = setUp([of(card, "a", { title: "Cakes" })]);
+    const leftOut = (title: string) =>
+      leftOutBy(drawings.catalogueForPublish(), of(card, "any", { title }));
+    drawings.told({ [ownDrawingKey(card, { title: "Cakes" })]: { problem: "loose-in-table" } });
+    expect(leftOut("Cakes")).toBe("loose-in-table");
+    await asks[0]?.answer(failed("compile"));
+    spoil();
+    expect(leftOut("Cakes")).toBe("code");
+    expect(asks).toHaveLength(1);
+  });
+
+  /** `count` cards' drawings, each with `each` classes that `name` gives, all different. */
+  const drawnCards = async (count: number, each: number, name: (n: number) => string) => {
+    const ids = Array.from({ length: count }, (_, at) => `c${at}`);
+    const { asks, drawings } = setUp(ids.map((id) => of(card, id, { title: id })));
+    const names = ids.map((_, at) => Array.from({ length: each }, (_e, n) => name(at * each + n)));
+    for (const [at, list] of names.entries()) {
+      await asks[at]?.answer(drawn(`<p class="${list.join(" ")}">Card</p>`));
+    }
+    return { classes: new Set(drawings.classes.getState()), names };
+  };
+
+  it("styles a page of twenty modest components, none with a class of another's (#2163)", async () => {
+    const { classes, names } = await drawnCards(20, 60, (n) => `${n % 3 === 0 ? "md:" : ""}p-${n}`);
+    expect(names.flat().filter((name) => !classes.has(name))).toEqual([]);
+  });
+
+  it.each([
+    ["a variant", VARIANT_CLASSES_MAX, (n: number) => `max-[${n}px]:select`],
+    ["none", CLASSES_MAX, (n: number) => `p-${n}`],
+  ])(
+    "keeps no more classes with %s than one compile takes, each drawing's or none",
+    async (_, max, name) => {
+      const { classes, names } = await drawnCards(10, 390, name);
+      const has = names.map((list) => list.filter((each) => classes.has(each)).length);
+      expect(has.every((count) => count === 0 || count === 390)).toBe(true);
+      // The latest drawn, as it's the one being edited.
+      expect(has.at(-1)).toBe(390);
+      const kept = names.flat().filter((each) => classes.has(each)).length;
+      expect(kept).toBeLessThanOrEqual(max);
+      expect(kept).toBeGreaterThan(max - 2 * 390);
+    },
+  );
 
   it("keeps nothing of a drawing too long to show", async () => {
     const { asks, shown } = setUp([of(card, "a")]);
@@ -417,7 +539,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     });
     await asks[0]?.answer(drawn('<p class="p-8">1</p>'));
     expect(shown("a")).toBeUndefined();
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
     expect(shown("a")).toBeUndefined();
     drawings.styledWith(new Set(drawings.classes.getState()));
     expect(shown("a")).toEqual({ html: '<p class="p-8">1</p>' });
@@ -438,7 +560,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     // One with a class too long for any compile waits for the others alone, which it has.
     setTitle("a", "long");
     const long = `<p class="p-8 bg-[${"x".repeat(250)}]">long</p>`;
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "p-8"]));
+    drawings.styledWith(new Set([...OWN_DRAWING_CLASSES, "p-8"]));
     await asks[4]?.answer(drawn(long));
     expect(shown("a")).toEqual({ html: long });
     // A notice needs none of the site's CSS.
@@ -451,7 +573,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     const { session, asks, shown, setTitle, drawings } = setUp([of(card, "a", { title: "1" })], {
       noCss: true,
     });
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
     await asks[0]?.answer(drawn("<p>1</p>"));
     setTitle("a", "2");
     await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
@@ -481,7 +603,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
 
   it("asks for the CSS of a drawing already styled too, as what it's there for may go", async () => {
     const { asks, shown, drawings } = setUp([of(card, "a")], { noCss: true });
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root", "btn"]));
+    drawings.styledWith(new Set([...OWN_DRAWING_CLASSES, "btn"]));
     await asks[0]?.answer(drawn('<p class="btn">Buy</p>'));
     expect(shown("a")).toEqual({ html: '<p class="btn">Buy</p>' });
     expect(drawings.classes.getState()).toContain("btn");
@@ -492,7 +614,7 @@ describe("the site's own components drawn for the canvas (C4)", () => {
       [of(card, "a", { title: "1" })],
       { noCss: true },
     );
-    drawings.styledWith(new Set(["relative", "isolate", "flow-root"]));
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
     await asks[0]?.answer(drawn("<p>1</p>"));
     setTitle("a", "2");
     await asks[1]?.answer(drawn('<p class="p-8">spoiled</p>'));
@@ -524,6 +646,39 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(asks[2]?.props).toEqual({ title: "1" });
     await asks[2]?.answer(drawn("<p>one</p>"));
     expect(shown("a")).toEqual({ html: "<p>one</p>" });
+  });
+
+  it("never shows a drawing that waited for its CSS once an Undo brought back what's shown", async () => {
+    const { asks, shown, setTitle, session, spoil, drawings } = setUp(
+      [of(card, "a", { title: "1" })],
+      { noCss: true },
+    );
+    drawings.styledWith(new Set(OWN_DRAWING_CLASSES));
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    // So the first isn't kept, and the Undo has nothing to show in its place at once.
+    spoil();
+    await asks[1]?.answer(drawn('<p class="p-8">2</p>'));
+    session.history.undo();
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: "<p>1</p>" });
+  });
+
+  it("asks again for one with nothing shown yet, however often what waited no longer holds", async () => {
+    const { asks, shown, spoil } = setUp([of(card, "a", { title: "1" })], { noCss: true });
+    const answer = () => asks.at(-1)?.answer(drawn('<p class="p-8">1</p>'));
+    await answer();
+    spoil();
+    await answer();
+    for (let round = 0; round < 3; round += 1) {
+      spoil();
+      const before = asks.length;
+      await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+      expect(asks).toHaveLength(before + 1);
+      await answer();
+    }
+    await vi.advanceTimersByTimeAsync(UNSTYLED_MS);
+    expect(shown("a")).toEqual({ html: '<p class="p-8">1</p>' });
   });
 
   it("never shows a drawing that waited for its CSS once its element, or the canvas, has gone", async () => {

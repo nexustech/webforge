@@ -1,6 +1,7 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { AA_TEXT, overlayContrast, overlayContrastIssue } from "./contrast.js";
+import { AA_TEXT } from "./colors.js";
+import { overlayContrast, overlayContrastIssue } from "./contrast.js";
 import { THEME_PRESETS } from "./presets.js";
 
 describe("overlayContrast (2.26)", () => {

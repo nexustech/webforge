@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { ended, SPRINGY, slowed } from "./exported-site.js";
 import { ANIMATED_SITE } from "./sites/animated.js";
-import { expect, openSite, test } from "./test.js";
+import { expect, openSite, pageSection, test } from "./test.js";
 
 // The theme's Animations (5.44, MO-1) on an exported site, opened from disk: the fixture's home page
 // with no entrance of its own anywhere, the theme on Lively and its "Fresh every day" Section set to
@@ -9,9 +9,6 @@ import { expect, openSite, test } from "./test.js";
 // the first Section); the first in view never hides, and nothing moves for a visitor who prefers
 // reduced motion.
 
-/** The page's own section (not one inside another) holding the heading `name`. */
-const pageSection = (page: Page, name: string) =>
-  page.locator("main > section", { has: page.getByRole("heading", { name }) });
 const opacity = (section: Locator) =>
   section.evaluate((element) => getComputedStyle(element).opacity);
 

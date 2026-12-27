@@ -3,8 +3,14 @@ import { DEFAULT_THEME, type SiteSnapshot } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import { siteChannels } from "../../shared/ipc/site.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
+import { siteContent } from "../site/site-content.test-helper.js";
 import type { WorkerProcess } from "../worker-process.js";
-import { createExportFeature, openExport, showExport } from "./export-feature.js";
+import {
+  createExportFeature,
+  type ExportFeatureDeps,
+  openExport,
+  showExport,
+} from "./export-feature.js";
 
 const shell = () => ({
   showItemInFolder: vi.fn(),
@@ -71,6 +77,7 @@ describe("createExportFeature (A12)", () => {
   const feature = (
     startWorker = vi.fn(),
     snapshotFor = vi.fn(async (sent: SiteSnapshot) => sent),
+    drawOwn: ExportFeatureDeps["drawOwn"] = async () => ({ status: "drawn" }),
   ) =>
     createExportFeature({
       dialogs: {
@@ -87,6 +94,7 @@ describe("createExportFeature (A12)", () => {
       startWorker,
       fontsOf: vi.fn(async () => ({ fonts: [], families: [] })),
       snapshotFor,
+      drawOwn,
       shell: shell(),
     });
 
@@ -149,5 +157,42 @@ describe("createExportFeature (A12)", () => {
       message: "job",
       job: { type: "export", snapshot: { code: trusted.code } },
     });
+  });
+
+  it("writes nothing when one of the site's own components can't be drawn, or it's cancelled (C5)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const card = { item: "Price card", page: "Home" };
+    for (const [drawn, result] of [
+      [
+        { status: "not-drawn", problem: { code: "not-drawn", ...card } },
+        { status: "failed", reason: "not-drawn", ...card },
+      ],
+      [{ status: "cancelled" }, { status: "canceled" }],
+    ] as const) {
+      const startWorker = vi.fn();
+      const fake = fakeIpc();
+      feature(startWorker, undefined, async () => drawn).register?.(fake.ipc, trustedSender);
+      const { snapshot } = siteContent("Bakery");
+
+      expect(
+        await fake.invoke(
+          siteChannels.export,
+          "11111111-1111-4111-8111-111111111111",
+          {
+            snapshot,
+            media: [],
+            choices: {
+              format: "folder",
+              minify: false,
+              developerFiles: false,
+              askWebAddress: true,
+            },
+            output: { minify: false, developerFiles: false },
+          },
+          "44444444-4444-4444-8444-444444444444",
+        ),
+      ).toEqual(result);
+      expect(startWorker).not.toHaveBeenCalled();
+    }
   });
 });

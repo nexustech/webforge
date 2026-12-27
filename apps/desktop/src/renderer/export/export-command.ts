@@ -6,13 +6,14 @@ import {
   siteToSnapshot,
   withKeptCode,
 } from "@webforge/model";
-import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
+import type { ComponentLibrary } from "@webforge/site-components";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ExportChoices, ExportProgress, ExportRequest } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
 import { buildProgressText, gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
-import { namedInFailure } from "../editor/image-file-name.js";
+import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { ExportDialogs, ExportReport } from "./export-dialogs.js";
@@ -38,6 +39,8 @@ export function exportFailure(
       return t("export.failed.tooLarge");
     case "build-failed":
       return t("export.failed.buildFailed");
+    case "not-drawn":
+      return t("export.failed.not-drawn", namedNotDrawn(result));
     case "reserved-name":
     case "unreadable-image":
     case "image-too-tall":
@@ -71,20 +74,33 @@ const WARNING_TEXTS = {
   "custom-script": "export.report.customScript",
   "missing-kept-file": "export.report.missingKeptFile",
   "item-left-out": "export.report.itemLeftOut",
-  "item-not-ready": "export.report.itemNotReady",
+  "item-untrusted": "export.report.itemUntrusted",
+  "item-nothing-shown": "export.report.itemNothingShown",
+  "item-faulty": "export.report.itemFaulty",
+  "item-loose-list-item": "export.report.itemLooseListItem",
+  "item-loose-table-part": "export.report.itemLooseTablePart",
+  "item-loose-in-table": "export.report.itemLooseInTable",
+  "item-too-many-classes": "export.report.itemTooManyClasses",
+  "item-newer": "export.report.itemNewer",
 } as const;
 
 /** The texts of those that can be in the Header or Footer, which pages share (#2791). */
-const REGION_TEXTS: Partial<
-  Record<
-    keyof typeof WARNING_TEXTS,
-    `export.report.${"missingImage" | "itemLeftOut" | "itemNotReady"}In`
-  >
-> = {
+const REGION_TEXTS = {
   "missing-image": "export.report.missingImageIn",
   "item-left-out": "export.report.itemLeftOutIn",
-  "item-not-ready": "export.report.itemNotReadyIn",
-};
+  "item-untrusted": "export.report.itemUntrustedIn",
+  "item-nothing-shown": "export.report.itemNothingShownIn",
+  "item-faulty": "export.report.itemFaultyIn",
+  "item-loose-list-item": "export.report.itemLooseListItemIn",
+  "item-loose-table-part": "export.report.itemLooseTablePartIn",
+  "item-loose-in-table": "export.report.itemLooseInTableIn",
+  "item-too-many-classes": "export.report.itemTooManyClassesIn",
+  "item-newer": "export.report.itemNewerIn",
+} as const satisfies Partial<Record<keyof typeof WARNING_TEXTS, string>>;
+
+/** The text for `code` in the Header or Footer: its page's text where it has none of its own. */
+const regionText = (code: keyof typeof WARNING_TEXTS) =>
+  code in REGION_TEXTS ? REGION_TEXTS[code as keyof typeof REGION_TEXTS] : WARNING_TEXTS[code];
 
 /** The report of `result`, an export of `site` (07): each warning by the title of its page, or
  * as the Header's or Footer's. */
@@ -107,7 +123,7 @@ export function exportReport(
       size: formatFileSize(result.bytes),
     }),
     issues: result.warnings.map((warning) =>
-      t((warning.place && REGION_TEXTS[warning.code]) ?? WARNING_TEXTS[warning.code], {
+      t(warning.place === undefined ? WARNING_TEXTS[warning.code] : regionText(warning.code), {
         page: titles.get(warning.page) ?? warning.page,
         region: warning.place === undefined ? "" : t(`canvas.sharedRegion.${warning.place}`),
         // The line of custom.js's mistake, the name of a missing kept file, the name of a site's
@@ -138,6 +154,8 @@ export type ExportFlow = {
    * Site Check passes the list the export is drawn with.
    */
   readonly library: () => ComponentLibrary;
+  /** Those as data, with what's known to be left out (C5): what Site Check reads. */
+  readonly catalogue: () => Catalogue;
   /** Advanced mode: developer files are offered (T2). */
   readonly advanced: () => boolean;
   readonly exportSite: ExportSite;
@@ -216,7 +234,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
             blocked: (count: number) => pluralRefusal("siteCheck.exportBlocked", count),
             showSiteCheck: flow.showSiteCheck,
             allowListConfirmed: code.allowListConfirmed,
-            catalogue: catalogueOf(library),
+            catalogue: flow.catalogue(),
           };
           if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
           // A site whose choices can't be read exports from the defaults.

@@ -24,10 +24,22 @@ export const whatToFixSchema = z.object({
   page: z.string().max(500).optional(),
   /** The id of the Media image to fix, for `unreadable-image` (S12) and `image-too-tall` (#2851). */
   image: z.string().max(500).optional(),
+  /**
+   * The name of the item to fix, for `not-drawn` (C5): one the site's own components draw, on `page`
+   * or in `place`. Shown to the person, never logged.
+   */
+  item: z.string().max(500).optional(),
+  place: z.enum(["header", "footer"]).optional(),
 });
 
-/** The page or image a failed build names for the person to fix. */
+/** The page, image or item a failed build names for the person to fix. */
 export type WhatToFix = z.infer<typeof whatToFixSchema>;
+
+/**
+ * One of the site's own components that Webforge couldn't draw just then, twice over (C5, #2163):
+ * nothing is known to be wrong with the site. Main finds it before a build, so no worker tells it.
+ */
+export type NotDrawn = { readonly code: "not-drawn" } & Pick<WhatToFix, "item" | "page" | "place">;
 
 /** A build failure that names what to fix, with it. */
 export type NamedBuildFailure = {

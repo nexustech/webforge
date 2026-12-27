@@ -2,9 +2,19 @@
 
 import { Puck, useGetPuck } from "@puckeditor/core";
 import puckCss from "@puckeditor/core/puck.css?raw";
-import { DEFAULT_THEME, type PageDoc } from "@webforge/model";
+import {
+  DEFAULT_THEME,
+  type PageDoc,
+  TURNED_CARD_CLASS,
+  UNPUBLISHED_BADGE_CLASS,
+} from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
-import { type ComponentLibrary, textValue, withStoredComponents } from "@webforge/site-components";
+import {
+  type ComponentLibrary,
+  OPTIONAL_TEXT_FIELDS,
+  textValue,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -18,6 +28,7 @@ import {
   CANVAS,
   CANVAS_EVEN_SECTIONS,
   CANVAS_ROOT,
+  CANVAS_TURNING_CARD,
   COMPONENT,
   COMPONENT_ATTRIBUTE,
   COMPONENT_DROP_ZONE,
@@ -285,7 +296,7 @@ describe("what Puck marks only while a drag goes on (A20)", () => {
 });
 
 describe("the canvas's every second section (2.13d, A19)", () => {
-  it("is every second section a visitor sees, in Puck's wrappers, the hidden ones and the site's own components left out", async () => {
+  it("is every second section a visitor sees, in Puck's wrappers, as a build has them: none hidden, nor one of the site's own with nothing to show", async () => {
     const bands: ComponentLibrary = {
       components: {
         Band: {
@@ -334,7 +345,150 @@ describe("the canvas's every second section (2.13d, A19)", () => {
     const drawing = { html: "<p>Drawn</p>" };
     await act(async () => engine.setDrawings(() => drawing));
     expect(element.querySelector("section.wf-own")?.textContent).toBe("Drawn");
-    expect(striped()).toEqual(["c", "e"]);
+    // Drawn, it's a section of the page's as the others are (C5, #2163).
+    expect(striped()).toEqual(["Drawn", "d"]);
+    engine.destroy();
+    await settle();
+    element.remove();
+  });
+});
+
+describe("the canvas's cards that take turns (#1641)", () => {
+  /** A card drawn by a view of its own, as Webforge's are: its root takes no attribute of Puck's. */
+  function CardView({ text }: { readonly text: ReactNode }) {
+    return <div className={text === "featured" ? "card" : `card ${TURNED_CARD_CLASS}`}>{text}</div>;
+  }
+
+  it("are Puck's wrappers of the cards that take one, the hidden and the others left out", async () => {
+    const rows: ComponentLibrary = {
+      components: {
+        Row: {
+          label: "Row",
+          place: "section",
+          fields: { items: { kind: "slot", label: "Cards", allow: ["Card"] } },
+          defaults: { items: [] },
+          render: ({ slots }) => {
+            const Items = slots.items;
+            return <section>{Items === undefined ? null : <Items className="row" />}</section>;
+          },
+        },
+        Card: {
+          label: "Card",
+          place: "child",
+          fields: { text: { kind: "text", label: "Text" } },
+          defaults: { text: "" },
+          render: ({ values }) => <CardView text={textValue(values.text)} />,
+        },
+      },
+    };
+    const card = (text: string, more: Readonly<Record<string, unknown>> = {}) => ({
+      type: "Card",
+      props: { id: text, text, ...more },
+    });
+    const element = document.createElement("div");
+    document.body.append(element);
+    const engine = createPuckEngine({ iframe: false });
+    await act(async () => {
+      engine.mount(element, { library: rows, theme: { ...DEFAULT_THEME, preset: "test" } });
+      engine.loadPage(
+        {
+          root: { props: {} },
+          content: [
+            {
+              type: "Row",
+              props: {
+                id: "row",
+                items: [
+                  card("a"),
+                  card("unpublished", { hidden: true }),
+                  card("b"),
+                  card("featured"),
+                  card("c"),
+                  card("d"),
+                ],
+              },
+            },
+          ],
+        },
+        { header: [], footer: [] },
+      );
+    });
+    await settle(50);
+
+    const turn = (n: number) =>
+      [...element.querySelectorAll(`.row > :nth-child(3n + ${n} of ${CANVAS_TURNING_CARD})`)].map(
+        (wrapper) => wrapper.querySelector(".card")?.textContent,
+      );
+    // The unpublished card is told by its badge, in its wrapper beside the card: without that hook
+    // (renamed, moved, or not drawn) the colours after it would shift, with nothing else to say so.
+    const badges = [...element.querySelectorAll(`.row > * > .${UNPUBLISHED_BADGE_CLASS}`)];
+    expect(badges.map((badge) => badge.parentElement?.querySelector(".card")?.textContent)).toEqual(
+      ["unpublished"],
+    );
+    // As the site counts them: the unpublished and the featured shift no other card's colour.
+    const turns = () => [turn(1), turn(2), turn(3)];
+    expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
+    // While "b" is dragged, dnd-kit keeps a copy of it beside it, which moves no other's colour.
+    const [held] = element.querySelectorAll(`.row > :nth-child(3n + 2 of ${CANVAS_TURNING_CARD})`);
+    const place = held?.cloneNode(true) as Element;
+    place.setAttribute("data-dnd-placeholder", "");
+    held?.after(place);
+    expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
+    place.remove();
+    engine.destroy();
+    await settle();
+    element.remove();
+  });
+});
+
+describe("a section's text with a switch (#2966)", () => {
+  it("draws no editor while it's off or was never set, and its own as it's turned on and off", async () => {
+    const library: ComponentLibrary = {
+      components: {
+        Intro: {
+          label: "Intro",
+          place: "section",
+          fields: OPTIONAL_TEXT_FIELDS,
+          defaults: { showText: false, text: "<p>Starter</p>" },
+          render: ({ id, values }) => (
+            <section data-id={id}>
+              {values.showText === true ? (values.text as ReactNode) : null}
+            </section>
+          ),
+        },
+      },
+    };
+    const element = document.createElement("div");
+    document.body.append(element);
+    const engine = createPuckEngine({ iframe: false });
+    const load = async (switched: boolean) => {
+      const props = { showText: switched, text: "<p>Baked each morning.</p>" };
+      await act(async () => {
+        engine.loadPage(
+          {
+            root: { props: {} },
+            content: [
+              { type: "Intro", props: { id: "stored" } },
+              { type: "Intro", props: { id: "switched", ...props } },
+            ],
+          },
+          { header: [], footer: [] },
+        );
+      });
+      await settle(50);
+    };
+    const editors = () =>
+      [...element.querySelectorAll(`section ${RICH_TEXT}`)].map((text) => [
+        text.closest("section")?.getAttribute("data-id"),
+        text.textContent,
+      ]);
+    await act(async () => {
+      engine.mount(element, { library, theme: { ...DEFAULT_THEME, preset: "test" } });
+    });
+    for (const switched of [false, true, false, true]) {
+      await load(switched);
+      expect(editors()).toEqual(switched ? [["switched", "Baked each morning."]] : []);
+    }
     engine.destroy();
     await settle();
     element.remove();

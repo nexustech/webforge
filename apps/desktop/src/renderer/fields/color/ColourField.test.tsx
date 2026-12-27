@@ -7,7 +7,13 @@ import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { reason } from "@webforge/i18n";
 import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
-import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webforge/themes";
+import {
+  contrastNeeded,
+  contrastRatio,
+  hexToOklch,
+  inverseColors,
+  type Surface,
+} from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -58,7 +64,7 @@ function setUp(
       <ColourField
         id="field-color"
         labelId="label"
-        {...(options.name === undefined ? {} : { name: options.name })}
+        name={options.name ?? "color"}
         field={FIELD}
         value={value}
         onChange={onChange}
@@ -67,9 +73,12 @@ function setUp(
         session={session}
         themeOnly={options.themeOnly}
         toOwn={options.toOwn}
-        textStyles={options.textStyles === undefined ? undefined : () => options.textStyles ?? []}
+        use={
+          options.textStyles === undefined && options.graphic === undefined
+            ? undefined
+            : () => ({ graphic: options.graphic === true, styles: options.textStyles ?? [] })
+        }
         surface={options.surface === undefined ? undefined : () => options.surface as Surface}
-        graphic={options.graphic === undefined ? undefined : () => options.graphic === true}
       />
     </>,
     { wrapper: atLevel(options.level ?? "advanced") },
@@ -179,6 +188,30 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       "A colour no longer in your theme",
     ]);
     expect(screen.queryByRole("radio", { name: "Shade 300" })).toBeNull();
+  });
+
+  it("starts another colour from what the field draws in a reversed section (#2946)", async () => {
+    const site = starterSite();
+    // Dark on a dark surface there: as text it's drawn lighter, as a background as it was chosen.
+    site.theme.ownColors = [{ id: "cnavy", name: "Navy", color: hexToOklch("#1b2a5c") }];
+    const surface: Surface = {
+      palette: "inverse",
+      background: inverseColors(site.theme)["base-100"],
+    };
+    const started = async (name: string) => {
+      const { onChange } = setUp("own-cnavy", { site, surface, name });
+      await userEvent.click(screen.getByRole("radio", { name: "Another colour…" }));
+      cleanup();
+      return onChange.mock.lastCall?.[0];
+    };
+    for (const name of ["lookBackground", "lookGradientFrom", "lookHoverColor"]) {
+      expect(await started(name), name).toBe("[#1b2a5c]");
+    }
+    for (const name of ["lookColor", "lookBorderColor"]) {
+      const start = await started(name);
+      expect(start, name).toMatch(/^\[#[0-9a-f]{6}\]$/);
+      expect(start, name).not.toBe("[#1b2a5c]");
+    }
   });
 
   it("offers another colour in Simple mode too, marked off the theme (TC-2, #1219)", async () => {
@@ -350,10 +383,30 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     setUp("accent-100", { surface: light, name: "lookTitleColor" });
     expect(screen.getByText(/Text reads on both ends\.$/)).toBeTruthy();
     cleanup();
+  });
 
-    // A gradient's own colours, and a background on it, aren't text: measured as before.
-    setUp("primary", { surface: gradient, name: "lookGradientTo" });
-    expect(screen.queryByText(/on the gradient/)).toBeNull();
+  it("neither warns of nor offers a shade for a colour that's no text's or drawing's (#2945)", () => {
+    // On the page a background in the same colour is as low as contrast goes.
+    const pale: Surface = { palette: "colors", background: hexToOklch("#f5d0c5") };
+    for (const level of ["simple", "advanced"] as const) {
+      for (const name of [
+        "lookBackground",
+        "lookGradientFrom",
+        "lookGradientTo",
+        "lookBorderColor",
+        "lookHoverColor",
+      ]) {
+        setUp("[#f5d0c5]", { name, level, surface: pale });
+        expect(screen.queryByText(/Hard to/), `${name} in ${level}`).toBeNull();
+        expect(screen.queryByRole("button", { name: /shade/ }), `${name} in ${level}`).toBeNull();
+        cleanup();
+      }
+      // The same colour as text says so, and offers the shade.
+      setUp("[#f5d0c5]", { name: "lookTitleColor", level, surface: pale });
+      expect(screen.getByText(/Hard to read/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: /shade/ })).toBeTruthy();
+      cleanup();
+    }
   });
 
   it("names a suggested colour as people see it", () => {

@@ -1,5 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
+import { useBox } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -101,6 +102,7 @@ function FeatureView({
   readonly text: ReactNode;
 }) {
   const { layout, hover } = useFeaturesItems();
+  const box = useBox();
   const symbol =
     icon === undefined ? null : layout === "centred" ? (
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary text-primary-content">
@@ -124,7 +126,7 @@ function FeatureView({
     <div
       className={`${
         layout === "cards"
-          ? "site-feature wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6"
+          ? box("site-feature wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6")
           : "site-feature flex flex-col gap-4 text-center"
       }${hover}`}
     >

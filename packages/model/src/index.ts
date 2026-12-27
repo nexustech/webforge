@@ -76,6 +76,11 @@ export {
   COMPONENT_SOURCE_MAX,
   componentDescriptorSchema,
   isStoredComponentType,
+  type OwnDrawing,
+  type OwnDrawingProblem,
+  type OwnDrawingsByKey,
+  ownDrawingKey,
+  ownDrawingsByKeySchema,
   REFUSED_MODULE_NAME_MAX,
   type SnapshotComponent,
   type StoredComponent,
@@ -444,6 +449,7 @@ export {
   pageWithCopy,
   shownSharedSections,
   unpublishedRoots,
+  walk,
 } from "./site-elements.js";
 export { isDeviceName, sitePathSchema } from "./site-path.js";
 export type {
@@ -475,6 +481,8 @@ export type {
   ThemeTokens,
 } from "./theme.js";
 export {
+  CARD_TURN_COLORS,
+  CARD_TURNS_CLASS,
   COLOR_ROLES,
   copyTheme,
   DEFAULT_THEME,
@@ -493,6 +501,7 @@ export {
   THEME_ANIMATIONS,
   THEME_NAME_MAX,
   type ThemeAnimations,
+  TURNED_CARD_CLASS,
   themeTokensSchema,
   UNPUBLISHED_BADGE_CLASS,
 } from "./theme.js";

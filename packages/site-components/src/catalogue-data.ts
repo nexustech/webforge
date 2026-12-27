@@ -5,20 +5,18 @@
 // is stale.
 
 import {
+  COLOR_ROLES,
   type FieldData,
   fieldDataSchema,
-  isResponsiveValue,
-  type Responsive,
-  resolveResponsive,
   type SnapshotComponent,
   TEXT_STYLES,
-  type TextStyle,
 } from "@webforge/model";
 import { z } from "zod";
 import data from "./catalogue-data.json" with { type: "json" };
 import { BUSINESS_FACTS } from "./component-facts.js";
+import type { MayBeLeftOut } from "./left-out.js";
 import { withPlacedSlots } from "./placed-slots.js";
-import { storedDataOf } from "./stored-data.js";
+import { type DrawingsOf, leftOutOf, storedDataOf } from "./stored-data.js";
 
 export { type Collects, collectsOf } from "./collects.js";
 export {
@@ -59,13 +57,21 @@ export {
 } from "./hidden-fields.js";
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
+export { OWN_DRAWING_MAX } from "./own-cleaned.js";
+// What a component draws itself on (#1641).
+export { ownSurfaceOf } from "./own-surface.js";
 export { drawsPictureBehind } from "./picture-behind.js";
 // Rich text from outside the editor is cleaned as the editor's is (4.8).
 export { sanitizeStoredRichText } from "./rich-text-html.js";
-export { TEXT_COLOUR_FIELDS } from "./text-colour-fields.js";
+export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
+// What each colour field colours, and so the contrast it needs (#2945).
+export { COLOUR_FIELDS, colourUseOf } from "./text-colour-fields.js";
 
 /** A component's field as data: its kind and what the kind needs (a select's options…). */
 export type CatalogueField = FieldData;
+
+/** The values some fields must have for a declaration to hold: see `matchesWhen`. */
+const whenSchema = z.record(z.string(), z.union([z.string(), z.boolean()]));
 
 /** A component as data: what the Add panel calls it, where it goes, its fields and defaults. */
 export const catalogueComponentSchema = z.strictObject({
@@ -138,19 +144,34 @@ export const catalogueComponentSchema = z.strictObject({
    * its own (#1173), as `pageHeadings` decides.
    */
   titleField: z.string().optional(),
+  /** The field its subtitle is in, the line under its title: see `colourUseOf` (#2945). */
+  subtitleField: z.string().optional(),
   /** What it collects from a visitor, which Site Check finds forms by (#1643): see `collectsOf`. */
   collects: z
     .discriminatedUnion("what", [
       z.strictObject({
         what: z.literal("message"),
-        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+        when: whenSchema.optional(),
       }),
       z.strictObject({
         what: z.literal("signup"),
         addressField: z.string(),
-        when: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+        when: whenSchema.optional(),
       }),
     ])
+    .optional(),
+  /** The surfaces it draws itself on, besides its Appearance's (#1641): see `ownSurfaceOf`. */
+  ownSurface: z
+    .array(
+      z.strictObject({
+        draws: z.union([
+          z.enum(["turns", "flipped"]),
+          z.strictObject({ ground: z.enum(COLOR_ROLES) }),
+        ]),
+        when: whenSchema.optional(),
+        whenParent: whenSchema.optional(),
+      }),
+    )
     .optional(),
   /** It shows something from another site, a video or a map, which may set cookies (#1995). */
   embedsThirdParty: z.literal(true).optional(),
@@ -164,7 +185,7 @@ export const catalogueComponentSchema = z.strictObject({
   listsPrices: z.literal(true).optional(),
   /** It's made to open a page (a Hero), so its settings lead to the Header's Background (HH-1). */
   opensPage: z.literal(true).optional(),
-  /** One of the site's own components (C1), which no build draws until C5: see `leftOutBy`. */
+  /** One of the site's own components (C1): see `leftOutBy`. */
   stored: z.literal(true).optional(),
   /** Which of Site Settings' business facts it shows (#1995): see `businessShownBy`. */
   showsBusiness: z
@@ -181,13 +202,13 @@ export const catalogueComponentSchema = z.strictObject({
 });
 
 /** See {@link catalogueComponentSchema}. */
-export type CatalogueComponent = z.infer<typeof catalogueComponentSchema>;
+export type CatalogueComponent = z.infer<typeof catalogueComponentSchema> & MayBeLeftOut;
 
 /** The whole catalogue as data, by component type. */
 export const catalogueSchema = z.record(z.string(), catalogueComponentSchema);
 
 /** See {@link catalogueSchema}. */
-export type Catalogue = z.infer<typeof catalogueSchema>;
+export type Catalogue = Record<string, CatalogueComponent>;
 
 /**
  * The Appearance group's Text controls (2.22b): a section without a title of its own has the group
@@ -281,11 +302,19 @@ export const CATALOGUE: Catalogue = expandCatalogue(FILE);
  * The catalogue of a site read from its file (C1): Webforge's components with the site's own
  * `components`, as `catalogueOf` gives the editor's list with them (`withStoredComponents`), which
  * a test checks. Each slot that accepts a place takes those of its place after its own. Main reads
- * a site from its file, never from the window (X5), so its publish gate checks the site with this.
+ * a site from its file, never from the window (X5), so its publish gate checks the site with this,
+ * and with `drawings`, what the site's own components drew for the publish (C5, #2163).
  */
-export function catalogueWith(components: readonly SnapshotComponent[]): Catalogue {
+export function catalogueWith(
+  components: readonly SnapshotComponent[],
+  drawings?: DrawingsOf,
+): Catalogue {
   if (components.length === 0) return CATALOGUE;
-  const added = components.map((component) => [component.type, storedDataOf(component)] as const);
+  const added = components.map((component) => {
+    const data = storedDataOf(component);
+    const leftOut = drawings === undefined ? {} : { leftOut: leftOutOf(data, drawings(component)) };
+    return [component.type, { ...data, ...leftOut }] as const;
+  });
   return withPlacedSlots({ ...CATALOGUE, ...Object.fromEntries(added) });
 }
 
@@ -299,26 +328,3 @@ export const SHARED_STYLE_FIELDS: Readonly<Record<string, CatalogueField>> = {
   ...FILE.element,
   ...FILE.titled,
 };
-
-/**
- * The text styles `component`'s text is set in with `values` (#670): one, or one for each device
- * its field's value differs on; none for a component that declares none.
- */
-export function textStylesIn(
-  component: Pick<CatalogueComponent, "textStyle">,
-  values: Readonly<Record<string, unknown>>,
-): TextStyle[] {
-  const { textStyle } = component;
-  if (textStyle === undefined) return [];
-  if (typeof textStyle === "string") return [textStyle];
-  const value = values[textStyle.field];
-  const each = isResponsiveValue(value as Responsive<unknown>)
-    ? (["desktop", "tablet", "mobile"] as const).map((device) =>
-        resolveResponsive(value as Responsive<unknown>, device),
-      )
-    : [value];
-  const styles = each.flatMap((one) =>
-    typeof one === "string" && Object.hasOwn(textStyle.styles, one) ? [textStyle.styles[one]] : [],
-  );
-  return [...new Set(styles.filter((style) => style !== undefined))];
-}

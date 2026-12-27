@@ -1,4 +1,5 @@
 import { allowListText, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TrustApi } from "../../shared/ipc/trust.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -146,6 +147,29 @@ describe("the code trust step (#649)", () => {
     expect(decision.keeps("<script>skim()</script>")).toBe(false);
     expect(decision.allowListConfirmed).toBe(false);
     expect(api.trust).not.toHaveBeenCalled();
+  });
+
+  it("asks about the code of one of the site's own components, by its name (C5, #2163)", async () => {
+    const card = testComponent("pricecard0000000", { label: "Price card" });
+    const site = testSite([testNode(card.type, "card")], {
+      components: { [card.id]: { ...card, source: "card()" } },
+    });
+    const { codeTrust, api, answerWith } = setUp(site);
+
+    const deciding = codeTrust.confirm(site);
+    const pieces = await answerWith("keep");
+
+    expect(pieces).toEqual([
+      {
+        kind: "component",
+        name: "Price card",
+        on: site.homePageId,
+        nodeId: "card",
+        text: "card()",
+      },
+    ]);
+    expect(await deciding).toMatchObject({ go: true });
+    expect(api.trust).toHaveBeenCalledWith(SESSION, ["card()"]);
   });
 
   it("Review shows the first piece and stops; closing the prompt stops too", async () => {

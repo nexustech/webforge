@@ -117,6 +117,11 @@ const callToAction = defineSection({
     buttonLabel: t("starter.ctaButton"),
     contentWidth: "narrow",
   },
+  // What its frame fills it with, as data, for the contrast of text on it (#2935).
+  ownSurface: [
+    { draws: { ground: "base-200" }, when: { variant: "split" } },
+    { draws: { ground: "neutral" }, when: { variant: "banner", colors: "page" } },
+  ],
   frame: (values) =>
     values.variant !== "banner"
       ? "bg-base-200"

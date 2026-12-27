@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Elements
@@ -46,9 +46,11 @@ An image from [Media](media.md).
 Slides that visitors move through, one at a time.
 
 - **Layouts:** _Images_, _Testimonials_ or _Logos_. Each **Slide** has an image, a text and a name. In _Images_, each image is as wide as the carousel and cut to a wide shape, around its focal point: in a section whose content width is _Full_, that's nearly the whole window.
+- **Dots:** _Off_, _Above_ the slides (beside the arrows) or _Under_ them. They show visitors where they are, and a click on one goes there. Each stands for one slide; in _Logos_, for the logos in view together. In a section whose content width is _Full_, dots under the slides can start off the bottom of the screen, so _Above_ is the safer choice there.
+- **Change by:** _Sliding_, or _Fading_ from one slide into the next in the same place. For visitors whose device asks for less motion, the slide changes at once. _Logos_ always slide.
 - **Play automatically**, with **Next slide after** _5_, _7_ or _10 seconds_. The slides pause while a visitor points at or moves into them. They never play by themselves for visitors whose device asks for less motion.
 - **Name for screen readers:** what the carousel shows, such as "Our work".
-- In the editor the slides are shown one under another, so you can edit each.
+- In the editor the slides are shown one under another, so you can edit each. The arrows, the dots and the fade show in [Preview](preview.md) and on your website.
 
 ### Embed video
 
@@ -167,15 +169,17 @@ It's left out of your website when you [preview](preview.md), [export](export.md
 
 ## A section or element made for your site
 
-A site can hold sections and elements made for it alone, kept in its file with a name of their own. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other.
+A site can hold sections and elements made for it alone, kept in its file with a name of their own. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other. Your website has it too when you [preview](preview.md), [export](export.md) or [publish](publish.md), as plain HTML.
 
 When {appName} can't show one, a box in its place gives its name and says why:
 
 - **It isn't ready to show yet.** {appName} is still drawing it, or couldn't just then. It tries again after a minute, and as you change the page.
 - **You haven't chosen to keep its code.** The site came from somewhere else, so {appName} doesn't run the code in it.
 - **It can't be shown with what's in it now.** Change it in the Edit panel, or undo your last change.
-- **Something is wrong in its code.** Delete it, or ask whoever made it to fix it.
+- **Something is wrong in its code.** Delete it, or ask whoever made it to fix it. When {appName} can tell what's wrong, such as a list item that isn't in a list or too many classes, the box says so, for whoever fixes it.
 - **It was made for a newer version of {appName}.** It shows again in that version.
 - **It has nothing to show.** Fill in its fields in the Edit panel. An image it takes from another website doesn't show either: ask whoever made it to put the image in it.
 
-{appName} can't put these in a website yet. Like [an item that can't be shown](#an-item-that-cant-be-shown), each is left out when you preview, export or publish your website, and an export's list of things **worth a look** names it, and its page or the Header or Footer.
+One that can't be shown is left out of your website. An export's list of things **worth a look** names it, says why, and gives its page, or says it's in the Header or Footer; publishing leaves it out without a message. One whose code takes too long or stops working gets one more try in an export or a publish before it's left out: on a very busy computer that can happen to one with nothing wrong, so look at your website after you publish.
+
+If {appName} itself has trouble drawing one, the export, the publish or the page you're [saving as an image or a PDF](preview.md) stops and names it. Try again in a minute, or set it to **Don't publish** to go on without it.

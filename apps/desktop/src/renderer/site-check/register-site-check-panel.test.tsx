@@ -3,22 +3,25 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import {
   type NodeDoc,
+  ownDrawingKey,
   type PageId,
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { EXTRA_ENQUIRY_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { componentsFor } from "../../shared/component-list.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { createPanelRegistry, panelsInSlot } from "../shell/panels.js";
-import { sessionWith } from "../testing/fixtures.js";
+import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { registerSiteCheckPanel, SITE_CHECK_PANEL_ID } from "./register-site-check-panel.js";
 
 afterEach(() => {
@@ -89,6 +92,7 @@ function setUp(
   library: ComponentLibrary = siteLibrary,
 ) {
   const session = createEditorSession(() => library, site, site.homePageId);
+  const drawings = ownDrawingsForTest(session);
   const panels = createPanelRegistry();
   const settings = createSettingsRegistry();
   const showSettings = vi.spyOn(settings, "show").mockResolvedValue(true);
@@ -99,6 +103,7 @@ function setUp(
   const pageSettings = { show: vi.fn() };
   const remove = registerSiteCheckPanel(panels, {
     session,
+    drawings,
     settings,
     commands,
     pageSettings,
@@ -118,6 +123,7 @@ function setUp(
   };
   return {
     session,
+    drawings,
     panels,
     remove,
     saveIgnored,
@@ -130,6 +136,34 @@ function setUp(
   };
 }
 
+describe("a site with components of its own (C5, #2163)", () => {
+  it("lists a link to one main found left out, on a page the canvas hasn't shown", () => {
+    const { recheck } = driveRecheck();
+    const own = testComponent("pricecard0000000", { label: "Price card", place: "section" });
+    const props = { text: "Cakes", advanced: { anchorId: "prices" } };
+    const button = testNode("Button", "button", {
+      label: "See our prices",
+      link: { kind: "page", pageId: ABOUT, anchor: "prices" },
+    });
+    const site: SiteDoc = {
+      ...siteWith({
+        content: [
+          testNode(own.type, "own", props),
+          testNode("Section", "s", { content: [button] }),
+        ],
+      }),
+      components: { [own.id]: own },
+    };
+    const { drawings, rule } = setUp(site, [], undefined, componentsFor(site));
+    const said = /which can't be shown on your website/;
+    expect(screen.queryByText(said)).toBeNull();
+
+    act(() => drawings.told({ [ownDrawingKey(own, props)]: { problem: "values" } }));
+    recheck();
+    expect(within(rule("leftOutLinks")).getByText(said)).toBeDefined();
+  });
+});
+
 describe("Site Check's first-time tip (5.4a, OB-4)", () => {
   /** The panel drawn on `site`, as tall as `height` (0: the drawer closed), and what it said. */
   function drawn(site: SiteDoc, height: number) {
@@ -138,6 +172,7 @@ describe("Site Check's first-time tip (5.4a, OB-4)", () => {
     const panels = createPanelRegistry();
     const remove = registerSiteCheckPanel(panels, {
       session: sessionWith(site),
+      drawings: ownDrawingsForTest(sessionWith(site)),
       settings: createSettingsRegistry(),
       commands: { run: vi.fn(() => true) },
       pageSettings: { show: vi.fn() },
@@ -560,6 +595,7 @@ describe("Site Check's title-bar button (#1009)", () => {
     const titleBar = createCommandRegistry();
     const remove = registerSiteCheckPanel(panels, {
       session,
+      drawings: ownDrawingsForTest(session),
       settings: createSettingsRegistry(),
       commands: { run: vi.fn(() => true) },
       titleBar,
@@ -595,6 +631,7 @@ describe("Site Check's title-bar button (#1009)", () => {
     const toFix = createStore<number>(() => -1);
     const remove = registerSiteCheckPanel(createPanelRegistry(), {
       session,
+      drawings: ownDrawingsForTest(session),
       settings: createSettingsRegistry(),
       commands: { run: vi.fn(() => true) },
       titleBar,

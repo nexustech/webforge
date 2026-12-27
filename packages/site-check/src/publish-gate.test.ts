@@ -1,6 +1,6 @@
 import { type NodeDoc, pageId, type SharedSectionId, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode, testSite } from "@webforge/model/testing";
-import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
+import { CATALOGUE, catalogueWith, drawnForBuild } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { blockingCount, checkSite, ignoreKey } from "./check.js";
 import { publishGate } from "./publish-gate.js";
@@ -62,7 +62,7 @@ describe("publishGate (ADR 0018 §4)", () => {
 
   describe("an item the export leaves out (#2791)", () => {
     const own = testComponent("pricecard0000000", { place: "section" });
-    const catalogue = catalogueWith([own]);
+    const catalogue = catalogueWith([own], drawnForBuild({}));
     /** What a section would stop a publish for: in it, and as its own text and link. */
     const held: NodeDoc[] = [
       testNode("Form", "form", { label: "Contact" }),
@@ -106,7 +106,7 @@ describe("publishGate (ADR 0018 §4)", () => {
 
   it("stops no publish for a link that is itself off the website (#2872)", () => {
     const own = testComponent("pricecard0000000", { place: "section" });
-    const catalogue = catalogueWith([own]);
+    const catalogue = catalogueWith([own], drawnForBuild({}));
     const target = testNode(own.type, "own", { advanced: { anchorId: "prices" } });
     const hours = "hours" as SharedSectionId;
 

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Scanner } from "@tailwindcss/oxide";
 import { DEFAULT_THEME } from "@webforge/model";
 import { isOwnClass, PAGE_CLASSES } from "@webforge/site-components/testing";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -69,16 +70,18 @@ const stylesPage = (css: string): boolean =>
     return !prelude.startsWith("@") && picksPage(prelude);
   });
 
-/** Whether every comment, quote and block of `css` ends, and none ends that never began. */
+/** Whether every comment, quote, bracket and block of `css` ends, and none ends that never began. */
 function isClosed(css: string): boolean {
   const rest = css.replace(/\/\*[\s\S]*?\*\/|\\[\s\S]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "");
   if (/\/\*|\*\/|["']/.test(rest)) return false;
-  let open = 0;
-  for (const [brace] of rest.matchAll(/[{}]/g)) {
-    open += brace === "{" ? 1 : -1;
-    if (open < 0) return false;
+  const open: string[] = [];
+  const closes: Readonly<Record<string, string>> = { "{": "}", "[": "]", "(": ")" };
+  for (const [bracket] of rest.matchAll(/[{}[\]()]/g)) {
+    const close = closes[bracket];
+    if (close !== undefined) open.push(close);
+    else if (open.pop() !== bracket) return false;
   }
-  return open === 0;
+  return open.length === 0;
 }
 
 const cssOf = (names: readonly string[]) => catalogue.cssFor(names).map((css) => css ?? "");
@@ -226,6 +229,7 @@ describe("a class in a component's drawing (#2163)", () => {
     "[background:theme(zz,url)(https:evil.example/a.png)]",
     "[background:--theme(--zz,ima)ge-set('https:evil.example/a.png'_1x)]",
     "[@supports(background:url(a))]:p-4",
+    "bg-[<!--url(a)]",
   ];
   it.each(LOADS)("is refused by what it compiles to when it names an address: %s", async (name) => {
     expect(await allowed([name])).toEqual([]);
@@ -236,14 +240,38 @@ describe("a class in a component's drawing (#2163)", () => {
     const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter(
       (file) => /\.tsx?$/.test(file) && !/\.security\.test\.tsx?$/.test(file),
     );
-    const words = new Set(
-      files.flatMap((file) => readFileSync(join(folder, file), "utf8").split(/[\s"'`]+/)),
-    );
-    const names = [...words].filter((word) => word.includes("["));
+    // Read as the Storybook's Tailwind does, which finds a class inside other text.
+    const read = (content: string, extension: string) =>
+      new Scanner({ sources: [] }).scanFiles([{ content, extension }]);
+    for (const spelled of [`data-[x=|"["]:p-4`, "<b>[a:1/theme(--zz,*)]</b>"]) {
+      const css = cssOf(read(`const a = '${spelled}';`, "tsx"));
+      expect(css.every(isClosed), spelled).toBe(false);
+    }
+    const names = [
+      ...new Set(
+        files.flatMap((file) =>
+          read(readFileSync(join(folder, file), "utf8"), extname(file).slice(1)),
+        ),
+      ),
+    ].filter((word) => word.includes("["));
     const css = cssOf(names);
 
     expect(css.filter(Boolean).length).toBeGreaterThan(100);
     expect(names.filter((_, at) => !isClosed(css[at] ?? ""))).toEqual([]);
+  });
+
+  it("is in neither the app's stylesheet nor its stories' for a test naming it", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+    const read = (file: string) => readFileSync(join(root, file), "utf8");
+    for (const [file, scanned] of [
+      ["apps/desktop/src/renderer/styles.css", "."],
+      ["packages/editor-ui/src/theme.css", "."],
+      ["packages/editor-ui/.storybook/preview.css", "../../../apps/desktop/src/renderer"],
+    ] as const) {
+      const css = read(file);
+      expect(css, file).toMatch(new RegExp(`^@source "${scanned}/?";$`, "m"));
+      expect(css, file).toContain(`@source not "${scanned}/**/*.test.{ts,tsx}";`);
+    }
   });
 
   it("changes nothing else in the stylesheet it joins, however many are refused", async () => {
@@ -302,6 +330,25 @@ describe("a class in a component's drawing (#2163)", () => {
 
     const refused = [...named, ...written].filter((name) => !left.has(name));
     expect(new Set(refused)).toEqual(PAGE_CLASSES);
+
+    // The same after a variant in brackets, which changes when or where, not what.
+    const inVariants = named
+      .filter((name) => !PAGE_CLASSES.has(name))
+      .flatMap((name) => [`max-[400px]:${name}`, `[&_a]:${name}`]);
+    expect(await gate.refused(siteStylesheetSource(OPTIONS), inVariants)).toEqual([]);
+  });
+
+  it("isn't let through as daisyUI's own when a variant of it names other classes", async () => {
+    for (const name of [
+      "[&,.aura]:alert",
+      "[&,body:has(&)]:btn",
+      "[.navbar_&,.navbar]:btn",
+      "[body:has(&)]:btn",
+      "max-[400px]:[&,.aura]:mask-heart",
+    ]) {
+      expect(cssOf([name])[0], name).toBeDefined();
+      expect(await allowed([name]), name).toEqual([]);
+    }
   });
 
   it("is compiled once: asked about again, its answer is the one kept", async () => {

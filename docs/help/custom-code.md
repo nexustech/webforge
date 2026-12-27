@@ -5,7 +5,7 @@ title: Custom Code
 summary: Add your own HTML, CSS or JavaScript, and what {appName} asks when code comes from somewhere else.
 components: [CustomCode]
 related: [elements, site-settings, edit-panel, export, stylesheet]
-updated: 2026-12-18
+updated: 2026-12-27
 ---
 
 # Custom Code
@@ -29,7 +29,7 @@ The **Custom Code** element, in the Add panel's **Advanced** group, places your 
 
 ## Code from somewhere else
 
-Code runs for everyone who visits your website. Before you preview or export a site whose code was written somewhere other than in {appName} on this computer, {appName} asks first. That includes code in a site someone sent you, or code you pasted in. It lists each piece of code and offers:
+Code runs for everyone who visits your website. Before you preview or export a site whose code was written somewhere other than in {appName} on this computer, {appName} asks first. That includes code in a site someone sent you, code you pasted in, and the code of a section or element made for your site. It lists each piece of code and offers:
 
 - **Keep the Code:** you trust where it came from. {appName} won't ask about it again on this computer.
 - **Leave It Out:** builds your site without it, this time.

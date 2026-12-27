@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Styling
@@ -33,11 +33,11 @@ The items inside a section, such as a Feature, a Step, a Testimonial, a team mem
 
 ## Colours
 
-Colour pickers list your theme's colours one to a row, each with its whole name, by their role: Brand, Accent, Second accent, Surface and Text, and Neutral for backgrounds. Under them, **Your colours** lists the [colours you've added to your theme](themes.md#your-colours), by their names. Some have lighter and darker **shades**, as your colours do, and you can make any colour see-through with **Opacity**. If a colour would be hard to read against what's behind it, the picker warns you, and in Advanced mode says by how much, such as 4.4:1 where the text needs 4.5:1. Icons and social logos need less contrast than text. On an image, such as a section's background image or a Hero's image behind its text, it can't tell, so check that yourself.
+Colour pickers list your theme's colours one to a row, each with its whole name, by their role: Brand, Accent, Second accent, Surface and Text, and Neutral for backgrounds. Under them, **Your colours** lists the [colours you've added to your theme](themes.md#your-colours), by their names. Some have lighter and darker **shades**, as your colours do, and you can make any colour see-through with **Opacity**. If it's the colour of text, an icon or a social logo and would be hard to read against what's behind it, the picker warns you, and in Advanced mode says by how much, such as 4.4:1 where the text needs 4.5:1. Icons and social logos need less contrast than text. On an image, such as a section's background image or a Hero's image behind its text, it can't tell, so check that yourself.
 
-Choose **Another colour…** for a colour that isn't in your theme, in the [colour picker](themes.md#the-colour-picker). The picker also offers the other colours like this your site already uses, so you can use one again without typing its code. Such a colour is marked _off the theme_: it stays the same when you change the theme. If it would be hard to read, **Use a darker shade** (or **Use a lighter shade**) picks the nearest shade of it that reads well. To go back to the theme, choose one of its colours.
+Choose **Another colour…** for a colour that isn't in your theme, in the [colour picker](themes.md#the-colour-picker). The picker also offers the other colours like this your site already uses, so you can use one again without typing its code. Such a colour is marked _off the theme_: it stays the same when you change the theme. When the picker warns that it would be hard to read, **Use a darker shade** (or **Use a lighter shade**) picks the nearest shade of it that reads well. To go back to the theme, choose one of its colours.
 
-Once you use the same colour like this a second time, {appName} offers to **add it to your colours**. Give it a name and click **Add to Your Colours** (it waits for a name, and says so): it joins [your colours](themes.md#your-colours), and everything on your site that uses it now uses that colour, each at its own opacity, so changing it in the Theme tab or Theme Studio changes them all. In a section set to **Reversed**, your colours are made a little lighter or darker where they'd be hard to see, so a use there may change slightly once it's one of yours. It's one step you can undo. **Not Now** leaves them as they are. You can add any such colour at any time with **Add to Your Colours…**, under it or in the colour picker.
+Once you use the same colour like this a second time, {appName} offers to **add it to your colours**. Give it a name and click **Add to Your Colours** (it waits for a name, and says so): it joins [your colours](themes.md#your-colours), and everything on your site that uses it now uses that colour, each at its own opacity, so changing it in the Theme tab or Theme Studio changes them all. In a section set to **Reversed**, your colours are made a little lighter or darker for text, icons and borders where they'd be hard to see, so a use there may change slightly once it's one of yours. A background or a gradient always shows the colour you chose. It's one step you can undo. **Not Now** leaves them as they are. You can add any such colour at any time with **Add to Your Colours…**, under it or in the colour picker.
 
 A section's **Colours** option is _Page colours_ or _Reversed_. Reversed swaps the theme's light and dark colours, to make a dark band on a light page.
 

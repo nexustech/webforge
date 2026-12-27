@@ -1,7 +1,9 @@
 import { ANIMATED_SITE } from "./animated.js";
 import { ANNOUNCEMENT_SITE } from "./announcement.js";
 import { BLOG_SITE } from "./blog.js";
+import { BOX_TEXT_SITE, BOX_TEXT_THEMED_SITES } from "./box-text.js";
 import { CARD_ROWS_SITE } from "./card-rows.js";
+import { CAROUSEL_SITE } from "./carousel.js";
 import { CONTACT_BUTTONS_SITE } from "./contact-buttons.js";
 import { FIXTURE_SITE } from "./fixture.js";
 import { HERO_HEIGHT_SITE } from "./hero-height.js";
@@ -10,6 +12,7 @@ import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
 import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
 import { NO_BANNER_SITE } from "./no-banner.js";
+import { OWN_COMPONENT_SITE } from "./own-component.js";
 import { PAGE_FOOT_SITE } from "./page-foot.js";
 import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
 import type { FixtureSite } from "./site.js";
@@ -26,13 +29,17 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   JOINED_SITE,
   LOGO_ON_DARK_SITE,
   HERO_OVERLAY_SITE,
+  BOX_TEXT_SITE,
+  ...BOX_TEXT_THEMED_SITES,
   HERO_HEIGHT_SITE,
   PAGE_FOOT_SITE,
   CARD_ROWS_SITE,
   PICTURE_WIDTHS_SITE,
+  CAROUSEL_SITE,
   HIDING_HEADER_SITE,
   ANIMATED_SITE,
   CONTACT_BUTTONS_SITE,
   BLOG_SITE,
+  OWN_COMPONENT_SITE,
   TEMPLATES_SITE,
 ];

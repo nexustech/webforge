@@ -1,4 +1,6 @@
 import {
+  CARD_TURN_COLORS,
+  CARD_TURNS_CLASS,
   COLOR_ROLES,
   DEFAULT_THEME,
   type FontRef,
@@ -10,6 +12,7 @@ import {
   TEXT_SIZES,
   TEXT_STYLES,
   type ThemeTokens,
+  TURNED_CARD_CLASS,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
 
@@ -318,16 +321,19 @@ const roleShades = (colors: ThemeTokens["colors"]) =>
 
 /**
  * The person's own colours (TC-1a, #1217) and their shades, in the page's colours or reversed
- * sections', as the variables their utilities read (`bg-own-sky-300`). An id is letters and digits
+ * sections', as the variables their utilities read (`text-own-sky-300`). A background has a
+ * variable of its own (#2946): it's the colour as chosen in reversed sections too, so it's declared
+ * once, with the page's colours. An id is letters and digits
  * only (`@webforge/model`), so it goes into a variable's name as it is; a name never goes in.
  */
 const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
   (tokens.ownColors ?? []).flatMap(({ id }) => {
-    const color = ownColorOf(tokens, id, palette);
+    const color = ownColorOf(tokens, id, "mark", palette);
     return color === undefined
       ? []
       : [
           `  --wf-color-own-${id}: ${oklchCss(color)};`,
+          ...(palette === "colors" ? [`  --wf-ground-own-${id}: ${oklchCss(color)};`] : []),
           ...SHADE_STEPS.map(
             (step) => `  --wf-color-own-${id}-${step}: ${oklchCss(shadeOf(color, step))};`,
           ),
@@ -336,11 +342,13 @@ const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
 
 /**
  * The colour utilities of the person's own colours (TC-1a): each one's, and its shades', reading
- * the variables {@link ownColorValues} declares, so a new value needs no new compile.
+ * the variables {@link ownColorValues} declares, so a new value needs no new compile. Tailwind's
+ * `bg-`, `from-` and `to-` read `--background-color-*` before `--color-*`; a shade is the same in both.
  */
 const ownColorUtilities = (tokens: ThemeTokens) =>
   (tokens.ownColors ?? []).flatMap(({ id }) => [
     `  --color-own-${id}: var(--wf-color-own-${id});`,
+    `  --background-color-own-${id}: var(--wf-ground-own-${id});`,
     ...SHADE_STEPS.map((step) => `  --color-own-${id}-${step}: var(--wf-color-own-${id}-${step});`),
   ]);
 
@@ -370,7 +378,7 @@ export function darkGroundsOf(tokens: ThemeTokens): {
   ];
   const dark = (palette: "colors" | "inverse") =>
     refs.filter((ref) => {
-      const resolved = resolveColorRef(tokens, ref, palette);
+      const resolved = resolveColorRef(tokens, ref, "ground", palette);
       return resolved !== undefined && isDarkColour(resolved.color);
     });
   return { colors: dark("colors"), inverse: dark("inverse") };
@@ -415,6 +423,40 @@ function buttonRules(tokens: ThemeTokens): string[] {
     // link, so the two never look alike. A utility, so it's in the stylesheet only where a page has
     // one: a site without a second button exports as it did.
     ...(look === "btn-outline" ? ["@utility wf-second-button {", "  @apply btn-link;", "}"] : []),
+  ];
+}
+
+/**
+ * Cards that take the theme's colours in turn (#1641), as utilities, so they're in the stylesheet
+ * only where a page has such a row: a site without one exports as it did.
+ * - The row (`wf-card-turns`) gives each of its cards that takes a turn (`wf-turned-card`) its two
+ *   colours, by its place among them, in {@link CARD_TURN_COLORS}' order. `turningCards` are more
+ *   selectors of such a child of a row, besides the site's own: the canvas's, where the child is
+ *   Puck's wrapper. Each is a rule of its own, so a browser that can't read one keeps the others.
+ * - The card draws in them, whatever card style the theme has (`!important`: `section .wf-card`
+ *   outweighs a class), and so do its links, underlined whatever the theme says, as nothing else
+ *   tells one from the text around it (WCAG 1.4.1). Where nothing gave it colours (an unpublished card on
+ *   the canvas; a browser without `:nth-child(… of …)`), it draws in a plain card's.
+ */
+function cardTurnRules(turningCards: readonly string[]): string[] {
+  const turns = [`.${TURNED_CARD_CLASS}`, ...turningCards].flatMap((card) =>
+    CARD_TURN_COLORS.flatMap((role, index) => [
+      `  & > :nth-child(${CARD_TURN_COLORS.length}n + ${index + 1} of ${card}) {`,
+      `    --wf-turn: var(--color-${role});`,
+      `    --wf-turn-text: var(--color-${role}-content);`,
+      "  }",
+    ]),
+  );
+  return [
+    `@utility ${CARD_TURNS_CLASS} {`,
+    ...turns,
+    "}",
+    `@utility ${TURNED_CARD_CLASS} {`,
+    "  --wf-link-color: currentColor;",
+    "  --wf-link-decoration: underline;",
+    "  background-color: var(--wf-turn, var(--color-base-200)) !important;",
+    "  color: var(--wf-turn-text, var(--color-base-content));",
+    "}",
   ];
 }
 
@@ -551,6 +593,12 @@ export type ThemeCssOptions = {
    * carries the canvas's rules (A19).
    */
   readonly evenSections?: readonly string[];
+  /**
+   * More selectors of a row's child that is a card taking its turn of the theme's colours (#1641),
+   * besides the site's own (`.wf-turned-card`): the canvas's CSS gives the engine's
+   * (`CANVAS_TURNING_CARD`), as {@link evenSections} does, so no export carries it.
+   */
+  readonly turningCards?: readonly string[];
 };
 
 /**
@@ -635,6 +683,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...ownColorValues(tokens, "inverse"),
     "}",
     ...buttonRules(tokens),
+    ...cardTurnRules(options.turningCards ?? []),
     ...styleRules(tokens, [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])]),
   ].join("\n");
 }

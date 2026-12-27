@@ -39,6 +39,14 @@ function pipeline() {
   return import("../template-export.js");
 }
 
+/**
+ * Every component a site is made of, by type, for a page made from all of them. From the pipeline's
+ * module: loaded on its own here, the library fails to link in Playwright.
+ */
+export async function siteComponents() {
+  return (await pipeline()).components;
+}
+
 /** Exports `snapshot` into `dir` through the export pipeline, without the app; returns its pages. */
 export async function exportThroughPipeline(
   snapshot: SiteSnapshot,

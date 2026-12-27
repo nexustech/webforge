@@ -69,13 +69,21 @@ const confirmed = (part: CodePart, text: string) =>
 
 /**
  * A piece of the site's own code that runs for its visitors, or lets other code in (#649, S1):
- * a part of Settings' Custom Code, a Custom Code element, or the addresses Settings allow. Its
- * `text` is what the owner confirms, and what a build keeps or leaves out.
+ * a part of Settings' Custom Code, a Custom Code element, one of the site's own components, whose
+ * code runs only on this computer to draw it, or the addresses Settings allow. Its `text` is what the owner confirms, and what a build keeps or leaves out.
  */
 export type SiteCodePiece =
   | { readonly kind: "code"; readonly part: CodePart; readonly text: string }
   | {
       readonly kind: "element";
+      readonly on: ElementPlace;
+      readonly nodeId: string;
+      readonly text: string;
+    }
+  | {
+      /** One of the site's own components the export draws (C5), by its first element. */
+      readonly kind: "component";
+      readonly name: string;
       readonly on: ElementPlace;
       readonly nodeId: string;
       readonly text: string;
@@ -87,8 +95,8 @@ export const allowListText = (urls: readonly string[]): string => urls.join("\n"
 
 /**
  * Each piece of `site`'s code that isn't blank: Settings' Head, End of page, Script and CSS (when
- * {@link cssNeedsTrust}), then each Custom Code element the export draws (none hidden in Layers),
- * then the allowed addresses.
+ * {@link cssNeedsTrust}), then each Custom Code element the export draws (none hidden in Layers)
+ * and each of the site's own components it draws, once, then the allowed addresses.
  */
 export function siteCodePieces(site: SiteDoc): SiteCodePiece[] {
   const pieces: SiteCodePiece[] = [];
@@ -96,9 +104,19 @@ export function siteCodePieces(site: SiteDoc): SiteCodePiece[] {
     const text = site.code[part];
     if (confirmed(part, text)) pieces.push({ kind: "code", part, text });
   }
+  const drawn = new Set<string>();
+  const components = new Map(
+    Object.values(site.components).map((component) => [component.type as string, component]),
+  );
   eachElement(
     site,
     (node, on) => {
+      const own = components.get(node.type);
+      if (own !== undefined && !drawn.has(node.type) && own.source.trim() !== "") {
+        drawn.add(node.type);
+        const name = own.descriptor.label;
+        pieces.push({ kind: "component", name, on, nodeId: node.props.id, text: own.source });
+      }
       const text = ownCodeIn(node)?.code;
       if (text !== undefined && text.trim() !== "") {
         pieces.push({ kind: "element", on, nodeId: node.props.id, text });

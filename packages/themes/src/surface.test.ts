@@ -1,7 +1,6 @@
 import { createSite, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, inverseColors } from "./colors.js";
-import { AA_TEXT } from "./contrast.js";
+import { AA_TEXT, contrastRatio, inverseColors } from "./colors.js";
 import { contrastOn, readableTextColour, surfaceAt, surfaceOf } from "./surface.js";
 
 const text = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
@@ -88,6 +87,48 @@ describe("what text is drawn on (#670)", () => {
     // By place in the chain: the first layer draws one, the second has none of its own.
     expect(surfaceOf(site.theme, [{}, {}], (at) => at === 0).overPicture).toBe(true);
     expect(surfaceOf(site.theme, [{}]).overPicture).toBeUndefined();
+  });
+
+  it("is what an element draws itself on (#1641), under its Appearance's and its picture", () => {
+    const { theme } = siteWith([]);
+    const inverse = inverseColors(theme);
+    const reversed = { colors: "inverse" };
+    const drawn = (
+      own: NonNullable<Parameters<typeof surfaceOf>[3]>,
+      ...chain: Readonly<Record<string, unknown>>[]
+    ) => surfaceOf(theme, chain, NO_PICTURE, own);
+    const at = (place: number, own: "flipped" | { readonly ground: "primary" }) => (each: number) =>
+      each === place ? own : undefined;
+
+    // A theme colour, in the palette it's in.
+    expect(drawn(at(1, { ground: "primary" }), {}, {})).toEqual({
+      palette: "colors",
+      background: theme.colors.primary,
+    });
+    expect(drawn(at(1, { ground: "primary" }), reversed, {})).toEqual({
+      palette: "inverse",
+      background: inverse.primary,
+    });
+    // The other palette: reversed on the page, the page's in a Reversed section.
+    expect(drawn(at(1, "flipped"), {}, {})).toEqual({
+      palette: "inverse",
+      background: inverse["base-100"],
+    });
+    expect(drawn(at(1, "flipped"), reversed, {})).toEqual({
+      palette: "colors",
+      background: theme.colors["base-100"],
+    });
+    // A Reversed section in another stays reversed: only a flip turns it back.
+    expect(surfaceOf(theme, [reversed, reversed]).palette).toBe("inverse");
+    // Over its section's background, gradient and picture; under one of the person's own.
+    const busy = { lookBackground: "accent", lookGradientDirection: "toRight" };
+    expect(
+      surfaceOf(theme, [busy, {}], (each) => each === 0, at(1, { ground: "primary" })),
+    ).toEqual({ palette: "colors", background: theme.colors.primary });
+    expect(drawn(at(0, { ground: "primary" }), { lookBackground: "accent" }).background).toEqual(
+      theme.colors.accent,
+    );
+    expect(surfaceOf(theme, [{}], () => true, at(0, "flipped")).overPicture).toBe(true);
   });
 
   it("reads a background a kind's look gives, unless the element sets its own", () => {

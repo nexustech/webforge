@@ -98,6 +98,7 @@ const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
   ["dialogs-assistant-settings--costlier-model", false],
   ["dialogs-assistant-settings--models-that-keep-requests", false],
   ["dialogs-clear-recent--asking", true],
+  ["dialogs-code-question--made-for-the-site", false],
   ["dialogs-diagnostics--clearing", true],
   ["dialogs-my-themes--delete-in-use", true],
   ["dialogs-publish--remove-destination", true],
@@ -513,6 +514,13 @@ for (const build of BUILDS) {
         // `data-story-hover` (#1794): a hover's look, which a synthetic event can't give.
         if (story.tags.includes("hovered")) {
           await page.locator("[data-story-hover]").first().hover();
+        }
+        // No site component makes its page scroll sideways (#2973).
+        if (build.package === "site-components") {
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+            `${story.title} › ${story.name} is wider than its window by this many px`,
+          ).toBeLessThanOrEqual(0);
         }
         if (SCREENSHOTS && screenshotted(build, theme)) {
           const name = screenshotName(story.id, theme, device);

@@ -1,5 +1,12 @@
 import { testNode, testSite } from "@webforge/model/testing";
-import { inverseColors, themePreset } from "@webforge/themes";
+import { CATALOGUE, type CatalogueComponent } from "@webforge/site-components/catalogue-data";
+import {
+  contrastRatio,
+  hexOf,
+  inverseColors,
+  resolveColorRef,
+  themePreset,
+} from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { findIn } from "../test-site.test-helper.js";
 import { contrastRule, underlinedTextRule } from "./look.js";
@@ -316,6 +323,32 @@ describe("contrast on what the text is drawn on (#670)", () => {
     expect(found.filter(({ place }) => place.kind === "element")).toEqual([]);
   });
 
+  it("measures one of the person's colours in a Reversed section fitted as text, as chosen behind it (#2946)", () => {
+    const { passing } = themeWithLightAccent();
+    // On reversed sections' dark surface this can't be read as it is.
+    const navy = { id: "navy", name: "Navy", color: { l: 0.3, c: 0.12, h: 260 } };
+    const theme = { ...passing, ownColors: [navy] };
+    const inBand = (props: Record<string, unknown>) =>
+      findIn(
+        contrastRule,
+        testSite(
+          [
+            testNode("Section", "band", {
+              colors: "inverse",
+              content: [testNode("Heading", "h", { text: "Fresh", size: "large", ...props })],
+            }),
+          ],
+          { theme },
+        ),
+      );
+    expect(inBand({ color: "own-navy" })).toEqual([]);
+    // Pale blue reads on it as chosen, and wouldn't on the lighter one text has there.
+    const pale = { size: "small", color: "[#9aa5c4]" };
+    expect(inBand({ ...pale, lookBackground: "own-navy" })).toEqual([]);
+    const lighter = resolveColorRef(theme, "own-navy", "mark", "inverse")?.color ?? navy.color;
+    expect(inBand({ ...pale, lookBackground: `[${hexOf(lighter)}]` })).toHaveLength(1);
+  });
+
   it("measures an element's text on its own Appearance background", () => {
     const { passing } = themeWithLightAccent();
     const site = testSite(
@@ -332,6 +365,58 @@ describe("contrast on what the text is drawn on (#670)", () => {
     expect(findIn(contrastRule, site).filter(({ place }) => place.kind === "element")).toEqual([
       expect.objectContaining({ key: `${site.homePageId}/same/lookColor` }),
     ]);
+  });
+});
+
+describe("which colours are measured (#2945)", () => {
+  /** What the rule finds on the elements of a page of `nodes`, in the passing theme. */
+  const foundOn = (nodes: Parameters<typeof testSite>[0], theme = themeWithLightAccent().passing) =>
+    findIn(contrastRule, testSite(nodes, { theme }))
+      .filter(({ place }) => place.kind === "element")
+      .map(({ key, values }) => ({
+        field: key.split("/").at(-1),
+        required: values?.required,
+      }));
+
+  it("finds a section's subtitle that's hard to read, by the size it's given", () => {
+    const { passing } = themeWithLightAccent();
+    // Accent at about 4:1 on the page: enough for large text only.
+    const mid = { ...passing, colors: { ...passing.colors, secondary: { l: 0.6, c: 0, h: 0 } } };
+    const story = (props: Record<string, unknown>) => [
+      testNode("TextSection", "story", { lookSubtitleColor: "secondary", ...props }),
+    ];
+    expect(foundOn(story({}), mid)).toEqual([{ field: "lookSubtitleColor", required: 4.5 }]);
+    expect(foundOn(story({ lookSubtitleSize: "h1" }), mid)).toEqual([]);
+    // An FAQ draws no subtitle: a colour stored for one is no text.
+    expect(foundOn([testNode("Faq", "faq", { lookSubtitleColor: "secondary" })], mid)).toEqual([]);
+  });
+
+  it("holds a title to what the size it's given needs", () => {
+    const { passing } = themeWithLightAccent();
+    const mid = { ...passing, colors: { ...passing.colors, secondary: { l: 0.6, c: 0, h: 0 } } };
+    const story = (props: Record<string, unknown>) => [
+      testNode("TextSection", "story", { lookTitleColor: "secondary", ...props }),
+    ];
+    expect(foundOn(story({}), mid)).toEqual([]);
+    expect(foundOn(story({ lookSize: "body" }), mid)).toEqual([
+      { field: "lookTitleColor", required: 4.5 },
+    ]);
+  });
+
+  it("says nothing of a background, a gradient's ends, a border or a hover colour", () => {
+    expect(
+      foundOn([
+        testNode("TextSection", "story", {
+          lookBackground: "base-200",
+          lookGradientDirection: "toRight",
+          lookGradientFrom: "base-100",
+          lookGradientTo: "base-300",
+          lookBorder: "thin",
+          lookBorderColor: "base-300",
+          lookHoverColor: "base-200",
+        }),
+      ]),
+    ).toEqual([]);
   });
 });
 
@@ -408,5 +493,154 @@ describe("contrast on a gradient (CT-13)", () => {
         .filter(({ place }) => place.kind === "element")
         .map(({ values }) => values?.on),
     ).toEqual(["gradient"]);
+  });
+});
+
+describe("contrast on what a card draws itself on (#1641)", () => {
+  // Features, as if its cards took turns, as `card-colours.example.tsx`'s do: no section of
+  // Webforge's has such cards yet, and the rule knows components as data only.
+  const ownSurface: NonNullable<CatalogueComponent["ownSurface"]> = [
+    { draws: "flipped", when: { featured: true } },
+    { draws: "turns", whenParent: { variant: "cards" } },
+  ];
+  const { Feature } = CATALOGUE;
+  if (Feature === undefined) throw new Error("No Feature in the catalogue");
+  const catalogue = { ...CATALOGUE, Feature: { ...Feature, ownSurface } };
+  /** What the rule finds of the words in `cards`, each with a mark in a theme colour, in one row. */
+  function foundOn(
+    cards: readonly (readonly [id: string, props?: Readonly<Record<string, unknown>>])[],
+    row: Readonly<Record<string, unknown>> = {},
+  ) {
+    const { passing } = themeWithLightAccent();
+    const site = testSite(
+      [
+        testNode("Features", "row", {
+          ...row,
+          items: cards.map(([id, props = {}]) =>
+            testNode("Feature", id, {
+              text: '<p><span class="text-primary">Fresh</span></p>',
+              ...props,
+            }),
+          ),
+        }),
+      ],
+      { theme: passing },
+    );
+    return Object.fromEntries(
+      findIn(contrastRule, site, { catalogue }).flatMap(({ place, values }) =>
+        place.kind === "element" ? [[place.nodeId, values?.ratio]] : [],
+      ),
+    );
+  }
+
+  it("measures words in Brand on each card's own colour, by its turn", () => {
+    const { passing } = themeWithLightAccent();
+    const found = foundOn([["a"], ["b"], ["c"], ["d"]]);
+    // On Brand they can't be seen; on the others, by the theme's colours.
+    expect(found).toMatchObject({ a: 1, d: 1 });
+    expect(found.b).not.toBe(1);
+    expect(found.b).toBeCloseTo(
+      Math.floor(contrastRatio(passing.colors.primary, passing.colors.secondary) * 100) / 100,
+    );
+    // In a layout whose cards take no turn, they're on the page's colours, where Brand reads.
+    expect(foundOn([["a"], ["b"]], { variant: "list" })).toEqual({});
+  });
+
+  it("gives a card the turn it has on the site, past an unpublished or a featured one", () => {
+    const [first, second] = [foundOn([["a"]]).a, foundOn([["x"], ["a"]]).a];
+    expect(first).not.toBe(second);
+    expect(foundOn([["x", { hidden: true }], ["a"]]).a).toBe(first);
+    expect(foundOn([["x", { featured: true }], ["a"]]).a).toBe(first);
+  });
+
+  it("measures a card in the other palette on that one, on the page and in a Reversed section", () => {
+    const { passing } = themeWithLightAccent();
+    const inverse = inverseColors(passing);
+    const same = { ...passing, inverse: { ...inverse, primary: inverse["base-100"] } };
+    const card = testNode("Feature", "plan", {
+      featured: true,
+      text: '<p><span class="text-primary">Fresh</span></p>',
+    });
+    const found = (colors: string) =>
+      findIn(
+        contrastRule,
+        testSite([testNode("Features", "row", { colors, items: [card] })], { theme: same }),
+        { catalogue },
+      ).filter(({ place }) => place.kind === "element");
+    // Brand is the reversed page's own colour here: unseen on the page's flipped card, and read on
+    // a Reversed section's, which is in the page's colours.
+    expect(found("page")).toHaveLength(1);
+    expect(found("inverse")).toEqual([]);
+  });
+});
+
+describe("contrast on a ground a section's layout draws (#2935)", () => {
+  /** The fields the rule finds on `nodes`, in a theme whose every pair passes. */
+  const found = (...nodes: ReturnType<typeof testNode>[]) =>
+    findIn(contrastRule, testSite(nodes, { theme: themeWithLightAccent().passing }))
+      .filter(({ place }) => place.kind === "element")
+      .map(({ key }) => key.split("/").slice(1).join("/"));
+  const banner = (id: string, props: Record<string, unknown>) =>
+    testNode("CallToAction", id, { variant: "banner", ...props });
+
+  it("measures a banner's title on its dark band, not the page", () => {
+    expect(
+      found(
+        // The colour it draws in without one, and the band's own.
+        banner("light", { lookTitleColor: "neutral-content" }),
+        banner("dark", { lookTitleColor: "neutral" }),
+      ),
+    ).toEqual(["dark/lookTitleColor"]);
+  });
+
+  it("measures a Reversed banner, or one with a background of its own, on that", () => {
+    expect(
+      found(
+        // On the page's colour, as it was: light on light.
+        banner("filled", { lookTitleColor: "neutral-content", lookBackground: "base-100" }),
+        banner("filled dark", { lookTitleColor: "neutral", lookBackground: "base-100" }),
+        banner("reversed", { lookTitleColor: "base-content", colors: "inverse" }),
+        banner("reversed light", { lookTitleColor: "base-100", colors: "inverse" }),
+      ),
+    ).toEqual(["filled/lookTitleColor", "reversed light/lookTitleColor"]);
+  });
+
+  it("measures an Announcement bar's text on its band, and nothing over a Hero's picture", () => {
+    expect(
+      found(
+        testNode("AnnouncementBar", "bar", { lookColor: "base-content" }),
+        testNode("AnnouncementBar", "light bar", { lookColor: "neutral-content" }),
+        testNode("Hero", "waiting", { variant: "background", lookTitleColor: "neutral" }),
+        testNode("Hero", "pictured", {
+          variant: "background",
+          image: { mediaId: "loaves" },
+          lookTitleColor: "neutral",
+        }),
+      ),
+    ).toEqual(["bar/lookColor", "waiting/lookTitleColor"]);
+  });
+
+  it("measures text in a Footer column on the Footer's surface", () => {
+    const { passing } = themeWithLightAccent();
+    // The second surface as dark as text on the page: only what's on it can't be read.
+    const theme = {
+      ...passing,
+      colors: { ...passing.colors, "base-200": passing.colors["base-content"] },
+    };
+    const site = testSite([], { theme });
+    site.layout.footer = [
+      testNode("Footer", "footer", {
+        columns: [
+          testNode("FooterColumn", "column", {
+            content: [testNode("Text", "text", { lookColor: "base-content" })],
+          }),
+        ],
+      }),
+    ];
+    expect(
+      findIn(contrastRule, site).flatMap(({ place }) =>
+        place.kind === "element" ? [place.nodeId] : [],
+      ),
+    ).toEqual(["text"]);
   });
 });

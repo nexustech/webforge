@@ -1,6 +1,17 @@
 import type { Oklch, ThemeTokens } from "@webforge/model";
-import { contrastRatio, type Lab, labDistance, rgbToOklch, toLab, toOklch } from "./colors.js";
-import { AA_LARGE, AA_TEXT, drawnColor, nearestLightness, SURFACES } from "./contrast.js";
+import {
+  AA_LARGE,
+  AA_TEXT,
+  contrastRatio,
+  type Lab,
+  labDistance,
+  nearestLightness,
+  readsOn,
+  rgbToOklch,
+  SURFACES,
+  toLab,
+  toOklch,
+} from "./colors.js";
 
 /** One of an image's main colours, and how much of the image it covers (0–1). */
 export type ImageColour = { readonly color: Oklch; readonly share: number };
@@ -89,11 +100,6 @@ const hueGap = (a: number, b: number) => {
 
 /** A palette's colours: the page's, or reversed sections'. */
 type Palette = ThemeTokens["colors"];
-
-/** Whether `foreground` reads on `background`, as they are stored and as a screen draws them. */
-const readsOn = (foreground: Oklch, background: Oklch, needed: number) =>
-  contrastRatio(foreground, background) >= needed &&
-  contrastRatio(drawnColor(foreground), drawnColor(background)) >= needed;
 
 /**
  * `color` as a brand colour of `palette`, with its text, the light or the dark of two in its own

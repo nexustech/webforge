@@ -61,9 +61,9 @@ export const siteCheck = {
   "siteCheck.rule.leftOutLinks.pass":
     "No link goes to a section or element that can't be in your website",
   "siteCheck.rule.leftOutLinks.fail.one":
-    "1 link goes to a section or element that can't be in your website yet",
+    "1 link goes to a section or element that can't be shown on your website",
   "siteCheck.rule.leftOutLinks.fail.other":
-    "{count} links go to a section or element that can't be in your website yet",
+    "{count} links go to a section or element that can't be shown on your website",
   "siteCheck.rule.unpublishedLinks": "Links to sections that aren't published",
   "siteCheck.rule.unpublishedLinks.pass":
     "No link goes to a section or element that isn't published",
@@ -336,9 +336,9 @@ export const siteCheck = {
   "siteCheck.detail.publishedYear": "Shows {year}",
   "siteCheck.detail.selector": "{selector}: nothing on your site matches it",
   "siteCheck.detail.draftPage": "Goes to “{page}”, a draft",
-  // The same verbs as the export report's lines for these (`export.report.itemNotReady`).
-  "siteCheck.detail.notReadySection":
-    "Goes to “{section}”, which {appName} can't put in a website yet. Change or remove the link",
+  // One of the site's own components, left out as the export's report says (C5, #2163).
+  "siteCheck.detail.leftOutSection":
+    "Goes to “{section}”, which can't be shown on your website. Change or remove the link",
   "siteCheck.detail.unknownSection":
     "Goes to a section or element this version of {appName} can't show. Update {appName}, or change the link",
   "siteCheck.detail.unpublishedSection": "Goes to “{section}”, which isn't published",

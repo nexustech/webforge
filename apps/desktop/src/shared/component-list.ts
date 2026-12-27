@@ -1,6 +1,7 @@
-import type { SnapshotComponent } from "@webforge/model";
+import type { OwnDrawingsByKey, SnapshotComponent } from "@webforge/model";
 import {
   type ComponentLibrary,
+  drawnForBuild,
   siteLibrary,
   withStoredComponents,
 } from "@webforge/site-components";
@@ -28,4 +29,18 @@ export function componentsFor(site: {
   const list = withStoredComponents(siteLibrary, Object.values(own));
   lists.set(own, list);
   return list;
+}
+
+/**
+ * {@link componentsFor} for the worker that builds `site`, with what its own components drew, as
+ * main made it for this build (C5, #2163): one without a drawing is left out.
+ */
+export function componentsToBuild(site: {
+  readonly components?: OwnComponents | undefined;
+  readonly drawings?: OwnDrawingsByKey | undefined;
+}): ComponentLibrary {
+  const own = Object.values(site.components ?? {});
+  return own.length === 0
+    ? siteLibrary
+    : withStoredComponents(siteLibrary, own, drawnForBuild(site.drawings ?? {}));
 }
