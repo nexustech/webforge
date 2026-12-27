@@ -37,14 +37,33 @@ function focusEnd(dialog: Locator, end: "first" | "last") {
   }, end);
 }
 
-/** Takes off {@link focusEnd}'s mark. */
+/** Takes off {@link focusEnd}'s mark, and {@link hearThrown}'s. */
 function unmark(dialog: Locator): Promise<void> {
   return dialog.evaluate((element) => {
     for (const each of element.querySelectorAll("[data-fit-from]")) {
       each.removeAttribute("data-fit-from");
     }
+    element.removeAttribute("data-fit-thrown");
   });
 }
+
+/**
+ * Marks `dialog` with `data-fit-thrown` whenever the focus goes to the dialog itself, from now on.
+ * Heard as it happens, not read after a key: one thrown a moment late was missed on a slow machine,
+ * and the next Tab, from the dialog to its first control, read as having come all the way round
+ * (#2827).
+ */
+function hearThrown(dialog: Locator): Promise<void> {
+  return dialog.evaluate((element) => {
+    element.addEventListener("focusin", (event) => {
+      if (event.target === element) element.setAttribute("data-fit-thrown", "");
+    });
+  });
+}
+
+/** Whether {@link hearThrown} has heard the focus go to `dialog` itself. */
+const wasThrown = (dialog: Locator): Promise<boolean> =>
+  dialog.evaluate((element) => element.hasAttribute("data-fit-thrown"));
 
 /**
  * Rule 7 (#1650): from `dialog`'s first control Shift+Tab, and from its last Tab, moves the focus to
@@ -98,6 +117,7 @@ const TAB_ROUND_MOST = 60;
 export async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFault[]> {
   const start = await focusEnd(dialog, "first");
   if (start === null) return [];
+  await hearThrown(dialog);
   const passed: string[] = [];
   const fault = (says: string): FitFault[] => [
     {
@@ -116,7 +136,9 @@ export async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFa
         const focused = document.activeElement;
         const label = focused?.getAttribute("aria-label") ?? focused?.textContent ?? "";
         return {
-          dialog: focused?.matches('[role="dialog"], [role="alertdialog"]') === true,
+          dialog:
+            element.hasAttribute("data-fit-thrown") ||
+            focused?.matches('[role="dialog"], [role="alertdialog"]') === true,
           inside: focused !== null && element.contains(focused),
           back: focused?.hasAttribute("data-fit-from") === true,
           name: `${focused?.tagName.toLowerCase()} "${label.trim().slice(0, 30)}"`,
@@ -144,6 +166,8 @@ export async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFa
           { timeout: TOOLTIP_OPENS_MS },
         )
         .catch(() => undefined);
+      // Thrown since the key was read, a timer or a frame later.
+      if (await wasThrown(dialog)) return fault(`went to the dialog itself at key ${pressed}`);
     }
     return most < round ? [] : fault(`didn't come back to it in ${most} keys`);
   } finally {

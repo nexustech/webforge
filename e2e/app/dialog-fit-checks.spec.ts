@@ -333,8 +333,7 @@ test("each rule fails when broken on purpose, naming the dialog, the window and 
   }
 });
 
-// Quarantined (#2827): on a slow runner the round passes the fault made here, on Linux and on macOS.
-test.fixme("rule 8 waits for the tooltip of a button that's off, and catches the focus thrown to the dialog as it closes (#1672)", async () => {
+test("rule 8 waits for the tooltip of a button that's off, and catches the focus thrown to the dialog as it closes, however late (#1672, #2827)", async () => {
   const round = ROUNDS[0];
   if (round === undefined) throw new Error("no rounds");
   const { app, page } = await start(round);
@@ -349,7 +348,8 @@ test.fixme("rule 8 waits for the tooltip of a button that's off, and catches the
 
     // As #1672 did, for this button alone: its tooltip open as the focus leaves it, the focus goes
     // to the dialog. One left before its tooltip opens is passed, so that comes late here, as on a
-    // slow machine: only a check that waits for the tooltip sees the fault.
+    // slow machine: only a check that waits for the tooltip sees the fault. The focus is thrown
+    // `data-throw-after` ms after it left, as a slow machine's timer is.
     await reset.evaluate((button) => {
       let late = false;
       button.addEventListener("focusin", (event) => {
@@ -358,6 +358,8 @@ test.fixme("rule 8 waits for the tooltip of a button that's off, and catches the
         setTimeout(() => {
           if (document.activeElement !== button) return;
           late = true;
+          // With a key behind it, or its tooltip wouldn't open (#2836).
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
           button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
           late = false;
         }, 200);
@@ -365,12 +367,30 @@ test.fixme("rule 8 waits for the tooltip of a button that's off, and catches the
       button.addEventListener("focusout", () => {
         const ids = button.getAttribute("aria-describedby")?.split(" ") ?? [];
         if (!ids.some((id) => document.getElementById(id)?.role === "tooltip")) return;
-        setTimeout(() => button.closest<HTMLElement>('[role="dialog"]')?.focus());
+        const dialog = button.closest<HTMLElement>('[role="dialog"]');
+        setTimeout(() => dialog?.focus(), Number(button.dataset.throwAfter));
       });
     });
-    const faults = await tabRoundFaults(page, studio);
-    expect(faults.map((fault) => fault.rule)).toEqual([8]);
-    expect(faults[0]?.says).toMatch(/went to the dialog itself at key \d+, past .*"Reset /);
+    const cdp = await page.context().newCDPSession(page);
+    for (const { after, slowed } of [
+      { after: 0, slowed: 1 },
+      { after: 150, slowed: 1 },
+      { after: 400, slowed: 1 },
+      { after: 0, slowed: 6 },
+    ]) {
+      const how = `thrown after ${after} ms, the page ${slowed} times slower`;
+      await reset.evaluate((button, ms) => {
+        button.dataset.throwAfter = String(ms);
+      }, after);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowed });
+      const faults = await tabRoundFaults(page, studio);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      expect(
+        faults.map((fault) => fault.rule),
+        how,
+      ).toEqual([8]);
+      expect(faults[0]?.says, how).toMatch(/went to the dialog itself at key \d+, past .*"Reset /);
+    }
   } finally {
     await app.close();
   }
