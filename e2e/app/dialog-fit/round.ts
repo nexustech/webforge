@@ -226,7 +226,9 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
       const onStart = run.context;
       if (onStart !== undefined) {
         const titleBar = nameIn("the title bar", "start");
-        await checked(run, titleBar, () => expectTitleBarFits(titleBar, onStart));
+        await checked(run, titleBar, async () => {
+          await expectTitleBarFits(titleBar, onStart);
+        });
         await checkCases(run, startCases);
       }
     } finally {

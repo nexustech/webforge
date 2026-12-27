@@ -105,5 +105,9 @@ function measureTitleBar(
 function wholeNameWidth(box: HTMLElement): number {
   const { minWidth, maxWidth } = getComputedStyle(box);
   const whole = widthOf(box) + textShortfall(box);
-  return Math.max(px(minWidth, 0) + SPARE, Math.min(whole, px(maxWidth, Number.POSITIVE_INFINITY)));
+  const least = px(minWidth, 0);
+  return Math.max(
+    least === 0 ? 0 : least + SPARE,
+    Math.min(whole, px(maxWidth, Number.POSITIVE_INFINITY)),
+  );
 }
