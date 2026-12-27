@@ -4,6 +4,7 @@ import {
   budgetVerdict,
   checkWork,
   expectMedianWithin,
+  median,
   overBudgetWarning,
   timeForRun,
   type Work,
@@ -31,6 +32,11 @@ test("passes one opening that stalled, as Windows' runners do (#561)", () => {
 test("leaves a median of too few openings unchecked: a fresh worker's, after a failed test", () => {
   const afterFailure = [21_547, 9_000, ...USUAL.slice(0, 1)];
   expect(() => expectMedianWithin(afterFailure, 6_000, "Opening")).not.toThrow();
+});
+
+test("takes a median of the middle one, or halfway between the middle two (#2992)", () => {
+  expect(median([40, 10, 100, 20])).toBe(30);
+  expect(median([40, 10, 20])).toBe(20);
 });
 
 /** An opening that cost `cpuSeconds` in `wallMs`. */
@@ -183,5 +189,8 @@ test("throws on a figure that isn't a measurement, on every system", () => {
 test("escapes a note for GitHub's warning, so its lines and percents survive", () => {
   expect(overBudgetWarning("redo: 100% over\nsteps\r")).toBe(
     "::warning title=Over budget::redo: 100%25 over%0Asteps%0D",
+  );
+  expect(overBudgetWarning("1 of 2", "Near its limit")).toBe(
+    "::warning title=Near its limit::1 of 2",
   );
 });

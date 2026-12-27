@@ -400,6 +400,14 @@ export async function expectWorkWithin(
   if (failure !== undefined) throw new Error(failure);
 }
 
+/** The median of `values`; with none, infinity, which {@link holdToBudget} refuses. */
+export function median(values: readonly number[]): number {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const upper = sorted[middle] ?? Number.POSITIVE_INFINITY;
+  return sorted.length % 2 === 1 ? upper : ((sorted[middle - 1] ?? upper) + upper) / 2;
+}
+
 /**
  * The fewest openings a median is checked over. A failed test starts a fresh worker, whose
  * `afterAll` sees only the openings after it: one stall among two or three would move their median
@@ -417,20 +425,14 @@ export function expectMedianWithin(
   budgetMs: number,
   what: string,
 ): void {
-  const sorted = wallMs.toSorted((a, b) => a - b);
-  if (sorted.length < MEDIAN_OPENINGS) {
-    console.log(`[work] ${what}: ${sorted.length} openings, too few for a median, not checked`);
+  if (wallMs.length < MEDIAN_OPENINGS) {
+    console.log(`[work] ${what}: ${wallMs.length} openings, too few for a median, not checked`);
     return;
   }
-  const middle = Math.floor(sorted.length / 2);
-  const median = Math.round(
-    sorted.length % 2 === 1
-      ? (sorted[middle] ?? 0)
-      : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2,
-  );
-  console.log(`[work] ${what}: median ${median} ms of ${budgetMs}, of ${sorted.length}`);
-  if (median > budgetMs) {
-    throw new Error(`${what}: the median took ${median} ms, over its ${budgetMs} ms`);
+  const medianMs = Math.round(median(wallMs));
+  console.log(`[work] ${what}: median ${medianMs} ms of ${budgetMs}, of ${wallMs.length}`);
+  if (medianMs > budgetMs) {
+    throw new Error(`${what}: the median took ${medianMs} ms, over its ${budgetMs} ms`);
   }
 }
 
@@ -497,8 +499,8 @@ export function budgetVerdict(
 }
 
 /** A note as a GitHub Actions warning, which the run's summary page shows. */
-export function overBudgetWarning(description: string): string {
-  return workflowCommand("warning", "Over budget", description);
+export function overBudgetWarning(description: string, label = "Over budget"): string {
+  return workflowCommand("warning", label, description);
 }
 
 /**
@@ -507,17 +509,19 @@ export function overBudgetWarning(description: string): string {
  * - in the job's log, as `Over budget: …`, since the list reporter doesn't show annotations;
  * - on GitHub Actions, as a warning on the run's summary page, and as a line of the job's summary,
  *   so a miss that fails nothing (on macOS, #2386) is seen without reading the log.
+ *
+ * `label` is for a figure noted before its budget is met, which isn't over it.
  */
-export function reportOverBudget(description: string): void {
-  test.info().annotations.push({ type: "over budget", description });
-  console.log(`Over budget: ${description}`);
+export function reportOverBudget(description: string, label = "Over budget"): void {
+  test.info().annotations.push({ type: label.toLowerCase(), description });
+  console.log(`${label}: ${description}`);
   if (process.env.GITHUB_ACTIONS !== "true") return;
   // A retry's miss says so, so it can be told from the first try's.
   const { retry } = test.info();
   const tried = retry > 0 ? ` (retry ${retry})` : "";
-  console.log(overBudgetWarning(`${description}${tried}`));
+  console.log(overBudgetWarning(`${description}${tried}`, label));
   const [first] = description.split("\n");
-  appendStepSummary(`- Over budget (${process.platform}${tried}): ${first}`);
+  appendStepSummary(`- ${label} (${process.platform}${tried}): ${first}`);
 }
 
 /**
@@ -527,8 +531,8 @@ export function reportOverBudget(description: string): void {
  * ({@link reportOverBudget}). Where the budget gates ({@link budgetVerdict}), it fails the
  * test softly too, at its end, so every figure after it is still measured and recorded; on macOS
  * it doesn't fail. A check of what the app did (a page loaded, an Undo undid) is a plain `expect`,
- * which fails everywhere. A figure reported only, on every system (cold-start's, the commit's end
- * to end, the first unasked change's), goes to {@link reportOverBudget} instead.
+ * which fails everywhere. A figure reported only, on every system (the first cold start on a new
+ * profile, the commit's end to end, the first unasked change's), goes to {@link reportOverBudget} instead.
  */
 export function holdToBudget(
   measured: number,
