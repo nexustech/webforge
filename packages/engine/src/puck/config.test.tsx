@@ -283,11 +283,13 @@ describe("toPuckConfig", () => {
     );
     // Told from what it drew, on the canvas and in a build alike.
     expect(shown({ html: "<li>Cakes</li>" })).toBe(
-      notice("“Price card” can’t be shown. Its code has a list item that isn’t in a list."),
+      notice(
+        "“Price card” can’t be shown. Its code has a list item that isn’t in a list. You can delete it, or ask whoever made it to fix it.",
+      ),
     );
     expect(shown({ html: "<td>Cakes</td>" })).toBe(
       notice(
-        "“Price card” can’t be shown. Its code has a table row or cell that isn’t in a table.",
+        "“Price card” can’t be shown. Its code has a table row or cell that isn’t in a table. You can delete it, or ask whoever made it to fix it.",
       ),
     );
     expect(shown({ problem: "newer" })).toBe(

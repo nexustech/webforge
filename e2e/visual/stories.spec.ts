@@ -98,6 +98,7 @@ const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
   ["dialogs-assistant-settings--costlier-model", false],
   ["dialogs-assistant-settings--models-that-keep-requests", false],
   ["dialogs-clear-recent--asking", true],
+  ["dialogs-code-question--made-for-the-site", false],
   ["dialogs-diagnostics--clearing", true],
   ["dialogs-my-themes--delete-in-use", true],
   ["dialogs-publish--remove-destination", true],
