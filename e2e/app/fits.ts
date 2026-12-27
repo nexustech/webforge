@@ -544,41 +544,48 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
  * controls end against the window's own buttons on the right (Windows, Linux) and start against
  * them on the left (macOS's traffic lights, #1549), and how wide the search box is, which takes
  * what's left (#1166). `area` says whether the window controls' area was measured at all. It throws
- * when it can't have the counts shown.
+ * when it can't have the counts shown. The start screen's bar has no Site Check: it's measured as it
+ * is, given no `count`.
  */
-export function titleBarLayout(page: Page, count: string, whole = count) {
+export function titleBarLayout(page: Page, count?: string, whole = count) {
   return page.getByRole("banner").evaluate(
     async (header, shown) => {
-      const check = [...header.querySelectorAll("button")].find((button) =>
-        (button.getAttribute("aria-label") ?? "").startsWith("Site Check:"),
-      );
-      if (check === undefined) throw new Error("the title bar has no Site Check button");
-      // The window's commands, which React has at the element that provides them.
-      type Registry = { update(id: string, changes: Record<string, string>): void };
-      type Fiber = { return?: Fiber; memoizedProps?: { registry?: Registry } };
-      const key = Object.keys(header).find((each) => each.startsWith("__reactFiber$")) ?? "";
-      let fiber = (header as unknown as Record<string, Fiber | undefined>)[key];
-      while (fiber !== undefined && fiber !== null && !fiber.memoizedProps?.registry?.update) {
-        fiber = fiber.return;
-      }
-      const registry = fiber?.memoizedProps?.registry;
-      if (registry === undefined) throw new Error("React no longer says what the commands are");
-      // Again if a check of the site's own put its count back meanwhile, but not for ever.
-      const isShown = () => check.getAttribute("aria-label")?.includes(`: ${shown.whole}`) === true;
-      for (let tries = 0; tries === 0 || !isShown(); tries += 1) {
-        if (tries === 5) throw new Error(`Site Check's button never showed “${shown.whole}”`);
-        registry.update(check.dataset.command ?? "", {
-          status: shown.whole,
-          shortStatus: shown.count,
-        });
-        // The bar fits itself to them a frame or two later, and to a window just resized.
-        await new Promise<void>((resolve) => {
+      // The bar fits itself a frame or two after a change, and to a window just resized.
+      const settled = () =>
+        new Promise<void>((resolve) => {
           setTimeout(resolve, 250);
           requestAnimationFrame(() =>
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           );
         });
-      }
+      const showCounts = async (count: string, whole: string) => {
+        const check = [...header.querySelectorAll("button")].find((button) =>
+          (button.getAttribute("aria-label") ?? "").startsWith("Site Check:"),
+        );
+        if (check === undefined) throw new Error("the title bar has no Site Check button");
+        // The window's commands, which React has at the element that provides them.
+        type Registry = { update(id: string, changes: Record<string, string>): void };
+        type Fiber = { return?: Fiber; memoizedProps?: { registry?: Registry } };
+        const key = Object.keys(header).find((each) => each.startsWith("__reactFiber$")) ?? "";
+        let fiber = (header as unknown as Record<string, Fiber | undefined>)[key];
+        while (fiber !== undefined && fiber !== null && !fiber.memoizedProps?.registry?.update) {
+          fiber = fiber.return;
+        }
+        const registry = fiber?.memoizedProps?.registry;
+        if (registry === undefined) throw new Error("React no longer says what the commands are");
+        // Again if a check of the site's own put its count back meanwhile, but not for ever.
+        const isShown = () => check.getAttribute("aria-label")?.includes(`: ${whole}`) === true;
+        for (let tries = 0; tries === 0 || !isShown(); tries += 1) {
+          if (tries === 5) throw new Error(`Site Check's button never showed “${whole}”`);
+          registry.update(check.dataset.command ?? "", {
+            status: whole,
+            shortStatus: count,
+          });
+          await settled();
+        }
+      };
+      if (shown.count === undefined || shown.whole === undefined) await settled();
+      else await showCounts(shown.count, shown.whole);
       const overlay = (
         navigator as Navigator & {
           windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect };

@@ -244,14 +244,15 @@ const COUNTS = [
 ] as const;
 
 /**
- * Rule 6: `context`'s title bar fits as it is now with each of {@link COUNTS}, or as
- * {@link KNOWN_FAULTS} has it for `name`. Returns the least its search box has over its own least,
- * in px.
+ * Rule 6: `context`'s title bar fits as it is now, in the editor with each of {@link COUNTS} (the
+ * start screen has no Site Check), or as {@link KNOWN_FAULTS} has it for `name`. Returns the least
+ * its search box has over its own least, in px.
  */
-async function expectTitleBarFits(name: string, { page, round }: Context): Promise<number> {
+async function expectTitleBarFits(name: string, context: Context): Promise<number> {
+  const { page, round } = context;
   const found: FitFault[] = [];
   const spares: number[] = [];
-  for (const [whole, short] of COUNTS) {
+  for (const [whole, short] of context.window === "start" ? [[]] : COUNTS) {
     // A bar that couldn't be measured is a fault, never a pass.
     let faults: FitFault[] = [{ rule: 6, says: "the title bar wasn't measured in time" }];
     let spare = Number.NaN;
@@ -269,7 +270,8 @@ async function expectTitleBarFits(name: string, { page, round }: Context): Promi
       })
       .toBe(0)
       .catch(() => undefined);
-    found.push(...faults.map((each) => ({ ...each, says: `with “${whole}”, ${each.says}` })));
+    const shown = whole === undefined ? "" : `with “${whole}”, `;
+    found.push(...faults.map((each) => ({ ...each, says: shown + each.says })));
     spares.push(spare);
   }
   expectFaults(name, round, found);
