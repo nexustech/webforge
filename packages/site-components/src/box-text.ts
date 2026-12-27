@@ -1,6 +1,7 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { byDevices } from "./appearance.js";
 import {
+  behindSection,
   givenText,
   PAGE_TEXT,
   type TextAround,
@@ -64,7 +65,11 @@ const NO_BACKGROUND = {
  * picture behind its text covers its Background, so only a Text colour counts there.
  */
 const sectionTexts = (given: TextOn, values: Readonly<Record<string, unknown>>): TextsAround =>
-  textInside(given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values, givenText(given));
+  textInside(
+    given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values,
+    givenText(given),
+    behindSection(values),
+  );
 
 /**
  * {@link sectionTexts} at rest, as {@link TextAroundIs} takes it: what the text of a Header joined

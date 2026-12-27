@@ -200,7 +200,11 @@ export const sectionTextOn = (
 ): TextOn => ({
   text: text ?? "base-content",
   ...(covered
-    ? { on: overlayOf(values).color === "neutral" ? "neutral" : "base-100", by: "picture" }
+    ? {
+        on: overlayOf(values).color === "neutral" ? "neutral" : "base-100",
+        behind: "picture",
+        by: "picture",
+      }
     : { on: ground ?? "base-100", by: "frame" }),
 });
 

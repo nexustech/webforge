@@ -13,6 +13,7 @@ import {
   type PageId,
   type SiteCollection,
   type SiteDoc,
+  textOnNamesIn,
   unescapeHtml,
 } from "@webforge/model";
 import type { UsedSelectors } from "@webforge/site-check";
@@ -526,8 +527,9 @@ const pxClassesOfList = new WeakMap<
 >();
 
 /**
- * The classes `nodes`' sides set in px draw with (C4a), found from their `box` fields with no
- * render, so at every change: hidden elements' too, as the canvas shows them.
+ * The classes `nodes`' sides set in px draw with (C4a), and those that follow a padding
+ * (`followsPadding`), found from their `box` fields with no render, so at every change: hidden
+ * elements' too, as the canvas shows them.
  */
 function listPxClasses(
   nodes: readonly NodeDoc[],
@@ -546,6 +548,9 @@ function listPxClasses(
         for (const each of boxFieldClasses(field.property, node.props[name])) {
           if (each.endsWith("px]") || each.endsWith("px)]")) found.add(each);
         }
+      }
+      for (const each of def.followsPadding?.({ ...def.defaults, ...node.props }) ?? []) {
+        found.add(each);
       }
     },
     { includeHidden: true },
@@ -648,7 +653,9 @@ export function connectSiteCss(
     } else if (!preview.chosen) {
       // The theme as it is now: an earlier choice's CSS, still compiling, doesn't end this one.
       previewFrom = session.history.document.getState().theme;
-      engine.setThemePreviewCss(themeValuesCss(preview.theme));
+      // With the text's colour on the Backgrounds in the CSS asked for last (#2974).
+      const names = textOnNamesIn([requested?.classes ?? "", requested?.variables ?? ""]);
+      engine.setThemePreviewCss(themeValuesCss(preview.theme, names));
     }
     // Chosen: kept until the CSS compiled with the change is shown (below).
   });

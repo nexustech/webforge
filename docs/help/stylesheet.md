@@ -17,7 +17,7 @@ In Advanced mode, open it with **Site › Stylesheet**, or the **Stylesheet** ta
 
 What you type shows on the page as you type it. Your stylesheet comes after {appName}'s own, so your rules win where they overlap, and a new theme still changes everything you haven't styled yourself. Colours chosen in an item's **Style** tab win over your rules, though.
 
-That includes the text's colour on a **Background** in one of the theme's colours, which {appName} sets so it can be read. Not even `!important` changes it: choose a **Text colour** in the Style tab, or move the item's look to CSS with **Move This Look to CSS**.
+That includes the text's colour on a **Background**, which {appName} sets so it can be read. Not even `!important` changes it: choose a **Text colour** in the Style tab, or move the item's look to CSS with **Move This Look to CSS**.
 
 As you type, the panel suggests:
 

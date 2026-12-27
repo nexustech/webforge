@@ -11,6 +11,7 @@ import {
   ONE_PLAN_CLASS,
   OWN_COLOR_PREFIX,
   PAGE_PALETTE_CLASS,
+  parseTextOn,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,
@@ -18,8 +19,10 @@ import {
   type ThemeTokens,
   TICKS_CLASS,
   TURNED_CARD_CLASS,
+  textOnVariable,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
+import { textOnGround } from "./text-on-ground.js";
 
 /** Each corner token in CSS, as daisyUI's own themes use them. */
 const RADIUS: Readonly<Record<ThemeTokens["radius"]["box"], string>> = {
@@ -354,10 +357,34 @@ const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
         ];
   });
 
-/** What a palette declares besides its roles and its links' colour: the shades and own colours. */
-const shadeValues = (tokens: ThemeTokens, palette: "colors" | "inverse") => [
+/**
+ * The text's colour on each Background of `textsOn` (`textOnName`), as the variables their classes
+ * read (#2974). A name is made of colours only, so it goes into a variable's as it is; one with a
+ * colour the theme lacks is left out.
+ */
+const textOnValues = (
+  tokens: ThemeTokens,
+  palette: "colors" | "inverse",
+  textsOn: readonly string[],
+) =>
+  textsOn.flatMap((name) => {
+    const grounds = parseTextOn(name);
+    const color = grounds === undefined ? undefined : textOnGround(tokens, grounds, palette);
+    return color === undefined ? [] : [`  ${textOnVariable(name)}: ${oklchCss(color)};`];
+  });
+
+/**
+ * What a palette declares besides its roles and its links' colour: the shades, own colours and the
+ * text's on the Backgrounds in `textsOn`.
+ */
+const shadeValues = (
+  tokens: ThemeTokens,
+  palette: "colors" | "inverse",
+  textsOn: readonly string[],
+) => [
   ...roleShades(palette === "inverse" ? inverseColors(tokens) : tokens.colors),
   ...ownColorValues(tokens, palette),
+  ...textOnValues(tokens, palette, textsOn),
 ];
 
 /**
@@ -367,10 +394,10 @@ const shadeValues = (tokens: ThemeTokens, palette: "colors" | "inverse") => [
  * card. It means the palette the page shows, not a light one: a second palette for the page (#1036)
  * gives this class the same.
  */
-const pagePaletteValues = (tokens: ThemeTokens) => [
+const pagePaletteValues = (tokens: ThemeTokens, textsOn: readonly string[]) => [
   ...roleValues(tokens.colors, tokens.scheme),
   linkColorValue(tokens),
-  ...shadeValues(tokens, "colors"),
+  ...shadeValues(tokens, "colors", textsOn),
 ];
 
 /**
@@ -825,6 +852,11 @@ export type ThemeCssOptions = {
    * (`CANVAS_EMPTY_TEXT`).
    */
   readonly emptyTexts?: readonly string[];
+  /**
+   * The Backgrounds with no text colour in the theme that the site has text on (#2974), by the name
+   * of the text's (`textOnNamesIn`): each gets its variable, so a site with none has none.
+   */
+  readonly textsOn?: readonly string[];
 };
 
 /**
@@ -848,6 +880,7 @@ export type ThemeCssOptions = {
  * Every value is a token the model checked, so nothing from a site can reach the CSS as written.
  */
 export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): string {
+  const textsOn = options.textsOn ?? [];
   const inverse = inverseColors(tokens);
   const themes = [
     daisyTheme(tokens, tokens.preset, tokens.colors, { default: true, scheme: tokens.scheme }),
@@ -897,11 +930,11 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "  --wf-hover-easing: cubic-bezier(0.4, 0, 0.2, 1);",
     `  --wf-button-radius: ${BUTTON_RADIUS[tokens.buttons.shape]};`,
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
-    ...shadeValues(tokens, "colors"),
+    ...shadeValues(tokens, "colors", textsOn),
     "}",
     `[data-theme="${INVERSE_THEME}"] {`,
     linkColorValue(tokens),
-    ...shadeValues(tokens, "inverse"),
+    ...shadeValues(tokens, "inverse", textsOn),
     "}",
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
@@ -911,7 +944,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
-    ...pagePaletteValues(tokens),
+    ...pagePaletteValues(tokens, textsOn),
     "}",
     ...styleRules(tokens, [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])]),
   ].join("\n");
@@ -991,9 +1024,10 @@ export const THEME_VALUES_MARKER = "/* The theme's values (Webforge preview) */"
  * CSS to follow the shape's compiled stylesheet (3.2): the page's theme, then the inverse one, each
  * under its own selectors, so a change of colour or scale needs no new compile. Outside any layer,
  * after the stylesheet, so it wins over the shape's own values (daisyUI's themes and Tailwind's
- * `@theme` are in layers).
+ * `@theme` are in layers). With the text's colour on each Background of `textsOn`, as
+ * {@link ThemeCssOptions} has them.
  */
-export function themeValuesCss(tokens: ThemeTokens): string {
+export function themeValuesCss(tokens: ThemeTokens, textsOn: readonly string[]): string {
   const inverse = inverseColors(tokens);
   return [
     THEME_VALUES_MARKER,
@@ -1004,16 +1038,16 @@ export function themeValuesCss(tokens: ThemeTokens): string {
     linkDecoration(tokens),
     linkColorValue(tokens),
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
-    ...shadeValues(tokens, "colors"),
+    ...shadeValues(tokens, "colors", textsOn),
     "}",
     ...phoneTitleRules(tokens),
     `[data-theme="${INVERSE_THEME}"] {`,
     ...daisyValues(tokens, inverse, schemeOf(inverse)),
     linkColorValue(tokens),
-    ...shadeValues(tokens, "inverse"),
+    ...shadeValues(tokens, "inverse", textsOn),
     "}",
     `.${PAGE_PALETTE_CLASS} {`,
-    ...pagePaletteValues(tokens),
+    ...pagePaletteValues(tokens, textsOn),
     "}",
   ].join("\n");
 }

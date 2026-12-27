@@ -18,7 +18,7 @@ type Drawn = {
 /**
  * Every text in the page's sections, and every tick, dot and icon, on the nearest solid
  * background behind it, a fade between the two counted. That's its box, or its section's own
- * Background. A section over a picture has one gone from Media, under a Neutral overlay, which
+ * Background, or its gradient, read at both ends. A section over a picture has one gone from Media, under a Neutral overlay, which
  * is read at full strength: the least a picture under it can do to a text. What a visitor types is
  * read on its field, and what the script writes (a lightbox's caption) where it will be. Returns
  * those under AA's contrast, how many were read, and which of the `boxes` hold none. With `within`,
@@ -101,6 +101,15 @@ export async function readTexts(
         for (let box: Element | null = element; box !== null; box = box.parentElement) {
           const style = getComputedStyle(box);
           const ground = pixel(style.backgroundColor);
+          const ends = style.backgroundImage.startsWith("linear-gradient")
+            ? (style.backgroundImage.match(/\b(?:oklch|oklab|rgba?|color)\([^()]*\)/g) ?? []).map(
+                pixel,
+              )
+            : [];
+          if (ends.length === 2 && ends.every((end) => end[3] === 255)) {
+            for (const end of ends) add(end, fade, box);
+            return;
+          }
           // A Carousel's current dot is filled with its own colour: what's behind it is what counts.
           const itself =
             box === element && element.matches("[data-wf-carousel-dots] .border-current");

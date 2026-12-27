@@ -45,7 +45,7 @@ export const BOX_TEXT_THEMED_SITES = ["clarity", "workshop", "darkroom", "atelie
 );
 
 /** The titles of the sections whose Background changes when hovered. */
-export const HOVERED = ["Main when hovered", "Main until hovered"] as const;
+export const HOVERED = ["Main when hovered", "Main until hovered", "A shade when hovered"] as const;
 
 /** The colour the site's own stylesheet gives a section with each class, plainly and marked. */
 export const STYLED = {
@@ -57,7 +57,7 @@ export const STYLED = {
 } as const;
 
 /** The pages {@link groundSite} exports that are read as they are; the others have their tests. */
-const GROUND_PAGES = ["index.html", "grounds.html", "elements.html"] as const;
+const GROUND_PAGES = ["index.html", "grounds.html", "shades.html", "elements.html"] as const;
 
 /** Everything on a Background someone chose, for a section or for an element, in `theme` (#2974). */
 const groundSite = (theme: string): FixtureSite & { readonly pages: readonly string[] } => ({
@@ -65,7 +65,9 @@ const groundSite = (theme: string): FixtureSite & { readonly pages: readonly str
   dir: siteDir(`text-ground-${theme}`),
   pages: GROUND_PAGES,
   async build(dir) {
-    const { everythingOnBackgrounds, themeNamed } = await import("../box-text-pages.js");
+    const { everythingOnBackgrounds, OWN_COLOUR, themeNamed } = await import(
+      "../box-text-pages.js"
+    );
     const sample = sampleSite();
     const [home] = sample.pages;
     if (home === undefined) throw new Error("The fixture site has no pages");
@@ -79,7 +81,7 @@ const groundSite = (theme: string): FixtureSite & { readonly pages: readonly str
       {
         ...sample,
         // Links underlined on hover only are Brand, until they're on a Background of their own.
-        theme: { ...themeNamed(theme), links: { underline: "hover" } },
+        theme: { ...themeNamed(theme), links: { underline: "hover" }, ownColors: [OWN_COLOUR] },
         media: [],
         documents: [],
         formService: { kind: "formspree", formId: "xyzAbc12" },
@@ -119,7 +121,7 @@ const marksSite = (theme: string): FixtureSite => ({
   title: `export every button and mark on a chosen Background, in ${theme} (#2979)`,
   dir: siteDir(`ground-marks-${theme}`),
   async build(dir) {
-    const { buttonsAndMarks, themeNamed } = await import("../box-text-pages.js");
+    const { buttonsAndMarks, OWN_COLOUR, themeNamed } = await import("../box-text-pages.js");
     const sample = sampleSite();
     const [home] = sample.pages;
     const header = sample.layout.header.find(({ type }) => type === "Header");
@@ -128,7 +130,7 @@ const marksSite = (theme: string): FixtureSite => ({
     const pages = await exportThroughPipeline(
       {
         ...sample,
-        theme: themeNamed(theme),
+        theme: { ...themeNamed(theme), ownColors: [OWN_COLOUR] },
         media: [],
         documents: [],
         formService: { kind: "formspree", formId: "xyzAbc12" },

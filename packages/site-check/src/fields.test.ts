@@ -42,6 +42,39 @@ describe("eachFieldValue (#628)", () => {
     expect(media).toEqual(["image"]);
   });
 
+  it("leaves out fields hidden by the element's values, or its parent's (#1635)", () => {
+    const hiding = {
+      List: {
+        label: "List",
+        fields: { items: { kind: "slot", label: "Items" } },
+        defaults: { layout: "cards" },
+      },
+      Row: {
+        label: "Row",
+        fields: {
+          buttonLabel: { kind: "text", label: "Button text" },
+          caption: { kind: "text", label: "Caption" },
+        },
+        defaults: { ends: "button" },
+        hidesWhen: {
+          buttonLabel: { when: { ends: "form" } },
+          caption: { unless: { layout: "rows" }, of: "parent" },
+        },
+      },
+    } as unknown as Catalogue;
+    const seen = (list: Record<string, unknown>, row: Record<string, unknown>) => {
+      const items = [{ type: "Row", props: { id: "r", buttonLabel: "Go", caption: "Us", ...row } }];
+      const site = testSite([{ type: "List", props: { id: "l", ...list, items } }]);
+      const fields: string[] = [];
+      eachFieldValue({ site, catalogue: hiding }, ["text"], (placed) => fields.push(placed.field));
+      return fields;
+    };
+
+    expect(seen({ layout: "rows" }, {})).toEqual(["buttonLabel", "caption"]);
+    expect(seen({}, {})).toEqual(["buttonLabel"]);
+    expect(seen({ layout: "rows" }, { ends: "form" })).toEqual(["caption"]);
+  });
+
   it("leaves out a section's frame fields in a Footer column, which its column form doesn't draw (#1334)", () => {
     const withColumn = {
       Band: {

@@ -60,8 +60,8 @@
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{text-primary,before:bg-primary,before:bg-current,wf-on-ground}");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}[--wf-ink:var(--color-{base,primary,secondary,accent,neutral,info,success,warning,error}-content)]");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}[--wf-paper:var(--color-{base-100,primary,secondary,accent,neutral,info,success,warning,error})]");
-/* An element's Medium padding, which appearance.ts builds, as that story draws it. */
-@source inline("p-4!");
+/* An element's Medium padding, and another colour, which appearance.ts builds, as that story draws them. */
+@source inline("{p-4,bg-[#1f6feb]}!");
 /*
  * A row whose cards take the theme's colours in turn, and such a card (#1641): the components take
  * both classes from @webforge/model, so no source file here writes them out. The test above checks

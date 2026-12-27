@@ -2,6 +2,7 @@ import { plural, reason, t } from "@webforge/i18n";
 import { SearchIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
+import { typesCharacter } from "../../lib/typed-character.js";
 import { Button } from "./button.js";
 import {
   Dialog,
@@ -103,10 +104,6 @@ function drawnOf<Item extends PickerItem>(
     ? first
     : [current, ...first.slice(0, limit - 1)];
 }
-
-/** A key that types a character, which the grid hands to the search field. */
-const isTyping = (event: KeyboardEvent) =>
-  event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 /**
  * The one picker dialog (UX-15) for images, icons and fonts: a search field, category tabs, the
@@ -212,7 +209,7 @@ export function Picker<Item extends PickerItem>({
     } else if (event.key === "Enter") {
       event.preventDefault();
       choose(active);
-    } else if (isTyping(event)) {
+    } else if (typesCharacter(event)) {
       // The search field takes the character, as it gets the focus before the key is typed.
       search.current?.focus();
     }

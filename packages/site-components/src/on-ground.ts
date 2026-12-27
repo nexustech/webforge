@@ -1,10 +1,17 @@
-import { type Breakpoint, ON_GROUND_CLASS, parseColorRef } from "@webforge/model";
+import {
+  type Breakpoint,
+  ON_GROUND_CLASS,
+  parseColorRef,
+  parseTextOn,
+  textOnVariable,
+} from "@webforge/model";
 import { createElement, type ReactNode } from "react";
 import { byDevices } from "./appearance.js";
 import { TextAroundIs, textAround, textAroundKey, textsOf, useTextAroundKey } from "./box-text.js";
 import type { JoinedHeader } from "./schema.js";
 import {
   FOLLOWED_FROM,
+  type Ground,
   onEveryDevice,
   PAGE_TEXT,
   type TextOn,
@@ -18,15 +25,17 @@ import {
 // button is drawn there, as only the theme knows whether its main buttons are outlined.
 
 /**
- * Whether a text is on one of the page's own surfaces. A see-through one shows what's behind it, so
- * it counts only where the text there is the page's, not where it's a Background's.
+ * Whether all that's seen of a ground is the page's own surfaces. A see-through one shows what's
+ * behind it, so that has to be one too; behind a Reversed section's own, the page isn't.
  */
-function isOnSurface({ text, on }: TextOn): boolean {
-  const colour = parseColorRef(on);
-  if (colour === undefined) return false;
-  const { base, opacity = 100 } = colour;
-  if (!("role" in base) || !/^base-\d/.test(base.role)) return false;
-  return opacity >= FOLLOWED_FROM || text === "base-content";
+function isSurface({ on, to = on, behind }: Ground): boolean {
+  const colours = [parseColorRef(on), parseColorRef(to)];
+  const areSurfaces = colours.every(
+    (colour) => colour !== undefined && "role" in colour.base && /^base-\d/.test(colour.base.role),
+  );
+  if (!areSurfaces) return false;
+  if (colours.every((colour) => colour?.opacity === undefined)) return true;
+  return typeof behind === "object" && isSurface(behind);
 }
 
 /**
@@ -43,14 +52,14 @@ export type ButtonPlace = "around" | "band" | "header" | "box";
 /** Whether a button in `place` takes the text's colour on `on`. */
 const follows = (text: TextOn, place: Exclude<ButtonPlace, "box">): boolean => {
   if (place === "band") return text.by === "background";
-  return !isOnSurface(text) && (text.by !== "frame" || place === "header");
+  return !isSurface(text) && (text.by !== "frame" || place === "header");
 };
 
 /**
  * Whether `text` names a colour the site's stylesheet works out for a Background the theme pairs
- * with none, such as a shade (`on-primary-300`, #2974), whose variable is `--wf-` and the name.
+ * with none, such as a shade (`textOnName`, #2974).
  */
-const isWorkedOut = (text: string) => text.startsWith("on-");
+const isWorkedOut = (text: string) => parseTextOn(text) !== undefined;
 
 /**
  * A colour ref as a CSS value; the name of a variable (`--wf-turn`) as that variable, or a plain
@@ -60,7 +69,7 @@ function colourValue(ref: string, use: "text" | "ground"): string {
   if (ref.startsWith("--")) {
     return `var(${ref},var(--color-${use === "text" ? "base-content" : "base-200"}))`;
   }
-  if (isWorkedOut(ref)) return `var(--wf-${ref})`;
+  if (isWorkedOut(ref)) return `var(${textOnVariable(ref)})`;
   const colour = parseColorRef(ref);
   if (colour === undefined) return "currentColor";
   const { base, shade } = colour;
@@ -152,7 +161,7 @@ export function useMarkColour(
   const around = textAround();
   if (inBox) return main;
   const isMain = (device: Breakpoint) =>
-    isOnSurface(around[device].rest) && isOnSurface(around[device].hovered);
+    isSurface(around[device].rest) && isSurface(around[device].hovered);
   const classes = byDevices((device) => (isMain(device) ? main : text));
   return classes === main ? main : `${classes} print:${main}`.trim();
 }
@@ -169,6 +178,7 @@ const OWN_GROUNDS = {
     onEveryDevice({
       colour: "background",
       chosen: false,
+      under: "base-content",
       rest: TURNED_TEXT,
       hovered: TURNED_TEXT,
     }),

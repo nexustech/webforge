@@ -42,6 +42,7 @@ import {
   oklchCss,
   readableTextColour,
   resolveColorRef,
+  resolveTextColour,
   type Surface,
 } from "@webforge/themes";
 import { type FormEvent, useId, useState } from "react";
@@ -99,8 +100,8 @@ export type ColourFieldContext = {
    */
   readonly surface?: (() => Surface) | undefined;
   /**
-   * The colour *Text* (`default`) draws the element in where it is, as a colour ref: the one that
-   * goes with a Background it's on (#2974). The theme's text colour while none is known.
+   * The colour *Text* (`default`) draws the element in where it is, as `resolveTextColour` reads
+   * it: the one that goes with a Background it's on (#2974). The theme's text colour while none is known.
    */
   readonly textThere?: (() => string) | undefined;
 };
@@ -334,7 +335,7 @@ export function ColourField({
   // Measured as it's drawn there, though the swatch shows the theme's text colour.
   const drawn =
     value === "default" && textThere !== undefined
-      ? resolveColorRef(theme, textThere(), "mark", surface.palette)
+      ? resolveTextColour(theme, textThere(), surface.palette)
       : shown;
   // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
   const use = name === undefined ? undefined : colourUse(name);

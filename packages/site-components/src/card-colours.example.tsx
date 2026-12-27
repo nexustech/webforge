@@ -52,13 +52,13 @@ const turningCard = defineComponent({
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
-    note: smallLineField(t("field.text")),
+    smallNote: smallLineField(t("field.text")),
     featured: { kind: "toggle", label: t("field.title") },
   },
   defaults: {
     title: "Fresh bread",
     text: '<p>Baked each morning. <a href="https://example.com/">See the menu</a>.</p>',
-    note: "From £2.50",
+    smallNote: "From £2.50",
     featured: false,
   },
   ownSurface: [
@@ -89,7 +89,7 @@ const turningCard = defineComponent({
           <OwnGround ground={turned ? "turned" : reversed ? "page" : undefined}>
             <CardMark inBox={inBox} />
             <SectionTitle size="small">{values.title}</SectionTitle>
-            <SmallLine text={values.note} />
+            <SmallLine text={values.smallNote} />
             <p className={colours.muted}>4.9 out of 5</p>
             <BodyText>{values.text}</BodyText>
             <ButtonLink

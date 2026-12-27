@@ -445,13 +445,18 @@ function build<const F extends Fields, const Variant extends string = never>(
     };
     defaults = { [VARIANT_FIELD]: first.value, ...defaults };
   }
-  for (const { field: pictureField, variants: layouts } of def.pictureBehind ?? []) {
+  for (const { field: pictureField, variants: layouts, inset } of def.pictureBehind ?? []) {
     if (fields[pictureField]?.kind !== "media") {
       fail(`draws "${pictureField}" behind its content, which isn't a picture field`);
     }
     for (const layout of layouts ?? []) {
       if (!(variants ?? []).some((variant) => variant.value === layout)) {
         fail(`draws "${pictureField}" behind its content in "${layout}", which isn't a layout`);
+      }
+    }
+    for (const by of Object.keys(inset ?? {})) {
+      if (!Object.hasOwn(fields, by)) {
+        fail(`sets "${pictureField}" in from its edges by "${by}", which isn't a field`);
       }
     }
   }
@@ -473,6 +478,24 @@ function build<const F extends Fields, const Variant extends string = never>(
     }
     if (of === "parent" && def.place !== "child") {
       fail(`shows "${shown}" by its parent's "${by}", but only a child has a parent of one kind`);
+    }
+  }
+  for (const [name, { when, unless, of }] of Object.entries(def.hidesWhen ?? {})) {
+    if (!Object.hasOwn(fields, name)) fail(`hides "${name}" by its values, which isn't a field`);
+    const names = Object.keys(when ?? unless ?? {});
+    // Every element matches no condition at all, so the field would always be hidden, or never.
+    if (names.length === 0) fail(`hides "${name}" by no field's value`);
+    for (const by of of === undefined ? names : []) {
+      const field = fields[by];
+      if (!Object.hasOwn(fields, by) || field === undefined) {
+        fail(`hides "${name}" by "${by}", which isn't a field`);
+      } else if (field.responsive === true) {
+        // A value set for one device is no one value to match, so the field would never be hidden.
+        fail(`hides "${name}" by "${by}", which can have a value for each device`);
+      }
+    }
+    if (of === "parent" && def.place !== "child") {
+      fail(`hides "${name}" by its parent's values, but only a child has a parent of one kind`);
     }
   }
   for (const [fieldName, field] of Object.entries(fields)) {

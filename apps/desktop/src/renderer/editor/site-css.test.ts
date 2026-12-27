@@ -243,8 +243,8 @@ describe("siteClasses", () => {
       "md:wf-links-as-text",
       "hover:text-neutral-content!",
       "hover:wf-links-as-text",
-      // The pale Accordion goes back to the page's.
-      "text-base-content!",
+      // The pale Accordion's own, which the theme's CSS works out.
+      "text-(--wf-on-accent-100)!",
     ]) {
       expect(classes).toContain(name);
     }
@@ -593,6 +593,24 @@ describe("connectSiteCss", () => {
     expect(compile).toHaveBeenCalledTimes(1);
   });
 
+  it("moves the text's colour on a shade with a theme colour being dragged (#2974)", async () => {
+    const { session, engine, compile, reply, edit } = setup();
+    edit("Changed background", (draft) => {
+      const [first] = draft.pages[draft.homePageId]?.doc.content ?? [];
+      if (first === undefined) throw new Error("No section");
+      first.props.lookBackground = "primary-300";
+      draft.code.css = ".x { color: var(--wf-on-primary--accent); }";
+    });
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+    await reply(compile.mock.calls.length - 1);
+    const frames = stubFrames();
+    previewTheme(session, session.history.document.getState().theme);
+    frames.run();
+    const shown = vi.mocked(engine.setThemePreviewCss).mock.lastCall?.[0] ?? "";
+    expect(shown).toContain("--wf-on-primary-300: oklch(");
+    expect(shown).toContain("--wf-on-primary--accent: oklch(");
+  });
+
   it("keeps a chosen colour's preview until the CSS compiled with it is shown (5.30)", async () => {
     const { session, engine, compile, reply, edit } = setup();
     await reply(0);
@@ -668,6 +686,42 @@ describe("connectSiteCss", () => {
       if (section !== undefined) section.props.padding = { top: "s" };
     });
     expect(engine.setUncompiledCss).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a half Hero's gap at once as its padding changes, and as it goes back (#1587)", async () => {
+    const site = starterSite();
+    const props = { ...siteLibrary.components.Hero?.defaults, id: "hero" };
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "Hero",
+      props: { ...props, variant: "split", imageFit: "half", image: { mediaId: "photo" } },
+    });
+    const { session, engine, compile, reply } = setup(undefined, { site });
+    await reply(0);
+    await reply(1);
+    const pad = (padding: unknown) => {
+      session.history.run("Changed Hero space inside", (draft) => {
+        const hero = draft.pages[draft.homePageId]?.doc.content.at(-1);
+        if (hero !== undefined) hero.props.padding = padding;
+      });
+      return vi.mocked(engine.setUncompiledCss).mock.lastCall?.[0] ?? "";
+    };
+
+    // The default gap is in the CSS compiled first; a wider one isn't, on any device.
+    const compiles = compile.mock.calls.length;
+    expect(pad({ left: 200 })).toContain(String.raw`.md\:pr-\[132px\]`);
+    const tablet = pad({ $responsive: { desktop: {}, tablet: { left: 200 } } });
+    expect(tablet).toContain(String.raw`.md\:pr-\[132px\]`);
+    expect(tablet).toContain(String.raw`.lg\:pr-\[40px\]`);
+    pad({ left: 200 });
+    expect(compile).toHaveBeenCalledTimes(compiles);
+
+    // Once the CSS is compiled with the wider gap, it has lost the default one.
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+    expect(compile).toHaveBeenCalledTimes(compiles + 1);
+    await reply(compiles);
+    expect(engine.setUncompiledCss).toHaveBeenLastCalledWith("");
+    expect(pad(undefined)).toContain(String.raw`.md\:pr-\[40px\]`);
+    expect(compile).toHaveBeenCalledTimes(compiles + 1);
   });
 
   it("shows the px sides of the list of components drawn now, the nodes the same (#2158, C1)", () => {

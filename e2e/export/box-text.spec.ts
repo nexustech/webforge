@@ -18,7 +18,8 @@ import { readTexts } from "./text-reader.js";
 // of its choices, in the page's colours and Reversed. The section's text is Neutral's text colour,
 // for the overlay; a card, a question or a form's field is one of the page's surfaces, on which
 // that colour can't be read. And text on a Background someone chose, for a section or an element,
-// which takes the colour the theme pairs with it (#2974), its boxes the page's again.
+// which takes the colour the theme pairs with it, or one that reads on it (#2974), its boxes the
+// page's again.
 
 /** The boxes known to be on the page, so the walk can't pass by finding none. */
 const KNOWN_BOXES = [
@@ -110,7 +111,11 @@ test("keeps the text readable on a colour chosen for when it's hovered, and in t
   await openSite(page, GROUND_SITES[0], "hovered.html");
   for (const title of HOVERED) {
     const section = pageSection(page, title);
-    const background = () => section.evaluate((each) => getComputedStyle(each).backgroundColor);
+    const background = () =>
+      section.evaluate((each) => {
+        const { backgroundColor, backgroundImage } = getComputedStyle(each);
+        return `${backgroundColor} ${backgroundImage}`;
+      });
     const before = await background();
     await section.locator("h2").first().hover();
     await expect.poll(background, { message: title }).not.toBe(before);

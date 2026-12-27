@@ -76,6 +76,12 @@ describe("a button and a mark straight on a section", () => {
       {},
       { lookBackground: "base-200" },
       { lookBackground: "base-300/50" },
+      { lookBackground: "base-200/80" },
+      {
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "base-100",
+        lookGradientTo: "base-300",
+      },
       { lookColor: "accent" },
       { ...NEUTRAL_PICTURE, overlayColor: "base" },
     ]) {
@@ -124,7 +130,7 @@ describe("a button and a mark straight on a section", () => {
   });
 
   it("has a device's prefix on its hovered colours where it has one on those at rest", () => {
-    // A bare `hover:` comes before `md:` in the stylesheet, and would lose to it.
+    // So they're only where the Background they go with is, as the ones at rest are.
     const lookBackground = perDevice({ mobile: "default", desktop: "accent" });
     const page = section({ lookBackground, lookHoverColor: "primary" }, button());
     const added = ground(page);
@@ -160,6 +166,7 @@ describe("a button and a mark straight on a section", () => {
       const around = onEveryDevice({
         colour: "background",
         chosen: false,
+        under: "base-content",
         rest: texts,
         hovered: texts,
       });
@@ -183,8 +190,59 @@ describe("a button and a mark straight on a section", () => {
     const inside = (lookBackground: string) =>
       icon(section(BRAND, node("List", { icon: "check", lookBackground })));
     expect(inside("base-100")).toEqual(["text-primary"]);
-    // The section's shows through this one.
+    // The section's shows through these.
     expect(inside("base-100/20")).toEqual(["print:text-primary"]);
+    expect(inside("base-100/80")).toEqual(["print:text-primary"]);
+  });
+
+  it("are Brand on a see-through surface only where the page's own is all that's behind it", () => {
+    const own = (props: Props, lookBackground: string) =>
+      icon(section(props, node("List", { icon: "check", lookBackground })));
+    const gradient = { lookGradientDirection: "toRight" };
+    for (const surface of ["base-200/80", "base-200/20"]) {
+      for (const behind of [
+        BRAND,
+        NEUTRAL_PICTURE,
+        gradient,
+        { lookBackground: "accent/80" },
+        { colors: "inverse", lookBackground: "base-300/80" },
+      ]) {
+        expect(own(behind, surface), `${surface} on ${JSON.stringify(behind)}`).toEqual([
+          "print:text-primary",
+        ]);
+      }
+      for (const behind of [{}, { colors: "inverse" }, { lookBackground: "base-300/80" }]) {
+        expect(own(behind, surface), `${surface} on ${JSON.stringify(behind)}`).toEqual([
+          "text-primary",
+        ]);
+      }
+      // A Reversed section's own shows the page, in its own colours, through it.
+      const reversed = section({ colors: "inverse", lookBackground: surface }, button(), list());
+      expect(ground(reversed), surface).toEqual([
+        ON_GROUND_CLASS,
+        "[--wf-ink:var(--color-base-content)]",
+        "[--wf-paper:var(--color-base-100)]",
+      ]);
+      expect(icon(reversed), surface).toEqual(["print:text-primary"]);
+    }
+  });
+
+  it("go by both ends of a gradient, and by one too faint for the text to follow", () => {
+    const ends = (from: string, to: string) => ({
+      lookGradientDirection: "toRight",
+      lookGradientFrom: from,
+      lookGradientTo: to,
+    });
+    const page = section(ends("base-100", "primary-300"), button(), list());
+    expect(ground(page)).toEqual([
+      ON_GROUND_CLASS,
+      "[--wf-ink:var(--wf-on-base-100--primary-300)]",
+      "[--wf-paper:var(--color-base-100)]",
+    ]);
+    expect(icon(page)).toEqual(["print:text-primary"]);
+    expect(icon(section(ends("primary/20", "base-100/20"), list()))).toEqual([
+      "print:text-primary",
+    ]);
   });
 
   it("leave a Button's own colours alone, but for its focus ring", () => {

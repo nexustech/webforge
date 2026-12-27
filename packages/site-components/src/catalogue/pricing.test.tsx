@@ -349,8 +349,8 @@ describe("the Pricing section", () => {
   it("shows a note under the plans in either layout, and none when empty (#1591)", () => {
     for (const variant of ["cards", "list"]) {
       const items = [plan("one"), plan("two")];
-      const last = (note: string | undefined) =>
-        pageOf(render({ variant, items, note })).querySelector(".site-pricing > div")
+      const last = (planNote: string | undefined) =>
+        pageOf(render({ variant, items, planNote })).querySelector(".site-pricing > div")
           ?.lastElementChild;
 
       expect(last("Prices include VAT.")?.tagName, variant).toBe("P");

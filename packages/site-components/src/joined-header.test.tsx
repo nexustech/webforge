@@ -1,5 +1,6 @@
 import { INVERSE_THEME, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { textsOf } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
@@ -132,6 +133,42 @@ describe("joinedHeaderOf (HH-1)", () => {
     expect(joinedHeaderOf({ header: [header()], content: [bare] }, library)).toBeUndefined();
   });
 
+  it("keeps the Header's band over an inset image, which the page's colour shows round (#1588)", () => {
+    expect(joined([header()], [hero({ imageFit: "inset" })])).toBeUndefined();
+    expect(joined([header()], [hero({ imageFit: "edge" })])?.section).toBe("hero");
+    // A card only behind the text: kept from there, it changes nothing beside it.
+    expect(joined([header()], [hero({ variant: "split", imageFit: "inset" })])?.grounds).toEqual([
+      "base-200",
+    ]);
+    // On a colour of its own the Header joins it, on that colour and never the overlay's.
+    expect(joined([header()], [hero({ imageFit: "inset", colors: "inverse" })])).toEqual({
+      section: "hero",
+      inverse: true,
+      text: "",
+      around: PAGE_TEXT_KEY,
+      grounds: ["base-100"],
+    });
+    // On a Background the person chose, which shows round the card, in the text that goes with it
+    // (#2974). The image to the edges covers it, and so does the overlay where no image is set.
+    const chosen = { lookBackground: "primary" };
+    const onChosen = joined([header()], [hero({ ...chosen, imageFit: "inset" })]);
+    expect(onChosen?.text).toBe("text-primary-content!");
+    expect(onChosen?.grounds).toEqual(["primary"]);
+    // Its button too, which is above the card (#2979).
+    expect(textsOf(onChosen?.around ?? "").desktop.rest.on).toBe("primary");
+    for (const covered of [{ imageFit: "edge" }, { imageFit: "inset", image: undefined }]) {
+      expect(joined([header()], [hero({ ...chosen, ...covered })])?.text).toBe(
+        "text-neutral-content",
+      );
+    }
+    // Under the Header's band, Whole screen leaves its room.
+    const regions = {
+      header: [header()],
+      content: [hero({ imageFit: "inset", height: "screen" })],
+    };
+    expect(belowHeaderOf(regions, siteLibrary)).toBe("hero");
+  });
+
   it("takes a section's background picture's overlay colour, and the person's Colour per device", () => {
     expect(
       joined(
@@ -167,6 +204,16 @@ describe("a Header joined to its first section, drawn (HH-1)", () => {
     const section = page.querySelector("main section");
     expect(section?.className).toContain("pt-[calc(var(--wf-header-h)+var(--spacing)*16)]");
     expect(section?.className).toContain("pb-16");
+  });
+
+  it("starts an image that fills its half below the Header joined to it (#1587)", () => {
+    const half = { variant: "split", imageFit: "half" };
+    const classes = (background: string) =>
+      rendered([header({ background })], [hero(half)]).querySelector("main img")?.className;
+    expect(classes("section")).toContain("md:top-(--wf-header-h)");
+    expect(classes("own")).toContain("md:top-0");
+    const section = rendered([header()], [hero(half)]).querySelector("main section");
+    expect(section?.className).toContain("pt-(--wf-header-h)");
   });
 
   it("shrinks its bar at a capped width, solid once scrolled, as a Header with its own does", () => {

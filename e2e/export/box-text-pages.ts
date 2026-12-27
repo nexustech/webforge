@@ -183,11 +183,27 @@ export function everythingOverAPicture(components: Components, phoneOnlyTitle: s
 /** The Backgrounds a theme has a text colour for, the main colour apart. */
 const OTHER_GROUNDS = ["secondary", "accent", "neutral", "base-300"] as const;
 
+/** The id and colour of the person's own colour in the walk's theme: one no theme colour reads on. */
+export const OWN_COLOUR = { id: "sky", name: "Sky", color: { l: 0.57, c: 0.2, h: 259 } } as const;
+
+/** Those with none: a pale shade and a dark one, one of the person's own, another colour. */
+const UNPAIRED = ["primary-200", "accent-800", `own-${OWN_COLOUR.id}`, "[#1f6feb]"] as const;
+
+/** A gradient's `end` that is pale on a phone and dark on a computer. */
+const byDevice = (end: "lookGradientFrom" | "lookGradientTo"): Props => ({
+  [end]: { $responsive: { mobile: "primary-100", desktop: "primary-900" } },
+});
+
+/** A gradient, from Brand to Accent as it starts. */
+const GRADIENT = { lookGradientDirection: "toRight" } as const;
+
 /**
  * The pages of text on a Background someone chose (#2974), by path, in the page's colours and
  * Reversed:
  * - `index`: everything on the main colour, with each choice;
  * - `grounds`: everything as it's placed, on each other colour with a text colour of its own;
+ * - `shades`: everything as it's placed, on a pale shade and on a gradient, and text on each other
+ *   one the theme has no text colour for;
  * - `elements`: every element with such a Background of its own, in a section on the page's colour,
  *   on the main one and over a picture;
  * - `hovered`: a section titled each of `hovered`, whose Background changes when it's hovered;
@@ -196,18 +212,18 @@ const OTHER_GROUNDS = ["secondary", "accent", "neutral", "base-300"] as const;
  */
 export function everythingOnBackgrounds(
   components: Components,
-  hovered: readonly [string, string],
+  hovered: readonly [string, string, string],
   classes: readonly string[],
   unfilled: string,
 ): Readonly<Record<string, NodeDoc[]>> {
   const both = (make: (colors: (typeof BOTH_COLOURS)[number]) => NodeDoc[]) =>
     BOTH_COLOURS.flatMap(make);
-  const [toMain, fromMain] = hovered;
-  const turning = (title: string, lookBackground: string, lookHoverColor: string): NodeDoc => ({
+  const [toMain, fromMain, toShade] = hovered;
+  const turning = (title: string, ground: Props, lookHoverColor: string): NodeDoc => ({
     type: "Section",
     props: {
       id: "",
-      lookBackground,
+      ...ground,
       lookHoverColor,
       content: [
         { type: "Heading", props: { ...components.Heading?.defaults, id: "", text: title } },
@@ -222,7 +238,7 @@ export function everythingOnBackgrounds(
     },
   });
   // The library's own texts hold no link.
-  const linked = (lookBackground: string): NodeDoc[] =>
+  const linked = (ground: Props): NodeDoc[] =>
     both((colors) => [
       {
         type: "TextSection",
@@ -230,7 +246,7 @@ export function everythingOnBackgrounds(
           ...components.TextSection?.defaults,
           id: "",
           colors,
-          lookBackground,
+          ...ground,
           text: '<p>See <a href="#">what is in the oven</a>.</p>',
         },
       },
@@ -242,7 +258,7 @@ export function everythingOnBackgrounds(
     ),
     grounds: withIds(
       [
-        ...["primary", ...OTHER_GROUNDS].flatMap(linked),
+        ...["primary", ...OTHER_GROUNDS].flatMap((lookBackground) => linked({ lookBackground })),
         ...OTHER_GROUNDS.flatMap((lookBackground) =>
           both((colors) =>
             everythingOn(components, { lookBackground }, { colors, choices: false }),
@@ -251,9 +267,19 @@ export function everythingOnBackgrounds(
       ],
       "ground",
     ),
+    shades: withIds(
+      [
+        ...UNPAIRED.flatMap((lookBackground) => linked({ lookBackground })),
+        ...linked(GRADIENT),
+        ...[{ lookBackground: UNPAIRED[0] }, GRADIENT].flatMap((ground) =>
+          both((colors) => everythingOn(components, ground, { colors, choices: false })),
+        ),
+      ],
+      "shade",
+    ),
     elements: withIds(
       [{ lookBackground: "base-100" }, { lookBackground: "primary" }, PICTURE].flatMap((ground) =>
-        ["base-200", "primary", "accent"].flatMap((lookBackground) =>
+        ["base-200", "primary", "accent", UNPAIRED[0]].flatMap((lookBackground) =>
           both((colors) =>
             everythingOn(components, ground, { colors, choices: false, own: { lookBackground } }),
           ),
@@ -262,7 +288,16 @@ export function everythingOnBackgrounds(
       "own",
     ),
     hovered: withIds(
-      [turning(toMain, "base-100", "primary"), turning(fromMain, "primary", "base-200")],
+      [
+        turning(toMain, { lookBackground: "base-100" }, "primary"),
+        turning(fromMain, { lookBackground: "primary" }, "base-200"),
+        // Its text at rest differs by device, which the one when hovered has to win over.
+        turning(
+          toShade,
+          { ...GRADIENT, ...byDevice("lookGradientFrom"), ...byDevice("lookGradientTo") },
+          UNPAIRED[0],
+        ),
+      ],
       "hover",
     ),
     styled: withIds(
@@ -294,7 +329,10 @@ const LINK = { kind: "url", href: "https://example.com/" } as const;
 /**
  * Every kind of button and mark (#2979), in the page's colours and Reversed: on each Background with
  * a text colour, and over a picture with a Neutral overlay; on a faint one, in the page's; then two
- * sections whose Background changes when hovered, one with another on a computer alone. The first section is on the main colour, for a Header joined to it.
+ * sections whose Background changes when hovered, one with another on a computer alone. Between them,
+ * on colours the theme has no text colour for, on see-through surfaces of the page over each kind of
+ * ground, and in a Hero over an inset image. The first section is on the main colour, for a Header
+ * joined to it.
  */
 export function buttonsAndMarks(
   components: Components,
@@ -360,6 +398,38 @@ export function buttonsAndMarks(
           }),
         ]),
   ];
+  /** Two that hold a mark and a button, on a Background of their own, and the buttons beside them. */
+  const holding = (lookBackground: string): NodeDoc[] => [
+    withProps(list, { lookBackground }),
+    made("Form", { lookBackground }),
+  ];
+  const few = (ground: Props, content = [list, ...buttons, made("Form")]) =>
+    made("Section", { ...ground, content });
+  const pale = { ...GRADIENT, lookGradientFrom: "primary-200", lookGradientTo: "accent-200" };
+  const overAnImage = (overlayColor: string) =>
+    made("Hero", {
+      variant: "background",
+      imageFit: "inset",
+      image: { mediaId: "hero-photo" },
+      overlay: "60",
+      overlayColor,
+      lookBackground: "primary",
+      buttonLink: LINK,
+      secondButtonLabel: "See the menu",
+      secondButtonLink: LINK,
+    });
+  const uneven = BOTH_COLOURS.flatMap((colors) =>
+    [
+      ...[...UNPAIRED.map((lookBackground) => ({ lookBackground })), GRADIENT, pale].map((ground) =>
+        few(ground),
+      ),
+      few({ lookBackground: "base-200/80" }),
+      ...[{ lookBackground: "primary" }, PICTURE, pale].flatMap((ground) =>
+        ["base-200/80", "base-200/20"].map((surface) => few(ground, holding(surface))),
+      ),
+      ...["neutral", "base"].map(overAnImage),
+    ].map((each) => withProps(each, { colors })),
+  );
   const grounds: readonly Props[] = [
     ...["primary", ...OTHER_GROUNDS].map((lookBackground) => ({ lookBackground })),
     PICTURE,
@@ -370,6 +440,7 @@ export function buttonsAndMarks(
         grounds.flatMap((ground) => on(ground).map((each) => withProps(each, { colors }))),
       ),
       ...on({ lookBackground: FAINT }),
+      ...uneven,
       ...[
         { text: plain, look: {} },
         {

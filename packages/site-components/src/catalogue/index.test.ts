@@ -1,5 +1,8 @@
+import { type NodeDoc, RESERVED_NODE_PROPS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
+import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary, starterLayout, starterNotFoundPage, starterPage } from "./index.js";
 
 describe("siteLibrary", () => {
@@ -24,6 +27,25 @@ describe("siteLibrary", () => {
       Carousel: "Carousel",
       CarouselSlide: "Slide",
     });
+  });
+
+  // What every element keeps of its own isn't a component's to use: Pricing's line of text called
+  // `note` published the person's private note on the section (#3010).
+  it("names no field after what every element keeps for itself", () => {
+    expect([...RESERVED_NODE_PROPS]).toContain("note");
+    for (const [type, def] of Object.entries(siteLibrary.components)) {
+      const taken = Object.keys(def.fields).filter((name) => RESERVED_NODE_PROPS.has(name));
+      expect(taken, type).toEqual([]);
+    }
+  });
+
+  it("draws no element's private note", () => {
+    const note = "Swap this photo before launch";
+    for (const [type, def] of Object.entries(siteLibrary.components)) {
+      const node: NodeDoc = { type, props: { ...def.defaults, id: "noted", note } };
+      const html = renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT);
+      expect(html, type).not.toContain(note);
+    }
   });
 
   it("only lets slots hold components that exist", () => {

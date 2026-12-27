@@ -55,7 +55,8 @@ export const NotTurning: Story = section({ variant: "list" }, [{}, {}, {}]);
 export const LongText: Story = section({}, [
   {
     title: "Sourdough, rye and everything else that takes us all night",
-    note: "From £2.50 for a small loaf to £6.75 for one that feeds the whole family until Sunday",
+    smallNote:
+      "From £2.50 for a small loaf to £6.75 for one that feeds the whole family until Sunday",
   },
   {},
   {},
@@ -69,7 +70,7 @@ export const RightToLeft: Story = {
       ["לחם", "עוגות", "מאפים"].map((title) => ({
         title,
         text: '<p>נאפה בכל בוקר. <a href="https://example.com/">לתפריט</a>.</p>',
-        note: "החל מ־10 ש״ח",
+        smallNote: "החל מ־10 ש״ח",
       })),
     ).args,
     dir: "rtl",

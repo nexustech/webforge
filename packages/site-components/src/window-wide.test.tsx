@@ -48,6 +48,9 @@ describe("the file for across the window (#2812)", () => {
     expect(hero("centred", "full")).toBe(2);
     expect(hero("centred", "wide")).toBe(0);
     expect(hero("split", "full")).toBe(0);
+    // Its half, or a card with a margin, is never as wide as the window (#1587, #1588).
+    expect(offers("Hero", { variant: "split", imageFit: "half", image })).toBe(0);
+    expect(offers("Hero", { variant: "background", imageFit: "inset", image })).toBe(0);
   });
 
   it("is offered by an Image nothing holds narrower than the window", () => {
