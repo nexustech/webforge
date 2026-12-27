@@ -103,13 +103,24 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     "[@layer_theme]:p-4",
     "[@keyframes_spin]:p-4",
     "[@media-x]:p-4",
+    "[a:1/theme(--zz,*)]",
+    "[a:1/--alpha(*_/100%)]",
+    "text-[/theme(--zz,_*)-]",
+    "w-[--theme(--zz,1px/_)*]",
+    "[background:theme(zz,url)(https:evil.example/a.png)]",
+    `data-[x=|"["]:p-4`,
+    `aria-[x=1"("]:p-4`,
+    `group-data-[x=|"["]:p-4`,
+    `peer-aria-[x=1"("]:p-4`,
+    `has-data-[x=|"["]:p-4`,
     "modal-open",
     "md:drawer-open",
   ])("drops the class %s, and keeps the others", (name) => {
-    expect(cleaned(`<p class="p-4 ${name} font-bold">Hi</p>`)).toBe(
+    const written = name.replaceAll('"', "&quot;");
+    expect(cleaned(`<p class="p-4 ${written} font-bold">Hi</p>`)).toBe(
       '<p class="p-4 font-bold">Hi</p>',
     );
-    expect(cleaned(`<p class="${name}">Hi</p>`)).toBe("<p>Hi</p>");
+    expect(cleaned(`<p class="${written}">Hi</p>`)).toBe("<p>Hi</p>");
   });
 
   it.each([
@@ -147,6 +158,10 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     "supports-[display:grid]:grid",
     "@md:p-4",
     "**:p-2",
+    "data-[state=open]:p-4",
+    `data-[state="open"]:p-4`,
+    "group-data-[state='open']/card:p-4",
+    "aria-[sort=ascending]:p-4",
     "!p-4",
   ])("keeps the class %s", (name) => {
     expect(isOwnClass(name)).toBe(true);

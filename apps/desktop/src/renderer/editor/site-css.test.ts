@@ -1056,8 +1056,11 @@ describe("the classes in what the site's own components drew (C4)", () => {
 
     drawn.setState(["own-one", "own-two"], true);
     expect(compile).toHaveBeenCalledTimes(compiles + 1);
-    const asked = compile.mock.lastCall?.[0].candidates;
-    expect(asked).toEqual(expect.arrayContaining(["own-one", "own-two", "site-section"]));
+    // Sent apart from the site's, as the compile checks each of them first (#2163).
+    expect(compile.mock.lastCall?.[0]).toMatchObject({
+      candidates: expect.arrayContaining(["site-section"]),
+      ownCandidates: ["own-one", "own-two"],
+    });
     expect(renderNodesToHtml).not.toHaveBeenCalled();
     expect(styledWith.mock.lastCall?.[0].has("own-two")).toBe(false);
     await reply(compiles);
@@ -1067,7 +1070,7 @@ describe("the classes in what the site's own components drew (C4)", () => {
     edit("Changed the theme", (draft) => {
       draft.theme.preset = "other";
     });
-    expect(compile.mock.lastCall?.[0].candidates).toContain("own-two");
+    expect(compile.mock.lastCall?.[0].ownCandidates).toContain("own-two");
   });
 
   it("that come during a compile are compiled together once it ends, however it does", async () => {
@@ -1083,7 +1086,7 @@ describe("the classes in what the site's own components drew (C4)", () => {
     expect(compile).toHaveBeenCalledTimes(compiles + 1);
     await reply(compiles);
     expect(compile).toHaveBeenCalledTimes(compiles + 2);
-    expect(compile.mock.lastCall?.[0].candidates).toContain("own-4");
+    expect(compile.mock.lastCall?.[0].ownCandidates).toContain("own-4");
     await reply(compiles + 1);
     expect(compile).toHaveBeenCalledTimes(compiles + 2);
 
@@ -1104,7 +1107,7 @@ describe("the classes in what the site's own components drew (C4)", () => {
       if (node !== undefined) node.props.advanced = { className: long("adv") };
     });
     const request = compile.mock.lastCall?.[0];
-    expect(request?.candidates).toContain("own-one");
+    expect(request?.ownCandidates).toEqual(["own-one"]);
     expect(canvasChannels.compileCss.request.safeParse([request]).success).toBe(true);
   });
 

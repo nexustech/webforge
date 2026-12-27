@@ -2,16 +2,27 @@ import { DEFAULT_THEME } from "@webforge/model";
 import { isOwnClass, PAGE_CLASSES } from "@webforge/site-components/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ClassCatalogue, loadClassCatalogue } from "../src/class-catalogue.js";
+import { buildSiteCss, siteStylesheetSource, tailwindLoaders } from "../src/css.js";
 import { loadNodeResources } from "../src/node-resources.js";
+import { createOwnClassGate, type OwnClassGate } from "../src/own-class-gate.js";
+import type { PipelineResources } from "../src/resources.js";
 
 // A class in what a site's own component drew styles only the component (#2163, ADR 0028 point 7).
 // Checked on the CSS the classes compile to, so an upgrade of Tailwind or daisyUI that changes what
 // one does fails here.
 
+let resources: PipelineResources;
 let catalogue: ClassCatalogue;
+let gate: OwnClassGate;
+
+const OPTIONS = { theme: DEFAULT_THEME, candidates: ["p-4", "btn"], fontsUrl: "" };
+/** Those of `names` the stylesheet's own check lets through, whatever `isOwnClass` says. */
+const allowed = (names: readonly string[]) => gate.allowed(siteStylesheetSource(OPTIONS), names);
 
 beforeAll(async () => {
-  catalogue = await loadClassCatalogue(await loadNodeResources(), DEFAULT_THEME);
+  resources = await loadNodeResources();
+  catalogue = await loadClassCatalogue(resources, DEFAULT_THEME);
+  gate = createOwnClassGate(tailwindLoaders(resources));
 });
 
 /** `text` split at each `at` outside brackets, an escaped character never one. */
@@ -122,7 +133,7 @@ describe("a class in a component's drawing (#2163)", () => {
     expect(refused).toEqual([]);
   });
 
-  it.each([
+  const REACHES_PAGE = [
     "[&,body]:hidden",
     "[&,:root]:hidden",
     "[&_a,body]:hidden",
@@ -157,13 +168,16 @@ describe("a class in a component's drawing (#2163)", () => {
     "[@media_print]:[&,body:has(&)]:hidden",
     "[&_a,:not(&)]:hidden",
     "[&:hover,_:not(&)]:hidden",
-  ])("is refused, or styles nothing but the component: %s", (name) => {
+  ];
+  it.each(REACHES_PAGE)("is refused, or styles nothing but the component: %s", async (name) => {
     const [css = ""] = cssOf([name]);
 
     expect(isOwnClass(name) && stylesPage(css)).toBe(false);
+    // The stylesheet's own check finds it too, by what it compiles to alone.
+    if (stylesPage(css)) expect(await allowed([name])).toEqual([]);
   });
 
-  it.each([
+  const LEFT_OPEN = [
     "[color:red/*]",
     "w-[1px/*]",
     "[@media/*]:p-4",
@@ -177,10 +191,119 @@ describe("a class in a component's drawing (#2163)", () => {
     "content-['/*']",
     "[&[title='/*']]:p-4",
     "p-4/[/*]",
-  ])("is refused, or leaves the rest of the stylesheet as it is: %s", (name) => {
-    const [css = ""] = cssOf([name]);
+    // Put together by Tailwind's functions, or by the quotes it adds.
+    "[a:1/theme(--zz,*)]",
+    "[a:1/--alpha(*_/100%)]",
+    "text-[/theme(--zz,_*)-]",
+    "w-[--theme(--zz,1px/_)*]",
+    `data-[x=|"["]:p-4`,
+    `aria-[x=1"("]:p-4`,
+    `group-data-[x=|"["]:p-4`,
+    `peer-aria-[x=1"("]:p-4`,
+    `has-data-[x=|"["]:p-4`,
+  ];
+  it.each(LEFT_OPEN)(
+    "is refused, or leaves the rest of the stylesheet as it is: %s",
+    async (name) => {
+      const [css = ""] = cssOf([name]);
 
-    expect(isOwnClass(name) && !isClosed(css)).toBe(false);
+      expect(isOwnClass(name) && !isClosed(css)).toBe(false);
+      if (!isClosed(css)) expect(await allowed([name])).toEqual([]);
+    },
+  );
+
+  const LOADS = [
+    "bg-[url(https://x.example/a.png)]",
+    "bg-[url(data:image/png,AA)]",
+    "[--x:url(a)]",
+    "[background:src('a')]",
+    "bg-[image-set('a.png'_1x)]",
+    "[background:-webkit-image-set('a.png'_1x)]",
+    String.raw`[background:u\72l(a)]`,
+    "[background:theme(zz,url)(https:evil.example/a.png)]",
+    "[background:--theme(--zz,ima)ge-set('https:evil.example/a.png'_1x)]",
+    "[@supports(background:url(a))]:p-4",
+  ];
+  it.each(LOADS)("is refused by what it compiles to when it names an address: %s", async (name) => {
+    expect(await allowed([name])).toEqual([]);
+  });
+
+  it("changes nothing else in the stylesheet it joins, however many are refused", async () => {
+    const refused = [...REACHES_PAGE, ...LEFT_OPEN, ...LOADS, ...PAGE_CLASSES];
+    const kept = await allowed(refused);
+    const css = await buildSiteCss(resources, { ...OPTIONS, ownCandidates: refused });
+
+    // Those let through are harmless ones, and the sheet is what it is with them alone.
+    expect(kept.length).toBeLessThan(refused.length / 3);
+    expect(css).toBe(
+      await buildSiteCss(resources, { ...OPTIONS, candidates: [...OPTIONS.candidates, ...kept] }),
+    );
+    expect(isClosed(css)).toBe(true);
+    expect(css).not.toMatch(/evil\.example|x\.example/);
+  });
+
+  it("stays in the stylesheet where the site's own pages have it too", async () => {
+    const page = "bg-[url(https://x.example/a.png)]";
+    const options = { ...OPTIONS, candidates: [page] };
+
+    expect(await buildSiteCss(resources, { ...options, ownCandidates: [page] })).toBe(
+      await buildSiteCss(resources, options),
+    );
+  });
+
+  it("is let through by what it compiles to for every kind a component is likely to use", async () => {
+    const named = catalogue.classes.filter((name) => /^[a-z]+(?:-[a-z]+)*$/.test(name));
+    const written = [
+      "hover:bg-primary/50",
+      "[&_a]:underline",
+      "[&>*:first-child]:p-2",
+      "[&_h2,&_h3]:font-bold",
+      "md:[&:hover]:p-2",
+      "[@media(width>1px)]:p-2",
+      "[color:red]",
+      "[--gap:1rem]",
+      "w-[calc(100%-1rem)]",
+      "group-hover/card:p-4",
+      "before:content-['→']",
+      "bg-black/[0.35]",
+      "bg-(--card-colour)",
+      "bg-[#ff0]",
+      "grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
+      "[@supports(display:grid)]:grid",
+      "@md:p-4",
+      "**:p-2",
+      "p-4!",
+      "data-[state='open']:p-4",
+      "aria-[sort=ascending]:p-4",
+      "in-[.dark]:p-4",
+      "not-[.a]:p-4",
+      "shadow-[0_1px_2px_#000]",
+      "md:max-lg:-translate-x-[13px]",
+    ];
+    const left = new Set(await allowed([...named, ...written]));
+
+    const refused = [...named, ...written].filter((name) => !left.has(name));
+    expect(new Set(refused)).toEqual(PAGE_CLASSES);
+  });
+
+  it("is compiled once: asked about again, its answer is the one kept", async () => {
+    let loads = 0;
+    const loaders = tailwindLoaders(resources);
+    const counted = createOwnClassGate({
+      ...loaders,
+      loadModule: (id, base) => {
+        loads += 1;
+        return loaders.loadModule(id, base);
+      },
+    });
+    const source = siteStylesheetSource(OPTIONS);
+
+    expect(await counted.allowed(source, [])).toEqual([]);
+    expect(loads).toBe(0);
+    expect(await counted.allowed(source, ["p-4", "[color:red/*]", "p-4"])).toEqual(["p-4", "p-4"]);
+    const once = loads;
+    expect(await counted.allowed(source, ["[color:red/*]", "p-2"])).toEqual(["p-2"]);
+    expect(loads).toBe(once);
   });
 
   it("would switch off the rules after it in the ways refused, so that check isn't empty", () => {

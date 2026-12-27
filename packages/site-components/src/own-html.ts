@@ -32,6 +32,18 @@ const CLASS_TEXT = /^(?:[\w\u0080-\uffff\-:.%!@#&*+~>=<,()[\]'"$^|?]|(?<!\*)\/(?
 /** What a class that is written so can still load something by: a function that takes an address. */
 const LOADING_CLASS = /(?:url|src|image)\(|image-set|expression\(/i;
 
+/**
+ * Tailwind's functions that put a value together as it compiles, so what a class comes to isn't
+ * what it says: `[a:1/theme(--x,*)]` opens a comment.
+ */
+const MADE_UP = /(?:theme|--alpha)\(/i;
+
+/** A `data-[…]` or `aria-[…]` in a variant, whose value Tailwind may put in quotes of its own. */
+const ATTRIBUTE_VARIANT = /(?:^|-)(?:data|aria)-\[(.*)\](?:\/[\w-]+)?$/;
+
+/** What's in one with a quote in it: a name, and the whole value in the quotes. */
+const QUOTED_VALUE = /^[\w-]+[~|^$*]?=(["'])[^"']*\1$/;
+
 /** The at-rules a class's variant in brackets may be: conditions, which style nothing themselves. */
 const CONDITION = /^\[@(?:media|supports|container|starting-style)(?![a-z-])/;
 
@@ -78,6 +90,8 @@ function partsOf(name: string, separator: ":" | ","): string[] | undefined {
  * `[body:has(&)]:hidden` would hide the page, and so would `[&,body:has(&)]:hidden`.
  */
 function isOwnVariant(part: string): boolean {
+  const attribute = ATTRIBUTE_VARIANT.exec(part)?.[1] ?? "";
+  if (/["']/.test(attribute) && !QUOTED_VALUE.test(attribute)) return false;
   if (!part.startsWith("[")) return true;
   if (part.startsWith("[@")) return CONDITION.test(part);
   const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), ",") : undefined;
@@ -87,10 +101,15 @@ function isOwnVariant(part: string): boolean {
 
 /**
  * Whether a component may have the class `name`: one that loads nothing, leaves the rest of the
- * stylesheet as it is, and styles only what has it and what's in it.
+ * stylesheet as it is, and styles only what has it and what's in it. It's the first of two checks,
+ * on how it's written: the stylesheet's own (`createOwnClassGate` in the pipeline) is on what it
+ * compiles to.
  */
 export function isOwnClass(name: string): boolean {
-  const parts = CLASS_TEXT.test(name) && !LOADING_CLASS.test(name) ? partsOf(name, ":") : undefined;
+  const parts =
+    CLASS_TEXT.test(name) && !LOADING_CLASS.test(name) && !MADE_UP.test(name)
+      ? partsOf(name, ":")
+      : undefined;
   if (parts === undefined) return false;
   const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
   return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
