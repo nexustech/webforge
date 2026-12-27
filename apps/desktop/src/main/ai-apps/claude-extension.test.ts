@@ -230,14 +230,15 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
     "connects Claude to Webforge once installed, with no key, however long after it was added (AIA-19)",
     async () => {
       // AI apps as main keeps them, at a time the test moves on.
-      const store = appsDir();
+      const folder = appsDir();
       let time = PAIRED_AT;
+      const store = createJsonStore(join(folder, "ai-apps.json"), aiAppsFileSchema, {
+        empty: NO_AI_APPS,
+        onDamaged: "move-aside",
+      });
       const apps = createAiApps(
-        createJsonStore(join(store, "ai-apps.json"), aiAppsFileSchema, {
-          empty: NO_AI_APPS,
-          onDamaged: "move-aside",
-        }),
-        createCredentialStore(join(store, "credentials.json"), reversingCipher()),
+        store,
+        createCredentialStore(join(folder, "credentials.json"), reversingCipher()),
         () => time,
       );
       const pairing = await apps.add("Claude Desktop", "claude");
@@ -258,6 +259,9 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
             data: {},
           })),
       });
+      // Nothing waits for the write a connection starts, and the apps list has it before the file
+      // does: its folder isn't removed under it (#2767). Runs once the client and listener close.
+      cleanups.push(() => store.idle());
       cleanups.push(() => listener.close());
 
       // Installed 6 minutes after it was added: once past the time a key waited (#2651).

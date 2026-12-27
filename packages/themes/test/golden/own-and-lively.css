@@ -191,6 +191,7 @@
   --color-error-900: var(--wf-color-error-900);
   --color-error-950: var(--wf-color-error-950);
   --color-own-sky: var(--wf-color-own-sky);
+  --background-color-own-sky: var(--wf-ground-own-sky);
   --color-own-sky-50: var(--wf-color-own-sky-50);
   --color-own-sky-100: var(--wf-color-own-sky-100);
   --color-own-sky-200: var(--wf-color-own-sky-200);
@@ -203,6 +204,7 @@
   --color-own-sky-900: var(--wf-color-own-sky-900);
   --color-own-sky-950: var(--wf-color-own-sky-950);
   --color-own-moss: var(--wf-color-own-moss);
+  --background-color-own-moss: var(--wf-ground-own-moss);
   --color-own-moss-50: var(--wf-color-own-moss-50);
   --color-own-moss-100: var(--wf-color-own-moss-100);
   --color-own-moss-200: var(--wf-color-own-moss-200);
@@ -314,6 +316,7 @@
   --wf-color-error-900: oklch(31% 0.1455 13.428);
   --wf-color-error-950: oklch(23% 0.1164 13.428);
   --wf-color-own-sky: oklch(62% 0.14 240);
+  --wf-ground-own-sky: oklch(62% 0.14 240);
   --wf-color-own-sky-50: oklch(97% 0.035 240);
   --wf-color-own-sky-100: oklch(94% 0.056 240);
   --wf-color-own-sky-200: oklch(88% 0.084 240);
@@ -326,6 +329,7 @@
   --wf-color-own-sky-900: oklch(31% 0.105 240);
   --wf-color-own-sky-950: oklch(23% 0.084 240);
   --wf-color-own-moss: oklch(45% 0.09 140);
+  --wf-ground-own-moss: oklch(45% 0.09 140);
   --wf-color-own-moss-50: oklch(97% 0.0225 140);
   --wf-color-own-moss-100: oklch(94% 0.036 140);
   --wf-color-own-moss-200: oklch(88% 0.054 140);

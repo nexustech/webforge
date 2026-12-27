@@ -105,7 +105,7 @@ wforge/
 │   ├── history/                 History Manager: transactions, coalescing, labels, selection restore
 │   ├── storage/                 .wforge SQLite store: blobs, documents, versions, GC, backup
 │   ├── engine/                  CanvasEngine interface + Puck implementation (only place Puck is imported)
-│   ├── commands/                Typed queries and commands for AI apps (F-AI-1) and the built-in assistant (6.9a–d), over model + history
+│   ├── commands/                Typed queries and commands for AI apps (F-AI-1) and the built-in assistant (6.9a–e), over model + history
 │   ├── errors/                  WebforgeError (a code, never shown) and errorCode, what a log may say about an error
 │   ├── mcp-bridge/              Small stdio bridge to the local MCP server, for AI apps that speak only stdio (ADR 0021)
 │   ├── component/               What a site's own components import: defineCustomComponent, RichText and their types (ADR 0028)
@@ -128,7 +128,7 @@ wforge/
 **Dependency rules** (enforced with dependency-cruiser):
 
 - `model`, `history`, `storage`, `pipeline`, `publish` are **framework-free** (no React), except `pipeline` rendering through `site-components`.
-- **Only `engine` imports Puck.** Only `editor-ui` and `apps/desktop/renderer` import shadcn/ui.
+- **Only `engine` imports Puck.** Only `editor-ui` and `apps/desktop/src/renderer` import shadcn/ui.
 - Renderer code never imports Node built-ins; main-process code never imports React.
 - `component` imports nothing but React, and only the hidden view that draws a site's own components loads it.
 - `site-components` must not import editor code. Its output must render to static HTML.
@@ -291,7 +291,12 @@ function buildSite(
 // the publisher is created, never through D.
 interface Publisher<D> {
   test(dest: Omit<D, "site" | "replaceOtherSite">, signal?: AbortSignal): Promise<TestResult>;
-  publish(build: BuildOutput, dest: D, signal: AbortSignal): AsyncIterable<PublishEvent>;
+  publish(
+    build: BuildOutput,
+    dest: D,
+    signal: AbortSignal,
+    movedOn?: () => void,
+  ): AsyncIterable<PublishEvent>;
   verify?(published: PublishedEvent, dest: D, signal: AbortSignal): Promise<Verification>;
   restore?(version: string, dest: D, signal: AbortSignal): Promise<PublishedEvent | undefined>;
   // restore: puts a deploy the host still keeps back live, nothing sent (Netlify only, 4.2);
@@ -365,7 +370,7 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
   - Main checks every request against the `ai` domain's zod contract before forwarding it, with a cap on its size, and lets only a few wait at once: one command per app. The others are answered `invalid` or `busy` straight away (S21).
   - Site content goes only to the program that asks for it on this computer: the AI app the user added, or, under AIA-19's accepted risk, any other. Webforge itself sends nothing.
   - Tool calls are never logged with their content (same rule as crash reports).
-- **Assistant (designed in [ADR 0026](../docs/adr/0026-assistant.md), being built in 6.9a–d; AIA-6, AIA-7):**
+- **Assistant (designed in [ADR 0026](../docs/adr/0026-assistant.md), built in 6.9a–e; AIA-6, AIA-7):**
   - Off by default. Turning it on asks for the app's consent, which says what is sent, to whom and who pays. Each site then asks once more, the first time, unless the model runs on this computer. Both answers are remembered on this computer, never in the site file. _Turn off_ deletes the key.
   - The model is called from main, never the renderer, with `net.fetch`. The OpenRouter key (OAuth PKCE sign-in) or a named server's key lives in the OS keychain through the credential store, and never reaches the renderer.
   - OpenRouter requests ask for zero-data-retention endpoints that don't train (`provider.zdr`, `data_collection: "deny"`), unless the person allows others in _Advanced_, with a warning.
@@ -399,16 +404,16 @@ Republishing a version (4.6) is the same flow from step 2, starting from that ve
 
 ## 10. Performance targets
 
-| Metric                                      | Target                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------- |
-| Cold start to editable canvas (5-page site) | < 3 s on a mid-range laptop                                             |
-| Keystroke / drag to canvas update           | < 16 ms (no dropped frames)                                             |
-| CSS-only change → preview browser           | < 100 ms                                                                |
-| Page re-render in preview                   | < 200 ms                                                                |
-| Autosave commit                             | < 50 ms, off the UI thread                                              |
-| Full export, 20 pages, images cached        | < 5 s                                                                   |
-| A first unasked change applied (median)     | < 1 s, measured in CI; reported, not failed, until a week of CI medians |
-| Installer size                              | ≤ 150 MB (templates/fonts beyond the core set downloadable)             |
+| Metric                                      | Target                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cold start to editable canvas (5-page site) | < 3 s on a mid-range laptop                                                                                                                                                                                                                                                                                                                      |
+| Keystroke / drag to canvas update           | < 16 ms (no dropped frames)                                                                                                                                                                                                                                                                                                                      |
+| CSS-only change → preview browser           | < 100 ms                                                                                                                                                                                                                                                                                                                                         |
+| Page re-render in preview                   | < 200 ms                                                                                                                                                                                                                                                                                                                                         |
+| Autosave commit                             | < 50 ms, off the UI thread                                                                                                                                                                                                                                                                                                                       |
+| Full export, 20 pages, images cached        | < 5 s                                                                                                                                                                                                                                                                                                                                            |
+| A first unasked change applied (median)     | < 1 s, measured in CI; reported, not failed, until a week of CI medians                                                                                                                                                                                                                                                                          |
+| Installer size                              | ≤ 250 MB on Windows and macOS (product owner, 27 Dec 2026, for the Copilot runtime, [MVP §7](02-mvp-spec.md#7-open-items-to-confirm) item 110; CI's check holds them to 150 MB until [#2868](https://github.com/nexustech/webforge/issues/2868), which puts the runtime in, raises it). Templates and fonts beyond the core set are downloadable |
 
 On `pnpm e2e:perf`'s large page (225 elements), the keystroke and drag row is enforced as long tasks: none over 120 ms while typing and none over 250 ms while dragging, set from CI's Windows and macOS runners ([ADR 0007](../docs/adr/0007-large-page-performance.md)'s addenda, `e2e/perf/large-page.perf.ts`). The editor's own handlers still keep to 16 ms per keystroke. The budgets fail CI's Performance job on Windows; on macOS, whose runner's speed varies twofold, they're reported only (product owner, 14 Dec 2026, #2386; ADR 0007's last addendum).
 
@@ -458,4 +463,5 @@ The autosave commit's 50 ms is the whole commit on a person's machine. CI checks
 | ADR 0026     | The assistant: one OpenAI-compatible client in main, OpenRouter sign-in, consent, and the panel's contract (6.9a–d, PH6-5)                                                                                         | [ADR 0026](../docs/adr/0026-assistant.md)                                                                      |
 | ADR 0027     | Main's strings: a catalogue of its own, made from the keys it names                                                                                                                                                | [ADR 0027](../docs/adr/0027-main-strings.md)                                                                   |
 | ADR 0028     | Custom components: compiled by sucrase in a process of its own, drawn in a hidden view, descriptors kept in the site file so no draw blocks start-up; replaces "no runtime plugin loader"                          | [ADR 0028](../docs/adr/0028-custom-components.md)                                                              |
+| ADR 0029     | The storage writer builds a new site's file, documents included (amends ADR 0003 and 0013)                                                                                                                         | [ADR 0029](../docs/adr/0029-the-writer-builds-a-new-site.md)                                                   |
 | ADR 0030     | The assistant's Copilot provider: GitHub's runtime as a child process, given only our tools, and a reply's rules in one place for every engine (6.37)                                                              | [ADR 0030](../docs/adr/0030-copilot-runtime.md)                                                                |

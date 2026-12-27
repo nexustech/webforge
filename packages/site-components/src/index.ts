@@ -132,5 +132,5 @@ export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { withStoredComponents } from "./stored-component.js";
 export { drawnForBuild, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
-export { type ColourUse, colourUseOf } from "./text-colour-fields.js";
+export { type ColourUse, colourUseOf, isGroundField } from "./text-colour-fields.js";
 export { inheritedTextColour, itemClassGroups } from "./text-on-background.js";
