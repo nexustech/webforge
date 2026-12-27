@@ -14,6 +14,7 @@ import {
   createSite,
   DEFAULT_THEME,
   newSharedCopy,
+  ownDrawingKey,
   siteToSnapshot,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
@@ -24,6 +25,7 @@ import {
   withPngOrientation,
 } from "@webforge/model/testing";
 import {
+  drawnForBuild,
   siteLibrary,
   siteSnapshotFor,
   starterLayout,
@@ -1060,15 +1062,24 @@ describe("buildSite: checks (X5)", () => {
     expect(text(result, "index.html")).not.toContain("NoSuchComponent");
   });
 
-  it("leaves out a site's own component, not drawn yet, naming it once a page (C1)", async () => {
-    const library = withStoredComponents(siteLibrary, [
-      testComponent("pricecard0000000", { label: "Price card" }),
-      testComponent("badge00000000000", { label: "Badge" }),
-    ]);
+  it("shows what a site's own component drew, cleaned, and names once a page each left out, with why (C5)", async () => {
+    const card = testComponent("pricecard0000000", { label: "Price card" });
+    const badge = testComponent("badge00000000000", { label: "Badge" });
+    const library = withStoredComponents(
+      siteLibrary,
+      [card, badge],
+      drawnForBuild({
+        [ownDrawingKey(card, { text: "Cakes" })]: {
+          html: '<p class="text-[1.37rem]" onclick="x()">Fresh cakes</p><script>x()</script>',
+        },
+        [ownDrawingKey(badge, { text: "New" })]: { problem: "untrusted" },
+      }),
+    );
     const site = siteWith([
+      { type: "custom:pricecard0000000", props: { id: "shown", text: "Cakes" } },
       { type: "custom:pricecard0000000", props: { id: "p1" } },
       { type: "custom:pricecard0000000", props: { id: "p2" } },
-      { type: "custom:badge00000000000", props: { id: "b" } },
+      { type: "custom:badge00000000000", props: { id: "b", text: "New" } },
       { type: "NoSuchComponent", props: { id: "n" } },
       { type: "Heading", props: { id: "h", text: "Still here" } },
     ]);
@@ -1077,11 +1088,90 @@ describe("buildSite: checks (X5)", () => {
 
     expect(result.report.warnings).toEqual([
       { code: "item-left-out", page: "index", detail: "" },
-      { code: "item-not-ready", page: "index", detail: "Price card" },
-      { code: "item-not-ready", page: "index", detail: "Badge" },
+      { code: "item-nothing-shown", page: "index", detail: "Price card" },
+      { code: "item-untrusted", page: "index", detail: "Badge" },
     ]);
-    expect(text(result, "index.html")).toContain("Still here");
+    const page = text(result, "index.html");
+    expect(page).toContain("Still here");
+    expect(page).toContain('<p class="text-[1.37rem]">Fresh cakes</p>');
+    expect(page).not.toMatch(/onclick|x\(\)/);
+    // Its classes are compiled into the site's stylesheet, as the page's own are.
+    const sheet = [...result.files.keys()].find((path) => /^assets\/css\/site\./.test(path));
+    expect(text(result, sheet ?? "")).toContain("font-size: 1.37rem");
+    // And those that keep what it draws to its own place, as on the canvas.
+    expect(text(result, sheet ?? "")).toMatch(/contain: [^;]*layout|--tw-contain-layout: layout/);
+    expect(text(result, sheet ?? "")).toContain("overflow: clip");
+    expect(text(result, sheet ?? "")).toContain("overflow-clip-margin: 40px");
   });
+
+  it("writes no address for a component's empty link, and nothing for its deleted picture (#2163)", async () => {
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      fields: {
+        photo: { kind: "media", label: "Picture" },
+        more: { kind: "link", label: "Link" },
+      },
+      defaults: {},
+    });
+    const props = { photo: { mediaId: "gone", alt: "Our shop" } };
+    const library = withStoredComponents(
+      siteLibrary,
+      [card],
+      drawnForBuild({
+        [ownDrawingKey(card, props)]: {
+          html: '<p>Cakes</p><img data-wf-field="photo" class="h-40"><a data-wf-field="more">More</a>',
+        },
+      }),
+    );
+    const site = siteWith([{ type: card.type, props: { id: "card", ...props } }]);
+
+    const result = await buildSite(site, library, resources);
+
+    expect(text(result, "index.html")).toContain("<p>Cakes</p><a>More</a>");
+    expect(result.report.warnings).toContainEqual(
+      expect.objectContaining({ code: "missing-image", page: "index" }),
+    );
+  });
+
+  it(
+    "gives its stylesheet and its developer files no class of a component's that reaches past it (#2163)",
+    async () => {
+      // As the build would have it if nothing had checked the drawing before.
+      const card = testComponent("pricecard0000000", { label: "Price card" });
+      const named = "[a:1/theme(--zz,*)]";
+      const library = withStoredComponents(
+        siteLibrary,
+        [card],
+        drawnForBuild({
+          [ownDrawingKey(card, { text: "Cakes" })]: {
+            html: `<section class="pt-[13px]"><section class="pt-[14px] menu-open modal-open">In</section></section><p class="pt-[15px]">${named} mt-[16px]</p>`,
+          },
+        }),
+      );
+      const site = siteWith([
+        { type: "custom:pricecard0000000", props: { id: "shown", text: "Cakes" } },
+        { type: "CustomCode", props: { id: "code", code: '<p class="pt-[17px]">After</p>' } },
+      ]);
+
+      const result = await buildSite(site, library, resources, {
+        output: { developerFiles: true },
+      });
+
+      const sheet = [...result.files.keys()].find((path) => /^assets\/css\/site\./.test(path));
+      const css = text(result, sheet ?? "");
+      for (const size of [13, 14, 15, 17]) expect(css).toContain(`padding-top: ${size}px`);
+      expect(css).not.toContain("modal-open");
+      const input = text(result, "developer/input.css");
+      for (const size of [13, 14, 15, 17]) {
+        expect(input).toContain(`@source inline("pt-[${size}px]");`);
+      }
+      // Its words are never read as classes, which Tailwind does with a page's.
+      expect(input).not.toContain('@source "../**/*.html"');
+      for (const name of [named, "modal-open"]) expect(input).not.toContain(name);
+      expect(text(result, "developer/README.md")).toContain("doesn't read the pages");
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {
     // A PNG's first bytes claiming 30,000 × 30,000 pixels: the decoder never gets it.

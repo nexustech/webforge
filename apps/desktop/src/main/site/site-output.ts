@@ -7,6 +7,8 @@ import { type SiteContent, siteEvents } from "../../shared/ipc/site.js";
 import { SITE_PICTURE } from "../../shared/site-picture.js";
 import type { AppElectron } from "../app-parts.js";
 import { type CodeTrust, withTrustedCode } from "../code-trust.js";
+import type { ComponentDrawing } from "../component-view/component-drawing.js";
+import type { DrawForBuild } from "../component-view/site-drawings.js";
 import type { NativeDialogs } from "../dialogs.js";
 import { netlifyApiFor } from "../e2e-netlify.js";
 import { createExportFeature } from "../export/export-feature.js";
@@ -14,6 +16,7 @@ import { firstUse } from "../first-use.js";
 import { hasAddress, phoneAddressFor } from "../network-address.js";
 import type { PageCapture } from "../preview/page-capture.js";
 import { createPreviewBuilder } from "../preview/preview-builder.js";
+import { NotDrawnError } from "../preview/preview-deps.js";
 import {
   createPreview,
   type Preview,
@@ -56,6 +59,8 @@ export type SiteOutputDeps = {
   readonly versionsKept: () => number;
   /** The renderer saves its last changes (`app:flush`). */
   readonly flush: () => Promise<void>;
+  /** Draws one of the site's own components in the hidden view, if its code is trusted (C3). */
+  readonly drawOwn: ComponentDrawing["draw"];
 };
 
 /**
@@ -66,6 +71,20 @@ export function siteOutput(deps: SiteOutputDeps) {
   const { session, fonts, mainWindow } = deps;
   const trustedOnly = (snapshot: SiteSnapshot) =>
     withTrustedCode(snapshot, session.projectId(), deps.codeTrust);
+  // The site's own components are drawn here, before a build's worker starts on it (C5, #2163).
+  const drawOwn: DrawForBuild = async (site, sources, options) => {
+    if (Object.keys(site.components ?? {}).length === 0) return { status: "drawn" };
+    // Read once: another site opened since is no site of this build's.
+    const projectId = session.projectId();
+    const { drawOwnComponents } = await import("../component-view/site-drawings.js");
+    return drawOwnComponents(site, sources, {
+      ...options,
+      draw: async (component, props, how) =>
+        projectId === undefined || session.projectId() !== projectId
+          ? { status: "failed", reason: "no-site" }
+          : deps.drawOwn(projectId, component, props, how),
+    });
+  };
   // Its builds in a worker of their own while a preview is open, so an export never waits behind
   // one; opened in the default browser, which the site's scripts run in, never in an Electron window.
   const preview = createPreview({
@@ -78,8 +97,13 @@ export function siteOutput(deps: SiteOutputDeps) {
         onProgress,
       }),
     site: (sessionId) => session.forSession(sessionId),
-    jobFor: async (sent) => {
-      const snapshot = await trustedOnly(sent);
+    jobFor: async (sent, sources, options) => {
+      const trusted = await trustedOnly(sent);
+      const drawn = await drawOwn(trusted, sources, options);
+      if (drawn.status === "not-drawn") throw new NotDrawnError(drawn.problem);
+      // None once it's stopped, when nothing is made of the job.
+      const drawings = drawn.status === "drawn" ? drawn.drawings : {};
+      const snapshot = { ...trusted, drawings };
       return { type: "preview", snapshot, ...(await fonts.previewFontsOf(snapshot.theme)) };
     },
     // Only the preview's own address, which this process makes: never one from the renderer.
@@ -101,6 +125,7 @@ export function siteOutput(deps: SiteOutputDeps) {
     startWorker: () => deps.forkWorker("Webforge export"),
     fontsOf: fonts.fontsOf,
     snapshotFor: trustedOnly,
+    drawOwn,
     sendProgress: (operationId, progress) =>
       sendEvent(mainWindow(), siteEvents.exportProgress, operationId, progress),
     // The site each export call is for (#663): its Media and its export choices.
@@ -153,6 +178,7 @@ export function siteOutput(deps: SiteOutputDeps) {
       secrets,
       trusted: (projectId) => deps.codeTrust.trusted(projectId),
       fontsOf: fonts.fontsOf,
+      drawOwn,
       runner: exported.runner,
       sendProgress: (operationId, progress) =>
         sendEvent(mainWindow(), publishEvents.progress, operationId, progress),

@@ -85,6 +85,9 @@ const AT_FIRST_USE = [
   // The hidden view that draws a site's own components (PR 2883), and the preview's live reload
   // (PR 2874).
   "src/main/component-view/drawing-in-views.ts",
+  // What a build has them draw, and what a publish draws and checks first (#2163).
+  "src/main/component-view/site-drawings.ts",
+  "src/main/publish/publish-steps.ts",
   "src/main/preview/preview-live-reload.ts",
   "src/main/media/media-import.ts",
   "src/main/diagnostics/report-problem.ts",

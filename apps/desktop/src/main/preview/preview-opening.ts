@@ -75,6 +75,8 @@ export function createOpening(
   let taken = 0;
   /** Whether the latest is still being taken: its build is asked for as it ends (#2881). */
   let taking = false;
+  /** Gives up what making the job of the latest site taken still has to draw (C5). */
+  let replaced = new AbortController();
   /**
    * What was open as the first build since the last good one was asked for: a browser opened after
    * it is told if a build fails (#2859).
@@ -163,9 +165,13 @@ export function createOpening(
     async take(sessionId, site) {
       const turn = ++taken;
       taking = true;
+      // The one before it is no longer wanted, nor what it still has to draw.
+      replaced.abort();
+      replaced = new AbortController();
+      const { signal } = replaced;
       let job: PreviewJob;
       try {
-        job = await deps.jobFor(snapshotOf(site));
+        job = await deps.jobFor(snapshotOf(site), site.sources ?? {}, { signal, goesOn: true });
       } catch (error) {
         if (turn === taken) {
           taking = false;

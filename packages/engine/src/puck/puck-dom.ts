@@ -9,12 +9,7 @@
  * `@webforge/engine/puck-dom` (A20).
  */
 
-import {
-  HIDDEN_ATTRIBUTE,
-  OWN_DRAWING_CLASS,
-  TURNED_CARD_CLASS,
-  UNPUBLISHED_BADGE_CLASS,
-} from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, TURNED_CARD_CLASS, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
 export { drawnHintBox } from "./canvas-hint.js";
@@ -47,11 +42,10 @@ export const SECTIONS_ZONE_CLASS = "wf-sections";
  * Every second section of the canvas that a visitor would see (2.13d, A19), for the canvas's CSS
  * (`themeCss`'s `evenSections`): each section is in a wrapper of Puck's in the page's drop zone,
  * and only wrappers of a shown section count, never one hidden in Layers (which the export leaves
- * out) or Puck's place for a dragged one. Nor one of the site's own components, drawn or not,
- * which the export leaves out until C5 (#2163), as `spareHeightOf` does: so the sections after it
- * keep their stripes as its drawing comes.
+ * out) or Puck's place for a dragged one. Nor one of the site's own components with nothing to
+ * show, whose notice (`NOT_READY_CLASS`) isn't a section: a build leaves it out (C5, #2163).
  */
-export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}], .${OWN_DRAWING_CLASS}))) > section`;
+export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}]))) > section`;
 
 /** dnd-kit's placeholder for the element being dragged, where it would drop. */
 const DND_PLACEHOLDER = "[data-dnd-placeholder]";

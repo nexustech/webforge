@@ -288,3 +288,59 @@ export const snapshotComponentSchema = componentShape
 
 /** See {@link snapshotComponentSchema}. */
 export type SnapshotComponent = z.infer<typeof snapshotComponentSchema>;
+
+/**
+ * Why an element of one of the site's own components has nothing to show: its code isn't
+ * confirmed on this computer, it can't be drawn with the values it has now, its code is at fault,
+ * or it was written for a newer Webforge. Three more are faults of its code that have a name, as
+ * a browser would move what it drew out of its place: a list's item in no list, a table's row or
+ * cell in no table, and something in a table that's in no cell of it. Or it has more classes than
+ * the canvas's stylesheet can be compiled for in time.
+ */
+const OWN_DRAWING_PROBLEMS = [
+  "untrusted",
+  "values",
+  "code",
+  "newer",
+  "loose-list-item",
+  "loose-table-part",
+  "loose-in-table",
+  "too-many-classes",
+] as const;
+
+/** One of `OWN_DRAWING_PROBLEMS`. */
+export type OwnDrawingProblem = (typeof OWN_DRAWING_PROBLEMS)[number];
+
+/**
+ * What came of drawing one element of a site's own components (C4, ADR 0028): its HTML as its code
+ * wrote it, not cleaned yet, or why there's none. One object for each answer: what it's cleaned to
+ * is kept by it.
+ */
+export type OwnDrawing = { readonly html: string } | { readonly problem: OwnDrawingProblem };
+
+/** See {@link OwnDrawing}. */
+const ownDrawingSchema: z.ZodType<OwnDrawing> = z.union([
+  z.strictObject({ html: z.string() }),
+  z.strictObject({ problem: z.enum(OWN_DRAWING_PROBLEMS) }),
+]);
+
+/** What the site's own components drew, by {@link ownDrawingKey}. */
+export type OwnDrawingsByKey = Readonly<Record<string, OwnDrawing>>;
+
+/** See {@link OwnDrawingsByKey}. */
+export const ownDrawingsByKeySchema = z.record(z.string(), ownDrawingSchema);
+
+/**
+ * Names what an element of `component` with `props` is drawn from: the component, and its own
+ * fields' values as the site stores them. Two elements with the same are drawn alike, whatever their
+ * ids: a copy of a shared section has others in a build than in the site it's checked in.
+ */
+export function ownDrawingKey(
+  { type, descriptor }: Pick<StoredComponent, "type" | "descriptor">,
+  props: Readonly<Record<string, unknown>>,
+): string {
+  const values = Object.keys(descriptor.fields).map((name) =>
+    Object.hasOwn(props, name) && props[name] !== undefined ? [name, props[name]] : [name],
+  );
+  return `${type}:${JSON.stringify(values)}`;
+}

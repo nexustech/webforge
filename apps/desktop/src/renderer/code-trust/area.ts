@@ -42,10 +42,10 @@ export const codeTrustArea: Area<WindowContext> = {
         api: api.trust,
         session,
         sessionId: siteSession,
-        // Review: Settings' Custom Code, or the element, as Site Check shows a finding there.
+        // Review: Settings' Custom Code, or the element (an own component's first), as Site Check shows a finding there.
         review: (piece) =>
           jumpTo(
-            piece.kind === "element"
+            piece.kind === "element" || piece.kind === "component"
               ? { kind: "element", on: piece.on, nodeId: piece.nodeId }
               : { kind: "code", part: piece.kind === "code" ? piece.part : "head" },
             { session, panels, settings, commands, openGuide: () => {} },

@@ -1,9 +1,10 @@
+import type { OwnDrawing } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { cleanedDrawing, filledDrawing, OWN_DRAWING_MAX } from "./own-drawing.js";
-import type { OwnDrawing } from "./own-drawing-of.js";
+import { cleanedDrawing, OWN_CLASSES_MAX, OWN_DRAWING_MAX } from "./own-cleaned.js";
+import { filledDrawing, OWN_DRAWING_CLASSES } from "./own-drawing.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { withStoredComponents } from "./stored-component.js";
 
@@ -34,10 +35,19 @@ describe("a drawing of a site's own component, as it may be shown (C4, ADR 0028 
     expect(reads).toBe(after);
   });
 
+  it("isn't shown with more classes than the canvas can compile, each counted once (#2163)", () => {
+    const names = Array.from({ length: OWN_CLASSES_MAX }, (_, n) => `p-${n}`);
+    const lines = names.map((name) => `<p class="${name} p-1"> class="a${name}"</p>`).join("");
+    expect(htmlOf(lines)).toHaveProperty("html");
+    expect(htmlOf(`${lines}<p class="m-1">One more</p>`)).toEqual({ problem: "too-many-classes" });
+  });
+
   it("isn't shown past the limit, counted before it's cleaned, as its values are too much", () => {
     const long = (length: number) => `<p>${"a".repeat(length - 7)}</p>`;
     expect(htmlOf(long(OWN_DRAWING_MAX))).toHaveProperty("html");
     expect(htmlOf(long(OWN_DRAWING_MAX + 1))).toEqual({ problem: "values" });
+    // Each `&` is written `&amp;`, and a build cleans what's been cleaned: the two must agree.
+    expect(htmlOf(`<p>${"& ".repeat(20_000)}</p>`)).toEqual({ problem: "values" });
     expect(htmlOf(`<p>Hi</p><script>${"a".repeat(OWN_DRAWING_MAX)}</script>`)).toEqual({
       problem: "values",
     });
@@ -102,10 +112,10 @@ describe("the element a site's own component draws (C4)", () => {
   it("is a section for a section, or a div, with its cleaned drawing kept to itself", () => {
     const drawing = { html: '<p onclick="x()">Hi</p>' };
     expect(drawn("section", drawing)).toBe(
-      '<section class="wf-own relative isolate flow-root"><p>Hi</p></section>',
+      `<section class="wf-own ${OWN_DRAWING_CLASSES.join(" ")}"><p>Hi</p></section>`,
     );
     expect(drawn("element", drawing)).toBe(
-      '<div class="wf-own relative isolate flow-root"><p>Hi</p></div>',
+      `<div class="wf-own ${OWN_DRAWING_CLASSES.join(" ")}"><p>Hi</p></div>`,
     );
   });
 
