@@ -545,7 +545,7 @@ export function perDevice(value: unknown, one: (value: unknown) => string): stri
 }
 
 /** Each device's classes from `classesOn`, only across its own widths, as {@link perDevice}. */
-function byDevices(classesOn: (device: Breakpoint) => string): string {
+export function byDevices(classesOn: (device: Breakpoint) => string): string {
   return rangeClasses(
     DEVICES.map((device) => {
       const classes = classesOn(device);
@@ -722,6 +722,13 @@ export function appearanceColourClasses(values: AppearanceValues): string {
   return BOX_CLASSES.lookColor(values.lookColor, values);
 }
 
+/** The devices the Colour control gives an item's text a colour on, smallest first. */
+export function textColourDevices(values: AppearanceValues): readonly Breakpoint[] {
+  return DEVICES.filter((device) =>
+    ownColour(resolveResponsive(values.lookColor as Responsive<unknown>, device)),
+  );
+}
+
 /**
  * Whether the Appearance group gives an item a background of its own on any device: a colour, or a
  * gradient (CT-4). A Header joined to a section with one sits on it (HH-1).
@@ -732,7 +739,7 @@ export function hasOwnBackground(values: AppearanceValues): boolean {
 
 /** Whether the Appearance group's Text colour gives an item one of its own on any device. */
 export const hasOwnTextColour = (values: AppearanceValues): boolean =>
-  onAnyDevice(values.lookColor, (value) => colorClass("text", value) !== "");
+  textColourDevices(values).length > 0;
 
 /**
  * The colours the Appearance group fills an item with on each device, smallest first, as colour

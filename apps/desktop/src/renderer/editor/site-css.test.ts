@@ -205,6 +205,23 @@ describe("siteClasses", () => {
     expect(classes).not.toContain("bg-amber-200");
   });
 
+  it("collects the page's text colour for a box over a picture, on the devices it's drawn on (#2965)", () => {
+    const site = structuredClone(starterSite());
+    site.pages[site.homePageId]?.doc.content.push(
+      testNode("Faq", "questions", {
+        ...siteLibrary.components.Faq?.defaults,
+        backgroundImage: { mediaId: "shop" },
+        overlayColor: "neutral",
+        lookColor: { $responsive: { mobile: "primary", desktop: "default" } },
+      }),
+    );
+    const session = sessionWith(site);
+
+    expect(siteClasses(session.history.document.getState(), session)).toContain(
+      "md:text-base-content",
+    );
+  });
+
   it("collects the classes the canvas puts in one of the site's own components (#2163)", () => {
     const card = testComponent("photocard0000000", {
       place: "section",

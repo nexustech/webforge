@@ -19,6 +19,7 @@ import {
 } from "./appearance.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { textValue } from "./bindings.js";
+import { ElementBoxText } from "./box-text.js";
 import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
 import type { BusinessFact, When } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
@@ -288,15 +289,21 @@ const joined = (own: unknown, classes: string) =>
  * its own, on its root element (through a fragment or a context's provider around it), or, for a
  * component with `lookTarget`, on the part it marks {@link LOOK_TARGET}, wherever that is. What it
  * holds is drawn without its section's title styling, so a section's Appearance reaches no title
- * but its own, and none of its titles is the page's main heading (#1173). Output with no HTML
- * element at its root is left as it is (a test checks every element's root is one).
+ * but its own, and none of its titles is the page's main heading (#1173); and the boxes it holds
+ * keep a Text colour chosen for it (#2965). Output with no HTML element at its root is left as it
+ * is (a test checks every element's root is one).
  */
-function withAppearance(output: ReactNode, classes: string, lookTarget: boolean): ReactNode {
+function withAppearance(
+  output: ReactNode,
+  values: Readonly<Record<string, unknown>>,
+  classes: string,
+  lookTarget: boolean,
+): ReactNode {
   if (!isValidElement(output)) return output;
   if (typeof output.type !== "string") {
     const { children } = output.props as { readonly children?: ReactNode };
     return passesThrough(output.type) && isValidElement(children)
-      ? cloneElement(output, {}, withAppearance(children, classes, lookTarget))
+      ? cloneElement(output, {}, withAppearance(children, values, classes, lookTarget))
       : output;
   }
   // Only the components that mark a part are searched for one (Button, Icon).
@@ -323,7 +330,11 @@ function withAppearance(output: ReactNode, classes: string, lookTarget: boolean)
           createElement(
             PageHeadingHere.Provider,
             { value: false },
-            ...(Array.isArray(children) ? children : [children]),
+            createElement(
+              ElementBoxText,
+              { values },
+              ...(Array.isArray(children) ? children : [children]),
+            ),
           ),
         ),
       );
@@ -530,7 +541,7 @@ function build<const F extends Fields, const Variant extends string = never>(
       const classes = [appearanceTextClasses(values), appearanceBoxClasses(values)]
         .filter((part) => part !== "")
         .join(" ");
-      return withAppearance(output, classes, lookTarget);
+      return withAppearance(output, values, classes, lookTarget);
     },
     ...(textStyle === undefined ? {} : { textStyle: (stored) => textStyle(valuesOf(stored)) }),
     ...(behaviours === undefined
