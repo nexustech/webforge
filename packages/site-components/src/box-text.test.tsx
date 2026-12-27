@@ -48,6 +48,14 @@ const BOXES: readonly (readonly [string, NodeDoc["props"], string])[] = [
   ["ContactForm", { id: "h" }, "input.input, textarea.textarea"],
   ["Newsletter", { id: "i" }, "input.input"],
   [
+    "Gallery",
+    {
+      id: "k",
+      images: [{ type: "GalleryImage", props: { id: "one", image: { mediaId: "shop" } } }],
+    },
+    ".modal-box",
+  ],
+  [
     "Section",
     {
       id: "j",

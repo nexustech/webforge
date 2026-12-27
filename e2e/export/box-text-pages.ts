@@ -135,5 +135,16 @@ export function everythingOverAPicture(
       ],
     },
   };
-  return [phoneOnly, ...nodes("page"), ...nodes("inverse")].map(fresh);
+  // Pictures that open larger, in a lightbox of the section's own.
+  const lightbox = ["page", "inverse"].map((colors) => ({
+    type: "Gallery",
+    props: {
+      ...components.Gallery?.defaults,
+      ...PICTURE,
+      colors,
+      id: "",
+      images: [{ type: "GalleryImage", props: { id: "", image: { mediaId: "hero-photo" } } }],
+    },
+  }));
+  return [phoneOnly, ...lightbox, ...nodes("page"), ...nodes("inverse")].map(fresh);
 }

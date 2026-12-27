@@ -24,12 +24,14 @@ const KNOWN_BOXES = [
   ".site-contact-form input.input",
   ".site-contact-form textarea.textarea",
   ".site-form select.select",
+  ".modal-box",
 ] as const;
 
 /**
  * Every text on a solid background inside its section, as the browser draws it: the nearest such
  * background is its box, and a fade between the two counts. What a visitor types is read on its
- * field. Returns those under `needed`, how many were read, and the known boxes none was read in.
+ * field, and what the script writes (a lightbox's caption) where it will be. Returns those under
+ * `needed`, how many were read, and the known boxes none was read in.
  */
 const readBoxes = (page: Page) =>
   page.evaluate(
@@ -97,6 +99,10 @@ const readBoxes = (page: Page) =>
           if (parent.closest("script, style, noscript, template, option, [hidden]") !== null)
             continue;
           check(parent, section, words);
+        }
+        for (const written of section.querySelectorAll("p:empty, figcaption:empty")) {
+          if (written.closest("[hidden]") === null)
+            check(written, section, "written by the script");
         }
         for (const field of section.querySelectorAll(
           "input:not([type=hidden], [type=checkbox]), textarea, select",
