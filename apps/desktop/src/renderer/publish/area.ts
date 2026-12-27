@@ -1,6 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { leftOutCount } from "@webforge/site-check";
+import { leftOutCount, leftOutRule } from "@webforge/site-check";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -55,6 +55,8 @@ export const publishArea: Area<WindowContext> = {
   register: ({ api, commands, session, windowDialogs, panels, use }) => {
     const onNetlify = use(OnNetlify);
     const showSiteCheck = () => panels.show(SITE_CHECK_PANEL_ID);
+    // At the items counted, which can be under others the panel lists first (UI rules §8.1).
+    const showLeftOut = () => panels.show(SITE_CHECK_PANEL_ID, leftOutRule.id);
     const drawings = use(OwnDrawings);
     const ignored = use(SiteCheckIgnored).now;
     const publish = createPublishController({
@@ -104,7 +106,7 @@ export const publishArea: Area<WindowContext> = {
       return createElement(PublishDialog, {
         open,
         ...(version === undefined
-          ? { leftOut: { count: leftOut, checking, show: showSiteCheck } }
+          ? { leftOut: { count: leftOut, checking, show: showLeftOut } }
           : {}),
         unpublished:
           version === undefined

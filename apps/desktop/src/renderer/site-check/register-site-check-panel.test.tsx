@@ -463,6 +463,57 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
     expect(session.ui.getState().nodeId).toContain("t");
   });
 
+  describe("shown for one rule, as Publish's count asks (#2937)", () => {
+    /** Each rule scrolled to, in a drawer of `height`. */
+    const scrolled = (height: number) => {
+      const rules: (string | undefined)[] = [];
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(height);
+      vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        rules.push(this.dataset["rule"]);
+      });
+      return rules;
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const newer = testNode("NoSuchComponent", "later");
+
+    it("scrolls to it once, and not when shown for itself", () => {
+      const rules = scrolled(200);
+      const { panels } = setUp(siteWith({ content: [newer] }));
+      act(() => panels.show(SITE_CHECK_PANEL_ID));
+      expect(rules).toEqual([]);
+      act(() => panels.show(SITE_CHECK_PANEL_ID, "leftOut"));
+      act(() => panels.show(SITE_CHECK_PANEL_ID));
+      expect(rules).toEqual(["leftOut"]);
+    });
+
+    it("waits for the check that finds it, and no longer", () => {
+      const { recheck } = driveRecheck();
+      const rules = scrolled(200);
+      const { panels, session } = setUp();
+      const put = (label: string, content: NodeDoc[]) => {
+        session.history.run(label, (site) => {
+          const about = site.pages[ABOUT];
+          if (about !== undefined) about.doc.content = content;
+        });
+        recheck();
+      };
+      act(() => panels.show(SITE_CHECK_PANEL_ID, "leftOut"));
+      expect(rules).toEqual([]);
+      put("Added item", [newer]);
+      expect(rules).toEqual(["leftOut"]);
+
+      put("Deleted item", []);
+      act(() => panels.show(SITE_CHECK_PANEL_ID, "leftOut"));
+      put("Added text", [testNode("Text", "t", { text: "<p>Hi</p>" })]);
+      put("Added item", [newer]);
+      expect(rules).toEqual(["leftOut"]);
+    });
+  });
+
   it("ignores a finding for the site, and brings it back", async () => {
     const underlined = { type: "Text", props: { id: "t", text: "<p><u>Late</u></p>" } };
     const { rule, saveIgnored, ignoredNow } = setUp(siteWith({ content: [underlined] }));

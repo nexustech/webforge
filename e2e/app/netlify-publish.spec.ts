@@ -362,7 +362,8 @@ test.describe(() => {
     await dialog.getByRole("button", { name: "Show in Site Check" }).click();
     await expect(dialog).toHaveCount(0);
     const found = page.getByRole("button", { name: "Show Price card on “About us”" });
-    await expect(found).toBeVisible();
+    // Scrolled to, whatever else is listed first.
+    await expect(found).toBeInViewport();
     await expect(page.getByText("It shows nothing with what's in its fields")).toBeVisible();
     await found.click();
     await expect(

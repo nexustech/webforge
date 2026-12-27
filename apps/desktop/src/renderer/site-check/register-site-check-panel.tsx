@@ -1,11 +1,11 @@
 import { useEditorLevel } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { t } from "@webforge/i18n";
-import type { SearchGuide } from "@webforge/site-check";
+import type { CheckReport, SearchGuide } from "@webforge/site-check";
 import { ListChecksIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnDrawings } from "../editor/own-drawings.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
@@ -69,10 +69,26 @@ type SiteCheckPanelOptions = {
   readonly toFix?: StoreApi<number>;
 };
 
+/** Runs `seen` once `panel` is on screen, now or as its drawer opens; returns what stops waiting. */
+function onceShown(panel: HTMLElement, seen: () => void): (() => void) | undefined {
+  const check = () => {
+    if (panel.offsetHeight > 0) seen();
+  };
+  check();
+  if (typeof ResizeObserver !== "function") return undefined;
+  const observer = new ResizeObserver(check);
+  observer.observe(panel);
+  return () => observer.disconnect();
+}
+
+/** A rule asked for by its id, and the report there was then: the next may be the first with it. */
+type RuleToShow = { readonly rule: string; readonly asked: CheckReport };
+
 /**
  * Puts Site Check in the bottom drawer (F-CHK-1, UI1), in Simple and Advanced mode (T2). It checks
  * the site in the background as it changes; a finding jumps to where it is, and some have a *Fix*.
- * Returns a function that removes the panel, and the command if any, and stops checking.
+ * A request to show it can name a rule by its id, which it scrolls to: what a count elsewhere counted
+ * (#2937). Returns a function that removes the panel, and the command if any, and stops checking.
  */
 export function registerSiteCheckPanel(
   panels: PanelRegistry,
@@ -113,6 +129,13 @@ export function registerSiteCheckPanel(
     if (latest !== before.ignored) ignoredNow?.setState(latest, true);
     if (report !== before.report) toFix?.setState(toFixCount(report), true);
   });
+  // Here, not in the panel, whose drawer may be closed when a rule is asked for.
+  const toShow = createStore<{ readonly wanted?: RuleToShow | undefined }>(() => ({}));
+  const stopShow = panels.onShow((id, rule) => {
+    if (id !== SITE_CHECK_PANEL_ID) return;
+    const asked = siteCheck.state.getState().report;
+    toShow.setState({ wanted: rule === undefined ? undefined : { rule, asked } });
+  });
   const actions = {
     session,
     panels,
@@ -140,15 +163,23 @@ export function registerSiteCheckPanel(
       // The wrapper draws no box of its own (`contents`): the panel inside it is measured.
       const panel = shown.current?.firstElementChild;
       if (!mustFix || !(panel instanceof HTMLElement) || onMustFixSeen === undefined) return;
-      const check = () => {
-        if (panel.offsetHeight > 0) onMustFixSeen();
-      };
-      check();
-      if (typeof ResizeObserver !== "function") return;
-      const observer = new ResizeObserver(check);
-      observer.observe(panel);
-      return () => observer.disconnect();
+      return onceShown(panel, onMustFixSeen);
     }, [mustFix]);
+    const wanted = useStore(toShow, (state) => state.wanted);
+    useEffect(() => {
+      const panel = shown.current?.firstElementChild;
+      if (wanted === undefined || !(panel instanceof HTMLElement)) return;
+      const done = () => toShow.setState({ wanted: undefined });
+      const row = panel.querySelector(`[data-rule="${CSS.escape(wanted.rule)}"]`);
+      if (row === null) {
+        if (report !== wanted.asked) done();
+        return;
+      }
+      return onceShown(panel, () => {
+        row.scrollIntoView({ block: "start" });
+        done();
+      });
+    }, [wanted, report]);
     return (
       <div ref={shown} className="contents">
         <SiteCheckPanel
@@ -191,6 +222,7 @@ export function registerSiteCheckPanel(
         });
   return () => {
     stopToFix();
+    stopShow();
     removeCommand?.();
     remove();
     siteCheck.dispose();

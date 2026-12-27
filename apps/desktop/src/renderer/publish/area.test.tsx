@@ -336,7 +336,7 @@ describe("publishArea (4.4a)", () => {
       expect(dialog.queryByText(LINE)).toBeNull();
       act(() => ignored.setState(new Set(), true));
       await userEvent.click(dialog.getByRole("button", { name: "Show in Site Check" }));
-      expect(showPanel).toHaveBeenCalledWith("siteCheck");
+      expect(showPanel).toHaveBeenCalledWith("siteCheck", "leftOut");
       expect(screen.queryByRole("dialog", { name: "Publish" })).toBeNull();
     });
 
