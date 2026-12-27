@@ -53,6 +53,8 @@
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{,hover:}text-{base,primary,secondary,accent,neutral,info,success,warning,error}-content!");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{,hover:}wf-links-as-text");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{hover:text-inherit!,text-inherit,opacity-80,text-error,bg-base-100,[--btn-rest-fg:currentColor]}");
+/* The gap between a Hero's text and an image that fills its half (#1587), which hero.tsx builds. */
+@source inline("md:pr-[40px]");
 /* An element's Medium padding, which appearance.ts builds, as that story draws it. */
 @source inline("p-4!");
 /*
