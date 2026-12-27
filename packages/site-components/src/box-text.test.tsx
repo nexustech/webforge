@@ -18,7 +18,7 @@ const NEUTRAL = { backgroundImage: { mediaId: "shop" }, overlayColor: "neutral" 
 /** `type` with its defaults and `props`. */
 const node = (type: string, props: Readonly<Record<string, unknown>> = {}): NodeDoc => ({
   type,
-  props: { ...siteLibrary.components[type]?.defaults, ...props, id: props.id ?? type },
+  props: { ...siteLibrary.components[type]?.defaults, id: type, ...props },
 });
 
 const phoneOnly = (colour: string) => ({ $responsive: { mobile: colour, desktop: "default" } });
