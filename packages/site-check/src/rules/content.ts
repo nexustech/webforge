@@ -28,6 +28,7 @@ import {
   kindIn,
   lastDayOf,
   leftOutBy,
+  ratingOf,
 } from "@webforge/site-components/catalogue-data";
 import {
   eachFieldValue,
@@ -529,7 +530,7 @@ function isSamplePhoneLink(value: unknown): boolean {
  * And every text marked as holding an example (#1228, WN-3): a detail a generated text made up,
  * or a template's sample testimonial, until the person edits it or says it's correct. Each element
  * is found once, however many of its texts are marked, naming the first detail in them that looks
- * like a fact, and never as a placeholder too.
+ * like a fact, and never as a placeholder too. So is a rating a generated change gave (#1532).
  */
 export const sampleDetailsRule: CheckRule = {
   id: "sampleDetails",
@@ -547,10 +548,23 @@ export const sampleDetailsRule: CheckRule = {
     // The finding of each element with a text marked as an example, by its place and id, and
     // whether its text is named by a name or title field yet.
     const markedAt = new Map<string, { readonly index: number; named: boolean }>();
-    eachFieldValue(input, ["text", "richtext", "link"], (placed) => {
+    eachFieldValue(input, ["text", "richtext", "link", "rating"], (placed) => {
       const { node, field, value } = placed;
       const bindings = node.props.bindings;
       if (typeof bindings === "object" && bindings !== null && field in bindings) return;
+      if (input.catalogue[node.type]?.ratings?.includes(field) === true) {
+        // One finding an element here too (#1532): its rating's own only while no text of it is
+        // marked, as a text says better which it is.
+        const at = `${placed.on}/${node.props.id}`;
+        if (ratingOf(value) === undefined || !isMarked(node, field) || markedAt.has(at)) return;
+        markedAt.set(at, { index: found.length, named: false });
+        found.push({
+          key: fieldKey(placed),
+          place: elementPlace(placed),
+          values: { exampleRating: String(value) },
+        });
+        return;
+      }
       if (typeof value === "string" && isMarked(node, field)) {
         // One finding an element, however many of its texts are marked (a testimonial's quote,
         // name and role), with the first detail of any of them that looks like a fact, and the

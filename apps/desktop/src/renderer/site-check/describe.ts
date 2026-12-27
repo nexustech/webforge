@@ -199,6 +199,10 @@ export function describeDetail(
   }
   // A marked text with no detail that looks like a fact: what This Is Correct confirms (#1449).
   if (typeof values.exampleText === "string") return t("siteCheck.detail.exampleText");
+  // A rating marked as an example (#1532), on an element with no text marked.
+  if (typeof values.exampleRating === "string") {
+    return t("siteCheck.detail.exampleRating", { rating: values.exampleRating });
+  }
   // A note on an element (UX-17), as the person wrote it.
   if (typeof values.note === "string") return values.note;
   // The year a published site shows (F-CM-8), as it was published.

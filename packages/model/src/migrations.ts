@@ -51,6 +51,7 @@ export type SiteMigration = (site: RawSite) => RawSite;
 export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   24: themeAnimations,
   25: siteComponents,
+  26: testimonialLayouts,
 };
 
 /**
@@ -70,6 +71,15 @@ function themeAnimations(site: RawSite): RawSite {
  */
 function siteComponents(site: RawSite): RawSite {
   return { components: {}, ...site, formatVersion: 26 };
+}
+
+/**
+ * Format 26 → 27 (#1597, #1601): Testimonials gains two layouts, *One at a time* and *Wall*. No
+ * older site has them, so nothing changes but the version: a build that reads only format 26
+ * refuses a site with one as from a newer version, rather than draw it as cards.
+ */
+function testimonialLayouts(site: RawSite): RawSite {
+  return { ...site, formatVersion: 27 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

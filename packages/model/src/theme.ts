@@ -243,6 +243,9 @@ export const TICKS_CLASS = "wf-ticks";
  */
 export const ONE_PLAN_CLASS = "wf-one-plan";
 
+/** The class on testimonials laid out as a wall (#1601): in columns, each at its own height. */
+export const WALL_CLASS = "wf-wall";
+
 /**
  * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
  * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).

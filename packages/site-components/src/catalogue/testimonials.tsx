@@ -1,27 +1,55 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import type { ImageValue } from "@webforge/model";
+import { type ImageValue, WALL_CLASS } from "@webforge/model";
 import type { ReactNode } from "react";
 import { useBox, useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
+import { CAROUSEL_DOTS_FIELD, CAROUSEL_SLIDE_CLASSES, carouselFrame } from "../carousel-frame.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection, OPTIONAL_TEXT_FIELDS, TITLE_FIELD } from "../frame.js";
+import {
+  contentWidthClass,
+  defineSection,
+  OPTIONAL_TEXT_FIELDS,
+  smallLineField,
+  TITLE_FIELD,
+} from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { PlacedPicture, pictureField } from "../picture.js";
+import { ratingOf } from "../ratings.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
-import { BODY_TEXT_CLASSES, SectionHeader } from "../typography.js";
+import { OverallRating, overallRatingField, ratingField, Stars } from "../stars.js";
+import { BODY_TEXT_CLASSES, SectionHeader, TextGroundContext, useMark } from "../typography.js";
 
-const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
+const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos", "one", "wall"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
 
-/** The grid each layout lays its testimonials out in, the slot's own element. */
+/**
+ * The grid each layout lays its testimonials out in, the slot's own element; none one at a time,
+ * whose strip lays them out. A wall is centred rows of cards at their own heights, two across from
+ * `sm` and three from `lg`, until there are enough for the theme's stylesheet to give it columns
+ * (`wallRules`). It keeps `flex-wrap` then, which the canvas reads to take drops on either side.
+ */
 const GRID_CLASS = {
   cards: CARD_ROWS.threeGap6,
   large: "mx-auto grid max-w-3xl gap-16",
   photos: CARD_ROWS.twoGap10,
-} as const satisfies Record<TestimonialsLayout, string>;
+  one: undefined,
+  wall: `flex flex-wrap items-start justify-center gap-6 *:w-full sm:*:w-[calc((100%-var(--spacing)*6)/2)] lg:*:w-[calc((100%-var(--spacing)*12)/3)] ${WALL_CLASS}`,
+} as const satisfies Record<TestimonialsLayout, string | undefined>;
+
+/** What a layout has no use for: dots without a strip, and a hover the strip would cut. */
+const HIDDEN_IN = {
+  cards: ["dots"],
+  large: ["dots"],
+  photos: ["dots"],
+  one: ["hover", "hoverSpeed", "hoverEasing"],
+  wall: ["dots"],
+} as const satisfies Record<
+  TestimonialsLayout,
+  readonly ("dots" | keyof typeof CARD_HOVER_FIELDS)[]
+>;
 
 /** The layout of the Testimonials section a testimonial is in, and its cards' hover effect's classes. */
 const [TestimonialsItems, useTestimonialsItems] = createItemsContext<TestimonialsLayout>("cards");
@@ -29,20 +57,27 @@ const [TestimonialsItems, useTestimonialsItems] = createItemsContext<Testimonial
 /**
  * What customers say (F-ED-6's testimonials): a title and testimonials, each a quote, a name, what
  * they are ("Owner, Hightown Plumbing") and a photo, edited on the canvas and as a list in the Edit
- * panel. Laid out as cards, as large quotes one under another, or with each photo beside its quote.
- * Each is a `<figure>`: the quote a `<blockquote>`, the name its caption.
+ * panel. Laid out as cards, as large quotes one under another, with each photo beside its quote, one
+ * at a time in a strip that swipes (#1597), or as a wall of cards at their own heights (#1601). Each
+ * can have a rating (#1532), and the section one overall (#1599). Each is a `<figure>`: the quote a `<blockquote>`, the name its caption.
  */
 const testimonials = defineSection({
   label: t("section.testimonials"),
   icon: "message-square-quote",
   name: "testimonials",
   category: t("category.testimonials"),
-  variants: optionsOf("field.testimonialsLayout.", TESTIMONIALS_LAYOUTS),
+  variants: optionsOf("field.testimonialsLayout.", TESTIMONIALS_LAYOUTS).map((layout) => ({
+    ...layout,
+    hides: HIDDEN_IN[layout.value],
+  })),
   fields: {
     title: TITLE_FIELD,
     // Off on a site saved before it had one, and on a new section (#1598).
     ...OPTIONAL_TEXT_FIELDS,
+    overallRating: overallRatingField(t("field.overallRating"), t("field.rating.help")),
+    ratingLine: smallLineField(t("field.ratingLine"), t("field.ratingLine.help")),
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },
+    dots: CAROUSEL_DOTS_FIELD,
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
   },
@@ -51,6 +86,9 @@ const testimonials = defineSection({
     title: t("starter.testimonialsTitle"),
     showText: false,
     text: `<p>${t("starter.testimonialsText")}</p>`,
+    overallRating: "none",
+    ratingLine: "",
+    dots: "above",
     items: starterItems(
       "Testimonial",
       "testimonial",
@@ -61,8 +99,11 @@ const testimonials = defineSection({
       })),
     ),
   },
-  render: ({ values, slots }) => {
+  ratings: ["overallRating"],
+  behaviours: ({ variant }) => (variant === "one" ? ["carousel"] : []),
+  render: ({ values, slots, context }) => {
     const Items = slots.items;
+    const layout = values.variant;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader
@@ -71,8 +112,32 @@ const testimonials = defineSection({
           showText={values.showText}
           align={values.showText ? "narrow" : "centre"}
         />
-        <TestimonialsItems layout={values.variant} hover={hoverClasses(values, "card")}>
-          <Items className={GRID_CLASS[values.variant]} />
+        {/* Closer to the title than the testimonials are. */}
+        <OverallRating
+          value={values.overallRating}
+          line={values.ratingLine}
+          context={context}
+          className="-mt-4"
+        />
+        <TestimonialsItems
+          layout={layout}
+          hover={layout === "one" ? "" : hoverClasses(values, "card")}
+        >
+          {layout === "one" ? (
+            carouselFrame({
+              // The canvas has an editor for a title, not its text.
+              label:
+                typeof values.title === "string" && values.title.trim() !== ""
+                  ? values.title
+                  : context.siteText("siteText.testimonials"),
+              siteText: context.siteText,
+              className: "mx-auto max-w-3xl",
+              dots: values.dots,
+              children: <Items />,
+            })
+          ) : (
+            <Items className={GRID_CLASS[layout]} />
+          )}
         </TestimonialsItems>
       </div>
     );
@@ -99,18 +164,40 @@ function Photo({
   );
 }
 
+/** The quote mark a card starts with, and its rating at the far end of the same line. */
+function CardMarks({
+  rating,
+  context,
+}: {
+  readonly rating: unknown;
+  readonly context: RenderContext;
+}) {
+  const mark = <LucideIcon name="quote" className={`size-8 ${useMark().icon}`.trim()} />;
+  // On a line of its own without a rating, so a card has the element it had before there were any.
+  return ratingOf(rating) !== undefined ? (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {mark}
+      <Stars value={rating} context={context} />
+    </div>
+  ) : (
+    mark
+  );
+}
+
 /** A testimonial as its section's layout draws it. */
 function TestimonialView({
   quote,
   name,
   role,
   photo,
+  rating,
   context,
 }: {
   readonly quote: ReactNode;
   readonly name: ReactNode;
   readonly role: ReactNode;
   readonly photo: ImageValue | undefined;
+  readonly rating: unknown;
   readonly context: RenderContext;
 }) {
   const { layout, hover } = useTestimonialsItems();
@@ -127,6 +214,7 @@ function TestimonialView({
       <figure className={`site-testimonial flex items-start gap-6${hover}`}>
         <Photo photo={photo} context={context} className="size-24" />
         <div className="space-y-4">
+          <Stars value={rating} context={context} />
           <blockquote className={BODY_TEXT_CLASSES}>
             <p>{quote}</p>
           </blockquote>
@@ -135,9 +223,12 @@ function TestimonialView({
       </figure>
     );
   }
-  if (layout === "large") {
-    return (
-      <figure className={`site-testimonial flex flex-col items-center gap-6 text-center${hover}`}>
+  if (layout === "large" || layout === "one") {
+    const figure = (
+      <figure
+        className={`site-testimonial flex${layout === "one" ? " w-full" : ""} flex-col items-center gap-6 text-center${hover}`}
+      >
+        <Stars value={rating} context={context} />
         {/* A pull quote, larger than running text. */}
         <blockquote className="font-heading text-2xl leading-snug italic">
           <p>{quote}</p>
@@ -148,6 +239,7 @@ function TestimonialView({
         </div>
       </figure>
     );
+    return layout === "one" ? <div className={CAROUSEL_SLIDE_CLASSES}>{figure}</div> : figure;
   }
   return (
     <figure
@@ -155,7 +247,10 @@ function TestimonialView({
         `site-testimonial wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6${hover}`,
       )}
     >
-      <LucideIcon name="quote" className="size-8 text-primary" />
+      {/* On the card, whatever its section has behind it or for its text: a surface of the page. */}
+      <TextGroundContext value="surface">
+        <CardMarks rating={rating} context={context} />
+      </TextGroundContext>
       <blockquote className={`flex-1 ${BODY_TEXT_CLASSES}`}>
         <p>{quote}</p>
       </blockquote>
@@ -177,18 +272,22 @@ const testimonial = defineComponent({
     name: { kind: "text", label: t("field.testimonialName"), inline: true },
     role: { kind: "text", label: t("field.testimonialRole"), inline: true },
     photo: pictureField(t("field.photo")),
+    rating: ratingField(t("field.rating"), t("field.rating.help")),
   },
   defaults: {
     quote: t("starter.testimonialQuote"),
     name: t("starter.testimonialName"),
     role: t("starter.testimonialRole"),
+    rating: "none",
   },
+  ratings: ["rating"],
   render: ({ values, context }) => (
     <TestimonialView
       quote={values.quote}
       name={values.name}
       role={values.role}
       photo={values.photo}
+      rating={values.rating}
       context={context}
     />
   ),

@@ -9,7 +9,7 @@
  * `@webforge/engine/puck-dom` (A20).
  */
 
-import { HIDDEN_ATTRIBUTE, TURNED_CARD_CLASS, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, TURNED_CARD_CLASS } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
 export { drawnHintBox } from "./canvas-hint.js";
@@ -57,15 +57,22 @@ export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even o
 /** dnd-kit's placeholder for the element being dragged, where it would drop. */
 const DND_PLACEHOLDER = "[data-dnd-placeholder]";
 
+/**
+ * On Puck's wrapper of an element that isn't published, set by its badge while it's there
+ * (`UnpublishedBadge`): on the wrapper itself, as a wall counts the cards it shows inside `:has()`
+ * (#1601), where CSS takes no other `:has()`.
+ */
+export const UNPUBLISHED_WRAPPER_ATTRIBUTE = "data-wf-unpublished-wrapper";
+
 /** On Puck's wrapper of a card: one a visitor would see, neither unpublished nor the placeholder. */
-const SEEN = `:not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
+const SEEN = `:not([${UNPUBLISHED_WRAPPER_ATTRIBUTE}], ${DND_PLACEHOLDER})`;
 
 /**
  * A child of a row on the canvas that holds a card taking its turn of the theme's colours (#1641),
  * for the canvas's CSS (`themeCss`'s `turningCards`): Puck's wrapper of one that a visitor would
  * see, so a card set to *Don't Publish* leaves the colours after it as the export has them. It's
- * told by its badge, which is in the wrapper of any card, as {@link HIDDEN_ATTRIBUTE} is only on one
- * whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
+ * told by {@link UNPUBLISHED_WRAPPER_ATTRIBUTE}, which the wrapper of any card has, as
+ * {@link HIDDEN_ATTRIBUTE} is only on one whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
  * being dragged: so while it's held, that card and the rest have the colours they'd drop in.
  */
 export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS})${SEEN}`;

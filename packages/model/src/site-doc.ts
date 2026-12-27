@@ -23,7 +23,7 @@ import { containsCopy, copyIssues, sharedSectionsDocSchema } from "./shared-sect
 import { copyTheme, DEFAULT_THEME, type ThemeTokens } from "./theme.js";
 
 /** The format of {@link SiteDoc} this build writes. Bumped with a migration and a fixture. */
-export const SITE_FORMAT_VERSION = 26;
+export const SITE_FORMAT_VERSION = 27;
 
 /**
  * The oldest format of {@link SiteDoc} this build opens (5.53, ADR 0012). Older sites came only
