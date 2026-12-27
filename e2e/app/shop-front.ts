@@ -1,6 +1,35 @@
-import type { MediaId } from "@webforge/model";
+import type { MediaId, SiteDoc } from "@webforge/model";
+import type { ProjectStore } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import type { SiteFile } from "./test.js";
+
+/** The shop's picture, in Media with {@link addShopPicture}. */
+export const SHOP = "shop" as MediaId;
+
+/** Puts Shop front.jpg in the site's Media, and nothing else: `data`, saved as 1600 × 1000. */
+export function addShopPicture(site: SiteDoc, store: ProjectStore, data = heroPhoto()): void {
+  const { hash } = store.putAsset({
+    mediaId: SHOP,
+    data,
+    mime: "image/jpeg",
+    width: 1600,
+    height: 1000,
+    originalName: "Shop front.jpg",
+  });
+  site.media = {
+    [SHOP]: {
+      id: SHOP,
+      hash,
+      name: "shop-front",
+      fileName: "Shop front.jpg",
+      kind: "image",
+      mimeType: "image/jpeg",
+      width: 1600,
+      height: 1000,
+      alt: "Our shop front",
+    },
+  };
+}
 
 /**
  * Media with Shop front.jpg in it, its alt text "Our shop front", and a Hero titled "Fresh bread":
@@ -18,30 +47,15 @@ export const shopFront = ({
 }): Pick<SiteFile, "build"> => ({
   build: (site, store) => {
     site.settings.general.language = "en-GB";
-    const { hash } = store.putAsset({
-      mediaId: "shop",
-      data,
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    site.media = {
-      ["shop" as MediaId]: {
-        id: "shop" as MediaId,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
-        width: 1600,
-        height: 1000,
-        alt: "Our shop front",
-        ...(cropped
-          ? { focal: { x: 0.5, y: 0.4 }, crop: { x: 0.1875, y: 0, width: 0.625, height: 1 } }
-          : {}),
-      },
-    };
+    addShopPicture(site, store, data);
+    const photo = site.media[SHOP];
+    if (cropped && photo?.kind === "image") {
+      site.media[SHOP] = {
+        ...photo,
+        focal: { x: 0.5, y: 0.4 },
+        crop: { x: 0.1875, y: 0, width: 0.625, height: 1 },
+      };
+    }
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
     home.doc.content = [
@@ -50,7 +64,7 @@ export const shopFront = ({
         props: {
           id: "hero",
           title: "Fresh bread",
-          ...(placed ? { image: { mediaId: "shop" } } : {}),
+          ...(placed ? { image: { mediaId: SHOP } } : {}),
         },
       },
     ];

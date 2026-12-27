@@ -91,6 +91,16 @@ export const RENDER_CONTEXT_SOURCES = {
 } as const satisfies Record<keyof SiteBindings, "setSettings"> &
   Record<Exclude<keyof RenderContext, keyof SiteBindings>, Exclude<Source, "setSettings">>;
 
+/**
+ * The parts of the render context the canvas sets: all but those only the export does. What draws
+ * the page as the canvas may (the collection of its CSS classes, #2955) names each of them.
+ */
+export type CanvasContextPart = {
+  [Part in keyof typeof RENDER_CONTEXT_SOURCES]: (typeof RENDER_CONTEXT_SOURCES)[Part] extends "export"
+    ? never
+    : Part;
+}[keyof typeof RENDER_CONTEXT_SOURCES];
+
 /** A render context's parts that don't come from Site Settings. */
 export type CanvasParts = Omit<RenderContext, keyof SiteBindings>;
 
