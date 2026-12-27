@@ -314,6 +314,8 @@ describe("placeholders", () => {
         plan("two", list("Mowing", t("starter.planLineTwo"), "Hedges")),
         plan("three", list("Mowing", t("starter.planLineThree"))),
         plan("written", list("Mowing", "Hedges")),
+        // A line in someone's own words, though a team member's starter role is the same.
+        plan("own", `<h3>${t("starter.teamMemberRole")}</h3>${list(t("starter.teamMemberRole"))}`),
       ]),
     ).toEqual(["sentence/details", "one/details", "two/details", "three/details"]);
   });
