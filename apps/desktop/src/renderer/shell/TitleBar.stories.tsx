@@ -165,18 +165,23 @@ export const At1440: Story = {
   render: () => <WithCommands commands={COMMANDS} width={1440} />,
 };
 
-/** Site Check found nothing to fix and no tips (#1009). */
+/** Site Check found nothing to fix and no tips (#1009): "0 to fix" in a 960 px window (#2475). */
 export const NoProblems: Story = {
   tags: ["wide-window"],
   render: () => (
-    <WithCommands
-      commands={COMMANDS.map((command) =>
-        command.id === COMMAND_IDS.siteCheck
-          ? { ...command, status: "No problems", shortStatus: "No problems" }
-          : command,
-      )}
-      width={1280}
-    />
+    <div className="flex flex-col gap-2">
+      {[1280, 960].map((width) => (
+        <WithCommands
+          key={width}
+          commands={COMMANDS.map((command) =>
+            command.id === COMMAND_IDS.siteCheck
+              ? { ...command, status: "No problems", shortStatus: "0 to fix" }
+              : command,
+          )}
+          width={width}
+        />
+      ))}
+    </div>
   ),
 };
 

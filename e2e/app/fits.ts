@@ -536,10 +536,9 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
 
 /**
  * The title bar's layout with Site Check showing `count` where it has room for no more, and `whole`
- * where it has room for its tips too (#2475), once the bar has fitted itself to them: each is put
- * in the place of its own, so a wide bar is never measured with the short one. Whether any two of its
- * controls are over
- * each other or anything is cut off, where the controls end against the window's own buttons on the
+ * where it has room for its tips too (#2475), once the bar has fitted itself to them. They're given
+ * to its command, as a check that finds them does, so the app draws them: text written into the
+ * page is put back as the bar folds. Whether any two of its controls are over each other or anything is cut off, where the controls end against the window's own buttons on the
  * right (Windows, Linux) and start against them on the left (macOS's traffic lights, #1549), and
  * how wide the search box is, which takes what's left (#1166). `area` says whether the window
  * controls' area was measured at all.
@@ -550,18 +549,29 @@ export function titleBarLayout(page: Page, count: string, whole = count) {
       const check = [...header.querySelectorAll("button")].find((button) =>
         (button.getAttribute("aria-label") ?? "").startsWith("Site Check:"),
       );
-      // The short count, then the whole one, which goes where the bar folds it by its measure.
-      const parts = [...(check?.querySelectorAll<HTMLElement>("span") ?? [])];
-      parts.forEach((part, index) => {
-        part.textContent = index === 0 ? shown.count : shown.whole;
-      });
-      // The bar fits itself to them a frame or two later, and to a window just resized.
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 250);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        );
-      });
+      // The window's commands, which React has at the element that provides them.
+      type Registry = { update(id: string, changes: Record<string, string>): void };
+      type Fiber = { return?: Fiber; memoizedProps?: { registry?: Registry } };
+      const key = Object.keys(header).find((each) => each.startsWith("__reactFiber$")) ?? "";
+      let fiber = (header as unknown as Record<string, Fiber | undefined>)[key];
+      while (fiber !== undefined && fiber !== null && !fiber.memoizedProps?.registry?.update) {
+        fiber = fiber.return;
+      }
+      const registry = fiber?.memoizedProps?.registry;
+      if (registry === undefined) throw new Error("React no longer says what the commands are");
+      // Again if a check of the site's own put its count back meanwhile.
+      do {
+        const id = check?.dataset.command;
+        if (id !== undefined)
+          registry.update(id, { status: shown.whole, shortStatus: shown.count });
+        // The bar fits itself to them a frame or two later, and to a window just resized.
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 250);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          );
+        });
+      } while (check?.getAttribute("aria-label")?.includes(`: ${shown.whole}`) === false);
       const overlay = (
         navigator as Navigator & {
           windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect };
@@ -624,11 +634,6 @@ export function titleBarLayout(page: Page, count: string, whole = count) {
         furthestRight: furthest?.getBoundingClientRect().right ?? 0,
         furthest: furthest?.getAttribute("aria-label") ?? furthest?.textContent ?? "",
         overlaps,
-        /** Whether Site Check has only one count here, so its longest can't be put in its place. */
-        oneCount:
-          check !== undefined &&
-          shown.whole !== shown.count &&
-          !(check.getAttribute("aria-label") ?? "").includes(" · "),
         scrollWidth: header.scrollWidth,
         clientWidth: header.clientWidth,
       };
@@ -656,12 +661,6 @@ export function titleBarFaults(
     faults.push({
       rule: 6,
       says: "no window controls' area measured, so nothing checks the traffic lights",
-    });
-  }
-  if (layout.oneCount) {
-    faults.push({
-      rule: 6,
-      says: "Site Check has one count, not something to fix and tips, so nothing checks its longest",
     });
   }
   if (layout.overlaps.length > 0) {

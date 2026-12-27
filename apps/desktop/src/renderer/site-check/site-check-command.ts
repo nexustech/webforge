@@ -11,8 +11,9 @@ import { countsByLevel, toFixCount } from "./counts.js";
 /**
  * What the title bar's Site Check button says (#1009): "5 to fix · 13 tips", *Must fix* and
  * *Should fix* counted together, either left out at none, or "No problems" with nothing at all.
- * Below 1180 px it says only what most needs doing (#1166): "5 to fix", else "13 tips", else
- * "No problems", its name and tooltip still the whole count.
+ * Where the title bar has no room for that, it says only what most needs doing (#1166): "5 to fix",
+ * else "13 tips", else "0 to fix", as "No problems" is wider than any count and would put Publish
+ * under the window's own buttons (#2475). Its name and tooltip are still the whole count.
  */
 export function siteCheckStatus(report: CheckReport): {
   readonly status: string;
@@ -24,8 +25,10 @@ export function siteCheckStatus(report: CheckReport): {
     ...(toFix === 0 ? [] : [plural("siteCheck.button.toFix", toFix)]),
     ...(tips === 0 ? [] : [plural("siteCheck.count.tip", tips)]),
   ];
-  const [first = t("siteCheck.button.clear")] = parts;
-  return { status: parts.length === 0 ? first : formatFacts(parts), shortStatus: first };
+  const [first] = parts;
+  return first === undefined
+    ? { status: t("siteCheck.button.clear"), shortStatus: plural("siteCheck.button.toFix", 0) }
+    : { status: formatFacts(parts), shortStatus: first };
 }
 
 /** What Site Check's command takes besides the command registry. */

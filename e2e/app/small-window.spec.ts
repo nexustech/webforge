@@ -118,7 +118,7 @@ test("opens a site at a size to read, the left column a strip, Publish and Site 
 
   // With each count Site Check can show there at its widest, all of it in sight, with room to
   // spare.
-  for (const count of ["99 to fix", "99 tips", "No problems"]) {
+  for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
     await expectTitleBarFits(count, 960);
   }
 });
@@ -168,7 +168,7 @@ for (const [zoom, screen] of [
   }) => {
     const css = await atTextSize(app, zoom, screen);
     const banner = page.getByRole("banner");
-    for (const count of ["99 to fix", "99 tips", "No problems"]) {
+    for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
       await expectTitleBarFits(count, css);
     }
     // Their words still: Design | Content, Site Check's count and Publish.
@@ -211,10 +211,8 @@ for (const [width, height, zoom] of [
     const icon = banner.getByRole("button", { name: "Phone preview on" });
     await expect(icon).toBeVisible();
     await expect(banner.getByRole("button", { name: "Stop Phone Preview" })).toBeHidden();
-    for (const count of ["99 to fix", "99 tips", "No problems"]) {
-      // The narrowest, with Site Check's widest short count beside the cue: nothing over anything
-      // else or cut off, though with less than the usual room to spare (1.6 px on Windows).
-      await expectTitleBarFits(count, css, css === 960 && count === "No problems" ? 0 : 4);
+    for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
+      await expectTitleBarFits(count, css);
     }
     await expect(banner.getByRole("button", { name: "Publish" })).toHaveText("Publish");
 
@@ -278,20 +276,14 @@ test("folds the panel buttons into one Panels menu in a narrow title bar, ticked
 });
 
 /**
- * Checks the title bar with Site Check showing `count`, or `whole` where that has room
- * ({@link titleBarLayout}): nothing over
+ * Checks the title bar with Site Check showing `count` ({@link titleBarLayout}): nothing over
  * anything else or cut off, nothing in the window controls' area, and `spare` px or more to spare.
  */
-async function expectTitleBarFits(
-  count: string,
-  width: number,
-  spare = 4,
-  whole = count,
-): Promise<void> {
+async function expectTitleBarFits(count: string, width: number, spare = 4): Promise<void> {
   // Measured again until it settles: on Linux, the window controls' overlay reports the title
   // bar's room for the window's size before a resize for a moment after it.
   await expect(async () => {
-    const layout = await titleBarLayout(page, count, whole);
+    const layout = await titleBarLayout(page, count);
     console.log(
       `[work] ${width} px title bar, "${count}": Publish ends at ${layout.publishRight.toFixed(1)} of ${layout.room} px, ${(layout.searchWidth - 140).toFixed(1)} px to spare`,
     );

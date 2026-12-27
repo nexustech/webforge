@@ -259,11 +259,17 @@ describe("TitleBar", () => {
       TITLE_BAR_FOLDS.simple.words.whole,
     );
 
+    // A short text that isn't in the whole one is in the button's name too (#2475).
+    act(() =>
+      registry.update(COMMAND_IDS.siteCheck, { status: "No problems", shortStatus: "0 to fix" }),
+    );
+    expect(button.getAttribute("aria-label")).toBe("Site Check: No problems · 0 to fix");
+
     // Nothing shorter to say: the one count, at every width.
     act(() =>
-      registry.update(COMMAND_IDS.siteCheck, { status: "No problems", shortStatus: "No problems" }),
+      registry.update(COMMAND_IDS.siteCheck, { status: "13 tips", shortStatus: "13 tips" }),
     );
-    expect(within(button).getByText("No problems").className).toBe("");
+    expect(within(button).getByText("13 tips").className).toBe("");
   });
 
   it("gives a button a caret once commands go with it, and none before (LF-13)", async () => {

@@ -12,7 +12,7 @@ import {
   useEditorLevel,
   withKeys,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatFacts, t } from "@webforge/i18n";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
@@ -76,6 +76,9 @@ export function CommandButton({
   const shown = text ?? (short ? command.shortStatus : undefined) ?? status;
   // On a narrow title bar, the part of the status that most needs doing (#1166): "12 to fix".
   const narrow = alwaysText && text === undefined ? command.shortStatus : undefined;
+  // What the button shows is in its name, so someone who speaks to their computer can say it:
+  // "0 to fix" isn't in "No problems", as a count is in the whole one.
+  const spoken = narrow === undefined || name.includes(narrow) ? name : formatFacts([name, narrow]);
 
   // `disabled` is always given, so it doesn't come and go, which would remount the button.
   const button = (
@@ -92,7 +95,7 @@ export function CommandButton({
       // Found by the tour, which points at it (OB-3).
       data-command={commandId}
       // A status alone doesn't say what it counts: the label goes first.
-      aria-label={text ?? (status === undefined ? command.label : name)}
+      aria-label={text ?? (status === undefined ? command.label : spoken)}
       onClick={() => registry.run(commandId)}
     >
       {icon}

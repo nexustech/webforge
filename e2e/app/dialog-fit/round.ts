@@ -237,24 +237,37 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
   return [title, check];
 }
 
+/** Site Check's widest text with something found, and with nothing: whole, then short. */
+const COUNTS = [
+  ["99 to fix · 99 tips", "99 to fix"],
+  ["No problems", "0 to fix"],
+] as const;
+
 /**
- * Rule 6: `context`'s title bar fits as it is now, or as {@link KNOWN_FAULTS} has it for `name`.
- * Returns what its search box has over its least, in px.
+ * Rule 6: `context`'s title bar fits as it is now with each of {@link COUNTS}, or as
+ * {@link KNOWN_FAULTS} has it for `name`. Returns the least its search box has over its own least,
+ * in px.
  */
 async function expectTitleBarFits(name: string, { page, round }: Context): Promise<number> {
-  let faults: FitFault[] = [];
-  let spare = 0;
-  await expect
-    .poll(async () => {
-      const layout = await titleBarLayout(page, "99 to fix", "99 to fix · 99 tips");
-      spare = layout.searchWidth - 140;
-      faults = titleBarFaults(layout);
-      return faults.length;
-    })
-    .toBe(0)
-    .catch(() => undefined);
-  expectFaults(name, round, faults);
-  return spare;
+  const found: FitFault[] = [];
+  const spares: number[] = [];
+  for (const [whole, short] of COUNTS) {
+    let faults: FitFault[] = [];
+    let spare = 0;
+    await expect
+      .poll(async () => {
+        const layout = await titleBarLayout(page, short, whole);
+        spare = layout.searchWidth - 140;
+        faults = titleBarFaults(layout);
+        return faults.length;
+      })
+      .toBe(0)
+      .catch(() => undefined);
+    found.push(...faults.map((each) => ({ ...each, says: `with “${whole}”, ${each.says}` })));
+    spares.push(spare);
+  }
+  expectFaults(name, round, found);
+  return Math.min(...spares);
 }
 
 /**
