@@ -307,9 +307,10 @@ test.describe(() => {
     );
     expect(netlify.file(siteId, "index.html")).toMatch(/<img[^>]*alt="Our shop front"/);
 
-    // The editor hasn't heard that its code is trusted, so its notice is in its place.
+    // The editor hasn't heard that its code is trusted, so a notice is in each one's place.
     const { canvas, right } = editor(page);
-    await clickOnCanvas(canvas.getByText("You haven’t chosen to keep the code in “Price card”"));
+    const notice = canvas.getByText("You haven’t chosen to keep the code in “Price card”");
+    await clickOnCanvas(notice.first());
     await right.getByLabel("Title").fill("loose");
     const sent = netlify.uploads().length;
     const refused = await publish(page, sessionId, destinationId);
