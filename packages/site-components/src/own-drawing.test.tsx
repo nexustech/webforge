@@ -2,11 +2,16 @@ import { testComponent } from "@webforge/model/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { cleanedDrawing, OWN_DRAWING_MAX, type OwnDrawing } from "./own-drawing.js";
+import { cleanedDrawing, filledDrawing, OWN_DRAWING_MAX } from "./own-drawing.js";
+import type { OwnDrawing } from "./own-drawing-of.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { withStoredComponents } from "./stored-component.js";
 
-const htmlOf = (html: string) => cleanedDrawing({ html });
+const htmlOf = (html: string) =>
+  filledDrawing(
+    { place: "element", fields: {}, defaults: {} },
+    { id: "e", values: {}, context: { ...EDITOR_RENDER_CONTEXT, drawing: () => ({ html }) } },
+  );
 
 describe("a drawing of a site's own component, as it may be shown (C4, ADR 0028 point 7)", () => {
   it("keeps what's written, without what runs, loads or posts", () => {

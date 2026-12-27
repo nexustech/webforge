@@ -48,6 +48,24 @@ describe("a site's own component as it's defined (#2803)", () => {
     expect(definedDescriptorSchema.parse(own)).toEqual(own);
   });
 
+  it("takes a picture and a link without a default, and refuses one with it (#2163)", () => {
+    const photo = { kind: "media", label: "Photo" };
+    const more = { kind: "link", label: "More" };
+
+    expect(refusedAt(component({ photo, more }, {}))).toEqual([]);
+    expect(
+      refusedAt(
+        component(
+          { photo, more },
+          { photo: { mediaId: "cake" }, more: { kind: "url", href: "https://example.com" } },
+        ),
+      ),
+    ).toEqual(["defaults.photo", "defaults.more"]);
+    expect(refusedAt(component({ photo: { ...photo, itemBindable: true } }, {}))).toEqual([
+      "fields.photo.itemBindable",
+    ]);
+  });
+
   it("refuses what the site's file refuses, a kind there's no such field of among it", () => {
     expect(refusedAt(component({ own: { ...text, kind: "number" } }, { own: 1 }))).toEqual([
       "fields.own.kind",

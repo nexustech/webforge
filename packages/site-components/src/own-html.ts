@@ -1,0 +1,214 @@
+import sanitizeHtml from "sanitize-html";
+import {
+  CUSTOM_CODE_ATTRIBUTES,
+  CUSTOM_CODE_OPTIONS,
+  CUSTOM_CODE_TRANSFORMS,
+  SVG_TAGS,
+} from "./custom-code.js";
+
+/**
+ * The attribute by which a component's HTML says a field's picture, link or rich text goes there
+ * (ADR 0028 point 7): `@webforge/component`'s `Picture`, `Link` and `RichText` write it, and
+ * `fillHoles` puts them in. Named in both, as that package loads nothing but React; a test there
+ * holds the two equal.
+ */
+export const HOLE_ATTRIBUTE = "data-wf-field";
+
+/** The tag each kind of field's place is: the attribute is kept on no other. */
+export const HOLE_TAGS = { img: "media", a: "link", div: "richtext" } as const;
+
+/** An attribute's name as one is written: `aria-*` lets others through. */
+const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
+
+/**
+ * What a class may be written with: letters and digits of any language, and the signs Tailwind's own
+ * use. A `/` is only ever between two values (`w-1/2`, `bg-primary/50`, `[grid-row:1/-1]`), so never
+ * part of a comment or an address. Tailwind writes a class into the site's stylesheet as it is, so
+ * one with a comment, a `{`, a `}` or a `;` would switch off the rules after it, and a `\` could
+ * write any of them.
+ */
+const CLASS_TEXT = /^(?:[\w\u0080-\uffff\-:.%!@#&*+~>=<,()[\]'"$^|?]|(?<!\*)\/(?=[\w.([-]))+$/;
+
+/** What a class that is written so can still load something by: a function that takes an address. */
+const LOADING_CLASS = /(?:url|src|image)\(|image-set|expression\(/i;
+
+/**
+ * Tailwind's functions that put a value together as it compiles, so what a class comes to isn't
+ * what it says: a slash and a star that `theme` gives open a comment. (Not written out here, as the
+ * Storybook compiles every class this folder spells out.)
+ */
+const MADE_UP = /(?:theme|--alpha)\(/i;
+
+/** A `data-[…]` or `aria-[…]` in a variant, whose value Tailwind may put in quotes of its own. */
+const ATTRIBUTE_VARIANT = /(?:^|-)(?:data|aria)-\[(.*)\](?:\/[\w-]+)?$/;
+
+/** What's in one with a quote in it: a name, and the whole value in the quotes. */
+const QUOTED_VALUE = /^[\w-]+[~|^$*]?=(["'])[^"']*\1$/;
+
+/** The at-rules a class's variant in brackets may be: conditions, which style nothing themselves. */
+const CONDITION = /^\[@(?:media|supports|container|starting-style)(?![a-z-])/;
+
+/**
+ * daisyUI's classes whose CSS styles the page itself, `:root`, and so what's round the component: a
+ * test compiles every class there is and fails when the list is out of date.
+ */
+export const PAGE_CLASSES: ReadonlySet<string> = new Set([
+  "drawer-open",
+  "drawer-toggle",
+  "modal",
+  "modal-open",
+  "modal-toggle",
+]);
+
+/**
+ * The parts of a class between its colons, or of a selector between its commas (`separator`), but
+ * those inside brackets or quotes, as Tailwind and CSS read them: `md:[&_a]:p-4`'s three. Undefined
+ * when its brackets or quotes don't pair, which either may read some other way.
+ */
+function partsOf(name: string, separator: ":" | ","): string[] | undefined {
+  const parts = [""];
+  const open: string[] = [];
+  let quote: string | undefined;
+  for (const character of name) {
+    if (character === separator && open.length === 0 && quote === undefined) {
+      parts.push("");
+      continue;
+    }
+    parts[parts.length - 1] += character;
+    if (quote !== undefined) {
+      if (character === quote) quote = undefined;
+    } else if (character === '"' || character === "'") quote = character;
+    else if (character === "[") open.push("]");
+    else if (character === "(") open.push(")");
+    else if ((character === "]" || character === ")") && open.pop() !== character) return undefined;
+  }
+  return open.length === 0 && quote === undefined ? parts : undefined;
+}
+
+/**
+ * Whether a class's variant `part` picks only the element or what's in it. One in brackets is a list
+ * of selectors, each of which has to start with the element, `&`, or it's a condition, such as `@media`:
+ * `[body:has(&)]:hidden` would hide the page, and so would `[&,body:has(&)]:hidden`.
+ */
+function isOwnVariant(part: string): boolean {
+  const attribute = ATTRIBUTE_VARIANT.exec(part)?.[1] ?? "";
+  if (/["']/.test(attribute) && !QUOTED_VALUE.test(attribute)) return false;
+  if (!part.startsWith("[")) return true;
+  if (part.startsWith("[@")) return CONDITION.test(part);
+  const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), ",") : undefined;
+  // Tailwind writes a `_` as a space.
+  return selectors?.every((selector) => /^_*&/.test(selector)) ?? false;
+}
+
+/**
+ * Whether a component may have the class `name`: one that loads nothing, leaves the rest of the
+ * stylesheet as it is, and styles only what has it and what's in it. It's the first of two checks,
+ * on how it's written: the stylesheet's own (`createOwnClassGate` in the pipeline) is on what it
+ * compiles to.
+ */
+export function isOwnClass(name: string): boolean {
+  const parts =
+    CLASS_TEXT.test(name) && !LOADING_CLASS.test(name) && !MADE_UP.test(name)
+      ? partsOf(name, ":")
+      : undefined;
+  if (parts === undefined) return false;
+  const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
+  return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
+}
+
+/** Where a component's own link may go: anywhere else is a link field's, which Site Check reads. */
+const OWN_LINK = /^(?:mailto:|tel:|#)/i;
+
+/**
+ * A picture written into the code, of a kind that's only pixels. Never an SVG: nothing in one is
+ * cleaned, and a few clips in it that clip each other keep the browser drawing without end, the
+ * editor's and a visitor's (see `CUSTOM_CODE_TAGS`).
+ */
+const OWN_PICTURE = /^data:image\/(?:png|jpe?g|gif|webp|avif)[;,]/i;
+
+/** A `sizes` attribute's characters: lengths and media conditions, and nothing that loads. */
+const SIZES = /^[\w\s().,:%<>=+*/-]{1,500}$/;
+
+/** `attribs` without `name`, unless `keep` takes its value. */
+const only = (
+  attribs: sanitizeHtml.Attributes,
+  name: string,
+  keep: (value: string) => boolean,
+): sanitizeHtml.Attributes => {
+  const { [name]: value, ...rest } = attribs;
+  return value !== undefined && keep(value) ? attribs : rest;
+};
+
+const IN_SVG: ReadonlySet<string> = new Set(SVG_TAGS);
+
+/** A tag in cleaned HTML, opening or closing, where a `<` starts a tag and a value is in quotes. */
+const ANY_TAG = /<(\/?)([a-z][a-z0-9]*)(?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
+
+/**
+ * `html`, cleaned, with only SVG's own tags left in each `<svg>`, and the text of the others. It's
+ * done after the cleaning, which leaves every tag closed: the two of a pair go together.
+ */
+function withPlainSvgs(html: string): string {
+  /** How many `<svg>`s what's being read is in. */
+  let svgs = 0;
+  return html.replace(ANY_TAG, (tag, closing: string, name: string) => {
+    if (name === "svg") svgs += closing === "" ? 1 : -1;
+    return svgs > 0 && !IN_SVG.has(name) ? "" : tag;
+  });
+}
+
+const OPTIONS: sanitizeHtml.IOptions = {
+  ...CUSTOM_CODE_OPTIONS,
+  allowedAttributes: {
+    ...CUSTOM_CODE_ATTRIBUTES,
+    a: [...(CUSTOM_CODE_ATTRIBUTES.a ?? []), HOLE_ATTRIBUTE],
+    img: [...(CUSTOM_CODE_ATTRIBUTES.img ?? []), "sizes", HOLE_ATTRIBUTE],
+    div: [HOLE_ATTRIBUTE],
+  },
+  // A tag's own is applied first, then every tag's.
+  transformTags: {
+    ...CUSTOM_CODE_TRANSFORMS,
+    "*": (tagName, attribs) => {
+      const safe = CUSTOM_CODE_TRANSFORMS["*"](tagName, attribs).attribs;
+      const kept = Object.fromEntries(
+        Object.entries(safe).filter(([name]) => PLAIN_NAME.test(name)),
+      );
+      if (kept.class === undefined) return { tagName, attribs: kept };
+      const classes = kept.class.split(/\s+/).filter((name) => name !== "" && isOwnClass(name));
+      const { class: _all, ...rest } = kept;
+      return {
+        tagName,
+        attribs: classes.length === 0 ? rest : { ...rest, class: classes.join(" ") },
+      };
+    },
+    a: (tagName, attribs) =>
+      CUSTOM_CODE_TRANSFORMS.a(
+        tagName,
+        only(attribs, "href", (href) => OWN_LINK.test(href)),
+      ),
+    img: (tagName, attribs) => ({
+      tagName,
+      attribs: only(
+        only(attribs, "src", (src) => OWN_PICTURE.test(src)),
+        "sizes",
+        (sizes) => SIZES.test(sizes),
+      ),
+    }),
+  },
+};
+
+/**
+ * What a site's own component drew, cleaned for the canvas and the website alike (ADR 0028 point 7).
+ * It starts from Custom Code's rules for the canvas (`sanitizeCustomCode`), and is stricter, as
+ * someone else's code wrote it and nothing cleans it again on its way to a visitor:
+ *
+ * - no address in a class, and no class that styles more than the component;
+ * - its own links go only to an email address, a phone number or a place on the page, and its own
+ *   pictures are only those written into the code, but no SVG: others are fields, for the person to
+ *   change;
+ * - only SVG's own tags in an `<svg>`: a page's parser ends the drawing at any other, and a closing
+ *   tag after it would then close the element the component is in.
+ *
+ * It keeps one attribute more, {@link HOLE_ATTRIBUTE}, on the tags `fillHoles` reads it from.
+ */
+export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));

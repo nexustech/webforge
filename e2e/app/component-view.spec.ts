@@ -43,7 +43,7 @@ test("draws a component with an element's values, in a hidden window of its own"
   expect(drawn).toEqual({
     status: "drawn",
     html: expect.stringMatching(
-      /^<h2 id="[^"]+">Rye &amp; &lt;b&gt;<div class="[^"]*contents[^"]*"><p>Baked here\.<\/p><\/div><\/h2>$/,
+      /^<h2 id="[^"]+">Rye &amp; &lt;b&gt;<div data-wf-field="blurb" class="[^"]*contents[^"]*"><\/div><\/h2>$/,
     ),
   });
   const [view, ...others] = await views(app);

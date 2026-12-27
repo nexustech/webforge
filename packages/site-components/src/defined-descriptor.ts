@@ -27,8 +27,13 @@ export const DEFINED_FIELD_OPTIONS = {
   select: ["options", "group"],
   slider: ["steps", "group"],
   richtext: [],
+  media: [],
+  link: [],
   list: ["itemLabel", "fields", "defaults"],
 } as const;
+
+/** The kinds with no default, as a component can't know a site's pictures or pages (#2163). */
+const WITHOUT_DEFAULT: ReadonlySet<FieldData["kind"]> = new Set(["media", "link"]);
 
 /** {@link DEFINED_FIELD_OPTIONS} for the fields of a list's items. */
 export const DEFINED_ITEM_OPTIONS = {
@@ -71,10 +76,15 @@ function checkFields(
 const has = (values: Values, name: string): boolean =>
   Object.hasOwn(values, name) && values[name] !== undefined;
 
-/** Checks `values` has one for each of `fields`, and that the field may hold it. */
+/**
+ * Checks `values` has one for each of `fields`, and that the field may hold it, and none for a
+ * picture or a link, which start empty.
+ */
 function checkValues(fields: Fields, values: Values, path: Path, refuse: Refuse): void {
   for (const [name, field] of Object.entries(fields)) {
-    if (!has(values, name)) {
+    if (WITHOUT_DEFAULT.has(field.kind)) {
+      if (has(values, name)) refuse("A picture or a link has no default", [...path, name]);
+    } else if (!has(values, name)) {
       refuse("Every field has a default", [...path, name]);
     } else if (!acceptsFieldValue(field, values[name], { responsive: false })) {
       refuse("A default is a value its field may hold", [...path, name]);

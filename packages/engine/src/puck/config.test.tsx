@@ -303,6 +303,36 @@ describe("toPuckConfig", () => {
     ]);
   });
 
+  it("puts a site's own component's picture and rich text in as they're stored (#2163)", () => {
+    const own = toPuckConfig(
+      withStoredComponents(library, [
+        testComponent("photocard0000000", {
+          label: "Photo card",
+          fields: {
+            photo: { kind: "media", label: "Photo" },
+            blurb: { kind: "richtext", label: "Blurb" },
+          },
+          defaults: { blurb: "" },
+        }),
+      ]),
+      undefined,
+      fixedRenderContext(() => ({
+        ...EDITOR_RENDER_CONTEXT,
+        emptyImage: () => "No image yet",
+        drawing: () => ({
+          html: '<img data-wf-field="photo"><div data-wf-field="blurb"></div>',
+        }),
+      })),
+    ).components["custom:photocard0000000"] as ComponentConfig;
+    // As text, or Puck would put an editor in the place of its value.
+    expect(own.fields?.blurb).toEqual({ type: "text", label: "Blurb" });
+    const PhotoCard = own.render as (props: Record<string, unknown>) => ReactNode;
+
+    const html = renderToStaticMarkup(<PhotoCard id="p" blurb="<p>Baked <b>here</b></p>" />);
+    expect(html).toContain("No image yet");
+    expect(html).toContain("<div><p>Baked <b>here</b></p></div>");
+  });
+
   it("doesn't send anyone to the Edit panel for a site's own component with no fields (C4)", () => {
     let drawing: OwnDrawing = { problem: "values" };
     const own = toPuckConfig(

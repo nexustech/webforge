@@ -1,9 +1,9 @@
 import { t } from "@webforge/i18n";
-import { type ComponentDef, cleanedDrawing, type OwnDrawing } from "@webforge/site-components";
+import type { ComponentDef, FilledDrawing } from "@webforge/site-components";
 import type { ReactNode } from "react";
 import { NOT_READY_CLASS } from "./puck-dom.js";
 
-type Problem = Extract<ReturnType<typeof cleanedDrawing>, { readonly problem: unknown }>["problem"];
+type Problem = Extract<FilledDrawing, { readonly problem: unknown }>["problem"];
 
 /** What the notice says for each reason a component has nothing to show. */
 const WORDS = {
@@ -24,13 +24,12 @@ const WORDS_WITHOUT_FIELDS = {
 /**
  * What the canvas shows in the place of an element of the site's own component `def`
  * with nothing to show (C1, C4): why, in a box to select it, move it or delete it by. Undefined for one
- * whose `drawing` shows. Canvas only: a build never draws it.
+ * that shows. Canvas only: a build never draws it.
  */
 export function ownNotice(
   def: ComponentDef,
-  drawing: OwnDrawing | undefined,
+  shown: FilledDrawing | undefined,
 ): ReactNode | undefined {
-  const shown = drawing === undefined ? undefined : cleanedDrawing(drawing);
   if (shown !== undefined && !("problem" in shown)) return undefined;
   const reasons = Object.keys(def.fields).length > 0 ? WORDS : WORDS_WITHOUT_FIELDS;
   const words = shown === undefined ? "canvas.notReady" : reasons[shown.problem];

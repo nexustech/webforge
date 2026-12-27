@@ -39,6 +39,7 @@ export function createCompileCss(
       const css = await (await compiler()).css({
         theme: job.theme,
         candidates: [...BODY_CLASS.split(" "), ...job.candidates],
+        ownCandidates: job.ownCandidates ?? [],
         fontsUrl: CANVAS_FONT_URL,
         fonts: fontsOf(job),
         evenSections: [CANVAS_EVEN_SECTIONS],
