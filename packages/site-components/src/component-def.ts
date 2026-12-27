@@ -2,7 +2,7 @@ import type { OwnDrawing, TextStyle } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { Collects } from "./collects.js";
 import type { ShowsBusiness } from "./component-facts.js";
-import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
+import { type HidesWhen, hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind, MainHeading } from "./main-heading.js";
 import type { OwnSurface } from "./own-surface.js";
@@ -78,6 +78,14 @@ export type ComponentDef = {
    */
   readonly shownAtLeast?: Readonly<Record<string, ShownAtLeast>>;
   /**
+   * Fields hidden while others, its own or its parent's, have some values, or unless they do
+   * (#1635). As `shownAtLeast`, it's data, so Site Check and the export leave the field out as the
+   * Edit panel does. Use it for whatever an element's values decide; a field's `shownWhen`, a
+   * function that Site Check can't read, is for what the site decides (its logo, its menu), or for
+   * what no match on values can say where nothing checks the field.
+   */
+  readonly hidesWhen?: Readonly<Record<string, HidesWhen>>;
+  /**
    * The fields its column form doesn't use (HF-4, 5.39): a section's frame and its layout, which a
    * section drawn in a Footer column leaves out ({@link defineSection} sets them). Hidden there,
    * they keep their values ({@link fieldsHiddenBy}).
@@ -101,6 +109,13 @@ export type ComponentDef = {
    * (`RenderContext.belowHeader`).
    */
   readonly fillsWindow?: (values: Readonly<Record<string, unknown>>) => boolean;
+  /**
+   * The classes it draws that change with its section's **Space inside**, besides the section's own
+   * padding, from its values with their defaults: a Hero's gap between its text and the image that
+   * fills its other half (#1587). Each is a padding or margin in px, its default too (`pr-[40px]`,
+   * never `pr-10`), which the canvas lays over its CSS at once while a handle is dragged (#1944).
+   */
+  readonly followsPadding?: (values: Readonly<Record<string, unknown>>) => readonly string[];
   readonly render: (props: ComponentRenderProps) => ReactNode;
   /**
    * Scripts the exported site must include when this component is used: always, or as its values
@@ -234,8 +249,12 @@ export type ThemeControl = "buttons" | "cardStyle";
  * section; without its `parent`, a field shown by its parent's values shows.
  */
 export function fieldsHiddenBy(
-  def: Pick<ComponentDef, "variantHides" | "shownAtLeast" | "columnHides" | "subtitleField"> & {
+  def: Pick<
+    ComponentDef,
+    "variantHides" | "shownAtLeast" | "hidesWhen" | "columnHides" | "subtitleField"
+  > & {
     readonly fields?: ComponentDef["fields"];
+    readonly defaults?: ComponentDef["defaults"];
   },
   values: Readonly<Record<string, unknown>>,
   site: FieldSite = { menuLinksToSections: false },

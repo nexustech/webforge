@@ -305,6 +305,27 @@ export function siteUrl(site: SiteFolder, file: string): string {
   return pathToFileURL(join(site.dir, file)).href;
 }
 
+/**
+ * Waits until the page stops moving: `read`, where something on it is, gives the same twice, 300 ms
+ * apart. What's above it can still grow after the page loads (in CI, by 8 px in macOS WebKit and
+ * 21 px in Linux WebKit, the fonts' load not settling it), so a size read earlier changes. `read`
+ * makes synchronous reads only: an awaited promise never settles in Firefox with JavaScript off.
+ */
+export async function untilStill(read: () => Promise<number>): Promise<void> {
+  let last = Number.NaN;
+  await expect
+    .poll(
+      async () => {
+        const now = await read();
+        const still = now === last;
+        last = now;
+        return still;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+}
+
 /** The page's own section (not one inside another) holding the heading `name`. */
 export const pageSection = (page: Page, name: string) =>
   page.locator("main > section", { has: page.getByRole("heading", { name }) });
