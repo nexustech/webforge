@@ -174,7 +174,7 @@ When {appName} can't show one, a box in its place gives its name and says why:
 - **It isn't ready to show yet.** {appName} is still drawing it, or couldn't just then. It tries again after a minute, and as you change the page.
 - **You haven't chosen to keep its code.** The site came from somewhere else, so {appName} doesn't run the code in it.
 - **It can't be shown with what's in it now.** Change it in the Edit panel, or undo your last change.
-- **Something is wrong in its code.** Delete it, or ask whoever made it to fix it. When {appName} can tell what's wrong, such as a list item that isn't in a list, the box says so, for whoever fixes it.
+- **Something is wrong in its code.** Delete it, or ask whoever made it to fix it. When {appName} can tell what's wrong, such as a list item that isn't in a list or too many classes, the box says so, for whoever fixes it.
 - **It was made for a newer version of {appName}.** It shows again in that version.
 - **It has nothing to show.** Fill in its fields in the Edit panel. An image it takes from another website doesn't show either: ask whoever made it to put the image in it.
 

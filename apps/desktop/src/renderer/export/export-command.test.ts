@@ -1,5 +1,5 @@
 import { createSite, type MediaId, type SiteDoc } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { OWN_CLASSES_MAX, siteLibrary } from "@webforge/site-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportChoices, ExportProgress } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
@@ -220,6 +220,7 @@ describe("exportReport", () => {
     ["item-loose-list-item", "its code has a list item that isn’t in a list."],
     ["item-loose-table-part", "its code has a table row or cell that isn’t in a table."],
     ["item-loose-in-table", "its code has something in a table that isn’t in a cell."],
+    ["item-too-many-classes", `its code has more than ${OWN_CLASSES_MAX} different classes.`],
     ["item-newer", "it needs a newer version of Webforge."],
   ] as const)("names a site's own component left out, with why: %s (C5)", (code, why) => {
     const report = exportReport(

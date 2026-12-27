@@ -21,9 +21,12 @@ type CssPart = { readonly text: string; readonly parts?: readonly CssPart[] };
 
 const CLOSES: Readonly<Record<string, string>> = { "(": ")", "[": "]" };
 
-/** A comment, a string on one line, an escape, or any other character, as CSS reads them. */
+/**
+ * A comment, a string on one line, an escape, or any other character, as CSS reads them. A run of
+ * characters that mean nothing by themselves comes first, as one: a heavy class has 10,000.
+ */
 const TOKEN =
-  /\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\\[\s\S]|[\s\S]/gu;
+  /[^"'\\/*()[\]{};]+|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\\[\s\S]|[\s\S]/gu;
 
 /**
  * `css` as its rules and declarations, its comments left out, or undefined when a comment, a quote,
@@ -89,6 +92,8 @@ const LOADS = /^(?:url|src|image|expression|(?:-[a-z]+-)?image-set)$/i;
  * too unless `pictures`: Tailwind's and daisyUI's own, which load nothing.
  */
 const loads = (text: string, pictures: boolean): boolean =>
+  // Every function has a bracket, and most of what's asked about has none.
+  text.includes("(") &&
   // A `<!--` is a piece of its own in CSS, not the start of a function's name.
   [...text.replaceAll("<!--", " ").matchAll(FUNCTIONS)].some(
     ([, name, picture]) =>

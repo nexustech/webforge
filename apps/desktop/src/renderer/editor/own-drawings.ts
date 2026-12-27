@@ -31,18 +31,29 @@ export const DRAW_AGAIN_MS = 60_000;
 export const UNSTYLED_MS = 1000;
 
 /**
- * The most class names the canvas's CSS is compiled for, those of drawings no longer shown among
- * them. Each is checked and compiled by itself first, which takes up to 8 ms for a heavy one: with
- * 4,900 like `max-[1px]:select`, every compile ran out of its 20 seconds (`COMPILE_TIMEOUT_MS`), and
- * nothing on the canvas was styled again (#2163).
+ * The most class names of the site's own components the canvas's CSS is compiled for, those of pages
+ * left among them, and the most of those after a variant (`md:p-4`). Each is compiled and checked
+ * alone first: an ordinary one takes a tenth of a millisecond, but daisyUI's take up to 100 times as
+ * long, and a variant makes a new one of each without end (`max-[1px]:select`). With 4,900 of those
+ * every compile ran out of its time, and nothing on the canvas was styled again (#2163).
  */
-export const CLASSES_MAX = 1_000;
+export const CLASSES_MAX = 3_000;
+export const VARIANT_CLASSES_MAX = 800;
 
-/**
- * The most of them one element's drawing has, the first in its HTML, so that it leaves room for the
- * others'. A whole section of a page seldom has a hundred. The website has them all.
- */
-export const ELEMENT_CLASSES_MAX = 400;
+/** Whether the canvas's CSS can be compiled for the classes `names` in time. */
+const canCompile = (names: ReadonlySet<string>): boolean =>
+  names.size <= CLASSES_MAX &&
+  [...names].filter((name) => name.includes(":")).length <= VARIANT_CLASSES_MAX;
+
+/** The classes of those of `drawings` that can all be compiled for, the first ones first. */
+function classesThatFit(drawings: readonly OwnDrawing[]): ReadonlySet<string> {
+  let fitting: ReadonlySet<string> = new Set();
+  for (const drawing of drawings) {
+    const more = new Set([...fitting, ...classesOf(drawing)]);
+    if (canCompile(more)) fitting = more;
+  }
+  return fitting;
+}
 
 /** What {@link createOwnDrawings} works with. */
 type OwnDrawingsOptions = {
@@ -221,13 +232,13 @@ export function createOwnDrawings({
     const found = classesOf(drawing).filter((name) => !have.has(name));
     if (found.length === 0) return;
     for (const name of found) have.add(name);
-    // A page left keeps its classes, so it's styled when it's shown again, up to a point.
-    // The latest drawing's come first, so a page with too many still styles what's being edited.
-    const next =
-      have.size > CLASSES_MAX
-        ? new Set([drawing, ...others.map((each) => each.drawing)].flatMap(classesOf))
-        : have;
-    classes.setState([...next].slice(0, CLASSES_MAX), true);
+    // A page left keeps its classes, so it's styled when it's shown again, until there are too many:
+    // then only this page's count. The latest drawing comes first, so one page with too many by
+    // itself still styles what's being edited, and shows others whole or without their styles.
+    const next = canCompile(have)
+      ? have
+      : classesThatFit([drawing, ...others.map((each) => each.drawing)]);
+    classes.setState([...next], true);
   };
 
   const connect: OwnDrawings["connect"] = (engine) => {
@@ -441,12 +452,7 @@ function classesOf(drawing: OwnDrawing): readonly string[] {
   if (known !== undefined) return known;
   const shown = cleanedDrawing(drawing);
   const found =
-    "html" in shown
-      ? [...new Set([...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)])].slice(
-          0,
-          ELEMENT_CLASSES_MAX,
-        )
-      : [];
+    "html" in shown ? [...new Set([...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)])] : [];
   classesFound.set(drawing, found);
   return found;
 }

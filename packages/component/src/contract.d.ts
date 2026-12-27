@@ -82,7 +82,7 @@
  *   `@starting-style`, and any with a `{`, `}`, `;`, `\` or a comment in it. A value can't hold a `/`
  *   straight before a quote (`before:content-['/']`), nor `theme(…)` or `--alpha(…)`: write
  *   `bg-primary/50` for a see-through colour, and `var(--color-primary)` for a theme's value.
- * - **Use up to 400 different classes.** The editor styles no more of one element, and an ordinary
+ * - **What it draws can have up to 400 different classes.** With more, it isn't shown. An ordinary
  *   section has under a hundred.
  * - **An `id` is safe to use,** with what refers to it (`aria-labelledby`, `url(#shade)`,
  *   `href="#more"`): each copy of the component on a page gets ids of its own.

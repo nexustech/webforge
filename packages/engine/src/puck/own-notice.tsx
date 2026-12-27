@@ -14,6 +14,7 @@ const WORDS = {
   "loose-list-item": "canvas.own.looseListItem",
   "loose-table-part": "canvas.own.looseTablePart",
   "loose-in-table": "canvas.own.looseInTable",
+  "too-many-classes": "canvas.own.tooManyClasses",
   empty: "canvas.own.empty",
 } as const satisfies Record<Problem, string>;
 

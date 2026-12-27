@@ -214,6 +214,14 @@ const OPTIONS: sanitizeHtml.IOptions = {
  */
 export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));
 
+/** The different classes in `html`, cleaned already. */
+export const classesIn = (html: string): ReadonlySet<string> =>
+  new Set(
+    [...html.matchAll(ANY_TAG)].flatMap(([tag]) =>
+      (/ class="([^"]*)"/.exec(tag)?.[1] ?? "").split(" ").filter((name) => name !== ""),
+    ),
+  );
+
 /** `html`, cleaned already, without the classes `refused`: a build's second check of them (#2163). */
 export const withoutClasses = (html: string, refused: ReadonlySet<string>): string =>
   html.replace(ANY_TAG, (tag) =>

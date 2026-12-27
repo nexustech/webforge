@@ -18,8 +18,8 @@ import {
   CLASSES_MAX,
   createOwnDrawings,
   DRAW_AGAIN_MS,
-  ELEMENT_CLASSES_MAX,
   UNSTYLED_MS,
+  VARIANT_CLASSES_MAX,
 } from "./own-drawings.js";
 
 const card = testComponent("pricecard0000000", {
@@ -171,26 +171,38 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawnOn()).toEqual({});
   });
 
-  it("keeps no more classes than one compile takes, the latest drawing's first", async () => {
-    const placed = ["a", "b", "c", "d"];
-    const { asks, drawings } = setUp(placed.map((id) => of(card, id, { title: id })));
-    for (const [at, id] of placed.entries()) {
-      const many = Array.from({ length: 5_000 }, (_, n) => `${id}${n}`);
-      await asks[at]?.answer(drawn(`<p class="${many.join(" ")}">Card</p>`));
+  /** `count` cards' drawings, each with `each` classes that `name` gives, all different. */
+  const drawnCards = async (count: number, each: number, name: (n: number) => string) => {
+    const ids = Array.from({ length: count }, (_, at) => `c${at}`);
+    const { asks, drawings } = setUp(ids.map((id) => of(card, id, { title: id })));
+    const names = ids.map((_, at) => Array.from({ length: each }, (_e, n) => name(at * each + n)));
+    for (const [at, list] of names.entries()) {
+      await asks[at]?.answer(drawn(`<p class="${list.join(" ")}">Card</p>`));
     }
-    expect(drawings.classes.getState()).toHaveLength(CLASSES_MAX);
-    expect(drawings.classes.getState()).toContain("d0");
+    return { classes: new Set(drawings.classes.getState()), names };
+  };
+
+  it("styles a page of twenty modest components, none with a class of another's (#2163)", async () => {
+    const { classes, names } = await drawnCards(20, 60, (n) => `${n % 3 === 0 ? "md:" : ""}p-${n}`);
+    expect(names.flat().filter((name) => !classes.has(name))).toEqual([]);
   });
 
-  it("leaves room for the others' classes, however many one element has (#2163)", async () => {
-    const { asks, drawings } = setUp([of(card, "a"), of(badge, "b")]);
-    await asks[0]?.answer(drawn('<p class="p-8">Cakes</p>'));
-    const many = Array.from({ length: 5_000 }, (_, n) => `z${n}`);
-    await asks[1]?.answer(drawn(`<p class="${many.join(" ")}">Badge</p>`));
-    const classes = drawings.classes.getState();
-    expect(classes).toEqual(expect.arrayContaining(["p-8", "z0"]));
-    expect(classes.filter((name) => name.startsWith("z")).length).toBeLessThan(ELEMENT_CLASSES_MAX);
-  });
+  it.each([
+    ["a variant", VARIANT_CLASSES_MAX, (n: number) => `max-[${n}px]:select`],
+    ["none", CLASSES_MAX, (n: number) => `p-${n}`],
+  ])(
+    "keeps no more classes with %s than one compile takes, each drawing's or none",
+    async (_, max, name) => {
+      const { classes, names } = await drawnCards(10, 390, name);
+      const has = names.map((list) => list.filter((each) => classes.has(each)).length);
+      expect(has.every((count) => count === 0 || count === 390)).toBe(true);
+      // The latest drawn, as it's the one being edited.
+      expect(has.at(-1)).toBe(390);
+      const kept = names.flat().filter((each) => classes.has(each)).length;
+      expect(kept).toBeLessThanOrEqual(max);
+      expect(kept).toBeGreaterThan(max - 2 * 390);
+    },
+  );
 
   it("keeps nothing of a drawing too long to show", async () => {
     const { asks, shown } = setUp([of(card, "a")]);

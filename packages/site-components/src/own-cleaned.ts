@@ -7,7 +7,7 @@ import {
 } from "@webforge/model";
 import { kindIn } from "./component-facts.js";
 import { placedValue } from "./drawn-values.js";
-import { cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS, looseTagIn } from "./own-html.js";
+import { classesIn, cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS, looseTagIn } from "./own-html.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned: cleaning runs where
@@ -15,6 +15,14 @@ import { cleanOwnHtml, HOLE_ATTRIBUTE, HOLE_TAGS, looseTagIn } from "./own-html.
  * `contract.d.ts` in packages/component tells whoever writes a component.
  */
 export const OWN_DRAWING_MAX = 100_000;
+
+/**
+ * The most different classes one element's drawing has: the canvas's stylesheet is compiled again
+ * as it's edited, and each class is checked alone first, which takes milliseconds for a heavy one
+ * (`max-[1px]:select`). A whole section seldom has a hundred. One with more is shown nowhere, so the
+ * canvas never styles less of it than the website. `contract.d.ts` tells whoever writes a component.
+ */
+export const OWN_CLASSES_MAX = 400;
 
 /** What each drawing was cleaned to. */
 const cleaned = new WeakMap<OwnDrawing, OwnDrawing>();
@@ -43,7 +51,8 @@ function clean(drawing: OwnDrawing): OwnDrawing {
   // Before it's cleaned, or cleaning it would be what takes too long.
   if (drawing.html.length > OWN_DRAWING_MAX) return { problem: "values" };
   const html = cleanOwnHtml(drawing.html);
-  const problem = looseTagIn(html);
+  const problem =
+    looseTagIn(html) ?? (classesIn(html).size > OWN_CLASSES_MAX ? "too-many-classes" : undefined);
   return problem === undefined ? { html } : { problem };
 }
 

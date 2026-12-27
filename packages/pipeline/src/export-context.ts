@@ -70,6 +70,7 @@ export type BuildWarning = {
     | "item-loose-list-item"
     | "item-loose-table-part"
     | "item-loose-in-table"
+    | "item-too-many-classes"
     | "item-newer";
   /** The page path the problem is on; "" for the whole site (the icon's), or for a `place`. */
   readonly page: string;
