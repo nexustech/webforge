@@ -250,6 +250,37 @@ describe("siteClasses", () => {
     }
   });
 
+  it("collects a button's on a Background, and the joined Header's, which its section gives (#2979)", () => {
+    const link = { kind: "url", href: "https://example.com/" };
+    const siteWith = (background: string) => {
+      const site = structuredClone(starterSite());
+      const page = site.pages[site.homePageId];
+      const header = site.layout.header.find(({ type }) => type === "Header");
+      if (page === undefined || header === undefined) throw new Error("No page or Header");
+      Object.assign(header.props, { background, button: true, buttonLink: link });
+      const button = testNode("Button", "book", {
+        ...siteLibrary.components.Button?.defaults,
+        link,
+        style: "outline",
+      });
+      page.doc.content.unshift(
+        testNode("Section", "first", { content: [button], lookBackground: "accent" }),
+      );
+      return site;
+    };
+    const classesOf = (background: string) => {
+      const session = sessionWith(siteWith(background));
+      return siteClasses(session.history.document.getState(), session);
+    };
+
+    const inSection = ["wf-on-ground", "[--wf-ink:var(--color-accent-content)]"];
+    const inHeader = inSection.map((name) => `not-in-data-scrolled:${name}`);
+    expect(classesOf("section")).toEqual(expect.arrayContaining([...inSection, ...inHeader]));
+    const apart = classesOf("page");
+    expect(apart).toEqual(expect.arrayContaining(inSection));
+    expect(apart).not.toContain(inHeader[0]);
+  });
+
   it("collects the classes the canvas puts in one of the site's own components (#2163)", () => {
     const card = testComponent("photocard0000000", {
       place: "section",

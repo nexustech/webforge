@@ -11,7 +11,7 @@ import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
-import { BODY_TEXT_CLASSES, SectionTitle } from "../typography.js";
+import { BODY_TEXT_CLASSES, SectionTitle, useMark } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
@@ -108,6 +108,8 @@ function TestimonialView({
 }) {
   const { layout, hover } = useTestimonialsItems();
   const box = useBox();
+  // Its quote mark is in the card.
+  const mark = useMark(true);
   const faded = useFaded();
   const caption = (
     <figcaption>
@@ -148,7 +150,7 @@ function TestimonialView({
         `site-testimonial wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6${hover}`,
       )}
     >
-      <LucideIcon name="quote" className="size-8 text-primary" />
+      <LucideIcon name="quote" className={`size-8 ${mark.icon}`} />
       <blockquote className={`flex-1 ${BODY_TEXT_CLASSES}`}>
         <p>{quote}</p>
       </blockquote>

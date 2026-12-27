@@ -75,6 +75,58 @@ export const Sections: Story = {
   },
 };
 
+/** What was Brand whatever it sat on (#2979): buttons of each look, and a List's icon. */
+const buttonsAndMarks = (id: string): NodeDoc[] => [
+  node("List", `list-${id}`, {
+    icon: "check",
+    items: ["Fresh every morning", "Baked here"].map((text, at) => ({
+      type: "ListItem",
+      props: { id: `on-item-${at}-${id}`, text },
+    })),
+  }),
+  ...(["theme", "outline", "filled"] as const).map((style) =>
+    node("Button", `button-${style}-${id}`, {
+      label: `Book now (${style})`,
+      link: { kind: "url", href: "https://example.com/" },
+      style,
+    }),
+  ),
+];
+
+/** Buttons and marks on each colour, on the page and in reversed colours. */
+export const ButtonsAndMarks: Story = {
+  args: {
+    nodes: (["page", "inverse"] as const).flatMap((colors) =>
+      GROUNDS.map((lookBackground) =>
+        node("Section", `marks-${lookBackground}-${colors}`, {
+          colors,
+          lookBackground,
+          content: buttonsAndMarks(`${lookBackground}-${colors}`),
+        }),
+      ),
+    ),
+  },
+};
+
+/** The same in a theme whose main buttons are outlined. */
+export const OutlinedButtonsAndMarks: Story = {
+  args: ButtonsAndMarks.args,
+  globals: { theme: "atelier" },
+};
+
+/** A Call to action's banner on a Background, which covers the dark band the theme colours it for. */
+export const Banners: Story = {
+  args: {
+    nodes: ["primary", "base-200"].map((lookBackground) =>
+      node("CallToAction", `banner-${lookBackground}`, {
+        lookBackground,
+        buttonLink: { kind: "url", href: "https://example.com/" },
+      }),
+    ),
+  },
+  globals: { theme: "atelier" },
+};
+
 /** The same over a picture with a Neutral overlay, whose text colour they take. */
 export const OverAPicture: Story = {
   args: {

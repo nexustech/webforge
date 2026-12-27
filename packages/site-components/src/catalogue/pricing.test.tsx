@@ -188,24 +188,33 @@ describe("the Pricing section", () => {
           [true, true],
         ]);
       }
-      // On a Background or a Text colour of the section's own, a brand tick could be lost; but
-      // not on a reversed plan, which has a ground of its own.
+      // On a Background that isn't one of the page's surfaces, a brand tick could be lost; but not
+      // in a highlighted plan, which is filled with one (#2979).
       for (const own of [
         { lookBackground: "primary" },
         { lookBackground: "secondary" },
         { lookBackground: "neutral" },
-        { lookColor: "accent" },
         // Hovered, the section's text goes with that colour (#2974), and a tick with the text.
         { lookHoverColor: "primary" },
-        { backgroundImage: { mediaId: "photo" } },
+        { backgroundImage: { mediaId: "photo" }, overlayColor: "neutral" },
+      ]) {
+        for (const highlightStyle of ["outlined", "reversed"]) {
+          const drawn = ticks({ variant, highlightStyle, ...own });
+          expect(drawn, `${highlightStyle}, ${JSON.stringify(own)}`).toEqual([
+            [true, true],
+            [true, false],
+          ]);
+        }
+      }
+      // It keeps Brand where the text's colour is the person's, or the overlay is the page's.
+      for (const own of [
+        { lookColor: "accent" },
+        { lookBackground: "base-200" },
+        { backgroundImage: { mediaId: "photo" }, overlayColor: "base" },
       ]) {
         expect(ticks({ variant, ...own }), JSON.stringify(own)).toEqual([
-          [true, false],
-          [true, false],
-        ]);
-        expect(ticks({ variant, highlightStyle: "reversed", ...own }), "reversed").toEqual([
           [true, true],
-          [true, false],
+          [true, true],
         ]);
       }
     }

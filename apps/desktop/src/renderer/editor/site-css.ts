@@ -24,7 +24,10 @@ import {
   EDITOR_RENDER_CONTEXT,
   FIRST_SCREEN_CLASSES,
   fillClasses,
+  joinedButtonClasses,
+  joinedHeaderOf,
   type NavLink,
+  PAGE_TEXT_KEY,
   POSTS_PER_PAGE,
   pageIdsOf,
   type RenderContext,
@@ -160,8 +163,11 @@ export const PARTS: {
   darkGrounds: { filled: { colors: ["neutral"], inverse: [] } },
   // A Header joined to its first section (HH-1), with the classes of its own it then has, and one
   // on its own band above a section that fills the window (HH-4). The section's text colours it
-  // takes are the section's, and the section's room for it is in `BOX_CLASS_SAFELIST`.
-  joinedHeader: { filled: { section: "", inverse: false, text: "", grounds: ["neutral"] } },
+  // takes are the section's, its buttons' are added for each list (`joinedClasses`), and the
+  // section's room for it is in `BOX_CLASS_SAFELIST`.
+  joinedHeader: {
+    filled: { section: "", inverse: false, text: "", around: PAGE_TEXT_KEY, grounds: ["neutral"] },
+  },
   belowHeader: { empty: "below" },
   // A phone number and an email address that work, as Contact buttons draw only for those.
   setting: {
@@ -397,6 +403,21 @@ function siteLists(site: SiteDoc): readonly (readonly NodeDoc[])[] {
   ];
 }
 
+/**
+ * The classes of the Header's buttons where it's joined to the first section of `content` (#2979):
+ * they go by that section, which the Header, collected alone, doesn't know.
+ */
+function joinedClasses(
+  content: readonly NodeDoc[],
+  site: SiteDoc,
+  { library }: Pick<EditorSession, "library">,
+): string[] {
+  const { header } = site.layout;
+  const joined =
+    content === header ? undefined : joinedHeaderOf({ header, content }, library, site.theme.looks);
+  return joined === undefined ? [] : joinedButtonClasses(joined).split(" ").filter(Boolean);
+}
+
 /** The classes of `lists` and every spacing class (1.32), sorted and without duplicates. */
 function classesOfLists(
   lists: readonly (readonly NodeDoc[])[],
@@ -408,6 +429,7 @@ function classesOfLists(
     ...new Set([
       ...classes,
       ...underHeaderPxClasses(classes),
+      ...lists.flatMap((content) => joinedClasses(content, site, session)),
       ...BOX_CLASS_SAFELIST,
       // A Whole screen Hero's height first on its page, which a page drawn alone lacks (#1489).
       ...FIRST_SCREEN_CLASSES,

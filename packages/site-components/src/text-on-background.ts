@@ -96,7 +96,7 @@ const PAIRED: Readonly<Partial<Record<ColorRole, ColorRole>>> = {
  * shows through decides more: Brand at 50% on the page is a pale tint, on which the page's text
  * reads and Brand's doesn't. Measured on every curated theme (#2974).
  */
-const FOLLOWED_FROM = 70;
+export const FOLLOWED_FROM = 70;
 
 /**
  * What a colour asks of the text on it: the role to draw it in; `unpaired`, a colour with none; or

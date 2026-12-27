@@ -284,3 +284,75 @@ export function everythingOnBackgrounds(
     ),
   };
 }
+
+/** A link for a button: one without isn't drawn. */
+const LINK = { kind: "url", href: "https://example.com/" } as const;
+
+/**
+ * Every kind of button and mark (#2979), in the page's colours and Reversed: on each Background with
+ * a text colour, on a faint one, and over a picture with a Neutral overlay; then a section whose
+ * Background changes when hovered. The first section is on the main colour, for a Header joined to it.
+ */
+export function buttonsAndMarks(components: Components, hovered: string): NodeDoc[] {
+  const made = (type: string, props: Props = {}): NodeDoc => ({
+    type,
+    props: { ...components[type]?.defaults, ...props, id: "" },
+  });
+  const list = made("List", {
+    icon: "check",
+    items: [made("ListItem", { text: "Fresh every morning" })],
+  });
+  const buttons = ["theme", "outline", "filled", "secondary"].map((style) =>
+    made("Button", { label: `Book (${style})`, link: LINK, style }),
+  );
+  const on = (ground: Props): NodeDoc[] => [
+    made("Section", {
+      ...ground,
+      content: [
+        list,
+        ...buttons,
+        made("BuyButton", { link: "https://example.com/pay" }),
+        made("Form"),
+      ],
+    }),
+    made("Features", { ...ground, variant: "list" }),
+    made("Steps", { ...ground, variant: "timeline" }),
+    ...["outlined", "reversed"].map((highlightStyle) =>
+      made("Pricing", {
+        ...ground,
+        highlightStyle,
+        listStyle: "ticks",
+        items: [true, false].map((featured) =>
+          made("PricingPlan", {
+            featured,
+            icon: "wheat",
+            link: LINK,
+            details: "<ul><li>A loaf a week</li></ul>",
+          }),
+        ),
+      }),
+    ),
+    made("CallToAction", { ...ground, variant: "banner", buttonLink: LINK }),
+    made("Hero", {
+      ...ground,
+      variant: "centred",
+      buttonLink: LINK,
+      secondButtonLabel: "See the menu",
+      secondButtonLink: LINK,
+    }),
+  ];
+  const grounds: readonly Props[] = [
+    ...["primary", ...OTHER_GROUNDS, "primary/20"].map((lookBackground) => ({ lookBackground })),
+    PICTURE,
+  ];
+  return withIds(
+    [
+      ...BOTH_COLOURS.flatMap((colors) => grounds.flatMap((ground) => on({ ...ground, colors }))),
+      made("Section", {
+        lookHoverColor: "primary",
+        content: [made("Heading", { text: hovered }), list, ...buttons],
+      }),
+    ],
+    "mark",
+  );
+}

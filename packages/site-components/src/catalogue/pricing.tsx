@@ -16,6 +16,7 @@ import {
 } from "../frame.js";
 import { isIconName, LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
+import { OwnGround } from "../on-ground.js";
 import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createFactsContext, createItemsContext, starterItems } from "../section-items.js";
@@ -185,7 +186,7 @@ const isReversed = (featured: boolean, { highlight }: PlanFacts) =>
   featured && highlight === "reversed";
 
 /**
- * What a plan's small line and marks sit on: a reversed plan is a surface of its own, whatever
+ * What a plan's small line, marks and button sit on: a reversed plan is a surface of its own, whatever
  * its section has behind it. Always drawn, so the canvas's texts aren't mounted again.
  */
 function PlanGround({
@@ -196,8 +197,13 @@ function PlanGround({
   readonly children: ReactNode;
 }) {
   const around = useContext(TextGroundContext);
-  const ground = isReversed(featured, usePlanFacts()) ? "surface" : around;
-  return <TextGroundContext value={ground}>{children}</TextGroundContext>;
+  const reversed = isReversed(featured, usePlanFacts());
+  const ground = reversed ? "surface" : around;
+  return (
+    <TextGroundContext value={ground}>
+      <OwnGround ground={reversed ? "page" : undefined}>{children}</OwnGround>
+    </TextGroundContext>
+  );
 }
 
 /**
@@ -208,10 +214,11 @@ function usePlanMark(
   image: ImageValue | undefined,
   icon: string | undefined,
   context: RenderContext,
+  inBox: boolean,
 ) {
   const { layout } = usePricingItems();
   const sectionPx = useContext(SectionWidthContext);
-  const mark = useMark();
+  const mark = useMark(inBox);
   const picture = pictureToDraw(image, context);
   if (picture !== null) {
     if (layout === "list") {
@@ -247,7 +254,7 @@ function usePlanMark(
     );
   }
   return isIconName(icon) ? (
-    <LucideIcon name={icon} className={`size-8 shrink-0 ${mark.icon}`.trim()} />
+    <LucideIcon name={icon} className={`size-8 shrink-0 ${mark.icon}`} />
   ) : null;
 }
 
@@ -288,8 +295,12 @@ function PricingPlanView({
     "data-featured": featured ? "" : undefined,
     ...reversed?.attributes,
   };
-  const mark = useMark();
-  const picture = usePlanMark(image, icon, context);
+  // An outlined highlighted plan is filled with a surface of the page. A reversed one is too, and
+  // PlanGround says so to all it holds.
+  const inBox = featured && reversed === undefined;
+  const mark = useMark(inBox);
+  const place = inBox ? "box" : "around";
+  const picture = usePlanMark(image, icon, context, inBox);
   /** What's included, placed by `place`: its lists marked as the section says. */
   const included = (place: string) => (
     <BodyText
@@ -357,6 +368,7 @@ function PricingPlanView({
             link={link}
             context={context}
             kind={featured ? "primarySmall" : "outlineSmall"}
+            place={place}
           />
         </div>
       </div>
@@ -381,6 +393,7 @@ function PricingPlanView({
         link={link}
         context={context}
         kind={featured ? "primary" : "outline"}
+        place={place}
       />
     </div>
   );

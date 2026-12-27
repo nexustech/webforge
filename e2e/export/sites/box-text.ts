@@ -104,3 +104,57 @@ const groundSite = (theme: string): FixtureSite & { readonly pages: readonly str
 
 /** One theme with filled buttons, which every browser reads, and a dark one with outlined ones. */
 export const GROUND_SITES = [groundSite("studio"), groundSite("darkroom")] as const;
+
+/** The title of the section with buttons and marks whose Background shows when hovered. */
+export const MARKS_HOVERED = "Main when hovered";
+
+/**
+ * Every button and mark on each kind of Background (#2979), in `theme`, under a Header joined to the
+ * first section, with a button, that stays at the top.
+ */
+const marksSite = (theme: string): FixtureSite => ({
+  title: `export every button and mark on a chosen Background, in ${theme} (#2979)`,
+  dir: siteDir(`ground-marks-${theme}`),
+  async build(dir) {
+    const { buttonsAndMarks, themeNamed } = await import("../box-text-pages.js");
+    const sample = sampleSite();
+    const [home] = sample.pages;
+    const header = sample.layout.header.find(({ type }) => type === "Header");
+    if (home === undefined || header === undefined) throw new Error("No page or Header");
+    const content = buttonsAndMarks(await siteComponents(), MARKS_HOVERED);
+    const pages = await exportThroughPipeline(
+      {
+        ...sample,
+        theme: themeNamed(theme),
+        media: [],
+        documents: [],
+        formService: { kind: "formspree", formId: "xyzAbc12" },
+        layout: {
+          ...sample.layout,
+          header: [
+            {
+              ...header,
+              props: {
+                ...header.props,
+                background: "section",
+                sticky: true,
+                button: true,
+                buttonLabel: "Call us",
+                buttonLink: { kind: "url", href: "https://example.com/" },
+              },
+            },
+          ],
+        },
+        pages: [{ ...home, doc: { root: { props: {} }, content } }],
+      },
+      dir,
+    );
+    expect(pages).toContain("index.html");
+  },
+});
+
+/** A theme with outlined buttons and one with filled ones, which every browser reads. */
+export const MARKS_SITES = ["atelier", "studio"].map(marksSite);
+
+/** The other themes with outlined buttons, which Chromium reads. */
+export const MARKS_THEMED_SITES = ["darkroom", "harbour", "linen"].map(marksSite);

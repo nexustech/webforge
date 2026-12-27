@@ -7,6 +7,7 @@ import {
   INVERSE_THEME,
   LINKS_AS_TEXT_CLASS,
   type Oklch,
+  ON_GROUND_CLASS,
   ONE_PLAN_CLASS,
   OWN_COLOR_PREFIX,
   PAGE_PALETTE_CLASS,
@@ -473,6 +474,54 @@ const LINKS_AS_TEXT_RULE = [
 ] as const;
 
 /**
+ * A button that isn't on one of the page's surfaces ({@link ON_GROUND_CLASS}, #2979), a utility, so
+ * it's in the stylesheet only where a page has one. All of it is marked to win over the theme's own
+ * rule for a dark band ({@link buttonRules}), whose colours a Background covers.
+ * - The focus ring of every button is in the text's colour, as Brand's can't be seen on Brand.
+ * - An outlined one is in it too, a main one in a theme that outlines those included. At rest it takes
+ *   it from the text itself, so it changes with a Background that changes when hovered. Hovered, it's
+ *   filled with that colour as it is: daisyUI darkens the fill, on which the label may not be read.
+ * - A second button drawn as a text link has no fill, so its label keeps the text's colour.
+ * - Not on paper, which has no Background on it: there it's as it always was.
+ */
+function onGroundRule(tokens: ThemeTokens): string[] {
+  const look = BUTTON_LOOK[tokens.buttons.style];
+  const main = look === undefined ? "" : ", .btn-primary:not(.wf-filled)";
+  const fill = (state: string) => `      &:${state} { --btn-bg: var(--wf-ink) !important; }`;
+  return [
+    `@utility ${ON_GROUND_CLASS} {`,
+    "  @media not print {",
+    "    outline-color: var(--wf-ink) !important;",
+    `    &:is(.btn-outline${main}):not(.btn-disabled, :disabled) {`,
+    "      --btn-color: var(--wf-ink) !important;",
+    "      --btn-fg: var(--wf-paper) !important;",
+    "      --btn-rest-fg: currentColor;",
+    ...(look === "btn-ghost"
+      ? ["      &.btn-outline:not(:hover, :active, :focus-visible) {"]
+      : ["      &:not(:hover, :active, :focus-visible) {"]),
+    "        --btn-border: currentColor !important;",
+    "      }",
+    `      @media (hover: hover) {`,
+    `  ${fill("hover")}`,
+    "      }",
+    fill("active"),
+    "    }",
+    ...(look === "btn-outline"
+      ? [
+          "    &.wf-second-button {",
+          "      --btn-color: currentColor !important;",
+          "      --btn-fg: currentColor !important;",
+          "      --btn-bg: #0000 !important;",
+          "      --btn-border: #0000 !important;",
+          "    }",
+        ]
+      : []),
+    "  }",
+    "}",
+  ];
+}
+
+/**
  * Cards that take the theme's colours in turn (#1641), as utilities, so they're in the stylesheet
  * only where a page has such a row: a site without one exports as it did.
  * - The row (`wf-card-turns`) gives each of its cards that takes a turn (`wf-turned-card`) its two
@@ -852,6 +901,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...buttonRules(tokens),
     ...cardTurnRules(options.turningCards ?? []),
     ...LINKS_AS_TEXT_RULE,
+    ...onGroundRule(tokens),
     ...TICK_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     // A utility, so only a site with such a card has it.

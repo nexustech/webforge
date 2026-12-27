@@ -4,6 +4,7 @@ import { siteLibrary } from "./catalogue/index.js";
 import { type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
 import { belowHeaderOf, joinedHeaderOf, onDarkGround } from "./joined-header.js";
+import { PAGE_TEXT_KEY } from "./on-ground.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { pageContexts, renderNodesToHtml, renderPage } from "./render-static.js";
 import type { ResolvedImage } from "./schema.js";
@@ -80,6 +81,7 @@ describe("joinedHeaderOf (HH-1)", () => {
       section: "story",
       inverse: true,
       text: "",
+      around: PAGE_TEXT_KEY,
       grounds: ["base-100"],
     });
   });

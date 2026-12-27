@@ -450,6 +450,11 @@ export type JoinedHeader = {
    */
   readonly text: string;
   /**
+   * What that text is and is on, for the Header's buttons (#2979), as `TextAroundIs` takes it: with
+   * no hover colour of the section's, as the Header isn't hovered with it.
+   */
+  readonly around: string;
+  /**
    * The colours the Header sits on at the top of the page, as colour refs (HH-2): the overlay's
    * over a picture, else the person's background or gradient on each device, else the section's
    * own. In its reversed colours where `inverse` is set. The Header shows the logo for dark

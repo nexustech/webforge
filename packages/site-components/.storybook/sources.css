@@ -53,6 +53,13 @@
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{,hover:}text-{base,primary,secondary,accent,neutral,info,success,warning,error}-content!");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{,hover:}wf-links-as-text");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{hover:text-inherit!,text-inherit,opacity-80,text-error,bg-base-100,[--btn-rest-fg:currentColor]}");
+/*
+ * A button and a mark on such a Background (#2979), which on-ground.ts builds from it. The test above
+ * checks these too.
+ */
+@source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{text-primary,before:bg-primary,before:bg-current,wf-on-ground}");
+@source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}[--wf-ink:var(--color-{base,primary,secondary,accent,neutral,info,success,warning,error}-content)]");
+@source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}[--wf-paper:var(--color-{base-100,primary,secondary,accent,neutral,info,success,warning,error})]");
 /* An element's Medium padding, which appearance.ts builds, as that story draws it. */
 @source inline("p-4!");
 /*

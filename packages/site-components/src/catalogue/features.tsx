@@ -8,7 +8,7 @@ import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../fr
 import { LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { createItemsContext, starterItems } from "../section-items.js";
-import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
+import { BodyText, SectionHeader, SectionTitle, useMark } from "../typography.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list"] as const;
 type FeaturesLayout = (typeof FEATURES_LAYOUTS)[number];
@@ -103,13 +103,14 @@ function FeatureView({
 }) {
   const { layout, hover } = useFeaturesItems();
   const box = useBox();
+  const mark = useMark(layout === "cards");
   const symbol =
     icon === undefined ? null : layout === "centred" ? (
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary text-primary-content">
         <LucideIcon name={icon} className="size-7" />
       </span>
     ) : (
-      <LucideIcon name={icon} className="size-8 shrink-0 text-primary" />
+      <LucideIcon name={icon} className={`size-8 shrink-0 ${mark.icon}`} />
     );
   if (layout === "list") {
     return (

@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n/components";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
+import { useOnGround } from "../on-ground.js";
 import type { RenderContext } from "../schema.js";
 
 /**
@@ -37,6 +38,7 @@ const shareButtons = defineComponent({
   },
   defaults: {},
   render: ({ values, context }) => {
+    const onGround = useOnGround();
     if (context.item === undefined) return null;
     const address = context.pageAddress;
     if (address === undefined) {
@@ -55,7 +57,7 @@ const shareButtons = defineComponent({
         <ul className="flex flex-wrap gap-2">
           {NETWORKS.map((network) => (
             <li key={network.share}>
-              <a href={`${network.share}${encoded}`} className="btn btn-outline btn-sm">
+              <a href={`${network.share}${encoded}`} className={onGround("btn btn-outline btn-sm")}>
                 {network.name(context)}
               </a>
             </li>

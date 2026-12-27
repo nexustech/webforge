@@ -9,6 +9,7 @@ import { APPEARANCE_GROUP, gradientLayerClasses } from "./appearance.js";
 import { Picture, placedImage, placedPicture } from "./picture.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { FieldDef, RenderContext } from "./schema.js";
+import type { TextOn } from "./text-on-background.js";
 
 /** How strongly the overlay covers a section's background image, weakest first (ST-5). */
 export const OVERLAYS = ["0", "20", "40", "60", "80"] as const;
@@ -185,6 +186,23 @@ export function sectionTextColour(
 ): string | undefined {
   return own ?? backgroundText(values);
 }
+
+/**
+ * The text a section's frame or its picture gives what's in it, and what that's on (#2979): `text`
+ * is {@link sectionTextColour}'s, `ground` the theme colour its frame fills it with, and `covered`
+ * whether a picture's overlay is behind its text (`coversBackground`).
+ */
+export const sectionTextOn = (
+  text: string | undefined,
+  ground: string | undefined,
+  covered: boolean,
+  values: BackgroundValues,
+): TextOn => ({
+  text: text ?? "base-content",
+  ...(covered
+    ? { on: overlayOf(values).color === "neutral" ? "neutral" : "base-100", by: "picture" }
+    : { on: ground ?? "base-100", by: "frame" }),
+});
 
 /**
  * The background image and its overlay, behind the section's content (2.26): a responsive

@@ -24,13 +24,16 @@ type Told = string;
 
 const told = (around: TextsAround): Told => JSON.stringify(around);
 
-/** Only {@link told} writes these words. */
-const heard = (words: Told): TextsAround => JSON.parse(words) as TextsAround;
+/** `around` as {@link TextAroundIs} takes it, for a card that is a ground of its own (#2979). */
+export const textAroundKey = told;
+
+/** What {@link textAroundKey} says. Only {@link told} writes these words. */
+export const textsOf = (words: Told): TextsAround => JSON.parse(words) as TextsAround;
 
 const TextAroundContext = createContext<Told>(told(PAGE_TEXT));
 
 /** The colour of the text around what's being drawn. With `use`, so it may be read only if needed. */
-export const textAround = (): TextsAround => heard(use(TextAroundContext));
+export const textAround = (): TextsAround => textsOf(use(TextAroundContext));
 
 /**
  * {@link textAround} as one string, for the canvas: it keeps what an element's `render` drew, and
@@ -62,6 +65,13 @@ const NO_BACKGROUND = {
  */
 const sectionTexts = (given: TextOn, values: Readonly<Record<string, unknown>>): TextsAround =>
   textInside(given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values, givenText(given));
+
+/**
+ * {@link sectionTexts} at rest, as {@link TextAroundIs} takes it: what the text of a Header joined
+ * to the section is and is on (HH-1). It isn't hovered with the section.
+ */
+export const headerTextKey = (given: TextOn, values: Readonly<Record<string, unknown>>): string =>
+  told(sectionTexts(given, { ...values, lookHoverColor: undefined }));
 
 /**
  * Round what a section draws ({@link sectionTexts}). Always drawn, with the value alone changing:

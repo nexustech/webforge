@@ -1,6 +1,7 @@
 import type { NodeDoc } from "@webforge/model";
 import { appearanceColourClasses, backgroundColoursOf } from "./appearance.js";
-import { overlayOf, sectionTextColour } from "./background.js";
+import { overlayOf, sectionTextColour, sectionTextOn } from "./background.js";
+import { headerTextKey } from "./box-text.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";
 import { coversBackground } from "./picture-behind.js";
@@ -46,14 +47,21 @@ export function joinedHeaderOf(
   // On the page's own colours the Header looks as it does with its own background: it keeps it.
   if (pageColoured) return undefined;
   const drawn = sectionTextColour(def.sectionText?.(values), values);
+  const covered = coversBackground(def, values);
   const text = [
     drawn === undefined ? "" : `text-${drawn}`,
-    coversBackground(def, values) ? "" : textOnBackgroundAtRest(values),
+    covered ? "" : textOnBackgroundAtRest(values),
     appearanceColourClasses(values),
   ]
     .filter((part) => part !== "")
     .join(" ");
-  return { section: first.props.id, inverse, text, grounds: groundsOf(values, picture, ground) };
+  return {
+    section: first.props.id,
+    inverse,
+    text,
+    around: headerTextKey(sectionTextOn(drawn, ground, covered, values), values),
+    grounds: groundsOf(values, picture, ground),
+  };
 }
 
 /**

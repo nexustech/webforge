@@ -4,6 +4,7 @@ import { useFaded } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
+import { useMarkColour } from "../on-ground.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
@@ -85,11 +86,14 @@ function StepView({
 }) {
   const { layout } = useStepsItems();
   const faded = useFaded();
+  const dot = useMarkColour("before:bg-primary", { text: "before:bg-current" });
   if (layout === "timeline") {
     // A line with a dot at the step: down its start on Mobile, along its top from Tablet up. The
     // line and the dot only show where the step is, so they need no contrast with the page.
     return (
-      <li className="site-step relative list-none border-s-2 border-base-300 ps-6 pb-8 before:absolute before:-start-[7px] before:top-1 before:size-3 before:rounded-full before:bg-primary md:border-s-0 md:border-t-2 md:ps-0 md:pt-6 md:pb-0 md:before:start-0 md:before:-top-[7px]">
+      <li
+        className={`site-step relative list-none border-s-2 border-base-300 ps-6 pb-8 before:absolute before:-start-[7px] before:top-1 before:size-3 before:rounded-full ${dot} md:border-s-0 md:border-t-2 md:ps-0 md:pt-6 md:pb-0 md:before:start-0 md:before:-top-[7px]`}
+      >
         {/* The step's date, in the text's own colour: a theme's primary can be too light to read. */}
         <span className={faded("block text-sm font-semibold uppercase tracking-wide")}>{date}</span>
         <SectionTitle size="small">{title}</SectionTitle>

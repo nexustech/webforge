@@ -11,6 +11,7 @@ import {
   HOVER_FIELDS,
   hoverClasses,
 } from "../motion.js";
+import { useOnGround } from "../on-ground.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { BUTTON_CLASSES } from "../typography.js";
 import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS, ITEMS_ALIGN_CLASS } from "./button.js";
@@ -52,12 +53,13 @@ const buyButton = defineComponent({
   },
   behaviours: entranceBehaviours,
   render: ({ id, values, context }) => {
+    const onGround = useOnGround();
     const label = values.label.trim();
     const price = values.price.trim();
     const link = httpsAddress(values.link);
     const picture = pictureToDraw(values.image, context);
     const hint = link === undefined ? context.elementHint?.("paymentLink") : undefined;
-    const button = `${BUTTON_CLASSES.primary}${hoverClasses(values, "button")}`;
+    const button = onGround(`${BUTTON_CLASSES.primary}${hoverClasses(values, "button")}`);
     // What the link is for, after its text ("Buy now"): the price, and the image's alt text.
     const priceId = `${id}-price`;
     const imageId = `${id}-image`;

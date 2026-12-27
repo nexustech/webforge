@@ -1,6 +1,7 @@
 import {
   BOX_SIDES,
   CARD_TURNS_CLASS,
+  ON_GROUND_CLASS,
   ONE_PLAN_CLASS,
   PAGE_PALETTE_CLASS,
   SHADE_STEPS,
@@ -13,8 +14,10 @@ import { describe, expect, it } from "vitest";
 import sourcesCss from "../.storybook/sources.css?raw";
 import { APPEARANCE_FIELDS, appearanceBoxClasses } from "./appearance.js";
 import { boxClasses } from "./box-classes.js";
+import { headerTextKey } from "./box-text.js";
 import { COLUMN_LAYOUT_CLASS, COLUMN_LAYOUTS } from "./catalogue/column-layouts.js";
 import { SECTION_PADDING } from "./frame.js";
+import { joinedButtonClasses } from "./on-ground.js";
 import { DEVICE_RANGE } from "./responsive-classes.js";
 import { responsiveClasses } from "./responsive-value-classes.js";
 import { textOnBackgroundClasses } from "./text-on-background.js";
@@ -95,6 +98,32 @@ describe("the site Storybook's CSS", () => {
   it("compiles the page's text colour for a box, on any run of devices (#2965)", () => {
     for (const range of Object.values(DEVICE_RANGE)) {
       expect(inline).toContain(`${range}text-base-content`);
+    }
+  });
+
+  it("compiles a button's and a mark's classes on every Background with a text colour (#2979)", () => {
+    const paired = APPEARANCE_FIELDS.lookBackground.options.filter(({ value }) =>
+      textOnBackgroundClasses({ lookBackground: value }).includes("wf-links-as-text"),
+    );
+    expect(paired.length).toBeGreaterThan(3);
+    for (const { value } of paired) {
+      const classes = joinedButtonClasses({
+        around: headerTextKey(
+          { text: "base-content", on: "base-100", by: "frame" },
+          { lookBackground: value },
+        ),
+      });
+      expect(classes).toContain(ON_GROUND_CLASS);
+      for (const each of classes.replaceAll("not-in-data-scrolled:", "").split(" ")) {
+        for (const range of Object.values(DEVICE_RANGE)) {
+          expect(inline).toContain(`${range}${each}`);
+        }
+      }
+    }
+    for (const range of Object.values(DEVICE_RANGE)) {
+      for (const each of ["text-primary", "before:bg-primary", "before:bg-current"]) {
+        expect(inline).toContain(`${range}${each}`);
+      }
     }
   });
 

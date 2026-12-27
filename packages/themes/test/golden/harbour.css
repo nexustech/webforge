@@ -423,6 +423,29 @@
   --wf-link-color: currentColor !important;
   --wf-link-decoration: underline !important;
 }
+@utility wf-on-ground {
+  @media not print {
+    outline-color: var(--wf-ink) !important;
+    &:is(.btn-outline, .btn-primary:not(.wf-filled)):not(.btn-disabled, :disabled) {
+      --btn-color: var(--wf-ink) !important;
+      --btn-fg: var(--wf-paper) !important;
+      --btn-rest-fg: currentColor;
+      &:not(:hover, :active, :focus-visible) {
+        --btn-border: currentColor !important;
+      }
+      @media (hover: hover) {
+        &:hover { --btn-bg: var(--wf-ink) !important; }
+      }
+      &:active { --btn-bg: var(--wf-ink) !important; }
+    }
+    &.wf-second-button {
+      --btn-color: currentColor !important;
+      --btn-fg: currentColor !important;
+      --btn-bg: #0000 !important;
+      --btn-border: #0000 !important;
+    }
+  }
+}
 @utility wf-ticks {
   &.wf-ticks ul {
     list-style-type: "";

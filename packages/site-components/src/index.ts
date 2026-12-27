@@ -83,6 +83,7 @@ export {
   navigationFor,
   pageLinksFor,
 } from "./navigation.js";
+export { joinedButtonClasses, PAGE_TEXT_KEY } from "./on-ground.js";
 export {
   cleanedDrawing,
   OWN_CLASSES_MAX,

@@ -13,6 +13,7 @@ import {
   TITLE_FIELD,
 } from "./frame.js";
 import { LucideIcon } from "./icons.js";
+import { OwnGround } from "./on-ground.js";
 import { createFactsContext, createItemsContext } from "./section-items.js";
 import {
   BodyText,
@@ -21,6 +22,7 @@ import {
   SectionTitle,
   SmallLine,
   TextGroundContext,
+  useMark,
 } from "./typography.js";
 
 // A section whose cards take the theme's colours in turn (#1641), for the tests and stories of
@@ -37,6 +39,11 @@ const [CardsItems, useCardsItems] = createItemsContext<(typeof LAYOUTS)[number] 
 const [SectionFacts, useSectionFacts] = createFactsContext<{ readonly colors: string }>({
   colors: "page",
 });
+
+/** A card's icon, which has to be drawn inside what says what the card is on. */
+function CardMark({ inBox }: { readonly inBox: boolean }) {
+  return <LucideIcon name="wheat" className={`size-8 shrink-0 ${useMark(inBox).icon}`} />;
+}
 
 const turningCard = defineComponent({
   label: t("element.feature"),
@@ -65,6 +72,8 @@ const turningCard = defineComponent({
     const { colors } = useSectionFacts();
     const reversed = values.featured || layout === "reversed";
     const box = useBox();
+    // A plain card is a box: filled with a surface of the page.
+    const inBox = layout !== "cards" && !reversed;
     const around = useContext(TextGroundContext);
     const turned = layout === "cards" && !reversed;
     const colours = cardColours(turned, reversed ? "surface" : around);
@@ -77,18 +86,20 @@ const turningCard = defineComponent({
         {...flipped?.attributes}
       >
         <TextGroundContext value={colours.ground}>
-          <LucideIcon name="wheat" className={`size-8 shrink-0 ${colours.mark}`.trim()} />
-          <SectionTitle size="small">{values.title}</SectionTitle>
-          <SmallLine text={values.note} />
-          <p className={colours.muted}>4.9 out of 5</p>
-          <BodyText>{values.text}</BodyText>
-          <ButtonLink
-            label="Order now"
-            link={{ kind: "url", href: "https://example.com/" }}
-            context={context}
-            kind="outline"
-            className={colours.button}
-          />
+          <OwnGround ground={turned ? "turned" : reversed ? "page" : undefined}>
+            <CardMark inBox={inBox} />
+            <SectionTitle size="small">{values.title}</SectionTitle>
+            <SmallLine text={values.note} />
+            <p className={colours.muted}>4.9 out of 5</p>
+            <BodyText>{values.text}</BodyText>
+            <ButtonLink
+              label="Order now"
+              link={{ kind: "url", href: "https://example.com/" }}
+              context={context}
+              kind="outline"
+              place={inBox ? "box" : "around"}
+            />
+          </OwnGround>
         </TextGroundContext>
       </div>
     );

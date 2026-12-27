@@ -149,6 +149,8 @@ const callToAction = defineSection({
           context={context}
           kind="primaryLarge"
           className={banner ? "mt-8" : "shrink-0"}
+          // The banner's own dark band, which Reversed colours take the place of.
+          place={banner && values.colors !== "inverse" ? "band" : "around"}
         />
       </div>
     );

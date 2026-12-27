@@ -1,6 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { hasLink } from "@webforge/model";
-import { whereOwnColour } from "../appearance.js";
+import { hasColourOn, whereOwnColour } from "../appearance.js";
 import { linkAttributes } from "../bindings.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent, LOOK_TARGET } from "../define.js";
@@ -16,6 +16,7 @@ import {
   hoverClassesOn,
   hoverOn,
 } from "../motion.js";
+import { useOnGround } from "../on-ground.js";
 import type { FieldDef } from "../schema.js";
 import { BUTTON_CLASSES } from "../typography.js";
 
@@ -121,7 +122,10 @@ const button = defineComponent({
       (device) =>
         `${hoverOn(values, device) === "none" ? ` ${hoverClassesOn(values, "button", device, "darken")}` : ""}${values.style === "outline" ? OUTLINE_HELD : ""}`,
     );
-    const classes = `${BUTTON_CLASSES[BUTTON_KIND[values.style][values.size]]}${hoverClasses(values, "button")}${own}`;
+    const onGround = useOnGround("around", (device) => hasColourOn(values, device));
+    const classes = onGround(
+      `${BUTTON_CLASSES[BUTTON_KIND[values.style][values.size]]}${hoverClasses(values, "button")}${own}`,
+    );
     const content = (
       <>
         {values.icon === undefined ? null : <LucideIcon name={values.icon} />}

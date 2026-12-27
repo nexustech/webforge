@@ -1,9 +1,13 @@
 import { basename } from "node:path";
+import type { Page } from "@playwright/test";
 import {
   BOX_TEXT_SITE,
   BOX_TEXT_THEMED_SITES,
   GROUND_SITES,
   HOVERED,
+  MARKS_HOVERED,
+  MARKS_SITES,
+  MARKS_THEMED_SITES,
   PHONE_ONLY,
   STYLED,
 } from "./sites/box-text.js";
@@ -138,3 +142,128 @@ test("wins over the site's own stylesheet on a chosen Background, !important or 
   // The site's own stylesheet is there: it colours what has no Background.
   await expect(page.locator(`main > section.${STYLED.free}`)).toHaveCSS("color", STYLED.color);
 });
+
+/** Colours change with a short transition: read here once they have. */
+const withoutTransitions = (page: Page) =>
+  page.addStyleTag({ content: "*, *::before { transition: none !important; }" });
+
+/** `colour`, a CSS value, as each element of `selector` in the page's sections has it. */
+const BRAND_MARKS = [
+  { selector: "main > section .site-list-item svg", part: "", property: "color" },
+  { selector: "main > section .site-feature svg", part: "", property: "color" },
+  { selector: "main > section .site-pricing-plan svg", part: "", property: "color" },
+  { selector: "main > section .wf-ticks ul > li", part: "::before", property: "background-color" },
+  { selector: "main > section .site-step", part: "::before", property: "background-color" },
+] as const;
+
+for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
+  test.describe(`buttons and marks on a chosen Background, in ${basename(site.dir)} (#2979)`, () => {
+    test.beforeEach(async ({ page }, testInfo) => {
+      test.skip(
+        testInfo.project.name !== "export-chromium" && MARKS_THEMED_SITES.includes(site),
+        "Chromium reads every theme; the others, two",
+      );
+      await openSite(page, site, "index.html");
+      await withoutTransitions(page);
+    });
+
+    test("can be read, and so can each button's focus ring", async ({ page }) => {
+      const read = await readTexts(page, [], { rings: true });
+
+      expect(read.read).toBeGreaterThan(300);
+      expect(read.failures).toEqual([]);
+    });
+
+    test("can be read with the pointer on each button", async ({ page }) => {
+      test.slow();
+      const buttons = page.locator("main > section .btn:visible");
+      const count = await buttons.count();
+      expect(count).toBeGreaterThan(100);
+      const failures: string[] = [];
+      for (let at = 0; at < count; at += 1) {
+        const button = buttons.nth(at);
+        await button.hover();
+        const read = await readTexts(page, [], { within: ".btn:hover" });
+        expect(read.read, `button ${at}`).toBeGreaterThan(0);
+        failures.push(...read.failures);
+      }
+      expect(failures).toEqual([]);
+    });
+
+    test("can be read in a section whose Background changes when it's hovered", async ({
+      page,
+    }) => {
+      const section = pageSection(page, MARKS_HOVERED);
+      const background = () => section.evaluate((each) => getComputedStyle(each).backgroundColor);
+      const before = await background();
+      await section.locator("h2").hover();
+      expect(await background()).not.toBe(before);
+      const read = await readTexts(page, [], { within: "section:hover" });
+      expect(read.read).toBeGreaterThan(5);
+      expect(read.failures).toEqual([]);
+    });
+
+    test("are as they were on paper, which has no Background", async ({ page }) => {
+      await page.emulateMedia({ media: "print" });
+      const wrong = await page.evaluate((marks) => {
+        const found: string[] = [];
+        for (const { selector, part, property } of marks) {
+          const each = [...document.querySelectorAll(selector)];
+          if (each.length === 0) found.push(`none is ${selector}`);
+          for (const mark of each) {
+            const probe = document.createElement("i");
+            probe.style.color = "var(--color-primary)";
+            (mark.parentElement ?? mark).append(probe);
+            const brand = getComputedStyle(probe).color;
+            probe.remove();
+            const drawn = getComputedStyle(mark, part || null).getPropertyValue(property);
+            if (drawn !== brand) found.push(`${selector}: ${drawn}, not ${brand}`);
+          }
+        }
+        for (const button of document.querySelectorAll(".site-button .btn-outline")) {
+          const { borderTopColor, color } = getComputedStyle(button);
+          const probe = document.createElement("i");
+          probe.style.color = "var(--color-primary)";
+          button.parentElement?.append(probe);
+          const brand = getComputedStyle(probe).color;
+          probe.remove();
+          if (color !== brand) found.push(`an outlined button: ${color}, not ${brand}`);
+          if (borderTopColor !== brand) found.push(`its line: ${borderTopColor}, not ${brand}`);
+        }
+        return [...new Set(found)];
+      }, BRAND_MARKS);
+      expect(wrong).toEqual([]);
+    });
+
+    test("in the Header joined to the section, follow it until the page scrolls", async ({
+      page,
+    }) => {
+      const button = page.locator("header.site-header .btn:visible").first();
+      const contrast = () =>
+        button.evaluate((each) => {
+          const ink = getComputedStyle(each);
+          const value = (name: string) => {
+            const probe = document.createElement("i");
+            probe.style.color = name;
+            each.parentElement?.append(probe);
+            const { color } = getComputedStyle(probe);
+            probe.remove();
+            return color;
+          };
+          const outlined = ink.backgroundColor === "rgba(0, 0, 0, 0)";
+          return {
+            // An outlined one's label and ring; a filled one's ring alone.
+            drawn: outlined ? [ink.color, ink.outlineColor] : [ink.outlineColor],
+            section: value("var(--color-primary-content)"),
+            brand: value("var(--color-primary)"),
+          };
+        });
+      const top = await contrast();
+      expect(top.drawn).toEqual(top.drawn.map(() => top.section));
+      await page.mouse.wheel(0, 600);
+      await expect(page.locator("header.site-header")).toHaveAttribute("data-scrolled", "");
+      const scrolled = await contrast();
+      expect(scrolled.drawn).toEqual(scrolled.drawn.map(() => scrolled.brand));
+    });
+  });
+}
