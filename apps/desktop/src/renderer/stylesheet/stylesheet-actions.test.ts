@@ -306,17 +306,22 @@ describe("moveLookToCss (CT-8)", () => {
       expect((await move("a", chosen)).rule).toEqual(["bg-primary!", "wf-links-as-text"]);
     });
 
-    it("moves the page's text colour with a surface inside another Background", async () => {
+    it("moves the text colour that goes with a surface or a shade inside another Background", async () => {
       const pale = section("s", BRAND, heading("a", { lookBackground: "base-200" }));
       expect((await move("a", pale)).rule).toEqual(["bg-base-200!", "text-base-content!"]);
       const shade = section("s", BRAND, heading("a", { lookBackground: "primary-100" }));
-      expect((await move("a", shade)).rule).toEqual(["bg-primary-100!", "text-base-content!"]);
+      expect((await move("a", shade)).rule).toEqual([
+        "bg-primary-100!",
+        "text-(--wf-on-primary-100)!",
+        "wf-links-as-text",
+      ]);
     });
 
     it("leaves a Background that a box, or an element's own surface, goes by", async () => {
       expect((await move("questions", accordion(BRAND))).done).toEqual(STAYS);
+      // What's on a Background of its own goes by that one alone.
       const shade = heading("a", { lookBackground: "primary-100" });
-      expect((await move("s", section("s", BRAND, shade))).done).toEqual(STAYS);
+      expect((await move("s", section("s", BRAND, shade))).done).toMatchObject({ moved: 1 });
     });
 
     it("leaves a Background that a fainter line goes by", async () => {

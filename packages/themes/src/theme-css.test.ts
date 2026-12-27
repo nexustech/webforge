@@ -83,7 +83,7 @@ describe("a theme's shape and values (3.2)", () => {
     for (const theme of THEMES) {
       const full = themeCss(theme).split("\n");
       const shaped = themeCss(themeShape(theme)).split("\n");
-      const values = sectionsOf(themeValuesCss(theme), theme.preset);
+      const values = sectionsOf(themeValuesCss(theme, []), theme.preset);
       // The same rules, line for line: only values differ.
       expect(shaped.length, theme.preset).toBe(full.length);
       full.forEach((line, at) => {
@@ -113,7 +113,7 @@ describe("a theme's shape and values (3.2)", () => {
   });
 
   it("declares the values as plain CSS, outside any layer, nothing for Tailwind to compile", () => {
-    const values = themeValuesCss(THEMES[1] ?? DEFAULT_THEME);
+    const values = themeValuesCss(THEMES[1] ?? DEFAULT_THEME, []);
     expect(values).not.toMatch(/@(?:theme|plugin|layer|apply)\b/);
     expect(values).toContain('[data-theme="bistro"] {');
     expect(values).toContain("--color-primary: oklch(62% 0.19 30);");
@@ -243,7 +243,7 @@ describe("VALUE_TOKENS (#1999)", () => {
 
   it.each(VALUE_TOKENS)("%s is a value: it changes the values' CSS, not the shape's", (token) => {
     const changed = CHANGED[token];
-    expect(themeValuesCss(changed)).not.toBe(themeValuesCss(DEFAULT_THEME));
+    expect(themeValuesCss(changed, [])).not.toBe(themeValuesCss(DEFAULT_THEME, []));
     expect(themeCss(themeShape(changed))).toBe(themeCss(themeShape(DEFAULT_THEME)));
   });
 
