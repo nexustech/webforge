@@ -10,6 +10,7 @@ import {
   appearanceTextClasses,
   DIALOG_FIELDS,
   DIALOG_TITLE_FIELDS,
+  hasHoverColour,
   hasOwnBackground,
   hasOwnTextColour,
 } from "./appearance.js";
@@ -546,6 +547,8 @@ export function defineSection<const F extends Fields, const Variant extends stri
       const textGround: TextGround =
         drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
         hasOwnBackground(stored) ||
+        // Hovered, its text goes with that colour, and a small line has to as well (#2974).
+        hasHoverColour(stored) ||
         hasOwnTextColour(stored)
           ? "other"
           : onSurface(frameGround(ownFrame))

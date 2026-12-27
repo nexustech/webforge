@@ -95,12 +95,19 @@ export const ChosenTextColour: Story = {
             text: LINKED,
             lookBackground: "primary",
             lookColor: "secondary-content",
+            lookPadding: "m",
           }),
         ],
       }),
       node("Section", "chosen-round", {
         lookColor: "accent",
-        content: [node("Text", "chosen-round-text", { text: LINKED, lookBackground: "neutral" })],
+        content: [
+          node("Text", "chosen-round-text", {
+            text: LINKED,
+            lookBackground: "base-200",
+            lookPadding: "m",
+          }),
+        ],
       }),
     ],
   },

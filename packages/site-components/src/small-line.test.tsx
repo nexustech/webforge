@@ -87,6 +87,8 @@ describe("SmallLine (#1640)", () => {
       { variant: "picture", image: { mediaId: "loaves" }, colors: "inverse" },
       { variant: "plain", lookBackground: "primary" },
       { variant: "plain", lookGradientDirection: "toRight" },
+      // Only when it's hovered: the text goes with that colour then (#2974).
+      { variant: "plain", lookHoverColor: "primary" },
     ]) {
       const html = drawn(values);
       expect(html, JSON.stringify(values)).toContain(PLAIN_NOTE);

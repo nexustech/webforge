@@ -435,7 +435,9 @@ describe("the Appearance group's classes (2.22, ST-1)", () => {
     // Nowhere to send: the button is disabled, with daisyUI's classes and none of the group's.
     expect(html).toMatch(/<button[^>]*disabled[^>]*>/);
     expect(html.match(/<button[^>]*>/)?.[0]).not.toContain("!");
-    expect(html).toMatch(/<section class="site-newsletter[^"]*bg-base-200! shadow-lg!"/);
+    expect(html).toMatch(
+      /<section class="site-newsletter[^"]*bg-base-200! shadow-lg! text-base-content!"/,
+    );
   });
 });
 

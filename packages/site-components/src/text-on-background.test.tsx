@@ -281,6 +281,32 @@ describe("what draws in a colour of the page's own (#2974)", () => {
     );
   });
 
+  it("fades a post's date anywhere but on a Background the text follows", () => {
+    const date = (props: Readonly<Record<string, unknown>>) =>
+      pageOf(
+        renderNodesToHtml([node("LatestPosts", { showDate: true, ...props })], siteLibrary, {
+          ...EDITOR_RENDER_CONTEXT,
+          posts: () => ({
+            id: "blog",
+            name: "Blog",
+            folder: "blog",
+            items: [
+              {
+                pageId: "p1",
+                path: "blog/opening",
+                values: {
+                  title: { kind: "text", text: "Opening day" },
+                  date: { kind: "date", date: "2026-12-01" },
+                },
+              },
+            ],
+          }),
+        }),
+      ).querySelector("time")?.className;
+    expect(date({})).toBe("text-small opacity-75");
+    expect(date(BRAND)).toBe("text-small");
+  });
+
   it("draws a Carousel's arrows, and an Announcement bar's Close, in the text's colour", () => {
     const REST = "[--btn-rest-fg:currentColor]";
     const arrow = "[data-wf-carousel-next]";
