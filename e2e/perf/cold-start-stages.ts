@@ -1,8 +1,8 @@
 import { median } from "../app/budget.js";
 
 // The stages of a cold start (`cold-start.perf.ts`, #891), and what a start over its budget says
-// about them (#2992): each step beside its usual time, so whoever reads a failed night can tell a
-// step that grew from a runner that was slow. Apart from the spec, so its unit tests
+// about them (#2992): each step, on Windows beside its usual time, so whoever reads a failed night
+// can tell a step that grew from a runner that was slow. Apart from the spec, so its unit tests
 // (`app/cold-start-stages.spec.ts`) launch no app.
 
 /**
