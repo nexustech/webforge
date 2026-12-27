@@ -193,14 +193,18 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
     test("can be read in a section whose Background changes when it's hovered", async ({
       page,
     }) => {
-      const section = pageSection(page, MARKS_HOVERED);
-      const background = () => section.evaluate((each) => getComputedStyle(each).backgroundColor);
-      const before = await background();
-      await section.locator("h2").hover();
-      expect(await background()).not.toBe(before);
-      const read = await readTexts(page, [], { within: "section:hover" });
-      expect(read.read).toBeGreaterThan(5);
-      expect(read.failures).toEqual([]);
+      for (const title of MARKS_HOVERED) {
+        const section = page.locator("main > section").filter({
+          has: page.getByRole("heading", { name: title, exact: true }),
+        });
+        const background = () => section.evaluate((each) => getComputedStyle(each).backgroundColor);
+        const before = await background();
+        await section.locator("h2").hover();
+        expect(await background(), title).not.toBe(before);
+        const read = await readTexts(page, [], { within: "section:hover" });
+        expect(read.read, title).toBeGreaterThan(5);
+        expect(read.failures, title).toEqual([]);
+      }
     });
 
     test("are as they were on paper, which has no Background", async ({ page }) => {

@@ -105,8 +105,11 @@ const groundSite = (theme: string): FixtureSite & { readonly pages: readonly str
 /** One theme with filled buttons, which every browser reads, and a dark one with outlined ones. */
 export const GROUND_SITES = [groundSite("studio"), groundSite("darkroom")] as const;
 
-/** The title of the section with buttons and marks whose Background shows when hovered. */
-export const MARKS_HOVERED = "Main when hovered";
+/** The titles of the sections with buttons and marks whose Background shows when hovered. */
+export const MARKS_HOVERED = [
+  "Main when hovered",
+  "Main when hovered, Second accent before",
+] as const;
 
 /**
  * Every button and mark on each kind of Background (#2979), in `theme`, under a Header joined to the

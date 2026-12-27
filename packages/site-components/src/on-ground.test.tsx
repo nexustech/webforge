@@ -123,6 +123,16 @@ describe("a button and a mark straight on a section", () => {
     expect(icon(page)).toEqual(["print:text-primary"]);
   });
 
+  it("has a device's prefix on its hovered colours where it has one on those at rest", () => {
+    // A bare `hover:` comes before `md:` in the stylesheet, and would lose to it.
+    const lookBackground = perDevice({ mobile: "default", desktop: "accent" });
+    const page = section({ lookBackground, lookHoverColor: "primary" }, button());
+    const added = ground(page);
+    expect(added).toContain("md:[--wf-ink:var(--color-accent-content)]");
+    expect(added).toContain("md:hover:[--wf-ink:var(--color-primary-content)]");
+    expect(added.filter((name) => !/^(?:max-)?md:/.test(name))).toEqual([]);
+  });
+
   it("follow a Text colour chosen there, whatever kind of colour it is", () => {
     const inks: Readonly<Record<string, string>> = {
       accent: "var(--color-accent)",

@@ -293,10 +293,13 @@ const LINK = { kind: "url", href: "https://example.com/" } as const;
 
 /**
  * Every kind of button and mark (#2979), in the page's colours and Reversed: on each Background with
- * a text colour, and over a picture with a Neutral overlay; on a faint one, in the page's; then a
- * section whose Background changes when hovered. The first section is on the main colour, for a Header joined to it.
+ * a text colour, and over a picture with a Neutral overlay; on a faint one, in the page's; then two
+ * sections whose Background changes when hovered, one with another on a computer alone. The first section is on the main colour, for a Header joined to it.
  */
-export function buttonsAndMarks(components: Components, hovered: string): NodeDoc[] {
+export function buttonsAndMarks(
+  components: Components,
+  [plain, byDevice]: readonly [string, string],
+): NodeDoc[] {
   const made = (type: string, props: Props = {}): NodeDoc => ({
     type,
     props: { ...components[type]?.defaults, ...props, id: "" },
@@ -367,10 +370,19 @@ export function buttonsAndMarks(components: Components, hovered: string): NodeDo
         grounds.flatMap((ground) => on(ground).map((each) => withProps(each, { colors }))),
       ),
       ...on({ lookBackground: FAINT }),
-      made("Section", {
-        lookHoverColor: "primary",
-        content: [made("Heading", { text: hovered }), list, ...buttons],
-      }),
+      ...[
+        { text: plain, look: {} },
+        {
+          text: byDevice,
+          look: { lookBackground: { $responsive: { mobile: "default", desktop: "accent" } } },
+        },
+      ].map(({ text, look }) =>
+        made("Section", {
+          ...look,
+          lookHoverColor: "primary",
+          content: [made("Heading", { text }), list, ...buttons],
+        }),
+      ),
     ],
     "mark",
   );
