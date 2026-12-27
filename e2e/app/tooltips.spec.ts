@@ -109,11 +109,11 @@ for (const { name, ...size } of [
     expect(box.width).toBeLessThanOrEqual(TOOLTIP_WIDEST);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(inner);
-    // Off it, near the window's foot: wrapped, it covers the top of the left panels. Twice, as
-    // above. What the pointer is on there may show its own.
+    // Off it, near the window's foot: wrapped, it covers the top of the left panels. Then on away
+    // from it, as a tooltip stays while the pointer goes towards it. What's there may show its own.
     const { height } = await page.evaluate(() => ({ height: window.innerHeight }));
     await page.mouse.move(60, height - 60);
-    await page.mouse.move(70, height - 70);
+    await page.mouse.move(40, height - 40);
     await expect(tooltip().filter({ hasText: /^Not saved/ })).toHaveCount(0);
 
     // One click where the tooltip was opens the tab under it: by its place, as Playwright's own
