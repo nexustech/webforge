@@ -48,8 +48,11 @@ export type FormFieldProps = {
 
 /** The label's text, with a mark a screen reader skips when the field is required. */
 function LabelText({ label, required }: { readonly label: string; readonly required: boolean }) {
-  // Red reads on the page's surfaces alone: elsewhere the mark has the label's colour (#2974).
-  const red = useByText(({ colour }) => (colour === "page" ? "text-error" : ""));
+  // Red reads on the page's surfaces alone: elsewhere the mark has the label's colour (#2974), and
+  // over a picture too, whatever its overlay's colour (#1637).
+  const red = useByText(({ colour, rest }) =>
+    colour === "page" && rest.by !== "picture" ? "text-error" : "",
+  );
   return (
     <>
       {label}

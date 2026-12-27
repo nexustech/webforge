@@ -345,7 +345,8 @@ describe("what draws in a colour of the page's own (#2974)", () => {
 
   it("draws a required field's mark red on the page's surfaces only", () => {
     expect(has(section({}, FORM), STAR, "text-error")).toBe(true);
-    for (const ground of [NEUTRAL, BRAND]) {
+    // Over a picture it isn't red even with the page's colour as the overlay, which may be faint.
+    for (const ground of [NEUTRAL, { ...NEUTRAL, overlayColor: "base" }, BRAND]) {
       expect(section(ground, FORM).querySelector(STAR)?.className).toBe("");
     }
   });
