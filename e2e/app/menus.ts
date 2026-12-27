@@ -60,22 +60,29 @@ const TRY_MS = 2_000;
  * bar is too narrow for the titles (#1166), from the Menu button they fold into. The bar can fold or
  * unfold between a look and a click, as the window is being resized (#3005), so each try looks
  * again at which of the two shows, until the menu is open; one that an earlier try opened stays as
- * it is. It may take as long as the app may to start, since it can be a test's first wait after a
- * launch, before either is drawn (#2060).
+ * it is. A title and the Menu button's item of the same name are each looked for in their own place,
+ * as both show while the Menu button's menu closes (#3011). It may take as long as the app may to
+ * start, since it can be a test's first wait after a launch, before either is drawn (#2060).
  */
 export async function openTitleBarMenu(page: Page, menu: string): Promise<void> {
   // The wide and the folded menu bar share the name; only one shows at a time.
   const bar = page.getByRole("menubar", { name: "App menu" });
   const folded = bar.getByRole("menuitem", { name: "Menu", exact: true });
-  // A title in the bar, or an item of the Menu button's menu.
-  const entry = page.getByRole("menuitem", { name: menu, exact: true });
+  const title = bar.getByRole("menuitem", { name: menu, exact: true });
+  const inFolded = page
+    .getByRole("menu", { name: "Menu", exact: true })
+    .getByRole("menuitem", { name: menu, exact: true });
   const opened = page
     .locator('[role="menu"][data-state="open"]')
     .and(page.getByRole("menu", { name: menu, exact: true }));
   await expect(async () => {
     if (await opened.isVisible()) return;
-    if (!(await entry.isVisible())) await folded.click({ timeout: TRY_MS });
-    await entry.click({ timeout: TRY_MS });
+    if (await title.isVisible()) {
+      await title.click({ timeout: TRY_MS });
+    } else {
+      if (!(await inFolded.isVisible())) await folded.click({ timeout: TRY_MS });
+      await inFolded.click({ timeout: TRY_MS });
+    }
     await expect(opened).toBeVisible({ timeout: TRY_MS });
   }).toPass({ timeout: APP_START_TIMEOUT_MS });
 }

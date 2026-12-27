@@ -331,6 +331,41 @@ test("is opened by the tests' helper while the window's resize folds or unfolds 
   }
 });
 
+test("is opened by the tests' helper from its title while the folded Menu's own View shows too (#3011)", async ({
+  app,
+}) => {
+  await sizeWindow(app, page, { width: 1440, height: 600 });
+  // As the bar unfolds, for as long as the Menu button's menu takes to close: built in the page, so
+  // it's there for sure.
+  await page.evaluate(() => {
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Menu");
+    menu.innerHTML = '<div role="menuitem">View</div>';
+    document.body.append(menu);
+  });
+  await openTitleBarMenu(page, "View");
+  await page.evaluate(() => document.querySelector('[role="menu"][aria-label="Menu"]')?.remove());
+  await closeTitleBarMenus(page);
+});
+
+test("closes an open menu as the window's resize folds or unfolds its title (#3011)", async ({
+  app,
+}) => {
+  const bar = page.getByRole("menubar", { name: "App menu" });
+  // Its Menu button goes as the bar unfolds, and View's title as it folds.
+  for (const [from, to, title] of [
+    [960, 1440, "Menu"],
+    [1440, 960, "View"],
+  ] as const) {
+    await sizeWindow(app, page, { width: from, height: 600 });
+    await bar.getByRole("menuitem", { name: title, exact: true }).click();
+    await expect(page.getByRole("menu", { name: title, exact: true })).toBeVisible();
+    await sizeWindow(app, page, { width: to, height: 600 });
+    await expect(page.getByRole("menu"), title).toHaveCount(0);
+  }
+});
+
 test("keeps Edit, with nothing selected, inside the smallest window at 125% and 150% text, scrolling to its last item (#2552)", async ({
   app,
 }) => {

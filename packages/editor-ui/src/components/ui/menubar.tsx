@@ -1,6 +1,6 @@
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { Menubar as MenubarPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
 import {
   type MenuItemAvailability,
@@ -14,12 +14,40 @@ import { focusMovedAway, useMenuClosing } from "./menu-closing.js";
 import { MenuItemTip } from "./menu-item-tip.js";
 import { menuStyles } from "./menu-styles.js";
 
-/** The app menu bar in the title bar (File, Edit, View, Help). */
-export function Menubar({ className, ...props }: ComponentProps<typeof MenubarPrimitive.Root>) {
+/**
+ * The app menu bar in the title bar (File, Edit, View, Help). An open menu closes as the bar stops
+ * showing, as when the title bar folds or unfolds its titles (#3011): the menu is drawn apart from
+ * the bar, so hiding the bar alone would leave it open with its title gone.
+ */
+export function Menubar({
+  className,
+  onValueChange,
+  ...props
+}: Omit<ComponentProps<typeof MenubarPrimitive.Root>, "ref" | "value" | "defaultValue">) {
+  const bar = useRef<HTMLDivElement>(null);
+  // The open menu, "" for none.
+  const [open, setOpen] = useState("");
+  const change = (value: string) => {
+    setOpen(value);
+    onValueChange?.(value);
+  };
+  const closeIfHidden = useEffectEvent(() => {
+    if (bar.current?.checkVisibility() === false) change("");
+  });
+  const isOpen = open !== "";
+  useEffect(() => {
+    if (!isOpen || bar.current === null) return;
+    const resized = new ResizeObserver(() => closeIfHidden());
+    resized.observe(bar.current);
+    return () => resized.disconnect();
+  }, [isOpen]);
   return (
     <MenubarPrimitive.Root
+      ref={bar}
       data-slot="menubar"
       className={cn("flex h-7 items-center gap-0.5", className)}
+      value={open}
+      onValueChange={change}
       {...props}
     />
   );
