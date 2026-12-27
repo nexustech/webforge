@@ -1,6 +1,15 @@
 import sanitizeHtml from "sanitize-html";
 
 /**
+ * Inline SVG's shapes: not its links (`a`, `use`), animations (`animate`, `set`), images or foreign
+ * objects, any of which can carry a script or a request.
+ */
+export const SVG_TAGS: readonly string[] = [
+  ...["svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text"],
+  ...["tspan", "defs", "title", "desc", "linearGradient", "radialGradient", "stop"],
+];
+
+/**
  * The tags Custom Code keeps where it is shown in the editor (the canvas, Storybook, the class
  * collection): structure, text, lists, tables, figures, images, links and inline SVG's shapes. No
  * scripts, styles, frames, embedded objects or forms: nothing that runs, loads or posts.
@@ -23,10 +32,7 @@ export const CUSTOM_CODE_TAGS: readonly string[] = [
   // Lists, tables, figures and images.
   ...["ul", "ol", "li", "dl", "dt", "dd", "table", "thead", "tbody", "tfoot", "tr", "th", "td"],
   ...["caption", "colgroup", "col", "figure", "figcaption", "img"],
-  // Inline SVG's shapes: not its links (`a`, `use`), animations (`animate`, `set`), images or
-  // foreign objects, any of which can carry a script or a request.
-  ...["svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text"],
-  ...["tspan", "defs", "title", "desc", "linearGradient", "radialGradient", "stop"],
+  ...SVG_TAGS,
 ];
 
 /** The SVG attributes a shape is drawn with, in lower case, as the parser hands over every one. */

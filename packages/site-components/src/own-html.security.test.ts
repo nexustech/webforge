@@ -21,14 +21,22 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     ['<img src="images/logo.png">', "<img />"],
     ['<img src="data:text/html,x">', "<img />"],
     ['<img src=" data:image/png;base64,AA" onerror="x()">', "<img />"],
+    // Nothing in an SVG picture is cleaned, and clips in one can keep Chromium drawing for ever.
+    ['<img src="data:image/svg+xml,%3Csvg/%3E">', "<img />"],
+    ['<img src="DATA:image/SVG+xml;base64,AAAA">', "<img />"],
+    ['<img src="data:image/pngx,AA">', "<img />"],
+    ['<img src="data:image/,AA">', "<img />"],
   ])("loads no picture but one written into the code: %s", (html, kept) => {
     expect(cleaned(html)).toBe(kept);
   });
 
-  it("keeps a picture written into the code", () => {
-    const picture = '<img src="data:image/png;base64,AAAA" alt="Logo" />';
-    expect(cleaned(picture)).toBe(picture);
-  });
+  it.each(["png", "jpeg", "jpg", "gif", "webp", "avif"])(
+    "keeps a picture written into the code: %s",
+    (kind) => {
+      const picture = `<img src="data:image/${kind};base64,AAAA" alt="Logo" />`;
+      expect(cleaned(picture)).toBe(picture);
+    },
+  );
 
   it.each([
     "https://x.example",
@@ -70,6 +78,25 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     "[&_p]]:p-4",
     "[&:is(a]):p-4",
     "content-['a]",
+    "[&,body:has(&)]:hidden",
+    "[&,:root:has(&)]:hidden",
+    "[@media_print]:[&,body:has(&)]:hidden",
+    "[&_a,:not(&)]:hidden",
+    "[&_a,_:not(&)]:hidden",
+    "[&:is(a,b),body]:hidden",
+    "[&_a,]:hidden",
+    "[&_a]x:hidden",
+    "[color:red/*]",
+    "w-[1px/*]",
+    "[@media/*]:p-4",
+    "bg-(--x/*)",
+    "in-[a/*]:p-4",
+    "[color:*/red]",
+    "[color:{]",
+    "w-[{]",
+    "[--x:{]",
+    "[--x:}]",
+    "[color:red;top:0]",
     "modal-open",
     "md:drawer-open",
   ])("drops the class %s, and keeps the others", (name) => {
@@ -84,6 +111,8 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     "hover:bg-primary/50",
     "[&_a]:underline",
     "[&>*:first-child]:p-2",
+    "[&_h2,&_h3]:font-bold",
+    "[&_h2,_&:is(h3,h4)]:font-bold",
     "md:[&:hover]:p-2",
     "[@media(width>1px)]:p-2",
     "[color:red]",
@@ -116,6 +145,20 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
     'sizes="url(https://x.example)&quot;"',
   ])("keeps nothing of <img %s>", (attribute) => {
     expect(cleaned(`<img ${attribute}>`)).toMatch(/^<img \/>(?!.*data-wf)/);
+  });
+
+  it("keeps only SVG's own tags in a drawing, so no closing tag is left over after it", () => {
+    // A page's parser ends the drawing at the `div`: the `</section>` would then close the
+    // component's own element, and what comes after be outside it.
+    expect(
+      cleaned("<svg><section><div>x</div></section><g><p>y</p><path /></g></svg><p>after</p>"),
+    ).toBe("<svg>x<g>y<path></path></g></svg><p>after</p>");
+    expect(cleaned("<svg><title>A <b>cake</b></title><svg><div>x</div></svg><p>y</p></svg>")).toBe(
+      "<svg><title>A cake</title><svg>x</svg>y</svg>",
+    );
+    expect(cleaned('<svg /><div class="p-4">Hi</div>')).toContain('<div class="p-4">Hi</div>');
+    expect(cleaned("<svg><rect>")).toBe("<svg><rect></rect></svg>");
+    expect(cleaned("<div>Hi</div>")).toBe("<div>Hi</div>");
   });
 
   it("keeps no script, form, frame or clip, nor what they hold", () => {

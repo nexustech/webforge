@@ -3,6 +3,7 @@ import {
   CUSTOM_CODE_ATTRIBUTES,
   CUSTOM_CODE_OPTIONS,
   CUSTOM_CODE_TRANSFORMS,
+  SVG_TAGS,
 } from "./custom-code.js";
 
 /**
@@ -21,9 +22,11 @@ const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
 
 /**
  * What a class can load something by, as its CSS would: a function that takes an address, an
- * address on its own, or an escape that could hide either.
+ * address on its own, or an escape that could hide either. And what ends its own rule or never
+ * does, as Tailwind writes it into the site's stylesheet as it is: a comment, a block or a `;`, by
+ * which one class would switch off the rules after it.
  */
-const RISKY_CLASS = /(?:url|src|image)\(|image-set|expression\(|@import|\/\/|\\/i;
+const RISKY_CLASS = /(?:url|src|image)\(|image-set|expression\(|@import|\/\/|\\|\/\*|\*\/|[{};]/i;
 
 /**
  * daisyUI's classes whose CSS styles the page itself, `:root`, and so what's round the component: a
@@ -38,16 +41,16 @@ export const PAGE_CLASSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The parts of a class between its colons, but those inside brackets or quotes, as Tailwind reads
- * it: `md:[&_a]:p-4`'s three. Undefined when its brackets or quotes don't pair, which Tailwind may
- * read some other way.
+ * The parts of a class between its colons, or of a selector between its commas (`separator`), but
+ * those inside brackets or quotes, as Tailwind and CSS read them: `md:[&_a]:p-4`'s three. Undefined
+ * when its brackets or quotes don't pair, which either may read some other way.
  */
-function partsOf(name: string): string[] | undefined {
+function partsOf(name: string, separator: ":" | ","): string[] | undefined {
   const parts = [""];
   const open: string[] = [];
   let quote: string | undefined;
   for (const character of name) {
-    if (character === ":" && open.length === 0 && quote === undefined) {
+    if (character === separator && open.length === 0 && quote === undefined) {
       parts.push("");
       continue;
     }
@@ -63,25 +66,37 @@ function partsOf(name: string): string[] | undefined {
 }
 
 /**
- * Whether a component may have the class `name`: one that loads nothing and styles only what has it
- * and what's in it. A variant in brackets is a selector, so it has to start with the element, `&`,
- * or be an at-rule: `[body:has(&)]:hidden` would hide the page.
+ * Whether a class's variant `part` picks only the element or what's in it. One in brackets is a list
+ * of selectors, each of which has to start with the element, `&`, or it's an at-rule:
+ * `[body:has(&)]:hidden` would hide the page, and so would `[&,body:has(&)]:hidden`.
+ */
+function isOwnVariant(part: string): boolean {
+  if (!part.startsWith("[") || part.startsWith("[@")) return true;
+  const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), ",") : undefined;
+  // Tailwind writes a `_` as a space.
+  return selectors?.every((selector) => /^_*&/.test(selector)) ?? false;
+}
+
+/**
+ * Whether a component may have the class `name`: one that loads nothing, leaves the rest of the
+ * stylesheet as it is, and styles only what has it and what's in it.
  */
 export function isOwnClass(name: string): boolean {
-  const parts = RISKY_CLASS.test(name) ? undefined : partsOf(name);
+  const parts = RISKY_CLASS.test(name) ? undefined : partsOf(name, ":");
   if (parts === undefined) return false;
   const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
-  return (
-    !PAGE_CLASSES.has(utility) &&
-    parts.slice(0, -1).every((part) => !part.startsWith("[") || /^\[[&@]/.test(part))
-  );
+  return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
 }
 
 /** Where a component's own link may go: anywhere else is a link field's, which Site Check reads. */
 const OWN_LINK = /^(?:mailto:|tel:|#)/i;
 
-/** A picture written into the code. */
-const OWN_PICTURE = /^data:image\//i;
+/**
+ * A picture written into the code, of a kind that's only pixels. Never an SVG: nothing in one is
+ * cleaned, and a few clips in it that clip each other keep the browser drawing without end, the
+ * editor's and a visitor's (see `CUSTOM_CODE_TAGS`).
+ */
+const OWN_PICTURE = /^data:image\/(?:png|jpe?g|gif|webp|avif)[;,]/i;
 
 /** A `sizes` attribute's characters: lengths and media conditions, and nothing that loads. */
 const SIZES = /^[\w\s().,:%<>=+*/-]{1,500}$/;
@@ -95,6 +110,24 @@ const only = (
   const { [name]: value, ...rest } = attribs;
   return value !== undefined && keep(value) ? attribs : rest;
 };
+
+const IN_SVG: ReadonlySet<string> = new Set(SVG_TAGS);
+
+/** A tag in cleaned HTML, opening or closing, where a `<` starts a tag and a value is in quotes. */
+const ANY_TAG = /<(\/?)([a-z][a-z0-9]*)(?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
+
+/**
+ * `html`, cleaned, with only SVG's own tags left in each `<svg>`, and the text of the others. It's
+ * done after the cleaning, which leaves every tag closed: the two of a pair go together.
+ */
+function withPlainSvgs(html: string): string {
+  /** How many `<svg>`s what's being read is in. */
+  let svgs = 0;
+  return html.replace(ANY_TAG, (tag, closing: string, name: string) => {
+    if (name === "svg") svgs += closing === "" ? 1 : -1;
+    return svgs > 0 && !IN_SVG.has(name) ? "" : tag;
+  });
+}
 
 const OPTIONS: sanitizeHtml.IOptions = {
   ...CUSTOM_CODE_OPTIONS,
@@ -143,8 +176,11 @@ const OPTIONS: sanitizeHtml.IOptions = {
  *
  * - no address in a class, and no class that styles more than the component;
  * - its own links go only to an email address, a phone number or a place on the page, and its own
- *   pictures are only those written into the code: others are fields, for the person to change.
+ *   pictures are only those written into the code, but no SVG: others are fields, for the person to
+ *   change;
+ * - only SVG's own tags in an `<svg>`: a page's parser ends the drawing at any other, and a closing
+ *   tag after it would then close the element the component is in.
  *
  * It keeps one attribute more, {@link HOLE_ATTRIBUTE}, on the tags `fillHoles` reads it from.
  */
-export const cleanOwnHtml = (html: string): string => sanitizeHtml(html, OPTIONS);
+export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));
