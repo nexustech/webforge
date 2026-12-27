@@ -104,7 +104,7 @@ export function explainSteps(
     ...steps.map((step) =>
       row(step.label, ms(step.now), `${step.usual}`, signed(more(step)), times(step)),
     ),
-    "Every step up by about the same ratio: the runner was slow. Re-run the job, and note both figures on the issue the nightly run opened.",
+    "Every step up by about the same ratio: the runner was slow. Re-run the job, and note both figures on the issue the nightly run opened, or on a new one.",
     "One step up, the rest as usual: Webforge got slower there. Look at what merged since the last night that passed.",
   ].join("\n");
 }
