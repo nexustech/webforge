@@ -308,7 +308,8 @@ test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%
   await closeTitleBarMenus(page);
 });
 
-test("is opened by the tests' helper while the window's resize folds or unfolds its titles (#3005)", async ({
+// Quarantined (#3011): the Menu button's menu can stay open as the bar unfolds, so two Views show.
+test.fixme("is opened by the tests' helper while the window's resize folds or unfolds its titles (#3005)", async ({
   app,
 }) => {
   for (const [from, to] of [

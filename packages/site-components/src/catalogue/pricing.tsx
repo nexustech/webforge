@@ -100,7 +100,7 @@ const pricing = defineSection({
     title: TITLE_FIELD,
     text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.plans"), allow: ["PricingPlan"] },
-    note: smallLineField(t("field.pricingNote"), t("field.pricingNote.help")),
+    planNote: smallLineField(t("field.pricingNote"), t("field.pricingNote.help")),
     listStyle: {
       kind: "select",
       label: t("field.pricingListStyle"),
@@ -174,7 +174,7 @@ const pricing = defineSection({
           </PlanFactsProvider>
         </PricingItems>
         {/* Closer to its plans than the plans are to the title. */}
-        <SmallLine text={values.note} className="-mt-4 text-center" />
+        <SmallLine text={values.planNote} className="-mt-4 text-center" />
       </div>
     );
   },
