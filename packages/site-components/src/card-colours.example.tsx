@@ -1,5 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { CARD_TURNS_CLASS } from "@webforge/model";
+import { useBox } from "./box-text.js";
 import { cardColours, flippedCard } from "./card-colours.js";
 import { CARD_ROWS } from "./card-rows.js";
 import { defineComponent } from "./define.js";
@@ -62,11 +63,15 @@ const turningCard = defineComponent({
     const { layout } = useCardsItems();
     const { colors } = useSectionFacts();
     const reversed = values.featured || layout === "reversed";
-    const colours = cardColours(layout === "cards" && !reversed);
+    const box = useBox();
+    const turned = layout === "cards" && !reversed;
+    const colours = cardColours(turned);
     const flipped = reversed ? flippedCard(colors) : undefined;
+    // A card in its turn, or in the other palette, has a text colour of its own.
+    const card = flipped?.card ?? (turned ? colours.card : box(colours.card));
     return (
       <div
-        className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${flipped?.card ?? colours.card}`}
+        className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${card}`}
         {...flipped?.attributes}
       >
         <TextGroundContext value={colours.ground}>

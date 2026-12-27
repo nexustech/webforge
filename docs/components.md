@@ -159,7 +159,7 @@ Every section and element has the same _Appearance_ group (2.22, ST-1), first in
 A row's cards can take the theme's three colours in turn: Brand, Accent, Second accent and again, each with the text colour the theme pairs with it (#1641). `src/card-colours.example.tsx` is a section that has them.
 
 - **The row** has the class `CARD_TURNS_CLASS` (from `@webforge/model`) on its slot, while its setting is on.
-- **Each card that takes a turn** draws with `cardColours(true)` from `src/card-colours.ts`, and any other with `cardColours(false)`, which is how cards draw today. It gives the classes for the card's root, a mark in the main colour (an icon, stars), fainter text and an outlined button, and what to give `TextGroundContext` around the card's contents. The card's root must be the row's own child.
+- **Each card that takes a turn** draws with `cardColours(true)` from `src/card-colours.ts`, and any other with `cardColours(false)`, which is how cards draw today. It gives the classes for the card's root, a mark in the main colour (an icon, stars), fainter text and an outlined button, and what to give `TextGroundContext` around the card's contents. A plain card's classes for its root go through `useBox()` (_A card or another box_, below); a turned card's don't, as it has a text colour of its own. The card's root must be the row's own child.
 - **The colours are the row's to give**, in the site's stylesheet (`cardTurnRules` in `@webforge/themes`), as a card doesn't know its place. Only cards that take a turn are counted, so a featured plan, or a card that isn't published, moves no other card's colour.
 - **It declares `ownSurface`** with `draws: "turns"`, for the same values.
 - **A card in the other palette** (#1592), as Pricing's reversed plan is, draws with `flippedCard(values.colors)`, its section's _Colours_: the reversed colours on the page, and the page's in a _Reversed_ section. It gives the root's classes and an attribute for it. Wrap what the card holds in `<TextGroundContext value="surface">`, and declare `ownSurface` with `draws: "flipped"`. Never name the theme on a card yourself: that also sets a hover's speed back.
@@ -255,6 +255,7 @@ As the module loads:
   - The Edit panel still edits them as a list, and each one gets a row in Layers.
   - **What the section tells them:** `createItemsContext<Layout>(fallback)` (`src/section-items.tsx`, #1997) gives the provider the section wraps its items in, with its layout and its cards' hover effect (`hoverClasses(values)`), and the hook each item reads them with: `const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");`. For anything more, `createFactsContext<Facts>(fallback)` beside it gives a provider and a hook for facts of the section's own, each a text or a yes or no (Pricing's list style and highlighted plan).
   - **What it's placed with:** `starterItems(type, idPrefix, props)` gives the starter items in its `defaults`, each with the id `<idPrefix>-<n>`, so a new section is edited rather than built. A stored site keeps those ids until the section is placed, so a list's prefix and count never change (`sections.golden.test.tsx` pins the defaults of the sections and elements there were when they took it). A preview's `sample` items use it too.
+  - **A card or another box:** something filled with one of the page's surfaces (`bg-base-200`) takes its classes through `useBox()` (`src/box-text.ts`, #2965). Its text is then in the page's colour over a section's picture too, where the text around it is in the overlay's. A box with only a border, or with a text colour of its own, doesn't.
 - **A `list` field:** use this for short plain values, such as opening hours or a price list's lines.
   - Its items can only hold `text`, `select`, `toggle`, `slider`, `color` and `spacing` values (`ListItemFieldDef`), edited in the Edit panel's rows, not on the canvas.
 
@@ -272,9 +273,13 @@ const [CardsItems, useCardsItems] = createItemsContext<CardsLayout>("cards");
 /** A card, as its section's layout draws it. */
 function CardView({ title, text }: { readonly title: ReactNode; readonly text: ReactNode }) {
   const { layout, hover } = useCardsItems();
+  // Its text is in the page's colour, over a section's picture too (#2965).
+  const box = useBox();
   return (
     <div
-      className={`site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`}
+      className={box(
+        `site-card rounded-box bg-base-200 p-6${layout === "list" ? " md:flex" : ""}${hover}`,
+      )}
     >
       <SectionTitle size="small">{title}</SectionTitle>
       <BodyText className="mt-2">{text}</BodyText>

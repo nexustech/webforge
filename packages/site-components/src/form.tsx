@@ -1,6 +1,7 @@
 import type { SiteText } from "@webforge/i18n/site-text";
 import { type FormService, formServiceUnset, httpsAddress, THANKS_FIELD } from "@webforge/model";
 import type { ReactNode } from "react";
+import { useBox } from "./box-text.js";
 import type { FormUnset } from "./schema.js";
 import { BUTTON_CLASSES } from "./typography.js";
 
@@ -76,6 +77,7 @@ export function FormField({
   options = [],
   siteText,
 }: FormFieldProps) {
+  const box = useBox();
   if (kind === "checkbox") {
     return (
       <label className="site-form-field flex items-start gap-3" htmlFor={id}>
@@ -100,7 +102,7 @@ export function FormField({
         id={id}
         name={name}
         rows={5}
-        className="textarea w-full"
+        className={box("textarea w-full")}
         required={required}
         {...requiredAttributes(required)}
       />
@@ -110,7 +112,7 @@ export function FormField({
       <select
         id={id}
         name={name}
-        className="select w-full"
+        className={box("select w-full")}
         required={required}
         defaultValue=""
         {...requiredAttributes(required)}
@@ -132,7 +134,7 @@ export function FormField({
         id={id}
         name={name}
         type={input.type}
-        className="input w-full"
+        className={box("input w-full")}
         required={required}
         {...requiredAttributes(required)}
         autoComplete={autoComplete ?? input.fill}

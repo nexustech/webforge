@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useBox } from "./box-text.js";
 import { RICH_TEXT_LIST_CLASSES } from "./typography.js";
 
 /**
@@ -22,9 +23,10 @@ export function Disclosure({
   readonly group?: string | undefined;
   readonly children: ReactNode;
 }) {
+  const box = useBox();
   return (
     <details
-      className={`${className} collapse-arrow collapse border border-base-300 bg-base-100`}
+      className={box(`${className} collapse-arrow collapse border border-base-300 bg-base-100`)}
       name={group}
     >
       <summary className="collapse-title font-semibold">{title}</summary>

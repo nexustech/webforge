@@ -1,6 +1,7 @@
 import { ANIMATED_SITE } from "./animated.js";
 import { ANNOUNCEMENT_SITE } from "./announcement.js";
 import { BLOG_SITE } from "./blog.js";
+import { BOX_TEXT_SITE, BOX_TEXT_THEMED_SITES } from "./box-text.js";
 import { CARD_ROWS_SITE } from "./card-rows.js";
 import { CAROUSEL_SITE } from "./carousel.js";
 import { CONTACT_BUTTONS_SITE } from "./contact-buttons.js";
@@ -28,6 +29,8 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   JOINED_SITE,
   LOGO_ON_DARK_SITE,
   HERO_OVERLAY_SITE,
+  BOX_TEXT_SITE,
+  ...BOX_TEXT_THEMED_SITES,
   HERO_HEIGHT_SITE,
   PAGE_FOOT_SITE,
   CARD_ROWS_SITE,

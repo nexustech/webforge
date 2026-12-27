@@ -1,6 +1,7 @@
 import { componentReason, optionsOf, t } from "@webforge/i18n/components";
 import { type ImageValue, nodesIn, ONE_PLAN_CLASS } from "@webforge/model";
 import { type ReactNode, useContext } from "react";
+import { useBox } from "../box-text.js";
 import { flippedCard } from "../card-colours.js";
 import { CARD_ROWS, cardPictureSizes } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
@@ -298,6 +299,7 @@ function PricingPlanView({
       {details}
     </BodyText>
   );
+  const box = useBox();
   // In the heading, so a screen reader says it with the plan's name: the highlight isn't colour
   // alone (WCAG 1.4.1).
   const title = (
@@ -329,7 +331,7 @@ function PricingPlanView({
       <div
         className={`site-pricing-plan flex flex-col gap-4 rounded-box p-5 sm:flex-row sm:items-start sm:justify-between ${
           reversedCard ??
-          (featured ? "border-l-4 border-primary bg-base-200" : "border border-base-300")
+          (featured ? box("border-l-4 border-primary bg-base-200") : "border border-base-300")
         }${hover}`}
         {...root}
       >
@@ -359,7 +361,7 @@ function PricingPlanView({
         // A ring, which takes no room: the plans line up with or without it.
         reversedCard ??
         (featured
-          ? "border border-primary bg-base-200 ring-1 ring-primary"
+          ? box("border border-primary bg-base-200 ring-1 ring-primary")
           : "border border-base-300")
       }${hover}`}
       {...root}
