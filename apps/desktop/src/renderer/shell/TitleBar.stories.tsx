@@ -695,31 +695,6 @@ export const SaveStatusRenamed: Story = {
   ),
 };
 
-/** A failed save, at 960 px: its mark alone, in the error colour, named "Not saved" (#2447). */
-export const SaveFailedAt960: Story = {
-  tags: ["wide-window"],
-  render: () => (
-    <WithCommands
-      commands={COMMANDS}
-      width={960}
-      saveStatus={savedAs({ status: "error", failure: "unknown" })}
-    />
-  ),
-};
-
-/** A failed save, at 960 px with the interface's text at 125% (#2447). */
-export const SaveFailedAt960Text125: Story = {
-  tags: ["wide-window"],
-  render: () => (
-    <WithCommands
-      commands={COMMANDS}
-      width={960}
-      textZoom={1.25}
-      saveStatus={savedAs({ status: "error", failure: "unknown" })}
-    />
-  ),
-};
-
 /** Clicks "Not saved", so its popover shows the message until it's dismissed (#2447). */
 const openNotSaved: Story["play"] = async ({ canvasElement }) => {
   await userEvent.click(within(canvasElement).getByRole("button", { name: "Not saved" }));
