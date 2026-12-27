@@ -39,6 +39,21 @@ const elements = (colors: "page" | "inverse"): NodeDoc =>
 /** Text on each colour, on the page and in reversed colours. */
 export const Elements: Story = { args: { nodes: [elements("page"), elements("inverse")] } };
 
+/** What draws in a colour of its own on the page: tabs, a required mark, a tick box, arrows. */
+const OWN_COLOURS = [
+  node("Tabs", "tabs", {}),
+  node("Form", "form", {
+    fields: [
+      ["text", "Name"],
+      ["checkbox", "Send me the news"],
+    ].map(([kind, label]) => ({
+      type: "FormField",
+      props: { id: `on-${kind}`, kind, label, required: true },
+    })),
+  }),
+  node("Carousel", "carousel", {}),
+];
+
 /** Sections on the main colour: a list of questions, then what draws in a colour of its own. */
 export const Sections: Story = {
   args: {
@@ -49,17 +64,22 @@ export const Sections: Story = {
         content: [
           node("Heading", "heading", { text: "Order a cake" }),
           node("Text", "text", { text: LINKED }),
-          node("Tabs", "tabs", {}),
-          node("Form", "form", {
-            fields: [
-              ["text", "Name"],
-              ["checkbox", "Send me the news"],
-            ].map(([kind, label]) => ({
-              type: "FormField",
-              props: { id: `on-${kind}`, kind, label, required: true },
-            })),
-          }),
+          ...OWN_COLOURS,
         ],
+      }),
+    ],
+  },
+};
+
+/** The same over a picture with a Neutral overlay, whose text colour they take. */
+export const OverAPicture: Story = {
+  args: {
+    nodes: [
+      node("Section", "picture", {
+        backgroundImage: { mediaId: "photo" },
+        overlay: "60",
+        overlayColor: "neutral",
+        content: OWN_COLOURS,
       }),
     ],
   },

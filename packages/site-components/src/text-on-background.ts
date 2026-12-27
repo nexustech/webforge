@@ -170,7 +170,7 @@ const isBand = (asks: Asks | undefined) =>
  * win, as a Text colour is, over the colour its section's frame gives it. Links take the text's
  * colour whoever chose it, as Brand can't be read for sure on Brand or beside it.
  */
-export function textOnBackgroundGroups(
+function textOnBackgroundGroups(
   values: Values,
   around: TextsAround = PAGE_TEXT,
 ): readonly ClassGroup[] {
