@@ -85,7 +85,9 @@ function fontFaces(faces: readonly FontFace[], fontsUrl: string): string {
  * and the fonts its theme uses. No `@import "tailwindcss"`: each layer is loaded from the resources.
  * With `tailwind: "package"`, the same stylesheet as a developer rebuilds it with Tailwind's CLI
  * from the `tailwindcss` package (developer files, X6): the site's classes listed in it, and those
- * of the exported pages read again, for classes a developer adds there.
+ * of the exported pages read again, for classes a developer adds there. Not with components of the
+ * site's own on them (C5): Tailwind reads a page's words as classes too, whatever their place, so
+ * one the site's stylesheet refused (`ownCandidates`) would come back from the text it's written in.
  */
 export function siteStylesheetSource(
   options: SiteCssOptions,
@@ -101,11 +103,11 @@ export function siteStylesheetSource(
         ]
       : [
           '@import "tailwindcss" source(none);',
-          '@source "../**/*.html";',
+          ...(options.ownCandidates === undefined ? ['@source "../**/*.html";'] : []),
           // Tailwind reads classes from HTML without decoding its entities, so a class the page
           // escapes (`[&amp;:focus-within&gt;ul]:block`) would be missed there: each is listed as it
           // is. Brace expansion has no escape, so a class with a brace is left to the pages.
-          ...options.candidates
+          ...[...new Set([...options.candidates, ...(options.ownCandidates ?? [])])]
             .filter((name) => !/[{}]/.test(name))
             .map(
               (name) =>
@@ -143,6 +145,17 @@ async function candidatesOf(
   const known = new Set(candidates);
   const own = ownCandidates.filter((name) => !known.has(name));
   return [...candidates, ...(await gate.allowed(source, own))];
+}
+
+/** `options` with only the classes of the site's own components that its stylesheet has. */
+export async function withAllowedOwn(
+  resources: StyleResources,
+  options: SiteCssOptions,
+): Promise<SiteCssOptions> {
+  if (options.ownCandidates === undefined) return options;
+  const gate = createOwnClassGate(tailwindLoaders(resources));
+  const own = await gate.allowed(siteStylesheetSource(options), options.ownCandidates);
+  return { ...options, ownCandidates: own };
 }
 
 /**

@@ -118,11 +118,16 @@ export function fillClasses(
 /** What a component's empty picture has besides: its hint may be more than the size it's given. */
 const EMPTY_PICTURE_OWN = "overflow-hidden";
 
+/** A class for a fixed height or width, in Tailwind's steps of 4 pixels, or in pixels or rem. */
+const SIZES =
+  /(?:^|\s)!?(?:max-)?(h|w|size)-(?:(\d+(?:\.\d+)?)|\[(\d+(?:\.\d+)?|\.\d+)(px|rem)\])!?(?=\s|$)/g;
+
 /** Whether a picture with the classes `own` has no room for its hint's words, as an avatar hasn't. */
 const isSmall = (own: string): boolean =>
-  [...own.matchAll(/(?:^|\s)(h|w|size)-(\d+)(?=\s|$)/g)].some(
-    ([, side, steps]) => Number(steps) < (side === "h" ? 16 : 24),
-  );
+  [...own.matchAll(SIZES)].some(([, side, steps, length, unit]) => {
+    const size = steps ?? (unit === "rem" ? Number(length) * 4 : Number(length) / 4);
+    return Number(size) < (side === "h" ? 16 : 24);
+  });
 
 /** A picture's outline, for a hint too small for words. */
 const PICTURE_ICON = (

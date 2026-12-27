@@ -96,7 +96,17 @@ describe("a picture in a component's drawing (#2163)", () => {
   it("has a hint that's an icon, its words for a screen reader, in a small picture (#2163)", () => {
     const hintOf = (className: string) =>
       filled(`<img data-wf-field="photo" class="${className}">`, {}, { emptyImage: () => "Pick" });
-    for (const small of ["h-12 w-12", "size-16", "w-20", "h-10 w-full"]) {
+    for (const small of [
+      "h-12 w-12",
+      "size-16",
+      "w-20",
+      "h-10 w-full",
+      "size-[3rem]",
+      "w-[48px]",
+      "!size-12",
+      "max-w-12",
+      "h-3.5",
+    ]) {
       expect(hintOf(small), small).toMatch(/<svg.*<span class="sr-only">Pick<\/span>/);
       expect(hintOf(small), small).not.toContain("p-4");
     }

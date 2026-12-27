@@ -1,7 +1,7 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { loadNodeResources } from "../src/node-resources.js";
-import { createDrawingsCheck } from "../src/own-drawings.js";
+import { createDrawingsCheck, drawnApart } from "../src/own-drawings.js";
 import type { PipelineResources } from "../src/resources.js";
 
 // The cleaning off, as if a hostile class had got past its check of the name: the check of what it
@@ -60,5 +60,29 @@ describe("what a site's own components drew, before a build uses it (#2163)", ()
     });
 
     expect(drawings).toEqual({ card, bad: { problem: "loose-in-table" } });
+  });
+});
+
+describe("a page's own classes and those of what a component drew (#2163)", () => {
+  const root = (tag: string, html: string) => `<${tag} class="wf-own relative">${html}</${tag}>`;
+
+  it("are told apart, whatever is in either", () => {
+    const inner =
+      '<section class="a"><section class="b">x</section></section><div class="c"></div>';
+    expect(
+      drawnApart(
+        `<main><p class="p">1</p>${root("section", inner)}<p class="q">2</p>${root("div", "<div>3</div>")}</main>`,
+      ),
+    ).toEqual({
+      page: `<main><p class="p">1</p>${root("section", "")}<p class="q">2</p>${root("div", "")}</main>`,
+      drawn: `${inner}\n<div>3</div>`,
+    });
+    expect(drawnApart("<p>wf-own</p>")).toEqual({ page: "<p>wf-own</p>", drawn: undefined });
+  });
+
+  it("counts all that follows as drawn when an element doesn't end", () => {
+    expect(drawnApart(`<p>1</p><div class="wf-own"><div>2</div><p class="x">3</p>`).drawn).toBe(
+      '<div>2</div><p class="x">3</p>',
+    );
   });
 });

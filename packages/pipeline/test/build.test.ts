@@ -1104,6 +1104,46 @@ describe("buildSite: checks (X5)", () => {
     expect(text(result, sheet ?? "")).toContain("overflow-clip-margin: 40px");
   });
 
+  it(
+    "gives its stylesheet and its developer files no class of a component's that reaches past it (#2163)",
+    async () => {
+      // As the build would have it if nothing had checked the drawing before.
+      const card = testComponent("pricecard0000000", { label: "Price card" });
+      const named = "[a:1/theme(--zz,*)]";
+      const library = withStoredComponents(
+        siteLibrary,
+        [card],
+        drawnForBuild({
+          [ownDrawingKey(card, { text: "Cakes" })]: {
+            html: `<section class="pt-[13px]"><section class="pt-[14px] menu-open modal-open">In</section></section><p class="pt-[15px]">${named} mt-[16px]</p>`,
+          },
+        }),
+      );
+      const site = siteWith([
+        { type: "custom:pricecard0000000", props: { id: "shown", text: "Cakes" } },
+        { type: "CustomCode", props: { id: "code", code: '<p class="pt-[17px]">After</p>' } },
+      ]);
+
+      const result = await buildSite(site, library, resources, {
+        output: { developerFiles: true },
+      });
+
+      const sheet = [...result.files.keys()].find((path) => /^assets\/css\/site\./.test(path));
+      const css = text(result, sheet ?? "");
+      for (const size of [13, 14, 15, 17]) expect(css).toContain(`padding-top: ${size}px`);
+      expect(css).not.toContain("modal-open");
+      const input = text(result, "developer/input.css");
+      for (const size of [13, 14, 15, 17]) {
+        expect(input).toContain(`@source inline("pt-[${size}px]");`);
+      }
+      // Its words are never read as classes, which Tailwind does with a page's.
+      expect(input).not.toContain('@source "../**/*.html"');
+      for (const name of [named, "modal-open"]) expect(input).not.toContain(name);
+      expect(text(result, "developer/README.md")).toContain("doesn't read the pages");
+    },
+    scaledTestTimeout(60_000),
+  );
+
   it("fails, naming it, for an image over 50 megapixels that came in a site file (S12)", async () => {
     // A PNG's first bytes claiming 30,000 × 30,000 pixels: the decoder never gets it.
     const claim = pngHeader(30_000, 30_000, 29);

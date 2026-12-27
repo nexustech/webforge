@@ -89,7 +89,8 @@ const LOADS = /^(?:url|src|image|expression|(?:-[a-z]+-)?image-set)$/i;
  * too unless `pictures`: Tailwind's and daisyUI's own, which load nothing.
  */
 const loads = (text: string, pictures: boolean): boolean =>
-  [...text.matchAll(FUNCTIONS)].some(
+  // A `<!--` is a piece of its own in CSS, not the start of a function's name.
+  [...text.replaceAll("<!--", " ").matchAll(FUNCTIONS)].some(
     ([, name, picture]) =>
       name !== undefined && LOADS.test(unescaped(name)) && !(pictures && picture !== undefined),
   );
@@ -197,13 +198,16 @@ function staysOwn(parts: readonly CssPart[], where: Checked): boolean {
  * for a class one of the site's own components has (#2163, ADR 0028 point 7): everything it opens
  * closes, it styles only what has the class and what's in it, and it loads nothing.
  *
- * All of a class without a value or a selector of its own is Tailwind's or daisyUI's, whose rules
- * go by other classes of theirs too (`.btn:is(.btn-disabled, :disabled)`) and hold small pictures:
- * those are let through, and one for the page itself, which has no class, still isn't.
+ * All of a class without a value of its own is Tailwind's or daisyUI's, whose rules go by other
+ * classes of theirs too (`.btn:is(.btn-disabled, :disabled)`) and hold small pictures: those are
+ * let through, and one for the page itself, which has no class, still isn't. It's judged by what
+ * follows its variants, as `max-[400px]:btn` is still `btn`, unless a variant could name a class
+ * itself: a `.`, a list or an escape in one says the other classes may be the component's doing.
  */
 function isOwnCss(name: string, css: string): boolean {
   const parts = partsOfCss(css);
-  const plain = !/[[(]/.test(name);
+  const at = name.lastIndexOf(":") + 1;
+  const plain = !/[[\]()]/.test(name.slice(at)) && !/[.,\\]/.test(name.slice(0, at));
   return (
     parts !== undefined &&
     staysOwn(parts, {

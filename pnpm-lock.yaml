@@ -1150,6 +1150,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@tailwindcss/oxide':
+        specifier: 4.3.5
+        version: 4.3.5
       '@types/html-minifier-terser':
         specifier: 7.0.2
         version: 7.0.2
